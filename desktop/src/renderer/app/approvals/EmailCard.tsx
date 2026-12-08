@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useDraftFields } from "../../store/card-drafts";
 import type { ApprovalCard, EmailDraft, EmailEdits } from "../../../contract/generated";
+import { CardProblem } from "../../components/card-frame";
 import { AddressField } from "./address-field";
 import { ReplyingTo } from "./email-thread";
 import { EmailWords, SignedOff } from "./email-words";
@@ -186,6 +187,7 @@ export function EmailInPlace({
         </InPlacePreview>
       )}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
+      {card.place === "chat" && card.problem && <CardProblem>{card.problem}</CardProblem>}
     </div>
   );
 }
