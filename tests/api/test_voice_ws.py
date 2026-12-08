@@ -194,6 +194,6 @@ def test_a_desktop_gone_before_its_words_are_sent_leaves_no_error() -> None:
     stt = ScriptedSpeechToText(text="Hi Sarah", partials=["Hi"])
     socket = cast(WebSocket, LeftBeforeTheWords())
     serve = voice_ws._serve  # pyright: ignore[reportPrivateUsage] - each take runs through it
-    take = voice_ws._take  # pyright: ignore[reportPrivateUsage] - Dictate's take
+    take = voice_ws._take  # pyright: ignore[reportPrivateUsage] - the take on Dictate's socket
 
     asyncio.run(serve(socket, stt, lambda: datetime(2026, 12, 8, tzinfo=UTC), take))

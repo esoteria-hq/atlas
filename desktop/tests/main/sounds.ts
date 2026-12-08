@@ -44,7 +44,8 @@ function startTone(): Float64Array {
 }
 
 /** The start tone as the mic hears it through the echo cancelling, as measured in the container:
- * the tone's first `burstMs` (40-70 ms), then a residue about -62 dBFS fading out over a quarter second. */
+ * the tone's first `burstMs` (40-70 ms), then a residue about -62 dBFS fading out over a quarter
+ * second. */
 export function toneEcho(into: Float64Array, fromMs: number, burstMs = 45): void {
   startTone()
     .slice(0, at(burstMs))
