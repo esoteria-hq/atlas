@@ -4,6 +4,7 @@
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import type { RunStatus, SessionEvent } from "../../contract/generated";
 import { askedCardOf } from "../api/asked-cards";
+import type { OpenSession } from "./chat-session";
 import { ERRORS, isStreaming, type Transcript } from "./chat-transcript";
 import { endedParts, withRunEvent } from "./reply";
 
@@ -15,10 +16,7 @@ import { endedParts, withRunEvent } from "./reply";
  */
 export function runEventListener(
   { $chat, updateReply, endReply, markCompacted, updateCard, react }: Transcript,
-  {
-    showsRun,
-    readAgain,
-  }: { showsRun: (keepModelHold?: boolean) => boolean; readAgain: () => void },
+  { showsRun, readAgain }: Pick<OpenSession, "showsRun" | "readAgain">,
   /** Told of a reply's end with how it ended, so the window can read the model's health again. */
   onActivity?: (ended?: RunStatus) => void,
 ): (event: SessionEvent) => void {
@@ -71,7 +69,7 @@ export function runEventListener(
               : reason === "allowance_used"
                 ? ERRORS.heldOnAllowance
                 : ERRORS.heldOnModel;
-        if (showsRun(status === "error" && held === true && reason === "model_off")) {
+        if (showsRun({ ending: event })) {
           updateReply((reply) => withRunEvent(reply, event));
           const comeback = $chat.get().messages.find(isStreaming)?.comeback;
           if (status !== "yielded")

@@ -3,6 +3,7 @@ import {
   RPC_ERROR_CODES,
   type SessionEvent,
   type SessionHistoryResult,
+  type TurnStatePayload,
 } from "../../contract/generated";
 import { type EngineClient, EngineError, reason } from "../api";
 import { type ChatCopies, NEWEST_TURNS, OLDER_TURNS } from "../api/chat-pages";
@@ -12,6 +13,7 @@ import {
   type ChatState,
   ERRORS,
   isStreaming,
+  type Reply,
   type StartedFrom,
   type Transcript,
   type TranscriptMessage,
@@ -23,7 +25,36 @@ export const isGone = (error: unknown) =>
 
 export type OpenSession = ReturnType<typeof createOpenSession>;
 
+type ReplyEnding = Extract<SessionEvent, { type: "message.complete" }>;
+type FollowedReply = {
+  ending: () => ReplyEnding | undefined;
+  holdFor: (messageId: number) => Reply | undefined;
+};
+
 const KEPT_CHATS = 20;
+
+function modelHold(messages: TranscriptMessage[]) {
+  const at = messages.at(-1);
+  const offset = at && isStreaming(at) ? -2 : -1;
+  const notice = messages.at(offset);
+  const asked = messages.at(offset - 1);
+  if (
+    notice?.role === "atlas" &&
+    notice.status === "error" &&
+    notice.error === ERRORS.heldOnModel &&
+    asked?.role === "rep" &&
+    asked.messageId !== null
+  )
+    return { messageId: asked.messageId, notice };
+}
+
+function leavesModelHold({ turn, turn_id }: TurnStatePayload): boolean {
+  return (
+    turn.state === "stopping" ||
+    turn.state === "waiting" ||
+    (turn.state === "idle" && (turn.ended !== null || turn_id !== null))
+  );
+}
 
 /**
  * Which session the transcript shows, its events going to `onEvent`. A dropped connection leaves
@@ -44,6 +75,8 @@ export function createOpenSession(
   const keep = () => keepChat(kept, $chat.get());
   let olderComing: number | null = null;
   let readThisVisit = false;
+  let newestEnding: ReplyEnding | undefined;
+  let newestTurn: TurnStatePayload | undefined;
   let soughtThisVisit = new Map<string, number>();
   const missedCards = new Map<string, Set<string>>();
 
@@ -63,15 +96,35 @@ export function createOpenSession(
   const switchTo = (sessionId: string | null, state: Partial<ChatState> = {}) => {
     generation += 1;
     readThisVisit = false;
+    newestEnding = undefined;
+    newestTurn = undefined;
     soughtThisVisit = new Map();
     stopSessionEvents?.();
     stopSessionEvents = sessionId ? engine.onSession(sessionId, onEvent) : undefined;
     update(() => ({ sessionId, refreshWhenBack: false, startedFrom: null, ...state }));
   };
 
-  const load = async (sessionId: string, keepModelHold = false) => {
+  const load = async (sessionId: string, { followingRun = false } = {}) => {
     generation += 1;
     const current = watch();
+    const held = followingRun ? modelHold($chat.get().messages) : undefined;
+    const turnId = newestTurn?.turn_id;
+    const followed: FollowedReply | undefined = held
+      ? {
+          ending: () => newestEnding,
+          holdFor: (messageId) => {
+            const ended = newestEnding?.payload;
+            if (
+              held.messageId === messageId &&
+              ended?.held &&
+              ended.reason === "model_off" &&
+              (!newestTurn ||
+                (!leavesModelHold(newestTurn) && (turnId == null || turnId === newestTurn.turn_id)))
+            )
+              return held.notice;
+          },
+        }
+      : undefined;
     update(() => ({ opening: true, refreshWhenBack: false }));
     try {
       const keepShown = readThisVisit;
@@ -79,7 +132,7 @@ export function createOpenSession(
         await showStored(engine, transcript, sessionId, current, {
           copies,
           keepShown,
-          keepModelHold,
+          followed,
         })
       )
         readThisVisit = true;
@@ -104,11 +157,27 @@ export function createOpenSession(
     watch,
     /** The reply this event belongs to is on screen. If not, another computer started the run:
      * reload the session to show its message and the reply so far. */
-    showsRun(keepModelHold = false): boolean {
+    showsRun({ ending }: { ending?: ReplyEnding } = {}): boolean {
+      if (ending) newestEnding = ending;
       const { messages, opening, sessionId } = $chat.get();
-      if (aReplyStreams(messages)) return true;
-      if (!opening && sessionId) void load(sessionId, keepModelHold);
+      if (aReplyStreams(messages)) {
+        const held = ending && modelHold(messages);
+        if (held)
+          update(() => ({ messages: messages.filter((message) => message !== held.notice) }));
+        return true;
+      }
+      if (!opening && sessionId) void load(sessionId, { followingRun: true });
       return false;
+    },
+    observeTurn(turn: TurnStatePayload) {
+      const { sessionId, messages } = $chat.get();
+      if (turn.session_id !== sessionId) return;
+      if (newestTurn && turn.built_at < newestTurn.built_at) return;
+      const changedTask = newestTurn?.turn_id != null && newestTurn.turn_id !== turn.turn_id;
+      newestTurn = turn;
+      if (!changedTask && !leavesModelHold(turn)) return;
+      const held = modelHold(messages);
+      if (held) update(() => ({ messages: messages.filter((message) => message !== held.notice) }));
     },
     /** Atlas said something by itself: read the open session again to show it, unless a reply
      * is streaming in it, whose own events are on screen. */
@@ -157,10 +226,11 @@ export function createOpenSession(
       const stopState = engine.onState((connection) => {
         update(() => ({ connection }));
         const { sessionId, refreshWhenBack } = $chat.get();
-        if (connection === "open" && refreshWhenBack && sessionId) void load(sessionId);
+        if (connection === "open" && refreshWhenBack && sessionId)
+          void load(sessionId, { followingRun: true });
       });
       const stopStale = engine.onStale((stale) => {
-        if (stale === $chat.get().sessionId) void load(stale);
+        if (stale === $chat.get().sessionId) void load(stale, { followingRun: true });
       });
       return () => {
         stopState();
@@ -195,36 +265,30 @@ async function showStored(
   {
     copies,
     keepShown,
-    keepModelHold,
+    followed,
   }: {
     copies: ChatCopies | null;
     keepShown: boolean;
-    keepModelHold: boolean;
+    followed?: FollowedReply;
   },
 ): Promise<boolean> {
   const resumed = await engine.request("session.resume", { session_id: sessionId });
   if (!current()) return false;
-  transcript.update(({ messages }) => ({
-    messages: withInflight(messages, resumed.inflight, transcript.newReply),
-  }));
+  transcript.update(({ messages }) => {
+    const ending = followed?.ending();
+    const inflight = ending && ending.seq > resumed.latest_seq ? null : resumed.inflight;
+    return { messages: withInflight(messages, inflight, transcript.newReply) };
+  });
   const history = await pageOf(engine, sessionId, null);
   copies?.write(sessionId, history);
   if (!current()) return false;
   transcript.update(({ messages, older }) => {
     const earlier = keepShown ? shownBefore(messages, history) : [];
     const shown = withHistory(messages, history.messages);
-    const tail = shown.at(-1);
-    const notice = keepModelHold ? messages.at(-1) : undefined;
-    const asked = messages.at(-2);
-    if (
-      notice?.role === "atlas" &&
-      notice.status === "error" &&
-      notice.error === ERRORS.heldOnModel &&
-      asked?.role === "rep" &&
-      tail?.role === "rep" &&
-      tail.messageId === asked.messageId
-    )
-      shown.push(notice);
+    const tail = history.messages.at(-1);
+    const notice = tail?.role === "rep" ? followed?.holdFor(tail.id) : undefined;
+    const last = shown.at(-1);
+    if (notice) shown.splice(last && isStreaming(last) ? -1 : shown.length, 0, notice);
     return {
       opening: false,
       older: earlier.length ? older : (history.older ?? null),

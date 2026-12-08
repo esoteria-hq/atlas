@@ -5,6 +5,7 @@ import { version } from "../../package.json";
 import { BEARER_SUBPROTOCOL, CLIENT_VERSION_SUBPROTOCOL } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { FakeSocket } from "./fake-socket";
+import { sayTurn } from "./fake-turn-states";
 import { signIn, statuses } from "./open-main-window";
 import {
   engineDoes,
@@ -264,6 +265,100 @@ describe("the Session page's replies", () => {
     expect(atlasMessages()).toHaveLength(1);
     expect(sessionCalls(engine).filter((method) => method === "prompt.submit")).toHaveLength(1);
   });
+
+  it("only an accepted Dismiss clears the held reply when there is no live run to stop", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    const prompt = "Confirm the paper beacon.";
+    const notice = "Atlas will answer this once its model is back.";
+    await user.type(messageBox(), `${prompt}{Enter}`);
+    const run = await engine.nextRun();
+    const taskId = `turn-of-${run.sessionId}`;
+    const stop = engine.handlers["task.stop"];
+    let accept = false;
+    engine.handlers["task.stop"] = (params, exchange) => {
+      if (!accept) return exchange.answer({ accepted: false });
+      stop(params, exchange);
+      sayTurn(engine, run.sessionId, { state: "idle", ended: "stopped" });
+    };
+    await engineDoes(() => {
+      engine.tasks.set(taskId, {
+        id: taskId,
+        session_id: run.sessionId,
+        instruction: prompt,
+        parent_id: null,
+        status: "waiting",
+        wait_reason: "model",
+        result: "",
+        stop_requested: false,
+        iterations: 0,
+        spent_usd: 0,
+        created_at: 1,
+        updated_at: 2,
+      });
+      sayTurn(engine, run.sessionId, { state: "held" });
+      run.fail("Out of credit.", { held: true, reason: "model_off" });
+    });
+    const log = within(sessionLog());
+    await user.click(await log.findByRole("button", { name: "Dismiss" }));
+    await log.findByText("It changed in the meantime. Try again.");
+    expect(log.getByText(notice)).toBeInTheDocument();
+    expect(log.getByRole("button", { name: "Ask it again" })).toBeEnabled();
+
+    accept = true;
+    await user.click(log.getByRole("button", { name: "Dismiss" }));
+    await log.findByText("Stopped");
+    expect(log.queryByText(notice)).not.toBeInTheDocument();
+    expect(log.queryByRole("button", { name: "Ask it again" })).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])(
+    "uses the newest ending during catch-up (model held: %s)",
+    async (held) => {
+      const engine = new FakeEngine();
+      const { user, messageBox } = await openSessionPage(engine);
+      const notice = "Atlas will answer this once its model is back.";
+      await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+      const run = await engine.nextRun();
+      await engineDoes(() => run.fail("Out of credit.", { held: true, reason: "model_off" }));
+      expect(within(sessionLog()).getByText(notice)).toBeInTheDocument();
+
+      const releaseConnection = engine.holdOpening();
+      await engineDoes(() => engine.drop());
+      const heldAgain = () =>
+        engine.continueElsewhere(run.sessionId).fail("Out of credit.", {
+          held: true,
+          reason: "model_off",
+        });
+      const failed = () =>
+        engine.continueElsewhere(run.sessionId).fail("The model couldn't take this request.", {
+          reason: "other",
+        });
+      if (held) {
+        failed();
+        heldAgain();
+      } else {
+        heldAgain();
+        failed();
+      }
+      const read = engine.handlers["session.history"];
+      const pending: (() => void)[] = [];
+      engine.handlers["session.history"] = (params, exchange) =>
+        pending.push(() => read(params, exchange));
+      await engineDoes(releaseConnection);
+      await waitFor(() => expect(pending).toHaveLength(1));
+      engine.handlers["session.history"] = read;
+      await engineDoes(() => pending.forEach((reply) => reply()));
+      const log = within(sessionLog());
+      if (held) {
+        expect(log.getByText(notice)).toBeInTheDocument();
+        expect(log.getByRole("button", { name: "Ask it again" })).toBeEnabled();
+      } else {
+        expect(log.queryByText(notice)).not.toBeInTheDocument();
+        expect(log.queryByRole("button", { name: "Ask it again" })).not.toBeInTheDocument();
+      }
+    },
+  );
 
   it("a reply held on a used-up free week's allowance says a plan carries it on", async () => {
     const engine = new FakeEngine();
