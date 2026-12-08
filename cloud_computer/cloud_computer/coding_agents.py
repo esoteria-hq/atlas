@@ -61,7 +61,9 @@ class CodingAgents:
     async def start(self, request: CodingJobStart) -> CodingJob:
         if (jobs := self._own.get(request.agent)) is not None:
             others = (other for other in self._own.values() if other is not jobs)
-            if any(other.holds(request.job_id) for other in others):
+            if self._atlas.holds(request.job_id) or any(
+                other.holds(request.job_id) for other in others
+            ):
                 raise Conflict("That coding job's id already belongs to other work.")
             return await jobs.start(request)
         if any(other.holds(request.job_id) for other in self._own.values()):
@@ -103,7 +105,7 @@ class CodingAgents:
                 timeout=SIGN_IN_SECONDS,
             ),
             SIGN_IN_SECONDS,
-            coding_job=True,
+            coding_job=request.agent,
         )
 
     def recover(self) -> None:

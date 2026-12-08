@@ -108,12 +108,13 @@ class SeenLogins:
 
 
 def seen_logins(
-    data: Path, seen: InHome | OldFolders, *, sandboxed: bool, coding_job: bool = False
+    data: Path, seen: InHome | OldFolders, *, sandboxed: bool, coding_job: bool | str = False
 ) -> SeenLogins:
     """The user's logins as a signed-in command `seen` there sees them. A coding job's command
-    sees only its coding agents' own folders and no global git settings, so nothing lets it push."""
+    sees only its coding agent's own folders and no global git settings, so nothing lets it push."""
     if coding_job:
-        return _coding_job_logins(data, seen, sandboxed=sandboxed)
+        agent = coding_job if isinstance(coding_job, str) else None
+        return _coding_job_logins(data, seen, sandboxed=sandboxed, agent=agent)
     logins = cli_logins.opened(data)
     folders: list[tuple[int, str]] = []
     try:
@@ -141,14 +142,16 @@ def seen_logins(
     return SeenLogins(logins, folders, (), environment)
 
 
-def _coding_job_logins(data: Path, seen: InHome | OldFolders, *, sandboxed: bool) -> SeenLogins:
+def _coding_job_logins(
+    data: Path, seen: InHome | OldFolders, *, sandboxed: bool, agent: str | None = None
+) -> SeenLogins:
     environment = {"GIT_CONFIG_GLOBAL": os.devnull}
     if (bound_over := _home_bound_over(seen, sandboxed=sandboxed)) is None:
         return SeenLogins(environment=environment)
     logins = cli_logins.opened(data)
     try:
         cli_logins.prepare_home(logins, bound_over)
-        folders = cli_logins.coding_job_folders(logins)
+        folders = cli_logins.coding_job_folders(logins, agent=agent)
     finally:
         os.close(logins)
     return SeenLogins(folders=folders, hidden=cli_logins.HOME_FOLDERS, environment=environment)

@@ -36,6 +36,11 @@ HOME_FOLDERS = (
 # "A coding job's pushes go through the server and its pull request needs no card".
 CLAUDE_CODE_FOLDER = ".local/share/atlas-claude-code"
 CODEX_FOLDER = ".local/share/atlas-codex"
+AGENT_CODING_FOLDERS: dict[str, tuple[str, ...]] = {
+    "atlas": (".local/share/opencode", ".local/state/opencode"),
+    "claude_code": (CLAUDE_CODE_FOLDER,),
+    "codex": (CODEX_FOLDER,),
+}
 CODING_JOB_FOLDERS = (
     ".local/share/opencode",
     ".local/state/opencode",
@@ -125,13 +130,15 @@ def home_folders(logins: int) -> list[tuple[int, str]]:
         os.close(kept)
 
 
-def coding_job_folders(logins: int) -> list[tuple[int, str]]:
-    """Each of `CODING_JOB_FOLDERS` in `logins`, made private when missing, as a descriptor and its
-    home folder path, for a coding job's sandbox alone. The caller closes each."""
+def coding_job_folders(logins: int, agent: str | None = None) -> list[tuple[int, str]]:
+    """Each of the coding job's folders in `logins` (scoped to `agent` when named, else all of
+    `CODING_JOB_FOLDERS`), made private when missing, as a descriptor and its home folder path,
+    for a coding job's sandbox alone. The caller closes each."""
+    wanted = AGENT_CODING_FOLDERS.get(agent, CODING_JOB_FOLDERS) if agent else CODING_JOB_FOLDERS
     kept = _folder_at(logins, HOME)
     found: list[tuple[int, str]] = []
     try:
-        for path in CODING_JOB_FOLDERS:
+        for path in wanted:
             opened = [kept]
             try:
                 for name in path.split("/"):

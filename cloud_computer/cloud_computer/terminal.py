@@ -65,7 +65,7 @@ class Terminal(Protocol):
         cli_logins: bool = False,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool = False,
+        coding_job: bool | str = False,
     ) -> Command:
         """Run `command`; a `coding_job`'s sees none of the user's logins but its coding agents'
         own folders (`terminal_sandbox.seen_logins`)."""
@@ -78,7 +78,7 @@ class Terminal(Protocol):
     async def start(self, request: ManagedRunRequest) -> ManagedCommand: ...
 
     async def start_long(
-        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool = False
+        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool | str = False
     ) -> ManagedCommand:
         """Start a managed command the service itself keeps longer than the terminal's hour
         (a coding job's server), up to `LONGEST_MANAGED_SECONDS`; a `coding_job`'s sees logins
@@ -158,7 +158,7 @@ class LocalTerminal:
         cli_logins: bool = False,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool = False,
+        coding_job: bool | str = False,
     ) -> Command:
         caller = asyncio.current_task()
         if caller is not None:
@@ -189,7 +189,7 @@ class LocalTerminal:
         cli_logins: bool,
         folder: str | None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool = False,
+        coding_job: bool | str = False,
     ) -> Command:
         self._storage.admit()
         process, display = await self._launch(
@@ -247,7 +247,7 @@ class LocalTerminal:
         with_logins: bool,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool = False,
+        coding_job: bool | str = False,
     ) -> tuple[asyncio.subprocess.Process, int | None]:
         transfer = repository_terminal.INPUT.get()
         if folder is not None:
@@ -439,7 +439,7 @@ class LocalTerminal:
         return self._commands.start(request)
 
     async def start_long(
-        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool = False
+        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool | str = False
     ) -> ManagedCommand:
         if not 1 <= time_limit <= LONGEST_MANAGED_SECONDS:
             raise FileRefusal(f"A long command runs at most {LONGEST_MANAGED_SECONDS} seconds.")
@@ -511,7 +511,7 @@ class RunnerTerminal:
         cli_logins: bool = False,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool = False,
+        coding_job: bool | str = False,
     ) -> Command:
         answer = await self._ask(
             {
@@ -537,7 +537,7 @@ class RunnerTerminal:
         )
 
     async def start_long(
-        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool = False
+        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool | str = False
     ) -> ManagedCommand:
         asked = {"op": "start_long", "time_limit": time_limit, "coding_job": coding_job}
         return ManagedCommand.model_validate(await self._ask({**asked, **request.model_dump()}))
@@ -649,7 +649,7 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
                 ).model_dump()
             elif operation == "start_long":
                 limit = int(request.pop("time_limit"))
-                coding_job = request.pop("coding_job", None) is True
+                coding_job = _coding_job_flag(request.pop("coding_job", None))
                 reply = (
                     await terminal.start_long(
                         ManagedRunRequest.model_validate(request), limit, coding_job=coding_job
@@ -690,7 +690,7 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
                     cli_logins=request.get("cli_logins") is True,
                     folder=rechecked.folder,
                     secrets=rechecked.secrets,
-                    coding_job=request.get("coding_job") is True,
+                    coding_job=_coding_job_flag(request.get("coding_job")),
                 )
                 reply = ran.model_dump()
             writer.write(json.dumps(reply).encode() + b"\n")
@@ -738,6 +738,14 @@ async def _read(
         if changed and on_output:
             on_output(bytes(kept), cut)
     return bytes(kept), cut
+
+
+def _coding_job_flag(value: object) -> bool | str:
+    if value is True:
+        return True
+    if isinstance(value, str) and value in ("atlas", "claude_code", "codex"):
+        return value
+    return False
 
 
 def _kill(process: asyncio.subprocess.Process) -> None:

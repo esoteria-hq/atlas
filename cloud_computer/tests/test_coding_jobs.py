@@ -748,6 +748,7 @@ def test_opencode_config_uses_anthropic_package_for_messages_wire() -> None:
 
 def test_opencode_ask_raises_opencode_down_on_non_json_body() -> None:
     import asyncio
+    import socket
 
     from aiohttp import web
 
@@ -761,11 +762,12 @@ def test_opencode_ask_raises_opencode_down_on_non_json_body() -> None:
         app.router.add_get("/api/session/active", broken)
         runner = web.AppRunner(app)
         await runner.setup()
-        site = web.TCPSite(runner, "127.0.0.1", 0)
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(("127.0.0.1", 0))
+        port = int(sock.getsockname()[1])
+        site = web.SockSite(runner, sock)
         await site.start()
         try:
-            assert site._server is not None
-            port = site._server.sockets[0].getsockname()[1]
             with pytest.raises(OpenCodeDown):
                 await OpenCode(port, "secret", "/tmp").settled("ses-1")
         finally:

@@ -250,7 +250,7 @@ class OwnAgentJobs:
                 secrets=secrets,
             ),
             LONGEST_MANAGED_SECONDS,
-            coding_job=True,
+            coding_job=self.program.agent,
         )
         return True
 

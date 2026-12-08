@@ -77,6 +77,9 @@ class CodingJobs:
         self._interrupting: set[str] = set()
         self._locks = JobLocks()
 
+    def holds(self, job_id: str) -> bool:
+        return self._receipts.read(job_id) is not None
+
     async def start(self, request: CodingJobStart) -> CodingJob:
         """Start the job, or answer its receipt when this very start came before."""
         fields: dict[str, Any] = {
@@ -258,7 +261,7 @@ class CodingJobs:
                 secrets={**named_secrets, TOKEN_VARIABLE: relay.token, PASSWORD_VARIABLE: password},
             ),
             LONGEST_MANAGED_SECONDS,
-            coding_job=True,
+            coding_job="atlas",
         )
         server = OpenCode(port, password, record["directory"])
         deadline = time.monotonic() + self._ready_within
