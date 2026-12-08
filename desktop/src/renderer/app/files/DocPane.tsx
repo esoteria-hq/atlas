@@ -98,7 +98,7 @@ function DocEditor({
       <textarea
         data-raw="editor"
         aria-label={doc.title}
-        className="min-h-[50vh] w-full flex-1 resize-none rounded-[6px] bg-white p-3 font-mono text-meta text-ink shadow-lift"
+        className="min-h-[50vh] w-full flex-1 resize-none rounded-[6px] bg-paper-2 p-3 font-mono text-meta text-ink shadow-lift"
         value={text}
         onChange={(event) => setText(event.target.value)}
       />

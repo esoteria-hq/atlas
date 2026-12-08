@@ -1,9 +1,10 @@
 // A Canvas in the side pane, drawn by the kit in a sealed frame (main/canvas-frames.ts).
+import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { use, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { appTheme } from "../../lib/app-theme";
 import { cn } from "../../lib/utils";
+import { $resolvedTheme } from "../../store/theme";
 import type { OpenFile } from "../../api/files";
 import { useSources } from "../../api/sources";
 import { ReadFailed } from "../../components/page";
@@ -19,7 +20,7 @@ export const FOLLOW_MS = 15_000;
 export function CanvasFrame({ file }: { file: OpenFile }) {
   const sources = useSources();
   const frames = useCanvasFrames();
-  const theme = appTheme();
+  const theme = useStore($resolvedTheme);
   // A follow-up or a routine writes a new version while it is open; the pane follows it.
   const canvas = useQuery({
     ...canvasQuery(sources, file.id),

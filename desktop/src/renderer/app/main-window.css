@@ -65,7 +65,7 @@
 
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
   --text-hero: 40px;
   --text-hero--line-height: 1.05;
@@ -352,12 +352,19 @@
   }
 
   @media (prefers-contrast: more) {
-    :root {
+    :root:not([data-theme="dark"]) {
       --color-hair: rgba(18, 17, 23, 0.45);
       --color-hair-2: rgba(18, 17, 23, 0.45);
       --color-ink-3: #3f3d46;
       --color-ink-4: #66636e;
       --color-graphite: #66636e;
+    }
+    :root[data-theme="dark"] {
+      --color-hair: rgba(243, 242, 244, 0.45);
+      --color-hair-2: rgba(243, 242, 244, 0.45);
+      --color-ink-3: #e2e0e6;
+      --color-ink-4: #8e8b97;
+      --color-graphite: #8e8b97;
     }
   }
 }
