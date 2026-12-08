@@ -36,6 +36,21 @@ version 14.40 or newer, and be built for x64. The files stay Microsoft's, copyri
 Corporation, under Microsoft's license terms for the Redistributable
 (<https://aka.ms/VCRedistLicense>), not under Atlas's Apache 2.0 license.
 
+## TypeScript and React's types for the Canvas compiler
+
+Atlas's repository doesn't carry them. On a Mac or Linux, the installer
+(`scripts/install-unix/code.sh`) has the computer download three npm packages from npm's registry
+(<https://registry.npmjs.org>) into the installed code's `desktop/node_modules`, at the version
+and SHA-512 integrity `desktop/bun.lock` pins, for the engine's Canvas compiler; a server release
+carries the same packages under `canvas/node_modules`. Each keeps its own license file in its
+folder.
+
+- [TypeScript](https://github.com/microsoft/TypeScript), copyright Microsoft Corporation, Apache
+  License 2.0.
+- [@types/react](https://github.com/DefinitelyTyped/DefinitelyTyped), copyright Microsoft
+  Corporation, MIT License.
+- [csstype](https://github.com/frenic/csstype), copyright Fredrik Nicol, MIT License.
+
 ## T3 Code's render counter
 
 `desktop/tests/renders/render-counter.ts`, which counts React's commits and component renders

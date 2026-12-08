@@ -25,7 +25,7 @@ _HEAP_MB = 512
 
 
 class CompilerMissing(Exception):
-    """This server has no Node to compile Canvases with."""
+    """This server has no Node to compile Canvases with, or its compiler no TypeScript."""
 
 
 @dataclass(frozen=True)
@@ -61,6 +61,11 @@ class _Compiler:
         if node is None:
             raise CompilerMissing("Canvases need Node on this server, and it has none.")
         script, kit = paths.canvas_compiler()
+        if not any((folder / "node_modules" / "typescript").is_dir() for folder in script.parents):
+            raise CompilerMissing(
+                "Canvases can't be made on this Atlas: its Canvas compiler has no TypeScript."
+                " Running Atlas's installer again adds it."
+            )
         command = [node, f"--max-old-space-size={_HEAP_MB}", str(script), "--kit", str(kit)]
         if self._process is not None and self._process.poll() is None:
             if command == self._started:

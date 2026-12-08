@@ -171,6 +171,7 @@ install() {
   get_uv
   get_code
   get_packages
+  get_canvas_compiler
   link_command
   write_settings
   set_up_profile
