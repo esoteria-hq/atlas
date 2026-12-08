@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from tests.api.fake_mac import FakeMac, mac_on_the_line, start_run, tool_output
 from tests.api.rpc import Rpc
 from tests.api.tool_results import result_item
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.reviewer import blocked, review
 from tests.waits import HANG_GUARD
 
@@ -321,3 +321,63 @@ def test_stop_cancels_a_foreground_command_running_on_the_mac(
 
     assert (ask["method"], cancelled) == ("commands.shell", ask["id"])
     assert next(f for f in frames if f.get("id") == stop)["result"] == {"status": "interrupted"}
+
+
+def test_stop_sends_commands_stop_for_a_background_mac_shell_job_even_with_commands_off(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        fake_openai.reply(
+            ToolCall(
+                "RunComputerCommand", {"command": "npm run dev", "background": True}, call_id="c1"
+            )
+        )
+        fake_openai.reply("Dev server running.")
+        session = rpc.call("session.create")["session_id"]
+        rpc.call("prompt.submit", {"session_id": session, "text": "Start the dev server"})
+        _answered(mac, ran("starting\n", exit_code=None, job_id="job-bg-1"))
+        rpc.events_until_complete()
+        mac.switch()
+
+        pressed = rpc.send("session.interrupt", {"session_id": session})
+        stop_ask = mac.next_ask()
+        mac.answer(
+            stop_ask, {"output": "starting\n", "running": False, "exit_code": None, "cut": False}
+        )
+        answer = rpc.answer(pressed)
+        nothing_more = mac.asks_nothing_for(0.3)
+
+    assert answer == {"status": "interrupted"}
+    assert (stop_ask["method"], stop_ask["params"]) == ("commands.stop", {"job_id": "job-bg-1"})
+    assert nothing_more
+
+
+def test_task_stop_sends_commands_stop_for_a_background_mac_shell_job(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        hold = Hold()
+        fake_openai.reply(
+            ToolCall(
+                "RunComputerCommand", {"command": "npm run dev", "background": True}, call_id="c1"
+            )
+        )
+        fake_openai.reply("Still watching ", hold, "done.")
+        session = rpc.call("session.create")["session_id"]
+        rpc.call("prompt.submit", {"session_id": session, "text": "Start the dev server"})
+        _answered(mac, ran("starting\n", exit_code=None, job_id="job-bg-2"))
+        hold.wait_reached()
+        [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+
+        pressed = rpc.send("task.stop", {"task_id": task["id"]})
+        stop_ask = mac.next_ask()
+        mac.answer(
+            stop_ask, {"output": "starting\n", "running": False, "exit_code": None, "cut": False}
+        )
+        answer = rpc.answer(pressed)
+        rpc.events_until_complete()
+
+    assert answer == {"accepted": True}
+    assert (stop_ask["method"], stop_ask["params"]) == ("commands.stop", {"job_id": "job-bg-2"})
