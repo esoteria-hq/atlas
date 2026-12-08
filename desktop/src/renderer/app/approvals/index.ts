@@ -4,7 +4,7 @@ export { CardGroupView } from "./CardGroupView";
 export { ReceiptCard } from "./ReceiptCard";
 export { type FetchPicture, PictureContext } from "./BrowserCard";
 export { bookOf, CategoryTag, pillWorth, WorkCategoryTag } from "./CategoryTag";
-export { FinancialLine, hasFigure } from "./FinancialLine";
+export { FinancialLine, type FoldFinancialHow, hasFigure } from "./FinancialLine";
 export { WorthLine } from "./WorthLine";
 export { FigureSource } from "./FigureSource";
 export { Lines } from "./card-parts";

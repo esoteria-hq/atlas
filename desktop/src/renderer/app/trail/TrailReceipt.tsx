@@ -1,6 +1,6 @@
 // A record's receipt, opened beside the list: what Atlas did in the user's name, as it went.
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import type { TrailUndo } from "../../../contract/generated";
 import { answerOf } from "../../api";
 import { useEngine } from "../../api/engine-context";
@@ -13,7 +13,7 @@ import { useRepZone } from "../../api/settings";
 import { clockIn, dateIn } from "../../lib/time";
 import { useLinks } from "../shell/links";
 import { byAtlasItself, byWords } from "./trail-words";
-import { FinancialLine, WorthLine } from "../approvals";
+import { FinancialLine, type FoldFinancialHow, WorthLine } from "../approvals";
 
 function kindOf(record: TrailRecord): string {
   if (record.worth === "answer" && !record.out) return "Answer";
@@ -32,7 +32,15 @@ const LEADS: Record<string, string> = {
   settings: "Open Settings",
 };
 
-export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose: () => void }) {
+export function TrailReceipt({
+  record,
+  onClose,
+  foldHow,
+}: {
+  record: TrailRecord;
+  onClose: () => void;
+  foldHow: Ref<FoldFinancialHow>;
+}) {
   const links = useLinks();
   const by = byWords(record.by);
   const zone = useRepZone();
@@ -97,7 +105,7 @@ export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose
         )}
       </dl>
       {record.financial ? (
-        <FinancialLine value={record.financial} />
+        <FinancialLine value={record.financial} foldHow={foldHow} />
       ) : (
         typeof record.worth === "object" && <WorthLine worth={record.worth} />
       )}
