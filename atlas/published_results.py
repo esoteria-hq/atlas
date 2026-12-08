@@ -45,15 +45,17 @@ async def publish_cloud_file(
     now: float,
     guard: Callable[[], None] | None = None,
     *,
+    source_task_id: str | None = None,
     source_epoch: int | None = None,
     copy_of: str | None = None,
 ) -> published_files.PublishedFile:
     with phase("artifact", task.session_id):
+        source = task.id if source_task_id is None else source_task_id
         epoch = task.epoch if source_epoch is None else source_epoch
         folder = task_folders.folder_of(
             database, task.session_id, now=datetime.fromtimestamp(now, UTC)
         )
-        info = await computer.file_info(path, task_id=task.id, epoch=epoch, folder=folder)
+        info = await computer.file_info(path, task_id=source, epoch=epoch, folder=folder)
         if info.size > config.cloud_capabilities().file_bytes:
             raise ValueError("This file is too big to publish.")
         if expected_digest and info.digest != expected_digest:
@@ -61,7 +63,7 @@ async def publish_cloud_file(
         content = await computer.read_file(
             path,
             expected_digest=info.digest,
-            task_id=task.id,
+            task_id=source,
             epoch=epoch,
             folder=folder,
         )

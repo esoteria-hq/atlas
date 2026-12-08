@@ -4,12 +4,14 @@ along, never a password or what a private fill typed, and Hand back starts it he
 once. A Chrome the idle check closed starts again with its form the same way."""
 
 import json
+import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from tests.conftest import local_proxy
 from tests.page_view import ref
+from tests.test_atlas_chrome_screen import Status, watching
 from tests.test_idle_browsers_close import Checks, Machine, task
 from tests.test_this_computer import TASK, navigate, on_this_computer
 from tests.test_this_computer_gives_memory_back import on_this_computer as with_runs_ending
@@ -17,7 +19,9 @@ from tests.test_this_computer_window import (
     chrome_is_running,
     chrome_launches,
     in_the_page,
+    quit_chrome_as_its_last_window_closes,
     take_over_in_a_window,
+    until,
 )
 
 SHOW = {"task_id": "here"}
@@ -309,3 +313,85 @@ def test_show_keeps_atlas_holding_and_carries_the_form_into_its_window(
         typed = in_the_page(data_dir, "here", "document.getElementById('name').value", visible=True)
         assert typed == "Dana"
         assert len(chrome_launches(launches)) == 2
+
+
+def test_closing_a_watched_window_with_the_pane_open_keeps_what_atlas_typed_when_chrome_quits(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/form.html").status_code == 200
+        with watching(service) as viewer:
+            assert service.post("/screen/show", json=SHOW).status_code == 200
+            viewer.until(Status, lambda status: status.window)
+            shown_page = service.post("/browser/snapshot", json=TASK)
+            assert shown_page.status_code == 200, shown_page.text
+            type_in(service, shown_page.json()["snapshot"], "Name", "Dana")
+            time.sleep(3.0)
+
+            quit_chrome_as_its_last_window_closes(data_dir, "here")
+
+            viewer.until(Status, lambda status: status.chrome == "live" and not status.window)
+            again = service.post("/browser/snapshot", json=TASK)
+            assert again.status_code == 200, again.text
+            assert '"Name" = "Dana"' in again.json()["snapshot"], again.text
+            assert in_the_page(data_dir, "here", "document.getElementById('name').value") == "Dana"
+
+
+def test_closing_a_watched_window_with_no_pane_keeps_what_atlas_typed_for_the_next_step(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/form.html").status_code == 200
+        assert service.post("/screen/show", json=SHOW).status_code == 200
+        shown_page = service.post("/browser/snapshot", json=TASK)
+        assert shown_page.status_code == 200, shown_page.text
+        type_in(service, shown_page.json()["snapshot"], "Name", "Dana")
+        time.sleep(3.0)
+
+        quit_chrome_as_its_last_window_closes(data_dir, "here")
+        until(lambda: not chrome_is_running(data_dir, "here"))
+
+        again = service.post("/browser/snapshot", json=TASK)
+        assert again.status_code == 200, again.text
+        assert '"Name" = "Dana"' in again.json()["snapshot"], again.text
+
+
+def test_closing_a_watched_window_when_chrome_quits_leaves_what_a_private_fill_typed_behind(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/private-kinds.html").status_code == 200
+        assert service.post("/screen/show", json=SHOW).status_code == 200
+        shown_page = service.post("/browser/snapshot", json=TASK)
+        assert shown_page.status_code == 200, shown_page.text
+        type_in(service, shown_page.json()["snapshot"], "Notes", "Call Lee on Monday")
+        filled = service.post(
+            "/browser/fill-private",
+            json={
+                **TASK,
+                "origin": pages,
+                "fields": [
+                    {
+                        "id": "query",
+                        "kind": "plain",
+                        "target": {"label": "Search"},
+                        "value": "acme-4417",
+                    }
+                ],
+                "submit_after_fill": False,
+            },
+        )
+        assert filled.status_code == 200, filled.text
+        assert [each["status"] for each in filled.json()["fields"]] == ["filled"]
+        time.sleep(3.0)
+
+        quit_chrome_as_its_last_window_closes(data_dir, "here")
+        until(lambda: not chrome_is_running(data_dir, "here"))
+
+        assert service.post("/browser/snapshot", json=TASK).status_code == 200
+        started_again = in_the_page(
+            data_dir,
+            "here",
+            "[document.getElementById('notes').value, document.getElementById('search').value]",
+        )
+        assert started_again == ["Call Lee on Monday", ""]

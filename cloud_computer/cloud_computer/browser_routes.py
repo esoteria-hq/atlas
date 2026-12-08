@@ -86,7 +86,8 @@ def _read_routes(app: FastAPI, service: Service) -> None:
     @app.post("/browser/fetch-file")
     async def fetch_resource(request: ResourceRequest) -> Page:
         return await service.browser.resources.fetch(
-            request, lambda: service.browsers.leases.validate(request.task_id, request.epoch)
+            request,
+            lambda: service.browsers.leases.validate(request.task_id, request.epoch, browser=True),
         )
 
     @app.post("/browser/diagnostics")

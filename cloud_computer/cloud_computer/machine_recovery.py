@@ -220,7 +220,9 @@ class Recovery:
         leases = service.browsers.leases
         if deleted:
             leases.delete(request.task_id, request.epoch)
-        elif not leases.stop(request.task_id, request.epoch):
+        elif not leases.stop(request.task_id, request.epoch, browser_only=request.browser_only):
+            return
+        if not deleted and request.browser_only:
             return
         async with self.lock:
             if self._status.mode == "hibernate" and self._status.phase != "awake":

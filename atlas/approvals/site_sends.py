@@ -109,7 +109,14 @@ async def look_for_sent(card: Card, using: Using) -> bool:
     url = str(card.payload["url"])
     try:
         page = await using.cloud_computer.navigate(
-            url, Asker(held_by.session_id, held_by.trigger, held_by.id, held_by.epoch)
+            url,
+            Asker(
+                held_by.session_id,
+                held_by.trigger,
+                held_by.id,
+                held_by.epoch,
+                browser_only=held_by.id != task.id,
+            ),
         )
     except CloudComputerError as error:
         logger.info("couldn't look for a website send: %s", error)

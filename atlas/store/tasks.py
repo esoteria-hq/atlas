@@ -746,16 +746,16 @@ def family_sessions(database: sqlite3.Connection, task: Task) -> list[str]:
 def browser_owner(database: sqlite3.Connection, task: Task) -> Task:
     """The task whose browser and Screen `task` uses now, at the epoch `task` browses there. A
     computerUse Subagent drives its parent's
-    (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md). On Atlas's Chrome a chat's
-    message carries on in the one its previous message used, while that one's owner completed, at
-    the sum of the epochs of the messages since the owner, its own last
+    (docs/adr/2026-10-30-computeruse-drives-its-parents-browser.md). Whenever Atlas has a browser,
+    a chat's message carries on in its previous message's Chrome while that owner completed, at
+    the sum of epochs since the owner, its own last
     (docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md). Any other uses its
     own."""
     if task.subagent_type == "computerUse" and task.parent_id:
         parent = find(database, task.parent_id)
         if parent is not None:
             return browser_owner(database, parent)
-    if task.parent_id is not None or browsing_place.where_atlas_browses() != "atlas_chrome":
+    if task.parent_id is not None or browsing_place.where_atlas_browses() == "none":
         return task
     messages = database.execute(
         "SELECT id,status,epoch FROM tasks WHERE session_id=? AND parent_id IS NULL "

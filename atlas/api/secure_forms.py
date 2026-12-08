@@ -129,7 +129,13 @@ async def _submitted(connection: RpcConnection, params: SecureFormSubmitParams) 
     computer = _computer(connection)
     now = connection.accounts.clock().timestamp()
     browsing = tasks.browser_owner(connection.database, task)
-    asker = Asker(browsing.session_id, task.trigger, browsing.id, browsing.epoch)
+    asker = Asker(
+        browsing.session_id,
+        task.trigger,
+        browsing.id,
+        browsing.epoch,
+        browser_only=browsing.id != task.id,
+    )
     plan = secure_form_saves.planned(form, values, params.saving)
     if not secure_forms.begin_submission(connection.database, form.id, now=now):
         raise RpcError(

@@ -13,7 +13,12 @@ from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.integrations.cloud_computer_files import upload_pieces
 from atlas.store.published_files import normal_path
 from atlas.store.task_folders import numbered
-from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer, computer_client
+from atlas.tools.cloud_computer_asks import (
+    STOPPED,
+    Stopped,
+    ask_whole_cloud_computer,
+    computer_client,
+)
 from atlas.tools.file_shape import file_bytes
 from atlas.tools.folders import plain
 from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
@@ -85,7 +90,7 @@ async def upload_to_cloud_computer(
             f"{folder}/ already holds {name} and {_MOST_NAMES - 1} copies of it."
         )
 
-    return await ask_cloud_computer(context, upload)
+    return await ask_whole_cloud_computer(context, upload)
 
 
 def _one_name(name: str) -> str:

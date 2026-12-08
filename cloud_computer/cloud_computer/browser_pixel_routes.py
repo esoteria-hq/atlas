@@ -44,7 +44,7 @@ def add_browser_pixel_routes(app: FastAPI, browsers: Browsers) -> None:
         return await browsers.current.browser.visual.click(
             request,
             browsers.leases.fence(request.task_id),
-            lambda: browsers.leases.validate(request.task_id, request.epoch),
+            lambda: browsers.leases.validate(request.task_id, request.epoch, browser=True),
         )
 
     @app.post("/browser/gesture-evidence")
@@ -60,5 +60,5 @@ def add_browser_pixel_routes(app: FastAPI, browsers: Browsers) -> None:
         return await browsers.current.browser.visual.drag(
             request,
             browsers.leases.fence(request.task_id),
-            lambda: browsers.leases.validate(request.task_id, request.epoch),
+            lambda: browsers.leases.validate(request.task_id, request.epoch, browser=True),
         )

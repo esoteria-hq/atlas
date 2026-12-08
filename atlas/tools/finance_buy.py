@@ -286,6 +286,7 @@ async def _checkout(context: ToolContext, pay_button: int) -> JsonObject:
         "evidence": str(evidence["digest"]),
         "task_id": browsing.task_id,
         "epoch": browsing.epoch,
+        **({"browser_only": True} if browsing.browser_only else {}),
     }
 
 

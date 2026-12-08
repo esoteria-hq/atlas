@@ -50,7 +50,7 @@ class Captures:
             if owner.display is None:
                 raise NotAllowed("Capture requires a task-owned Linux display.")
             async with owner.control.automation(), owner.mutex:
-                self._browsers.leases.validate(task_id, epoch)
+                self._browsers.leases.validate(task_id, epoch, browser=True)
                 if whole_page:
                     page = await owner.browser.picture(whole_page=True)
                     picture = base64.b64decode(page.jpeg)
@@ -58,7 +58,7 @@ class Captures:
                     await owner.browser.check_capture()
                     picture = await self._computer.capture(owner.display)
                     await owner.browser.check_capture()
-                self._browsers.leases.validate(task_id, epoch)
+                self._browsers.leases.validate(task_id, epoch, browser=True)
                 return picture
 
     def _output(
@@ -110,9 +110,9 @@ class Captures:
             owner.control.automation(),
             owner.mutex,
         ):
-            self._browsers.leases.validate(task_id, epoch)
+            self._browsers.leases.validate(task_id, epoch, browser=True)
             printed = await owner.browser.pdf(landscape=landscape)
-            self._browsers.leases.validate(task_id, epoch)
+            self._browsers.leases.validate(task_id, epoch, browser=True)
         self._storage.admit(len(printed))
         descriptor, path = self._output(task_id, folder, os.urandom(16).hex(), "pdf", stem="page")
         with os.fdopen(descriptor, "wb") as stream:
@@ -250,7 +250,7 @@ class Captures:
             self._save(request.recording_id, record)
             await asyncio.sleep(0.5)
             return None
-        self._browsers.leases.validate(request.task_id, request.epoch)
+        self._browsers.leases.validate(request.task_id, request.epoch, browser=True)
         try:
             return await self.frame(request.task_id, request.epoch)
         except (BrowserRefusal, ControlHeld) as error:
@@ -264,7 +264,7 @@ class Captures:
         answer = self.status(request)
         if answer.status != "paused":
             return answer
-        self._browsers.leases.validate(request.task_id, request.epoch)
+        self._browsers.leases.validate(request.task_id, request.epoch, browser=True)
         assert request.task_id is not None
         if self._browsers.control(request.task_id).holder != "atlas":
             raise ControlHeld("Hand back before resuming capture.")

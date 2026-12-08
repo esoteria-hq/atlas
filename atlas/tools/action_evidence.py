@@ -9,7 +9,12 @@ from atlas.store.published_files import normal_path
 from atlas.tool_names import old_names
 from atlas.tools import folders
 from atlas.tools.action_context import Refused
-from atlas.tools.cloud_computer_asks import ask_cloud_computer, computer_client, run_asker
+from atlas.tools.cloud_computer_asks import (
+    ask_cloud_computer,
+    ask_whole_cloud_computer,
+    computer_client,
+    run_asker,
+)
 from atlas.tools.registry import JsonObject, ToolContext
 
 LOOK_FIRST = {
@@ -159,13 +164,13 @@ async def _named_files(command: str, context: ToolContext) -> list[JsonObject]:
     for path in list(paths)[:6]:
         path = normal_path(path, folder=folder)
         try:
-            info = await ask_cloud_computer(
+            info = await ask_whole_cloud_computer(
                 context, lambda client, asker, path=path: client.file_info(path, asker=asker)
             )
             if info.size > _FILE_BYTES:
                 named.append({"path": path, "size": info.size, "shown": False})
                 continue
-            content = await ask_cloud_computer(
+            content = await ask_whole_cloud_computer(
                 context,
                 lambda client, asker, path=path, digest=info.digest: client.read_file(
                     path, digest, asker=asker
