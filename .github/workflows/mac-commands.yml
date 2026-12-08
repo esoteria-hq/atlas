@@ -28,6 +28,9 @@ on:
       - ".github/workflows/mac-commands.yml"
 
 # A PR's newer push replaces its older run. Merge candidates run to the end through ci.yml.
+permissions:
+  contents: read
+
 concurrency:
   group: mac-commands-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

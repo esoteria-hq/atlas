@@ -7,6 +7,7 @@ selects the latest release of each API. All downloads finish before any catalogu
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlsplit
 
 import yaml
 from catalogue_steps import CATALOGUES, Json, fetched
@@ -30,8 +31,8 @@ def downloaded(url: str) -> Json:
 
 def compact(document: Json, source: str, prefix: str = "") -> Json:
     operations: list[Json] = []
-    server = document.get("servers", [{"url": ""}])[0]["url"]
-    base = "/public/v0" if "api.clay.com" in server else ""
+    server = str(document.get("servers", [{"url": ""}])[0]["url"])
+    base = "/public/v0" if urlsplit(server).hostname == "api.clay.com" else ""
     if "pipedrive" in server:
         base = "/api/v2" if "v2" in source else "/api/v1"
     for path, item in document["paths"].items():
