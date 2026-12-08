@@ -299,19 +299,19 @@ class _PageScreen:
         await asyncio.gather(*self._tasks, return_exceptions=True)
         async with self._aiming:
             if self._lens is not None:
-                await self._between_steps(self._close_lens)
+                await self._once_between_steps(self._close_lens)
 
     async def _close_lens(self) -> None:
         lens, self._lens = self._lens, None
         if lens is not None:
             await finish_cleanup(lens.close())
 
-    async def _between_steps(self, then: Callable[[], Awaitable[None]]) -> None:
+    async def _once_between_steps(self, then: Callable[[], Awaitable[None]]) -> None:
         loop = asyncio.get_running_loop()
         until = loop.time() + _RESTORE_WAITS_AT_MOST
         while loop.time() < until:
-            async with self._browsers.between_steps(self._task_id) as free:
-                if free:
+            async with self._browsers.between_steps(self._task_id, wait=False) as gap:
+                if gap.free:
                     await then()
                     return
             await asyncio.sleep(self._tick)
@@ -385,10 +385,10 @@ class _PageScreen:
         if held or (sight.tab == lens.tab and sight.fit == lens.fit):
             await lens.aim(sight, layout=layout)
         else:
-            async with self._browsers.between_steps(self._task_id) as free:
+            async with self._browsers.between_steps(self._task_id, wait=False) as gap:
                 kept = (
                     sight
-                    if free
+                    if gap.free
                     else replace(sight, fit=lens.fit if sight.tab == lens.tab else None)
                 )
                 await lens.aim(kept, layout=layout)

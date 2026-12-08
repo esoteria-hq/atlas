@@ -256,8 +256,8 @@ def test_with_no_chrome_for_the_task_nothing_waits_for_a_gap_between_atlas_steps
     )
 
     async def between_steps() -> bool:
-        async with browsers.between_steps("never-opened") as free:
-            return free
+        async with browsers.between_steps("never-opened", wait=False) as gap:
+            return gap.free
 
     assert asyncio.run(between_steps())
 

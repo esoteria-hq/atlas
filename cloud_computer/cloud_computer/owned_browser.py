@@ -3,6 +3,8 @@ its window."""
 
 import asyncio
 import contextlib
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,8 +41,65 @@ class OwnedBrowser:
                 await self.browser.set_pages_state("active")
                 self.frozen = False
 
+    def keeps_what_atlas_typed(self, now: float) -> bool:
+        """Whether its page holds what a restart would lose: a send waiting for the user's yes,
+        values a Secure Form typed, or a form the user is asked to fill."""
+        return (
+            self.browser.has_parked()
+            or bool((held := self.browser.held_fills) and held.values())
+            or self.form_waits_until > now
+        )
+
+    @property
+    def window_open(self) -> bool:
+        return self.shown and self.browser.running and not self.closed_by_the_user
+
     async def thawed_for_closing(self) -> None:
         """Thawed, so its pages' sign-ins are read from running pages as it closes; one that won't
         thaw still closes."""
         with contextlib.suppress(Exception):
             await self.wait_unfrozen()
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A gap between a task's browser requests (`Browsers.between_steps`): its Chrome's entry, or
+    None while it has none, and whether no request of the task's is under way."""
+
+    entry: OwnedBrowser | None
+    free: bool = True
+
+
+@asynccontextmanager
+async def between_steps(
+    owned: dict[str | None, OwnedBrowser], lock: asyncio.Lock, task_id: str | None, *, wait: bool
+) -> AsyncGenerator[Gap]:
+    """A gap between the task's browser requests, holding its mutex so a request that starts
+    meanwhile waits; a task with no Chrome is always between steps. It waits for the step under way
+    outside `lock`, which every task's browser shares, so other tasks' steps go on, then holds that
+    lock too, so the task's Chrome can be started or replaced. With `wait` False (the pane changing
+    the page's layout) it takes neither: a request under way makes the gap not `free`."""
+    if not wait:
+        entry = owned.get(task_id)
+        if entry is None:
+            yield Gap(None)
+        elif entry.requests or entry.mutex.locked():
+            yield Gap(entry, free=False)
+        else:
+            async with entry.mutex:
+                yield Gap(entry)
+        return
+    while True:
+        if (stepping := owned.get(task_id)) is not None:
+            async with stepping.mutex:
+                pass
+        async with lock:
+            entry = owned.get(task_id)
+            if entry is None:
+                yield Gap(None)
+                return
+            if entry.mutex.locked():
+                continue
+            async with entry.mutex:
+                yield Gap(entry)
+                return
