@@ -418,3 +418,21 @@ def test_the_bar_refuses_an_address_atlas_doesnt_open_and_the_page_stays(
         address_stays(data_dir, shown.url, 1.5)
         field_becomes(data_dir, "here", "Dana")
         hand_back(service)
+
+
+def test_a_chrome_started_again_hidden_after_a_watched_window_is_laid_out_at_the_panes_size(
+    data_dir: Path, pages: str, recording_chrome: Path, a_screen: None
+) -> None:
+    machine, checks = Machine(), Checks()
+    with with_runs_ending(data_dir, machine, checks, chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        with watching(service) as viewer:
+            layout_becomes(data_dir, "here", "900x600@1")
+            assert service.post("/screen/show", json={"task_id": "here"}).status_code == 200
+            viewer.until(Status, lambda status: status.window)
+            assert service.post("/browser/release", json=TASK).status_code == 200
+
+            checks.run()
+
+            viewer.until(Status, lambda status: status.chrome == "live" and not status.window)
+            layout_becomes(data_dir, "here", "900x600@1")
