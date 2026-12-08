@@ -56,6 +56,8 @@ class TaskFences:
 
     def release(self, body: Json) -> None:
         task_id = body.get("task_id")
+        if task_id is None:
+            return
         self._browser_lapsed.discard(task_id)
         if self._browser_epochs.get(task_id, 0) <= self._epochs.get(task_id, 0):
             self._lapsed.discard(task_id)
