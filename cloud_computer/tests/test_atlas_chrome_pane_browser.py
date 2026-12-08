@@ -536,3 +536,32 @@ def test_form_carry_preserves_contenteditable_shadow_dom_and_query_redirects(
             "document.getElementById('shadow-host').shadowRoot.getElementById('inner-name').value]",
         )
         assert restored == ["Draft note", "Shadow Alice"]
+
+
+def test_page_screen_sends_crisp_png_on_settle_and_updates_cursor_on_hover(
+    data_dir: Path, pages: str
+) -> None:
+    from cloud_computer.page_screen_frames import CrispFrame, CursorShown, Pointer
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            """
+            document.body.innerHTML =
+              '<a href="#go" id="lnk" style="display:block;position:fixed;' +
+              'left:0;top:0;width:300px;height:200px">Go</a>' +
+              '<input id="inp" style="position:fixed;left:0;top:250px;width:300px;height:100px" />';
+            """,
+        )
+        with watching(service) as viewer:
+            crisp = viewer.until(CrispFrame)
+            assert crisp.png.startswith(b"\x89PNG\r\n\x1a\n")
+            take_over(service)
+            viewer.send(Pointer(crisp.seq, 0.1, 0.1, "move", "none", 0, 0, 0, 0))
+            assert viewer.until(CursorShown, lambda c: c.cursor == "pointer")
+            time.sleep(0.1)
+            viewer.send(Pointer(crisp.seq, 0.1, 0.5, "move", "none", 0, 0, 0, 0))
+            assert viewer.until(CursorShown, lambda c: c.cursor == "text")
+            hand_back(service)

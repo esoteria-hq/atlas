@@ -21,6 +21,7 @@ import sys
 from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
+from typing import cast, get_args
 from urllib.parse import urlsplit
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
@@ -28,12 +29,16 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browsers import Browsers
 from cloud_computer.page_screen_frames import (
+    MAX_PNG,
     MAX_TABS,
     MAX_TEXT,
     MAX_URL,
     Button,
     Copied,
     Copy,
+    CrispFrame,
+    CursorName,
+    CursorShown,
     DialogAnswer,
     DialogKind,
     DialogShown,
@@ -66,6 +71,9 @@ NARROWEST = 768
 SHARPEST = 2.0
 CLOSES_UNREADABLE = 4400
 _SHAPES_KEPT = 64
+_SETTLE_DELAY = 0.35
+_CURSOR_INTERVAL = 0.08
+_VALID_CURSORS: frozenset[str] = frozenset(get_args(CursorName))
 
 type Input = Pointer | Key | Text | Copy | Nav | TabAction | DialogAnswer | FindInPage | ZoomPage
 
@@ -255,6 +263,10 @@ class _PageScreen:
         self._opens_chrome = True
         self._last: bytes | None = None
         self._seq = 0
+        self._settle_task: asyncio.Task[None] | None = None
+        self._capturing_crisp = False
+        self._cursor: CursorName = "default"
+        self._cursor_at_time = 0.0
         self._shapes: OrderedDict[int, tuple[float, float]] = OrderedDict()
         self._input: deque[tuple[Input, _Viewer]] = deque()
         self._held_keys: dict[str, tuple[Key, Keys]] = {}
@@ -322,6 +334,7 @@ class _PageScreen:
         self._has_input.set()
 
     async def stop(self) -> None:
+        self._cancel_settle()
         for each in self._tasks:
             each.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
@@ -329,7 +342,13 @@ class _PageScreen:
             if self._lens is not None:
                 await self._once_between_steps(self._close_lens)
 
+    def _cancel_settle(self) -> None:
+        task, self._settle_task = self._settle_task, None
+        if task is not None and not task.done():
+            task.cancel()
+
     async def _close_lens(self) -> None:
+        self._cancel_settle()
         lens, self._lens = self._lens, None
         if lens is not None:
             await finish_cleanup(lens.close())
@@ -351,6 +370,7 @@ class _PageScreen:
             if lens is None:
                 return
             await self._release_held(lens)
+            self._tell_cursor("default")
             if lens.dialog_open:
                 await lens.dismiss_dialog()
             tab = self._user_tab or lens.tab
@@ -515,12 +535,49 @@ class _PageScreen:
 
     def _framed(self, jpeg: bytes, page: tuple[float, float]) -> None:
         self._seq += 1
-        self._shapes[self._seq] = page
+        seq = self._seq
+        self._shapes[seq] = page
         while len(self._shapes) > _SHAPES_KEPT:
             self._shapes.popitem(last=False)
-        self._last = encode(PageFrame(self._seq, jpeg))
+        self._last = encode(PageFrame(seq, jpeg))
         for viewer in self._viewers:
             viewer.show(self._last)
+        if not self._capturing_crisp:
+            self._cancel_settle()
+            self._settle_task = asyncio.create_task(self._capture_settled(seq))
+
+    async def _capture_settled(self, expected_seq: int) -> None:
+        try:
+            await asyncio.sleep(_SETTLE_DELAY)
+        except asyncio.CancelledError:
+            return
+        if self._seq != expected_seq or not self._viewers:
+            return
+        lens = self._lens
+        if lens is None or lens.dialog_open:
+            return
+        self._capturing_crisp = True
+        try:
+            png = await lens.capture_crisp()
+        finally:
+            self._capturing_crisp = False
+        if png is None or len(png) > MAX_PNG or not self._viewers:
+            return
+        try:
+            encoded = encode(CrispFrame(self._seq, png))
+        except FrameRefused:
+            return
+        self._last = encoded
+        for viewer in self._viewers:
+            viewer.show(encoded)
+
+    def _tell_cursor(self, name: str) -> None:
+        cursor = cast(CursorName, name if name in _VALID_CURSORS else "default")
+        if cursor != self._cursor:
+            self._cursor = cursor
+            encoded = encode(CursorShown(cursor))
+            for viewer in self._viewers:
+                viewer.say(encoded)
 
     def _opened(self, target_id: str, opener_id: str | None) -> None:
         if (
@@ -566,6 +623,11 @@ class _PageScreen:
                     self._held_buttons[said.button] = (px, py)
                 elif said.action == "up" and said.button != "none":
                     self._held_buttons.pop(said.button, None)
+                elif said.action == "move":
+                    now = asyncio.get_running_loop().time()
+                    if now - self._cursor_at_time >= _CURSOR_INTERVAL:
+                        self._cursor_at_time = now
+                        self._tell_cursor(await lens.cursor_at(px, py))
             case Key():
                 await lens.press(chrome_key(said, viewer=viewer.keys, chrome=self._keys))
                 if said.action == "down":

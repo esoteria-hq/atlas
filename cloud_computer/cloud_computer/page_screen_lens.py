@@ -275,6 +275,59 @@ class PageLens:
         with contextlib.suppress(Exception):
             await self._on_page("Runtime.evaluate", {"expression": expr, "returnByValue": True})
 
+    async def capture_crisp(self) -> bytes | None:
+        """Capture one lossless PNG of the settled active tab, or None if unavailable."""
+        if self._session is None or self.dialog_open:
+            return None
+        try:
+            answer = await self._on_page(
+                "Page.captureScreenshot", {"format": "png", "fromSurface": True}
+            )
+            encoded = answer.get("data")
+            if not isinstance(encoded, str) or not encoded:
+                return None
+            return base64.b64decode(encoded)
+        except Exception:  # noqa: BLE001 - crisp refresh is best-effort; JPEG stream continues
+            return None
+
+    async def cursor_at(self, x: float, y: float) -> str:
+        """Resolve the effective CSS cursor keyword at CSS viewport point `(x, y)`."""
+        if self._session is None or self.dialog_open:
+            return "default"
+        expr = f"""(() => {{
+            let el = document.elementFromPoint({x!r}, {y!r});
+            while (el && el.shadowRoot) {{
+                const inner = el.shadowRoot.elementFromPoint({x!r}, {y!r});
+                if (!inner || inner === el) break;
+                el = inner;
+            }}
+            if (!el) return "default";
+            const raw = getComputedStyle(el).cursor || "auto";
+            const token = raw.split(",").pop().trim().toLowerCase();
+            if (token && token !== "auto") return token;
+            if (el.isContentEditable) return "text";
+            const tag = el.tagName;
+            if (tag === "TEXTAREA") return "text";
+            if (tag === "INPUT") {{
+                const t = (el.type || "text").toLowerCase();
+                const nonText = [
+                    "button", "submit", "reset", "checkbox", "radio", "range", "color", "file",
+                ];
+                return nonText.includes(t) ? "pointer" : "text";
+            }}
+            if (el.closest("a[href], button, [role='button'], summary, label, select"))
+                return "pointer";
+            return "default";
+        }})()"""
+        try:
+            answer = await self._on_page(
+                "Runtime.evaluate", {"expression": expr, "returnByValue": True}
+            )
+            value = answer.get("result", {}).get("value")
+            return value if isinstance(value, str) else "default"
+        except Exception:  # noqa: BLE001 - cursor hint is best-effort
+            return "default"
+
     async def point(
         self, pointer: Pointer, x: float, y: float, *, modifiers: int | None = None
     ) -> None:

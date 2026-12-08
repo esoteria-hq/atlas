@@ -80,7 +80,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   sizes.observe(target);
   window.addEventListener("resize", sendView, { signal });
 
-  let newest: { seq: number; jpeg: Uint8Array } | null = null;
+  let newest: { seq: number; bytes: Uint8Array; mime: "image/jpeg" | "image/png" } | null = null;
   let painting = false;
   const paintNewest = () => {
     const next = newest;
@@ -90,7 +90,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       return;
     }
     painting = true;
-    createImageBitmap(new Blob([next.jpeg.slice()], { type: "image/jpeg" })).then(
+    createImageBitmap(new Blob([next.bytes.slice()], { type: next.mime })).then(
       (bitmap) => {
         if (!leaving) {
           if (canvas.width !== bitmap.width) canvas.width = bitmap.width;
@@ -116,8 +116,13 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
 
   const heard = (message: ToViewer) => {
     if (message.type === "frame") {
-      newest = message;
+      newest = { seq: message.seq, bytes: message.jpeg, mime: "image/jpeg" };
       if (!painting) paintNewest();
+    } else if (message.type === "crisp_frame") {
+      newest = { seq: message.seq, bytes: message.png, mime: "image/png" };
+      if (!painting) paintNewest();
+    } else if (message.type === "cursor") {
+      if (!viewOnly) canvas.style.cursor = message.cursor;
     } else if (message.type === "status") {
       statuses.forEach((listener) => listener({ chrome: message.chrome, window: message.window }));
     } else if (message.type === "page") {
@@ -303,6 +308,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       viewOnly = only;
       if (only) {
         pressedButtons.clear();
+        canvas.style.cursor = "";
         field.blur();
         delete target.dataset.keysPass;
       } else {

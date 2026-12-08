@@ -29,6 +29,7 @@ MAX_HEADER = 1024 * 1024
 MAX_TEXT = 256 * 1024
 """The most UTF-16 code units (a JavaScript string's length) a `text` or `copied` carries."""
 MAX_JPEG = 8 * 1024 * 1024
+MAX_PNG = 16 * 1024 * 1024
 MAX_SIDE = 16_384
 MAX_SCALE = 16
 MAX_URL = 8192
@@ -47,6 +48,34 @@ KeyAction = Literal["down", "up"]
 NavAction = Literal["back", "forward", "reload", "go"]
 TabOp = Literal["switch", "new", "close"]
 DialogKind = Literal["alert", "confirm", "prompt", "beforeunload"]
+CursorName = Literal[
+    "default",
+    "pointer",
+    "text",
+    "move",
+    "grab",
+    "grabbing",
+    "not-allowed",
+    "wait",
+    "progress",
+    "crosshair",
+    "help",
+    "zoom-in",
+    "zoom-out",
+    "col-resize",
+    "row-resize",
+    "ew-resize",
+    "ns-resize",
+    "nesw-resize",
+    "nwse-resize",
+    "all-scroll",
+    "copy",
+    "alias",
+    "cell",
+    "context-menu",
+    "vertical-text",
+    "none",
+]
 MAX_TABS = 64
 
 
@@ -120,6 +149,21 @@ class DialogShown:
     message: str
     default_text: str
     open: bool
+
+
+@dataclass(frozen=True, slots=True)
+class CrispFrame:
+    """A lossless PNG picture of the settled page for `seq`, keeping text crisp at rest."""
+
+    seq: int
+    png: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class CursorShown:
+    """The CSS cursor under the user's pointer on the page."""
+
+    cursor: CursorName
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,13 +259,24 @@ class ZoomPage:
     level: float
 
 
-type ToViewer = PageFrame | Status | Copied | PageShown | GoRefused | TabsShown | DialogShown
+type ToViewer = (
+    PageFrame
+    | Status
+    | Copied
+    | PageShown
+    | GoRefused
+    | TabsShown
+    | DialogShown
+    | CrispFrame
+    | CursorShown
+)
 type FromViewer = (
     View | Pointer | Key | Text | Copy | Nav | TabAction | DialogAnswer | FindInPage | ZoomPage
 )
 
 _HEAD = struct.Struct(">BI")
 _JPEG_START = b"\xff\xd8"
+_PNG_START = b"\x89PNG\r\n\x1a\n"
 _SURROGATE = re.compile("[\ud800-\udfff]")
 _WIRE_NAMES = {"key_code": "keyCode", "default_text": "defaultText", "tab_id": "tabId"}
 
@@ -237,11 +292,16 @@ def _wire_value(value: Any) -> Any:
 def encode(message: ToViewer | FromViewer) -> bytes:
     """The message's bytes. FrameRefused for one the other side would refuse."""
     kind = _KIND_OF[type(message)]
-    body = message.jpeg if isinstance(message, PageFrame) else b""
+    if isinstance(message, PageFrame):
+        body = message.jpeg
+    elif isinstance(message, CrispFrame):
+        body = message.png
+    else:
+        body = b""
     header = {
         _WIRE_NAMES.get(field.name, field.name): _wire_value(getattr(message, field.name))
         for field in fields(message)
-        if field.name != "jpeg"
+        if field.name not in ("jpeg", "png")
     }
     _PARSERS[kind](header, body)
     raw = _json(header).encode("utf-8")
@@ -420,6 +480,17 @@ def _dialog(header: dict[str, Any], body: bytes) -> DialogShown:
     )
 
 
+def _crisp_frame(header: dict[str, Any], body: bytes) -> CrispFrame:
+    if not body.startswith(_PNG_START) or len(body) > MAX_PNG:
+        raise FrameRefused(f"a crisp frame carries a PNG of at most {MAX_PNG} bytes")
+    return CrispFrame(_int(header, "seq", 0, MAX_SEQ), bytes(body))
+
+
+def _cursor(header: dict[str, Any], body: bytes) -> CursorShown:
+    _no_body(body)
+    return CursorShown(_one_of(header, "cursor", get_args(CursorName)))
+
+
 def _view(header: dict[str, Any], body: bytes) -> View:
     _no_body(body)
     scale = _number(header, "scale", 0, MAX_SCALE)
@@ -508,6 +579,8 @@ _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x05: _go_refused,
     0x06: _tabs,
     0x07: _dialog,
+    0x08: _crisp_frame,
+    0x09: _cursor,
 }
 _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x41: _view,
@@ -533,6 +606,8 @@ _KIND_OF: dict[type, int] = {
     GoRefused: 0x05,
     TabsShown: 0x06,
     DialogShown: 0x07,
+    CrispFrame: 0x08,
+    CursorShown: 0x09,
     View: 0x41,
     Pointer: 0x42,
     Key: 0x43,

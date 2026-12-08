@@ -9,6 +9,7 @@ export const MAX_TEXT = 256 * 1024;
 /** The longest address, in UTF-16 code units, a `nav` carries. */
 export const MAX_URL = 8192;
 const MAX_JPEG = 8 * 1024 * 1024;
+const MAX_PNG = 16 * 1024 * 1024;
 const MAX_SIDE = 16_384;
 const MAX_SCALE = 16;
 const MAX_COUNT = 2 ** 31 - 1;
@@ -22,6 +23,35 @@ const MODIFIERS = ALT | CTRL | META | SHIFT;
 export type Keys = "mac" | "pc";
 export type TabOp = "switch" | "new" | "close";
 export type DialogKind = "alert" | "confirm" | "prompt" | "beforeunload";
+export const CURSORS = [
+  "default",
+  "pointer",
+  "text",
+  "move",
+  "grab",
+  "grabbing",
+  "not-allowed",
+  "wait",
+  "progress",
+  "crosshair",
+  "help",
+  "zoom-in",
+  "zoom-out",
+  "col-resize",
+  "row-resize",
+  "ew-resize",
+  "ns-resize",
+  "nesw-resize",
+  "nwse-resize",
+  "all-scroll",
+  "copy",
+  "alias",
+  "cell",
+  "context-menu",
+  "vertical-text",
+  "none",
+] as const;
+export type CursorName = (typeof CURSORS)[number];
 export interface TabItem {
   id: string;
   url: string;
@@ -46,7 +76,9 @@ export type ToViewer =
   | { type: "page"; url: string; title: string; back: boolean; forward: boolean }
   | { type: "go_refused"; url: string }
   | { type: "tabs"; tabs: TabItem[] }
-  | { type: "dialog"; kind: DialogKind; message: string; defaultText: string; open: boolean };
+  | { type: "dialog"; kind: DialogKind; message: string; defaultText: string; open: boolean }
+  | { type: "crisp_frame"; seq: number; png: Uint8Array }
+  | { type: "cursor"; cursor: CursorName };
 
 /**
  * `view`: the drawing area in CSS pixels, the pixel ratio and the user's keys, first and on every
@@ -275,6 +307,36 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
         defaultText: string(header, "defaultText", MAX_URL),
         open: bool(header, "open"),
       };
+    },
+  ],
+  [
+    0x08,
+    (header, body) => {
+      const pngMagic =
+        body.length >= 8 &&
+        body[0] === 0x89 &&
+        body[1] === 0x50 &&
+        body[2] === 0x4e &&
+        body[3] === 0x47 &&
+        body[4] === 0x0d &&
+        body[5] === 0x0a &&
+        body[6] === 0x1a &&
+        body[7] === 0x0a;
+      if (!pngMagic || body.length > MAX_PNG) {
+        throw new FrameRefused(`a crisp frame carries a PNG of at most ${MAX_PNG} bytes`);
+      }
+      return {
+        type: "crisp_frame",
+        seq: int(header, "seq", 0, Number.MAX_SAFE_INTEGER),
+        png: body,
+      };
+    },
+  ],
+  [
+    0x09,
+    (header, body) => {
+      noBody(body);
+      return { type: "cursor", cursor: oneOf(header, "cursor", CURSORS) };
     },
   ],
 ]);

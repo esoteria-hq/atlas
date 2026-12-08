@@ -557,4 +557,17 @@ describe("the page view", () => {
     socket.receive(copied("kept"));
     expect(written).toEqual(["kept"]);
   });
+
+  it("paints crisp PNG frames on settle and updates/resets the CSS cursor", async () => {
+    const { view, socket, canvas } = await opened();
+    socket.receive(bytesOf("crisp png frame"));
+    await settle();
+    expect(canvas.width).toBe(1600);
+
+    socket.receive(bytesOf("cursor pointer"));
+    expect(canvas.style.cursor).toBe("pointer");
+
+    view.setViewOnly(true);
+    expect(canvas.style.cursor).toBe("");
+  });
 });

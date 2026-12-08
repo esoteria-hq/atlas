@@ -16,7 +16,17 @@ _TWINS = (
     "change page_screen_frames.py and desktop/src/renderer/app/screen/page-frames.ts together,"
     " and tests/page_screen_frames.json with them: both sides pass that file"
 )
-_TO_VIEWER = {"frame", "status", "copied", "page", "go_refused", "tabs", "dialog"}
+_TO_VIEWER = {
+    "frame",
+    "status",
+    "copied",
+    "page",
+    "go_refused",
+    "tabs",
+    "dialog",
+    "crisp_frame",
+    "cursor",
+}
 
 
 def _bytes(value: Any) -> bytes:
@@ -83,6 +93,10 @@ def _message(fields: dict[str, Any]) -> frames.ToViewer | frames.FromViewer:
             return frames.DialogShown(
                 fields["kind"], fields["message"], fields["defaultText"], fields["open"]
             )
+        case "crisp_frame":
+            return frames.CrispFrame(fields["seq"], _bytes(fields["png"]))
+        case "cursor":
+            return frames.CursorShown(fields["cursor"])
         case "tab":
             return frames.TabAction(fields["action"], fields["tabId"], fields["url"])
         case "dialog_answer":
@@ -119,6 +133,8 @@ def test_the_examples_cover_every_kind() -> None:
         "nav",
         "tabs",
         "dialog",
+        "crisp_frame",
+        "cursor",
         "tab",
         "dialog_answer",
         "find",

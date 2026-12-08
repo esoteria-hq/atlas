@@ -276,6 +276,23 @@
         "level": 1.25
       },
       "hex": "4a0000000e7b226c6576656c223a312e32357d"
+    },
+    {
+      "name": "crisp png frame",
+      "message": {
+        "type": "crisp_frame",
+        "seq": 7,
+        "png": "89504e470d0a1a0a0000000d49484452"
+      },
+      "hex": "08000000097b22736571223a377d89504e470d0a1a0a0000000d49484452"
+    },
+    {
+      "name": "cursor pointer",
+      "message": {
+        "type": "cursor",
+        "cursor": "pointer"
+      },
+      "hex": "09000000147b22637572736f72223a22706f696e746572227d"
     }
   ],
   "decoded": [
