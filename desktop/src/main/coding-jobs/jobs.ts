@@ -1,31 +1,10 @@
-// Coding jobs on this Mac (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`, `.transcript`,
-// `.remove`, `.pull_request`, `pull-request.ts`; a finished job's side copy goes once its Work
-// branch is done, `clear-away.ts`):
-// one long-running job each, in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in
-// the user's own checkout. The repository is cloned into the folder's `repo` with the user's own
-// GitHub sign-in onto the job's Work branch, from the ref its start names (`clone.ts`), or, for
-// one of the user's Project folders, `repo` is a side copy of it on that branch (`side-copy.ts`);
-// the coding agent (the user's Claude Code or Codex under their own sign-in, or Atlas's coding agent through
-// the model relay, OpenCode's server of the job's own, `opencode.ts`; each takes its turns in
-// `own-agent-turns.ts` or `atlas-agent-turns.ts`) works there, as one process group in the job's
-// box (`box.ts`), which writes only its repository and state folder and sees none of the user's
-// git or GitHub sign-ins; a follow-up reaches Atlas's coding agent at its next step (steer), after
-// its reply (queue) or by stopping its turn (interrupt), and the user's own after their turn. Once
-// done, the app pushes the branch it ended on (`ended-on.ts`) with the user's sign-in from a copy
-// of its own (leased on the commit it last pushed there, so a rewritten branch goes, and any other
-// branch only made or moved forward, so someone else's push is kept) and
-// opens its pull request with the user's `gh` when that is signed in. Everything the app keeps of the job (its record, prompts,
-// the coding agent's events and log, its transcript) is in the folder beside the repository, where
-// the box writes nothing. Each turn's files go into the repository's `uploads/` and are named in
-// its prompt (`uploads.ts`), and Atlas's coding skills are given the coding agent in the folder
-// (`skills.ts`).
-// How a turn ended is told to the engine over the device line, again after each hello until the
-// engine says it heard it (`coding_job_heard`); a job Atlas quitting cut short is told as failed
-// when Atlas starts again (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-// One coding agent runs at most `MOST_RUNNING` jobs at once, as on the cloud computer: a run past
-// that (a start, or a follow-up starting an ended job again) is taken and waits its turn
-// (`waiting`), first come first served, and starts on its own once one of that agent's jobs ends;
-// one stopped while it waits never starts.
+// Coding jobs on this computer (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`,
+// `.transcript`, `.diff`, `.open_folder`, `.remove`, `.pull_request`, `.check`):
+// each runs in its own folder under `~/Atlas/coding-jobs/<job id>` (cloned repo, git worktree
+// side copy of a Project folder, or new empty repo) inside the job's box (`box.ts`), with
+// uploads in `uploads/` and coding skills copied in (`skills.ts`). Finished turns push the
+// branch and open a PR with the user's `gh`, notify the engine (`coding_job_ended` /
+// `coding_job_heard`), and cap concurrent runs per agent at `MOST_RUNNING` (queued as `waiting`).
 import { spawn } from "node:child_process";
 import { loginEnvironment } from "../login-environment";
 import {
@@ -44,6 +23,7 @@ import { pathToFileURL } from "node:url";
 import {
   CODING_JOBS,
   type CodingCommit,
+  type CodingHarnessSpec,
   type CodingJobOnTheMac,
   type CodingRelay,
   type CodingStartParams,
@@ -71,7 +51,15 @@ import { OpenCodeDown } from "./opencode";
 import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
-import { commitsIn, diffIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
+import {
+  commitsIn,
+  diffIn,
+  type GitRead,
+  namedIn,
+  progressIn,
+  savedArtifacts,
+  transcriptDiffIn,
+} from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
@@ -89,9 +77,13 @@ import {
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
+  BROKE,
+  HALTS,
+  initialKept,
   type Kept,
   keptFrom,
   type Live,
+  QUIT,
   readText,
   type Said,
   type Spawned,
@@ -101,7 +93,13 @@ import {
   pushedOf,
 } from "./turn";
 import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
-import { foundBy, refuseWithoutGit, withoutGh } from "./user-tools";
+import {
+  agentNameOf,
+  checkCommands,
+  refuseWithoutGit,
+  resolveAgentBinary,
+  withoutGh,
+} from "./user-tools";
 import { COMPUTER } from "../computer-word";
 
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
@@ -138,6 +136,8 @@ export interface CodingJobPorts {
   engine?: () => string | null;
   /** How long the sweep of the locks a turn left waits: `SWEEP_TIMES` unless given. */
   sweep?: SweepTimes;
+  /** Reveals a local job's repository folder in the user's file manager. */
+  openFolder?: (folder: string) => Promise<boolean>;
   ended(job: CodingJobOnTheMac): void;
 }
 
@@ -152,6 +152,9 @@ export interface LocalCodingJobs {
     | "coding.transcript"
     | "coding.remove"
     | "coding.pull_request"
+    | "coding.check"
+    | "coding.diff"
+    | "coding.open_folder"
   >;
   /** The ends the engine hasn't said it heard, told again (after each hello). */
   tellAgain(): void;
@@ -164,22 +167,10 @@ export interface LocalCodingJobs {
   clearAway(): Promise<void>;
 }
 
-const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
-const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
-const ATLAS_NAME = "Atlas's coding agent";
-const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
-  stopped: { state: "stopped", error: null },
-  quit: { state: "failed", error: QUIT },
-  overtime: {
-    state: "failed",
-    error:
-      "It worked past its time limit of a day, so Atlas stopped it; what it did so far is in its folder.",
-  },
-};
-
 export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   const root = join(ports.home, CODING_JOBS_FOLDER);
   const live = new Map<string, Live>();
+  const starting = new Map<string, Promise<CodingJobOnTheMac>>();
   const queue: { state: Live; go: () => void }[] = [];
   const runningOf = (agent: MacCodingAgent) =>
     [...live.values()].filter((each) => each.kept.agent === agent && !each.waiting).length;
@@ -234,17 +225,31 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     writeFileSync(`${file}.new`, JSON.stringify(kept, null, 2), { mode: 0o600 });
     renameSync(`${file}.new`, file);
   };
-  const nameOf = (agent: MacCodingAgent) => (agent === "atlas" ? ATLAS_NAME : PROGRAMS[agent].name);
-
   const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
-
-  /** What the job's box is made for (`job-box.ts`). */
-  const boxedJob = (id: string, agent: MacCodingAgent, project: ProjectGit | null, path?: string) =>
-    ({ folder: folderOf(id), agent, temp: tempOf(id), project, path }) satisfies BoxedJob;
-  /** A command line in the box's shell inside the job's box, as the job's coding agent runs. */
+  const boxedJob = (
+    id: string,
+    agent: MacCodingAgent,
+    project: ProjectGit | null,
+    path?: string,
+    stateDirs?: readonly string[],
+  ) =>
+    ({
+      folder: folderOf(id),
+      agent,
+      temp: tempOf(id),
+      project,
+      path,
+      stateDirs,
+    }) satisfies BoxedJob;
   const boxedCommand = async (kept: Kept, command: string) => {
     const path = (await boxEnvOf(kept)).PATH;
-    const job = boxedJob(kept.job_id, kept.agent, projectGit(kept.project), path);
+    const job = boxedJob(
+      kept.job_id,
+      kept.agent,
+      projectGit(kept.project),
+      path,
+      kept.harness?.state_dirs,
+    );
     return inBox(ports.box, job, (ports.boxShell ?? ports.shell)(command));
   };
   /** What the job left working outside its process group ends with it, unless its box ended it. */
@@ -353,8 +358,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     return null;
   };
 
-  const binaryOf = async (agent: MacCodingAgent): Promise<string | null> =>
-    agent === "atlas" ? ports.openCode() : foundBy(run, ports.home, PROGRAMS[agent].command);
+  const binaryOf = (agent: MacCodingAgent, harness?: CodingHarnessSpec | null) =>
+    resolveAgentBinary(run, ports.home, ports.openCode, agent, harness);
 
   const spawnBoxed = async ({ kept, command, added, told = false, output, log }: Spawned) => {
     const environment = await boxEnvOf(kept, added);
@@ -460,7 +465,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     if (problem) return finish(kept, { state: "failed", error: problem });
     let binary: string | null;
     try {
-      binary = await binaryOf(kept.agent);
+      binary = await binaryOf(kept.agent, kept.harness);
     } catch (error) {
       console.warn(`[coding-jobs] ${kept.job_id}: installing OpenCode failed: ${String(error)}`);
       return finish(kept, {
@@ -472,7 +477,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       return finish(kept, {
         state: "failed",
         trouble: "not_installed",
-        error: `${nameOf(kept.agent)} isn't installed on this ${COMPUTER}.`,
+        error: `${agentNameOf(kept.agent, kept.harness)} isn't installed on this ${COMPUTER}.`,
       });
     }
     for (let ask = first; ;) {
@@ -589,49 +594,42 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   return {
     handlers: {
       "coding.start": async (params: CodingStartParams) => {
+        const inFlight = starting.get(params.job_id);
+        if (inFlight) return inFlight;
         const already = live.get(params.job_id)?.kept ?? read(params.job_id);
         if (already) return report(already);
-        const boxed = ports.box?.around(boxedJob(params.job_id, params.agent, null));
-        if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
-        if (params.agent !== "atlas" && !(await binaryOf(params.agent))) {
-          const name = nameOf(params.agent);
-          throw new DeviceRefused(
-            "not_found",
-            `${name} isn't installed on this ${COMPUTER}: Atlas runs the user's own ${name} there and never installs it.`,
+        const pending = (async (): Promise<CodingJobOnTheMac> => {
+          const boxed = ports.box?.around(
+            boxedJob(params.job_id, params.agent, null, undefined, params.harness?.state_dirs),
           );
+          if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
+          if (params.agent !== "atlas" && !(await binaryOf(params.agent, params.harness))) {
+            const name = agentNameOf(params.agent, params.harness);
+            throw new DeviceRefused(
+              "not_found",
+              `${name} isn't installed on this ${COMPUTER}: Atlas runs the user's own ${name} there and never installs it.`,
+            );
+          }
+          await refuseWithoutGit(run, ports.home);
+          const side = await chooseSideCopy(
+            { home: ports.home, run, offLimits: ports.offLimits, jobs: root },
+            params,
+          );
+          const noGh = await withoutGh(run, ports.home, params.repo ?? null, side);
+          mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
+          const kept = initialKept(params, relayed(params.job_id, params.relay) ?? null, side);
+          keep(kept);
+          named(params.job_id, params.secrets);
+          begin(kept, { prompt: params.prompt, attachments: params.attachments ?? [] });
+          const started = await report(kept);
+          return noGh ? { ...started, not_pushed: noGh } : started;
+        })();
+        starting.set(params.job_id, pending);
+        try {
+          return await pending;
+        } finally {
+          starting.delete(params.job_id);
         }
-        await refuseWithoutGit(run, ports.home);
-        const side = await chooseSideCopy(
-          { home: ports.home, run, offLimits: ports.offLimits, jobs: root },
-          params,
-        );
-        const noGh = await withoutGh(run, ports.home, params.repo ?? null, side);
-        mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
-        const kept: Kept = {
-          job_id: params.job_id,
-          agent: params.agent,
-          repo: params.repo ?? null,
-          work_branch: params.work_branch,
-          title: params.title,
-          draft: params.draft ?? false,
-          brief: params.brief,
-          relay_url: relayed(params.job_id, params.relay) ?? null,
-          ...(params.relay?.wire && { relay_wire: params.relay.wire }),
-          session: null,
-          model: params.model ?? null,
-          start: side?.base ?? null,
-          starting_ref: params.starting_ref ?? null,
-          ...(side && { project: side }),
-          turns: 1,
-          pr_url: null,
-          end: null,
-          told: false,
-        };
-        keep(kept);
-        named(params.job_id, params.secrets);
-        begin(kept, { prompt: params.prompt, attachments: params.attachments ?? [] });
-        const started = await report(kept);
-        return noGh ? { ...started, not_pushed: noGh } : started;
       },
       "coding.reply": async ({
         job_id,
@@ -714,7 +712,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         const kept = found(job_id);
         const repo = join(folderOf(job_id), REPOSITORY);
         const events = jsonLines(readText(join(folderOf(job_id), "events.jsonl")));
-        const diff = await diffIn(readerOf(kept), repo, kept.start).catch(() => null);
+        const diff = await transcriptDiffIn(readerOf(kept), repo, kept.start).catch(() => null);
         const read = (entries: CodingTranscriptEntry[]) => ({
           job_id,
           ...newest(fromRepository(entries, repo)),
@@ -736,6 +734,20 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       },
       "coding.pull_request": async ({ job_id }) =>
         readPullRequest(run, job_id, found(job_id).pr_url, pushes),
+      "coding.check": async ({ commands }) => ({
+        installed: await checkCommands(run, ports.home, commands ?? []),
+      }),
+      "coding.diff": async ({ job_id }) => {
+        const kept = found(job_id);
+        const diff = await diffIn(readerOf(kept), join(folderOf(job_id), REPOSITORY), kept.start);
+        return { job_id, ...diff };
+      },
+      "coding.open_folder": async ({ job_id }) => {
+        found(job_id);
+        const repoFolder = join(folderOf(job_id), REPOSITORY);
+        if (!existsSync(repoFolder) || !ports.openFolder) return { job_id, opened: false };
+        return { job_id, opened: await ports.openFolder(repoFolder) };
+      },
     },
     tellAgain: () => {
       if (!existsSync(root)) return;

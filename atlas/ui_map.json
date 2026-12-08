@@ -212,6 +212,15 @@
       ]
     },
     {
+      "id": "settings/coding",
+      "title": "Settings › Coding",
+      "about": "Which coding harness Atlas uses by default (Atlas's built-in OpenCode, open-source Pi, or a custom open-source ACP harness) and custom ACP harness setup.",
+      "link": "#atlas/settings/coding",
+      "rows": [
+        {"anchor": "coding-harnesses", "label": "Default coding harness", "path": "Settings › Coding", "about": "Chooses the default coding harness and manages custom open-source ACP harnesses and presets.", "controls": ["Add ACP harness"], "link": "#atlas/settings/coding", "source": "settings/CodingTab.tsx", "is_the_page": true}
+      ]
+    },
+    {
       "id": "settings/skills",
       "title": "Settings › Skills",
       "about": "Bundled and personal skills installed for Atlas: search, filter by source, enable or disable, inspect SKILL.md instructions, import a personal skill, or remove a personal skill.",

@@ -17,6 +17,8 @@ from atlas.api.can_handlers import CAN_ANSWERS
 from atlas.api.canvases import CANVAS_ANSWERS
 from atlas.api.card_value import CARD_VALUE_ANSWERS
 from atlas.api.cloud_secret_handlers import CLOUD_SECRET_ANSWERS
+from atlas.api.coding_harness_handlers import CODING_HARNESS_ANSWERS
+from atlas.api.coding_job_actions import CODING_JOB_ACTION_ANSWERS
 from atlas.api.coding_job_cards import CODING_JOB_ANSWERS
 from atlas.api.compose_submit import COMPOSE_ANSWERS
 from atlas.api.connect_cards import CONNECT_CARD_ANSWERS
@@ -95,6 +97,7 @@ AREA_ANSWERS = (
     *CANVAS_ANSWERS,
     *CARD_VALUE_ANSWERS,
     *CLOUD_SECRET_ANSWERS,
+    *CODING_HARNESS_ANSWERS,
     *MODEL_KEY_ANSWERS,
     *COMPOSE_ANSWERS,
     *CONNECT_CARD_ANSWERS,
@@ -141,6 +144,7 @@ AREA_ANSWERS = (
     *ROUTINE_ANSWERS,
     *SAVED_LOGIN_ANSWERS,
     *CODING_JOB_ANSWERS,
+    *CODING_JOB_ACTION_ANSWERS,
     *SCREEN_ANSWERS,
     *SECRET_REQUEST_ANSWERS,
     *SECURE_FORM_ANSWERS,

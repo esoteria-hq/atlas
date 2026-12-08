@@ -131,3 +131,16 @@ def test_a_job_on_the_responses_api_goes_on_the_key_files_key_beside_an_anthropi
     assert answer.status_code == 200, answer.text
     assert fake_openai.requests[-1]["model"] == "gpt-6-luna"
     assert claude_key.requests == []
+
+
+def test_cloud_computer_coding_wire_uses_messages_on_an_anthropic_key(
+    database: sqlite3.Connection,
+    claude_key: FakeProviders,
+) -> None:
+    from atlas.harness.openai_transport import OpenAITransport
+    from atlas.integrations.cloud_computer_coding import ModelRelay
+
+    transport = OpenAITransport(None, model="gpt-6-luna", profile="dana", database=database)
+    assert transport.coding_wire(messages=True) == "messages"
+    relay = ModelRelay("https://atlas.example/model-relay/dana/v1", "t" * 24, wire="messages")
+    assert relay.wire == "messages"

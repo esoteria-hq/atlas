@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CodingRelay, CodingStartParams } from "../../src/contract/generated";
 import { PROGRAMS } from "../../src/main/coding-jobs/programs";
+import { foundBy } from "../../src/main/coding-jobs/user-tools";
 import {
   BRANCH,
   files,
@@ -636,4 +637,33 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       expect(runner.busy()).toBe(false);
     },
   );
+
+  it.runIf(STANDS_IN_FOR_A_MAC)(
+    "deduplicates concurrent coding.start calls for the same job id",
+    async () => {
+      const { runner, ended, commands } = testComputer();
+
+      const [first, second] = await Promise.all([
+        runner.handlers["coding.start"]({ ...ATLAS, prompt: "Fix it" }),
+        runner.handlers["coding.start"]({ ...ATLAS, prompt: "Fix it" }),
+      ]);
+      await until(() => ended.length >= 1 && !runner.busy());
+
+      expect(first.job_id).toBe(JOB);
+      expect(second.job_id).toBe(JOB);
+      expect(ended).toHaveLength(1);
+      expect(
+        commands.filter((command) => command.startsWith("command -v") && command.includes("git")),
+      ).toHaveLength(1);
+    },
+  );
+
+  it("reads the binary path after any login-shell startup lines in foundBy", async () => {
+    const run = async () => ({
+      code: 0,
+      output: "Welcome to zsh\nWarning: nvm not found\n/opt/homebrew/bin/git\n",
+    });
+
+    expect(await foundBy(run, "/Users/dana", "git")).toBe("/opt/homebrew/bin/git");
+  });
 });

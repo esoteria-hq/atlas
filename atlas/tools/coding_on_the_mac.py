@@ -27,15 +27,18 @@ from typing import cast
 
 from atlas import config, files_computer, model_relay_route
 from atlas.coding_agent_kinds import (
+    ACP,
     ATLAS,
-    KINDS,
     LONGEST_JOB,
     MAC,
     TAKES_CODING_JOBS,
     CodingAgentName,
     NoModel,
+    is_relayed,
+    wire_agent,
 )
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
+from atlas.config_coding_agents import agent_display_name, harness_spec_for
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected
@@ -149,6 +152,75 @@ _ON_LINUX = (
 )
 
 
+def _wire_harness(
+    agent: CodingAgentName, model: str | None
+) -> tuple[str, JsonObject | None, str | None] | str:
+    wire = wire_agent(agent)
+    assert wire is not None, f"unknown coding agent {agent!r}"
+    if wire != ACP:
+        return wire, None, model
+    spec = harness_spec_for(agent)
+    if spec is None:
+        return tool_error(f"Coding harness {agent_display_name(agent)} isn't configured.")
+    payload: JsonObject = {
+        "id": spec.id,
+        "name": spec.name,
+        "command": spec.command,
+        "args": list(spec.args),
+        "state_dirs": list(spec.state_dirs),
+    }
+    return wire, payload, model if model is not None else spec.model
+
+
+def _start_params(
+    args: JsonObject,
+    wire: str,
+    harness_payload: JsonObject | None,
+    sent: JsonObject,
+    place: "str | InAFolder | None",
+    platform: str,
+    job_id: str,
+    branch: str,
+    title: str,
+    prompt: str,
+    relay: JsonObject | None,
+    attachments: list[JsonObject],
+    model: str | None,
+    secrets: dict[str, str],
+) -> JsonObject:
+    return {
+        "job_id": job_id,
+        "agent": wire,
+        **sent,
+        "work_branch": branch,
+        "title": title,
+        "prompt": prompt,
+        "brief": _brief(branch, place, platform),
+        "draft": flag(args, "draft"),
+        "relay": relay,
+        "attachments": attachments,
+        "model": model,
+        "secrets": secrets,
+        **({"harness": harness_payload} if harness_payload is not None else {}),
+    }
+
+
+async def _ask_review(
+    args: JsonObject,
+    place: "str | InAFolder | None",
+    computer: Device,
+    context: ToolContext,
+) -> str | None:
+    if context.reviewed_card_id is not None or _mode(computer, context) != "ask":
+        return None
+    if context.prepare_review is None:
+        return tool_error(ASKED_IN_A_CHAT.format(mac=computer.name) + _offer())
+    named = {**args, "where": "mac", "device_id": computer.device_id}
+    if isinstance(place, InAFolder):
+        named = {**{k: v for k, v in named.items() if k != "repo"}, "folder": place.path}
+    return await context.prepare_review(CODING_AGENT, named, context)
+
+
 async def launch(
     args: JsonObject,
     agent: CodingAgentName,
@@ -174,13 +246,12 @@ async def launch(
         place = await _where_it_works(args, context, computer)
     except (NotPicked, NotConnected, NotOnTheMac) as error:
         return tool_error(str(error))
-    if context.reviewed_card_id is None and _mode(computer, context) == "ask":
-        if context.prepare_review is None:
-            return tool_error(ASKED_IN_A_CHAT.format(mac=computer.name) + _offer())
-        named = {**args, "where": "mac", "device_id": computer.device_id}
-        if isinstance(place, InAFolder):
-            named = {**{k: v for k, v in named.items() if k != "repo"}, "folder": place.path}
-        return await context.prepare_review(CODING_AGENT, named, context)
+    if (review := await _ask_review(args, place, computer, context)) is not None:
+        return review
+    resolved = _wire_harness(agent, model)
+    if isinstance(resolved, str):
+        return resolved
+    wire, harness_payload, model = resolved
     job_id = "job-" + hashlib.sha256(f"{task.id}\0{context.tool_call_id}".encode()).hexdigest()[:24]
     branch = f"atlas/{job_id}"
     now = context.clock().timestamp()
@@ -188,20 +259,22 @@ async def launch(
     prompt = text(args, "prompt") or ""
     title = text(args, "title") or title_of(prompt)
     sent, kept_as, folder = _placed(place, args, job_id)
-    params: JsonObject = {
-        "job_id": job_id,
-        "agent": agent,
-        **sent,
-        "work_branch": branch,
-        "title": title,
-        "prompt": prompt,
-        "brief": _brief(branch, place, computer.platform),
-        "draft": flag(args, "draft"),
-        "relay": relay,
-        "attachments": attachments,
-        "model": model,
-        "secrets": secrets or {},
-    }
+    params = _start_params(
+        args,
+        wire,
+        harness_payload,
+        sent,
+        place,
+        computer.platform,
+        job_id,
+        branch,
+        title,
+        prompt,
+        relay,
+        attachments,
+        model,
+        secrets or {},
+    )
     answered = await ask_mac(
         context,
         COMMANDS,
@@ -239,7 +312,7 @@ async def launch(
             **shown(job, result),
             "message": launch_message(
                 title,
-                KINDS[agent].name,
+                agent_display_name(agent),
                 f"on {answered.device_name}, in its own folder there",
                 result,
             )
@@ -319,7 +392,7 @@ async def asked_projects(context: ToolContext, computer: Device) -> DeviceAnswer
 
 
 def _placed(
-    place: str | InAFolder | None, args: JsonObject, job_id: str
+    place: "str | InAFolder | None", args: JsonObject, job_id: str
 ) -> tuple[JsonObject, str, str | None]:
     ref = text(args, "starting_ref")
     if isinstance(place, InAFolder):
@@ -581,7 +654,7 @@ def _held(computer: Device, context: ToolContext) -> str | None:
 async def _relay(
     agent: CodingAgentName, job_id: str, task_id: str, context: ToolContext, now: float
 ) -> JsonObject | None:
-    if not KINDS[agent].relayed:
+    if not is_relayed(agent):
         return None
     address = await model_relay_address() or model_relay_route.path(config.profile_name())
     token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)

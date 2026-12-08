@@ -2,6 +2,7 @@
 // the cloud computer's drivers (cloud_computer/cloud_computer/claude_code.py and codex.py)
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import type {
+  CodingHarnessSpec,
   CodingToolStep,
   CodingTranscriptEntry,
   MacCodingAgent,
@@ -9,6 +10,8 @@ import type {
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { boxShellOf } from "../mac-commands/shell";
+import { acpProgram } from "./acp-program";
+import { piProgram } from "./pi-program";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
 import { COMPUTER } from "../computer-word";
 
@@ -30,6 +33,8 @@ export interface SessionSpec {
   skills: string | null;
   /** The model the user named; none leaves it the coding agent's own. */
   model: string | null;
+  /** The ACP harness specification when `agent === "acp"`. */
+  harness?: CodingHarnessSpec | null;
 }
 
 /** The job's process as it is run: its shell command line, which anyone listing processes can
@@ -560,8 +565,10 @@ const CODEX_REFUSED = "401 Unauthorized";
 export type OwnAgent = Exclude<MacCodingAgent, "atlas">;
 
 export const PROGRAMS: Record<OwnAgent, Program> = {
+  pi: piProgram,
   claude_code: claudeCode,
   codex,
+  acp: acpProgram,
 };
 
 function ended(

@@ -3089,6 +3089,82 @@ export interface SecretRequestResult {
   request: SecretRequest;
 }
 
+// atlas.api.contracts.coding_harnesses: Coding harness Settings over /ws: inspect available
+// open-source and configured coding harnesses, pick the default harness and run location, and add,
+// edit or remove custom open-source ACP harnesses.
+
+export type CodingHarnessKind = MacCodingAgent;
+
+/** One coding harness Atlas can run for coding jobs. */
+export interface CodingHarnessItem {
+  /** Harness id stored by Atlas (atlas, pi, claude_code, codex, acp:<slug>). */
+  id: string;
+  /** ACP harness slug without the acp: prefix. */
+  slug?: string | null;
+  kind: CodingHarnessKind;
+  name: string;
+  summary: string;
+  command: string;
+  args?: string[];
+  state_dirs?: string[];
+  model?: string | null;
+  place?: CodingJobPlace | null;
+  /** Whether the CLI is installed on the connected computer; null if unchecked. */
+  installed?: boolean | null;
+  builtin: boolean;
+  removable: boolean;
+}
+
+/** One quick-fill open-source ACP harness preset shown in Settings. */
+export interface CodingHarnessPreset {
+  id: string;
+  name: string;
+  command: string;
+  args?: string[];
+  state_dirs?: string[];
+  description: string;
+}
+
+/** Read the coding harnesses available in Settings. */
+export type CodingHarnessesReadParams = Record<string, never>;
+
+/** Current coding harness settings, installed status, and quick-fill ACP presets. */
+export interface CodingHarnessesView {
+  default_agent: string;
+  default_place: CodingJobPlace;
+  has_cloud_computer: boolean;
+  computer_connected: boolean;
+  computer_name?: string | null;
+  harnesses?: CodingHarnessItem[];
+  presets?: CodingHarnessPreset[];
+}
+
+/** Choose the default coding harness and optional remembered run location. */
+export interface CodingHarnessSetDefaultParams {
+  request_key?: string | null;
+  agent: string;
+  place?: CodingJobPlace | null;
+}
+
+/** Create or update a custom open-source ACP coding harness. */
+export interface CodingHarnessSaveParams {
+  request_key?: string | null;
+  id: string;
+  name: string;
+  command: string;
+  args?: string[];
+  state_dirs?: string[];
+  model?: string | null;
+}
+
+/** Remove a user-configured custom ACP coding harness by slug or acp:<slug>. */
+export interface CodingHarnessRemoveParams {
+  request_key?: string | null;
+  id: string;
+}
+
+export type CodingHarnessMutationKind = "default" | "saved" | "removed";
+
 // atlas.api.contracts.coding_jobs: The coding job card on the wire: under the latest message of
 // Atlas's that lists the job (SendToUser `coding_jobs`), never in place of its words.
 
@@ -3134,7 +3210,10 @@ export interface CodingJobCard {
   id: string;
   session_id: string;
   title: string;
-  /** The coding agent as the user reads it: "Atlas's coding agent", "Claude Code" or "Codex". */
+  /**
+   * The coding agent as the user reads it: "Atlas's coding agent", "Pi", a configured open-source
+   * ACP harness, or "Claude Code" / "Codex".
+   */
   agent: string;
   where: CodingJobPlace;
   /** The user's computer it runs on, by its platform; null on the cloud computer. */
@@ -3150,6 +3229,8 @@ export interface CodingJobCard {
   changes?: CodingJobChanges | null;
   pull_request?: CodingJobPullRequest | null;
   artifacts?: CodingJobArtifact[];
+  /** One-line reason the job failed, when state is failed; null otherwise. */
+  error?: string | null;
   started_at: number;
 }
 
@@ -3162,10 +3243,14 @@ export interface CodingJobCardPayload {
 }
 
 export interface CodingJobListParams {
-  session_id: string;
+  session_id?: string | null;
+  limit?: number;
 }
 
-/** The chat's jobs (launched there or watched from there), oldest first. */
+/**
+ * The chat's jobs (oldest first) when `session_id` is given, or recent active and finished
+ * jobs across chats (newest first) when `session_id` is omitted.
+ */
 export interface CodingJobListResult {
   cards: CodingJobCard[];
 }
@@ -3219,6 +3304,50 @@ export interface CodingJobWorkResult {
   commits?: string[];
   unavailable?: string | null;
   diff?: string | null;
+}
+
+/** One file changed by the coding job since it started. */
+export interface CodingJobFileChange {
+  path: string;
+  added?: number;
+  removed?: number;
+  binary?: boolean;
+}
+
+export interface CodingJobDiffParams {
+  job_id: string;
+}
+
+/** Changed files and bounded unified diff for a coding job, read where it runs. */
+export interface CodingJobDiffResult {
+  files?: CodingJobFileChange[];
+  patch?: string;
+  truncated?: boolean;
+  unavailable?: string | null;
+}
+
+export type CodingJobReplyMode = "queue" | "steer" | "interrupt";
+
+/** Direct user follow-up or retry sent from a coding job's card or side pane. */
+export interface CodingJobReplyParams {
+  request_key?: string | null;
+  job_id: string;
+  text: string;
+  mode?: CodingJobReplyMode;
+}
+
+/** The card as the job stands after taking the follow-up. */
+export interface CodingJobReplyResult {
+  card: CodingJobCard;
+}
+
+/** Ask the user's computer to reveal a local coding job's repository folder. */
+export interface CodingJobOpenFolderParams {
+  job_id: string;
+}
+
+export interface CodingJobOpenFolderResult {
+  opened: boolean;
 }
 
 // atlas.api.contracts.coding_tool_setup: The user's Coding tool setup over the device line
@@ -5049,6 +5178,9 @@ export type DeviceMethod =
   | "coding.projects"
   | "coding.pull_request"
   | "coding.artifact"
+  | "coding.check"
+  | "coding.diff"
+  | "coding.open_folder"
   | "apps.list"
   | "apps.resolve"
   | "apps.permissions"
@@ -5108,6 +5240,9 @@ export type DeviceParams =
   | CodingRemoveParams
   | CodingProjectsParams
   | CodingPullRequestParams
+  | CodingCheckParams
+  | CodingDiffParams
+  | CodingOpenFolderParams
   | AppsListParams
   | AppsResolveParams
   | AppsPermissionsParams
@@ -5163,6 +5298,9 @@ export type DeviceResult =
   | CodingRemoveResult
   | CodingProjectsResult
   | CodingPullRequestResult
+  | CodingCheckResult
+  | CodingDiffResult
+  | CodingOpenFolderResult
   | AppsListResult
   | AppsResolveResult
   | AppsPermissionsResult
@@ -6837,7 +6975,7 @@ export type AppsWaitResult = Record<string, never>;
 // job stands with `coding.status`, its messages and steps with `coding.transcript`, and what is on
 // its pull request, through the user's own `gh`, with `coding.pull_request`.
 
-export type MacCodingAgent = "atlas" | "claude_code" | "codex";
+export type MacCodingAgent = "atlas" | "pi" | "claude_code" | "codex" | "acp";
 
 export type MacCodingState = "waiting" | "working" | "done" | "failed" | "stopped";
 
@@ -6850,6 +6988,15 @@ export type MacReplyMode = "queue" | "steer" | "interrupt";
 export type CodingModel = string;
 
 export type NamedSecrets = { [key: string]: string };
+
+/** One user-configured open-source ACP coding harness sent with `agent == 'acp'`. */
+export interface CodingHarnessSpec {
+  id: string;
+  name: string;
+  command: string;
+  args?: string[];
+  state_dirs?: string[];
+}
 
 export type ProjectFolderPath = string;
 
@@ -6916,6 +7063,8 @@ export interface CodingStartParams {
   model?: CodingModel | null;
   /** Atlas's coding agent's only: the user's own runs under their own sign-in. */
   secrets?: NamedSecrets;
+  /** Required when agent is 'acp'; forbidden for built-in coding agents. */
+  harness?: CodingHarnessSpec | null;
 }
 
 /**
@@ -7146,6 +7295,45 @@ export interface PullRequestFailedCheck {
 
 export type PullRequestItem =
   PullRequestComment | PullRequestReview | PullRequestReviewComment | PullRequestFailedCheck;
+
+/** Check which coding harness commands are installed on the user's computer. */
+export interface CodingCheckParams {
+  commands?: string[];
+}
+
+/** Whether each checked command is installed on the user's computer. */
+export interface CodingCheckResult {
+  installed?: { [key: string]: boolean };
+}
+
+/** Read the changed files and bounded unified diff of a local coding job. */
+export interface CodingDiffParams {
+  job_id: JobId;
+}
+
+export interface CodingDiffFile {
+  path: string;
+  added?: number;
+  removed?: number;
+  binary?: boolean;
+}
+
+export interface CodingDiffResult {
+  job_id: JobId;
+  files?: CodingDiffFile[];
+  patch?: string;
+  truncated?: boolean;
+}
+
+/** Open the coding job's repository folder in the user's file manager. */
+export interface CodingOpenFolderParams {
+  job_id: JobId;
+}
+
+export interface CodingOpenFolderResult {
+  job_id: JobId;
+  opened: boolean;
+}
 
 /**
  * The job's pull request as `gh` read it: its state, and everything on it now, oldest first,
@@ -13369,11 +13557,47 @@ export interface RpcMethods {
    */
   "card.seen": { params: CardSeenParams; result: CardSeenResult };
   /**
+   * Read the user's coding harnesses (built-in OpenCode, Pi, any enabled closed-source agents, and
+   * configured open-source ACP harnesses), the default harness and run location, and quick-fill ACP
+   * presets.
+   */
+  "coding_harness.read": { params: CodingHarnessesReadParams; result: CodingHarnessesView };
+  /**
+   * Remove a user-configured ACP coding harness and revert the default to Atlas's coding agent if
+   * it was selected.
+   */
+  "coding_harness.remove": { params: CodingHarnessRemoveParams; result: CodingHarnessesView };
+  /** Validate and save (create or update) a user-configured open-source ACP coding harness. */
+  "coding_harness.save": { params: CodingHarnessSaveParams; result: CodingHarnessesView };
+  /**
+   * Set the default coding harness and optionally its remembered run location (mac or
+   * cloud_computer).
+   */
+  "coding_harness.set_default": {
+    params: CodingHarnessSetDefaultParams;
+    result: CodingHarnessesView;
+  };
+  /**
+   * The changed files and bounded unified diff for a coding job, read where the job runs. Refused
+   * (-32602) for a job that doesn't exist or was deleted.
+   */
+  "coding_job.diff": { params: CodingJobDiffParams; result: CodingJobDiffResult };
+  /**
    * The coding jobs the chat launched or watches, oldest first, each as its card, which shows under
    * any message listing the job: the coding agent, where it runs, how it stands, the Repository,
    * its branch, change counts, pull request and its state, and the files it saved.
    */
   "coding_job.list": { params: CodingJobListParams; result: CodingJobListResult };
+  /** Open a local coding job's repository folder on the user's computer. */
+  "coding_job.open_folder": {
+    params: CodingJobOpenFolderParams;
+    result: CodingJobOpenFolderResult;
+  };
+  /**
+   * Send a direct user follow-up, steer, or retry to a coding job from its card or side pane.
+   * Refused (-32602) for a job that doesn't exist or was deleted.
+   */
+  "coding_job.reply": { params: CodingJobReplyParams; result: CodingJobReplyResult };
   /**
    * The user's Stop on a coding job card: the job is cancelled, and the run that launched it is
    * told it ended. A job that already ended answers its card as it stands.
@@ -14516,8 +14740,14 @@ export interface DeviceMethods {
    * the job made included, is refused as not found.
    */
   "coding.artifact": { params: FilesReadParams; result: FilesReadResult };
+  /** Check which coding harness commands are installed on the user's computer. */
+  "coding.check": { params: CodingCheckParams; result: CodingCheckResult };
+  /** Read the changed files and bounded unified diff of a local coding job. */
+  "coding.diff": { params: CodingDiffParams; result: CodingDiffResult };
   /** Write a coding job's full transcript to a file in its folder on the Mac. */
   "coding.dump": { params: CodingDumpParams; result: CodingDumpResult };
+  /** Open a local coding job's repository folder in the user's file manager. */
+  "coding.open_folder": { params: CodingOpenFolderParams; result: CodingOpenFolderResult };
   /**
    * List the Project folders in the user's home folder on the Mac: each git project's name, path,
    * current branch and the GitHub repository its origin names, found by a bounded walk that reads

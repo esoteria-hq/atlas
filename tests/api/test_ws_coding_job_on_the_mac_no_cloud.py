@@ -16,7 +16,13 @@ from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
 from tests.api.picked_repository import picked as picked
 from tests.api.rpc import Rpc
-from tests.api.test_ws_coding_job_on_the_mac import ON_THE_MAC, ask, ended, launched_always
+from tests.api.test_ws_coding_job_on_the_mac import (
+    ON_THE_MAC,
+    ask,
+    ended,
+    launched_always,
+    reviewed,
+)
 from tests.api.test_ws_coding_jobs import output
 from tests.fakes.fake_openai import FakeOpenAI, task_note
 
@@ -104,3 +110,40 @@ def test_codex_not_signed_in_on_the_mac_is_told_with_how_to_sign_in_and_no_cloud
     told = note[note.index("Codex isn't signed in") :].split("\n", 1)[0]
     assert "`codex login`" in told and "Atlas's coding agent" in told
     assert not _offers_the_cloud_computer(told), told
+
+
+def test_a_launch_with_no_where_on_a_self_hosted_mac_waits_for_the_ask_card(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    launch = {k: v for k, v in ON_THE_MAC.items() if k != "where"}
+    with mac_on_the_line(client, "mac_commands") as mac:
+        ask(fake_openai, rpc, launch, "Fix the login loop", "It needs your yes.")
+        rpc.events_until_complete()
+        [card] = [c for c in rpc.call("approval.list")["cards"] if c["status"] == "pending"]
+        assert card["account"] == "Rowan's MacBook Pro"
+        assert reviewed(fake_openai) == []
+        assert mac.asks_nothing_for(0.3), mac.strays
+
+
+def test_a_mac_coding_artifact_reads_over_commands_when_files_is_off(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        _, job_id, _ = launched_always(client, rpc, fake_openai, mac, ON_THE_MAC)
+        path = f"~/Atlas/coding-jobs/{job_id}/repo/atlas-artifacts/shot.png"
+        reading = rpc.send("mac_file.read", {"path": path})
+        asked = mac.next_ask()
+        assert asked["method"] == "coding.artifact"
+        mac.answer(
+            asked,
+            {
+                "path": path,
+                "size": 4,
+                "data": "c2hvdA==",
+                "end": True,
+                "fingerprint": "a" * 64,
+                "changed": 1_700_000_000.0,
+            },
+        )
+        found = rpc.answer(reading)
+    assert found["name"] == "shot.png" and found["data"] == "c2hvdA=="

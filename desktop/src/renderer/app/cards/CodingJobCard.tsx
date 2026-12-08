@@ -35,8 +35,10 @@ import {
   CardSub,
 } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
+import { toast } from "../../components/toast";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
+import { useNavigator } from "../../store/nav";
 import { codingJobItem, fileItem } from "../../store/side-pane";
 import { sizeOf } from "../files/file-words";
 import { useLocalSource } from "../files/MediaPreview";
@@ -86,11 +88,25 @@ export function CodingJobCards({ sessionId, ids }: { sessionId: string | null; i
   return more.length === 0 ? <CodingJobCardInChat card={only} /> : <CodingJobGroup cards={shown} />;
 }
 
+const CONFIG_ERROR = /not installed|isn't installed|api key|sign[- ]?in|not configured/i;
+
 export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
   const { open, toggle } = usePaneToggle(codingJobItem(card));
   const stop = useStop(card);
+  const retry = useRetry(card);
+  const navigator = useNavigator();
+  const engine = useEngine();
   const underWay = UNDER_WAY.has(card.state);
   const pr = card.pull_request;
+  const openFolder = async () => {
+    try {
+      const res = await engine.request("coding_job.open_folder", { job_id: card.id });
+      if (!res.opened) toast("Atlas couldn't open that job's folder.");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Atlas couldn't open that job's folder.");
+    }
+  };
+  const showSettings = card.state === "failed" && !!card.error && CONFIG_ERROR.test(card.error);
   return (
     <CardFrame label={card.title} compact>
       <CardHead
@@ -125,16 +141,42 @@ export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
       {(card.artifacts ?? []).length > 0 && (
         <Artifacts artifacts={card.artifacts ?? []} where={card.where} computer={card.computer} />
       )}
+      {card.state === "failed" && card.error && <CardProblem>{card.error}</CardProblem>}
       {stop.problem && <CardProblem>{stop.problem}</CardProblem>}
+      {retry.problem && <CardProblem>{retry.problem}</CardProblem>}
       <CardFoot>
         {underWay && (
           <Button variant="quiet" size="sm" disabled={stop.busy} onClick={() => void stop.press()}>
             {stop.busy ? "Stopping…" : "Stop"}
           </Button>
         )}
+        {card.state === "failed" && (
+          <Button
+            variant="quiet"
+            size="sm"
+            disabled={retry.busy}
+            onClick={() => void retry.press()}
+          >
+            {retry.busy ? "Retrying…" : "Retry"}
+          </Button>
+        )}
+        {showSettings && (
+          <Button
+            variant="quiet"
+            size="sm"
+            onClick={() => navigator.go("settings", { tab: "coding" })}
+          >
+            Coding settings
+          </Button>
+        )}
         <Button variant="quiet" size="sm" aria-pressed={open} onClick={toggle}>
           {open ? "Hide" : "Open"}
         </Button>
+        {card.where === "mac" && (
+          <Button variant="quiet" size="sm" onClick={() => void openFolder()}>
+            Open folder
+          </Button>
+        )}
         {pr && (
           <a
             href={pr.url}
@@ -242,6 +284,22 @@ function useStop(card: CodingJobCard) {
       const stood = await engine.once("coding_job.stop", { job_id: card.id });
       if (!(stood instanceof AlreadyDone)) keep(stood.card);
     }, "Atlas couldn't stop that coding job.");
+  return { busy, problem, press };
+}
+
+function useRetry(card: CodingJobCard) {
+  const engine = useEngine();
+  const keep = useKeepCodingJob();
+  const { busy, problem, request } = useCardRequest();
+  const press = () =>
+    request(async () => {
+      const replied = await engine.once("coding_job.reply", {
+        job_id: card.id,
+        text: "Retry the failed step and finish the task.",
+        mode: "steer",
+      });
+      if (!(replied instanceof AlreadyDone)) keep(replied.card);
+    }, "Atlas couldn't retry that coding job.");
   return { busy, problem, press };
 }
 

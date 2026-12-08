@@ -87,6 +87,9 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   // of (a Repository the user didn't pick).
   "coding.pull_request": "mac_commands",
   "coding.artifact": "mac_commands",
+  "coding.check": "mac_commands",
+  "coding.diff": "mac_commands",
+  "coding.open_folder": "mac_commands",
   "apps.list": "mac_apps",
   "apps.resolve": "mac_apps",
   "apps.permissions": "mac_apps",

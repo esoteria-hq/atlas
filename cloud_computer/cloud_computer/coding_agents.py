@@ -5,10 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from cloud_computer import codex
+from cloud_computer.acp import Acp
 from cloud_computer.claude_code import ClaudeCode
 from cloud_computer.coding_jobs import CodingJobs
 from cloud_computer.contracts import ManagedCommand, ManagedRunRequest
 from cloud_computer.contracts_coding import (
+    CodingDiff,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -22,6 +24,7 @@ from cloud_computer.files import Artifact, Conflict
 from cloud_computer.opencode import BINARY
 from cloud_computer.own_agent_jobs import OwnAgentJobs
 from cloud_computer.own_agents import Install
+from cloud_computer.pi import Pi
 from cloud_computer.terminal import Terminal
 from cloud_computer.workspaces import Workspaces
 
@@ -39,9 +42,12 @@ class CodingSetup:
     quiet: float = 30.0
     claude_code: Install | None = None
     codex: Install | None = None
+    pi_binary: str = "pi"
 
     def agents(self, terminal: Terminal, workspaces: Workspaces, data_dir: Path) -> "CodingAgents":
         own = (
+            Pi(self.pi_binary),
+            Acp(),
             ClaudeCode(self.claude_code) if self.claude_code else ClaudeCode(),
             codex.Codex(self.codex) if self.codex else codex.Codex(),
         )
@@ -61,7 +67,9 @@ class CodingAgents:
     async def start(self, request: CodingJobStart) -> CodingJob:
         if (jobs := self._own.get(request.agent)) is not None:
             others = (other for other in self._own.values() if other is not jobs)
-            if any(other.holds(request.job_id) for other in others):
+            if self._atlas.holds(request.job_id) or any(
+                other.holds(request.job_id) for other in others
+            ):
                 raise Conflict("That coding job's id already belongs to other work.")
             return await jobs.start(request)
         if any(other.holds(request.job_id) for other in self._own.values()):
@@ -76,6 +84,9 @@ class CodingAgents:
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         return await self._of(request).dump(request)
+
+    async def diff(self, request: CodingJobRequest) -> CodingDiff:
+        return await self._of(request).diff(request)
 
     async def file(self, request: CodingJobFile) -> Artifact:
         """The job's Work branch bundle or one of its artifacts, its owner checked."""
@@ -103,7 +114,7 @@ class CodingAgents:
                 timeout=SIGN_IN_SECONDS,
             ),
             SIGN_IN_SECONDS,
-            coding_job=True,
+            coding_job=request.agent,
         )
 
     def recover(self) -> None:

@@ -7,8 +7,8 @@ from dataclasses import dataclass, replace
 from typing import Any, cast
 from urllib.parse import quote
 
-from atlas.coding_agent_kinds import AGENT_NAMES
 from atlas.coding_job_results import Result
+from atlas.config_coding_agents import agent_display_name
 from atlas.connections import coding_job_artifacts, github, github_work
 from atlas.connections.reach import NotConnected, Reach, Using, reachable
 from atlas.integrations import github_git
@@ -397,6 +397,6 @@ def _object(value: object) -> dict[str, Any]:
 
 def _description(summary: str, agent: str, job_id: str, shown: list[tuple[str, str]]) -> str:
     said = summary.strip() or "The coding agent left no summary."
-    made_by = f"\n\n---\nMade by {AGENT_NAMES.get(agent, 'a coding agent')} (coding job {job_id})."
+    made_by = f"\n\n---\nMade by {agent_display_name(agent)} (coding job {job_id})."
     told = coding_job_artifacts.described(shown) + RUNS_IN_CI
     return said[: _BODY_CHARS - len(told) - len(made_by)] + told + made_by

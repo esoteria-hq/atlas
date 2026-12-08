@@ -13,6 +13,7 @@ export interface BoxedJob {
   temp: string;
   project: ProjectGit | null;
   path: string | undefined;
+  stateDirs?: readonly string[];
 }
 
 export interface Command {

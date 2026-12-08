@@ -5,6 +5,7 @@ line that shows it the home folder, the user's logins and, for a native app, its
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import parse_qsl, urlsplit
 
 from cloud_computer import cli_logins
@@ -108,12 +109,16 @@ class SeenLogins:
 
 
 def seen_logins(
-    data: Path, seen: InHome | OldFolders, *, sandboxed: bool, coding_job: bool = False
+    data: Path,
+    seen: InHome | OldFolders,
+    *,
+    sandboxed: bool,
+    coding_job: cli_logins.CodingJobScope = False,
 ) -> SeenLogins:
     """The user's logins as a signed-in command `seen` there sees them. A coding job's command
-    sees only its coding agents' own folders and no global git settings, so nothing lets it push."""
+    sees only its coding agent's own folders and no global git settings, so nothing lets it push."""
     if coding_job:
-        return _coding_job_logins(data, seen, sandboxed=sandboxed)
+        return _coding_job_logins(data, seen, sandboxed=sandboxed, coding_job=coding_job)
     logins = cli_logins.opened(data)
     folders: list[tuple[int, str]] = []
     try:
@@ -141,14 +146,31 @@ def seen_logins(
     return SeenLogins(logins, folders, (), environment)
 
 
-def _coding_job_logins(data: Path, seen: InHome | OldFolders, *, sandboxed: bool) -> SeenLogins:
+def _coding_job_logins(
+    data: Path,
+    seen: InHome | OldFolders,
+    *,
+    sandboxed: bool,
+    coding_job: cli_logins.CodingJobScope = True,
+) -> SeenLogins:
     environment = {"GIT_CONFIG_GLOBAL": os.devnull}
     if (bound_over := _home_bound_over(seen, sandboxed=sandboxed)) is None:
         return SeenLogins(environment=environment)
     logins = cli_logins.opened(data)
     try:
         cli_logins.prepare_home(logins, bound_over)
-        folders = cli_logins.coding_job_folders(logins)
+        if isinstance(coding_job, dict) and coding_job.get("agent") == "acp":
+            harness_id = str(coding_job.get("id") or "")
+            raw_dirs = coding_job.get("state_dirs")
+            state_dirs = (
+                [str(each) for each in cast(list[Any], raw_dirs)]
+                if isinstance(raw_dirs, list)
+                else []
+            )
+            folders = cli_logins.acp_harness_folders(logins, harness_id, state_dirs)
+        else:
+            agent = coding_job if isinstance(coding_job, str) else None
+            folders = cli_logins.coding_job_folders(logins, agent=agent)
     finally:
         os.close(logins)
     return SeenLogins(folders=folders, hidden=cli_logins.HOME_FOLDERS, environment=environment)

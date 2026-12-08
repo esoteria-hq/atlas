@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from atlas import files_computer
 from atlas.config import rep_name, self_hosted, token_trials, watches_videos
-from atlas.config_coding_agents import users_coding_agents_on
+from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
 from atlas.harness import chat_sections as text
 from atlas.harness import nobody_asked_sections as nobody_asked
 from atlas.harness import session_context
@@ -206,13 +206,14 @@ def _code_changes(names: frozenset[str], *, live: bool) -> str:
     if "CodingAgent" not in names:
         return ""
     own = users_coding_agents_on()
+    acp = tuple((each.agent_id, each.name) for each in configured_acp_harnesses())
     if not live:
-        return code_changes_unwatched(own)
+        return code_changes_unwatched(own, acp)
     computer = files_computer.coding_computer()
     return "\n".join(
         [
             CODE_CHANGES_HEADING,
-            hand_repository_work_off(own),
+            hand_repository_work_off(own, acp),
             CHECKOUTS_STAY_OFF,
             THE_PROBLEM_NOT_A_FIX,
             f"{NEW_REPO_OR_A_REPOSITORY.format(computer=computer)} Ask with a widget only when the"
