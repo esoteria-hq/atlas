@@ -83,6 +83,7 @@ class Program(Protocol):
         resume: bool,
         brief: str,
         model: str | None = None,
+        harness: dict[str, Any] | None = None,
     ) -> str:
         """The terminal command of the job's process in `directory`: told the lines of the inbox
         files `inbox` names (`inbox_reader`), starting `session` or taking it up again (`resume`),

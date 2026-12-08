@@ -997,8 +997,10 @@
     "CodingAgentName": {
       "enum": [
         "atlas",
+        "pi",
         "claude_code",
-        "codex"
+        "codex",
+        "acp"
       ],
       "type": "string"
     },
@@ -1084,6 +1086,55 @@
         "bytes"
       ],
       "title": "CodingDump",
+      "type": "object"
+    },
+    "CodingHarnessSpec": {
+      "additionalProperties": false,
+      "description": "One user-configured open-source ACP coding harness started with `agent == \"acp\"`.",
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Args",
+          "type": "array"
+        },
+        "command": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._/@+:-]{1,200}$",
+          "title": "Command",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "state_dirs": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "State Dirs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "command"
+      ],
+      "title": "CodingHarnessSpec",
       "type": "object"
     },
     "CodingJob": {
@@ -1519,6 +1570,17 @@
           "$ref": "#/$defs/TaskFolder",
           "default": null
         },
+        "harness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CodingHarnessSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "images": {
           "items": {
             "$ref": "#/$defs/AttachmentPath"
@@ -1538,7 +1600,7 @@
           "anyOf": [
             {
               "maxLength": 80,
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$",
               "type": "string"
             },
             {
@@ -4768,7 +4830,7 @@
     },
     "ModelRelay": {
       "additionalProperties": false,
-      "description": "Where the coding agent's model calls go: the engine's model relay, reached through the\nserver's gateway (`base_url`, to which the client adds `/responses`), and the job's own\ntoken, revoked when the job ends. The machine keeps the token nowhere at rest.",
+      "description": "Where the coding agent's model calls go: the engine's model relay, reached through the\nserver's gateway (`base_url`, to which the client adds `/responses` or `/messages`), and the\njob's own token, revoked when the job ends. The machine keeps the token nowhere at rest.",
       "properties": {
         "base_url": {
           "maxLength": 500,
@@ -4783,6 +4845,10 @@
           "pattern": "^[A-Za-z0-9._~+/=-]+$",
           "title": "Token",
           "type": "string"
+        },
+        "wire": {
+          "$ref": "#/$defs/ModelWire",
+          "default": "responses"
         }
       },
       "required": [
@@ -4791,6 +4857,13 @@
       ],
       "title": "ModelRelay",
       "type": "object"
+    },
+    "ModelWire": {
+      "enum": [
+        "responses",
+        "messages"
+      ],
+      "type": "string"
     },
     "MoveList": {
       "additionalProperties": false,

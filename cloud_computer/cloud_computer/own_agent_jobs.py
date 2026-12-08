@@ -11,8 +11,9 @@ import os
 import stat
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, NotRequired, TypedDict
+from typing import Any, NotRequired, TypedDict, cast
 
+from cloud_computer import cli_logins
 from cloud_computer.coding_files import FOLDER, Delivered, told, with_temporary_folder
 from cloud_computer.coding_receipts import ENDED, UNEXPECTED, Held, JobLocks, Receipts, answer
 from cloud_computer.contracts import ManagedRunRequest
@@ -82,6 +83,7 @@ class OwnAgentJobs:
             "agent": self.program.agent,
             "brief": request.brief,
             "model": request.model,
+            "harness": request.harness.model_dump() if request.harness is not None else None,
             "session": None,
             "resumable": False,
             "served": 0,
@@ -106,7 +108,10 @@ class OwnAgentJobs:
             async with self._locks.hold(request.job_id):
                 record = self._receipts.loaded(request.job_id)
                 record.update(before=before, prepared=True)
-                record["pending"] = [self._message(request.prompt, handed), *record["pending"]]
+                initial_prompt = request.prompt
+                if getattr(self.program, "brief_in_first_prompt", False) and request.brief:
+                    initial_prompt = f"{request.brief}\n\n{request.prompt}"
+                record["pending"] = [self._message(initial_prompt, handed), *record["pending"]]
                 self._receipts.save(record)
             await self._process(request.job_id)
 
@@ -229,6 +234,25 @@ class OwnAgentJobs:
         )
         record["resume"] = resume
         self._receipts.save(record)
+        raw_harness = record.get("harness")
+        harness: dict[str, Any] | None = (
+            cast(dict[str, Any], raw_harness) if isinstance(raw_harness, dict) else None
+        )
+        raw_state_dirs = harness.get("state_dirs") if harness is not None else None
+        state_dirs = (
+            [str(each) for each in cast(list[Any], raw_state_dirs)]
+            if isinstance(raw_state_dirs, list)
+            else []
+        )
+        coding_scope: cli_logins.CodingJobScope = (
+            {
+                "agent": "acp",
+                "id": str(harness["id"]),
+                "state_dirs": state_dirs,
+            }
+            if harness is not None and self.program.agent == "acp"
+            else self.program.agent
+        )
         await self._terminal.start_long(
             ManagedRunRequest(
                 session_id=record["session_id"],
@@ -247,13 +271,14 @@ class OwnAgentJobs:
                         resume=resume,
                         brief=record["brief"],
                         model=record.get("model"),
+                        harness=harness,
                     ),
                 ),
                 timeout=3600,
                 secrets=secrets,
             ),
             LONGEST_MANAGED_SECONDS,
-            coding_job=self.program.agent,
+            coding_job=coding_scope,
         )
         return True
 
@@ -284,7 +309,8 @@ class OwnAgentJobs:
         said = self._process_said(record)
         if (session := program.session(said)) is not None:
             record["session"] = session
-            record["resumable"] = record["resumable"] or record["told"] > 0
+        if record["session"] is not None and record["told"] > 0:
+            record["resumable"] = True
         if ran is None:
             lost = f"{program.name} stopped answering; how far it got is in the transcript."
             await self._ended(held, record, "unknown", error=lost)

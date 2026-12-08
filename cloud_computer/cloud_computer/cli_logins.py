@@ -5,15 +5,21 @@ Why: docs/adr/2026-10-29-the-cloud-computer-may-hold-the-users-command-line-logi
 
 import contextlib
 import os
+import re
 import secrets
 import stat
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from cloud_computer.files import FileRefusal
+
+type CodingJobScope = bool | str | dict[str, Any]
 
 FOLDER = "cli-logins"
 IN_SANDBOX = Path("/cli-logins")
 HOME = "home"
+HARNESSES = "harnesses"
 # Folders only: a file bound alone breaks every CLI that saves by renaming a new file over it.
 HOME_FOLDERS = (
     ".config",
@@ -36,17 +42,88 @@ HOME_FOLDERS = (
 # "A coding job's pushes go through the server and its pull request needs no card".
 CLAUDE_CODE_FOLDER = ".local/share/atlas-claude-code"
 CODEX_FOLDER = ".local/share/atlas-codex"
+PI_FOLDER = ".local/share/atlas-pi"
 AGENT_CODING_FOLDERS: dict[str, tuple[str, ...]] = {
     "atlas": (".local/share/opencode", ".local/state/opencode"),
+    "pi": (PI_FOLDER,),
     "claude_code": (CLAUDE_CODE_FOLDER,),
     "codex": (CODEX_FOLDER,),
 }
 CODING_JOB_FOLDERS = (
     ".local/share/opencode",
     ".local/state/opencode",
+    PI_FOLDER,
     CLAUDE_CODE_FOLDER,
     CODEX_FOLDER,
 )
+
+_HARNESS_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+_STATE_DIR_SEGMENT = re.compile(r"^[A-Za-z0-9._-]+$")
+_RESERVED_HARNESS_SLUGS = frozenset({"atlas", "pi", "claude_code", "codex", "acp"})
+_FORBIDDEN_STATE_ROOTS = frozenset(
+    {
+        *HOME_FOLDERS,
+        ".claude",
+        ".codex",
+        ".pi",
+        ".git",
+        ".netrc",
+        "Atlas",
+        "Library",
+        "coding-jobs",
+        "chats",
+        "routines",
+        "uploads",
+        "downloads",
+        "earlier",
+    }
+) - {".config", ".local"}
+_SHARED_XDG_ROOTS = frozenset({".config", ".local", ".local/share", ".local/state", ".cache"})
+_FORBIDDEN_STATE_PREFIXES = (
+    ".config/gh",
+    ".config/git",
+    ".config/glab-cli",
+    ".config/gcloud",
+    ".config/opencode",
+    ".local/share/opencode",
+    ".local/share/atlas-claude-code",
+    ".local/share/atlas-codex",
+    ".local/share/atlas-pi",
+    ".local/share/claude",
+    ".local/state/claude",
+)
+
+
+def validate_harness_slug(slug: str) -> str:
+    """Validate an ACP harness slug and return it, raising ValueError if invalid or reserved."""
+    if not _HARNESS_SLUG.fullmatch(slug) or slug in _RESERVED_HARNESS_SLUGS:
+        raise ValueError(f"Invalid ACP harness id {slug!r}.")
+    return slug
+
+
+def validate_harness_state_dir(path: str) -> str:
+    """Validate one custom ACP harness relative state folder under $HOME."""
+    if not path or len(path) > 120:
+        raise ValueError("Each state folder must be a short relative path under the home folder.")
+    if path.startswith("/") or path.endswith("/") or "//" in path or "\\" in path:
+        raise ValueError(f"State folder {path!r} must be a relative POSIX path.")
+    parts = path.split("/")
+    if len(parts) > 4:
+        raise ValueError(f"State folder {path!r} is nested too deeply.")
+    for segment in parts:
+        if segment in (".", "..") or not _STATE_DIR_SEGMENT.fullmatch(segment):
+            raise ValueError(f"State folder {path!r} has an invalid segment.")
+        if segment.startswith(".env"):
+            raise ValueError(f"State folder {path!r} can't reference .env files or folders.")
+    if not parts[0].startswith("."):
+        raise ValueError(f"State folder {path!r} must be a dotfolder under the home folder.")
+    if parts[0] in _FORBIDDEN_STATE_ROOTS or path in _SHARED_XDG_ROOTS:
+        raise ValueError(f"State folder {path!r} is protected.")
+    for prefix in _FORBIDDEN_STATE_PREFIXES:
+        if path == prefix or path.startswith(f"{prefix}/"):
+            raise ValueError(f"State folder {path!r} is protected.")
+    return path
+
 
 # Linked from the home folder, not bound: a file bound alone breaks CLIs that save by renaming.
 NETRC = ".netrc"
@@ -128,6 +205,33 @@ def home_folders(logins: int) -> list[tuple[int, str]]:
         return [(_folder_at(kept, name), name) for name in HOME_FOLDERS]
     finally:
         os.close(kept)
+
+
+def acp_harness_folders(
+    logins: int, harness_id: str, state_dirs: Sequence[str]
+) -> list[tuple[int, str]]:
+    """Isolated folders for one custom ACP harness under `cli-logins/harnesses/<harness_id>/`,
+    bound at each validated relative target path in `$HOME`. Never touches `cli-logins/home`."""
+    slug = validate_harness_slug(harness_id)
+    validated = [validate_harness_state_dir(each) for each in state_dirs]
+    if not validated:
+        return []
+    root = _folder_at(logins, HARNESSES)
+    found: list[tuple[int, str]] = []
+    try:
+        own = _folder_at(root, slug)
+        try:
+            for index, target in enumerate(validated):
+                found.append((_folder_at(own, f"dir-{index}"), target))
+        except FileRefusal:
+            for fd, _ in found:
+                os.close(fd)
+            raise
+        finally:
+            os.close(own)
+    finally:
+        os.close(root)
+    return found
 
 
 def coding_job_folders(logins: int, agent: str | None = None) -> list[tuple[int, str]]:

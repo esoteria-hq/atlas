@@ -60,7 +60,9 @@ class ClaudeCode:
         resume: bool,
         brief: str,
         model: str | None = None,
+        harness: dict[str, Any] | None = None,
     ) -> str:
+        del harness
         assert session is not None, "Claude Code's sessions are named before their first turn"
         pinned = installed_in(HOME_FOLDER, self.install.version)
         config = f'"$HOME/{HOME_FOLDER}/config"'

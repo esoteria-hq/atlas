@@ -15,7 +15,7 @@ from typing import Annotated, Any, Protocol, cast
 
 from pydantic import AfterValidator, TypeAdapter
 
-from cloud_computer import command_secrets, repository_terminal
+from cloud_computer import cli_logins, command_secrets, repository_terminal
 from cloud_computer.commands import OUTPUT_LIMIT, Commands
 from cloud_computer.contracts import (
     Command,
@@ -65,7 +65,7 @@ class Terminal(Protocol):
         cli_logins: bool = False,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool | str = False,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> Command:
         """Run `command`; a `coding_job`'s sees none of the user's logins but its coding agents'
         own folders (`terminal_sandbox.seen_logins`)."""
@@ -78,7 +78,11 @@ class Terminal(Protocol):
     async def start(self, request: ManagedRunRequest) -> ManagedCommand: ...
 
     async def start_long(
-        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool | str = False
+        self,
+        request: ManagedRunRequest,
+        time_limit: int,
+        *,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> ManagedCommand:
         """Start a managed command the service itself keeps longer than the terminal's hour
         (a coding job's server), up to `LONGEST_MANAGED_SECONDS`; a `coding_job`'s sees logins
@@ -158,7 +162,7 @@ class LocalTerminal:
         cli_logins: bool = False,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool | str = False,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> Command:
         caller = asyncio.current_task()
         if caller is not None:
@@ -189,7 +193,7 @@ class LocalTerminal:
         cli_logins: bool,
         folder: str | None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool | str = False,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> Command:
         self._storage.admit()
         process, display = await self._launch(
@@ -247,7 +251,7 @@ class LocalTerminal:
         with_logins: bool,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool | str = False,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> tuple[asyncio.subprocess.Process, int | None]:
         transfer = repository_terminal.INPUT.get()
         if folder is not None:
@@ -439,7 +443,11 @@ class LocalTerminal:
         return self._commands.start(request)
 
     async def start_long(
-        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool | str = False
+        self,
+        request: ManagedRunRequest,
+        time_limit: int,
+        *,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> ManagedCommand:
         if not 1 <= time_limit <= LONGEST_MANAGED_SECONDS:
             raise FileRefusal(f"A long command runs at most {LONGEST_MANAGED_SECONDS} seconds.")
@@ -511,7 +519,7 @@ class RunnerTerminal:
         cli_logins: bool = False,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool | str = False,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> Command:
         answer = await self._ask(
             {
@@ -537,7 +545,11 @@ class RunnerTerminal:
         )
 
     async def start_long(
-        self, request: ManagedRunRequest, time_limit: int, *, coding_job: bool | str = False
+        self,
+        request: ManagedRunRequest,
+        time_limit: int,
+        *,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> ManagedCommand:
         asked = {"op": "start_long", "time_limit": time_limit, "coding_job": coding_job}
         return ManagedCommand.model_validate(await self._ask({**asked, **request.model_dump()}))
@@ -651,7 +663,7 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
                 ).model_dump()
             elif operation == "start_long":
                 limit = int(request.pop("time_limit"))
-                coding_job = _coding_job_flag(request.pop("coding_job", None))
+                coding_job = coding_job_flag(request.pop("coding_job", None))
                 reply = (
                     await terminal.start_long(
                         ManagedRunRequest.model_validate(request), limit, coding_job=coding_job
@@ -692,7 +704,7 @@ async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
                     cli_logins=request.get("cli_logins") is True,
                     folder=rechecked.folder,
                     secrets=rechecked.secrets,
-                    coding_job=_coding_job_flag(request.get("coding_job")),
+                    coding_job=coding_job_flag(request.get("coding_job")),
                 )
                 reply = ran.model_dump()
             writer.write(json.dumps(reply).encode() + b"\n")
@@ -745,11 +757,31 @@ async def _read(
     return bytes(kept), cut
 
 
-def _coding_job_flag(value: object) -> bool | str:
+def coding_job_flag(value: object) -> cli_logins.CodingJobScope:
+    """Validate the `coding_job` scope crossing the runner Unix socket."""
     if value is True:
         return True
-    if isinstance(value, str) and value in ("atlas", "claude_code", "codex"):
+    if isinstance(value, str) and value in ("atlas", "pi", "claude_code", "codex"):
         return value
+    if isinstance(value, dict):
+        entry = cast(dict[str, object], value)
+        if entry.get("agent") != "acp":
+            return False
+        raw_id = entry.get("id")
+        raw_dirs = entry.get("state_dirs", [])
+        if not isinstance(raw_id, str) or not isinstance(raw_dirs, list):
+            return False
+        items = cast(list[object], raw_dirs)
+        if not all(isinstance(each, str) for each in items):
+            return False
+        try:
+            slug = cli_logins.validate_harness_slug(raw_id)
+            dirs = [cli_logins.validate_harness_state_dir(each) for each in cast(list[str], items)]
+        except ValueError:
+            return False
+        if len(dirs) > 4:
+            return False
+        return {"agent": "acp", "id": slug, "state_dirs": dirs}
     return False
 
 

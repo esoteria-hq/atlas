@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from cloud_computer import codex
+from cloud_computer.acp import Acp
 from cloud_computer.claude_code import ClaudeCode
 from cloud_computer.coding_jobs import CodingJobs
 from cloud_computer.contracts import ManagedCommand, ManagedRunRequest
@@ -22,6 +23,7 @@ from cloud_computer.files import Artifact, Conflict
 from cloud_computer.opencode import BINARY
 from cloud_computer.own_agent_jobs import OwnAgentJobs
 from cloud_computer.own_agents import Install
+from cloud_computer.pi import Pi
 from cloud_computer.terminal import Terminal
 from cloud_computer.workspaces import Workspaces
 
@@ -39,9 +41,12 @@ class CodingSetup:
     quiet: float = 30.0
     claude_code: Install | None = None
     codex: Install | None = None
+    pi_binary: str = "pi"
 
     def agents(self, terminal: Terminal, workspaces: Workspaces, data_dir: Path) -> "CodingAgents":
         own = (
+            Pi(self.pi_binary),
+            Acp(),
             ClaudeCode(self.claude_code) if self.claude_code else ClaudeCode(),
             codex.Codex(self.codex) if self.codex else codex.Codex(),
         )

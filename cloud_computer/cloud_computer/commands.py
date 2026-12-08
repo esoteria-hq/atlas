@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
-from cloud_computer import command_secrets
+from cloud_computer import cli_logins, command_secrets
 from cloud_computer.contracts import (
     Command,
     CommandStatusRequest,
@@ -33,7 +33,7 @@ class Executor(Protocol):
         cli_logins: bool = False,
         folder: str | None = None,
         secrets: dict[str, str] | None = None,
-        coding_job: bool | str = False,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> Command: ...
     async def stop(self, session_id: str) -> None: ...
 
@@ -61,7 +61,7 @@ class Commands:
         request: ManagedRunRequest,
         *,
         time_limit: int | None = None,
-        coding_job: bool | str = False,
+        coding_job: cli_logins.CodingJobScope = False,
     ) -> ManagedCommand:
         """Start the command, or answer its receipt when it was started before; it is killed after
         `time_limit` seconds, else its request's `timeout`."""
@@ -193,7 +193,7 @@ class Commands:
         request: ManagedRunRequest,
         record: dict[str, object],
         limit: int,
-        coding_job: bool | str,
+        coding_job: cli_logins.CodingJobScope,
     ) -> None:
         saved_at = 0.0
         watching = _Watch(request.watch) if request.watch else None
