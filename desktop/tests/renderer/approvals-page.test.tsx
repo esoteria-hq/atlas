@@ -223,7 +223,7 @@ describe("the Approvals page", () => {
     await waitFor(() =>
       expect(
         within(screen.getByRole("region", { name: "Action updates" })).getByRole("status"),
-      ).toHaveTextContent(/^Sent · /),
+      ).toHaveTextContent(/^Sent$/),
     );
     expect(screen.queryByRole("region", { name: "Decided" })).toBeNull();
     expect(waiting()).toEqual(["Invite priya@acme.com: Intro call"]);

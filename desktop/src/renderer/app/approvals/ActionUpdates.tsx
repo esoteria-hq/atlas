@@ -114,17 +114,17 @@ function SettledWord({
   state: NonNullable<ReturnType<typeof useCardState>>;
   worth: ReturnType<typeof pillWorth>;
 }) {
-  const { worth } = pillSays(state, offered ?? null);
+  const { worth } = pillSays(state, offered);
   return (
     <span
       data-card-state={state.tone}
       className="text-meta whitespace-nowrap text-ink-3 tabular-nums"
     >
       {state.word}
-      {worth && (
+      {worth?.amount && (
         <>
           {" · "}
-          {worth.amount && <span className="font-medium text-ink">{worth.amount} </span>}
+          <span className="font-medium text-ink">{worth.amount} </span>
           {worth.word}
         </>
       )}
