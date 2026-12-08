@@ -542,9 +542,13 @@ def test_m9_edit_day_and_bringing_lessons_use_rep_timezone(
     monkeypatch.setattr(bringing_handlers, "_lessons", _fake_lessons)
     monkeypatch.setattr(bringing_handlers, "_week", _fake_week)
     monkeypatch.setattr(bringing_handlers, "_changes", _fake_changes)
+
+    def _fake_valuation(_db: object) -> bool:
+        return True
+
     monkeypatch.setattr(bringing_handlers, "_decision", _fake_decision)
     monkeypatch.setattr(bringing_handlers, "_webhooks", _fake_webhooks)
-    monkeypatch.setattr(bringing_handlers.financial_api, "valuation_enabled", lambda _db: True)
+    monkeypatch.setattr(bringing_handlers.financial_api, "valuation_enabled", _fake_valuation)
 
     class _Accounts:
         clock = MovableClock(datetime(2026, 11, 10, 12, 0, tzinfo=UTC))

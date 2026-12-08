@@ -771,8 +771,6 @@ export class FakeEngine extends FakeWorkEngine {
     for (const session of this.sessions.values()) session.sockets.delete(socket);
   }
 
-  /** The engine restarted: every live session is gone, with its events; stored ones stay, and
-   * its request keys know how each ended but no longer its answer. */
   restart(): void {
     this.sessions.clear();
     this.requestKeys.restarted();
@@ -789,16 +787,11 @@ export class FakeEngine extends FakeWorkEngine {
   private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
 
   private liveSession(sessionId: string): LiveSession {
-    const existing = this.sessions.get(sessionId);
-    if (existing) return existing;
-    const created: LiveSession = {
-      seq: 0,
-      run: null,
-      sockets: new Set(),
-      recent: [],
-      droppedThrough: 0,
-    };
-    this.sessions.set(sessionId, created);
-    return created;
+    let session = this.sessions.get(sessionId);
+    if (!session) {
+      session = { seq: 0, run: null, sockets: new Set(), recent: [], droppedThrough: 0 };
+      this.sessions.set(sessionId, session);
+    }
+    return session;
   }
 }
