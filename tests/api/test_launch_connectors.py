@@ -172,3 +172,21 @@ def test_stdio_mcp_reconnect_preserves_saved_env_secrets_when_blank(
         assert load_stdio_env(saved) == {"API_TOKEN": "secret-123"}
     finally:
         db.close()
+
+
+def test_self_hosted_n8n_allows_localhost_and_lan_but_blocks_metadata() -> None:
+    import pytest
+
+    from atlas.apps import app_named
+    from atlas.integrations.mcp_apps import AddressRefused, own_address
+
+    n8n = app_named("n8n")
+    assert n8n is not None
+    assert own_address(n8n, "http://localhost:5678") == "http://localhost:5678"
+    assert (
+        own_address(n8n, "http://192.168.1.20:5678/mcp-server/http") == "http://192.168.1.20:5678"
+    )
+    with pytest.raises(AddressRefused):
+        own_address(n8n, "http://169.254.169.254")
+    with pytest.raises(AddressRefused):
+        own_address(n8n, "http://user:pass@localhost:5678")

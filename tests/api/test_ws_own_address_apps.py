@@ -104,8 +104,15 @@ def test_connect_without_the_address_asks_for_it_first(
     ],
 )
 def test_an_address_that_isnt_https_on_a_public_host_is_refused_in_words_with_nothing_sent(
-    rpc: Rpc, fake_n8n: dict[str, FakeMcpVendor], address: str, why: str
+    rpc: Rpc,
+    fake_n8n: dict[str, FakeMcpVendor],
+    address: str,
+    why: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from atlas import config_profile
+
+    monkeypatch.setattr(config_profile, "_served_as", "hosted")
     with pytest.raises(RpcError) as refused:
         _start(rpc, address)
 
@@ -122,8 +129,15 @@ def test_an_address_that_isnt_https_on_a_public_host_is_refused_in_words_with_no
     ],
 )
 def test_a_name_pointing_inside_a_private_network_is_refused_in_words_with_nothing_sent(
-    rpc: Rpc, fake_n8n: dict[str, FakeMcpVendor], address: str, host: str
+    rpc: Rpc,
+    fake_n8n: dict[str, FakeMcpVendor],
+    address: str,
+    host: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from atlas import config_profile
+
+    monkeypatch.setattr(config_profile, "_served_as", "hosted")
     with pytest.raises(RpcError) as refused:
         _start(rpc, address)
 

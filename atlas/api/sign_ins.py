@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from atlas import client_description, sign_in_return
 from atlas.api.contracts.connections import ConnectionStartResult, DeviceCodeView
 from atlas.apps import ApiRoute, address_asked, app_named, switched_off
-from atlas.config import finance_switched_on
+from atlas.config import finance_switched_on, self_hosted
 from atlas.integrations import device_flow, microsoft, navan, oauth
 from atlas.integrations.keys import KeyRefused
 from atlas.integrations.mcp_apps import AddressRefused, own_address
@@ -32,7 +32,11 @@ from atlas.integrations.providers import (
     own_token,
     products,
 )
-from atlas.integrations.public_address import NotPublic, host_refusal
+from atlas.integrations.public_address import (
+    NotPublic,
+    host_refusal,
+    local_or_public_address_refusal,
+)
 from atlas.integrations.tokens import CredentialsShut, Tokens, save_tokens
 from atlas.native_connectors import DeviceFlow, Loopback, ReturnThrough
 from atlas.one_off_tasks import OneOffTasks
@@ -584,8 +588,15 @@ def _asked_first(
 
 
 def _page_host(name: str, url: str) -> str:
-    host = urlsplit(url).hostname or ""
-    refusal = host_refusal(host) if host else f"{name}'s sign-in page has no host."
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if not host:
+        raise Refused(f"Atlas can't open {name}'s sign-in page: {name}'s sign-in page has no host.")
+    if self_hosted():
+        origin = f"{parts.scheme}://{parts.netloc}"
+        refusal = local_or_public_address_refusal(origin)
+    else:
+        refusal = host_refusal(host)
     if refusal is not None:
         raise Refused(f"Atlas can't open {name}'s sign-in page: {refusal}")
     return host

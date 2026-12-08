@@ -680,7 +680,7 @@ def _key(provider: Provider, connection_id: str, *, refused: str | None) -> str:
 
 def _http(*, public_only: bool = False) -> httpx.AsyncClient:
     if public_only:
-        return httpx.AsyncClient(timeout=_TIMEOUT, transport=PublicOnly())
+        return httpx.AsyncClient(timeout=_TIMEOUT, transport=_CustomMcpTransport())
     return httpx.AsyncClient(timeout=_TIMEOUT)
 
 
