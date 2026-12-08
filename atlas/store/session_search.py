@@ -77,20 +77,39 @@ class RecentSession:
 
 
 def recent_sessions(
-    connection: sqlite3.Connection, *, leave_out: str, limit: int
+    connection: sqlite3.Connection,
+    *,
+    leave_out: str,
+    limit: int,
+    since: float | None = None,
+    until: float | None = None,
+    source: Source | None = None,
 ) -> list[RecentSession]:
     """Sessions of every source but `leave_out`, most recently active first."""
+    clauses = ""
+    params: list[object] = [leave_out]
+    if source is not None:
+        clauses += " AND s.source = ?"
+        params.append(source)
+    if since is not None:
+        clauses += " AND s.last_activity_at >= ?"
+        params.append(since)
+    if until is not None:
+        clauses += " AND s.started_at <= ?"
+        params.append(until)
+    params.append(limit)
     rows = _visible(
         connection,
         "SELECT s.id, s.source, s.title, s.started_at, s.last_activity_at, s.message_count,"
         " COALESCE((SELECT m.content FROM messages m WHERE m.session_id = s.id"
         f" AND m.role = 'user' AND {_SHOWN} ORDER BY m.id LIMIT 1), '')"
-        " FROM sessions s WHERE s.id != ? ORDER BY s.last_activity_at DESC, s.rowid DESC LIMIT ?",
-        (leave_out, limit),
+        f" FROM sessions s WHERE s.id != ?{clauses}"
+        " ORDER BY s.last_activity_at DESC, s.rowid DESC LIMIT ?",
+        tuple(params),
     ).fetchall()
     return [
-        RecentSession(session_id, source, title, started, last_active, count, preview(first))
-        for session_id, source, title, started, last_active, count, first in rows
+        RecentSession(session_id, src, title, started, last_active, count, preview(first))
+        for session_id, src, title, started, last_active, count, first in rows
     ]
 
 
@@ -101,6 +120,9 @@ def matching_messages(
     roles: Sequence[Role],
     leave_out: str,
     limit: int,
+    since: float | None = None,
+    until: float | None = None,
+    source: Source | None = None,
 ) -> list[MessageMatch]:
     """Each session's best message of `roles` matching the model's search (`match_expression`),
     in every session but `leave_out`, of which only compacted messages count. A message holding
@@ -111,6 +133,19 @@ def matching_messages(
     if not expression:
         return []
     marks = ", ".join("?" for _ in roles)
+    inner_filters = ""
+    inner_params: list[object] = []
+    if since is not None:
+        inner_filters += " AND m.created_at >= ?"
+        inner_params.append(since)
+    if until is not None:
+        inner_filters += " AND m.created_at <= ?"
+        inner_params.append(until)
+    if source is not None:
+        inner_filters += (
+            " AND EXISTS (SELECT 1 FROM sessions sf WHERE sf.id = m.session_id AND sf.source = ?)"
+        )
+        inner_params.append(source)
     rows = _visible(
         connection,
         f"SELECT best.id, best.role, {_SNIPPET}, s.id, s.source, s.title, s.started_at"
@@ -124,7 +159,7 @@ def matching_messages(
         " AS ranked JOIN messages m ON m.id = ranked.id"
         f" WHERE {_SHOWN} AND m.role IN ({marks})"
         " AND (m.content != '' OR m.tool_calls IS NOT NULL OR m.tool_name IS NOT NULL)"
-        " AND (m.session_id != ? OR m.compacted = 1)"
+        f" AND (m.session_id != ? OR m.compacted = 1){inner_filters}"
         ") AS best ON best.id = messages_fts.rowid JOIN sessions s ON s.id = best.session_id"
         " WHERE messages_fts MATCH ? AND best.nth = 1"
         " ORDER BY best.title_only, best.score LIMIT ?",
@@ -133,6 +168,7 @@ def matching_messages(
             expression,
             *roles,
             leave_out,
+            *inner_params,
             expression,
             limit,
         ),
