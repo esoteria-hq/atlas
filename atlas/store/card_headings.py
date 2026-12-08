@@ -110,8 +110,8 @@ _COUNT_LABEL = re.compile(
     _NOT_MONEY_WORDS + r"[^\S\n]*\\?[\"']?[^\S\n]*[:=][^\S\n]*\\?[\"']?[^\S\n]*\Z", re.IGNORECASE
 )
 _MONEY_FOR_A_COUNT = re.compile(
-    rf"[^\S\n]*\W*(?:{_MONEY}|paid|spent|charged|priced)s?(?:[^\S\n]+(?!{_NOT_MONEY_WORDS})[a-z]+)*?"
-    r"[^\S\n]+(?:for|from|over|this|last|next|in|per|during|across|since|by)(?![a-z])",
+    rf"[^\S\n]*\W*(?:{_MONEY}|paid|spent|charged|priced)s?(?:(?:[^\S\n]|_)+(?!{_NOT_MONEY_WORDS})[a-z]+)*?"
+    r"(?:[^\S\n]|_)+(?:for|from|over|this|last|next|in|per|during|across|since|by)(?![a-z])",
     re.IGNORECASE,
 )
 _PRICED = re.compile(

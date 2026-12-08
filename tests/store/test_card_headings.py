@@ -575,6 +575,7 @@ def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure
         ("Revenue last 30 days: 84000", "$84k"),
         ("Price for 10 users: 12000", "$12k"),
         ("Spend this quarter across users: 22000", "$22k"),
+        (json.dumps({"revenue_last_30_days": 84000}), "$84k"),
     ],
 )
 def test_a_money_label_that_names_a_count_after_it_still_vouches(source: str, figure: str) -> None:
