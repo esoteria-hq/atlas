@@ -41,8 +41,8 @@ key, WebSearch and WebFetch go through it.
   beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays
   closed until the user opens it from there.
 - `chrome-names`: nothing in the app names where Atlas browses as the cloud computer: the side
-  pane is `complementary "Atlas's browser"`, the working line says `Browsing in Atlas's browser`
-  while Atlas browses, an ask card's top line names `Atlas's browser`, and a chat reopened after
+  pane is `complementary "Atlas's browser"`, the working line says `is using its browser`
+  while Atlas browses (#258's words), an ask card's top line names `Atlas's browser`, and a chat reopened after
   launch never shows `Cloud computer` on its entry first. On a Mac, Connectors has no
   `Browsing through this Mac` tile. Driven 2026-12-07 on Linux, live model, Atlas's Chrome's
   service started by hand with a `--no-sandbox` Chrome: runs `2026-12-07-19-14-48-2499712`

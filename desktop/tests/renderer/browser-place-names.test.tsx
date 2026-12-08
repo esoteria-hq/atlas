@@ -114,8 +114,8 @@ describe("a sign-in's stuck card says the place's own words", () => {
     ],
     [
       "atlas_chrome",
-      "Atlas needs you to sign in. Show Atlas's browser, sign in, then hand it back and Atlas carries on.",
-      "Show Atlas's browser",
+      "Atlas needs you to sign in. Press Take over, sign in in the window that opens, then press Hand back so Atlas goes on.",
+      "Take over",
     ],
     ["none", "Atlas needs you to sign in, but it has no browser on this computer.", "Take over"],
   ] as const)("on %s", async (browser, words, key) => {
