@@ -1,8 +1,10 @@
 // A Rolodex page read short first: At a glance, then the page as folded rows
 // (docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md).
-import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString } from "mdast-util-to-string";
 import { useState } from "react";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import type { RolodexPage } from "../../api/rolodex-pages";
 import { Icon } from "../../components/icon";
@@ -29,12 +31,13 @@ const MOVE_WORDS: Record<Overview["standing"][number]["move"], string> = {
 };
 const TOUCHES_SHOWN = 3;
 const SOURCE_NOTE_PATH = /^raw\/\d{4}\/\d{2}\/[a-z0-9][a-z0-9._-]*\.md$/;
+const OVERVIEW_MARKDOWN = unified().use(remarkParse).use(remarkGfm);
 
 function overviewProse(text: string): string {
   if (!text.includes("](")) return text;
   let prose = "";
   let end = 0;
-  visit(fromMarkdown(text), "link", (link) => {
+  visit(OVERVIEW_MARKDOWN.parse(text), "link", (link) => {
     const place = placeOfLink(link.url);
     if (!place || !("source" in place) || !SOURCE_NOTE_PATH.test(place.source)) return;
     const start = link.position?.start.offset;
