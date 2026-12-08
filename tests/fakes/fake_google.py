@@ -758,8 +758,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return httpx.Response(200, json=file_json(found, address))
 
     def _write_drive(self, request: httpx.Request, upload: str | None) -> httpx.Response:
-        address = self._owner_of(request)
-        if address is None:
+        if (address := self._owner_of(request)) is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")
         if upload is None:
             return self.drive_writes.create(address, request)
@@ -770,8 +769,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         return lost
 
     def _editors(self, request: httpx.Request, recorded: Recorded, path: str) -> httpx.Response:
-        address = self._owner_of(request)
-        if address is None:
+        if (address := self._owner_of(request)) is None:
             return _error(401, "authError", "Request had invalid authentication credentials.")
         if request.method == "GET" and request.url.host == "sheets.googleapis.com":
             return sheets_answer(self.drive(address), request, path)
