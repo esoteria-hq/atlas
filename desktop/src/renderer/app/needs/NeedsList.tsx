@@ -308,7 +308,7 @@ export function NeedsList({
     const wasAt = card?.getBoundingClientRect().top ?? null;
     const press = closedBy.current ?? notePress();
     closedBy.current = null;
-    const stays = shutAtStart || need.key === restsOn?.key;
+    const stays = startShut || shutAtStart || need.key === restsOn?.key;
     const movedTo = document.activeElement !== press.held ? rowWithFocus() : undefined;
     if (!movedTo) watchFocus({ key: need.key, to: "row", wasAt }, press);
     else
