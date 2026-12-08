@@ -244,8 +244,6 @@ class Browsers:
         return between_steps(self._owned, self._lock, task_id, wait=wait)
 
     def keeps_what_atlas_typed(self, task_id: str | None) -> bool:
-        """Whether the task's page holds what a restart would lose: a send waiting for the
-        user's yes, values a Secure Form typed, or a form the user is asked to fill."""
         entry = self._owned.get(task_id)
         return entry is not None and entry.keeps_what_atlas_typed(self._clock())
 
