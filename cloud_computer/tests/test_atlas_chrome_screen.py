@@ -14,10 +14,11 @@ from collections.abc import Callable, Generator
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from anyio import EndOfStream
+from cdp_use import CDPClient
 from fastapi.testclient import TestClient
 from PIL import Image
 from starlette.testclient import WebSocketTestSession
@@ -483,6 +484,46 @@ def test_held_the_page_is_as_sharp_as_the_pane_and_hand_back_gives_atlas_its_pix
             assert in_the_page(data_dir, "here", LAYOUT) == "768x614@1"
             assert service.post("/browser/snapshot", json=TASK).status_code == 200
             assert in_the_page(data_dir, "here", LAYOUT) == "768x614@1"
+
+        layout_becomes(data_dir, "here", str(atlas_layout))
+
+
+@pytest.mark.parametrize(
+    "failing_method",
+    ["Emulation.clearDeviceMetricsOverride", "Emulation.setDeviceMetricsOverride"],
+)
+def test_a_failed_hand_back_fit_is_retried_and_restores_atlas_pixel_ratio(
+    data_dir: Path, pages: str, monkeypatch: pytest.MonkeyPatch, failing_method: str
+) -> None:
+    send_raw = CDPClient.send_raw
+    fail_once = [True]
+
+    async def flaky_send(
+        self: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        if method == failing_method and fail_once[0]:
+            fail_once[0] = False
+            raise TimeoutError("transient CDP failure during Hand back fit")
+        return await send_raw(self, method, params, session_id=session_id)
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        atlas_layout = in_the_page(data_dir, "here", LAYOUT)
+        with watching(service) as viewer:
+            viewer.painted("red")
+            layout_becomes(data_dir, "here", "900x600@1")
+
+            take_over(service)
+            layout_becomes(data_dir, "here", "900x600@2")
+
+            monkeypatch.setattr(CDPClient, "send_raw", flaky_send)
+            hand_back(service)
+
+            layout_becomes(data_dir, "here", "900x600@1")
+            assert not fail_once[0], f"{failing_method} was never exercised during Hand back."
 
         layout_becomes(data_dir, "here", str(atlas_layout))
 

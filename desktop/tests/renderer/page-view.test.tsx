@@ -464,14 +464,16 @@ describe("the page view", () => {
     ]);
   });
 
-  it("passes on the shown tab's address and title", async () => {
+  it("passes on the shown tab's address, title and history", async () => {
     const { view, socket } = await opened();
     const heard: unknown[] = [];
     view.onPage((page) => heard.push(page));
 
     socket.receive(bytesOf("the page in front: its address and title"));
 
-    expect(heard).toEqual([{ url: "https://httpbin.org/forms/post", title: "Pizza order" }]);
+    expect(heard).toEqual([
+      { url: "https://httpbin.org/forms/post", title: "Pizza order", back: true, forward: false },
+    ]);
   });
 
   it("sends the browser bar's moves only while the user holds the page", async () => {

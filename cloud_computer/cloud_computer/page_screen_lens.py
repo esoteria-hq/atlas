@@ -1,0 +1,388 @@
+"""The Screen's own CDP connection to Atlas's Chrome: aims at one tab, sets its layout, streams
+screencast frames, reads its navigation history, and delivers user input and clipboard reads."""
+
+import asyncio
+import base64
+import contextlib
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, cast
+
+from cdp_use import CDPClient
+from websockets.exceptions import WebSocketException
+
+from cloud_computer.async_cleanup import finish_cleanup
+from cloud_computer.browser import Browser
+from cloud_computer.page_screen_frames import PageShown, Pointer
+from cloud_computer.page_screen_keys import ChromeKey
+
+JPEG_QUALITY = 75
+_ANSWER_SECONDS = 10.0
+_BUTTONS = {"left": 1, "right": 2, "middle": 4, "none": 0}
+_MOUSE = {
+    "down": "mousePressed",
+    "up": "mouseReleased",
+    "move": "mouseMoved",
+    "wheel": "mouseWheel",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Fit:
+    width: int
+    height: int
+    scale: float
+
+
+@dataclass(frozen=True, slots=True)
+class Sight:
+    tab: str | None
+    fit: Fit | None
+    focused: bool
+    picture: tuple[int, int]
+
+
+class PageLens:
+    def __init__(
+        self,
+        chrome: Browser,
+        client: CDPClient,
+        on_frame: Callable[[bytes, tuple[float, float]], None],
+        on_opened: Callable[[str, str | None], None],
+        on_closed: Callable[[str, str | None], None],
+    ) -> None:
+        self.chrome = chrome
+        self.pages: dict[str, str | None] = {}
+        self.addresses: dict[str, PageShown] = {}
+        self.tab: str | None = None
+        self._client = client
+        self._on_frame, self._on_opened, self._on_closed = on_frame, on_opened, on_closed
+        self._session: str | None = None
+        self._sight: Sight | None = None
+        self._applied_fit: Fit | None = None
+        self._needs_layout_restore = False
+        self._layout: tuple[int, int, float] | None = None
+        self._acks: set[asyncio.Task[Any]] = set()
+
+    @classmethod
+    async def open(
+        cls,
+        chrome: Browser,
+        on_frame: Callable[[bytes, tuple[float, float]], None],
+        on_opened: Callable[[str, str | None], None],
+        on_closed: Callable[[str, str | None], None],
+    ) -> "PageLens":
+        client = CDPClient(chrome.screen.devtools_socket)
+        await client.start()
+        lens = cls(chrome, client, on_frame, on_opened, on_closed)
+        try:
+            client.register.Page.screencastFrame(lens._framed)
+            client.register.Target.targetCreated(lens._created)
+            client.register.Target.targetInfoChanged(lens._changed)
+            client.register.Target.targetDestroyed(lens._destroyed)
+            client.register.Target.detachedFromTarget(lens._detached)
+            for info in (await client.send.Target.getTargets())["targetInfos"]:
+                if info["type"] == "page":
+                    lens.pages[info["targetId"]] = info.get("openerId")
+                    lens.addresses[info["targetId"]] = PageShown(info["url"], info["title"])
+            await client.send.Target.setDiscoverTargets(params={"discover": True})
+        except BaseException:
+            await finish_cleanup(client.stop())
+            raise
+        return lens
+
+    @property
+    def lost(self) -> bool:
+        reading = self._client._message_handler_task  # pyright: ignore[reportPrivateUsage] - cdp_use's client shows no other way to see its connection end
+        return reading is None or reading.done()
+
+    @property
+    def fit(self) -> Fit | None:
+        return self._applied_fit
+
+    async def shown(self) -> PageShown | None:
+        tab, session = self.tab, self._session
+        if tab is None or session is None:
+            return None
+        back, forward = await self._history(session)
+        if self.tab != tab or self._session != session:
+            return None
+        page = self.addresses.get(tab)
+        if page is None:
+            return None
+        return PageShown(page.url, page.title, back, forward)
+
+    async def _history(self, session: str) -> tuple[bool, bool]:
+        try:
+            answer = await self._send("Page.getNavigationHistory", {}, session)
+        except (RuntimeError, ConnectionError, TimeoutError, OSError, WebSocketException):
+            return False, False
+        index = answer.get("currentIndex")
+        entries = answer.get("entries")
+        if isinstance(index, bool) or not isinstance(index, int) or not isinstance(entries, list):
+            return False, False
+        return index > 0, 0 <= index < len(cast(list[Any], entries)) - 1
+
+    async def aim(self, sight: Sight, *, layout: tuple[int, int, float] | None = None) -> None:
+        if layout is not None or self._layout is None:
+            self._layout = layout
+        if sight.tab != self.tab or self._session is None:
+            await self._let_go()
+            if sight.tab is None or sight.tab not in self.pages:
+                return
+            attached = await self._send(
+                "Target.attachToTarget", {"targetId": sight.tab, "flatten": True}
+            )
+            self.tab, self._session, self._sight = sight.tab, attached["sessionId"], None
+        before = self._sight
+        try:
+            if sight.fit != self._applied_fit:
+                await self._fit(sight.fit, self._session)
+            if before is None or sight.focused != before.focused:
+                await self._on_page(
+                    "Emulation.setFocusEmulationEnabled", {"enabled": sight.focused}
+                )
+            # A running screencast may send nothing for an unchanging page's new layout.
+            if before is None or sight.picture != before.picture or sight.fit != before.fit:
+                if before is not None:
+                    await self._on_page("Page.stopScreencast", {})
+                width, height = sight.picture
+                await self._on_page(
+                    "Page.startScreencast",
+                    {
+                        "format": "jpeg",
+                        "quality": JPEG_QUALITY,
+                        "maxWidth": width,
+                        "maxHeight": height,
+                        "everyNthFrame": 1,
+                    },
+                )
+        except BaseException:
+            self._sight = None
+            raise
+        self._sight = sight
+
+    async def _fit(self, fit: Fit | None, session: str | None) -> None:
+        # Chrome shares one layout per page across connections and ignores a repeat: clear first.
+        self._needs_layout_restore = True
+        await self._send("Emulation.clearDeviceMetricsOverride", {}, session)
+        self._applied_fit = None
+        size = (fit.width, fit.height, fit.scale) if fit else self._layout
+        if size is not None:
+            width, height, scale = size
+            await self._send(
+                "Emulation.setDeviceMetricsOverride",
+                {"width": width, "height": height, "deviceScaleFactor": scale, "mobile": False},
+                session,
+            )
+        self._applied_fit = fit
+        if fit is None:
+            self._needs_layout_restore = False
+
+    async def _let_go(self) -> None:
+        session, sight, tab, needs_restore = (
+            self._session,
+            self._sight,
+            self.tab,
+            self._needs_layout_restore,
+        )
+        self.tab, self._session = None, None
+        if session is None:
+            return
+        with contextlib.suppress(Exception):
+            if sight is not None:
+                await self._send("Page.stopScreencast", {}, session)
+                if sight.focused:
+                    await self._send(
+                        "Emulation.setFocusEmulationEnabled", {"enabled": False}, session
+                    )
+            await self._send("Target.detachFromTarget", {"sessionId": session})
+        self._sight, self._applied_fit, self._needs_layout_restore = None, None, False
+        if needs_restore and tab is not None:
+            with contextlib.suppress(Exception):
+                await self.chrome.screen.lay_out_again(tab)
+
+    async def point(self, pointer: Pointer, x: float, y: float) -> None:
+        pressed = _BUTTONS[pointer.button] if pointer.action in ("down", "move") else 0
+        await self._on_page(
+            "Input.dispatchMouseEvent",
+            {
+                "type": _MOUSE[pointer.action],
+                "x": x,
+                "y": y,
+                "modifiers": pointer.modifiers,
+                "button": pointer.button,
+                "buttons": pressed,
+                "clickCount": pointer.clicks,
+                **(
+                    {"deltaX": pointer.dx, "deltaY": pointer.dy}
+                    if pointer.action == "wheel"
+                    else {}
+                ),
+            },
+        )
+
+    async def press(self, key: ChromeKey) -> None:
+        await self._on_page(
+            "Input.dispatchKeyEvent",
+            {
+                "type": key.type,
+                "modifiers": key.modifiers,
+                "key": key.key,
+                "code": key.code,
+                "windowsVirtualKeyCode": key.windows_virtual_key_code,
+                "autoRepeat": key.auto_repeat,
+                "location": key.location,
+                "isKeypad": key.is_keypad,
+                **({"text": key.text, "unmodifiedText": key.text} if key.text else {}),
+                **({"commands": list(key.commands)} if key.commands else {}),
+            },
+        )
+
+    async def go(self, url: str) -> None:
+        await self._on_page("Page.navigate", {"url": url})
+
+    async def move(self, action: str) -> None:
+        if action == "reload":
+            await self._on_page("Page.reload", {})
+            return
+        history = await self._on_page("Page.getNavigationHistory", {})
+        at = history["currentIndex"] + (-1 if action == "back" else 1)
+        if 0 <= at < len(history["entries"]):
+            entry = history["entries"][at]["id"]
+            await self._on_page("Page.navigateToHistoryEntry", {"entryId": entry})
+
+    async def insert(self, text: str) -> None:
+        await self._on_page("Input.insertText", {"text": text})
+
+    async def selection(self, *, cut: bool) -> str:
+        answer = await self._on_page(
+            "Runtime.evaluate",
+            {
+                "expression": _SELECTION.replace("CUT", "true" if cut else "false"),
+                "returnByValue": True,
+                "userGesture": True,
+            },
+        )
+        value = answer.get("result", {}).get("value")
+        return value if isinstance(value, str) else ""
+
+    async def close(self) -> None:
+        try:
+            await self._let_go()
+        finally:
+            for ack in self._acks:
+                ack.cancel()
+            await self._client.stop()
+
+    async def _on_page(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        if self._session is None:
+            raise RuntimeError("The Screen follows no tab.")
+        return await self._send(method, params, self._session)
+
+    async def _send(
+        self, method: str, params: dict[str, Any], session: str | None = None
+    ) -> dict[str, Any]:
+        async with asyncio.timeout(_ANSWER_SECONDS):
+            return await self._client.send_raw(method, params, session_id=session)
+
+    def _framed(self, event: Any, session_id: str | None) -> None:
+        if session_id is None or session_id != self._session:
+            return
+        ack = asyncio.create_task(
+            self._send("Page.screencastFrameAck", {"sessionId": event["sessionId"]}, session_id)
+        )
+        self._acks.add(ack)
+        ack.add_done_callback(self._acked)
+        metadata = event["metadata"]
+        self._on_frame(
+            base64.b64decode(event["data"]),
+            (float(metadata["deviceWidth"]), float(metadata["deviceHeight"])),
+        )
+
+    def _acked(self, ack: asyncio.Task[Any]) -> None:
+        self._acks.discard(ack)
+        if not ack.cancelled():
+            ack.exception()
+
+    def _created(self, event: Any, _: str | None) -> None:
+        info = event["targetInfo"]
+        if info["type"] == "page" and info["targetId"] not in self.pages:
+            self.pages[info["targetId"]] = info.get("openerId")
+            self.addresses[info["targetId"]] = PageShown(info["url"], info["title"])
+            self._on_opened(info["targetId"], info.get("openerId"))
+
+    def _changed(self, event: Any, _: str | None) -> None:
+        info = event["targetInfo"]
+        if info["type"] != "page":
+            return
+        if info["targetId"] not in self.pages:
+            self._created(event, _)
+        self.addresses[info["targetId"]] = PageShown(info["url"], info["title"])
+
+    def _destroyed(self, event: Any, _: str | None) -> None:
+        target_id = event["targetId"]
+        if target_id in self.pages:
+            opener = self.pages.pop(target_id)
+            self.addresses.pop(target_id, None)
+            if target_id == self.tab:
+                (
+                    self.tab,
+                    self._session,
+                    self._sight,
+                    self._applied_fit,
+                    self._needs_layout_restore,
+                ) = (
+                    None,
+                    None,
+                    None,
+                    None,
+                    False,
+                )
+            self._on_closed(target_id, opener)
+
+    def _detached(self, event: Any, _: str | None) -> None:
+        if event.get("sessionId") == self._session:
+            (
+                self.tab,
+                self._session,
+                self._sight,
+                self._applied_fit,
+                self._needs_layout_restore,
+            ) = (
+                None,
+                None,
+                None,
+                None,
+                False,
+            )
+
+
+_SELECTION = """(() => {
+  const cut = CUT;
+  let page = document;
+  let element = page.activeElement;
+  while (element && (element.tagName === "IFRAME" || element.tagName === "FRAME")) {
+    let inner = null;
+    try { inner = element.contentDocument; } catch (_) {}
+    if (!inner) return "";
+    page = inner;
+    element = page.activeElement;
+  }
+  while (element && element.shadowRoot && element.shadowRoot.activeElement) {
+    element = element.shadowRoot.activeElement;
+  }
+  if (element && (element.tagName === "INPUT" || element.tagName === "TEXTAREA")) {
+    if (element.type === "password") return "";
+    let start = null, end = null;
+    try { start = element.selectionStart; end = element.selectionEnd; } catch (_) {}
+    if (start === null || start === end) return "";
+    const text = element.value.slice(start, end);
+    if (cut && !element.readOnly && !element.disabled) page.execCommand("delete");
+    return text;
+  }
+  const selected = page.getSelection();
+  const text = selected ? selected.toString() : "";
+  if (cut && text && element && element.isContentEditable) page.execCommand("delete");
+  return text;
+})()"""
