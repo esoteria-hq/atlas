@@ -36,6 +36,7 @@ import {
   readdirSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -407,16 +408,34 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     };
     const repository = join(folderOf(kept.job_id), REPOSITORY);
     const to = { url: cloneUrl(repo ?? ""), pr: repo ? { repo, into: kept.into ?? null } : null };
-    const { pushed, ...said } = project
-      ? await publishSideCopy(run, pushes, project, work, summary)
-      : await pushWorkBranch(run, pushes, { ...work, repository, to }, summary);
-    if (pushed !== null) {
-      kept.pushed_branch = branch;
-      kept.pushed = true;
-      kept.pushed_commit = pushed;
-      kept.pr_url = said.pr_url ?? work.prUrl;
+    const packed = !project ? join(folderOf(kept.job_id), STATE, "work.bundle") : undefined;
+    try {
+      if (packed) {
+        mkdirSync(join(folderOf(kept.job_id), STATE), { recursive: true });
+        rmSync(packed, { force: true });
+        const bundled = await readerOf(kept)(
+          `bundle create ${quoted(packed)} ${quoted(`refs/heads/${branch}`)}`,
+        );
+        if (bundled.code !== 0) {
+          return {
+            pr_url: null,
+            not_pushed: `Atlas couldn't pack ${branch} for pushing: ${bundled.output.trim() || "git bundle failed"}.`,
+          };
+        }
+      }
+      const { pushed, ...said } = project
+        ? await publishSideCopy(run, pushes, project, work, summary)
+        : await pushWorkBranch(run, pushes, { ...work, repository, bundle: packed, to }, summary);
+      if (pushed !== null) {
+        kept.pushed_branch = branch;
+        kept.pushed = true;
+        kept.pushed_commit = pushed;
+        kept.pr_url = said.pr_url ?? work.prUrl;
+      }
+      return said;
+    } finally {
+      if (packed) rmSync(packed, { force: true });
     }
-    return said;
   };
 
   const take = (kept: Kept, ask: Ask): Said => {

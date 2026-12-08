@@ -27,6 +27,9 @@ export interface GlanceOutboxOptions {
   /** Whether this Device's Glances switch is on: the engine refuses Glances while it is off. */
   switchedOn: () => boolean;
   tally: GlanceTally;
+  /** Account/server identity owning queued Glances; null while signed out so nothing queues or
+   * uploads across sign-outs. */
+  owner?: () => string | null;
 }
 
 export class GlanceOutbox {
@@ -60,14 +63,18 @@ export class GlanceOutbox {
     this.stopListening = undefined;
   }
 
-  /** Keeps one Glance on disk until the engine confirms it; while held, keeps none. */
+  /** Keeps one Glance on disk until the engine confirms it; while held or signed out, keeps
+   * none. */
   async put(glance: Glance): Promise<void> {
     if (this.held) return;
+    const owner = this.options.owner ? this.options.owner() : undefined;
+    if (owner === null) return;
     const name = `${String(Math.round(glance.taken_at * 1000)).padStart(15, "0")}-${glance.id}.json`;
     if (!FILE.test(name)) throw new Error("A Glance's id or time can't name its file.");
     await this.folder();
     const path = join(this.options.directory, name);
-    await writeFile(`${path}.partial`, JSON.stringify(glance), { mode: 0o600 });
+    const stored = owner === undefined ? glance : { ...glance, _owner: owner };
+    await writeFile(`${path}.partial`, JSON.stringify(stored), { mode: 0o600 });
     await rename(`${path}.partial`, path);
     if (this.held) await rm(path, { force: true });
   }
@@ -159,11 +166,18 @@ export class GlanceOutbox {
   }
 
   private async batch(names: string[]): Promise<{ name: string; glance: Glance }[]> {
+    const currentOwner = this.options.owner ? this.options.owner() : undefined;
+    if (currentOwner === null) return [];
     const batch: { name: string; glance: Glance }[] = [];
     for (const name of names.slice(0, MOST_IN_A_BATCH)) {
       const path = join(this.options.directory, name);
-      const glance = readJson(await readFile(path, "utf8").catch(() => ""));
-      if (isGlance(glance)) batch.push({ name, glance });
+      const parsed = readJson(await readFile(path, "utf8").catch(() => ""));
+      const storedOwner = isRecord(parsed) && isString(parsed["_owner"]) ? parsed["_owner"] : null;
+      if (currentOwner !== undefined && storedOwner !== currentOwner) {
+        await rm(path, { force: true });
+        continue;
+      }
+      if (isGlance(parsed)) batch.push({ name, glance: stripOwner(parsed) });
       else await rm(path, { force: true });
     }
     return batch;
@@ -180,6 +194,11 @@ export class GlanceOutbox {
     await mkdir(this.options.directory, { recursive: true, mode: 0o700 });
     await chmod(this.options.directory, 0o700);
   }
+}
+
+function stripOwner(value: Glance): Glance {
+  const { id, taken_at, app, bundle_id, title, url, text } = value;
+  return { id, taken_at, app, bundle_id, title, url, text };
 }
 
 /** A Glance as this outbox wrote it; a file from an older app is checked before it is sent. */

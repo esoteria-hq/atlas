@@ -54,8 +54,17 @@ const MAIL_APPS: readonly (readonly [name: string, bundleId: string])[] = [
   ["Canary Mail", "io.canarymail.mac"],
   ["Thunderbird", "org.mozilla.thunderbird"],
 ];
+const WINDOWS_MAIL_APP_NAMES: readonly string[] = [
+  "Outlook",
+  "Outlook (new)",
+  "Outlook (classic)",
+  "Mozilla Thunderbird",
+];
 const MAIL_BUNDLE_IDS: ReadonlySet<string> = new Set(MAIL_APPS.map(([, id]) => id.toLowerCase()));
-const MAIL_APP_NAMES: ReadonlySet<string> = new Set(MAIL_APPS.map(([name]) => name.toLowerCase()));
+const MAIL_APP_NAMES: ReadonlySet<string> = new Set([
+  ...MAIL_APPS.map(([name]) => name.toLowerCase()),
+  ...WINDOWS_MAIL_APP_NAMES.map((name) => name.toLowerCase()),
+]);
 /** Mail sites off `APP_SITES`: Superhuman's and HEY's are no app Atlas connects. */
 const MAIL_SITES: readonly string[] = ["mail.superhuman.com", "app.hey.com"];
 const MAIL_ACCOUNT_APPS: readonly App[] = ["google", "microsoft"];

@@ -97,11 +97,7 @@ export interface ProjectGit {
   held: string[];
 }
 
-const OWN_STATE = [
-  ".claude",
-  ".codex",
-  ".local/state/claude",
-  ".local/share/claude",
+const SHARED_STATE = [
   ".cache",
   ".npm",
   ".bun/install/cache",
@@ -115,11 +111,17 @@ const OWN_STATE = [
   ".m2/repository",
   "Library/Developer",
 ];
+const AGENT_STATE: Record<MacCodingAgent, { folders: readonly string[]; files: RegExp | null }> = {
+  atlas: { folders: [], files: null },
+  claude_code: {
+    folders: [".claude", ".local/state/claude", ".local/share/claude"],
+    files: /^\.claude\.json/,
+  },
+  codex: { folders: [".codex"], files: null },
+};
 // A Chromium browser won't start on a Mac where it never ran until its own folder is there, so the
 // box may make it (`<maker>/<browser>`), a folder and nothing in it.
 const BROWSER_FOLDERS = "Library/Application Support";
-/** Files Claude Code rewrites in the home folder itself (`.claude.json`, its backups and lock). */
-const OWN_FILES = /^\.claude\.json/;
 // `security` reads the keychain's files itself, so Claude Code, which reads its sign-in with it,
 // still may.
 const KEYCHAINS = "Library/Keychains";
@@ -143,8 +145,23 @@ const CERTIFICATES = [
 const OUTSIDE = ["com.apple.siri.VoiceShortcuts.xpc"];
 const OUTSIDE_XPC = ["com.apple.WorkflowKit.BackgroundShortcutRunner"];
 
+function otherAgentStateDeny(agent: MacCodingAgent, homes: readonly string[]): string[] {
+  const denied: string[] = [];
+  for (const [other, state] of Object.entries(AGENT_STATE)) {
+    if (other === agent) continue;
+    for (const each of homes) {
+      for (const folder of state.folders)
+        denied.push(`(subpath ${quotedPath(join(each, folder))})`);
+      if (state.files)
+        denied.push(`(regex #"^${escapeRegex(each)}/${state.files.source.slice(1)}")`);
+    }
+  }
+  return denied.length > 0 ? [`(deny file-read* ${denied.join(" ")})`] : [];
+}
+
 export function jobBoxProfile(places: JobBoxPlaces): string {
   const { folder, home, temp, agent } = places;
+  const ownAgent = AGENT_STATE[agent];
   const writable = [
     join(folder, REPOSITORY),
     join(folder, STATE),
@@ -152,9 +169,11 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "/private/tmp",
     "/private/var/tmp",
     "/dev",
-    ...OWN_STATE.map((place) => join(home, place)),
+    ...[...SHARED_STATE, ...ownAgent.folders].map((place) => join(home, place)),
   ];
-  const ownFiles = `^${escapeRegex(home)}/${OWN_FILES.source.slice(1)}`;
+  const ownFilesRule = ownAgent.files
+    ? ` (regex #"^${escapeRegex(home)}/${ownAgent.files.source.slice(1)}")`
+    : "";
   const readable = [
     folder,
     places.ownTemp,
@@ -175,7 +194,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "(version 1)",
     "(allow default)",
     "(deny file-write*)",
-    `(allow file-write* ${writable.map((place) => `(subpath ${quotedPath(place)})`).join(" ")} (regex #"${ownFiles}"))`,
+    `(allow file-write* ${writable.map((place) => `(subpath ${quotedPath(place)})`).join(" ")}${ownFilesRule})`,
     `(allow file-write-create (require-all (vnode-type DIRECTORY) (require-any ${browserFolders})${atlasOwn ? ` (require-not (require-any ${atlasOwn}))` : ""}))`,
     "(deny user-preference-write)",
     ...secretNameRules(),
@@ -183,6 +202,7 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     ...secretPlaceRules(),
     ...(agent === "claude_code" ? readableRules(homes.map((each) => join(each, KEYCHAINS))) : []),
     ...offLimitsRules(offLimitsRoots(home, places.accountHome, places.atlasFolders)),
+    ...otherAgentStateDeny(agent, homes),
     // The last rule that matches wins; a link is read where it leads, and a hard link to a file the
     // box
     // can't read is refused.

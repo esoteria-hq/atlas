@@ -4,7 +4,7 @@
 // it (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md,
 // docs/adr/2026-12-03-a-coding-job-on-the-mac-works-in-a-side-copy-of-a-project-folder.md).
 import { spawn } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CodingJobOnTheMac } from "../../contract/generated";
 import { quoted } from "./programs";
@@ -27,6 +27,9 @@ export interface WorkBranch {
   /** Where the branch is fetched from: the job's repository on this Mac, or the git folder of the
    * Project folder it worked a side copy of. */
   repository: string;
+  /** A static git bundle created inside the job's sandbox so git outside never opens the repo's
+   * untrusted `.git/config` or alternates. */
+  bundle?: string;
   to: PushTo;
   branch: string;
   /** The commit it started from; none in a repository with no commit yet. */
@@ -105,6 +108,42 @@ async function guardedOf(run: Run, copy: string, to: PushTo): Promise<Map<string
   return guarded;
 }
 
+const SAFE_UPLOAD_PACK =
+  "git -c core.alternateRefsCommand= -c core.alternateRefsPrefixes= -c core.hooksPath=/dev/null -c core.fsmonitor=false -c uploadpack.packObjectsHook= upload-pack";
+
+function hasAlternates(repository: string): boolean {
+  return [
+    join(repository, ".git", "objects", "info", "alternates"),
+    join(repository, ".git", "objects", "info", "http-alternates"),
+    join(repository, "objects", "info", "alternates"),
+    join(repository, "objects", "info", "http-alternates"),
+  ].some((file) => existsSync(file));
+}
+
+async function fetchBranch(
+  run: Run,
+  copy: string,
+  work: WorkBranch,
+  ref: string,
+): Promise<{ code: number | null; output: string }> {
+  if (work.bundle) {
+    return run(
+      `git fetch --quiet --no-tags ${quoted(work.bundle)} ${quoted(`+${ref}:${ref}`)}`,
+      copy,
+    );
+  }
+  if (hasAlternates(work.repository)) {
+    return {
+      code: 1,
+      output: "the repository has git object alternates, which Atlas refuses to fetch",
+    };
+  }
+  return run(
+    `git fetch --quiet --no-tags --upload-pack ${quoted(SAFE_UPLOAD_PACK)} ${quoted(`file://${work.repository}`)} ${quoted(`+${ref}:${ref}`)}`,
+    copy,
+  );
+}
+
 async function pushFrom(
   run: Run,
   copy: string,
@@ -118,13 +157,7 @@ async function pushFrom(
     pushed: null,
   });
   const made = await run("git init --quiet --bare .", copy);
-  const fetched =
-    made.code === 0
-      ? await run(
-          `git fetch --quiet --no-tags ${quoted(`file://${work.repository}`)} ${quoted(`+${ref}:${ref}`)}`,
-          copy,
-        )
-      : made;
+  const fetched = made.code === 0 ? await fetchBranch(run, copy, work, ref) : made;
   const tip = fetched.code === 0 ? await run(`git rev-parse --verify ${quoted(ref)}`, copy) : null;
   if (tip === null || tip.code !== 0) {
     return notPushed(

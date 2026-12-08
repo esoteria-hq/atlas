@@ -1,9 +1,10 @@
 // Glances on this Mac or PC, wired to main: the watcher over the helper, the outbox in
 // $ATLAS_HOME/glance-outbox sent over Compose's connection, and the tally in the desktop's log.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { atlasHome } from "../atlas-home";
+import { readConnection } from "../connection";
 import { readThisDevice } from "../device/this-device";
 import type { Helper } from "../helper";
 import { type AccountsLine, followConnectedAccounts } from "./app-accounts";
@@ -24,6 +25,16 @@ export interface Glances {
 const outboxFolder = () => join(atlasHome(), "glance-outbox");
 let running: GlanceOutbox | null = null;
 
+function currentGlanceOwner(): string | null {
+  const server = readConnection();
+  if (!server) return null;
+  return createHash("sha256")
+    .update(server.serverUrl)
+    .update("\0")
+    .update(server.token)
+    .digest("hex");
+}
+
 export function startGlances({
   helper,
   line,
@@ -42,6 +53,7 @@ export function startGlances({
     deviceId: () => device.deviceId,
     switchedOn: () => on,
     tally,
+    owner: currentGlanceOwner,
   });
   running = outbox;
   const accounts = followConnectedAccounts(line);

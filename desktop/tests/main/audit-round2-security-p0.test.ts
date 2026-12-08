@@ -61,7 +61,7 @@ describe("P0.1: coding-jobs pushWorkBranch never executes repo .git/config comma
     git(repo, "add", "hello.txt");
     git(repo, "commit", "-m", "work");
 
-    // Plant an alternate + core.alternateRefsCommand that would execute on unsandboxed git-upload-pack.
+    // Plant an alternate and core.alternateRefsCommand that would run on unsandboxed upload-pack.
     mkdirSync(join(repo, ".git", "objects", "info"), { recursive: true });
     writeFileSync(join(repo, ".git", "objects", "info", "alternates"), `${join(alt, "objects")}\n`);
     git(repo, "config", "core.alternateRefsCommand", `touch '${pwned}' #`);
@@ -113,8 +113,8 @@ describe("P0.2: macOS coding-job box isolates ~/.claude and ~/.codex per agent",
 
   it("denies ~/.claude and ~/.codex reads and writes for atlas agent", () => {
     const profile = profileFor("atlas");
-    expect(profile).not.toContain(`(subpath "${home}/.claude")`);
-    expect(profile).not.toContain(`(subpath "${home}/.codex")`);
+    expect(profile).not.toMatch(/\(allow file-write\*[^\n]*\.claude/);
+    expect(profile).not.toMatch(/\(allow file-write\*[^\n]*\.codex/);
     expect(profile).toContain(`(deny file-read* `);
     expect(profile).toMatch(/\(deny file-read\*[^\n]*\.claude/);
     expect(profile).toMatch(/\(deny file-read\*[^\n]*\.codex/);
