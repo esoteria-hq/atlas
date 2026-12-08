@@ -516,6 +516,7 @@ class _Lens:
         self._session: str | None = None
         self._sight: Sight | None = None
         self._fitted: Fit | None = None
+        self._override_dirty = False
         self._layout: tuple[int, int, float] | None = None
         self._acks: set[asyncio.Task[Any]] = set()
 
@@ -599,9 +600,11 @@ class _Lens:
 
     async def _fit(self, fit: Fit | None, session: str | None) -> None:
         # Chrome shares one layout per page across connections and ignores a repeat: clear first.
-        # Counted as fitted from the first send, so a change cut short is still undone.
-        self._fitted = fit or self._fitted
+        # `_override_dirty` is set from the first send so a cut-short change is undone in
+        # `_let_go`, while `_fitted` only holds the fit confirmed applied to Chrome.
+        self._override_dirty = True
         await self._send("Emulation.clearDeviceMetricsOverride", {}, session)
+        self._fitted = None
         size = (fit.width, fit.height, fit.scale) if fit else self._layout
         if size is not None:
             width, height, scale = size
@@ -611,9 +614,11 @@ class _Lens:
                 session,
             )
         self._fitted = fit
+        if fit is None:
+            self._override_dirty = False
 
     async def _let_go(self) -> None:
-        session, sight, tab, fitted = self._session, self._sight, self.tab, self._fitted
+        session, sight, tab, dirty = self._session, self._sight, self.tab, self._override_dirty
         self.tab, self._session = None, None
         if session is None:
             return
@@ -625,8 +630,8 @@ class _Lens:
                         "Emulation.setFocusEmulationEnabled", {"enabled": False}, session
                     )
             await self._send("Target.detachFromTarget", {"sessionId": session})
-        self._sight, self._fitted = None, None
-        if fitted is not None and tab is not None:
+        self._sight, self._fitted, self._override_dirty = None, None, False
+        if dirty and tab is not None:
             with contextlib.suppress(Exception):
                 await self.chrome.screen.lay_out_again(tab)
 
@@ -754,12 +759,24 @@ class _Lens:
             opener = self.pages.pop(target_id)
             self.addresses.pop(target_id, None)
             if target_id == self.tab:
-                self.tab, self._session, self._sight, self._fitted = None, None, None, None
+                self.tab, self._session, self._sight, self._fitted, self._override_dirty = (
+                    None,
+                    None,
+                    None,
+                    None,
+                    False,
+                )
             self._on_closed(target_id, opener)
 
     def _detached(self, event: Any, _: str | None) -> None:
         if event.get("sessionId") == self._session:
-            self.tab, self._session, self._sight, self._fitted = None, None, None, None
+            self.tab, self._session, self._sight, self._fitted, self._override_dirty = (
+                None,
+                None,
+                None,
+                None,
+                False,
+            )
 
 
 _SELECTION = """(() => {
