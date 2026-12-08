@@ -169,19 +169,27 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   (`config_voice.speech_model`, `speech_models.CHOICES`), chosen as the engine starts. By default it
   is Parakeet v3 on this computer (`voice.local_stt.LocalStt`, run through the pinned runtime
   `atlas.local_models` keeps in the profile's `models/`), so a take's audio never leaves it and
-  needs no key. A take keeps its audio in memory. Until its first words it is looked at about
-  every second, up to 8 s in, each look hearing what came since the last and a second before it;
-  the first words go out as a `transcript.partial`, and each look that finds none sends an empty
-  one with `heard_ms`, how far it has heard (0 as the take opens). The desktop ends a tapped press
-  without words once 4 s past its start tone were heard, by `heard_ms` when the engine sends it
-  and by the clock when it doesn't, and 12 s after the tone whatever it says, with "Didn't catch
-  that."; any word keeps it open, but filler alone ("uh", "um", "hmm") doesn't, and a take of
-  filler alone types nothing. The desktop holds the mic's first 1.2 s after the start tone and
-  sends it with the tone heard back through the speakers taken out (`withoutToneEcho`: in its
-  first 0.4 s, what is quieter than -51 dBFS, or a sound starting there whose loud part, judged
-  with the tone's notes and their harmonics notched out, lasts under 80 ms, is faded out; with
-  echo cancelling off, as the mic's `live` event says, the notes are notched out of its first
-  0.8 s too), so no engine hears the tone as a word. A tapped press isn't ended for want of words
+  needs no key. A take keeps its audio in memory, and a voice detector (Silero VAD,
+  `voice.voice_detector`, its own entry in `speech_models`) judges each 32 ms of it as it comes:
+  the model hears each voice with 0.3 s around it and nothing else, so a click or a room isn't
+  made into words. Until its first words the take is looked at about every second,
+  up to 20 s in, each look hearing what came since the last and a second before it, and a look with
+  no voice in it runs nothing; the first words go out as a `transcript.partial`, and each look that
+  finds none sends an empty one with `heard_ms` and `voice_checked: true`: how far the take holds
+  nothing left to make out, 0.7 s behind the detector (0 as the take opens), which stays at the
+  start of a voice until the model has heard it to its end with no words, a voice going on until a
+  second with none. With `voice_checked`, the desktop ends a tapped press without words once
+  `heard_ms` passes 4 s after its start tone, with no loudness rule of its own. For Deepgram and
+  older engines, it ends one once 4 s past its start tone were heard, by `heard_ms` when the engine
+  sends it and by the clock when it doesn't; there and for every engine, 12 s after the tone
+  whatever it says, with "Didn't catch that."; any word keeps it open, but filler alone ("uh", "um",
+  "hmm") doesn't, and a take of filler alone types nothing. For every engine, the desktop holds the
+  mic's first 1.2 s after the start tone and sends it with the tone heard back through the speakers
+  taken out (`withoutToneEcho`: in its first 0.4 s, what is quieter than -51 dBFS, or a sound
+  starting there whose loud part, judged with the tone's notes and their harmonics notched out,
+  lasts under 80 ms, is faded out; with echo cancelling off, as the mic's `live` event says, the
+  notes are notched out of its first 0.8 s too), as the detector took the tone the echo cancelling
+  lets through for a voice; without `voice_checked`, a tapped press isn't ended for want of words
   while a voice is arriving (100 ms of the last 300 ms 12 dB over its quiet, or just begun). Each
   local Dictate and Compose take hears a stretch quieter than -60 dBFS for over a second as half a
   second of pause. A take longer than 20 s is heard in parts while the user speaks, each cut at the
@@ -191,11 +199,12 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   `transcript.partial`; one that stalls or fails ends the take in `stt_unavailable`, never in the
   parts before it. A `cancel` while they are heard drops the take (the desktop's Esc). The desktop
   waits 10 s longer (`FINAL_TEXT_WITHIN_MS`) from the engine's last `transcript.partial` for
-  `transcript.final`. While the model isn't on disk a press is refused with `stt_preparing` when it
-  is missing, downloading, or failed and the press starts another try (the desktop's "Speech is
-  still downloading. Try again soon."), `stt_download_broken` while a copy that came out wrong waits
-  its hour after a press's one extra try came out wrong too ("The speech download broke. Atlas
-  retries later."), `stt_download_failed` within 30 s of a failed try ("The speech download stopped.
+  `transcript.final`. While the model or the voice detector isn't on disk a press is refused with
+  `stt_preparing` when it is missing, downloading, or failed and the press starts another try (the
+  desktop's "Speech is still downloading. Try again soon."), `stt_download_broken` while a copy that
+  came out wrong waits its hour after a press's one extra try came out wrong too ("The speech
+  download broke. Atlas retries later."), `stt_download_failed` within 30 s of a failed try ("The
+  speech download stopped.
   Check the connection."), and `stt_unavailable` when this computer has no runtime (Windows); a
   refused press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`,
   every 5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so
