@@ -181,36 +181,37 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   with the tone's notes and their harmonics notched out, lasts under 80 ms, is faded out; with
   echo cancelling off, as the mic's `live` event says, the notes are notched out of its first
   0.8 s too), so no engine hears the tone as a word. A tapped press isn't ended for want of words
-  while a voice is arriving (100 ms of the last 300 ms 12 dB over its quiet). Each local Dictate and
-  Compose take hears a stretch quieter than -60 dBFS for over a second as half a second of pause. A
-  take longer than 20 s is heard in parts while the user speaks, each cut at the quietest 50 ms of
-  its last 4 s and sent as a `transcript.partial`, so only its last part is heard once they let go.
-  The part in flight, then what is left in parts (a Retry sends a whole kept take at once), are
-  heard each within 30 s (`voice.stt.FINISH_WITHIN`), each sending a `transcript.partial`; one that
-  stalls or fails ends the take in `stt_unavailable`, never in the parts before it. A `cancel` while
-  they are heard drops the take (the desktop's Esc). The desktop waits 10 s longer
-  (`FINAL_TEXT_WITHIN_MS`) from the engine's last `transcript.partial` for `transcript.final`. While
-  the model isn't on disk a press is refused with `stt_preparing` when it is missing, downloading,
-  or failed and the press starts another try (the desktop's "Speech is still downloading. Try again
-  soon."), `stt_download_broken` while a copy that came out wrong waits its hour after a press's one
-  extra try came out wrong too ("The speech download broke. Atlas retries later."),
-  `stt_download_failed` within 30 s of a failed try ("The speech download stopped. Check the
-  connection."), and `stt_unavailable` when this computer has no runtime (Windows); a refused press
-  asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`, every 5 s
-  under `atlas serve`) downloads it then, or once a desktop is on the device line, so never behind
-  the first launch's setup screen; a failed download is tried again after 30 s, twice as long after
-  each failure in a row up to an hour, an hour after a copy with the wrong size or checksum, or at a
-  press once 30 s have passed since the last try; a cut download goes on from its `.partial` file
-  with an HTTP range when the host sends one (every local model's partial is kept across the others'
-  installs, and at each start those of models nothing here hears with are deleted), and one the host
-  won't range (a 4xx but 408 or 429, which keep it) or that comes out wrong is fetched whole at
-  once; once the model is on disk the loop hears it once (`local_stt.warm_up`), so the first press
-  doesn't pay for loading it; it downloads the speaker labels model for chat recordings and meetings
-  the same way. Each engine keeps its own `LocalModels` (`Engine.speech_downloads`). `speech_model:
-  deepgram-nova-3` sends both to Deepgram on `DEEPGRAM_API_KEY` instead, as does an engine with that
-  key and no `speech_model`; its meetings stay local unless `meeting_transcription: deepgram`
-  (`config_voice.meeting_speech_model`). Deepgram listens for the user's words as keyterms on every
-  take (`voice.deepgram_stt.within_limits`, inside Deepgram's 100 terms and 500 tokens): `voice:`'s
+  while a voice is arriving (100 ms of the last 300 ms 12 dB over its quiet, or just begun). Each
+  local Dictate and Compose take hears a stretch quieter than -60 dBFS for over a second as half a
+  second of pause. A take longer than 20 s is heard in parts while the user speaks, each cut at the
+  quietest 50 ms of its last 4 s and sent as a `transcript.partial`, so only its last part is heard
+  once they let go. The part in flight, then what is left in parts (a Retry sends a whole kept take
+  at once), are heard each within 30 s (`voice.stt.FINISH_WITHIN`), each sending a
+  `transcript.partial`; one that stalls or fails ends the take in `stt_unavailable`, never in the
+  parts before it. A `cancel` while they are heard drops the take (the desktop's Esc). The desktop
+  waits 10 s longer (`FINAL_TEXT_WITHIN_MS`) from the engine's last `transcript.partial` for
+  `transcript.final`. While the model isn't on disk a press is refused with `stt_preparing` when it
+  is missing, downloading, or failed and the press starts another try (the desktop's "Speech is
+  still downloading. Try again soon."), `stt_download_broken` while a copy that came out wrong waits
+  its hour after a press's one extra try came out wrong too ("The speech download broke. Atlas
+  retries later."), `stt_download_failed` within 30 s of a failed try ("The speech download stopped.
+  Check the connection."), and `stt_unavailable` when this computer has no runtime (Windows); a
+  refused press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`,
+  every 5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so
+  never behind the first launch's setup screen; a failed download is tried again after 30 s, twice
+  as long after each failure in a row up to an hour, an hour after a copy with the wrong size or
+  checksum, or at a press once 30 s have passed since the last try; a cut download goes on from its
+  `.partial` file with an HTTP range when the host sends one (every local model's partial is kept
+  across the others' installs, and at each start those of models nothing here hears with are
+  deleted), and one the host won't range (a 4xx but 408 or 429, which keep it) or that comes out
+  wrong is fetched whole at once; once the model is on disk the loop hears it once
+  (`local_stt.warm_up`), so the first press doesn't pay for loading it; it downloads the speaker
+  labels model for chat recordings and meetings the same way. Each engine keeps its own
+  `LocalModels` (`Engine.speech_downloads`). `speech_model: deepgram-nova-3` sends both to Deepgram
+  on `DEEPGRAM_API_KEY` instead, as does an engine with that key and no `speech_model`; its meetings
+  stay local unless `meeting_transcription: deepgram` (`config_voice.meeting_speech_model`).
+  Deepgram listens for the user's words as keyterms on every take
+  (`voice.deepgram_stt.within_limits`, inside Deepgram's 100 terms and 500 tokens): `voice:`'s
   `keyterms` first, then the user's own names (`voice.vocabulary.UserVocabulary`: their connected
   accounts' names, then their Rolodex's people, last in touch first, each with their company, never
   a Left out person; names alone, no model, the Rolodex re-read only when its newest commit moved).

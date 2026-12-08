@@ -77,10 +77,12 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   local take also ends 12 s after its tone without words, however little the engine has heard;
   on Deepgram the clock's 4 s ends it first. Neither ends it while a voice is arriving (100 ms of
   the last 300 ms 12 dB over the press's quiet, the loudness 10% of its time since the tone is
-  under, and over -50 dBFS; one silent chunk once let a steady loud room run to 12 s): someone who
-  paused 4 s to think and has just begun speaking lost the sentence in 2 of 6 container presses,
-  as the engine hadn't made out its first words yet. The press looks again every 300 ms until the
-  words come or the voice stops; the 12 s cap still ends it. The tone sounds with the microphone's first samples
+  under, digital silence left out once a second of sound shows the room, and over -50 dBFS; one
+  silent chunk once let a steady loud room run to 12 s): someone who paused 4 s to think and has
+  just begun speaking lost the sentence in 2 of 6 container presses, as the engine hadn't made
+  out its first words yet. The press looks again every 300 ms until the words come or the voice
+  stops, and in 100 ms when only the last chunk was loud (a voice begun just before the check);
+  the 12 s cap still ends it. The tone sounds with the microphone's first samples
   and the counts start there, not at the key: in the Linux container the first press after
   launch got its first samples 1.3 to 2.0 s after the key.
 - **The start tone heard back is taken out before any engine hears it, and any word counts.**
@@ -93,11 +95,17 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   20 dB of its loudest as heard (its echo in the room with it); what follows is judged on its
   own, so soft speech after a short loud sound stays. After 0.4 s everything is kept as the
   microphone gave it, and the 100 ms of quiet before a kept sound is kept too (a soft /s/). A
-  sound's loud part is where, with the tone's notes and their 2nd and 3rd harmonics notched out,
-  it is still within 30 dB of its loudest moment: notched, the clean or distorted tone measures 0
-  to 20 ms and the container's bursts at most 60 ms, and a word loses at most 12 dB (an "oh"
-  whose overtones fall on both notes), so an 80 ms first syllable ("o" of "okay", cut off by the
-  stop of its /k/) measures 80 ms. A 120 ms limit measured within 20 dB dropped that syllable.
+  sound's loud part is how many of its 10 ms frames, with the tone's notes and their 2nd and 3rd
+  harmonics notched out, are still within 30 dB of its loudest moment and 6 dB over the room (the
+  quietest tenth of the moment, notched) and -70 dBFS: counted so, the clean or distorted tone is
+  0 to 20 ms loud in any room, a burst of up to 70 ms wherever it starts at most 60 ms (with the
+  room's echo too), and the container's bursts at most 60 ms. A word loses at most 12 dB (an "oh"
+  whose overtones fall on both notes), so an 80 ms first syllable at a normal level ("o" of
+  "okay", cut off by the stop of its /k/) is kept; a soft one (-48 dBFS) is lost but the rest of
+  the word kept, some at -42 dBFS are lost, and a reduced 60 to 70 ms first syllable ("a-" of
+  "again") said within 0.4 s of the tone is lost. A 120 ms limit measured within 20 dB dropped
+  even the "o" of "okay"; measuring from a sound's first loud frame to its last let a burst's
+  broadband edges count and kept most 65 and 70 ms bursts that didn't start on a frame.
   The echo cancelling lets a burst of the tone through, 40 to 70 ms long from 90 to 120 ms after
   it plays, then a residue about -62 dBFS; a soft voice is about -42 dBFS, and a user answering the
   tone hasn't begun speaking by 0.4 s. Nothing is notched in what the engine hears while the browser

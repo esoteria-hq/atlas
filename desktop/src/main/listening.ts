@@ -202,12 +202,15 @@ export function chunkLoudness(pcm: ArrayBuffer): number {
 const NO_SPEECH_MS = 4_000;
 /** A voice arriving: at least `VOICE_MS` of the last 300 ms 12 dB over the press's quiet (the
  * loudness 10% of its time since the tone is under, so one silent chunk can't make any room a
- * voice) and over -50 dBFS (noise suppression makes a quiet room digital silence). */
+ * voice; digital silence left out once a second of sound shows the room) and over -50 dBFS (noise
+ * suppression makes a quiet room digital silence). A voice just begun, its last chunk loud, is
+ * looked at again in `VOICE_MS`. */
 const LATELY_MS = 300;
 const VOICE_MS = 100;
 const VOICE_OVER_QUIET = 4;
 const QUIET_PERCENTILE = 0.1;
 const VOICE_LEVEL = 10 ** (-50 / 20);
+const ROOM_HEARD_MS = 1_000;
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
 const STILL_HEARING_MS = 3_000;
@@ -500,8 +503,10 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   private noSpeechYet(press: Press<Voice>): void {
     clearTimeout(press.noSpeechAgainTimer);
     if (this.press !== press || !press.awaitingSpeech) return;
-    if (voiceArriving(press.sinceTone)) {
-      press.noSpeechAgainTimer = setTimeout(() => this.noSpeechYet(press), LATELY_MS);
+    const voice = voiceLately(press.sinceTone);
+    if (voice !== "none") {
+      const again = voice === "arriving" ? LATELY_MS : VOICE_MS;
+      press.noSpeechAgainTimer = setTimeout(() => this.noSpeechYet(press), again);
       return;
     }
     this.heardNoSpeech();
@@ -629,10 +634,16 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   }
 }
 
-/** Whether `chunks` end in a voice arriving (`VOICE_MS` of the last `LATELY_MS` loud enough). */
-function voiceArriving(chunks: readonly { loudness: number; ms: number }[]): boolean {
-  const sorted = [...chunks].sort((a, b) => a.loudness - b.loudness);
-  const total = chunks.reduce((sum, chunk) => sum + chunk.ms, 0);
+/** Whether `chunks` end in a voice arriving (`VOICE_MS` of the last `LATELY_MS` loud enough), one
+ * just begun (only the last chunk loud), or none. */
+function voiceLately(
+  chunks: readonly { loudness: number; ms: number }[],
+): "arriving" | "begun" | "none" {
+  const sounding = chunks.filter((chunk) => chunk.loudness >= SILENT_RMS);
+  const room =
+    sounding.reduce((sum, chunk) => sum + chunk.ms, 0) >= ROOM_HEARD_MS ? sounding : chunks;
+  const sorted = [...room].sort((a, b) => a.loudness - b.loudness);
+  const total = room.reduce((sum, chunk) => sum + chunk.ms, 0);
   let below = 0;
   const quiet =
     sorted.find((chunk) => (below += chunk.ms) > total * QUIET_PERCENTILE)?.loudness ?? 0;
@@ -646,5 +657,6 @@ function voiceArriving(chunks: readonly { loudness: number; ms: number }[]): boo
     heard += ms;
     if (chunk.loudness >= voiceLevel) voiced += ms;
   }
-  return voiced >= VOICE_MS;
+  if (voiced >= VOICE_MS) return "arriving";
+  return (chunks.at(-1)?.loudness ?? 0) >= voiceLevel ? "begun" : "none";
 }

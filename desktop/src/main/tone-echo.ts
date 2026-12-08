@@ -17,11 +17,15 @@ const FLOOR = 32_768 * 10 ** (-51 / 20);
  * the tone: a user answering it hasn't begun speaking yet. Later, every sound is kept as it is. */
 const EARLY_FRAMES = 40;
 const SHORTEST_FRAMES = 8;
-/** A sound's loud part: where, with the tone's notes and their 2nd and 3rd harmonics notched out,
- * it is still within 30 dB of its loudest moment. Notched, the clean or distorted tone measures 0
- * to 20 ms and the container's bursts at most 60 ms; a word loses at most 12 dB (an "oh" whose
- * overtones fall on both notes), so a 80 ms first syllable measures 80 ms. */
+/** A sound's loud part: its frames that, with the tone's notes and their 2nd and 3rd harmonics
+ * notched out, are still within 30 dB of its loudest moment, and over the room (its quietest tenth,
+ * notched, 6 dB up) and -70 dBFS. Counted that way the clean or distorted tone is 0 to 20 ms loud,
+ * a 70 ms burst wherever it starts at most 60 ms, and a word loses at most 12 dB (an "oh" whose
+ * overtones fall on both notes), so an 80 ms first syllable at a normal level measures 80 ms. */
 const LOUD_PART = 10 ** (-30 / 20);
+const ROOM_PERCENTILE = 0.1;
+const OVER_ROOM = 2;
+const QUIETEST = 32_768 * 10 ** (-70 / 20);
 const GAP_FRAMES = 3;
 /** A sound taken for the tone is faded to 30 ms past where it was within 20 dB of its loudest, as
  * heard (its echo in the room with it), and what follows is judged on its own: soft speech right
@@ -107,6 +111,8 @@ function kept(
 ): { keep: Float64Array; early: EarlySound[] } {
   const frames = level.length;
   const loud = level.map((rms) => rms >= FLOOR);
+  const room = [...toneless].sort((a, b) => a - b)[Math.floor(frames * ROOM_PERCENTILE)] ?? 0;
+  const loudest = Math.max(room * OVER_ROOM, QUIETEST);
   const keep = new Float64Array(length);
   const at = (frame: number) => Math.min(length, frame * FRAME);
   keep.fill(1, at(EARLY_FRAMES));
@@ -120,9 +126,9 @@ function kept(
     for (let f = start + 1; f < frames && f - end <= GAP_FRAMES; f++) if (loud[f]) end = f;
     const peak = Math.max(...level.slice(start, end + 1));
     const strong = (of: number[], within: number) =>
-      of.slice(start, end + 1).flatMap((rms, f) => (rms >= peak * within ? [start + f] : []));
-    const loudPart = strong(toneless, LOUD_PART);
-    const loudFrames = loudPart.length ? (loudPart.at(-1) ?? 0) - (loudPart[0] ?? 0) + 1 : 0;
+      of.slice(start, end + 1).flatMap((rms, f) => (rms >= within ? [start + f] : []));
+    const loudPart = strong(toneless, Math.max(peak * LOUD_PART, loudest));
+    const loudFrames = loudPart.length;
     const lasting = loudFrames >= SHORTEST_FRAMES || (!endsTake && end === frames - 1);
     let next = end + 1;
     if (lasting) {
@@ -131,7 +137,7 @@ function kept(
       keep.fill(1, at(lead), at(end + 1));
     } else {
       const heardLoud = Math.max(
-        strong(level, HEARD_LOUD).at(-1) ?? start,
+        strong(level, peak * HEARD_LOUD).at(-1) ?? start,
         loudPart.at(-1) ?? start,
       );
       next = Math.min(end + 1, heardLoud + 1 + PAST_LOUD_FRAMES);
