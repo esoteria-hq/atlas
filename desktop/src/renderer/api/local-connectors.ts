@@ -15,6 +15,7 @@ import { onLinux, onWindows, thisMacOrComputer } from "../lib/platform";
 import { type Connector, needsYou, useConnectors } from "./connectors";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
+import { useSelfHosted } from "./self-hosted";
 import type { EngineClient } from "../../shared/engine-client";
 
 export const MAC_APPS_KEY = ["mac-apps"] as const;
@@ -176,8 +177,13 @@ export function useLostConnectors(): Connector[] {
 
 function useThisComputerConnectors(): Connector[] {
   const queries = useQueryClient();
+  const selfHosted = useSelfHosted();
   const mac = useQuery({ queryKey: MAC_APPS_KEY, queryFn: () => window.atlas.mac.read() });
-  const route = useQuery({ queryKey: MAC_ROUTE_KEY, queryFn: () => window.atlas.mac.route() });
+  const route = useQuery({
+    queryKey: MAC_ROUTE_KEY,
+    enabled: !selfHosted,
+    queryFn: () => window.atlas.mac.route(),
+  });
   const vault = useQuery({ queryKey: VAULT_KEY, queryFn: () => window.atlas.obsidian.read() });
   useEffect(() => {
     const again = () => {
@@ -189,7 +195,7 @@ function useThisComputerConnectors(): Connector[] {
   }, [queries]);
   return [
     ...(mac.data ?? []).map(macTile),
-    ...(typeof route.data === "boolean" ? [routeTile(route.data)] : []),
+    ...(!selfHosted && typeof route.data === "boolean" ? [routeTile(route.data)] : []),
     ...(vault.data ? [vaultTile(vault.data)] : []),
   ];
 }
@@ -213,11 +219,17 @@ export const publicFeedsQuery = (engine: EngineClient) =>
 /** Public research's tiles: its sources, and the feeds the user adds. */
 function usePublicResearchConnectors(): Connector[] {
   const engine = useEngine();
+  const selfHosted = useSelfHosted();
   const sources = useQuery(publicSourcesQuery(engine));
   const feeds = useQuery(publicFeedsQuery(engine));
+  const showFeeds =
+    feeds.data != null && (!selfHosted || feeds.data.available || feeds.data.feeds.length > 0);
+  const visibleSources = (sources.data?.sources ?? []).filter(
+    (source) => !selfHosted || source.available || source.enabled,
+  );
   return [
-    ...(sources.data?.sources ?? []).map(publicTile),
-    ...(feeds.data ? [feedsTile(feeds.data)] : []),
+    ...visibleSources.map(publicTile),
+    ...(showFeeds && feeds.data ? [feedsTile(feeds.data)] : []),
   ];
 }
 
