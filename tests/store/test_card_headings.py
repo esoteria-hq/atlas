@@ -572,13 +572,18 @@ def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure
         ("Total contract value over 3 years: 144,000", "$144k"),
         (json.dumps({"text": "Revenue from new customers: 48,000"}), "$48k"),
         ("Dana: Revenue last 30 days: 48,000", "$48k"),
+        ("Revenue last 30 days: 84000", "$84k"),
+        ("Price for 10 users: 12000", "$12k"),
+        ("Spend this quarter across users: 22000", "$22k"),
     ],
 )
 def test_a_money_label_that_names_a_count_after_it_still_vouches(source: str, figure: str) -> None:
     assert unwritten_dollars(f"Globex is worth {figure}", source) == []
 
 
-@pytest.mark.parametrize("source", ["Total users: 48,000", "Amount of seats: 48,000"])
+@pytest.mark.parametrize(
+    "source", ["Total users: 48,000", "Total users: 48000", "Amount of seats: 48,000"]
+)
 def test_a_count_after_a_money_word_is_still_a_count(source: str) -> None:
     assert unwritten_dollars("Globex is worth $48k", source) == ["$48k"]
 
@@ -614,11 +619,36 @@ def test_a_count_after_a_money_word_is_still_a_count(source: str) -> None:
         json.dumps({"properties": {"amount": "48000", "deal_currency_code": "EUR"}}),
         json.dumps({"Invoices": [{"CurrencyCode": "EUR", "Total": 48000.0}]}),
         json.dumps({"Invoice": {"CurrencyRef": {"value": "TWD"}, "TotalAmt": 48000.0}}),
+        "Total 48,000€",
+        "Amount EUR: 48000",
+        json.dumps({"revenue_eur": 48000}),
+        "Account,Amount EUR,Stage\nAcme,48000,Won",
+        "| Account | Value (EUR) |\n|---|---|\n| Acme | 48,000 |",
     ],
 )
 def test_an_amount_in_another_currency_never_vouches_for_dollars(source: str) -> None:
     assert unwritten_dollars("A $48k renewal", source) == ["$48k"]
     assert unwritten_dollars("A $48k renewal", f"{source}\nGlobex: US$48,000") == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "TOP DEAL: $48,000",
+        "AMD renewal: $48,000",
+        "ALL ACCOUNTS: $48,000",
+        "PHP rebuild quote: $48,000",
+        "Acme (all in): $48,000",
+        "Globex renewal, ALL-IN total: $48,000",
+        "EUR 44,000 = $48,000",
+        "Amount: $48,000 (EUR 44,000)",
+        json.dumps({"all_time_revenue": 48000}),
+        json.dumps({"top_deal_amount": 48000}),
+        json.dumps({"svc_fee": 48000}),
+    ],
+)
+def test_a_currency_code_away_from_the_figure_never_blocks_it(source: str) -> None:
+    assert unwritten_dollars("A $48k renewal", source) == []
 
 
 @pytest.mark.parametrize(
