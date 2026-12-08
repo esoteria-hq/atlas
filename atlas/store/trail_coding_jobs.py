@@ -3,7 +3,7 @@ did."""
 
 import sqlite3
 
-from atlas.coding_agent_kinds import AGENT_NAMES
+from atlas.config_coding_agents import agent_display_name
 from atlas.store import coding_jobs, github_events, routines
 from atlas.store.github_events import SetAside
 from atlas.store.trail import By, Entry, Link, link_of_session, links
@@ -52,7 +52,7 @@ def coding_jobs_launched(database: sqlite3.Connection) -> list[Entry]:
             detail.append(f"pull request {result.pr_url}")
         elif result and result.not_pushed:
             detail.append("not pushed")
-        agent = AGENT_NAMES.get(job.agent, job.agent)
+        agent = agent_display_name(job.agent)
         entries.append(
             Entry(
                 id=CODING_JOB + job.job_id,

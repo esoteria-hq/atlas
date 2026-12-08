@@ -652,7 +652,9 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       expect(first.job_id).toBe(JOB);
       expect(second.job_id).toBe(JOB);
       expect(ended).toHaveLength(1);
-      expect(commands.filter((command) => command === "command -v git")).toHaveLength(1);
+      expect(
+        commands.filter((command) => command.startsWith("command -v") && command.includes("git")),
+      ).toHaveLength(1);
     },
   );
 

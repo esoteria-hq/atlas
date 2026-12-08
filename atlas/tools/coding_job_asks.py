@@ -4,7 +4,7 @@ import contextlib
 import json
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import KINDS, LONGEST_JOB, MAC, CodingAgentName, NoModel
+from atlas.coding_agent_kinds import LONGEST_JOB, MAC, CodingAgentName, NoModel, is_relayed
 from atlas.coding_job_results import ENDED, Result
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import REPOSITORY_NAME, NotMade, NotPushed
@@ -112,7 +112,7 @@ def without_a_model(
     for Atlas's coding agent now (on a subscription with no key); None for a coding agent it
     doesn't serve, or when it can."""
     del on_the_mac
-    if not KINDS[agent].relayed or context.coding_wire is None:
+    if not is_relayed(agent) or context.coding_wire is None:
         return None
     wire = context.coding_wire(True)
     return tool_error(f"{nothing} {wire.said}") if isinstance(wire, NoModel) else None
@@ -148,7 +148,7 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
     attachments = await coding_attachments.handed(*named, context)
     if isinstance(attachments, str):
         return attachments
-    relayed = KINDS[job.agent].relayed
+    relayed = is_relayed(job.agent)
     relay = await model_relay_address() if relayed else None
     if relayed and relay is None:
         return tool_error(NO_RELAY)

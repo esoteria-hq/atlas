@@ -280,11 +280,34 @@ class Kind:
     models_said: str = ""
 
 
-KINDS: dict[CodingAgentName, Kind] = {
+OPEN_SOURCE_SECRETS: tuple[str, ...] = (
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "GROQ_API_KEY",
+    "MISTRAL_API_KEY",
+    "XAI_API_KEY",
+    "PI_API_KEY",
+    "OPENAI_BASE_URL",
+    "ANTHROPIC_BASE_URL",
+)
+
+KINDS: dict[BuiltInAgent, Kind] = {
     "atlas": Kind(
         "Atlas's coding agent",
         relayed=True,
         models_said="Atlas's coding agent works on Atlas's own model, which a job can't change.",
+    ),
+    "pi": Kind(
+        "Pi",
+        secrets=OPEN_SOURCE_SECRETS,
+        models=(),
+        models_said=(
+            "Pi takes any model id configured for it (for example anthropic/claude-sonnet-4-5"
+            " or gpt-5)."
+        ),
     ),
     "claude_code": Kind(
         "Claude Code",
@@ -307,7 +330,7 @@ KINDS: dict[CodingAgentName, Kind] = {
 
 def model_refused(agent: CodingAgentName, model: str) -> str | None:
     """Why `agent` can't take `model`, or None when it can."""
-    kind = KINDS.get(agent)
+    kind = kind_of(agent)
     if kind is None:
         if not is_acp_agent(agent):
             return f"{agent!r} isn't a coding agent Atlas drives."
@@ -326,9 +349,25 @@ def model_refused(agent: CodingAgentName, model: str) -> str | None:
 AGENT_NAMES: dict[str, str] = {agent: kind.name for agent, kind in KINDS.items()}
 
 
+def kind_of(agent: str | None) -> Kind | None:
+    """The built-in `Kind` metadata for `agent`, or None for ACP or unknown agents."""
+    if agent in KINDS:
+        return KINDS[agent]
+    return None
+
+
+def is_relayed(agent: str) -> bool:
+    """Whether `agent`'s model calls go through Atlas's model relay."""
+    return agent == ATLAS
+
+
 def coding_agent(agent: str | None) -> CodingAgentName | None:
-    """`agent` when it is a coding agent Atlas drives."""
-    return next((each for each in KINDS if each == agent), None)
+    """`agent` when it is a built-in coding agent or valid ACP harness id (`acp:<slug>`)."""
+    if agent in KINDS:
+        return agent
+    if isinstance(agent, str) and is_acp_agent(agent):
+        return agent
+    return None
 
 
 def users(agent: str | None) -> UsersAgent | None:

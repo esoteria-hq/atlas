@@ -3,12 +3,16 @@
 // (`push.ts`).
 import { COMPUTER } from "../computer-word";
 import { DeviceRefused } from "../device/asks";
+import { quoted } from "./programs";
 import type { Run } from "./push";
 import { onGitHub, type SideCopy } from "./side-copy";
 
 /** Where the user's shell finds `command`; null where it finds none. */
 export async function foundBy(run: Run, home: string, command: string): Promise<string | null> {
-  const said = await run(`command -v ${command}`, home);
+  const probe = command.includes("/")
+    ? `[ -x ${quoted(command)} ] && printf '%s\\n' ${quoted(command)}`
+    : `command -v -- ${quoted(command)}`;
+  const said = await run(probe, home);
   if (said.code !== 0) return null;
   return (
     said.output

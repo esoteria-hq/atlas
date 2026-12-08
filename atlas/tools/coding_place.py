@@ -3,25 +3,25 @@ or starting anything: what the Auto Review gate asks before a launch or a follow
 reaches no integration (`auto_review_gate`, `coding_agent_choice`)."""
 
 from atlas import config
-from atlas.coding_agent_kinds import ATLAS, MAC, place, users
-from atlas.config_coding_agents import users_coding_agents_on
+from atlas.coding_agent_kinds import ATLAS, MAC, place
+from atlas.config_coding_agents import offered_coding_agents
 from atlas.store import coding_agent_choices, coding_jobs
 from atlas.tools.arguments import text
 from atlas.tools.registry import JsonObject, ToolContext
 
 
 def on_the_mac(args: JsonObject, context: ToolContext) -> bool:
-    """Whether a launch goes to the user's Mac: where it says, else where the user's own coding
-    agent it goes to runs, or the Mac when no cloud computer is configured."""
+    """Whether a launch goes to the user's Mac: where it says, else where the chosen coding agent
+    runs, or the Mac when no cloud computer is configured."""
     named = place(text(args, "where"))
     if named is not None:
         return named == MAC
     choices = coding_agent_choices.read(context.database)
-    enabled = users_coding_agents_on()
-    default = choices.default if choices.default == ATLAS or choices.default in enabled else ATLAS
-    own = users(text(args, "agent") or default)
-    if own is not None and own in enabled:
-        remembered = choices.place(own)
+    offered = set(offered_coding_agents())
+    default = choices.default if choices.default in offered else ATLAS
+    target = text(args, "agent") or default
+    if target != ATLAS and target in offered:
+        remembered = choices.place(target)
         if remembered is not None:
             return remembered == MAC
     return not config.has_cloud_computer()

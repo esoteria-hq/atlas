@@ -27,15 +27,18 @@ from typing import cast
 
 from atlas import config, files_computer, model_relay_route
 from atlas.coding_agent_kinds import (
+    ACP,
     ATLAS,
-    KINDS,
     LONGEST_JOB,
     MAC,
     TAKES_CODING_JOBS,
     CodingAgentName,
     NoModel,
+    is_relayed,
+    wire_agent,
 )
 from atlas.coding_job_results import ASK_THE_USER, ENDED, SHOW_IT_AND_SUM_UP, from_the_mac
+from atlas.config_coding_agents import agent_display_name, harness_spec_for
 from atlas.connections import coding_job_github
 from atlas.connections.coding_job_github import NotPicked
 from atlas.connections.reach import NotConnected
@@ -188,9 +191,25 @@ async def launch(
     prompt = text(args, "prompt") or ""
     title = text(args, "title") or title_of(prompt)
     sent, kept_as, folder = _placed(place, args, job_id)
+    wire = wire_agent(agent)
+    assert wire is not None, f"unknown coding agent {agent!r}"
+    harness_payload: JsonObject | None = None
+    if wire == ACP:
+        spec = harness_spec_for(agent)
+        if spec is None:
+            return tool_error(f"Coding harness {agent_display_name(agent)} isn't configured.")
+        harness_payload = {
+            "id": spec.id,
+            "name": spec.name,
+            "command": spec.command,
+            "args": list(spec.args),
+            "state_dirs": list(spec.state_dirs),
+        }
+        if model is None and spec.model is not None:
+            model = spec.model
     params: JsonObject = {
         "job_id": job_id,
-        "agent": agent,
+        "agent": wire,
         **sent,
         "work_branch": branch,
         "title": title,
@@ -201,6 +220,7 @@ async def launch(
         "attachments": attachments,
         "model": model,
         "secrets": secrets or {},
+        **({"harness": harness_payload} if harness_payload is not None else {}),
     }
     answered = await ask_mac(
         context,
@@ -239,7 +259,7 @@ async def launch(
             **shown(job, result),
             "message": launch_message(
                 title,
-                KINDS[agent].name,
+                agent_display_name(agent),
                 f"on {answered.device_name}, in its own folder there",
                 result,
             )
@@ -581,7 +601,7 @@ def _held(computer: Device, context: ToolContext) -> str | None:
 async def _relay(
     agent: CodingAgentName, job_id: str, task_id: str, context: ToolContext, now: float
 ) -> JsonObject | None:
-    if not KINDS[agent].relayed:
+    if not is_relayed(agent):
         return None
     address = await model_relay_address() or model_relay_route.path(config.profile_name())
     token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task_id, now=now)

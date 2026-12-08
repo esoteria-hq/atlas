@@ -186,11 +186,12 @@ class CodingJobs:
         work_branch: str | None = None,
         attachments: Attachments = NOTHING_ATTACHED,
         model: str | None = None,
+        harness: dict[str, Any] | None = None,
     ) -> CodingJobReceipt:
-        """Start the job with the user's own coding agent `agent` (claude_code, codex), its model
-        calls its provider's under the user's own sign-in or key: a key among `secrets` (their
-        command secrets), which the machine keeps nowhere, on `model` when the user asked for one;
-        as `start` otherwise."""
+        """Start the job with a non-Atlas coding agent (`pi`, `claude_code`, `codex`, or `acp`),
+        its model calls its provider's under the user's own sign-in or key: a key among `secrets`
+        (their command secrets), which the machine keeps nowhere, on `model` when the user asked
+        for one; as `start` otherwise."""
         body: dict[str, Any] = {
             "job_id": job_id,
             "agent": agent,
@@ -203,6 +204,8 @@ class CodingJobs:
         }
         if model:
             body["model"] = model
+        if harness is not None:
+            body["harness"] = harness
         return _receipt(await self._post("/coding/start", asker, body))
 
     async def sign_in(self, agent: str, command_id: str, asker: Asker) -> dict[str, Any]:

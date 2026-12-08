@@ -10,15 +10,22 @@ from atlas.coding_agent_kinds import (
     CLOUD_COMPUTER,
     KINDS,
     MAC,
-    USERS,
+    OPEN_SOURCE_SECRETS,
     CodingAgentName,
     Place,
-    UsersAgent,
     coding_agent,
+    is_acp_agent,
+    kind_of,
     place,
     users,
 )
-from atlas.config_coding_agents import users_coding_agents_on
+from atlas.config_coding_agents import (
+    agent_display_name,
+    harness_spec_for,
+    offered_coding_agents,
+    offered_own_agents,
+    users_coding_agents_on,
+)
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.store import coding_agent_choices
 from atlas.tools.arguments import flag, text
@@ -26,7 +33,7 @@ from atlas.tools.cloud_computer_asks import saved_secrets
 from atlas.tools.registry import JsonObject, ToolContext
 from atlas.tools.tool_outcome import tool_error
 
-ASK_WHERE: dict[UsersAgent, str] = {
+ASK_WHERE: dict[str, str] = {
     "claude_code": (
         "Before the user's Claude Code takes its first job, ask the user in a short message where"
         " it should run, then launch again with `where`. On Atlas's cloud computer, it works with"
@@ -43,10 +50,20 @@ ASK_WHERE: dict[UsersAgent, str] = {
         " for keys, never in the chat. On their {computer}, it works under their own sign-in"
         " there. Their answer is remembered for later jobs."
     ),
+    "pi": (
+        "Before Pi takes its first job, ask the user in a short message whether Pi should run on"
+        " their {computer} (using their local Pi installation and config) or on the cloud"
+        " computer, then launch again with `where`. Their answer is remembered for later jobs."
+    ),
 }
+_ASK_WHERE_ACP = (
+    "Before {agent} takes its first job, ask the user in a short message whether it should run on"
+    " their {computer} (using their local installation and config) or on the cloud computer, then"
+    " launch again with `where`. Their answer is remembered for later jobs."
+)
 _PLACE_WORDS: dict[Place, str] = {
-    "cloud_computer": "; the user's {agent} runs on the cloud computer",
-    "mac": "; the user's {agent} runs on their {computer}",
+    "cloud_computer": "; {agent} runs on the cloud computer",
+    "mac": "; {agent} runs on their {computer}",
 }
 _NO_KEY = (
     "The user's Claude API key isn't saved, so their Claude Code can't sign in on the cloud"
@@ -62,9 +79,18 @@ _ATLAS_INSTEAD = (
 
 
 def switched_off(agent: str | None, *, its_job: bool = False) -> str | None:
-    """Why the user's own `agent` takes no work while config.yaml has it switched off: for a job
-    of it (`its_job`), why that job takes no more; None for Atlas's coding agent, and for one of
-    the user's own switched on."""
+    """Why `agent` takes no work now: closed-source `claude_code`/`codex` while config.yaml has it
+    switched off, or a custom ACP harness that was removed from Settings; None when offered."""
+    if is_acp_agent(agent):
+        if harness_spec_for(agent) is not None:
+            return None
+        name = agent_display_name(agent or "")
+        if its_job:
+            return (
+                f"This job's coding harness ({name}) was removed from Settings, so it takes no"
+                f" more work; get, list and dump still read the job.{_ATLAS_INSTEAD}"
+            )
+        return f"Coding harness {name} isn't configured in Settings.{_ATLAS_INSTEAD}"
     own = users(agent)
     if own is None or own in users_coding_agents_on():
         return None
@@ -78,8 +104,8 @@ def switched_off(agent: str | None, *, its_job: bool = False) -> str | None:
 
 
 def offered() -> tuple[CodingAgentName, ...]:
-    """The coding agents a job may go to now: Atlas's, and the user's own switched on."""
-    return (ATLAS, *users_coding_agents_on())
+    """Every coding agent a job may go to now."""
+    return offered_coding_agents()
 
 
 def agent_is() -> str:
@@ -98,39 +124,47 @@ class Chosen:
 
 def chosen(args: JsonObject, context: ToolContext) -> Chosen | str:
     """The coding agent and place a launch goes to; else what the run is told instead: to ask where
-    the user's own runs, to ask for their key, or why it can't run."""
+    it runs, to ask for their key, or why it can't run."""
     choices = coding_agent_choices.read(context.database)
-    agent, where = text(args, "agent") or _default(choices), text(args, "where")
+    agent = text(args, "agent") or _default(choices)
+    where = text(args, "where")
     named = place(where)
     if where is not None and named is None:
         return tool_error("`where` is cloud_computer or mac.")
     if agent == ATLAS:
         return Chosen(ATLAS, named or _default_place())
-    own = users(agent)
-    if own is None:
+    resolved = coding_agent(agent)
+    if resolved is None:
         return tool_error(agent_is())
-    if (off := switched_off(own)) is not None:
+    if (off := switched_off(resolved)) is not None:
         return tool_error(off)
     if named is not None:
         coding_agent_choices.remember_place(
-            context.database, own, named, now=context.clock().timestamp()
+            context.database, resolved, named, now=context.clock().timestamp()
         )
-    runs = named or choices.place(own) or (None if cloud_computer_configured() else MAC)
+    runs = named or choices.place(resolved) or (None if cloud_computer_configured() else MAC)
     if runs is None:
-        asked = ASK_WHERE[own].format(computer=files_computer.coding_computer())
+        computer = files_computer.coding_computer()
+        if resolved in ASK_WHERE:
+            asked = ASK_WHERE[resolved].format(computer=computer)
+        else:
+            asked = _ASK_WHERE_ACP.format(agent=agent_display_name(resolved), computer=computer)
         return json.dumps({"needs": "where", "message": asked}, ensure_ascii=False)
-    kind = KINDS[own]
     if (
         runs == CLOUD_COMPUTER
-        and not kind.signs_in
-        and kind.secrets[0] not in saved_secrets(context)
+        and resolved == "claude_code"
+        and KINDS["claude_code"].secrets[0] not in saved_secrets(context)
     ):
         return tool_error(_NO_KEY)
-    return Chosen(own, runs)
+    return Chosen(resolved, runs)
 
 
 def _default(choices: coding_agent_choices.Choices) -> CodingAgentName:
-    return ATLAS if switched_off(choices.default) else choices.default
+    return (
+        ATLAS
+        if switched_off(choices.default) or choices.default not in offered()
+        else choices.default
+    )
 
 
 def _default_place() -> Place:
@@ -138,46 +172,51 @@ def _default_place() -> Place:
 
 
 def secrets_for(agent: str, context: ToolContext) -> dict[str, str] | None:
-    """What the user's own coding agent is given: those of their command secrets it reads
-    (`coding_agent_kinds`); nothing for Atlas's coding agent, whose model calls go through the
-    relay."""
-    own = users(agent)
-    if own is None:
+    """What a non-Atlas coding agent is given from the user's saved command secrets; nothing for
+    Atlas's coding agent, whose model calls go through the relay."""
+    if agent == ATLAS:
         return None
     saved = saved_secrets(context)
-    return {name: saved[name] for name in KINDS[own].secrets if name in saved}
+    if is_acp_agent(agent):
+        return {name: saved[name] for name in OPEN_SOURCE_SECRETS if name in saved}
+    kind = kind_of(agent)
+    if kind is None:
+        return None
+    return {name: saved[name] for name in kind.secrets if name in saved}
 
 
 def choose(args: JsonObject, context: ToolContext) -> str:
     """Keep the user's word without starting a job: `agent` made the default (`default`), and
-    where the user's own runs (`where`)."""
+    where a non-Atlas coding agent runs (`where`)."""
     named, where, default = text(args, "agent"), text(args, "where"), flag(args, "default")
     agent = coding_agent(named)
     if agent is None or not (default or where):
         return tool_error(
             "Give the `agent` and what the user said: default: true to make it the coding agent"
             " of every job that names none (agent atlas goes back to Atlas's coding agent), or"
-            " `where` their own coding agent runs."
+            " `where` a non-Atlas coding agent runs."
         )
     if (off := switched_off(agent)) is not None:
         return tool_error(off)
-    own, runs = users(agent), place(where)
-    if where is not None and (own is None or runs is None):
-        return tool_error("`where` is cloud_computer or mac, for the user's own coding agent.")
+    runs = place(where)
+    if where is not None and (agent == ATLAS or runs is None):
+        return tool_error("`where` is cloud_computer or mac, for a non-Atlas coding agent.")
     now = context.clock().timestamp()
     if default:
         coding_agent_choices.make_default(context.database, agent, now=now)
-    if own is not None and runs is not None:
-        coding_agent_choices.remember_place(context.database, own, runs, now=now)
+    if agent != ATLAS and runs is not None:
+        coding_agent_choices.remember_place(context.database, agent, runs, now=now)
     kept = coding_agent_choices.read(context.database)
-    default = _default(kept)
+    effective_default = _default(kept)
     runs_on = "".join(
-        _PLACE_WORDS[at].format(agent=KINDS[each].name, computer=files_computer.coding_computer())
-        for each in USERS
-        if (at := kept.place(each)) is not None and each in (default, agent)
+        _PLACE_WORDS[at].format(
+            agent=agent_display_name(each), computer=files_computer.coding_computer()
+        )
+        for each in offered_own_agents()
+        if (at := kept.place(each)) is not None and each in (effective_default, agent)
     )
     said = (
-        f"{KINDS[default].name} does every coding job that names no coding agent{runs_on},"
-        " until the user says otherwise. Tell the user in passing."
+        f"{agent_display_name(effective_default)} does every coding job that names no coding"
+        f" agent{runs_on}, until the user says otherwise. Tell the user in passing."
     )
-    return json.dumps({"default": default, "message": said}, ensure_ascii=False)
+    return json.dumps({"default": effective_default, "message": said}, ensure_ascii=False)

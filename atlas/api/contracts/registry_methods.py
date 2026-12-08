@@ -13,6 +13,7 @@ from atlas.api.contracts.registry_campaigns import CAMPAIGN_METHODS
 from atlas.api.contracts.registry_can import CAN_METHODS
 from atlas.api.contracts.registry_chat import CHAT_METHODS
 from atlas.api.contracts.registry_cloud_secrets import CLOUD_SECRET_METHODS
+from atlas.api.contracts.registry_coding_harnesses import CODING_HARNESS_METHODS
 from atlas.api.contracts.registry_compose import COMPOSE_METHODS
 from atlas.api.contracts.registry_connections import CONNECTION_METHODS
 from atlas.api.contracts.registry_custom_mcp import MCP_METHODS
@@ -63,6 +64,7 @@ METHODS = by_name(
     *CAN_METHODS,
     *CHAT_METHODS,
     *CLOUD_SECRET_METHODS,
+    *CODING_HARNESS_METHODS,
     *MODEL_KEY_METHODS,
     *COMPOSE_METHODS,
     *CONNECTION_METHODS,

@@ -44,6 +44,7 @@ import { pathToFileURL } from "node:url";
 import {
   CODING_JOBS,
   type CodingCommit,
+  type CodingHarnessSpec,
   type CodingJobOnTheMac,
   type CodingRelay,
   type CodingStartParams,
@@ -152,6 +153,7 @@ export interface LocalCodingJobs {
     | "coding.transcript"
     | "coding.remove"
     | "coding.pull_request"
+    | "coding.check"
   >;
   /** The ends the engine hasn't said it heard, told again (after each hello). */
   tellAgain(): void;
@@ -235,17 +237,41 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     writeFileSync(`${file}.new`, JSON.stringify(kept, null, 2), { mode: 0o600 });
     renameSync(`${file}.new`, file);
   };
-  const nameOf = (agent: MacCodingAgent) => (agent === "atlas" ? ATLAS_NAME : PROGRAMS[agent].name);
+  const nameOf = (agent: MacCodingAgent, harness?: CodingHarnessSpec | null) =>
+    agent === "atlas"
+      ? ATLAS_NAME
+      : agent === "acp" && harness
+        ? harness.name
+        : PROGRAMS[agent].name;
 
   const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
 
   /** What the job's box is made for (`job-box.ts`). */
-  const boxedJob = (id: string, agent: MacCodingAgent, project: ProjectGit | null, path?: string) =>
-    ({ folder: folderOf(id), agent, temp: tempOf(id), project, path }) satisfies BoxedJob;
+  const boxedJob = (
+    id: string,
+    agent: MacCodingAgent,
+    project: ProjectGit | null,
+    path?: string,
+    stateDirs?: readonly string[],
+  ) =>
+    ({
+      folder: folderOf(id),
+      agent,
+      temp: tempOf(id),
+      project,
+      path,
+      stateDirs,
+    }) satisfies BoxedJob;
   /** A command line in the box's shell inside the job's box, as the job's coding agent runs. */
   const boxedCommand = async (kept: Kept, command: string) => {
     const path = (await boxEnvOf(kept)).PATH;
-    const job = boxedJob(kept.job_id, kept.agent, projectGit(kept.project), path);
+    const job = boxedJob(
+      kept.job_id,
+      kept.agent,
+      projectGit(kept.project),
+      path,
+      kept.harness?.state_dirs,
+    );
     return inBox(ports.box, job, (ports.boxShell ?? ports.shell)(command));
   };
   /** What the job left working outside its process group ends with it, unless its box ended it. */
@@ -354,8 +380,15 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     return null;
   };
 
-  const binaryOf = async (agent: MacCodingAgent): Promise<string | null> =>
-    agent === "atlas" ? ports.openCode() : foundBy(run, ports.home, PROGRAMS[agent].command);
+  const binaryOf = async (
+    agent: MacCodingAgent,
+    harness?: CodingHarnessSpec | null,
+  ): Promise<string | null> => {
+    if (agent === "atlas") return ports.openCode();
+    const cmd = agent === "acp" ? harness?.command : PROGRAMS[agent].command;
+    if (!cmd) return null;
+    return foundBy(run, ports.home, cmd);
+  };
 
   const spawnBoxed = async ({ kept, command, added, told = false, output, log }: Spawned) => {
     const environment = await boxEnvOf(kept, added);
@@ -461,7 +494,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     if (problem) return finish(kept, { state: "failed", error: problem });
     let binary: string | null;
     try {
-      binary = await binaryOf(kept.agent);
+      binary = await binaryOf(kept.agent, kept.harness);
     } catch (error) {
       console.warn(`[coding-jobs] ${kept.job_id}: installing OpenCode failed: ${String(error)}`);
       return finish(kept, {
@@ -595,13 +628,15 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         const already = live.get(params.job_id)?.kept ?? read(params.job_id);
         if (already) return report(already);
         const pending = (async (): Promise<CodingJobOnTheMac> => {
-          const boxed = ports.box?.around(boxedJob(params.job_id, params.agent, null));
+          const boxed = ports.box?.around(
+            boxedJob(params.job_id, params.agent, null, undefined, params.harness?.state_dirs),
+          );
           if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
-          if (params.agent !== "atlas" && !(await binaryOf(params.agent))) {
-            const name = nameOf(params.agent);
+          if (params.agent !== "atlas" && !(await binaryOf(params.agent, params.harness))) {
+            const name = nameOf(params.agent, params.harness);
             throw new DeviceRefused(
               "not_found",
-              `${name} isn't installed on this ${COMPUTER}: Atlas runs the user's own ${name} there and never installs it.`,
+              `${name} isn't installed on this ${COMPUTER}: Atlas runs ${name} from your computer and never installs it.`,
             );
           }
           await refuseWithoutGit(run, ports.home);
@@ -623,6 +658,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
             ...(params.relay?.wire && { relay_wire: params.relay.wire }),
             session: null,
             model: params.model ?? null,
+            ...(params.harness && { harness: params.harness }),
             start: side?.base ?? null,
             starting_ref: params.starting_ref ?? null,
             ...(side && { project: side }),
@@ -744,6 +780,18 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       },
       "coding.pull_request": async ({ job_id }) =>
         readPullRequest(run, job_id, found(job_id).pr_url, pushes),
+      "coding.check": async ({ commands }) => {
+        const installed: Record<string, boolean> = {};
+        const valid = /^[A-Za-z0-9._/@+:-]{1,200}$/;
+        for (const cmd of commands ?? []) {
+          if (!valid.test(cmd) || cmd.split("/").includes("..")) {
+            installed[cmd] = false;
+            continue;
+          }
+          installed[cmd] = (await foundBy(run, ports.home, cmd)) !== null;
+        }
+        return { installed };
+      },
     },
     tellAgain: () => {
       if (!existsSync(root)) return;

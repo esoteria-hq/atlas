@@ -46,8 +46,9 @@ from atlas.api.contracts.registry_chat import CODING_JOB_LIST, CODING_JOB_STOP, 
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
-from atlas.coding_agent_kinds import AGENT_NAMES, MAC
+from atlas.coding_agent_kinds import MAC
 from atlas.coding_job_results import Artifact
+from atlas.config_coding_agents import agent_display_name
 from atlas.connections.reach import Using
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.integrations.cloud_computer import CloudComputerError
@@ -91,7 +92,7 @@ def view(session_id: str, job: Job, database: sqlite3.Connection) -> CodingJobCa
         id=job.job_id,
         session_id=session_id,
         title=job.title,
-        agent=AGENT_NAMES.get(job.agent, "A coding agent"),
+        agent=agent_display_name(job.agent),
         where=job.place,
         computer=_computer(database, job),
         project=_project(job),

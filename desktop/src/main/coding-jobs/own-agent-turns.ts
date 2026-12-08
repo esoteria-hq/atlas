@@ -72,6 +72,7 @@ async function ownProcess(
     brief: kept.brief,
     skills: giveSkills(ports.skills, folder, agent),
     model: kept.model ?? null,
+    harness: kept.harness ?? null,
   };
   const { command, env: added } = program.process(spec);
   const child = await ports.spawnBoxed({ kept, command, added, told: true, output, log });
@@ -160,8 +161,12 @@ export function tellOwn(
   if (program.tell(said, session.told + 1, "", []) === null) return false;
   if (session.told > 0) kept.turns += 1;
   const { text, shown } = ports.take(kept, ask);
+  const promptText =
+    kept.agent === "acp" && kept.turns === 1 && !kept.resumable && kept.brief
+      ? `${kept.brief}\n\n${text}`
+      : text;
   session.told += 1;
-  session.write(program.tell(said, session.told, text, shown) ?? []);
+  session.write(program.tell(said, session.told, promptText, shown) ?? []);
   return true;
 }
 

@@ -460,6 +460,87 @@ export class FakeEngine extends FakeWorkEngine {
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
     ...MCP_HANDLERS,
+    "coding_harness.read": (_params, { answer }) =>
+      answer({
+        default_agent: "atlas",
+        default_place: "mac",
+        has_cloud_computer: false,
+        computer_connected: true,
+        computer_name: "This computer",
+        harnesses: [
+          {
+            id: "atlas",
+            slug: null,
+            kind: "atlas",
+            name: "Atlas's coding agent",
+            summary: "Built-in OpenCode harness routed through Atlas's configured AI model.",
+            command: "opencode",
+            args: [],
+            state_dirs: [],
+            model: null,
+            place: "mac",
+            installed: true,
+            builtin: true,
+            removable: false,
+          },
+          {
+            id: "pi",
+            slug: null,
+            kind: "pi",
+            name: "Pi",
+            summary: "Open-source Pi coding harness (`pi --mode rpc`) with isolated ~/.pi state.",
+            command: "pi",
+            args: ["--mode", "rpc"],
+            state_dirs: [".pi"],
+            model: null,
+            place: null,
+            installed: false,
+            builtin: true,
+            removable: false,
+          },
+        ],
+        presets: [
+          {
+            id: "goose",
+            name: "Goose",
+            command: "goose",
+            args: ["acp"],
+            state_dirs: [".config/goose"],
+            description:
+              "Open-source Rust coding agent by Block speaking native ACP (`goose acp`).",
+          },
+        ],
+      }),
+    "coding_harness.set_default": (params, { answer }) =>
+      answer({
+        default_agent: params.agent,
+        default_place: params.place ?? "mac",
+        has_cloud_computer: false,
+        computer_connected: true,
+        computer_name: "This computer",
+        harnesses: [],
+        presets: [],
+      }),
+    "coding_harness.save": (_params, { answer }) =>
+      answer({
+        default_agent: "atlas",
+        default_place: "mac",
+        has_cloud_computer: false,
+        computer_connected: true,
+        computer_name: "This computer",
+        harnesses: [],
+        presets: [],
+      }),
+    "coding_harness.remove": (_params, { answer }) =>
+      answer({
+        default_agent: "atlas",
+        default_place: "mac",
+        has_cloud_computer: false,
+        computer_connected: true,
+        computer_name: "This computer",
+        harnesses: [],
+        presets: [],
+      }),
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),

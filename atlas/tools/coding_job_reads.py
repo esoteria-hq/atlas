@@ -3,7 +3,8 @@
 import json
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import KINDS, MAC, TAKES_CODING_JOBS, coding_agent
+from atlas.coding_agent_kinds import MAC, TAKES_CODING_JOBS, coding_agent, is_acp_agent, kind_of
+from atlas.config_coding_agents import agent_display_name, harness_spec_for
 from atlas.connections import github
 from atlas.connections.reach import NotConnected, reachable
 from atlas.integrations.cloud_computer import cloud_computer_configured
@@ -93,7 +94,23 @@ def models(args: JsonObject, _context: ToolContext) -> str:
         return tool_error(agent_is())
     if (off := switched_off(agent)) is not None:
         return tool_error(off)
-    kind = KINDS[agent]
+    if is_acp_agent(agent):
+        spec = harness_spec_for(agent)
+        name = spec.name if spec is not None else agent_display_name(agent)
+        return json.dumps(
+            {
+                "agent": name,
+                "models": [spec.model] if spec and spec.model else [],
+                "message": (
+                    f"{name} uses the model configured in its own local settings"
+                    " (or the model id you pass)."
+                ),
+            },
+            ensure_ascii=False,
+        )
+    kind = kind_of(agent)
+    if kind is None:
+        return tool_error(agent_is())
     return json.dumps(
         {"agent": kind.name, "models": list(kind.models or ()), "message": kind.models_said},
         ensure_ascii=False,

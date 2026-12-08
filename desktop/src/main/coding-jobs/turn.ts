@@ -3,6 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { constants, openSync, readFileSync } from "node:fs";
 import type {
   CodingAttachment,
+  CodingHarnessSpec,
   CodingJobOnTheMac,
   CodingRelay,
   CodingWire,
@@ -35,6 +36,8 @@ export interface Kept {
   resumable?: boolean;
   /** The model the user named for their own coding agent; none leaves it the agent's own. */
   model?: string | null;
+  /** Custom ACP harness specification when `agent === "acp"`. */
+  harness?: CodingHarnessSpec | null;
   /** The commit it started from; none in a new repository. */
   start: string | null;
   /** The branch, tag or commit its start named to start from; none for where its repository or

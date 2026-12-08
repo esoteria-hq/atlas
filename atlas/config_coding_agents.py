@@ -14,11 +14,14 @@ from typing import cast
 from atlas import paths
 from atlas.coding_agent_kinds import (
     AGENT_NAMES,
+    ATLAS,
     MAX_ACP_HARNESSES,
+    PI,
     USERS,
     AcpHarness,
     UsersAgent,
     acp_slug,
+    is_acp_agent,
     validate_acp_harness,
 )
 from atlas.config_file import load, section
@@ -177,6 +180,28 @@ def remove_acp_harness(slug_or_agent: str) -> tuple[AcpHarness, ...]:
     if len(updated) != len(existing):
         _write_harnesses(updated)
     return updated
+
+
+def offered_own_agents() -> tuple[str, ...]:
+    """Every non-Atlas coding agent offered right now: built-in open-source Pi, closed-source
+    agents switched on in config.yaml, and user-configured open-source ACP harnesses."""
+    return (
+        PI,
+        *users_coding_agents_on(),
+        *(each.agent_id for each in configured_acp_harnesses()),
+    )
+
+
+def offered_coding_agents() -> tuple[str, ...]:
+    """Every coding agent a job may go to right now, Atlas's coding agent first."""
+    return (ATLAS, *offered_own_agents())
+
+
+def harness_spec_for(agent: str | None) -> AcpHarness | None:
+    """The configured `AcpHarness` when `agent` is an active `acp:<slug>` id, else None."""
+    if not is_acp_agent(agent):
+        return None
+    return acp_harness(agent)
 
 
 def agent_display_name(agent: str) -> str:

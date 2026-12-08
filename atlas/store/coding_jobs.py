@@ -8,8 +8,9 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Final
 
-from atlas.coding_agent_kinds import AGENT_NAMES, MAC, CodingAgentName, Place
+from atlas.coding_agent_kinds import MAC, CodingAgentName, Place
 from atlas.coding_job_results import Changes, Result, changes_of, from_kept
+from atlas.config_coding_agents import agent_display_name
 from atlas.store import background_commands, coding_job_repositories, coding_job_tokens, tasks
 from atlas.store.coding_job_allowance import said_at_the_end
 from atlas.store.db import transaction
@@ -533,7 +534,7 @@ def take_news(database: sqlite3.Connection, task_id: str) -> list[Job]:
 def news_line(job: Job, said: str) -> str:
     """The line telling a run that `job` ended, `said` after its title, id and coding agent;
     `heard_of` reads it back."""
-    agent = AGENT_NAMES.get(job.agent, job.agent)
+    agent = agent_display_name(job.agent)
     return f"{_NEWS_LEAD}{job.title}” (job_id {job.job_id}, {agent}) {said}]"
 
 

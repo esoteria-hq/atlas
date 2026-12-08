@@ -105,6 +105,8 @@ from atlas.api.contracts.mac_apps import (
     AppsWaitResult,
 )
 from atlas.api.contracts.mac_coding_jobs import (
+    CodingCheckParams,
+    CodingCheckResult,
     CodingDumpParams,
     CodingDumpResult,
     CodingJobOnTheMac,
@@ -617,6 +619,12 @@ DEVICE_METHODS = by_name(
         "Send up to 1 MiB of a screenshot or recording a coding job on a computer with no Files"
         " (Linux) saved in its repository's atlas-artifacts/, as files.read sends a file; anything"
         " else, a link the job made included, is refused as not found.",
+    ),
+    MethodContract(
+        "coding.check",
+        CodingCheckParams,
+        CodingCheckResult,
+        "Check which coding harness commands are installed on the user's computer.",
     ),
     MethodContract(
         "apps.list",

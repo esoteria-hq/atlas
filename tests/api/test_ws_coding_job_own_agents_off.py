@@ -66,33 +66,34 @@ def _call(fake_openai: FakeOpenAI, rpc: Rpc, session: str, arguments: Json, call
     return output(fake_openai, call_id)
 
 
-def test_with_the_defaults_only_atlass_coding_agent_is_offered() -> None:
+def test_with_the_defaults_only_open_source_coding_agents_are_offered() -> None:
     tool = _offered()
 
     said = json.dumps(tool)
     for own in ("claude_code", "codex", "Claude Code", "Codex", "Pro or Max", "OPENAI_API_KEY"):
         assert own not in said, own
-    assert _agent(tool) == "Which coding agent does the job: atlas (Atlas's coding agent)."
-    for only_their_own in ("choose", "sign_in", "models"):
-        assert only_their_own not in _actions(tool), only_their_own
-    assert "model" not in tool["parameters"]["properties"]
+    assert "atlas (Atlas's coding agent), pi (Pi)." in _agent(tool)
+    assert "sign_in" not in _actions(tool)
+    assert {"choose", "models"} <= set(_actions(tool))
     changes = _code_changes()
-    assert "launch with that agent" not in changes and '"choose"' not in changes
+    assert "Open-source Pi (agent pi)" in changes
     assert "The user's own Claude Code and Codex aren't available in Atlas yet" in changes
     assert "never write the change yourself instead" in changes
 
 
-def test_switched_on_the_users_claude_code_alone_is_offered_beside_atlass() -> None:
+def test_switched_on_the_users_claude_code_alone_is_offered_beside_open_source() -> None:
     switch_on("claude_code")
 
     tool = _offered()
 
-    assert "atlas (Atlas's coding agent), or the user's own claude_code, only" in _agent(tool)
+    assert "atlas (Atlas's coding agent), pi (Pi), or the user's own claude_code, only" in _agent(
+        tool
+    )
     assert {"choose", "models"} <= set(_actions(tool)) and "sign_in" not in _actions(tool)
     said = json.dumps(tool)
     assert "Claude Code" in said and "Codex" not in said and "OPENAI_API_KEY" not in said
     changes = _code_changes()
-    assert "when the user names their own Claude Code, launch with that agent" in changes
+    assert "When the user names their own Claude Code, launch with that agent" in changes
     assert "The user's own Codex isn't available in Atlas yet" in changes
 
 
@@ -104,7 +105,7 @@ def test_switched_on_both_are_offered_as_before() -> None:
     assert "or the user's own claude_code or codex, only" in _agent(tool)
     assert {"choose", "models", "sign_in"} <= set(_actions(tool))
     changes = _code_changes()
-    assert "when the user names their own Claude Code or Codex, launch with that agent" in changes
+    assert "When the user names their own Claude Code or Codex, launch with that agent" in changes
     assert "available in Atlas yet" not in changes
 
 
