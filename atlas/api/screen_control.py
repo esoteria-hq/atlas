@@ -101,7 +101,9 @@ async def open_screen(connection: RpcConnection, params: ScreenOpenParams) -> Sc
     try:
         return ScreenOpenResult(
             ticket=await _computer(connection).screen_ticket(
-                wake=params.wake, task_id=_screen_of(connection, task), session_id=params.session_id
+                wake=params.wake,
+                task_id=_screen_of(connection, task),
+                session_id=_heard_in(connection, params.session_id, task),
             )
         )
     except CloudComputerError as error:
@@ -295,7 +297,8 @@ async def hand_back_closed_windows(
         now_held = screen_hand_overs.of_session(database, session_id)
         if held is None or now_held is None or not now_held.holding:
             continue
-        ask = _open_ask(database, task)
+        ask_task = _handed_back_to(database, task) if task else None
+        ask = _open_ask(database, ask_task)
         _handed_back(
             using,
             ScreenHandBackParams(

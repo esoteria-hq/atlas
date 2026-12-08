@@ -16,7 +16,7 @@ from cloud_computer.browser import Browser
 from cloud_computer.page_screen_frames import PageShown, Pointer
 from cloud_computer.page_screen_keys import ChromeKey
 
-JPEG_QUALITY = 75
+JPEG_QUALITY = 88
 _ANSWER_SECONDS = 10.0
 _BUTTONS = {"left": 1, "right": 2, "middle": 4, "none": 0}
 _MOUSE = {
@@ -50,19 +50,25 @@ class PageLens:
         on_frame: Callable[[bytes, tuple[float, float]], None],
         on_opened: Callable[[str, str | None], None],
         on_closed: Callable[[str, str | None], None],
+        on_detached: Callable[[], None] | None = None,
+        on_dialog: Callable[[str, str, str, bool], None] | None = None,
     ) -> None:
         self.chrome = chrome
         self.pages: dict[str, str | None] = {}
         self.addresses: dict[str, PageShown] = {}
         self.tab: str | None = None
+        self.dialog_open = False
         self._client = client
         self._on_frame, self._on_opened, self._on_closed = on_frame, on_opened, on_closed
+        self._on_detached = on_detached
+        self._on_dialog = on_dialog
         self._session: str | None = None
         self._sight: Sight | None = None
         self._applied_fit: Fit | None = None
         self._needs_layout_restore = False
         self._layout: tuple[int, int, float] | None = None
         self._acks: set[asyncio.Task[Any]] = set()
+        self._ack_failed = False
 
     @classmethod
     async def open(
@@ -71,12 +77,25 @@ class PageLens:
         on_frame: Callable[[bytes, tuple[float, float]], None],
         on_opened: Callable[[str, str | None], None],
         on_closed: Callable[[str, str | None], None],
+        *,
+        on_detached: Callable[[], None] | None = None,
+        on_dialog: Callable[[str, str, str, bool], None] | None = None,
     ) -> "PageLens":
         client = CDPClient(chrome.screen.devtools_socket)
         await client.start()
-        lens = cls(chrome, client, on_frame, on_opened, on_closed)
+        lens = cls(
+            chrome,
+            client,
+            on_frame,
+            on_opened,
+            on_closed,
+            on_detached=on_detached,
+            on_dialog=on_dialog,
+        )
         try:
             client.register.Page.screencastFrame(lens._framed)
+            client.register.Page.javascriptDialogOpening(lens._dialog_opening)
+            client.register.Page.javascriptDialogClosed(lens._dialog_closed)
             client.register.Target.targetCreated(lens._created)
             client.register.Target.targetInfoChanged(lens._changed)
             client.register.Target.targetDestroyed(lens._destroyed)
@@ -134,6 +153,9 @@ class PageLens:
                 "Target.attachToTarget", {"targetId": sight.tab, "flatten": True}
             )
             self.tab, self._session, self._sight = sight.tab, attached["sessionId"], None
+            self.dialog_open = False
+            with contextlib.suppress(Exception):
+                await self._send("Page.enable", {}, self._session)
         before = self._sight
         try:
             if sight.fit != self._applied_fit:
@@ -143,7 +165,13 @@ class PageLens:
                     "Emulation.setFocusEmulationEnabled", {"enabled": sight.focused}
                 )
             # A running screencast may send nothing for an unchanging page's new layout.
-            if before is None or sight.picture != before.picture or sight.fit != before.fit:
+            if (
+                before is None
+                or sight.picture != before.picture
+                or sight.fit != before.fit
+                or self._ack_failed
+            ):
+                self._ack_failed = False
                 if before is not None:
                     await self._on_page("Page.stopScreencast", {})
                 width, height = sight.picture
@@ -202,7 +230,22 @@ class PageLens:
             with contextlib.suppress(Exception):
                 await self.chrome.screen.lay_out_again(tab)
 
-    async def point(self, pointer: Pointer, x: float, y: float) -> None:
+    async def answer_dialog(self, *, accept: bool, text: str = "") -> None:
+        if not self.dialog_open or self._session is None:
+            return
+        params: dict[str, Any] = {"accept": accept}
+        if text:
+            params["promptText"] = text
+        with contextlib.suppress(Exception):
+            await self._on_page("Page.handleJavaScriptDialog", params)
+        self.dialog_open = False
+
+    async def dismiss_dialog(self) -> None:
+        await self.answer_dialog(accept=False)
+
+    async def point(
+        self, pointer: Pointer, x: float, y: float, *, modifiers: int | None = None
+    ) -> None:
         pressed = _BUTTONS[pointer.button] if pointer.action in ("down", "move") else 0
         await self._on_page(
             "Input.dispatchMouseEvent",
@@ -210,7 +253,7 @@ class PageLens:
                 "type": _MOUSE[pointer.action],
                 "x": x,
                 "y": y,
-                "modifiers": pointer.modifiers,
+                "modifiers": pointer.modifiers if modifiers is None else modifiers,
                 "button": pointer.button,
                 "buttons": pressed,
                 "clickCount": pointer.clicks,
@@ -302,8 +345,29 @@ class PageLens:
 
     def _acked(self, ack: asyncio.Task[Any]) -> None:
         self._acks.discard(ack)
-        if not ack.cancelled():
-            ack.exception()
+        if not ack.cancelled() and ack.exception() is not None:
+            self._ack_failed = True
+            if self._on_detached is not None:
+                self._on_detached()
+
+    def _dialog_opening(self, event: Any, session_id: str | None) -> None:
+        if session_id is None or session_id != self._session:
+            return
+        self.dialog_open = True
+        if self._on_dialog is not None:
+            self._on_dialog(
+                str(event.get("type", "alert")),
+                str(event.get("message", "")),
+                str(event.get("defaultPrompt", "")),
+                True,
+            )
+
+    def _dialog_closed(self, _event: Any, session_id: str | None) -> None:
+        if session_id is None or session_id != self._session:
+            return
+        self.dialog_open = False
+        if self._on_dialog is not None:
+            self._on_dialog("alert", "", "", False)
 
     def _created(self, event: Any, _: str | None) -> None:
         info = event["targetInfo"]
@@ -349,13 +413,17 @@ class PageLens:
                 self._sight,
                 self._applied_fit,
                 self._needs_layout_restore,
+                self.dialog_open,
             ) = (
                 None,
                 None,
                 None,
                 None,
                 False,
+                False,
             )
+            if self._on_detached is not None:
+                self._on_detached()
 
 
 _SELECTION = """(() => {

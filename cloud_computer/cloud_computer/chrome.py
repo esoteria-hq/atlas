@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import websockets
 
@@ -279,7 +279,7 @@ class Chrome:
         os.chmod(self._profile_dir, 0o700)
         preferences = self._profile_dir / "Default" / "Preferences"
         preferences.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        saved: dict[str, Any] = json.loads(preferences.read_text()) if preferences.exists() else {}
+        saved = _read_preferences(preferences)
         saved["credentials_enable_service"] = False
         saved.setdefault("profile", {})["password_manager_enabled"] = False
         # Chrome reopens its last tabs beside the command line's unless told otherwise.
@@ -288,8 +288,7 @@ class Chrome:
         saved.setdefault("webrtc", {})["ip_handling_policy"] = "disable_non_proxied_udp"
         if self._languages:
             saved.setdefault("intl", {})["accept_languages"] = self._languages
-        preferences.write_text(json.dumps(saved))
-        os.chmod(preferences, 0o600)
+        _write_preferences(preferences, saved)
         await asyncio.to_thread(drop_caches, self._profile_dir)
         port_file = self._profile_dir / "DevToolsActivePort"
         port_file.unlink(missing_ok=True)
@@ -404,6 +403,8 @@ class Chrome:
                 return int(lines[0]), lines[1]
             await asyncio.sleep(0.05)
         process.kill()
+        with contextlib.suppress(ProcessLookupError):
+            await process.wait()
         raise ChromeError(f"Chrome didn't start listening within {_START_SECONDS:.0f} seconds.")
 
 
@@ -434,3 +435,24 @@ async def close_left_over(profile: Path) -> None:
 
 def _lines_of(path: Path) -> list[str]:
     return path.read_text().splitlines() if path.is_file() else []
+
+
+def _read_preferences(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        loaded = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return cast(dict[str, Any], loaded) if isinstance(loaded, dict) else {}
+
+
+def _write_preferences(path: Path, data: dict[str, Any]) -> None:
+    staged = path.with_name(path.name + ".tmp")
+    fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    if hasattr(os, "fchmod"):
+        os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as file:
+        file.write(json.dumps(data))
+        file.flush()
+    os.replace(staged, path)

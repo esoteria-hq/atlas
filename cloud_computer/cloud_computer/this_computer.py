@@ -7,9 +7,11 @@ import os
 import sys
 from dataclasses import dataclass
 from ipaddress import IPv4Network, IPv6Network, ip_address
+from pathlib import Path
 
 from cloud_computer.browser_errors import BrowserRefusal
 from cloud_computer.browser_proxy import BrowserProxy, CloudRoute
+from cloud_computer.chrome import ChromeError, find_chrome, reduced_user_agent
 from cloud_computer.public_address import IPAddress, is_public
 
 ONLY_BROWSES = "Atlas's Chrome on this computer only browses: it has no terminal, files or desktop."
@@ -92,6 +94,14 @@ class ThisComputer:
         Windows session the service runs in, or on Linux the desktop session it was started in."""
         if not _has_screen():
             raise NoScreen(NO_SCREEN)
+
+
+def chrome_user_agent(executable: Path | None) -> str:
+    """Resolve Chrome's reduced user agent lazily, raising ChromeCantStart if missing."""
+    try:
+        return reduced_user_agent(find_chrome(executable))
+    except ChromeError as error:
+        raise ChromeCantStart(chrome_cant_start()) from error
 
 
 def _has_screen() -> bool:

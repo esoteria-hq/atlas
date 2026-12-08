@@ -30,6 +30,7 @@ from cloud_computer.browsers import Browsers
 from cloud_computer.page_screen_frames import (
     MAX_TEXT,
     MAX_URL,
+    Button,
     Copied,
     Copy,
     FrameRefused,
@@ -46,7 +47,7 @@ from cloud_computer.page_screen_frames import (
     decode_from_viewer,
     encode,
 )
-from cloud_computer.page_screen_keys import chrome_key
+from cloud_computer.page_screen_keys import chrome_key, pointer_modifiers
 from cloud_computer.page_screen_lens import Fit, PageLens, Sight
 
 _LOG = logging.getLogger(__name__)
@@ -110,7 +111,16 @@ class PageScreens:
         sending = asyncio.create_task(watcher.send())
         try:
             while not sending.done():
-                message = await viewer.receive()
+                receiving = asyncio.create_task(viewer.receive())
+                done, _ = await asyncio.wait(
+                    {sending, receiving}, return_when=asyncio.FIRST_COMPLETED
+                )
+                if sending in done:
+                    receiving.cancel()
+                    with contextlib.suppress(BaseException):
+                        await receiving
+                    return
+                message = receiving.result()
                 if message["type"] == "websocket.disconnect":
                     return
                 data = message.get("bytes")
@@ -119,6 +129,9 @@ class PageScreens:
                         raise FrameRefused("the Screen's messages are binary")
                     said = decode_from_viewer(data)
                 except FrameRefused:
+                    sending.cancel()
+                    with contextlib.suppress(BaseException):
+                        await sending
                     await viewer.close(code=CLOSES_UNREADABLE)
                     return
                 if isinstance(said, View):
@@ -131,6 +144,8 @@ class PageScreens:
             return
         finally:
             sending.cancel()
+            with contextlib.suppress(BaseException):
+                await sending
             if screen.leave(watcher):
                 self._screens.pop(task_id, None)
                 leaving = self._leaving[task_id] = (screen, asyncio.create_task(screen.stop()))
@@ -155,6 +170,12 @@ class PageScreens:
         stopping = leaving[1]
         if not stopping.cancelled() and (failed := stopping.exception()):
             _LOG.debug("The Screen's follower didn't stop cleanly", exc_info=failed)
+
+    async def sync_active_tab(self, task_id: str | None) -> None:
+        """Before private-field checks, Show, or Hide: dismiss any open JS dialog and move Atlas's
+        front tab to the tab the user was working in."""
+        if screen := self._screens.get(task_id):
+            await screen.sync_active_tab()
 
     async def handed_back(self, task_id: str | None) -> None:
         """The user handed the task back: the page takes Atlas's pixel ratio, and Atlas works on
@@ -217,6 +238,8 @@ class _PageScreen:
         self._seq = 0
         self._shapes: OrderedDict[int, tuple[float, float]] = OrderedDict()
         self._input: deque[tuple[Input, _Viewer]] = deque()
+        self._held_keys: dict[str, tuple[Key, Keys]] = {}
+        self._held_buttons: dict[Button, tuple[float, float]] = {}
         self._has_input = asyncio.Event()
         self._nudged = asyncio.Event()
         self._aiming = asyncio.Lock()
@@ -256,14 +279,23 @@ class _PageScreen:
     def put(self, said: Input, viewer: _Viewer) -> None:
         if (
             isinstance(said, Pointer)
-            and said.action == "move"
             and self._input
             and isinstance(last := self._input[-1][0], Pointer)
-            and last.action == "move"
         ):
-            self._input[-1] = (said, viewer)
-        else:
-            self._input.append((said, viewer))
+            if said.action == "move" and last.action == "move":
+                self._input[-1] = (said, viewer)
+                self._has_input.set()
+                return
+            if (
+                said.action == "wheel"
+                and last.action == "wheel"
+                and said.modifiers == last.modifiers
+            ):
+                merged = replace(said, dx=last.dx + said.dx, dy=last.dy + said.dy)
+                self._input[-1] = (merged, viewer)
+                self._has_input.set()
+                return
+        self._input.append((said, viewer))
         self._has_input.set()
 
     async def stop(self) -> None:
@@ -290,11 +322,29 @@ class _PageScreen:
             await asyncio.sleep(self._tick)
         await then()
 
+    async def sync_active_tab(self) -> None:
+        async with self._aiming:
+            lens = self._lens
+            if lens is None:
+                return
+            await self._release_held(lens)
+            if lens.dialog_open:
+                await lens.dismiss_dialog()
+            tab = self._user_tab or lens.tab
+            if tab is not None:
+                with contextlib.suppress(Exception):
+                    await lens.chrome.screen.bring_to_front(tab)
+
     async def handed_back(self) -> None:
         async with self._aiming:
             lens, tab, self._user_tab = self._lens, self._user_tab, None
             if lens is None:
+                self._held_keys.clear()
+                self._held_buttons.clear()
                 return
+            await self._release_held(lens)
+            if lens.dialog_open:
+                await lens.dismiss_dialog()
             tab = tab or lens.tab
             with contextlib.suppress(Exception):
                 await lens.aim(
@@ -308,6 +358,17 @@ class _PageScreen:
             if tab is not None:
                 with contextlib.suppress(Exception):
                     await lens.chrome.screen.bring_to_front(tab)
+
+    async def _release_held(self, lens: PageLens) -> None:
+        for button, (x, y) in list(self._held_buttons.items()):
+            with contextlib.suppress(Exception):
+                await lens.point(Pointer(0, 0.0, 0.0, "up", button, 0, 0, 0.0, 0.0), x, y)
+        self._held_buttons.clear()
+        for key, viewer_keys in list(self._held_keys.values()):
+            with contextlib.suppress(Exception):
+                released = replace(key, action="up", repeat=False)
+                await lens.press(chrome_key(released, viewer=viewer_keys, chrome=self._keys))
+        self._held_keys.clear()
 
     async def _follow(self) -> None:
         while True:
@@ -339,10 +400,19 @@ class _PageScreen:
             await finish_cleanup(self._lens.close())
             self._lens = None
         if chrome is not None and self._lens is None and chrome.screen.devtools_socket:
-            self._lens = await PageLens.open(chrome, self._framed, self._opened, self._closed)
+            self._lens = await PageLens.open(
+                chrome,
+                self._framed,
+                self._opened,
+                self._closed,
+                on_detached=self._nudged.set,
+            )
             await self._browsers.viewer_arrived(self._task_id)
         self._tell(Status("live" if self._lens else "closed", self._browsers.shown(self._task_id)))
         if self._lens is None or chrome is None:
+            self._last = None
+            self._page = None
+            self._shapes.clear()
             return
         held = self._browsers.control(self._task_id).holder == "rep"
         if held and self._user_tab not in self._lens.pages:
@@ -398,9 +468,8 @@ class _PageScreen:
     def _opened(self, target_id: str, opener_id: str | None) -> None:
         if (
             self._lens is not None
-            and opener_id is not None
-            and opener_id == self._lens.tab
             and self._browsers.control(self._task_id).holder == "rep"
+            and (opener_id is None or opener_id == self._lens.tab)
         ):
             self._user_tab = target_id
             self._nudged.set()
@@ -433,9 +502,19 @@ class _PageScreen:
                 width, height = self._shapes.get(said.seq) or next(
                     reversed(self._shapes.values()), (0.0, 0.0)
                 )
-                await lens.point(said, said.x * width, said.y * height)
+                px, py = said.x * width, said.y * height
+                mods = pointer_modifiers(said.modifiers, viewer=viewer.keys, chrome=self._keys)
+                await lens.point(said, px, py, modifiers=mods)
+                if said.action == "down" and said.button != "none":
+                    self._held_buttons[said.button] = (px, py)
+                elif said.action == "up" and said.button != "none":
+                    self._held_buttons.pop(said.button, None)
             case Key():
                 await lens.press(chrome_key(said, viewer=viewer.keys, chrome=self._keys))
+                if said.action == "down":
+                    self._held_keys[said.code or said.key] = (said, viewer.keys)
+                else:
+                    self._held_keys.pop(said.code or said.key, None)
             case Text():
                 await lens.insert(said.text)
             case Copy():

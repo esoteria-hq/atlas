@@ -7,7 +7,7 @@ the user's own computer (a self-hosted Atlas with no cloud computer), or nowhere
 import json
 import sys
 from dataclasses import asdict, dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from atlas import config, paths
 
@@ -82,10 +82,16 @@ def chrome_cant_start() -> ChromeCantStart | None:
     if config.has_cloud_computer():
         return None
     try:
-        said = json.loads((paths.atlas_chrome_dir() / _CANT_START).read_text())
-    except (OSError, ValueError):
+        raw: object = json.loads((paths.atlas_chrome_dir() / _CANT_START).read_text())
+        if not isinstance(raw, dict):
+            return None
+        said = cast(dict[str, object], raw)
+        command = said.get("command")
+        return ChromeCantStart(
+            str(said["why"]), str(said["fix"]), command if isinstance(command, str) else None
+        )
+    except (OSError, ValueError, KeyError, TypeError):
         return None
-    return ChromeCantStart(said["why"], said["fix"], said.get("command"))
 
 
 def note_chrome_cant_start(said: ChromeCantStart) -> None:

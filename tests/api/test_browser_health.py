@@ -80,6 +80,16 @@ def test_a_cloud_computer_browses_whatever_atlas_chrome_said(rpc: Rpc) -> None:
     assert _health(rpc) == NOTHING
 
 
+def test_malformed_cant_start_json_does_not_break_browser_health(rpc: Rpc) -> None:
+    from atlas import paths
+
+    cant = paths.atlas_chrome_dir() / "cant-start.json"
+    cant.parent.mkdir(parents=True, exist_ok=True)
+    cant.write_text('{"incomplete": true}')
+
+    assert _health(rpc) == NOTHING
+
+
 async def _open(fake: FakeCloudComputer) -> Page:
     computer = fake.client()
     try:

@@ -13,7 +13,7 @@ from cloud_computer.page_screen_frames import (
     Keys,
     decode_from_viewer,
 )
-from cloud_computer.page_screen_keys import ChromeKey, chrome_key
+from cloud_computer.page_screen_keys import ChromeKey, chrome_key, pointer_modifiers
 
 
 def down(key: str, code: str, key_code: int, modifiers: int = 0) -> Key:
@@ -120,3 +120,17 @@ def test_control_option_on_a_mac_viewer_stays_a_shortcut() -> None:
     pressed = chrome_key(down("q", "KeyQ", 81, CTRL | ALT), viewer="mac", chrome="mac")
 
     assert (pressed.type, pressed.text) == ("rawKeyDown", None)
+
+
+def test_pointer_modifiers_swap_command_and_control_across_platforms() -> None:
+    assert pointer_modifiers(META | SHIFT, viewer="mac", chrome="pc") == CTRL | SHIFT
+    assert pointer_modifiers(CTRL, viewer="pc", chrome="mac") == META
+    assert pointer_modifiers(META, viewer="mac", chrome="mac") == META
+
+
+def test_alt_letter_on_pc_sends_no_stray_text_and_non_latin_mac_command_uses_code() -> None:
+    alt_f = chrome_key(down("f", "KeyF", 70, ALT), viewer="pc", chrome="pc")
+    cyrillic_a = chrome_key(down("ф", "KeyA", 65, META), viewer="mac", chrome="mac")
+
+    assert (alt_f.type, alt_f.text) == ("rawKeyDown", None)
+    assert cyrillic_a.commands == ("selectAll",)

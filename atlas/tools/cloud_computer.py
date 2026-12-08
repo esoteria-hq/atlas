@@ -385,15 +385,14 @@ async def park_for_review(
     computer = computer_client(context)
     if computer is None:
         return tool_error(NO_CLOUD_COMPUTER)
-    parking = asyncio.ensure_future(
-        computer.parked.park(ref, run_asker(context), at=at, typed=typed)
-    )
+    asker = run_asker(context)
+    parking = asyncio.ensure_future(computer.parked.park(ref, asker, at=at, typed=typed))
     try:
         parked = await or_stop(context, asyncio.shield(parking))
     except CloudComputerError as error:
         return tool_error(str(error))
     except Stopped:
-        parking.add_done_callback(lambda done: _let_go_if_parked(computer, done))
+        parking.add_done_callback(lambda done: _let_go_if_parked(computer, done, asker.task_id))
         return tool_error(STOPPED)
     card = site_sends.propose_browser_send(
         context.database,
@@ -419,10 +418,14 @@ async def park_for_review(
 _LETTING_GO: set[asyncio.Task[None]] = set()
 
 
-def _let_go_if_parked(computer: CloudComputer, parking: asyncio.Future[Parked]) -> None:
+def _let_go_if_parked(
+    computer: CloudComputer, parking: asyncio.Future[Parked], task_id: str | None = None
+) -> None:
     if parking.cancelled() or parking.exception() is not None:
         return
-    task = asyncio.ensure_future(computer.parked.release(parking.result().parked_id))
+    task = asyncio.ensure_future(
+        computer.parked.release(parking.result().parked_id, task_id=task_id)
+    )
     _LETTING_GO.add(task)
     task.add_done_callback(_LETTING_GO.discard)
 

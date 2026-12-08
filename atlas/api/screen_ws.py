@@ -54,7 +54,9 @@ async def _pump(viewer: WebSocket, link: ScreenLink) -> None:
         for pump in pumps:
             pump.cancel()
         for pump in pumps:
-            with contextlib.suppress(asyncio.CancelledError, ScreenClosed, WebSocketDisconnect):
+            with contextlib.suppress(
+                asyncio.CancelledError, ScreenClosed, WebSocketDisconnect, RuntimeError
+            ):
                 await pump
         await link.close()
         with contextlib.suppress(RuntimeError, WebSocketDisconnect):

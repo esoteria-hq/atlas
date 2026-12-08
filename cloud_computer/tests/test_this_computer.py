@@ -336,3 +336,23 @@ def test_a_screen_ticket_on_this_computer_starts_no_chrome(data_dir: Path) -> No
     assert ticket.status_code == 200, ticket.text
     assert ticket.json()["ticket"]
     assert not list(data_dir.glob("tasks/*/browser-profile/DevToolsActivePort"))
+
+
+def test_on_this_computer_the_mac_tunnel_websocket_is_refused(data_dir: Path) -> None:
+    with (
+        on_this_computer(data_dir) as service,
+        pytest.raises(Exception) as closed,
+        service.websocket_connect("/tunnel", headers={"Authorization": f"Bearer {KEY}"}),
+    ):
+        pass
+    assert getattr(closed.value, "code", None) == 4403
+
+
+def test_a_missing_chrome_still_starts_the_service_and_returns_424_on_browse(
+    data_dir: Path, tmp_path: Path
+) -> None:
+    missing = tmp_path / "no-such-chrome"
+    with on_this_computer(data_dir, chrome=missing) as service:
+        assert service.get("/activity").status_code == 200
+        opened = navigate(service, "https://93.184.215.14/")
+    assert opened.status_code == 424, opened.text

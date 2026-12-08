@@ -179,7 +179,7 @@ def create_app(
 
     _error_handlers(app, service)
     _add_routes(app, service, storage, feed_network or FeedNetwork(), key_hash, release)
-    add_tunnel_routes(app, proxy, key_hash)
+    add_tunnel_routes(app, proxy, key_hash, allow_tunnel=this_computer is None)
     add_coding_routes(app, jobs)
     return app
 

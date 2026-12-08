@@ -5,6 +5,7 @@ from collections import Counter
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any, cast
+from urllib.parse import quote
 
 import httpx
 import websockets
@@ -127,7 +128,7 @@ class WebSocketScreen:
 
         async def open_with(ticket: str) -> ScreenLink:
             connection = await websockets.connect(
-                f"{base}/screen?ticket={ticket}",
+                f"{base}/screen?ticket={quote(ticket, safe='')}",
                 additional_headers={"Authorization": f"Bearer {key}"},
                 max_size=None,
                 open_timeout=10,
