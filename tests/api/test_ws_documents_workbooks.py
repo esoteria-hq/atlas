@@ -211,6 +211,47 @@ def test_an_edit_that_changes_one_input_cell_publishes_the_recalculated_copy(
     assert (inputs["B1"].value, inputs["B2"].value) == ("High", 2)
 
 
+def test_an_edit_is_checked_against_its_own_expected_results_not_the_earlier_versions(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    import openpyxl
+
+    made = run_tool(
+        fake_openai,
+        rpc,
+        "WriteDocument",
+        {
+            "name": "budget.xlsx",
+            "sheets": [
+                {"name": "Inputs", "header": False, "rows": [["Seats", 3]]},
+                {
+                    "name": "Summary",
+                    "header": False,
+                    "rows": [["Cost", "=Inputs!B1*100"]],
+                    "expected": {"B1": 300},
+                },
+            ],
+        },
+    )
+    assert "file" in made.result, made.result
+    edited = run_tool(
+        fake_openai,
+        rpc,
+        "WriteDocument",
+        {
+            "name": "budget - five seats.xlsx",
+            "mode": "edit",
+            "source": {"published_id": made.result["file"]["id"]},
+            "sheets": [{"name": "Inputs", "cells": {"B1": 5}}],
+        },
+    )
+    assert "file" in edited.result, edited.result
+    content = base64.b64decode(
+        rpc.call("artifact.read", {"id": edited.result["file"]["id"]})["data"]
+    )
+    assert openpyxl.load_workbook(io.BytesIO(content), data_only=True)["Summary"]["B1"].value == 500
+
+
 def test_a_long_link_the_page_wraps_still_passes_the_text_check(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
