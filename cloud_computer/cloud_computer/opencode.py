@@ -11,7 +11,12 @@ from typing import Any, Literal, cast
 
 import aiohttp
 
-from cloud_computer.contracts_coding import ModelRelay
+from cloud_computer.contracts_coding import ModelRelay, ModelWire
+
+_PACKAGES: dict[ModelWire, str] = {
+    "responses": "aisdk:@ai-sdk/openai",
+    "messages": "aisdk:@ai-sdk/anthropic",
+}
 
 RELEASE = Path("/opt/cloud-computer/current")
 BINARY = RELEASE / "coding_agent/node_modules/.bin/opencode"
@@ -61,8 +66,7 @@ def system(brief: str) -> str:
 
 
 def config(relay: ModelRelay, brief: str) -> dict[str, Any]:
-    """OpenCode's configuration for one job: the relay as its one provider, on the Responses wire
-    (docs/adr/2026-10-24-models-run-on-any-responses-api.md)."""
+    """OpenCode's configuration for one job: the relay as its one provider, on the relay's wire."""
     return {
         "$schema": "https://opencode.ai/config.json",
         "model": f"{PROVIDER}/{MODEL}",
@@ -78,7 +82,7 @@ def config(relay: ModelRelay, brief: str) -> dict[str, Any]:
         ],
         "providers": {
             PROVIDER: {
-                "package": "aisdk:@ai-sdk/openai",
+                "package": _PACKAGES[relay.wire],
                 "name": "Atlas",
                 "settings": {"baseURL": relay.base_url, "apiKey": "{env:" + TOKEN_VARIABLE + "}"},
                 "models": {
@@ -230,7 +234,12 @@ class OpenCode:
                 text = await answer.text()
         except (aiohttp.ClientError, TimeoutError) as error:
             raise OpenCodeDown(f"OpenCode didn't answer {path}: {type(error).__name__}.") from error
-        return json.loads(text) if text else None
+        if not text:
+            return None
+        try:
+            return json.loads(text)
+        except ValueError as error:
+            raise OpenCodeDown(f"OpenCode answered {path} with invalid JSON.") from error
 
 
 def _event_of(line: bytes, session: str) -> str | None:

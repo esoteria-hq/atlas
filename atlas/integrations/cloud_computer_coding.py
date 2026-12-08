@@ -39,13 +39,21 @@ class TakenFrom:
     session_id: str
 
 
+type ModelWire = Literal["responses", "messages"]
+
+
 @dataclass(frozen=True)
 class ModelRelay:
-    """The relay's base address the coding agent is given (`atlas.model_relay_route.address`)
-    and the job's token (`store.coding_job_tokens`)."""
+    """The relay's base address the coding agent is given (`atlas.model_relay_route.address`),
+    the job's token (`store.coding_job_tokens`), and the API wire it speaks."""
 
     base_url: str
     token: str
+    wire: ModelWire = "responses"
+
+    def fields(self) -> dict[str, str]:
+        sent = {"base_url": self.base_url, "token": self.token}
+        return {**sent, "wire": self.wire} if self.wire != "responses" else sent
 
 
 @dataclass(frozen=True)
@@ -158,7 +166,7 @@ class CodingJobs:
             "prompt": prompt,
             "brief": brief,
             "work_branch": work_branch,
-            "model_relay": {"base_url": relay.base_url, "token": relay.token},
+            "model_relay": relay.fields(),
             **attachments.fields(),
         }
         if secrets:
@@ -268,7 +276,7 @@ class CodingJobs:
             **attachments.fields(),
         }
         if relay is not None:
-            body["model_relay"] = {"base_url": relay.base_url, "token": relay.token}
+            body["model_relay"] = relay.fields()
         if taken_from is not None:
             body["from_task_id"] = taken_from.task_id
             if taken_from.session_id != asker.session_id:

@@ -106,14 +106,15 @@ async def cancel(args: JsonObject, context: ToolContext) -> str:
 
 
 def without_a_model(
-    agent: CodingAgentName, context: ToolContext, nothing: str, *, on_the_mac: bool
+    agent: CodingAgentName, context: ToolContext, nothing: str, *, on_the_mac: bool = True
 ) -> str | None:
     """The call's error, saying `nothing` happened, when the model relay can't call a model
     for Atlas's coding agent now (on a subscription with no key); None for a coding agent it
     doesn't serve, or when it can."""
+    del on_the_mac
     if not KINDS[agent].relayed or context.coding_wire is None:
         return None
-    wire = context.coding_wire(on_the_mac)
+    wire = context.coding_wire(True)
     return tool_error(f"{nothing} {wire.said}") if isinstance(wire, NoModel) else None
 
 
@@ -161,10 +162,14 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
             context.database, job_id=job.job_id, task_id=task.id, now=now
         )
     saved = saved_secrets(context) if job.secret_names else {}
+    wire = context.coding_wire(True) if context.coding_wire is not None else "responses"
+    relay_wire = "messages" if wire == "messages" else "responses"
     follow_up = FollowUp(
         prompt,
         mode,
-        ModelRelay(relay, token) if relay is not None and token is not None else None,
+        ModelRelay(relay, token, wire=relay_wire)
+        if relay is not None and token is not None
+        else None,
         attachments,
         taken_from,
         secrets={name: saved[name] for name in job.secret_names if name in saved} or None,

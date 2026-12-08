@@ -139,8 +139,10 @@ async def launch(args: JsonObject, context: ToolContext) -> str:
         return tool_error(STOPPED)
     relayed = None
     if relay is not None:
+        wire = context.coding_wire(True) if context.coding_wire is not None else "responses"
+        relay_wire = "messages" if wire == "messages" else "responses"
         token = coding_job_tokens.mint(context.database, job_id=job_id, task_id=task.id, now=now)
-        relayed = ModelRelay(relay, token)
+        relayed = ModelRelay(relay, token, wire=relay_wire)
     brief = _BRIEF.format(branch=branch) + (_PUSHED if place.repository else _STAYS)
     launched = Launch(
         job_id,

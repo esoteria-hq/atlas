@@ -15,15 +15,17 @@ type CodingJobState = Literal[
 type CodingAgentName = Literal["atlas", "claude_code", "codex"]
 type CodingTrouble = Literal["not_installed", "not_signed_in", "bad_key"]
 type ReplyMode = Literal["queue", "steer", "interrupt"]
+type ModelWire = Literal["responses", "messages"]
 
 
 class ModelRelay(Contract):
     """Where the coding agent's model calls go: the engine's model relay, reached through the
-    server's gateway (`base_url`, to which the client adds `/responses`), and the job's own
-    token, revoked when the job ends. The machine keeps the token nowhere at rest."""
+    server's gateway (`base_url`, to which the client adds `/responses` or `/messages`), and the
+    job's own token, revoked when the job ends. The machine keeps the token nowhere at rest."""
 
     base_url: str = Field(min_length=8, max_length=500, pattern=r"^https?://[^\s]+$")
     token: str = Field(min_length=16, max_length=512, pattern=r"^[A-Za-z0-9._~+/=-]+$", repr=False)
+    wire: ModelWire = "responses"
 
 
 class CodingJobRequest(SessionRequest):
