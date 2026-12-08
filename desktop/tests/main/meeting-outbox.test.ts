@@ -374,3 +374,35 @@ it("stops and says so when Atlas's sign-in or plan is what the server refuses", 
     await line.done();
   }
 });
+
+it("Sign out deletes every recording waiting to be sent, and says none wait", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "atlas-meeting-sign-out-"));
+  const changed = vi.fn();
+  const box = new MeetingOutbox(
+    directory,
+    vi.fn().mockRejectedValue(new Error("offline")),
+    () => ({ serverUrl: "https://atlas.example", token: "fake" }),
+    async () => [],
+    changed,
+  );
+  const live = {
+    recording_id: "take",
+    meeting_id: null,
+    title: "Pricing call with Dana",
+    started_at: "2026-10-10T09:00:00Z",
+  };
+  try {
+    await box.begin(live);
+    await writeFile(box.audio("take"), "audio");
+    await box.finish(live, "2026-10-10T10:00:00Z");
+    await box.replay();
+    expect(await readdir(directory)).toEqual(expect.arrayContaining(["take.m4a", "take.json"]));
+
+    await box.forget();
+
+    expect(await readdir(directory).catch(() => [])).toEqual([]);
+    expect(changed).toHaveBeenLastCalledWith(0, null);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

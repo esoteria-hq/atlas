@@ -326,8 +326,9 @@ export function answerSignOut({
 }: {
   deviceLine: Promise<Pick<StartedDeviceLine, "stop">>;
   updates: { state(): { phase: string }; installOnItsOwn(): Promise<string | null> };
-  /** Deletes what this computer kept of the user signing out: the Glances waiting to be sent,
-   * the windows' browser storage, the desktop's log and crash reports not yet sent. */
+  /** Deletes what this computer kept of the user signing out: the Glances and meeting recordings
+   * waiting to be sent, the windows' browser storage, the desktop's log and crash reports not yet
+   * sent. */
   forget: () => Promise<void>;
 }): void {
   answer(signInEdge, {

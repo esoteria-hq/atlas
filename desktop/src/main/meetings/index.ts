@@ -1,5 +1,6 @@
 // Meeting capture lives for the app's lifetime: reminders, consent, Stop, recovery and retry.
 import { randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { app, BrowserWindow, powerMonitor, shell } from "electron";
 import { answer, tell } from "../answer";
@@ -26,8 +27,18 @@ import { MeetingOutbox, type LiveMeeting } from "./outbox";
 import { TakeAsides } from "./asides";
 import { atlasHome } from "../atlas-home";
 
+let running: MeetingRuntime | null = null;
+
 export function startMeetings(capsule: CapsuleWindow, escape: KeyPort): MeetingController {
-  return new MeetingRuntime(capsule, escape).controller;
+  running = new MeetingRuntime(capsule, escape);
+  return running.controller;
+}
+
+/** Sign out: stops a meeting still recording, so quitting can't save it after, then deletes every
+ * recording waiting to be sent. */
+export async function forgetMeetings(): Promise<void> {
+  if (running) await running.forget();
+  else await rm(join(atlasHome(), "meeting-outbox"), { recursive: true, force: true });
 }
 
 class MeetingRuntime {
@@ -93,6 +104,11 @@ class MeetingRuntime {
       });
     this.installIpc();
     this.installLifecycle();
+  }
+
+  async forget(): Promise<void> {
+    if (this.controller.state.state !== "idle") await this.controller.stop("external");
+    await this.outbox.forget();
   }
 
   private ports(): MeetingPorts {

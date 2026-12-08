@@ -205,6 +205,14 @@ export class MeetingOutbox {
       }
     }
   }
+  /** Sign out: deletes every recording waiting here, once a send under way has finished, so
+   * nobody's meetings stay on this computer after them. A take still recording is stopped first
+   * (`forgetMeetings`). */
+  async forget(): Promise<void> {
+    await this.replaying;
+    await rm(this.directory, { recursive: true, force: true });
+    this.changed(0, null);
+  }
   replay(): Promise<void> {
     if (this.replaying) return this.replaying;
     this.replaying = this.sendPending().finally(() => {

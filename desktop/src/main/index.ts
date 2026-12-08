@@ -65,7 +65,7 @@ import { answerThisDevice, readThisDevice } from "./device/this-device";
 import { type Dictate, startDictate } from "./dictate";
 import { pasteKeyFor } from "./dictate/deliver";
 import type { MeetingController } from "./meetings/controller";
-import { startMeetings } from "./meetings";
+import { forgetMeetings, startMeetings } from "./meetings";
 import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
@@ -262,6 +262,7 @@ function startAtlas(): void {
       updates,
       forget: async () => {
         await forgetGlanceOutbox();
+        await forgetMeetings();
         await emptyBrowserStorage(session.defaultSession);
         clearLogFile();
         await forgetCrashReports(app.getPath("crashDumps"));

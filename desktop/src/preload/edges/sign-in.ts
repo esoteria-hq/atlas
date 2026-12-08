@@ -27,8 +27,9 @@ declare module "../bridge" {
        * computer's own Atlas too, and forgotten. */
       signOut(): Promise<void>;
       /** Deletes what the user signing out left on this computer outside the window's owners: the
-       * Glances waiting to be sent, every page's browser storage and cache, the desktop's log and
-       * crash reports not yet sent. Asked again, it finds nothing more. */
+       * Glances and meeting recordings waiting to be sent (a meeting still recording stops first),
+       * every page's browser storage and cache, the desktop's log and crash reports not yet sent.
+       * Asked again, it finds nothing more. Only a Sign out pressed on this computer asks. */
       forget(): Promise<void>;
       /** Opens Atlas again, signed out; a ready update installs on the way. */
       reopen(): Promise<void>;
