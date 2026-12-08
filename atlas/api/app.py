@@ -308,7 +308,13 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
 
 
 def _app(work: EngineWork) -> FastAPI:
-    app = FastAPI(title="Atlas", lifespan=_lifetime(work))
+    app = FastAPI(
+        title="Atlas",
+        lifespan=_lifetime(work),
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.state.engine_work = work
     return app
 
