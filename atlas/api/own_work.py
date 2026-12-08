@@ -566,7 +566,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if "local_models" not in work:
         return []
     chosen = speech_model()
-    heard_here = [
+    heard_here: list[LocalModel] = [
         model for model in (chosen, meeting_speech_model()) if isinstance(model, LocalModel)
     ]
     if heard_here:

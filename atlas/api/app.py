@@ -139,9 +139,8 @@ def create_app(
     sessions, devices = _live_sessions(connection, clock, event_buffers), Devices(connection, clock)
     loops, local = BackgroundLoops(), LocalModels()
     one_offs = loops.one_offs
-    recordings = RecordingProcessor(
-        connection, meeting_transcriber or ChosenMeetings(local, connection), one_offs
-    )
+    meetings = meeting_transcriber or ChosenMeetings(local, connection)
+    recordings = RecordingProcessor(connection, meetings, one_offs)
     followers = RolodexFollowers(loops, check_every=rolodex_check_every)
     using = Using(connection, providers, clock, cloud_computer=cloud_computer)
 
