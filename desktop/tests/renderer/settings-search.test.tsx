@@ -7,7 +7,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
-import { ELSEWHERE } from "./settings-model-page";
+import { ELSEWHERE } from "./settings-language-page";
 
 const EXA_KEY = "exa-the-users-own-key-0123";
 
@@ -99,7 +99,7 @@ describe("Settings › Search", () => {
     await railTo(page.user, "Settings");
 
     const sections = within(screen.getByRole("navigation", { name: "Settings" }));
-    expect(sections.getByRole("button", { name: "Model" })).toBeVisible();
+    expect(sections.getByRole("button", { name: "Language" })).toBeVisible();
     expect(sections.queryByRole("button", { name: "Search" })).toBeNull();
   });
 });
