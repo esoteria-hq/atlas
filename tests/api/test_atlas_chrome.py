@@ -14,7 +14,7 @@ from atlas.integrations.cloud_computer_types import Parked, ParkedField
 from atlas.store import screen_hand_overs
 from atlas.store.db import connect
 from tests.api.cloud_computers import name_atlas_chrome
-from tests.api.rpc import Rpc
+from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_browser_hand_back import waiting_turn
 from tests.api.tool_runs import (
     browse,
@@ -460,12 +460,11 @@ def test_the_screen_is_relayed_from_atlas_chrome_and_feeds_still_need_a_cloud_co
     assert _not_its_routes(fake_cloud_computer) == []
 
 
-def test_show_atlas_chrome_takes_over_asking_for_the_window_and_take_over_asks_for_none(
+def test_take_over_asks_for_no_window_and_takes_no_window_flag(
     rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    assert rpc.call("screen.take_over", {"window": True})["holder"] == "rep"
-    assert fake_cloud_computer.requests[-1].body == {"task_id": None, "window": True}
-    rpc.call("screen.hand_back")
+    with pytest.raises(RpcError):
+        rpc.call("screen.take_over", {"window": True})
 
     assert rpc.call("screen.take_over")["holder"] == "rep"
     assert fake_cloud_computer.requests[-1].body == {"task_id": None}
