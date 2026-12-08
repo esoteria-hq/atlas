@@ -33,13 +33,24 @@ _FIGURE = re.compile(
     rf"[^\S\n]?(?P<scale>[kKmMbB](?![a-zA-Z])|{_SCALE_WORD})?"
     r"(?P<word>[^\S\n]?(?i:dollars|usd)\b)?(?![\w:])"
 )
+# ISO 4217's codes but the US dollar's, and RMB.
 _CODES = (
-    r"EUR|GBP|JPY|CAD|AUD|NZD|CHF|INR|CNY|RMB|SEK|NOK|DKK|PLN|MXN|BRL|ZAR|SGD|HKD|KRW|ILS|AED|SAR"
-    r"|TRY|RUB"
+    r"AED|AFN|ALL|AMD|ANG|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BGN|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD"
+    r"|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUC|CUP|CVE|CZK|DJF|DKK|DOP"
+    r"|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HRK|HTG|HUF|IDR|ILS"
+    r"|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD"
+    r"|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MXV|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR"
+    r"|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RMB|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SLL"
+    r"|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|UYI|UYU|UYW|UZS"
+    r"|VED|VES|VND|VUV|WST|XAF|XCD|XCG|XOF|XPF|YER|ZAR|ZMW|ZWG|ZWL"
 )
 _CURRENCY_BEFORE = re.compile(rf"(?:[€£¥₹₩₽₺₪₫฿₦₱₴]|(?<![A-Za-z])(?:{_CODES}))[^\S\n]?\Z")
 _CURRENCY_AFTER = re.compile(
     rf"[^\S\n]?(?:(?:{_CODES})\b|(?i:euros?|pounds?|sterling|yen|rupees?|francs?|yuan)\b)"
+)
+_CURRENCY_NAMED = re.compile(
+    rf"(?<![A-Za-z])(?:{_CODES})(?![A-Za-z])"
+    rf"|(?i:(?:(?<=[_(\[])(?:{_CODES})|(?<![a-z])(?:{_CODES})(?=_))(?![a-z]))"
 )
 _DOLLARS_ELSEWHERE = re.compile(
     r"(?<![A-Za-z])(?:C|CA|A|AU|NZ|HK|S|SG|NT|TW|MX|Mex|R|Z|J|TT|BZ|EC|FJ|N|B|BD|Bds|RD|CI|WS|T|SI"
@@ -143,7 +154,15 @@ _ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
 _ESCAPED = {"n": "\n", "r": "\r", "t": "\t", "b": " ", "f": " "}
 _MOST_CENTS = 10**15
 _DECIMAL = re.compile(r"-?\d{1,15}(?:\.\d+)?")
-_CURRENCY = ("currency", "currency_code", "currencyCode", "CurrencyIsoCode")
+_CURRENCY = (
+    "currency",
+    "currency_code",
+    "currencyCode",
+    "CurrencyIsoCode",
+    "CurrencyCode",
+    "CurrencyRef",
+    "deal_currency_code",
+)
 _CENTS_OBJECTS = frozenset(
     {
         "application_fee",
@@ -318,14 +337,17 @@ def _count_labelled(found: re.Match[str], text: str) -> bool:
     count = _COUNT_LABEL.search(text, max(0, start - _LABEL_REACH), start)
     if not count:
         return False
-    line = max(text.rfind("\n", 0, count.start()) + 1, start - 2 * _LABEL_REACH, 0)
-    return not _MONEY_FOR_A_COUNT.match(text, line, count.start())
+    reach = max(0, start - 2 * _LABEL_REACH)
+    label = max(text.rfind(mark, reach, count.start()) + 1 for mark in "\n:=|\t")
+    return not _MONEY_FOR_A_COUNT.match(text, max(label, reach), count.start())
 
 
 def _in_another_currency(found: re.Match[str], text: str, reach: int) -> bool:
     start = found.start()
+    line = max(reach, text.rfind("\n", reach, start) + 1)
     return bool(
         _CURRENCY_BEFORE.search(text, reach, start)
+        or _CURRENCY_NAMED.search(text, line, start)
         or _CURRENCY_AFTER.match(text, found.end())
         or (
             (found.group("sign") or "").startswith("$")
@@ -448,9 +470,9 @@ def _laid_out(value: object) -> list[str]:
 
 def _money_of(named: dict[str, Any], key: str, around: _Money) -> _Money:
     kind = named.get("object")
-    currency = next(
-        (code for name in _CURRENCY if isinstance(code := named.get(name), str)), around.currency
-    )
+    codes = (named.get(name) for name in _CURRENCY)
+    written = (code.get("value") if isinstance(code, dict) else code for code in codes)
+    currency = next((code for code in written if isinstance(code, str)), around.currency)
     cents = (
         around.cents
         or (
@@ -529,7 +551,8 @@ def _sheet(text: str) -> tuple[str, set[float]]:
             money = money if not line.strip() else []
         elif not any(_CELL_NUMBER.fullmatch(cell) for cell in cells):
             named = [_names_money(cell) for cell in cells]
-            money = named if any(named) else money
+            priced = any(named) or any(_CURRENCY_NAMED.search(cell) for cell in cells)
+            money = named if priced else money
         else:
             by_row = _names_money(cells[0])
             kept = [
@@ -586,7 +609,9 @@ def _names_money(cell: str) -> bool:
     if len(cell) > _LABEL_REACH:
         return False
     label = _LABEL.search(cell + ":") or _MONEY_HEADER.search(cell)
-    return bool(label) and not _NOT_MONEY.search(label.group(0))
+    return (
+        bool(label) and not _NOT_MONEY.search(label.group(0)) and not _CURRENCY_NAMED.search(cell)
+    )
 
 
 def _same(written: tuple[float, float], figure: float) -> bool:

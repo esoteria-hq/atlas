@@ -469,6 +469,9 @@ def test_a_year_in_a_sheet_is_not_money(sheet: str) -> None:
         ("discount: 2000", "$2,000"),
         ("Item,USD\nLaptop,12000", "$12k"),
         ("{'url': 'https://acme.com/o?ids=1,2', 'amount': 12500}", "$12,500"),
+        ('{"amount_usd": 2000}', "$2,000"),
+        ("Revenue YTD: 2000", "$2,000"),
+        ("Signed at 2,000 ARR", "$2,000"),
     ],
 )
 def test_a_labelled_or_priced_amount_vouches(source: str, figure: str) -> None:
@@ -567,6 +570,8 @@ def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure
         ("Revenue last 30 days: 48,000 (up 12%)", "$48k"),
         ("Sales from existing customers: 48,000", "$48k"),
         ("Total contract value over 3 years: 144,000", "$144k"),
+        (json.dumps({"text": "Revenue from new customers: 48,000"}), "$48k"),
+        ("Dana: Revenue last 30 days: 48,000", "$48k"),
     ],
 )
 def test_a_money_label_that_names_a_count_after_it_still_vouches(source: str, figure: str) -> None:
@@ -599,6 +604,16 @@ def test_a_count_after_a_money_word_is_still_a_count(source: str) -> None:
         json.dumps({"deal": {"amount": 48000, "currency": "EUR"}}),
         json.dumps({"deal": {"amount": "48000", "currency": "EUR"}}),
         json.dumps({"Amount": 48000, "CurrencyIsoCode": "GBP"}, indent=1),
+        "Invoice total: 48,000.00 CZK",
+        "Total due 48,000.00 TWD",
+        "Renewal: CZK 48,000",
+        "Amount (EUR): 48,000",
+        "Revenue (eur): 48000",
+        "Sheet: EU\nAccount,Revenue (EUR)\nGlobex,48000",
+        json.dumps({"deal": "Globex", "amount_eur": 48000}),
+        json.dumps({"properties": {"amount": "48000", "deal_currency_code": "EUR"}}),
+        json.dumps({"Invoices": [{"CurrencyCode": "EUR", "Total": 48000.0}]}),
+        json.dumps({"Invoice": {"CurrencyRef": {"value": "TWD"}, "TotalAmt": 48000.0}}),
     ],
 )
 def test_an_amount_in_another_currency_never_vouches_for_dollars(source: str) -> None:

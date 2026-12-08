@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 import pytest
 
+from atlas.integrations import quickbooks, xero
 from atlas.store import card_headings
 from atlas.store.card_headings import checked, unwritten_dollars
 from atlas.tools.registry import JsonObject
@@ -145,6 +146,19 @@ def test_an_amount_in_cents_reads_as_dollars_only_where_its_api_writes_cents(
 
     assert unwritten_dollars(f"Globex is worth {figure}", source) == []
     assert unwritten_dollars(f"Globex is worth {invented}", source) == [invented]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        xero.in_money({"Invoices": [{"CurrencyCode": "CZK", "Total": 48000.0}]}),
+        quickbooks.in_money({"Invoice": {"CurrencyRef": {"value": "TWD"}, "TotalAmt": 48000.0}}),
+    ],
+)
+def test_an_amount_a_finance_app_shows_in_another_currency_never_vouches(answer: object) -> None:
+    result = json.dumps({"app": "xero", "accounts": [{"account": "Globex", "response": answer}]})
+
+    assert unwritten_dollars("Globex owes $48k", result) == ["$48k"]
 
 
 def test_cents_in_another_currency_never_vouch_for_dollars() -> None:
