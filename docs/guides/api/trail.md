@@ -5,8 +5,12 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
 - What Atlas did lists each call Auto Review checked as it ran that then ran
   (`store.trail_reviewed`, records `reviewed:<id>`): a run's typing and clicking on a website or
   in an app on the cloud computer as one line ("Acted on crm.test on the cloud computer"), a
-  routine or skill saved, a routine resumed or run now, a Subagent started or steered, each `by`
-  what let it go. Atlas's commands, deletes and pages it only opened on its cloud computer are its
+  routine or skill saved, a routine resumed or run now, and every other checked call in its own
+  words ("Clicked in an app on your Mac", "Ran a command on your computer", "Used your password
+  manager"), each `by` what let it go. A line in an app on the user's own computer names it as
+  it is read (`files_computer.apps_word`: "your PC" for a Windows app's user). A Subagent's start or new direction is no longer checked,
+  so it leaves no line; one kept before still reads "Started on “…”" or "Gave new direction on
+  “…”". Atlas's commands, deletes and pages it only opened on its cloud computer are its
   own working, never a line (live 2026-11-07 they were 16 "Ran commands" lines and counted as
   acting in the user's name). Only the website and app line is a Result on Home. A card the user's typed "send it" decided (`decided_by` `typed`, `typed_yes.py`,
   `ApprovalDesk.typed_yes`) is `by` `typed`.
