@@ -9,12 +9,12 @@ from atlas import config
 from tests.api.fake_mac import mac_on_the_line, start_run, tool_output
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
-from tests.fakes.fake_google import FakeGoogle, Person
+from tests.fakes.fake_google import EARLIER_SCOPES, FakeGoogle, Person
 from tests.fakes.fake_openai import FakeOpenAI
 
 type Json = dict[str, Any]
 
-REP = "rowan@example.com"  # allow-word: rep
+USER = "rowan@example.com"
 PRIYA: Json = {
     "name": "Priya Shah",
     "organization": "Acme",
@@ -70,8 +70,8 @@ def test_contacts_find_adds_the_macs_people_to_the_accounts(
     fake_openai: FakeOpenAI,
     fake_google: FakeGoogle,
 ) -> None:
-    connect_google(rpc, browser, fake_google, REP)
-    fake_google.contacts(REP).append(Person("Priya Rao", ["priya@acme.com"]))
+    connect_google(rpc, browser, fake_google, USER, scopes=EARLIER_SCOPES)
+    fake_google.contacts(USER).append(Person("Priya Rao", ["priya@acme.com"]))
     with mac_on_the_line(client, "mac_contacts") as mac:
         start_run(fake_openai, rpc, "contacts_find", {"query": "priya"})
         mac.answer(mac.next_ask(), {"contacts": [PRIYA], "total": 1})
@@ -91,8 +91,8 @@ def test_contacts_find_keeps_the_accounts_people_when_the_mac_refuses(
     fake_openai: FakeOpenAI,
     fake_google: FakeGoogle,
 ) -> None:
-    connect_google(rpc, browser, fake_google, REP)
-    fake_google.contacts(REP).append(Person("Priya Rao", ["priya@acme.com"]))
+    connect_google(rpc, browser, fake_google, USER, scopes=EARLIER_SCOPES)
+    fake_google.contacts(USER).append(Person("Priya Rao", ["priya@acme.com"]))
     with mac_on_the_line(client, "mac_contacts") as mac:
         start_run(fake_openai, rpc, "contacts_find", {"query": "priya"})
         mac.refuse(mac.next_ask(), "no_permission", "Atlas can't read Contacts on this Mac yet.")

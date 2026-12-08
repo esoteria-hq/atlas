@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
+from atlas.api import data_recipients
 from atlas.api.contracts.model_key import (
     BackgroundModelView,
     LocalModelServerView,
@@ -374,8 +375,9 @@ def view(connection: RpcConnection) -> ModelKeyView:
     own, plan = model_keys.saved(database), model_keys.plan(database)
     chosen = provider(own.provider) if own else None
     on = subscription_choice.chosen(database)
+    use = _ON[on] if on else model_keys.use(plan, own, atlas_key=connection.agent.atlas_key)
     return ModelKeyView(
-        use=_ON[on] if on else model_keys.use(plan, own, atlas_key=connection.agent.atlas_key),
+        use=use,
         plan=plan,
         provider=own.provider if own else None,
         model=own.model if own else None,
@@ -396,6 +398,9 @@ def view(connection: RpcConnection) -> ModelKeyView:
         ],
         subscription=_subscription(database),
         background=_background(database),
+        recipients=data_recipients.recipients(
+            database, on=on, atlas_key=connection.agent.atlas_key
+        ),
     )
 
 

@@ -7,8 +7,9 @@ from typing import Protocol
 from atlas.listened import Listening
 
 OnPartial = Callable[[str], Awaitable[None]]
-# How far into the take, in ms, the engine has heard with no words in it yet.
-OnChecked = Callable[[int], Awaitable[None]]
+# How far into the take, in ms, the engine has heard with no words in it yet and, when the second
+# is True, no voice its detector found still to make out; False when no detector judged it.
+OnChecked = Callable[[int, bool], Awaitable[None]]
 
 FINISH_WITHIN = 30.0
 """The seconds a take's `finish` may take: past them it gives up on the take's text."""
@@ -69,8 +70,8 @@ class SpeechToText(Protocol):
     ) -> SpeechStream:
         """Connect a stream; `on_partial` hears the take's running text as it changes, and
         `on_checked`, from a stream that hears the take on this computer, how far it has heard
-        while no words came. `kind` and `take_id` name the take in the line it leaves as it
-        ends.
+        with nothing to make out while no words came. `kind` and `take_id` name the take in the
+        line it leaves as it ends.
 
         Raises SpeechToTextUnavailable when the service can't be reached, SpeechToTextPreparing
         while the model is still downloading.

@@ -145,6 +145,7 @@ type ComposeVerb = Literal[
     "revise",
     "next",
     "value",
+    "forget_figure",
     "phrase",
     "none",
 ]
@@ -154,8 +155,10 @@ class ComposeAppActResult(BaseModel):
     """What the words ask: phrases showing, a verb on the lit card, or none.
 
     `phrase`: the phrases they fit (one: run it; two or more fit about equally, so the user is asked
-    which). `none`: they ask something else, so the window gives them to its chat or page ask
-    (with an `OnScreen`), and words for the capsule's card run as an ordinary press."""
+    which). `forget_figure`: the user takes back their own figure for the lit card
+    (`approval.value` with no amount). `none`: they ask something else, so the window gives them
+    to its chat or page ask (with an `OnScreen`), and words for the capsule's card run as an
+    ordinary press."""
 
     model_config = ConfigDict(extra="forbid")
 

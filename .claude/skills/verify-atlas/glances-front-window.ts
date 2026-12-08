@@ -22,6 +22,7 @@ import { followConnectedAccounts } from "../../../desktop/src/main/glances/app-a
 import { GlanceOutbox } from "../../../desktop/src/main/glances/outbox";
 import { GlanceTally } from "../../../desktop/src/main/glances/tally";
 import { GlanceWatcher, PAUSE_MS } from "../../../desktop/src/main/glances/watcher";
+import { signInOf } from "../../../desktop/src/main/whose-sign-in";
 import { EngineClient } from "../../../desktop/src/shared/engine-client";
 
 const [
@@ -57,6 +58,11 @@ const outbox = new GlanceOutbox({
   line: engine,
   deviceId: () => String(device.device_id),
   switchedOn: () => true,
+  signedIn: () =>
+    signInOf({
+      serverUrl: String(client.server_url).replace(/\/+$/, ""),
+      token: String(client.token),
+    }),
   tally,
 });
 const front = { ok: true, app, pid: 4242, bundle_id: bundleId, ...(url ? { url } : {}) };

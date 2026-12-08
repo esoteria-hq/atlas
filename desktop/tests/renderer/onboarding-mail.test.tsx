@@ -9,6 +9,7 @@ import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 import { FakeSelfHosting } from "./fake-self-hosting";
 import { openMainWindow, statuses } from "./open-main-window";
+import { agreeToGoogle } from "./google-notice";
 
 const DANA = "dana@northwind.io";
 
@@ -85,6 +86,10 @@ describe("Connect your mail and calendar", () => {
     await heading("Connect your mail and calendar");
 
     await user.click(within(rowOf("Google")).getByRole("button", { name: "Connect Google" }));
+    const notice = screen.getByRole("dialog", { name: "Connect Google" });
+    expect(notice).toHaveTextContent("here's what Atlas does with your Google data.");
+    expect(openSignIn).not.toHaveBeenCalled();
+    await agreeToGoogle(user, notice);
 
     await eventually(() => expect(openSignIn).toHaveBeenCalledTimes(1));
     expect(String(openSignIn.mock.calls[0]?.[0])).toMatch(/^https:\/\/accounts\.google\.com\//);

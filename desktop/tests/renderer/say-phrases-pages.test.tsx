@@ -15,6 +15,7 @@ import { openMainWindow, railTo, searchTo, statuses, undoRunsOut } from "./open-
 import { NOW } from "./people-fixtures";
 import { entryOf, pageOf } from "./fake-rolodex-pages";
 import { WEEK } from "./rolodex-week";
+import { AGREE_GOOGLE } from "./google-notice";
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -273,7 +274,7 @@ const GOOGLE = connector({
   id: "google",
   name: "Google",
   shelf: "mail_and_calendar",
-  reads: "Gmail, Calendar, Drive, Docs, Sheets, Contacts",
+  reads: "Gmail, Calendar, Drive, Docs, Sheets, Slides",
 });
 const GONG = connector({ id: "gong", name: "Gong", shelf: "meetings", status: "on" });
 
@@ -304,7 +305,9 @@ describe("a phrase said on Connectors", () => {
 
     expect(await say("Reconnect")).toMatchObject({ kind: "acted", notice: "Opening Google." });
     const drawer = screen.getByRole("dialog", { name: "Reconnect Google" });
-    expect(within(drawer).getByRole("button", { name: "Connect Google" })).toBeEnabled();
+    await waitFor(() =>
+      expect(within(drawer).getByRole("button", { name: AGREE_GOOGLE })).toBeEnabled(),
+    );
   });
 });
 

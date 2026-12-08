@@ -7,6 +7,7 @@ import type {
   PlanStep,
   SetUp,
   SignInFolder,
+  SignInHere,
 } from "../../src/shared/self-hosting";
 
 type Bridge = NonNullable<AtlasBridge["selfHosting"]>;
@@ -25,6 +26,11 @@ export class FakeSelfHosting {
   /** How many times the window pressed Try again and Not now on a failed update. */
   updatesAgain = 0;
   updatesPutOff = 0;
+  /** Whether the app's Atlas is the one set up here, so Sign in on this computer is offered; how
+   * many times the window pressed it, and how each ends. */
+  signsInHere = false;
+  signedInHere = 0;
+  signInHereEnds: SignInHere = "signed-in";
   private state: SetUp = { phase: "idle" };
   private update: EngineUpdate = { phase: "none" };
   private readonly updateListeners = new Set<(state: EngineUpdate) => void>();
@@ -128,6 +134,11 @@ export class FakeSelfHosting {
     skipEngineUpdate: async () => {
       this.updatesPutOff += 1;
       this.updates({ phase: "none" });
+    },
+    signsInHere: async () => this.signsInHere,
+    signInHere: async () => {
+      this.signedInHere += 1;
+      return this.signInHereEnds;
     },
   };
 }

@@ -14,37 +14,64 @@ key, WebSearch and WebFetch go through it.
 - `chrome-search`: with no search key, WebSearch reads DuckDuckGo's results in Atlas's Chrome; the
   engine logs `a web search went through Atlas's Chrome: <n> results`.
 - `chrome-card`: an input that sends a form waits on its website card, as on the cloud computer.
-- `chrome-show`: the Screen draws no picture, says `Atlas's browser runs hidden on this computer.`
-  and offers `Show Atlas's browser` beside `Take over`. Show opens a visible Chrome window on the
-  same page once Atlas's step under way ends, with no Chrome warning bar ("unsupported
-  command-line flag") above it, its tabs in a blue tab group named `Atlas`; Atlas keeps holding
+- `chrome-show` (#258's watch-only window): under the live picture the pane offers `Dropdowns,
+  autofill or file pickers? Show Atlas's browser`. Show opens a visible Chrome window on the same
+  page alone, in front, with what its form held and where it was scrolled, once Atlas's step under
+  way ends, with no Chrome warning bar ("unsupported command-line flag") above it, its tabs in a
+  blue tab group named `Atlas`; Atlas keeps holding
   it and its steps go on there, minimised or not, and the pane says `Atlas's browser is open in
   its own window for you to watch, and Atlas keeps working in it. To click or type there
   yourself, press Take over first. The window closes once Atlas is done with it.` While the
-  window opens the pane says `Opening Atlas's browser…` with Show and Take over greyed. Show
+  window opens the pane says `Opening Atlas's browser…` with Show and Take over greyed (a Take
+  over in the pane says no Opening). Show
   while a send waits on its card is refused (`Atlas's browser can't be shown yet: …`) and the
   send still goes once approved; another chat's steps go on while Show waits for a step under
-  way. Closing a watched window only hides it, with no hand-over, and the pane says the browser
-  runs hidden within a few seconds. A watched window closes within about a
-  minute of its run ending.
-- `chrome-take-over`: `Take over` (the pane's, or the main key of Atlas's sign-in card) gives
-  the user the window, the pane says `You have Atlas's browser, in its own window. Atlas waits
-  until you press Hand back.`, and a web step meanwhile is refused in words that say to press
-  Hand back in Atlas's browser pane. `Hand back` closes it, and so does the user closing the
-  window: on Linux and Windows that Chrome exits; on a Mac the driver opens a tab in a minimised
-  window and the service closes that Chrome; either way no new window shows, and within a few
-  seconds the pane says the browser runs hidden again (a Hand back with the closed ending).
+  way. Closing a watched window only hides it, with no hand-over, and the pane's watching line
+  goes within a few seconds. A watched window closes within about a minute of its run ending;
+  with the pane open, the pane stays live on a hidden Chrome.
+- `chrome-take-over`: `Take over` (the pane's, a press on the picture, or the main key of Atlas's
+  sign-in card) gives the user the page in the pane with no restart and no window, the pane says
+  `You have Atlas's browser. Atlas waits until you press Hand back.`, and a web step meanwhile is
+  refused in words that say to press Hand back in Atlas's browser pane. `Hand back` gives Atlas
+  the same page and tab.
+- `chrome-window-take-over`: `Take over` while a window is shown keeps that window, and the pane
+  says `You have Atlas's browser, in its own window. Atlas waits until you press Hand back.`
+  `Hand back` with the window open closes it, and the pane draws the page again at once, with what
+  the user typed in the window. The user closing the window hands back instead: on Linux and
+  Windows that Chrome exits; on a Mac the driver opens a tab in a minimised window and the service
+  closes that Chrome; either way no new window shows and no Chrome is left for the task (a Hand
+  back with the closed ending).
 - `chrome-held-from-before`: a task the user still held when Atlas's Chrome's service stopped is
   Atlas's again as it starts, and the engine ends the chat's hand-over within a second, the card
   settled as Closed.
 - `chrome-entry`: a chat whose web step went through Atlas's Chrome names `Atlas's browser`
   beside its title, with no stage (never `Cloud computer · Awake`), and the side pane stays
   closed until the user opens it from there.
+- `chrome-names`: nothing in the app names where Atlas browses as the cloud computer: the side
+  pane is `complementary "Atlas's browser"`, the working line says `is using its browser`
+  while Atlas browses (#258's words), an ask card's top line names `Atlas's browser`, and a chat reopened after
+  launch never shows `Cloud computer` on its entry first. On a Mac, Connectors has no
+  `Browsing through this Mac` tile. Driven 2026-12-07 on Linux, live model, Atlas's Chrome's
+  service started by hand with a `--no-sandbox` Chrome: runs `2026-12-07-19-14-48-2499712`
+  and `2026-12-07-19-16-27-2518195`; on main, run `2026-12-07-19-17-32-2526009` read
+  `complementary "Screen"` and `On its cloud computer`. The working line shows only while Atlas
+  sets no status of its own, so the prompt asks it not to.
+- `chrome-live`: opened from the entry, the pane draws the task's page live (a canvas under the
+  page line), view-only. A press on it, or `Take over`, makes it the user's with no restart: the
+  page is laid out at the pane's size, the header key reads `Hand back`, the foot `You have
+  Atlas's browser. Atlas waits until you press Hand back.`, and presses, keys, typed and composed text, paste
+  and copy reach the page (copy lands on the system clipboard). A press while Atlas is browsing
+  takes nothing and says `Atlas is browsing. Press Take over to use the page.` `Hand back` gives
+  Atlas the same page and tab. While the pane watches, the task's Chrome stays up to 10 idle
+  minutes after its run ends; when it closes the pane keeps the last picture and says `Atlas's
+  browser is closed. It opens again when Atlas browses.`
 - `chrome-rerun`: running the installer again keeps `atlas-chrome/` (its sign-ins) and its key.
 - `chrome-gives-back`: within a minute of a run letting go of the browser its task's Chrome
-  closes, any other after 10 idle minutes, and a closed one's caches go with it, so an idle Atlas
-  runs no Chrome; the next web ask starts one with the saved sign-ins and the task's profile. A
-  page a Secure Form waits on keeps its Chrome until the form is filled.
+  closes (after 10 idle minutes instead while the Screen watches that task), any other after 10
+  idle minutes, and a closed one's caches go with it, so an idle Atlas
+  runs no Chrome; the next web ask starts one with the saved sign-ins and the task's profile, on
+  its last page with what its form held. A page a Secure Form waits on keeps its Chrome until the
+  form is filled.
 - `chrome-gone`: a rerun once the service's Chrome is gone (Google Chrome removed) exits 10, stops and
   removes `atlas-chrome.service` and leaves `config.yaml` at `atlas_chrome: null`; the key and
   `atlas-chrome/` stay, and a rerun with Chrome back sets the service up again.
@@ -65,10 +92,58 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
   the customer name, and click Submit order." A `browser.send` card waits (`sqlite3 -readonly
   <home>/atlas.db "select kind, status from approvals order by rowid desc limit 1"`); httpbin's
   test form reads as an order, so it offers `Discard` and `Send it myself`. Discard it.
+- Live: open the pane from the chat's `Atlas's browser` entry (a web step opens no pane). In a new
+  chat, "Open https://httpbin.org/forms/post in your browser. Then hand the browser over to me so
+  I can type my phone number into the Telephone field myself. Wait until I hand it back, then tell
+  me exactly what the Telephone field says." The ask card `Atlas needs you for a step only you can
+  do` shows and the pane draws the form. Press the picture (Playwright over the app's DevTools
+  port: `getByRole("complementary").locator("canvas")`, a click at a spot on it, then
+  `keyboard.type`), type a number in Telephone, `click button "Hand back" --exact`; Atlas answers
+  with the number exactly. Paste: put text on the clipboard (`xclip -selection clipboard`), press
+  a field, `Control+V`. Copy: `Control+A`, `Control+C`, then `xclip -o -selection clipboard`.
 - Show: `click button "Show Atlas's browser" --exact`, then `DISPLAY=<the screen> xwininfo -root
   -tree` lists `<page> - Google Chrome…` whose class names the task's profile under
-  `atlas-chrome/tasks/`; `ffmpeg -f x11grab` in the container pictures it. `click button "Hand
-  back" --exact`, and the window is gone.
+  `atlas-chrome/tasks/`; `ffmpeg -f x11grab` in the container pictures it with the page as its
+  only tab, and the pane says the watching line with `Take over` still offered. `click button
+  "Take over" --exact` keeps the window; type there, then `click button "Hand back" --exact`: the
+  window is gone and the pane draws the page with what was typed.
+- Driven 2026-12-07 on a Linux host's virtual screen, live model, the service started by hand with
+  `--chrome` pointing at a wrapper that adds `--no-sandbox` (this host's AppArmor blocks Chrome's
+  sandbox). Before, run `2026-12-07-12-24-35-1189342`: no picture, `Atlas's Chrome runs hidden on
+  this computer.`, and Show opened a window with a blank `Starting agent` tab in front. After,
+  runs `2026-12-07-13-42-27-2823258` (watch, take over, typing with `café 東京`, paste, copy; it
+  found the blank tabs and the close right after Hand back, since fixed) and
+  `2026-12-07-14-49-09-3490929` (the ask, typed number read back by Atlas, Show on the page alone).
+  A chat's next message carries on in its previous message's Chrome (ADR 2026-12-07, a chat's
+  next message carries on in its Chrome): Atlas fills a form, Show Atlas's browser (the window
+  shows what Atlas typed), type in the window, Hand back (the pane stays live), then a new
+  message reads the form back. Before: runs `2026-12-07-16-05-20-4123523` and
+  `2026-12-07-16-07-33-4137457` (empty window, `closed` after Hand back, the next message on
+  about:blank). After: runs `2026-12-07-16-18-37-215002` (window and Hand back only) and
+  `2026-12-07-16-45-18-464248` (all of it: Atlas read back `Proof Test` and the number typed in
+  the window, and a new chat's Chrome was its own, on about:blank).
+- Closed Screen: Atlas fills Customer name and Telephone, `click button "Close" --exact` on the
+  pane, wait until no Chrome runs on `atlas-chrome/tasks/` (`pgrep -f -- --user-data-dir=…`),
+  then a new message asks what the two fields hold; Atlas reads both back. Before: runs
+  `2026-12-07-17-10-55-600891` and `2026-12-07-17-15-39-659045` (both fields empty). After:
+  runs `2026-12-07-17-25-36-912030` and `2026-12-07-17-28-21-948640` (11 Chrome processes, then
+  none, then both values read back).
+- Closed window: with Atlas's form open in a window from `Show Atlas's browser` and taken over
+  there (`Take over`), the user closes it (`xdotool windowactivate`, then `ctrl+shift+w`). Within
+  6 s the pane says `Atlas's browser is closed. It opens again when Atlas browses.` with `Take
+  over`, `rpc screen.state` reads `held_by` `atlas`, and no Chrome runs on that task's profile then
+  or 30 s later. A watched window closed the same way (no Take over) only hides it: nothing is
+  handed back (#258).
+- Again on the branch rebased onto #251 as it builds on #227, a web step opening no pane, so each
+  case opened it from the chat's `Atlas's browser` entry. Before, on #251's head, run
+  `2026-12-07-20-24-31-3608110`: no picture, `Atlas's browser runs hidden on this computer.`
+  After, run `2026-12-07-20-26-20-3648932` (the pane draws the page live; a press takes over;
+  typing, paste and copy reach the page; after Hand back Atlas read all three back; then the
+  ask: the card's Take over opened the pane, a typed number was read back), run
+  `2026-12-07-20-45-10-4013080` (Show keeps the form, typing in the window, the pane live after
+  Hand back with the window open, the next message reads both fields, another chat on
+  about:blank, then the closed window above) and run `2026-12-07-20-49-17-4092097` (the closed
+  Screen: 11 Chrome processes, then none, both values read back).
 - Rerun: have Atlas open `https://httpbin.org/cookies/set?atlas_proof=kept`, take a digest of
   `atlas-chrome/sign-ins/` and `credentials/atlas-chrome.key` (never their contents), run the
   installed `scripts/install.sh --no-app --machine` with the run's `ATLAS_HOME`, and the digests
@@ -95,8 +170,9 @@ Skip, On this Mac, `wait button Next --exact --timeout 600000`, Next, `Use it` o
 - A container without `unzip` unpacks the fetched Chrome with Atlas's own Python.
 - "Search or ask" from a chat may open an earlier chat of the same title, whose `Good answer`
   button already shows: start each question with `New chat`.
-- Take over and Hand back restart Chrome on the same address, so a form Atlas filled shows empty
-  in the window.
+- Show, Hand back and the next web ask after `chrome-gives-back` closed Chrome restart it on the
+  same address and carry the tab's form across, but never a password, a file or a value a private
+  fill typed: those fields show empty after any of them.
 
 On a Mac without the installer: `up`, `ATLAS_HOME=<run home> .venv/bin/atlas chrome set-up --port
 <free port>`, start `cloud_computer/.venv/bin/cloud-computer serve --this-computer --data-dir

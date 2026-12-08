@@ -5,6 +5,7 @@ import type { SignInProblem } from "../../src/contract/generated";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, statuses, pickKind, shownKind } from "./open-main-window";
+import { agreeToGoogle } from "./google-notice";
 
 async function openConnectors(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
@@ -61,7 +62,7 @@ describe("Connectors → signing in", () => {
     expect(within(drawer).getByText("Gmail · Calendar · Drive")).toBeInTheDocument();
     await user.click(within(drawer).getByRole("button", { name: "Add another account" }));
     expect(drawer).toHaveTextContent("Signing in again as priya@acme.com changes what Atlas");
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
 
     await waitFor(() =>
       expect(openSignIn).toHaveBeenCalledWith(
@@ -81,7 +82,7 @@ describe("Connectors → signing in", () => {
 
     await user.click(await within(addMore()).findByRole("button", { name: "Connect Google" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Google" });
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
 
     expect(await within(drawer).findByText(/Finish signing in in your browser/)).toHaveTextContent(
       "Google may warn that it hasn't verified Atlas yet: choose Advanced, then Go to Atlas (unsafe).",
@@ -113,7 +114,7 @@ describe("Connectors → signing in", () => {
 
       await user.click(await within(addMore()).findByRole("button", { name: "Connect Google" }));
       const drawer = screen.getByRole("dialog", { name: "Connect Google" });
-      await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+      await agreeToGoogle(user, drawer);
 
       await within(drawer).findByText(/Finish signing in in your browser/);
       expect(engine.loginHints).toEqual(hints);
@@ -294,7 +295,7 @@ describe("Connectors → signing in", () => {
     await user.click(await within(addMore()).findByRole("button", { name: "Connect Google" }));
     engine.startRefusal = "Google's sign-in page is on an address Atlas won't open.";
 
-    await user.click(screen.getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, screen.getByRole("dialog", { name: "Connect Google" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Atlas couldn't start connecting. Google's sign-in page is on an address Atlas won't open.",

@@ -12,8 +12,11 @@ from cloud_computer.browser_errors import BrowserRefusal
 from cloud_computer.browser_proxy import BrowserProxy, CloudRoute
 from cloud_computer.public_address import IPAddress, is_public
 
-ONLY_BROWSES = "Atlas's Chrome on this computer only browses: it has no terminal, files or screen."
-NO_SCREEN = "This computer has no screen to show Atlas's browser on."
+ONLY_BROWSES = "Atlas's Chrome on this computer only browses: it has no terminal, files or desktop."
+NO_SCREEN = (
+    "This computer has no screen to open Atlas's browser's window on. Take over beside the "
+    "chat instead."
+)
 CHROME_CANT_START = (
     "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here."
 )

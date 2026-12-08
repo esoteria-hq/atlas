@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasMailboxState, BalanceEntryKind } from "../../src/contract/generated";
+import type { NotForgotten } from "../../src/preload/bridge";
 import type { EngineClient } from "../../src/renderer/api";
 import { SAMPLES } from "../../src/renderer/api/sample";
 import { homeGreetings } from "../../src/renderer/app/home/greeting";
@@ -100,6 +101,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
+          forget: async () => [],
           reopen,
         },
       },
@@ -114,13 +116,19 @@ describe("the rep's name and Account", () => {
     expect(engine.rep.devices.map((d) => d.id)).toEqual(["win-1"]);
   });
 
-  it("Sign out forgets what the user's work left on this computer, and keeps its settings", async () => {
+  it("Sign out has main empty the window's storage, and puts back only this computer's settings", async () => {
     const inWindow = WINDOW_STORAGE.map((value) => ({
       ...value,
       sample: value.prefix ? `${value.key}card-1.editor-1` : value.key,
     }));
     for (const { sample } of inWindow) localStorage.setItem(sample, "Hi Dana, Thursday works.");
     const reopen = vi.fn(async () => undefined);
+    let before = new Map<string, string | null>();
+    const forget = vi.fn(async () => {
+      before = new Map(inWindow.map(({ sample }) => [sample, localStorage.getItem(sample)]));
+      localStorage.clear();
+      return [];
+    });
     const { user } = await openMainWindow({
       engine: priya(),
       bridge: {
@@ -129,6 +137,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut: async () => undefined,
+          forget,
           reopen,
         },
       },
@@ -140,14 +149,94 @@ describe("the rep's name and Account", () => {
     await user.click(within(sure).getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(reopen).toHaveBeenCalled());
 
+    expect(forget).toHaveBeenCalledTimes(1);
     const forgotten = inWindow.filter((value) => value.signOut === "forget");
     expect(forgotten.map(({ key }) => key)).toEqual(
-      expect.arrayContaining(["atlas.card-draft.", "routine-setup:"]),
+      expect.arrayContaining([
+        "atlas.card-draft.",
+        "routine-setup:",
+        "atlas.sessions.seen",
+        "atlas.request-keys",
+        "atlas.card-decision.",
+        "atlas.views-off",
+        "atlas.health-line.put-away",
+        "atlas.home.mail-offer.not-now",
+      ]),
     );
     expect(
       forgotten.filter(({ sample }) => localStorage.getItem(sample) !== null).map(({ key }) => key),
     ).toEqual([]);
-    expect(localStorage.getItem("atlas.rail.folded")).not.toBeNull();
+    const kept = inWindow.filter((value) => value.signOut === "keep");
+    expect(kept.map(({ key }) => key)).toContain("atlas.rail.folded");
+    expect(
+      kept
+        .filter(({ sample }) => localStorage.getItem(sample) !== before.get(sample))
+        .map(({ key }) => key),
+    ).toEqual([]);
+  });
+
+  it("Sign out that couldn't delete part of what this computer kept says which, and Try deleting again finishes it", async () => {
+    const reopen = vi.fn(async () => undefined);
+    const forget = vi
+      .fn<() => Promise<readonly NotForgotten[]>>()
+      .mockResolvedValueOnce(["log", "crash reports"])
+      .mockResolvedValueOnce([]);
+    const { user } = await openMainWindow({
+      engine: priya(),
+      bridge: {
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut: async () => undefined,
+          forget,
+          reopen,
+        },
+      },
+    });
+    await railTo(user, "Settings");
+    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+    await user.click(within(sure).getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^You're signed out, but Atlas couldn't delete its log and crash reports on this \w+\.$/,
+    );
+    expect(reopen).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Try deleting again" }));
+
+    await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
+    expect(forget).toHaveBeenCalledTimes(2);
+  });
+
+  it("Sign out whose clean-up main couldn't answer counts none of it as gone", async () => {
+    const reopen = vi.fn(async () => undefined);
+    const { user } = await openMainWindow({
+      engine: priya(),
+      bridge: {
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut: async () => undefined,
+          forget: async () => {
+            throw new Error("the disk is full");
+          },
+          reopen,
+        },
+      },
+    });
+    await railTo(user, "Settings");
+    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+    await user.click(within(sure).getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You're signed out, but Atlas couldn't delete Glances not yet sent, meeting recordings not yet sent, drafts and saved copies of pages, its log, and crash reports on this",
+    );
+    expect(reopen).not.toHaveBeenCalled();
   });
 
   it("a rename pressed while Atlas connects and held when the user signs out never reaches Atlas", async () => {
@@ -173,6 +262,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
+          forget: async () => [],
           reopen: async () => undefined,
         },
       },
@@ -224,6 +314,7 @@ describe("the rep's name and Account", () => {
           start: async () => "cancelled",
           cancel: async () => undefined,
           signOut,
+          forget: async () => [],
           reopen: async () => undefined,
         },
       },
@@ -298,6 +389,34 @@ describe("the rep's name and Account", () => {
     await user.click(within(drawer).getByRole("button", { name: "Forget everything" }));
     await waitFor(() => expect(statuses()).toContain("Forgotten: 1 chat and what Atlas knew."));
     expect(engine.requests.filter((r) => r.method === "rep.forget")).toHaveLength(1);
+  });
+
+  it("Privacy links Esoteria's privacy policy, how to delete your data and its website, opened in the browser", async () => {
+    const opened: string[] = [];
+    const { user } = await openMainWindow({
+      engine: priya(),
+      bridge: { links: { open: (url) => opened.push(url), openDriveFile: () => undefined } },
+    });
+    await railTo(user, "Settings");
+    await user.click(within(tabs()).getByRole("button", { name: "Privacy" }));
+
+    const policy = await screen.findByRole("listitem", { name: "Privacy policy" });
+    expect(policy).toHaveTextContent("How Esoteria handles your data.");
+    await user.click(within(policy).getByRole("button", { name: "Open" }));
+    const deleting = screen.getByRole("listitem", { name: "Delete your data" });
+    expect(deleting).toHaveTextContent(
+      "Disconnect an app and delete what Atlas read, forget everything, or remove Atlas.",
+    );
+    await user.click(within(deleting).getByRole("button", { name: "Open" }));
+    const website = screen.getByRole("listitem", { name: "Website" });
+    expect(website).toHaveTextContent("esoteria.ai");
+    await user.click(within(website).getByRole("button", { name: "Open" }));
+
+    expect(opened).toEqual([
+      "https://esoteria.ai/privacy",
+      "https://esoteria.ai/privacy#delete-your-data",
+      "https://esoteria.ai",
+    ]);
   });
 
   it("Forget everything holds and empties the Glances waiting on this Mac before the engine forgets, then lets them go", async () => {

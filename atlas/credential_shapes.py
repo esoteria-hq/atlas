@@ -16,5 +16,8 @@ CREDENTIAL_PATTERN = re.compile(
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}"
     # Google's OAuth access and refresh tokens.
     r"|ya29\.[A-Za-z0-9_.-]{20,}|1//0[A-Za-z0-9_-]{20,}"
+    # Atlas's own connect code: base64url of the JSON of an engine's address and token
+    # (`connect_command`), so `eyJ` (`{"`) follows its prefix.
+    r"|atlas1_eyJ[A-Za-z0-9_-]{20,}"
     r")(?![A-Za-z0-9_-])"
 )

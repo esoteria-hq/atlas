@@ -71,7 +71,16 @@ class TranscriptPartial(BaseModel):
         default=None,
         description="Set, with `text` empty, while no words have come from an engine that hears "
         "the take on its own computer: how far into the take it has heard, first 0 as the take "
-        "opens, then after each look. The desktop counts a tapped press's silence by it.",
+        "opens. The desktop counts a tapped press's silence by it.",
+    )
+    voice_checked: bool | None = Field(
+        default=None,
+        description="True with `heard_ms` from an engine that hears only the voice its detector "
+        "finds: `heard_ms` is then how far it heard with nothing left to make out, 0.7 s behind "
+        "the detector, and stops where a voice it hasn't made out begins, or one that ended under "
+        "a second ago, so the desktop ends a tapped press on it alone, with no loudness check of "
+        "its own. Older engines, and an engine whose detector is missing or won't load, leave it "
+        "out.",
     )
 
 

@@ -74,6 +74,7 @@ from atlas.api.method_answers import after_the_answer, answered_by
 from atlas.api.rolodex_reading import first_fill
 from atlas.api.rolodex_undone import close_undone, figures_off
 from atlas.api.rpc_errors import RpcError
+from atlas.approvals import card_worth
 from atlas.memory.addressing import as_you
 from atlas.store import rolodex_history, rolodex_people, rolodex_uploads
 from atlas.store import rolodex_pages as pages
@@ -542,6 +543,7 @@ async def _undo(connection: RpcConnection, params: RolodexUndoParams) -> Rolodex
         )
     except Refused as refused:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, refused.to_user or _UNDO_REFUSED) from refused
+    card_worth.undone_in_history(connection.database, params.change)
     figures_off(
         connection.accounts,
         connection.database,

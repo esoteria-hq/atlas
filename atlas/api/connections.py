@@ -19,12 +19,14 @@ from atlas.api.contracts.connections import (
 )
 from atlas.api.sign_ins import SignIns
 from atlas.config import finance_switched_on, forget_calendar_timezone
+from atlas.integrations import google_event_bindings
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.figma import AUTHORING_NOTICE
 from atlas.integrations.mcp_sign_in import forget_registrations
 from atlas.integrations.oauth import OAuthError
 from atlas.integrations.providers import Providers, products
 from atlas.integrations.tokens import CredentialsShut, delete_tokens
+from atlas.store import connection_forget
 from atlas.store.connections import (
     Connection,
     delete_connection,
@@ -37,6 +39,10 @@ logger = logging.getLogger(__name__)
 
 class NoSuchConnection(LookupError):
     pass
+
+
+class OnlyGoogleForgets(ValueError):
+    """Deleting what Atlas read is offered for a Google account alone."""
 
 
 def connection_list(
@@ -90,6 +96,7 @@ async def remove_connection(
     *,
     now: float,
     before_sign_out: Callable[[str], Awaitable[None]] | None = None,
+    forget: bool = False,
 ) -> None:
     """Sign Atlas out at the provider where it can, its tokens refreshed first when they have
     run out, then forget the connection and its tokens or key, and with its last connection the
@@ -97,11 +104,15 @@ async def remove_connection(
     registration this Vault key can't open never blocks connecting again. The connection goes
     even when the provider can't be reached or refuses, the refresh included, and when its
     sign-in won't open with this Vault key. `before_sign_out` runs while the sign-in still works
-    (the app's notices stopped at the app). Raises NoSuchConnection, for an Atlas-supplied one
-    too."""
+    (the app's notices stopped at the app). With `forget`, what Atlas read from the account goes
+    with the connection, in one transaction (`store.connection_forget`): a removal stopped before
+    it deletes nothing and keeps the connection as it was, and a read still under way keeps
+    nothing. Raises NoSuchConnection, for an Atlas-supplied one too, and OnlyGoogleForgets."""
     connection = find_connection(database, connection_id)
     if connection is None or connection.atlas_supplied:
         raise NoSuchConnection(f"No connection {connection_id!r}.")
+    if forget and connection.provider != "google":
+        raise OnlyGoogleForgets("Only Google's disconnect deletes what Atlas read.")
     if before_sign_out is not None:
         await before_sign_out(connection.id)
     provider = providers.get(connection.provider)
@@ -131,6 +142,9 @@ async def remove_connection(
             remove_connection as remove_google_bindings,
         )
 
+        if forget:
+            routes = [route for route, _ in google_event_bindings.for_connection(connection.id)]
+            connection_forget.forget_notices(database, routes)
         remove_google_bindings(connection.id)
     if connection.provider == "microsoft":
         from atlas.integrations.graph_event_bindings import (
@@ -145,9 +159,19 @@ async def remove_connection(
 
         messaging_bindings.remove(connection.id)
     delete_tokens(connection.id)
-    delete_connection(database, connection.id)
+    if forget:
+        _forget(database, connection)
+    else:
+        delete_connection(database, connection.id)
     if not connection.custom and not any(
         each.provider == connection.provider for each in list_connections(database)
     ):
         forget_registrations(connection.provider)
     logger.info("removed %s", connection.in_logs)
+
+
+def _forget(database: sqlite3.Connection, connection: Connection) -> None:
+    from atlas.api import calendar_ahead
+
+    connection_forget.forget(database, connection)
+    calendar_ahead.forget(connection.id)

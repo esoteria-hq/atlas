@@ -2,12 +2,20 @@
 import RFB from "@novnc/novnc";
 import { macKeysToCloud } from "./mac-keys";
 
+export interface ViewStatus {
+  chrome: "live" | "closed";
+  window: boolean;
+}
+
+export type Clipped = (way: "pasted" | "copied", typed: number, whole: number) => void;
+
 export interface ScreenView {
   canvas: HTMLCanvasElement | null;
   setViewOnly(viewOnly: boolean): void;
   disconnect(): void;
   onClosed(listener: () => void): void;
-  onPasted(listener: (typed: number, whole: number) => void): void;
+  onStatus(listener: (status: ViewStatus) => void): void;
+  onClipped(listener: Clipped): void;
 }
 
 export function openScreenView(target: HTMLElement, url: string, protocols: string[]): ScreenView {
@@ -16,14 +24,15 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   rfb.scaleViewport = true;
   rfb.resizeSession = false;
   const clipboard = window.atlas.clipboard;
-  const pasted: ((typed: number, whole: number) => void)[] = [];
+  const clipped: Clipped[] = [];
   const stopMacKeys =
     window.atlas.platform === "darwin" && clipboard
       ? macKeysToCloud(target, {
           sendKey: (keysym, code, down) => rfb.sendKey(keysym, code, down),
           readClipboard: () => clipboard.readText(),
           takingInput: () => !rfb.viewOnly,
-          onPasted: (typed, whole) => pasted.forEach((listener) => listener(typed, whole)),
+          onPasted: (typed, whole) =>
+            clipped.forEach((listener) => listener("pasted", typed, whole)),
         })
       : () => undefined;
   return {
@@ -39,6 +48,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       rfb.disconnect();
     },
     onClosed: (listener) => rfb.addEventListener("disconnect", listener),
-    onPasted: (listener) => pasted.push(listener),
+    onStatus: () => undefined,
+    onClipped: (listener) => clipped.push(listener),
   };
 }

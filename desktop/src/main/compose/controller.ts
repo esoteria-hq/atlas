@@ -479,6 +479,7 @@ export class ComposeController extends ComposeBase {
     this.showAnswer();
     if (act.verb === "revise") await card.revise(act.words ?? text);
     else if (act.verb === "value") card.value(act.amount ?? 0, act.currency, act.book);
+    else if (act.verb === "forget_figure") card.forgetFigure();
     else if (decides(act.verb)) card.decide(act.verb, "spoken", saidTo);
     return { went: "card", card: card.view };
   }

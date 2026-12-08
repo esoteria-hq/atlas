@@ -14,6 +14,9 @@ import { warmUp } from "./warm-up";
 
 // Mocked here, not in a test file: this file loads the whole main window before any test runs.
 vi.mock("../../src/renderer/app/screen/screen-view", () => import("./fake-screen-view"));
+vi.mock("../../src/renderer/app/screen/page-view", async () => ({
+  openScreenView: (await import("./fake-screen-view")).openPageView,
+}));
 
 // jsdom has no 2D canvas or layout; Radix's menus and dialogs measure and scroll what they open.
 HTMLCanvasElement.prototype.getContext = () => null;

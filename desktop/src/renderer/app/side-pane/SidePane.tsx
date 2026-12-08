@@ -62,7 +62,13 @@ export function SidePane({
   return (
     <aside
       ref={aside}
-      aria-label={showing.kind === "view" ? viewLabel(showing.name) : PANE_LABEL[showing.kind]}
+      aria-label={
+        showing.kind === "view"
+          ? viewLabel(showing.name)
+          : showing.kind === "screen"
+            ? nameOf(showing)
+            : PANE_LABEL[showing.kind]
+      }
       data-pane=""
       tabIndex={-1}
       style={width && !here.expanded ? paneWidth(width) : undefined}
@@ -150,9 +156,8 @@ export function SidePane({
   );
 }
 
-const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view">, string> = {
+const PANE_LABEL: Record<Exclude<PaneItem["kind"], "view" | "screen">, string> = {
   file: "Preview",
-  screen: "Screen",
   coding_job: "Coding job",
 };
 const PANE_ICON: Record<PaneItem["kind"], IconName> = {
@@ -306,27 +311,15 @@ function ScreenKeys() {
           Hand back
         </Button>
       ) : (
-        <>
-          {words.show && (
-            <Button
-              variant="quiet"
-              size="sm"
-              disabled={state.opening}
-              onClick={() => void screen.showBrowser()}
-            >
-              {words.show}
-            </Button>
-          )}
-          <Button
-            variant="yes"
-            size="sm"
-            disabled={state.opening}
-            onClick={() => void screen.takeOver(asked)}
-          >
-            <Icon name="hand" size="xs" />
-            {words.takeOver}
-          </Button>
-        </>
+        <Button
+          variant="yes"
+          size="sm"
+          disabled={state.opening}
+          onClick={() => void screen.takeOver(asked)}
+        >
+          <Icon name="hand" size="xs" />
+          {words.takeOver}
+        </Button>
       )}
       <ScreenTeaching engine={engine} screen={screen} />
     </>
@@ -337,6 +330,7 @@ function OnScreen({ expanded }: { expanded: boolean }) {
   const engine = useEngine();
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
+  const asked = waitsForRep(state, useNewestReply());
   return (
     <>
       {(state.pageTitle || state.pageUrl) && (
@@ -345,7 +339,7 @@ function OnScreen({ expanded }: { expanded: boolean }) {
           {state.pageUrl && <span className="truncate">{state.pageUrl}</span>}
         </p>
       )}
-      <ScreenBody engine={engine} screen={screen} expanded={expanded} />
+      <ScreenBody engine={engine} screen={screen} expanded={expanded} asked={asked} />
     </>
   );
 }

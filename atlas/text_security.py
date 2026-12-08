@@ -48,6 +48,24 @@ def redact(text: str) -> str:
     return _kept(text, as_json=True)
 
 
+# Logs only, as text the model reads may name a token or a code that is no credential (a sign-up
+# link's, a coin's, an invite's): a bare `token` key, which client.json keeps the engine's under,
+# and a sign-in's one-time code in an address's query, as an OAuth return carries it.
+_LOG_ONLY = (
+    re.compile(r"(?i)((?<![A-Za-z0-9_-])token[\"']?\s*[:=]\s*[\"']?)([^\s\"',;&#]+)"),
+    re.compile(r"(?i)([?&]code=)([^\s&#\"']+)"),
+)
+
+
+def redact_log(text: str) -> str:
+    """What `redact` leaves, without a bare `token` key's value or a `code=` in an address's
+    query."""
+    text = redact(text)
+    for pattern in _LOG_ONLY:
+        text = pattern.sub(_masked, text)
+    return text
+
+
 def _kept(text: str, *, as_json: bool) -> str:
     key = (generation(), as_json, text)
     with _lock:
@@ -143,8 +161,9 @@ def _structured(value: object) -> object:
 def _plain(text: str) -> str:
     text = CREDENTIAL_PATTERN.sub("[REDACTED]", redact_values(text))
     for pattern in _PATTERNS:
-        text = pattern.sub(
-            lambda match: match[0] if _VARIABLE.fullmatch(match[2]) else match[1] + "[REDACTED]",
-            text,
-        )
+        text = pattern.sub(_masked, text)
     return text
+
+
+def _masked(match: re.Match[str]) -> str:
+    return match[0] if _VARIABLE.fullmatch(match[2]) else match[1] + "[REDACTED]"

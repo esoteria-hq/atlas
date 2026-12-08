@@ -6,8 +6,8 @@ The harness's public face: `Agent(...)`, `Agent.run(...)`, `Run.events` and its 
   `devices`, `cloud_computer`, `web`, `blitz` and `transcriber` pass through to every tool call untouched,
   with the run's `trigger`;
   `after_run(session_id)` is awaited when each run ends, however it ends, Compose's included,
-  with the session whose browser the run used (a computerUse Subagent's parent's,
-  `tasks.browser_owner`), which `create_app` sets to the cloud computer's `release`; a run that
+  with the session whose browser the run used (a computerUse Subagent's parent's, and on
+  Atlas's Chrome the one a chat's earlier message used, `tasks.browser_owner`), which `create_app` sets to the cloud computer's `release`; a run that
   completes first publishes each file its answer names on a `MEDIA:` line that its task hadn't,
   through `PublishFile` by the registry, `named_files.py`, with paths parsed by
   `media_lines.py`; paths compare in the one spelling published files record,

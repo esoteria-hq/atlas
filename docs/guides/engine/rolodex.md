@@ -152,7 +152,8 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   in the words of the deal's people's pages and the index's lines for them and the
   company (`_said_again`; a page lacking its Uncertainties line, the company's own included,
   keeps its words for its next reading while the deal takes the new amount), so
-  Undo puts all of them back; and the
+  Undo puts all of them back, as the user forgetting that figure on a card does
+  (`card_worth.forget`); and the
   user's own addresses (`rep_addresses`, `outside`). Those come from `store.own_addresses`, the one
   place that knows who the user is (`of_the_user`): every connected account's address, the
   addresses kept as the user's in an account (`rep_aliases`: its send-as addresses, kept as

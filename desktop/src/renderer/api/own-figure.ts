@@ -17,9 +17,10 @@ export function useOwnFigure(cardId: string): {
   const [problem, setProblem] = useState<string | null>(null);
   const say = (figure: OwnFigure) => {
     setProblem(null);
-    engine
-      .once("approval.value", { approval_id: cardId, ...figure })
-      .catch((error: unknown) => setProblem(`Atlas couldn't set your figure. ${reason(error)}`));
+    engine.once("approval.value", { approval_id: cardId, ...figure }).catch((error: unknown) => {
+      const doing = figure.amount_cents === null ? "forget" : "set";
+      setProblem(`Atlas couldn't ${doing} your figure. ${reason(error)}`);
+    });
   };
   return { say, problem };
 }

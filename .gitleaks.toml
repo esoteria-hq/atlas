@@ -1,0 +1,53 @@
+# What a secret scan of this repository and its history may skip: the made-up keys tests,
+# conformance runs and the verification harness use, each by its value or by a mark no real key
+# has (a counting run, the alphabet in order, a run of zeros); content hashes; and placeholders or
+# public values. Every other match is a finding, a real key pasted into a test included.
+title = "Atlas"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Made-up keys, public values and placeholders, content hashes"
+paths = [
+  # A file's SHA-256 under its name: each bundled skill's record of its source files, and the
+  # tests' record of each connector plugin's skill files.
+  '''^skills/[^/]+/SOURCE\.json$''',
+  '''^tests/skills/(?:grok_)?plugin_skills\.json$''',
+]
+regexes = [
+  # Made-up keys, by a mark no real key has.
+  '''0123456789|1234567890|9876543210''',
+  '''(?i)abcdefgh''',
+  '''0000000000''',
+  '''^sk_test_fake''',
+  '''^sk_live_51Hq(?:0reallylongvalue|DesktopSecretValue1|SecretRequestValue77|StripeValueForCommands)$''',
+  '''^sk_test_everything$''',
+  # A private key's first line with no key after it.
+  '''^-----BEGIN [A-Z ]*PRIVATE KEY-----["')]''',
+  # Made-up keys, by their value.
+  '''^(?:Zq8mVvK2pN7x|Zq8mVvK2pN7xR4tW9yL3)$''',
+  '''^(?:abc\.def\.ghi|AbC123dEf456GhI789jKl0|CiAKGjBpNDd2Nmp|cmd\+nosuchkey)$''',
+  '''^(?:inst-key-other-0123|pat-na1-7f3e9c2a|sk-live-4f9a8b7c6d5e|sk-proj-abc123\.)$''',
+  '''^(?:diagnostic|gesture)-private-729$''',
+  # Bytes 0 to 31, and "secret-vault-key", in base64.
+  '''^(?:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=|c2VjcmV0LXZhdWx0LWtleQ==)$''',
+  # Quoted-printable soft breaks in a saved email.
+  '''^(?:3D8c1f4e2b9a7d|3DeyJtIjoiPDIwMjYxMDE0=)$''',
+  # A throwaway verification profile's Vault passwords.
+  '''^(?:blue-lantern-orchard-7|silver-canyon-river-3)$''',
+  # GitHub's documented example token.
+  '''^gho_16C7e42F292c6912E7710c838347Ae178B4a$''',
+  # RFC 9421's published Ed25519 test key.
+  '''^n4Ni-HpISpVObnQMW0wOhCKROaIKqKtW_2ZYb2p9KcU$''',
+  # A browser extension's public key, which pins its id.
+  '''^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA''',
+  # A Jira tool's name, which the Atlassian token rule reads as a token.
+  '''^searchJiraIssuesUsingJql$''',
+  # A Forge security rule's example of a key never to hard-code.
+  '''^sk_(?:live|test)_(?:fake)?[a-p]+$''',
+  # Slack's documented placeholder.
+  '''^xoxb-YOUR-TOKEN$''',
+  # The static key Target's own web pages send to its public search API (skills/site-target).
+  '''^ff457966e64d5e877fdbad070f276d18ecec4a01$''',
+]

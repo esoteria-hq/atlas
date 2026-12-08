@@ -14,6 +14,7 @@ import { folderNames } from "../../shared/mac-folders";
 import { onLinux, onWindows, thisMacOrComputer } from "../lib/platform";
 import { type Connector, needsYou, useConnectors } from "./connectors";
 import { useEngine } from "./engine-context";
+import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import { useSelfHosted } from "./self-hosted";
 import type { EngineClient } from "../../shared/engine-client";
@@ -21,6 +22,7 @@ import type { EngineClient } from "../../shared/engine-client";
 export const MAC_APPS_KEY = ["mac-apps"] as const;
 export const VAULT_KEY = ["obsidian-vault"] as const;
 export const MAC_ROUTE_KEY = ["mac-route"] as const;
+export const BROWSER_PLACE_KEY = ["browser-place"] as const;
 export const PUBLIC_SOURCES_KEY = ["public-research"] as const;
 export const PUBLIC_FEEDS_KEY = ["public-feeds"] as const;
 
@@ -166,16 +168,27 @@ export const switchable = (id: string): SwitchableSource | null =>
 
 /** Every tile Atlas reaches without a sign-in or key, in the page's order. */
 export function useLocalConnectors(): Connector[] {
-  return [...useThisComputerConnectors(), ...usePublicResearchConnectors()];
+  return [...useThisComputerConnectors(useOnCloudComputer()), ...usePublicResearchConnectors()];
 }
 
 /** The connectors that need the user, for the rail: the engine's, and this computer's. */
 export function useLostConnectors(): Connector[] {
   const engine = useConnectors().data?.connectors ?? [];
-  return [...engine, ...useThisComputerConnectors()].filter(needsYou);
+  return [...engine, ...useThisComputerConnectors(false)].filter(needsYou);
 }
 
-function useThisComputerConnectors(): Connector[] {
+function useOnCloudComputer(): boolean {
+  const engine = useEngine();
+  const place = useQuery({
+    queryKey: BROWSER_PLACE_KEY,
+    queryFn: () => engine.request("browser.health", {}),
+    select: ({ browser }) => (browser ?? "cloud_computer") === "cloud_computer",
+    ...followed("browser"),
+  });
+  return place.data === true;
+}
+
+function useThisComputerConnectors(withRoute: boolean): Connector[] {
   const queries = useQueryClient();
   const selfHosted = useSelfHosted();
   const mac = useQuery({ queryKey: MAC_APPS_KEY, queryFn: () => window.atlas.mac.read() });
@@ -195,7 +208,7 @@ function useThisComputerConnectors(): Connector[] {
   }, [queries]);
   return [
     ...(mac.data ?? []).map(macTile),
-    ...(!selfHosted && typeof route.data === "boolean" ? [routeTile(route.data)] : []),
+    ...(!selfHosted && withRoute && typeof route.data === "boolean" ? [routeTile(route.data)] : []),
     ...(vault.data ? [vaultTile(vault.data)] : []),
   ];
 }

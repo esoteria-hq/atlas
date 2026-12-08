@@ -388,7 +388,9 @@ computer's `tunnel_frames.py` both pass `cloud_computer/tests/tunnel_frames.json
 (`tests/main/mac-route-frames.test.ts`).
 The switch "Route the cloud computer's browsing through this Mac" is the Browsing through this
 Mac tile's Manage panel, in its Browsing group (`LocalManage.tsx`'s `RouteManage`, Research shelf, a Mac alone:
-`window.atlas.mac.route` is null elsewhere), off until switched on and kept per Device as
+`window.atlas.mac.route` is null elsewhere; and only where a cloud computer is where Atlas browses,
+by `browser.health`'s `browser`, as it carries nothing for Atlas's Chrome), off until switched on
+and kept per Device as
 `device.json`'s `mac_route`. While it is on, `mac-route/line.ts` keeps the traffic line (`WS
 /mac-route`, the token and subprotocols of the device line) open, redialling as the device line
 does (`shared/redial.ts` `lineRedials`; after an open line the engine closed with 1000, 1001 or

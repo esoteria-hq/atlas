@@ -96,7 +96,7 @@ class SocketVoiceTake implements VoiceTake {
     if (this.awaitingFinal && event.type === "transcript.partial") this.waitForFinal();
     if (event.type === "transcript.partial") {
       if (typeof event.heard_ms === "number" && !event.text)
-        this.handlers.onHeard?.(event.heard_ms);
+        this.handlers.onHeard?.(event.heard_ms, event.voice_checked === true);
       else this.handlers.onPartial(event.text);
     } else if (event.type === "transcript.final") {
       clearTimeout(this.finalDue);
@@ -137,9 +137,10 @@ function voiceEventOf(text: string): VoiceEvent | null {
   if (type === "transcript.partial") {
     const heard = fields["heard_ms"];
     if (typeof words !== "string") return null;
-    return typeof heard === "number"
-      ? { type, text: words, heard_ms: heard }
-      : { type, text: words };
+    if (typeof heard !== "number") return { type, text: words };
+    return fields["voice_checked"] === true
+      ? { type, text: words, heard_ms: heard, voice_checked: true }
+      : { type, text: words, heard_ms: heard };
   }
   if (type === "transcript.final" && typeof words === "string") return { type, text: words };
   return { type: "failure", code: typeof code === "string" ? code : "unreadable" };

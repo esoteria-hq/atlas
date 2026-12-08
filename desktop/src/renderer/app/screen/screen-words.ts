@@ -1,4 +1,4 @@
-// The cloud computer in words for the chat's entry, its hand-over card and the side pane.
+// Where Atlas browses, in words for the chat's entry, its hand-over card and the side pane.
 import {
   type BrowserPlace,
   type ComputerLifecycle,
@@ -7,7 +7,7 @@ import {
   type TaskView,
 } from "../../../contract/generated";
 import type { Reply, ReplyPart, TranscriptMessage } from "../../store/chat";
-import { asksToTakeOver, type ScreenState } from "../../store/screen";
+import { asksToTakeOver, type ScreenState, UNSAID } from "../../store/screen";
 
 const SHOWS_SCREEN: ReadonlySet<string> = new Set(SCREEN_STEPS.shows);
 
@@ -137,56 +137,101 @@ export const stageDetail = (screen: ScreenState): string | null =>
 
 export interface PlaceWords {
   name: string;
-  /** The key that shows the browser for the user to watch, Atlas keeping it; null where the
-   * Screen draws it. */
-  show: string | null;
   takeOver: string;
   atlasHolds: string | null;
   watching: string | null;
-  /** While Show or Take over waits for the browser's window to open; null where the Screen draws
-   * it. */
+  /** While Show waits for the browser's window to open; null where there is no window. */
   opening: string | null;
   userHolds: string;
+  /** Held in a window Show opened, which Take over kept; null where there is no window. */
+  heldInWindow: string | null;
   signIn: string;
   signInHint: string;
+  /** The key that opens the place's browser in a window of its own for the user to watch, Atlas
+   * keeping it (#258's Show), and the reason said before it under the picture; null where there is
+   * none. */
+  showWindow: { why: string; key: string } | null;
+  open: string;
+  closed: string | null;
+  picture: string | null;
+  pressWhileBusy: string | null;
 }
+
+const NO_BROWSER = "Atlas has no browser on this computer.";
 
 const PLACES: Record<BrowserPlace, PlaceWords> = {
   cloud_computer: {
     name: "Cloud computer",
-    show: null,
     takeOver: "Take over",
     atlasHolds: null,
     watching: null,
     opening: null,
     userHolds: "You're in control. Atlas waits until you hand back.",
+    heldInWindow: null,
     signIn:
       "Atlas needs you to sign in on the cloud computer. Take over, sign in, then hand it back and Atlas carries on.",
     signInHint: "Take over to sign in, then explicitly Hand back.",
+    showWindow: null,
+    open: "Open computer",
+    closed: null,
+    picture: null,
+    pressWhileBusy: null,
   },
   atlas_chrome: {
     name: "Atlas's browser",
-    show: "Show Atlas's browser",
     takeOver: "Take over",
-    atlasHolds: "Atlas's browser runs hidden on this computer.",
+    atlasHolds: null,
     watching:
       "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first. The window closes once Atlas is done with it.",
     opening: "Opening Atlas's browser…",
-    userHolds:
+    userHolds: "You have Atlas's browser. Atlas waits until you press Hand back.",
+    heldInWindow:
       "You have Atlas's browser, in its own window. Atlas waits until you press Hand back.",
     signIn:
-      "Atlas needs you to sign in. Press Take over, sign in in the window that opens, then press Hand back so Atlas goes on.",
-    signInHint: "Press Take over to open Atlas's browser and sign in, then press Hand back.",
+      "Atlas needs you to sign in. Press Take over, sign in beside the chat, then press Hand back so Atlas goes on.",
+    signInHint: "Press Take over to sign in beside the chat, then press Hand back.",
+    showWindow: { why: "Dropdowns, autofill or file pickers?", key: "Show Atlas's browser" },
+    open: "Open Atlas's browser",
+    closed: "Atlas's browser is closed. It opens again when Atlas browses.",
+    picture: "Atlas's browser's page",
+    pressWhileBusy: "Atlas is browsing. Press Take over to use the page.",
+  },
+  none: {
+    name: "No browser",
+    takeOver: "Take over",
+    atlasHolds: NO_BROWSER,
+    watching: null,
+    opening: null,
+    userHolds: NO_BROWSER,
+    heldInWindow: null,
+    signIn: "Atlas needs you to sign in, but it has no browser on this computer.",
+    signInHint: NO_BROWSER,
+    showWindow: null,
+    open: "Open computer",
+    closed: null,
+    picture: null,
+    pressWhileBusy: null,
   },
 };
 
-export const placeWords = (browser: BrowserPlace): PlaceWords => PLACES[browser];
+export const placeWords = (browser: BrowserPlace | null): PlaceWords => PLACES[browser ?? UNSAID];
 
-export const drawsScreen = (screen: Pick<ScreenState, "browser">): boolean =>
+export type Picture = "desktop" | "page";
+
+const PICTURES: Record<BrowserPlace, Picture | null> = {
+  cloud_computer: "desktop",
+  atlas_chrome: "page",
+  none: null,
+};
+
+export const pictureOf = (screen: Pick<ScreenState, "browser">): Picture | null =>
+  screen.browser === null ? null : PICTURES[screen.browser];
+
+export const isCloudComputer = (screen: Pick<ScreenState, "browser">): boolean =>
   screen.browser === "cloud_computer";
 
 export function routeWords(screen: ScreenState): string | null {
-  if (!drawsScreen(screen)) return null;
+  if (!isCloudComputer(screen)) return null;
   if (!screen.available || screen.lifecycle !== "ready") return null;
   return screen.route === "mac" ? "Browsing from your Mac's connection" : "Browsing from the cloud";
 }
@@ -196,7 +241,7 @@ export const screenTrouble = (screen: ScreenState, drawing: string | null): stri
   (screen.lifecycle !== null && screen.lifecycle !== "ready" ? screen.text : null) ??
   drawing;
 
-export const pasteWords = (typed: number, whole: number): string | null =>
+export const clipWords = (way: "pasted" | "copied", typed: number, whole: number): string | null =>
   typed < whole
-    ? `Only the first ${typed.toLocaleString("en-US")} characters were pasted. Paste the rest in smaller parts.`
+    ? `Only the first ${typed.toLocaleString("en-US")} characters were ${way}. ${way === "pasted" ? "Paste" : "Copy"} the rest in smaller parts.`
     : null;

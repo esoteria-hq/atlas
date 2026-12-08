@@ -80,8 +80,9 @@ describe("one fresh-press guard per page", () => {
     expect(named(/keypress|onKeyPress/)).toEqual([]);
   });
 
-  it("only the Screen's view lets held keys through, on every platform", () => {
+  it("only the Screen's views let held keys through, on every platform", () => {
     expect(named(/keysPass|data-keys-pass/)).toEqual([
+      "renderer/app/screen/page-view.ts",
       "renderer/app/screen/screen-view.ts",
       "renderer/components/fresh-press-guard.ts",
     ]);

@@ -51,7 +51,7 @@ description: "When the user mentions their to-do list or tasks in Todoist, Asana
 
 - Linear (the `using-linear` skill) for software issues, cycles, priorities and projects.
 
-- Google Tasks (the `using-google` skill, through `SearchGoogleMethods`) for simple date-based lists in the user's Google account.
+- Google Tasks (the `using-google` skill, through `SearchGoogleMethods`) for simple date-based lists in the user's Google account, when `SearchGoogleMethods` finds its methods.
 
 - Microsoft To Do (the `using-microsoft` skill, through `SearchMicrosoftMethods`) for tasks in a Microsoft account.
 

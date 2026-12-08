@@ -144,7 +144,8 @@ CONNECTION_REMOVE = MethodContract(
     ConnectionRemoveParams,
     ConnectionRemoveResult,
     "Remove a connection: Atlas is signed out at the provider where it can be, and its tokens"
-    " are deleted. An unknown id is refused (invalid params).",
+    " are deleted, with `forget` what Atlas read from the account too, even when the provider"
+    " can't sign it out. An unknown id is refused (invalid params).",
 )
 MODEL_HEALTH = MethodContract(
     "model.health",

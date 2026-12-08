@@ -1,0 +1,379 @@
+{
+  "about": "Example page messages for the Screen of Atlas's Chrome. Both codecs, the service's page_screen_frames.py and the desktop's app/screen/page-frames.ts, pass this file: each `messages` entry encodes to exactly its bytes and those bytes decode back to it (the desktop encodes only the viewer's kinds and decodes only the service's), each `skipped` entry decodes to nothing on its `way`, each `refused` entry is refused on its `way`, and each `unencodable` entry is refused by the encoder. A frame's `jpeg` is hex. Bytes are hex (spaces ignored); a list joins its parts, and {\"repeat\": hex, \"times\": n} is that hex n times. The format: docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md.",
+  "messages": [
+    {
+      "name": "a frame of the page",
+      "message": {
+        "type": "frame",
+        "seq": 7,
+        "jpeg": "ffd8ffe000104a46494600010100000100010000ffdb00430050373c463c32504641465a55505f78c882786e6e78f5afb991c8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdb004301555a5a786978eb8282ebffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc00011080001000203012200021101031101ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f0100030101010101010101010000000000000102030405060708090a0bffc400b51100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffda000c03010002110311003f00bb45145007ffd9"
+      },
+      "hex": "01 00000009 7b22736571223a377d ffd8ffe000104a46494600010100000100010000ffdb00430050373c463c32504641465a55505f78c882786e6e78f5afb991c8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdb004301555a5a786978eb8282ebffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc00011080001000203012200021101031101ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f0100030101010101010101010000000000000102030405060708090a0bffc400b51100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffda000c03010002110311003f00bb45145007ffd9"
+    },
+    {
+      "name": "Chrome runs and is open in a window too",
+      "message": {
+        "type": "status",
+        "chrome": "live",
+        "window": true
+      },
+      "hex": "02 0000001f 7b226368726f6d65223a226c697665222c2277696e646f77223a747275657d"
+    },
+    {
+      "name": "no Chrome runs for the task now",
+      "message": {
+        "type": "status",
+        "chrome": "closed",
+        "window": false
+      },
+      "hex": "02 00000022 7b226368726f6d65223a22636c6f736564222c2277696e646f77223a66616c73657d"
+    },
+    {
+      "name": "the selection copied out",
+      "message": {
+        "type": "copied",
+        "text": "Order #1234"
+      },
+      "hex": "03 00000016 7b2274657874223a224f72646572202331323334227d"
+    },
+    {
+      "name": "copied text with quotes, a newline, a tab, a control character and a tick",
+      "message": {
+        "type": "copied",
+        "text": "Say \"hi\"\n\ton\u0001 ✓"
+      },
+      "hex": "03 00000025 7b2274657874223a22536179205c2268695c225c6e5c746f6e5c753030303120e29c93227d"
+    },
+    {
+      "name": "the pane's size and a Mac's keys",
+      "message": {
+        "type": "view",
+        "width": 704,
+        "height": 440,
+        "scale": 2,
+        "keys": "mac"
+      },
+      "hex": "41 00000031 7b227769647468223a3730342c22686569676874223a3434302c227363616c65223a322c226b657973223a226d6163227d"
+    },
+    {
+      "name": "a PC's pane at a fractional pixel ratio",
+      "message": {
+        "type": "view",
+        "width": 1056,
+        "height": 660,
+        "scale": 1.25,
+        "keys": "pc"
+      },
+      "hex": "41 00000034 7b227769647468223a313035362c22686569676874223a3636302c227363616c65223a312e32352c226b657973223a227063227d"
+    },
+    {
+      "name": "a left press on frame 7",
+      "message": {
+        "type": "pointer",
+        "seq": 7,
+        "x": 0.5,
+        "y": 0.25,
+        "action": "down",
+        "button": "left",
+        "clicks": 1,
+        "modifiers": 0,
+        "dx": 0,
+        "dy": 0
+      },
+      "hex": "42 00000061 7b22736571223a372c2278223a302e352c2279223a302e32352c22616374696f6e223a22646f776e222c22627574746f6e223a226c656674222c22636c69636b73223a312c226d6f64696669657273223a302c226478223a302c226479223a307d"
+    },
+    {
+      "name": "a wheel turned with Shift held, at the picture's bottom edge",
+      "message": {
+        "type": "pointer",
+        "seq": 12,
+        "x": 0.125,
+        "y": 1,
+        "action": "wheel",
+        "button": "none",
+        "clicks": 0,
+        "modifiers": 8,
+        "dx": 0,
+        "dy": 120.5
+      },
+      "hex": "42 00000066 7b22736571223a31322c2278223a302e3132352c2279223a312c22616374696f6e223a22776865656c222c22627574746f6e223a226e6f6e65222c22636c69636b73223a302c226d6f64696669657273223a382c226478223a302c226479223a3132302e357d"
+    },
+    {
+      "name": "Command-A on a Mac",
+      "message": {
+        "type": "key",
+        "action": "down",
+        "key": "a",
+        "code": "KeyA",
+        "keyCode": 65,
+        "modifiers": 4,
+        "repeat": false,
+        "location": 0
+      },
+      "hex": "43 00000060 7b22616374696f6e223a22646f776e222c226b6579223a2261222c22636f6465223a224b657941222c226b6579436f6465223a36352c226d6f64696669657273223a342c22726570656174223a66616c73652c226c6f636174696f6e223a307d"
+    },
+    {
+      "name": "AltGr-Q on a German Windows keyboard",
+      "message": {
+        "type": "key",
+        "action": "down",
+        "key": "@",
+        "code": "KeyQ",
+        "keyCode": 81,
+        "modifiers": 3,
+        "repeat": false,
+        "location": 0
+      },
+      "hex": "43 00000060 7b22616374696f6e223a22646f776e222c226b6579223a2240222c22636f6465223a224b657951222c226b6579436f6465223a38312c226d6f64696669657273223a332c22726570656174223a66616c73652c226c6f636174696f6e223a307d"
+    },
+    {
+      "name": "text an input method composed",
+      "message": {
+        "type": "text",
+        "text": "日本語"
+      },
+      "hex": "44 00000014 7b2274657874223a22e697a5e69cace8aa9e227d"
+    },
+    {
+      "name": "a paste ending in half an emoji",
+      "message": {
+        "type": "text",
+        "text": "a\ud83d"
+      },
+      "hex": "44 00000012 7b2274657874223a22615c7564383364227d"
+    },
+    {
+      "name": "copy",
+      "message": {
+        "type": "copy",
+        "cut": false
+      },
+      "hex": "45 0000000d 7b22637574223a66616c73657d"
+    },
+    {
+      "name": "cut",
+      "message": {
+        "type": "copy",
+        "cut": true
+      },
+      "hex": "45 0000000c 7b22637574223a747275657d"
+    }
+  ],
+  "skipped": [
+    {
+      "name": "a kind from a newer desktop",
+      "way": "from_viewer",
+      "hex": "4f 00000002 7b7d"
+    },
+    {
+      "name": "a kind from a newer service, with a body",
+      "way": "to_viewer",
+      "hex": "1f 00000002 7b7d 00ff"
+    }
+  ],
+  "refused": [
+    {
+      "name": "shorter than a head",
+      "way": "to_viewer",
+      "hex": "01 0000"
+    },
+    {
+      "name": "an empty header",
+      "way": "to_viewer",
+      "hex": "02 00000000"
+    },
+    {
+      "name": "a header longer than the message",
+      "way": "to_viewer",
+      "hex": "02 000000ff 7b7d"
+    },
+    {
+      "name": "a header over a mebibyte",
+      "way": "to_viewer",
+      "hex": "02 00100001 7b7d"
+    },
+    {
+      "name": "a header that isn't a JSON object",
+      "way": "to_viewer",
+      "hex": "02 00000002 5b5d"
+    },
+    {
+      "name": "a header that isn't UTF-8",
+      "way": "to_viewer",
+      "hex": "02 00000001 ff"
+    },
+    {
+      "name": "a header after a byte-order mark",
+      "way": "to_viewer",
+      "hex": "02 00000005 efbbbf7b7d"
+    },
+    {
+      "name": "kind zero",
+      "way": "to_viewer",
+      "hex": "00 00000002 7b7d"
+    },
+    {
+      "name": "a kind past both ranges",
+      "way": "to_viewer",
+      "hex": "80 00000002 7b7d"
+    },
+    {
+      "name": "a viewer's message read as the service's",
+      "way": "to_viewer",
+      "hex": "41 00000031 7b227769647468223a3730342c22686569676874223a3434302c227363616c65223a322c226b657973223a226d6163227d"
+    },
+    {
+      "name": "a newer desktop's kind read as the service's",
+      "way": "to_viewer",
+      "hex": "4f 00000002 7b7d"
+    },
+    {
+      "name": "a frame with no JPEG",
+      "way": "to_viewer",
+      "hex": "01 00000009 7b22736571223a377d"
+    },
+    {
+      "name": "a frame whose body isn't a JPEG",
+      "way": "to_viewer",
+      "hex": "01 00000009 7b22736571223a377d 89504e47"
+    },
+    {
+      "name": "a frame numbered below zero",
+      "way": "to_viewer",
+      "hex": "01 0000000a 7b22736571223a2d317d ffd8ffd9"
+    },
+    {
+      "name": "a status with a Chrome that's neither live nor closed",
+      "way": "to_viewer",
+      "hex": "02 00000020 7b226368726f6d65223a226f70656e222c2277696e646f77223a66616c73657d"
+    },
+    {
+      "name": "a status missing window",
+      "way": "to_viewer",
+      "hex": "02 00000011 7b226368726f6d65223a226c697665227d"
+    },
+    {
+      "name": "a status with a body",
+      "way": "to_viewer",
+      "hex": "02 00000020 7b226368726f6d65223a226c697665222c2277696e646f77223a66616c73657d ffd8"
+    },
+    {
+      "name": "a frame sent by the viewer",
+      "way": "from_viewer",
+      "hex": "01 00000009 7b22736571223a377d ffd8ffd9"
+    },
+    {
+      "name": "a pointer off the picture",
+      "way": "from_viewer",
+      "hex": "42 00000061 7b22736571223a372c2278223a312e352c2279223a302e32352c22616374696f6e223a22646f776e222c22627574746f6e223a226c656674222c22636c69636b73223a312c226d6f64696669657273223a302c226478223a302c226479223a307d"
+    },
+    {
+      "name": "a pointer at NaN",
+      "way": "from_viewer",
+      "hex": "42 00000061 7b22736571223a372c2278223a4e614e2c2279223a302e32352c22616374696f6e223a22646f776e222c22627574746f6e223a226c656674222c22636c69636b73223a312c226d6f64696669657273223a302c226478223a302c226479223a307d"
+    },
+    {
+      "name": "a view with no width",
+      "way": "from_viewer",
+      "hex": "41 0000002f 7b227769647468223a302c22686569676874223a3434302c227363616c65223a322c226b657973223a226d6163227d"
+    },
+    {
+      "name": "a view whose width is a boolean",
+      "way": "from_viewer",
+      "hex": "41 00000032 7b227769647468223a747275652c22686569676874223a3434302c227363616c65223a322c226b657973223a226d6163227d"
+    },
+    {
+      "name": "a view with a fractional width",
+      "way": "from_viewer",
+      "hex": "41 00000033 7b227769647468223a3730342e352c22686569676874223a3434302c227363616c65223a322c226b657973223a226d6163227d"
+    },
+    {
+      "name": "a view with keys that are neither a Mac's nor a PC's",
+      "way": "from_viewer",
+      "hex": "41 00000033 7b227769647468223a3730342c22686569676874223a3434302c227363616c65223a322c226b657973223a226c696e7578227d"
+    },
+    {
+      "name": "a key with a modifier bit past shift",
+      "way": "from_viewer",
+      "hex": "43 00000061 7b22616374696f6e223a22646f776e222c226b6579223a2261222c22636f6465223a224b657941222c226b6579436f6465223a36352c226d6f64696669657273223a31362c22726570656174223a66616c73652c226c6f636174696f6e223a307d"
+    },
+    {
+      "name": "text past MAX_TEXT",
+      "way": "from_viewer",
+      "hex": [
+        "44 0004000c 7b2274657874223a22",
+        {
+          "repeat": "61",
+          "times": 262145
+        },
+        "227d"
+      ]
+    },
+    {
+      "name": "a copy missing cut",
+      "way": "from_viewer",
+      "hex": "45 00000002 7b7d"
+    },
+    {
+      "name": "a copy with a body",
+      "way": "from_viewer",
+      "hex": "45 0000000d 7b22637574223a66616c73657d 00"
+    }
+  ],
+  "unencodable": [
+    {
+      "name": "a frame with no JPEG",
+      "message": {
+        "type": "frame",
+        "seq": 7,
+        "jpeg": ""
+      }
+    },
+    {
+      "name": "a status with a Chrome that's neither live nor closed",
+      "message": {
+        "type": "status",
+        "chrome": "open",
+        "window": false
+      }
+    },
+    {
+      "name": "a view with no height",
+      "message": {
+        "type": "view",
+        "width": 704,
+        "height": 0,
+        "scale": 2,
+        "keys": "mac"
+      }
+    },
+    {
+      "name": "a pointer above the picture",
+      "message": {
+        "type": "pointer",
+        "seq": 7,
+        "x": 0.5,
+        "y": -0.25,
+        "action": "down",
+        "button": "left",
+        "clicks": 1,
+        "modifiers": 0,
+        "dx": 0,
+        "dy": 0
+      }
+    },
+    {
+      "name": "a key with a modifier bit past shift",
+      "message": {
+        "type": "key",
+        "action": "down",
+        "key": "a",
+        "code": "KeyA",
+        "keyCode": 65,
+        "modifiers": 16,
+        "repeat": false,
+        "location": 0
+      }
+    }
+  ]
+}

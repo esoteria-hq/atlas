@@ -236,6 +236,10 @@ ask_atlas() {
 
 said() { grep -qiE "$2" ".verify/$RUN/evidence/try-on-a-mac/$1.aria.txt"; }
 
+show_the_screen() {
+  said "$1" 'complementary "Cloud computer"' || "${V[@]}" click button "Cloud computer" --exact >/dev/null 2>&1 || true
+}
+
 new_chat() {
   "${V[@]}" click button "Start a new chat" --exact >/dev/null
   "${V[@]}" wait textbox "Message Atlas" --timeout 60000 >/dev/null
@@ -324,7 +328,7 @@ stage "Browse and the Screen"
 new_chat
 ask_atlas "Open example.com in your browser and tell me its page title." browse
 if said browse "Example Domain"; then record "Browse: Atlas read example.com (Example Domain)"; else record "Browse: no 'Example Domain' in the reply"; fi
-said browse 'complementary "Screen"' || "${V[@]}" click button "Cloud computer" --exact >/dev/null 2>&1 || true
+show_the_screen browse
 "${V[@]}" screenshot try-on-a-mac/screen >/dev/null 2>&1 || true
 say "Look at the Atlas window: the Screen on the right should show the cloud computer's desktop."
 if confirm "Does the Screen show a desktop with Chrome open on example.com?"; then

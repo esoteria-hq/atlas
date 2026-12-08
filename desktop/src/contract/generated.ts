@@ -2549,9 +2549,9 @@ export interface BringingUndoParams {
   change_id: string;
 }
 
-// atlas.api.contracts.browser_health: browser.health: why Atlas can't browse on this computer, for
-// the health line: a Self-hosted Atlas whose own Chrome can't start (atlas/browsing_place.py's
-// `chrome_cant_start`).
+// atlas.api.contracts.browser_health: browser.health: where Atlas browses, and why it can't on this
+// computer, for the health line: a Self-hosted Atlas whose own Chrome can't start
+// (atlas/browsing_place.py's `chrome_cant_start`).
 
 export type BrowserHealthParams = Record<string, never>;
 
@@ -2564,6 +2564,12 @@ export interface BrowserHealthResult {
   why: string | null;
   fix: string | null;
   command: string | null;
+  /**
+   * Where Atlas browses, before any chat asks: atlas_chrome, its own Chrome on the user's computer;
+   * none, no browser at all; left out for its cloud computer, as an engine from before this field
+   * leaves it out too.
+   */
+  browser?: BrowserPlace;
 }
 
 // atlas.api.contracts.calendar_offers: Find a time's "Offer these times" and a meeting's "Send the
@@ -3374,6 +3380,7 @@ export type ComposeVerb =
   | "revise"
   | "next"
   | "value"
+  | "forget_figure"
   | "phrase"
   | "none";
 
@@ -3381,8 +3388,10 @@ export type ComposeVerb =
  * What the words ask: phrases showing, a verb on the lit card, or none.
  *
  * `phrase`: the phrases they fit (one: run it; two or more fit about equally, so the user is asked
- * which). `none`: they ask something else, so the window gives them to its chat or page ask
- * (with an `OnScreen`), and words for the capsule's card run as an ordinary press.
+ * which). `forget_figure`: the user takes back their own figure for the lit card
+ * (`approval.value` with no amount). `none`: they ask something else, so the window gives them
+ * to its chat or page ask (with an `OnScreen`), and words for the capsule's card run as an
+ * ordinary press.
  */
 export interface ComposeAppActResult {
   verb: ComposeVerb;
@@ -3480,7 +3489,7 @@ export type ComputerState = ComputerLifecycle | "waiting_for_turn" | "rep_has_co
 
 export type BrowsingRoute = "cloud" | "mac";
 
-export type BrowserPlace = "cloud_computer" | "atlas_chrome";
+export type BrowserPlace = "cloud_computer" | "atlas_chrome" | "none";
 
 export type HumanControlPurpose = "sign-in" | "verification" | "manual";
 
@@ -3521,6 +3530,10 @@ export interface ComputerUpdatePayload {
   route: BrowsingRoute;
   held_by: HeldBy;
   lifecycle: ComputerLifecycle;
+  /**
+   * Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser at
+   * all, so no Screen; left out for its cloud computer.
+   */
   browser?: BrowserPlace;
 }
 
@@ -3655,6 +3668,10 @@ export interface ScreenStateResult {
   shown?: boolean;
   card_waiting: boolean;
   ask: string | null;
+  /**
+   * Where Atlas browses: atlas_chrome, its own Chrome on the user's computer; none, no browser at
+   * all, so no Screen; left out for its cloud computer.
+   */
   browser?: BrowserPlace;
 }
 
@@ -4032,6 +4049,11 @@ export interface ConnectionListResult {
 export interface ConnectionRemoveParams {
   request_key?: string | null;
   connection_id: string;
+  /**
+   * Also delete what Atlas read from the account and what it built only from that
+   * (`store.connection_forget`); Google's alone, refused (invalid params) for another provider.
+   */
+  forget?: boolean;
 }
 
 export type ConnectionRemoveResult = Record<string, never>;
@@ -8532,6 +8554,34 @@ export interface BackgroundModelView {
   notes: string[];
 }
 
+export type RecipientName =
+  | "openai"
+  | "anthropic"
+  | "openrouter"
+  | "deepseek"
+  | "kimi"
+  | "gemini"
+  | "model-server"
+  | "typesafe"
+  | "deepgram"
+  | "tavily"
+  | "perplexity"
+  | "blitz"
+  | "langfuse";
+
+/**
+ * A company that can get some of what Atlas reads from a connected app under the settings
+ * and keys Atlas has now, and what it gets, in the user's words. Connect's notice names each
+ * before a sign-in opens.
+ */
+export interface DataRecipient {
+  name: RecipientName;
+  shown: string;
+  gets: string;
+  /** The AI Atlas runs on, which gets everything it reads. */
+  runs_atlas: boolean;
+}
+
 /**
  * Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
@@ -8551,6 +8601,11 @@ export interface ModelKeyView {
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
   background?: BackgroundModelView | null;
+  /**
+   * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it
+   * has no AI.
+   */
+  recipients: DataRecipient[];
 }
 
 export type ModelKeyGetParams = Record<string, never>;
@@ -12709,10 +12764,18 @@ export interface TranscriptPartial {
   text: string;
   /**
    * Set, with `text` empty, while no words have come from an engine that hears the take on its own
-   * computer: how far into the take it has heard, first 0 as the take opens, then after each look.
-   * The desktop counts a tapped press's silence by it.
+   * computer: how far into the take it has heard, first 0 as the take opens. The desktop counts a
+   * tapped press's silence by it.
    */
   heard_ms?: number | null;
+  /**
+   * True with `heard_ms` from an engine that hears only the voice its detector finds: `heard_ms` is
+   * then how far it heard with nothing left to make out, 0.7 s behind the detector, and stops where
+   * a voice it hasn't made out begins, or one that ended under a second ago, so the desktop ends a
+   * tapped press on it alone, with no loudness check of its own. Older engines, and an engine whose
+   * detector is missing or won't load, leave it out.
+   */
+  voice_checked?: boolean | null;
 }
 
 /** The text to type. */
@@ -13390,7 +13453,8 @@ export interface RpcMethods {
   "connection.list": { params: ConnectionListParams; result: ConnectionListResult };
   /**
    * Remove a connection: Atlas is signed out at the provider where it can be, and its tokens are
-   * deleted. An unknown id is refused (invalid params).
+   * deleted, with `forget` what Atlas read from the account too, even when the provider can't sign
+   * it out. An unknown id is refused (invalid params).
    */
   "connection.remove": { params: ConnectionRemoveParams; result: ConnectionRemoveResult };
   /**

@@ -1,5 +1,5 @@
 {
-  "sync": "4aff2ab87a4e34069d1ce4621f8eb2cfa5f04b80",
+  "sync": "2fcd343d369b2dbd7d8fc75b8e9e2a5468d40342",
   "skill": "formal-routines",
   "covers": {
     "atlas/store/routine_states.py": {
@@ -41,7 +41,7 @@
     },
     "atlas/store/tasks.py": {
       "claim": "4675e76b3326a3a1",
-      "stop": "fd18467ddcca2a19",
+      "stop": "2e521e4618efecc8",
       "continue_task": "c32158f4505f0e6b"
     },
     "atlas/api/task_methods.py": {

@@ -33,6 +33,10 @@ def holder_of(control: dict[str, Any]) -> Holder | None:
     return Holder(held_by, epoch, shown=control.get("shown") is True)
 
 
+def control_body(task_id: str | None, **flags: bool) -> dict[str, Any]:
+    return {"task_id": task_id, **{name: True for name, on in flags.items() if on}}
+
+
 def moved_holder(control: dict[str, Any]) -> Holder:
     """Who holds the cloud computer, from its answer to a Take over or Hand back; CloudComputerError
     when it names none."""

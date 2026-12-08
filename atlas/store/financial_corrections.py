@@ -93,7 +93,7 @@ def say(
     with transaction(database):
         if cents is None:
             if found:
-                _clear(database, key, found[0], now, only_yours=found[2:4] == (key, None))
+                _clear(database, key, found[0], now, only_yours=found[3] is None)
             return True
         if (not found or found[4] == "answer") and (deal := _deals_benefit(database, key)):
             database.execute(
@@ -134,6 +134,15 @@ def _deals_benefit(database: sqlite3.Connection, key: str) -> tuple[Any, ...] | 
 def _clear(
     database: sqlite3.Connection, key: str, outcome: str, now: float, *, only_yours: bool
 ) -> None:
+    """`only_yours`: the benefit is one the user's figure made, with no research behind it. While
+    another card still says it, this card only leaves it."""
+    shared = database.execute(
+        "SELECT 1 FROM financial_cards WHERE outcome_id=? AND card_key!=? LIMIT 1", (outcome, key)
+    ).fetchone()
+    if only_yours and shared:
+        database.execute("UPDATE financial_cards SET outcome_id=NULL WHERE card_key=?", (key,))
+        _back_to_its_research(database, key, outcome)
+        return
     prior = database.execute(
         "SELECT original FROM financial_overrides WHERE outcome_id=?", (outcome,)
     ).fetchone()
