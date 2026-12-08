@@ -233,6 +233,38 @@ describe("the Session page's replies", () => {
     );
   });
 
+  it("a model hold keeps its notice and retry key until an automatic run answers", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+    const run = await engine.nextRun();
+    const log = () => within(sessionLog());
+    const hold = "Atlas will answer this once its model is back.";
+    const outOfCredit = "Atlas's AI service is out of credit.";
+
+    await engineDoes(() => run.fail(outOfCredit, { held: true, reason: "model_off" }));
+    expect(log().getByText(hold)).toBeInTheDocument();
+    expect(log().getByRole("button", { name: "Ask it again" })).toBeEnabled();
+
+    await engineDoes(() =>
+      engine
+        .continueElsewhere(run.sessionId)
+        .fail(outOfCredit, { held: true, reason: "model_off" }),
+    );
+    expect(log().getByText(hold)).toBeInTheDocument();
+    expect(log().getByRole("button", { name: "Ask it again" })).toBeEnabled();
+
+    await engineDoes(() => {
+      const retry = engine.continueElsewhere(run.sessionId);
+      retry.send("The paper beacon is ready.");
+      retry.complete();
+    });
+    expect(await log().findByText("The paper beacon is ready.")).toBeInTheDocument();
+    expect(log().queryByText(hold)).not.toBeInTheDocument();
+    expect(atlasMessages()).toHaveLength(1);
+    expect(sessionCalls(engine).filter((method) => method === "prompt.submit")).toHaveLength(1);
+  });
+
   it("a reply held on a used-up free week's allowance says a plan carries it on", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
