@@ -33,6 +33,18 @@ export function useEngineHere(): boolean | undefined {
   return useQuery(engineHereQuery()).data;
 }
 
+const signsInHereQuery = () =>
+  queryOptions({
+    queryKey: ["signs-in-here"],
+    queryFn: async () => (await window.atlas.selfHosting?.signsInHere()) ?? false,
+  });
+
+/** Whether Signed out offers Sign in on this computer: the window's Atlas is the one this
+ * computer's installer set up (main/self-hosting/sign-in-here.ts); undefined until main answers. */
+export function useSignsInHere(selfHosted: boolean): boolean | undefined {
+  return useQuery({ ...signsInHereQuery(), enabled: selfHosted }).data;
+}
+
 /** Where Atlas runs, as main says it, for Settings › Where Atlas runs and the name of the
  * computer it runs on; null in the website, which has no main. */
 export const atlasPlaceQuery = () =>
