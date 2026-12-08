@@ -192,9 +192,9 @@ async def _handed_back(
     if session_id := service.browsers.session_id(task_id):
         await service.terminal.stop_apps(session_id)
     await _kept_from_the_user(service, task_id, checked=checked)
+    await service.browsers.hide(task_id)
     await control.hand_back_safely()
     await pages.handed_back(task_id)
-    await service.browsers.hide(task_id)
     service.site_holds.hand_back(task_id)
     return control
 
