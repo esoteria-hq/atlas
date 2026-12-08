@@ -138,7 +138,7 @@ export interface Reply {
    * happened.
    */
   parts: ReplyPart[];
-  status: "streaming" | RunStatus;
+  status: "streaming" | "cleared-model-hold" | RunStatus;
   /** What went wrong, in words for the user; set only when status is error. */
   error: string | null;
   /** It failed or waits on the user's own AI (`your_key`): what Settings › Language offers carries

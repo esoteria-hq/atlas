@@ -121,10 +121,13 @@ export function createChat(
   { onActivity, copies, onUnread }: ChatOptions = {},
 ): Chat {
   const transcript = createTranscript(engine.state);
-  const turns = createTurns((heard) =>
-    engine.onProfileEvent("turn.state", ({ payload }) => heard(payload)),
-  );
   const session = createOpenSession(engine, transcript, (event) => onRunEvent(event), copies);
+  const turns = createTurns((heard) =>
+    engine.onProfileEvent("turn.state", ({ payload }) => {
+      session.observeTurn(payload);
+      heard(payload);
+    }),
+  );
   const onRunEvent = runEventListener(transcript, session, onActivity);
   const { send, sendFiles, edit, regenerate, stop } = createSending({
     engine,

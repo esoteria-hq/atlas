@@ -74,7 +74,7 @@ export function SessionMessages({
     !!lastAsked &&
     lastAsked.messageId !== null &&
     !lastAsked.compacted &&
-    !(last?.role === "atlas" && last.comeback);
+    !(last?.role === "atlas" && (last.comeback || last.status === "cleared-model-hold"));
   const first = questions[0];
   const waiting = chatWaiting(
     messages.map((message) =>

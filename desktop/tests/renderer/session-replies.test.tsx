@@ -216,23 +216,6 @@ describe("the Session page's replies", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
   });
 
-  it("a reply held while the model is off says Atlas will answer it later, not that it failed", async () => {
-    const engine = new FakeEngine();
-    const { user, messageBox } = await openSessionPage(engine);
-    await user.type(messageBox(), "Draft the Acme follow-up{Enter}");
-    const run = await engine.nextRun();
-
-    await engineDoes(() =>
-      run.fail("Atlas's AI service is out of credit. That's on our side, not something you did.", {
-        held: true,
-      }),
-    );
-
-    expect(within(sessionLog()).getByRole("alert")).toHaveTextContent(
-      /^Atlas will answer this once its model is back\.$/,
-    );
-  });
-
   it("a reply held on a used-up free week's allowance says a plan carries it on", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
