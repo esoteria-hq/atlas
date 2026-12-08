@@ -130,22 +130,10 @@ def test_a_connection_review_cannot_save_a_mailbox_draft(
     assert fake_google.sent(mailbox) == []
 
 
-def test_email_save_draft_refuses_background_and_subagent_runs_at_runtime(
-    rpc: Rpc,
-    browser: TestClient,
-    fake_google: FakeGoogle,
-) -> None:
-    from atlas.memory.store import MemoryStore
+def _non_chat_draft_tasks(database: Any, now: float) -> tuple[tuple[Any, ...], Any]:
     from atlas.store import sessions, tasks
-    from atlas.store.db import connect
     from atlas.store.sessions import DisplayMetadata, Message
-    from atlas.tools.email_send import email_save_draft
-    from atlas.tools.registry import ToolContext
 
-    mailbox = "user@acme.com"
-    connect_google(rpc, browser, fake_google, mailbox)
-    database = connect()
-    now = 1_800_000_000.0
     sessions.create_session(database, "chat-sess", source="chat", model="", now=now)
     user_msg = sessions.add_message(database, "chat-sess", Message("user", "Draft it"), now=now)
     chat_task = tasks.begin(
@@ -211,34 +199,48 @@ def test_email_save_draft_refuses_background_and_subagent_runs_at_runtime(
         owner="test",
         now=now + 1,
     )
+    return (routine_task, wake_task, atlas_chat_task), child_task
+
+
+def _save_draft_as(database: Any, task: Any, args: Json) -> Json:
+    from atlas.memory.store import MemoryStore
+    from atlas.tools.email_send import email_save_draft
+    from atlas.tools.registry import ToolContext
+
+    context = ToolContext(
+        session_id=task.session_id,
+        memory=MemoryStore(),
+        database=database,
+        trigger=task.trigger,
+        tool_call_id="call-test",
+        task=task,
+    )
+    return json.loads(asyncio.run(email_save_draft(args, context)))
+
+
+def test_email_save_draft_refuses_background_and_subagent_runs_at_runtime(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+) -> None:
+    from atlas.store.db import connect
+
+    mailbox = "user@acme.com"
+    connect_google(rpc, browser, fake_google, mailbox)
+    database = connect()
+    background_tasks, child_task = _non_chat_draft_tasks(database, 1_800_000_000.0)
     args = {
         "account": mailbox,
         "to": ["priya@acme.com"],
         "subject": "Pricing",
         "body": "Here is the pricing we discussed.",
     }
-    for task in (routine_task, wake_task, atlas_chat_task):
-        context = ToolContext(
-            session_id=task.session_id,
-            memory=MemoryStore(),
-            database=database,
-            trigger=task.trigger,
-            tool_call_id="call-test",
-            task=task,
-        )
-        result = json.loads(asyncio.run(email_save_draft(args, context)))
+    for task in background_tasks:
+        result = _save_draft_as(database, task, args)
         assert "error" in result, (task, result)
         assert "DraftExternalMessage" in result["error"], (task, result)
         assert "SendEmail" not in result["error"], (task, result)
-    child_context = ToolContext(
-        session_id=child_task.session_id,
-        memory=MemoryStore(),
-        database=database,
-        trigger=child_task.trigger,
-        tool_call_id="call-test",
-        task=child_task,
-    )
-    child_result = json.loads(asyncio.run(email_save_draft(args, child_context)))
+    child_result = _save_draft_as(database, child_task, args)
     assert "error" in child_result, child_result
     assert "subagents cannot save mailbox drafts" in child_result["error"], child_result
     assert "parent run" in child_result["error"], child_result
