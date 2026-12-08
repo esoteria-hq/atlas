@@ -29,7 +29,8 @@ interface PendingJob {
 function workerCount(): number {
   const fromEnv = Number(process.env.ATLAS_REACT_COMPILER_WORKERS);
   if (Number.isInteger(fromEnv) && fromEnv >= 1) return fromEnv;
-  return Math.max(1, availableParallelism());
+  // Leave one core for Vite/Rollup on the main thread when the runner has multiple cores.
+  return Math.max(1, availableParallelism() - 1);
 }
 
 function parallelReactCompiler(): Plugin {

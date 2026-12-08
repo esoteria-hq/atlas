@@ -171,11 +171,7 @@ async function passedAgain(group, workers, { passed, output }) {
 
 const passes = await Promise.all(
   busy.map(async ({ group, mine }) => {
-    const share = Math.max(1, Math.ceil((CORES * timeIn(mine)) / total));
-    // Linux timings understate macOS node tests (sandbox and shell spawns): give node at least two
-    // workers on macOS so it finishes before dom rather than idling the other cores at the end.
-    const floor = process.platform === "darwin" && group.name === "node" ? Math.min(2, CORES) : 1;
-    const workers = Math.min(mine.length, Math.max(floor, share));
+    const workers = Math.max(1, Math.ceil((CORES * timeIn(mine)) / total));
     return passedAgain(group, workers, await run(group, mine, workers));
   }),
 );

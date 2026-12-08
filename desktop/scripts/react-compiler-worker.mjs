@@ -1,6 +1,7 @@
 // Worker thread for production React Compiler transforms (desktop/renderer-react.ts): runs Babel
 // with babel-plugin-react-compiler off Vite's main thread so builds use every available core.
 import { transformAsync } from "@babel/core";
+import reactCompiler from "babel-plugin-react-compiler";
 import process from "node:process";
 import { parentPort } from "node:worker_threads";
 
@@ -29,7 +30,7 @@ parentPort.on("message", async ({ id, code, filepath, fullId, root }) => {
         importAttributesKeyword: "with",
         decoratorsBeforeExport: true,
       },
-      plugins: ["babel-plugin-react-compiler"],
+      plugins: [reactCompiler],
       sourceMaps: true,
     });
     parentPort.postMessage({
