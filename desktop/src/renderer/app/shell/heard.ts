@@ -190,7 +190,8 @@ function onPhrase(phrase: ShownPhrase, words: string): WindowOutcome {
     return acted(`${phrase.doing}.`, capsuleShort(phrase.doing));
   }
   const saying = waitOut(phrase, words);
-  return { ...acted(`${phrase.doing} ${ON_THE_PAGE}`, capsuleShort(phrase.doing)), saying };
+  const outcome = acted(`${phrase.doing} ${ON_THE_PAGE}`, capsuleShort(phrase.doing));
+  return { ...outcome, saying };
 }
 
 function onLitCard(
