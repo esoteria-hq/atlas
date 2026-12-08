@@ -104,6 +104,7 @@ def test_with_deepgram_chosen_a_downloads_partial_file_is_cleared(
 ) -> None:
     """Someone who switched to Deepgram mid-download shouldn't keep up to 700 MB of it."""
     monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-test")
+    paths.config_file().write_text("voice:\n  speech_model: deepgram-nova-3\n")
     folder = paths.local_models_dir()
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{PARAKEET_V3.weights.name}.partial").write_bytes(b"par")
@@ -112,3 +113,19 @@ def test_with_deepgram_chosen_a_downloads_partial_file_is_cleared(
         pass
 
     assert list(folder.glob("*.partial")) == []
+
+
+def test_with_deepgram_for_dictate_alone_the_meetings_partial_file_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A Deepgram key alone leaves meetings heard here, and their next download goes on from it."""
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-test")
+    folder = paths.local_models_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    partial = folder / f"{PARAKEET_V3.weights.name}.partial"
+    partial.write_bytes(b"par")
+
+    with rep_client(create_app(run_briefs=False, own_work=frozenset({"local_models"}))):
+        pass
+
+    assert partial.read_bytes() == b"par"

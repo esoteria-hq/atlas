@@ -12556,7 +12556,8 @@ export interface TranscriptFinal {
   text: string;
 }
 
-export type VoiceErrorCode = "bad_request" | "stt_unavailable" | "stt_preparing";
+export type VoiceErrorCode =
+  "bad_request" | "stt_unavailable" | "stt_preparing" | "stt_download_broken";
 
 /** The take can't go on; the server closes the socket after sending it. */
 export interface VoiceError {
@@ -12564,7 +12565,8 @@ export interface VoiceError {
   /**
    * `bad_request`: a frame the server can't read. `stt_unavailable`: speech can't be heard now, or
    * the take's text couldn't be heard whole. `stt_preparing`: the local model that hears the take
-   * is still downloading.
+   * is still downloading. `stt_download_broken`: its download came out wrong twice; it is tried
+   * again later.
    */
   code: VoiceErrorCode;
 }

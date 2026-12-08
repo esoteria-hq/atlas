@@ -17,6 +17,7 @@ describe("the capsule's errors", () => {
       serverDown: "Atlas can't be reached.",
       speechDown: "Speech is down. Try again in a moment.",
       speechDownloading: "Speech is still downloading. Try again soon.",
+      speechDownloadBroken: "The speech download broke. Atlas retries later.",
       badTake: "That recording didn't take. Try again.",
       micFailed: "Atlas needs the microphone.",
       micLost: "Your microphone stopped. Reconnect it.",

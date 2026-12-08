@@ -138,6 +138,7 @@ export const NOTICES = {
   serverDown: OUT_OF_REACH,
   speechDown: "Speech is down. Try again in a moment.",
   speechDownloading: "Speech is still downloading. Try again soon.",
+  speechDownloadBroken: "The speech download broke. Atlas retries later.",
   badTake: "That recording didn't take. Try again.",
   micFailed: "Atlas needs the microphone.",
   micLost: "Your microphone stopped. Reconnect it.",
@@ -150,6 +151,7 @@ export const NOTICES = {
 const FAILURE_NOTICES: Partial<Record<string, string>> = {
   stt_unavailable: NOTICES.speechDown,
   stt_preparing: NOTICES.speechDownloading,
+  stt_download_broken: NOTICES.speechDownloadBroken,
   bad_request: NOTICES.badTake,
 };
 
@@ -308,7 +310,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       if (!press.toneEcho) this.pass(press, event.pcm);
       else {
         press.toneEcho.push(event.pcm);
-        if (press.audioMs - press.toneAtMs >= TONE_ECHO_MS) this.passToneEcho(press);
+        if (press.audioMs - press.toneAtMs >= TONE_ECHO_MS) this.passToneEcho(press, false);
       }
     } else if (event.kind === "closed") {
       press.micClosed?.(event.drained);
@@ -331,7 +333,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
   }
 
   /** The audio held since the tone, on without the tone heard back. */
-  private passToneEcho(press: Press<Voice>): void {
+  private passToneEcho(press: Press<Voice>, endsTake = true): void {
     const held = press.toneEcho;
     press.toneEcho = undefined;
     if (!held?.length) return;
@@ -341,7 +343,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       heard.set(new Int16Array(pcm), at);
       at += pcm.byteLength / 2;
     }
-    this.pass(press, withoutToneEcho(heard).buffer);
+    this.pass(press, withoutToneEcho(heard, endsTake).buffer);
   }
 
   private async prepare(keyAt?: number): Promise<void> {

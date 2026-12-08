@@ -40,9 +40,16 @@ describe("the start tone's echo", () => {
     expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-75);
   });
 
-  it("a lone click comes out silent", () => {
+  it("the longest burst of it measured, 70 ms, comes out silent", () => {
     const heard = window();
-    heard.set(hiss(at(40), 32_768 * 10 ** (-30 / 20)), at(500));
+    toneEcho(heard, 120, 70);
+
+    expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-75);
+  });
+
+  it("a lone click where the tone comes back comes out silent", () => {
+    const heard = window();
+    heard.set(hiss(at(40), 32_768 * 10 ** (-30 / 20)), at(300));
 
     expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-75);
   });

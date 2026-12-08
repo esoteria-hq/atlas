@@ -80,7 +80,9 @@ class TranscriptFinal(BaseModel):
     text: str
 
 
-type VoiceErrorCode = Literal["bad_request", "stt_unavailable", "stt_preparing"]
+type VoiceErrorCode = Literal[
+    "bad_request", "stt_unavailable", "stt_preparing", "stt_download_broken"
+]
 
 
 class VoiceError(BaseModel):
@@ -92,7 +94,8 @@ class VoiceError(BaseModel):
     code: VoiceErrorCode = Field(
         description="`bad_request`: a frame the server can't read. `stt_unavailable`: speech "
         "can't be heard now, or the take's text couldn't be heard whole. `stt_preparing`: the "
-        "local model that hears the take is still downloading."
+        "local model that hears the take is still downloading. `stt_download_broken`: its download "
+        "came out wrong twice; it is tried again later."
     )
 
 

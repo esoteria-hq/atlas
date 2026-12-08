@@ -43,11 +43,16 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   row up to an hour, and an hour after one that arrived with the wrong size or checksum (it would
   again). A press starts a try once 30 s have passed since the last, however long the wait, so
   its "try again in a moment" is true and presses can't restart a failing 700 MB download every
-  few seconds. A cut download goes on from where it stopped when the host sends the rest (an HTTP
+  few seconds; after a wrong copy a press cuts the hour short only once, as each try is a whole
+  download, and when that try comes out wrong too, presses until the hour is up get the new error
+  code `stt_download_broken`, "The speech download broke. Atlas retries later." A cut download goes on from where it stopped when the host sends the rest (an HTTP
   range): each local model's partial file is kept across the others' installs, since the loop
   installs the chosen model and the speaker labels one at a time. A partial file the host won't go
-  on from (416), or that comes out wrong, is dropped and the file fetched whole at once; only a
-  whole copy that comes out wrong waits the hour. Only a download that fetches
+  on from (416, or any other 4xx), or that comes out wrong, is dropped and the file fetched whole
+  at once; a host busy for now (408, 429) fails the try like a network failure and keeps the
+  file. Only a whole copy that comes out wrong waits the hour. At each start the engine deletes the
+  partial files of the models neither Dictate nor meetings hear with any more, so switching to
+  Deepgram mid-download doesn't keep up to 700 MB. Only a download that fetches
   something logs it, and a failure logs once with its wait. Once the model is there the loop hears half a second of
   silence with it, once per engine: the first run after the download took about 5 s, later ones
   about 0.5 s.
@@ -74,15 +79,22 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   The microphone can hear the tone through the speakers, and in the container the model heard
   it as a word ("Full.", "Sure.", "Four.") in about half of all presses: a tapped press that heard
   nothing stayed open, a double tap pasted the word, and a word said over the tone came out
-  "Please do not know." So the desktop holds the microphone's first 1.2 s after the tone, notches
-  the tone's two notes (`START_TONE_HZ`) out of it, and fades out what is left only where it is
-  quieter than -45 dBFS or shorter than 80 ms (`withoutToneEcho`): the echo cancelling lets the
-  tone's first 40 to 50 ms through, then a residue about -62 dBFS for a quarter second, and a
-  voice is louder and longer. A press let go inside that moment sends what it held, cleaned,
-  before asking for its words. On the verifier's 90 saved looks, re-heard by the real model this
-  way, none of the 7 tone words survived, no word appeared, and every "Please." was kept; in the
-  container afterwards, 6 tone-only presses ended with nothing pasted and 8 presses of "Please."
-  in the first second pasted it. With the tone gone, any word keeps a tapped press open, whatever
+  "Please do not know." So the desktop holds the microphone's first 1.2 s after the tone and fades
+  out of it, on the microphone's own loudness, what is quieter than -51 dBFS, or a sound that
+  starts in its first 0.4 s and lasts under 80 ms (`withoutToneEcho`); either is enough. The echo
+  cancelling lets a burst of the tone through, 40 to 70 ms long from 90 to 120 ms after it plays,
+  then a residue about -62 dBFS for a quarter second; a soft voice is about -42 dBFS, and a user
+  answering the tone hasn't begun speaking by 0.4 s, so after that a sound of any length is kept.
+  The moment goes back to the microphone's own audio over its first and last 20 ms, so it meets
+  the audio around it with no jump. Nothing is notched: notching the tone's notes cut 7 to 11 dB
+  from 450 to 1000 Hz, where open vowels ("OK", "Not now") carry most of their sound. A press let
+  go inside that moment sends what it held, cleaned, before asking for its words. Re-heard by the
+  real model with an earlier version of this cleaning (a notch, -45 dBFS, 80 ms anywhere), none of
+  the verifier's 7 tone words survived in its 90 saved looks, no word appeared, and every
+  "Please." was kept; in the container afterwards, 6 tone-only presses ended with nothing pasted
+  and 8 presses of "Please." in the first second pasted it. The rule now fades every tone burst
+  in those looks and keeps every word whole. It relies on the echo cancelling: without it the
+  whole tone would reach the engine. With the tone gone, any word keeps a tapped press open, whatever
   the room or the voice's level: losing what the user said is worse than a press held open.
   Two loudness checks and then a rule on word times came first and lost words (2026-12-08): sound
   since the tone counted any room as speech; 2.5 times the room's quietest moment dropped speech
@@ -91,8 +103,9 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
 - **A tapped press that heard no words says so.** It ends with "Didn't catch that." (or, while
   the key is still being taught, how to speak) instead of vanishing.
 - **The local model hears a long quiet as a pause.** Handed "Please." and 11 s of quiet in one
-  run, the model pasted "Please, you can see that we'll see."; so every local run has each stretch
-  quieter than -60 dBFS for over a second cut to half a second. No word is that quiet that long.
+  run, the model pasted "Please, you can see that we'll see."; so every local Dictate and Compose
+  take has each stretch quieter than -60 dBFS for over a second cut to half a second. No word is
+  that quiet that long. Meetings, voice notes and uploaded recordings are heard as they are.
 - **A long take is heard in parts, and only whole.** A take past 20 s is heard in parts cut at
   the user's pauses while they speak, since a whole two-minute take took 4.6 s; each part's text
   goes out as a partial. Once the user lets go, the part in flight and then what is left, in
@@ -128,8 +141,12 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   none was seen in the container, where the tone was every phantom the verifier found.
 - The microphone's first 1.2 s after the tone reach the engine 1.2 s late, so the first partial
   of a tapped press comes about a second later than before.
-- A soft word quieter than -45 dBFS and shorter than 80 ms in that moment is faded out with the
-  tone's echo; a voice that quiet is below what the echo cancelling leaves of the tone.
+- A sound shorter than 80 ms starting within 0.4 s of the tone, or any sound quieter than
+  -51 dBFS in the 1.2 s after it, is faded out with the tone's echo; a syllable that short and
+  that early, or a voice that quiet, is lost.
+- Without echo cancelling (a microphone the browser can't cancel the speakers from), the whole
+  tone reaches the engine.
+- An older desktop shows `stt_download_broken` as "Atlas can't be reached."
 - Esoteria's hosted engines also default to local unless their profiles choose Deepgram.
 - An older desktop shows `stt_preparing` as "Atlas can't be reached."
 - models.yaml's `stt.model` still names Deepgram's model; the `deepgram-nova-3` id only chooses

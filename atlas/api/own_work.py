@@ -60,7 +60,7 @@ from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.tidy_up import TidyUp
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.approvals import secure_form_fills
-from atlas.config_voice import speech_model
+from atlas.config_voice import meeting_speech_model, speech_model
 from atlas.connections import campaign_opt_outs
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
@@ -563,8 +563,16 @@ def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
 
 
 def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
+    if "local_models" not in work:
+        return []
     chosen = speech_model()
-    if "local_models" not in work or not isinstance(chosen, LocalModel):
+    heard_here = [
+        model for model in (chosen, meeting_speech_model()) if isinstance(model, LocalModel)
+    ]
+    if heard_here:
+        heard_here.append(SPEAKER_LABELS)
+    local_models.drop_unfinished(*heard_here)
+    if not isinstance(chosen, LocalModel):
         return []
     devices, clock, models = engine.devices, engine.using.clock, engine.speech_downloads
     warmed = False

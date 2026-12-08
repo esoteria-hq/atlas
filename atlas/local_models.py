@@ -25,7 +25,8 @@ from atlas.speech_models import RUNTIME_VERSION, RUNTIMES, LocalModel, Pinned
 logger = logging.getLogger(__name__)
 
 # A failed download waits this long before it is tried again, twice as long after each failure
-# in a row, up to `RETRY_LONGEST`; one that arrived wrong (it would again) waits the longest.
+# in a row, up to `RETRY_LONGEST`; one that arrived wrong (it would again) waits the longest, and
+# a press may cut that wait short only once.
 RETRY_AFTER = 30.0
 RETRY_LONGEST = 3600.0
 
@@ -135,6 +136,8 @@ class LocalModels:
         self._next_try: dict[str, float] = {}
         self._wanted: set[str] = set()
         self._tried_at: dict[str, float] = {}
+        self._bad_copy: set[str] = set()
+        self._broken: set[str] = set()
 
     def state(self, model: LocalModel) -> ModelState:
         if on_disk(model) is not None:
@@ -156,8 +159,15 @@ class LocalModels:
         self._wanted.add(model.id)
         return now is None or self._may_try(model, now)
 
+    def broken(self, model: LocalModel, now: float) -> bool:
+        """Whether `model`'s download came out wrong, and so did the extra try a press made of it
+        meanwhile: until its wait runs out no press tries it again, as each try is a whole
+        download."""
+        return model.id in self._broken and now < self._next_try.get(model.id, now)
+
     def _may_try(self, model: LocalModel, now: float) -> bool:
-        return now - self._tried_at.get(model.id, float("-inf")) >= RETRY_AFTER
+        tried_at = self._tried_at.get(model.id, float("-inf"))
+        return now - tried_at >= RETRY_AFTER and not self.broken(model, now)
 
     async def fetch(self, *models: LocalModel, http: httpx.AsyncClient | None = None) -> Installed:
         """`install`, with `models` read as downloading meanwhile and failed if it raises."""
@@ -185,8 +195,12 @@ class LocalModels:
             return
         if not wanted and now < self._next_try.get(model.id, now):
             return
+        pressed_after_bad_copy = model.id in self._bad_copy and now < self._next_try.get(
+            model.id, now
+        )
         self._wanted.discard(model.id)
         self._tried_at[model.id] = now
+        self._broken.discard(model.id)
         try:
             await self.fetch(model)
         except LocalModelsUnavailable as unavailable:
@@ -194,6 +208,11 @@ class LocalModels:
             wait = min(RETRY_AFTER * 2 ** (failures - 1), RETRY_LONGEST)
             if isinstance(unavailable, BadCopy):
                 wait = RETRY_LONGEST
+                self._bad_copy.add(model.id)
+                if pressed_after_bad_copy:
+                    self._broken.add(model.id)
+            else:
+                self._bad_copy.discard(model.id)
             self._next_try[model.id] = now + wait
             logger.warning(
                 "Local speech model %s didn't download (%s); trying again in %d s",
@@ -203,6 +222,21 @@ class LocalModels:
             )
         else:
             self._failures.pop(model.id, None)
+            self._bad_copy.discard(model.id)
+
+
+def drop_unfinished(*kept: LocalModel) -> None:
+    """Deletes the partial files of the local models no feature here hears with any more but
+    `kept`'s (up to 700 MB a download stopped midway leaves), unless an install is running."""
+    folder = paths.local_models_dir()
+    if not folder.is_dir():
+        return
+    with LockFile(folder / ".install.lock") as lock:
+        if not lock.take(wait=False):
+            return
+        for model in speech_models.LOCAL_MODELS:
+            if model not in kept:
+                _partial(folder / model.weights.name).unlink(missing_ok=True)
 
 
 def _network() -> httpx.AsyncClient:
@@ -307,8 +341,9 @@ async def _fetch(http: httpx.AsyncClient, pinned: Pinned, partial: Path, have: i
     )
     headers = {"Range": f"bytes={have}-"} if have else {}
     async with http.stream("GET", pinned.url, headers=headers, follow_redirects=True) as response:
-        if have and 400 <= response.status_code < 500:
-            raise _StartAgain
+        status = response.status_code
+        if have and 400 <= status < 500 and status not in (408, 429):
+            raise _StartAgain  # a host busy for now (408, 429) fails the try and keeps the file
         response.raise_for_status()
         rest = response.status_code == 206 and response.headers.get("content-range", "").startswith(
             f"bytes {have}-"

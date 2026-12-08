@@ -32,6 +32,7 @@ from atlas.voice import dictate
 from atlas.voice.stt import (
     SpeechStream,
     SpeechToText,
+    SpeechToTextBroken,
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
 )
@@ -79,8 +80,8 @@ async def _serve(
         await listen(socket, speech_to_text, clock)
     except _BadFrame:
         await _fail(socket, "bad_request")
-    except _Gone:
-        pass
+    except (_Gone, WebSocketDisconnect):
+        pass  # the desktop left; a send to it found out first
     await _close(socket)
 
 
@@ -115,11 +116,13 @@ async def _heard(
     started_at = clock()
 
     async def relay_partial(text: str) -> None:
-        await socket.send_text(TranscriptPartial(text=text).model_dump_json(exclude_none=True))
+        with suppress(WebSocketDisconnect):  # the desktop left: the take ends on its own
+            await socket.send_text(TranscriptPartial(text=text).model_dump_json(exclude_none=True))
 
     async def relay_checked(heard_ms: int) -> None:
         partial = TranscriptPartial(text="", heard_ms=heard_ms)
-        await socket.send_text(partial.model_dump_json(exclude_none=True))
+        with suppress(WebSocketDisconnect):
+            await socket.send_text(partial.model_dump_json(exclude_none=True))
 
     try:
         stream = await speech_to_text.open(
@@ -127,6 +130,9 @@ async def _heard(
         )
     except SpeechToTextPreparing:
         await _fail(socket, "stt_preparing")
+        return None
+    except SpeechToTextBroken:
+        await _fail(socket, "stt_download_broken")
         return None
     except SpeechToTextUnavailable:
         await _fail(socket, "stt_unavailable")
@@ -232,7 +238,8 @@ def _save(take: takes.Take) -> None:
 
 
 async def _fail(socket: WebSocket, code: VoiceErrorCode) -> None:
-    await socket.send_text(VoiceError(code=code).model_dump_json())
+    with suppress(WebSocketDisconnect):
+        await socket.send_text(VoiceError(code=code).model_dump_json())
     await _close(socket)
 
 

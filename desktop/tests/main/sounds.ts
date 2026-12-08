@@ -44,10 +44,10 @@ function startTone(): Float64Array {
 }
 
 /** The start tone as the mic hears it through the echo cancelling, as measured in the container:
- * the tone's first 45 ms, then a residue about -62 dBFS fading out over a quarter second. */
-export function toneEcho(into: Float64Array, fromMs: number): void {
+ * the tone's first `burstMs` (40-70 ms), then a residue about -62 dBFS fading out over a quarter second. */
+export function toneEcho(into: Float64Array, fromMs: number, burstMs = 45): void {
   startTone()
-    .slice(0, at(45))
+    .slice(0, at(burstMs))
     .forEach((v, i) => (into[at(fromMs) + i] = (into[at(fromMs) + i] ?? 0) + v * 32_768));
   const tail = hiss(at(250), 32_768 * 10 ** (-62 / 20));
   tail.forEach((v, i) => {

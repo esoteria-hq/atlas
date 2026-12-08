@@ -176,9 +176,10 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   without words once 4 s past its start tone were heard, by `heard_ms` when the engine sends it
   and by the clock when it doesn't, and 12 s after the tone whatever it says, with "Didn't catch
   that."; any word keeps it open. The desktop holds the mic's first 1.2 s after the start tone and
-  sends it with the tone heard back through the speakers taken out (`withoutToneEcho`), so no
-  engine hears the tone as a word. Each local run hears a stretch quieter than -60 dBFS for over a
-  second as half a second of pause. A take longer than 20 s is heard in parts while
+  sends it with the tone heard back through the speakers taken out (`withoutToneEcho`: what is
+  quieter than -51 dBFS, or shorter than 80 ms and starting in its first 0.4 s, is faded out), so
+  no engine hears the tone as a word. Each local Dictate and Compose take hears a stretch quieter
+  than -60 dBFS for over a second as half a second of pause. A take longer than 20 s is heard in parts while
   the user speaks, each cut at the quietest 50 ms of its last 4 s and sent as a
   `transcript.partial`, so only its last part is heard once they let go. The part in flight, then
   what is left in parts (a Retry sends a whole kept take at once), are heard each within 30 s
@@ -187,7 +188,9 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   drops the take (the desktop's Esc). The desktop waits 10 s longer (`FINAL_TEXT_WITHIN_MS`) from
   the engine's last `transcript.partial` for `transcript.final`. While the model isn't on disk a press is refused with
   `stt_preparing` when it is missing, downloading, or failed and the press starts another try (the
-  desktop's "Speech is still downloading. Try again soon."), and `stt_unavailable` within 30 s
+  desktop's "Speech is still downloading. Try again soon."), `stt_download_broken` while a copy
+  that came out wrong waits its hour after a press's one extra try came out wrong too ("The speech
+  download broke. Atlas retries later."), and `stt_unavailable` within 30 s
   of the last try or when this computer has no runtime (Windows); a refused
   press asks for the model, and the engine's `local_models` loop (`LocalModels.keep_ready`, every
   5 s under `atlas serve`) downloads it then, or once a desktop is on the device line, so never
@@ -195,8 +198,9 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   as long after each failure in a row up to an hour, an hour after a copy with the wrong size or
   checksum, or at a press once 30 s have passed since the last try; a cut download goes on from
   its `.partial` file with an HTTP range when the host sends one (every local model's partial is
-  kept across the others' installs), and one the host won't range or that comes out wrong is
-  fetched whole at once; once the model is on disk the loop hears it once (`local_stt.warm_up`), so the
+  kept across the others' installs, and at each start those of models nothing here hears with are
+  deleted), and one the host won't range (a 4xx but 408 or 429, which keep it) or that comes out
+  wrong is fetched whole at once; once the model is on disk the loop hears it once (`local_stt.warm_up`), so the
   first press doesn't pay for loading it; it downloads the speaker labels model for chat
   recordings and meetings the same way. Each engine keeps its own `LocalModels`
   (`Engine.speech_downloads`). `speech_model: deepgram-nova-3` sends both to Deepgram on
