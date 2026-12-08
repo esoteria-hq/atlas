@@ -59,15 +59,15 @@ class PublicNetwork(httpcore.AsyncNetworkBackend):
 
 
 class _Stream(httpx.AsyncByteStream):
-    def __init__(self, response: httpcore.Response) -> None:
-        self._response = response
+    def __init__(self, response: httpcore.Response, most_bytes: int) -> None:
+        self._response, self._most_bytes = response, most_bytes
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         size = 0
         try:
             async for chunk in self._response.aiter_stream():
                 size += len(chunk)
-                if size > 2 * 1024 * 1024:
+                if size > self._most_bytes:
                     raise httpx.ReadError("The server's response exceeds Atlas's size limit.")
                 yield chunk
         except httpcore.TimeoutException as error:
@@ -80,11 +80,17 @@ class _Stream(httpx.AsyncByteStream):
 
 
 class PublicTransport(httpx.AsyncBaseTransport):
-    """Use the original origin for pooling and TLS, a validated literal IP for the socket."""
+    """Use the original origin for pooling and TLS, a validated literal IP for the socket; a
+    response longer than `most_bytes` fails as it is read."""
 
     def __init__(
-        self, *, network: httpcore.AsyncNetworkBackend | None = None, look_up: LookUp = look_up
+        self,
+        *,
+        network: httpcore.AsyncNetworkBackend | None = None,
+        look_up: LookUp = look_up,
+        most_bytes: int = 2 * 1024 * 1024,
     ) -> None:
+        self._most_bytes = most_bytes
         self._pool = httpcore.AsyncConnectionPool(
             network_backend=PublicNetwork(
                 network or cast(httpcore.AsyncNetworkBackend, httpcore.AnyIOBackend()), look_up
@@ -133,7 +139,7 @@ class PublicTransport(httpx.AsyncBaseTransport):
         return httpx.Response(
             response.status,
             headers=response.headers,
-            stream=_Stream(response),
+            stream=_Stream(response, self._most_bytes),
             extensions=cast(dict[str, Any], response.extensions),  # pyright: ignore[reportUnknownMemberType] - httpcore types its extensions loosely
         )
 
