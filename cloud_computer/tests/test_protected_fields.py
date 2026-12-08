@@ -458,11 +458,6 @@ def test_going_back_or_forward_from_a_refused_page_checks_only_where_it_lands(
     assert filled.json()["fields"] == "filled", filled.text
     assert "935824" not in filled.text
 
-    refreshed = service.post("/browser/history", json={**ASKER, "action": "refresh"})
-    assert refreshed.status_code == 409, refreshed.text
-    assert refreshed.json()["fields"] == "filled", refreshed.text
-    assert "935824" not in refreshed.text
-
     left_filled = service.post("/browser/back", json=ASKER)
     assert left_filled.status_code == 200, left_filled.text
     assert "$40 per seat each month" in left_filled.json()["snapshot"]
@@ -472,6 +467,52 @@ def test_going_back_or_forward_from_a_refused_page_checks_only_where_it_lands(
     assert returned_filled.status_code == 409, returned_filled.text
     assert returned_filled.json()["fields"] == "filled", returned_filled.text
     assert "935824" not in returned_filled.text
+
+
+def test_refresh_on_a_page_holding_a_filled_password_is_refused_without_reloading(
+    service: TestClient, pages: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    send = CDPClient.send_raw
+    armed = False
+    reloaded = False
+
+    async def chrome(
+        client: CDPClient,
+        method: str,
+        params: dict[str, Any] | None = None,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
+        nonlocal armed, reloaded
+        if method == "Page.reload":
+            reloaded = True
+        if armed and session_id:
+            armed = False
+            await send(
+                client,
+                "Runtime.evaluate",
+                {"expression": "document.querySelector('input').value = 'typed-by-the-user'"},
+                session_id,
+            )
+        return await send(client, method, params, session_id)
+
+    monkeypatch.setattr(CDPClient, "send_raw", chrome)
+    page = service.post(
+        "/browser/navigate", json={**ASKER, "url": pages + "/empty-credential.html"}
+    )
+    assert page.status_code == 200, page.text
+
+    armed = True
+    refreshed = service.post("/browser/history", json={**ASKER, "action": "refresh"})
+    assert not armed
+    assert refreshed.status_code == 409, refreshed.text
+    assert refreshed.json()["fields"] == "filled", refreshed.text
+    assert "typed-by-the-user" not in refreshed.text
+    assert not reloaded
+
+    still_filled = service.post("/browser/snapshot", json=ASKER)
+    assert still_filled.status_code == 409, still_filled.text
+    assert still_filled.json()["fields"] == "filled", still_filled.text
+    assert "typed-by-the-user" not in still_filled.text
 
 
 def test_switching_tabs_away_from_a_refused_page_checks_only_the_tab_it_switches_to(
