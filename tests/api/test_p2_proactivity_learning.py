@@ -11,7 +11,10 @@ from atlas.memory import lessons
 from atlas.store import cards_log, cards_log_view, observations
 from atlas.store.db import connect
 from tests.api.conftest import MovableClock, Rpc
-from tests.api.test_dismiss_reason import _preferences, result_card
+from tests.api.test_dismiss_reason import (
+    _preferences,  # pyright: ignore[reportPrivateUsage] - test reads saved preferences
+    result_card,
+)
 from tests.store.cards_log_records import DAY, NOW, draft, sent, wake_up
 
 
@@ -46,7 +49,11 @@ def test_decision_state_includes_active_lessons_block(clock: MovableClock) -> No
         context={"message": {"subject": "Weekly digest", "sender": {"address": "news@acme.com"}}},
     )
     with closing(connect()) as database:
-        using = Using(database, providers=None, clock=clock)  # type: ignore[arg-type]
+        using = Using(
+            database,
+            providers=None,  # pyright: ignore[reportArgumentType] - state() does not use providers
+            clock=clock,
+        )
         text = ambient_decision.state(using, obs, [])
 
     assert "What Atlas has learned from past feedback" in text

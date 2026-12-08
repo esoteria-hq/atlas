@@ -172,7 +172,7 @@ function diffLineClass(line: string): string {
   }
   if (line.startsWith("@@")) return "text-ink-3";
   if (line.startsWith("+")) return "bg-paper-3 text-ink";
-  if (line.startsWith("-")) return "bg-warn-soft text-warn";
+  if (line.startsWith("-")) return "bg-paper text-ink-3";
   return "text-ink-2";
 }
 
@@ -183,8 +183,8 @@ function Step({ step }: { step: CodingJobStep }) {
       ? "alert"
       : "clock";
   const output = step.output?.trim();
-  const header = (
-    <div className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">
+  const content = (
+    <>
       <Icon
         name={icon}
         size="xs"
@@ -192,24 +192,14 @@ function Step({ step }: { step: CodingJobStep }) {
       />
       <span className="flex-none font-medium">{stepWords(step.tool)}</span>
       {step.title && <span className="min-w-0 truncate text-ink-3">{step.title}</span>}
-    </div>
+    </>
   );
   if (!output) {
-    return (
-      <li className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">
-        <Icon
-          name={icon}
-          size="xs"
-          className={cn("flex-none", STEP_FAILED.has(step.status) ? "text-warn" : "text-ink-3")}
-        />
-        <span className="flex-none font-medium">{stepWords(step.tool)}</span>
-        {step.title && <span className="min-w-0 truncate text-ink-3">{step.title}</span>}
-      </li>
-    );
+    return <li className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">{content}</li>;
   }
   return (
     <li className="flex min-w-0 flex-col gap-1">
-      {header}
+      <div className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">{content}</div>
       <details className="ml-5 text-faint text-ink-3">
         <summary className="cursor-pointer select-none">Output</summary>
         <pre className="mt-1 mb-0 max-h-48 overflow-auto rounded-md border border-hairline bg-paper-2 p-2 font-mono text-faint whitespace-pre-wrap text-ink-2">

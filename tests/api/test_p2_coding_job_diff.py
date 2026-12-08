@@ -10,7 +10,10 @@ from tests.api.picked_repository import fake_providers as fake_providers
 from tests.api.picked_repository import github as github
 from tests.api.picked_repository import picked as picked
 from tests.api.rpc import Rpc
-from tests.api.test_ws_coding_job_cards import _launched, _until_state
+from tests.api.test_ws_coding_job_cards import (
+    _launched,  # pyright: ignore[reportPrivateUsage] - test reuses launch helper
+    _until_state,  # pyright: ignore[reportPrivateUsage] - test reuses state wait helper
+)
 from tests.api.test_ws_coding_jobs import RELAY
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI

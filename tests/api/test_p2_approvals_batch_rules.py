@@ -26,9 +26,10 @@ def test_non_chat_wake_up_email_cards_batch_across_sessions_on_same_account(
     second = a_card(("wake-2", account), "email.send", follow_up("sam@acme.com"))
 
     found = groups(rpc)
-    assert found[first] is not None
-    assert found[first] == found[second]
-    assert found[first].startswith("own_work|email.send|")
+    first_group = found[first]
+    assert first_group is not None
+    assert first_group == found[second]
+    assert first_group.startswith("own_work|email.send|")
 
 
 def test_domain_pattern_rule_covers_matching_recipients_and_respects_ask_first_and_floor() -> None:
@@ -46,7 +47,7 @@ def test_domain_pattern_rule_covers_matching_recipients_and_respects_ask_first_a
             session_id="chat-1",
             tool_call_id="tc-1",
             kind="email.send",
-            account="rep@atlas.test",
+            account="user@atlas.test",
             connection_id="gmail-1",
             payload={"to": ["dana@acme.com"], "subject": "Hi", "body": "Checking in"},
             summary="Email Dana",
@@ -57,7 +58,7 @@ def test_domain_pattern_rule_covers_matching_recipients_and_respects_ask_first_a
             session_id="chat-1",
             tool_call_id="tc-2",
             kind="email.send",
-            account="rep@atlas.test",
+            account="user@atlas.test",
             connection_id="gmail-1",
             payload={
                 "to": ["dana@acme.com", "ceo@other.io"],
@@ -72,7 +73,7 @@ def test_domain_pattern_rule_covers_matching_recipients_and_respects_ask_first_a
             session_id="chat-1",
             tool_call_id="tc-3",
             kind="email.send",
-            account="rep@atlas.test",
+            account="user@atlas.test",
             connection_id="gmail-1",
             payload={
                 "to": [f"u{i}@acme.com" for i in range(11)],

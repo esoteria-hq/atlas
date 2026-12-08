@@ -21,7 +21,7 @@ export function RunMark({ state }: { state: RunState }) {
       <span
         aria-hidden="true"
         data-dot="skipped"
-        className="mt-[7px] ml-[3.5px] size-[7px] rounded-full border-[1.5px] border-warn bg-transparent"
+        className="mt-[7px] ml-[3.5px] size-[7px] rounded-full border-[1.5px] border-ink-3 bg-transparent"
       />
     );
   return (

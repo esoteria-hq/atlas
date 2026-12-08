@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
 import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
 import { FadeScroll } from "../../components/fade-scroll";
+import { Icon } from "../../components/icon";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import {
@@ -392,11 +393,11 @@ function SessionRow({
           className={cn(
             "mr-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-md text-faint text-ink-3 transition-opacity hover:bg-paper-3 hover:text-ink",
             pinned
-              ? "opacity-100 text-grow"
+              ? "opacity-100 text-ink"
               : "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100",
           )}
         >
-          {pinned ? "★" : "☆"}
+          <Icon name="pin" size="xs" />
         </button>
       )}
       {fresh && (

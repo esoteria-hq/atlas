@@ -191,7 +191,7 @@ export function RoutineRuns({
                   className="w-full resize-y rounded-[10px] bg-paper-3 px-3 py-2 font-mono text-faint text-ink outline-none focus-visible:outline-2 focus-visible:outline-ink"
                 />
                 {instructionProblem && (
-                  <p role="alert" className="m-0 text-faint text-warn">
+                  <p role="alert" className="m-0 text-faint font-medium text-ink-2">
                     {instructionProblem}
                   </p>
                 )}
@@ -256,7 +256,7 @@ export function RoutineRuns({
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="label m-0">Recent runs</h3>
         {skippedCount > 0 && (
-          <span className="text-faint text-warn">
+          <span className="text-faint font-medium text-ink-2">
             {skippedCount} skipped {skippedCount === 1 ? "run" : "runs"}
           </span>
         )}

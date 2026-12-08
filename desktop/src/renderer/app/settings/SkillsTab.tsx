@@ -252,7 +252,7 @@ function InspectSkillDrawer({
             <span>Version {skill.version}</span>
             <span>{skill.enabled ? "Enabled" : "Disabled"}</span>
           </div>
-          {skill.problem && <p className="m-0 text-meta text-warn">{skill.problem}</p>}
+          {skill.problem && <p className="m-0 text-meta font-medium text-ink-2">{skill.problem}</p>}
           {skill.description && <p className="m-0 text-body text-ink-2">{skill.description}</p>}
           {skill.files.length > 0 && (
             <div className="flex flex-col gap-1">

@@ -98,41 +98,27 @@ def enqueue(
         if not dry_run:
             routine_memory.ensure(database, routine.id, memory_scope)
         session_id = uuid.uuid4().hex
-        # A routine's run gets chat's tools but asking (`toolsets.TOOLSETS["routine"]`);
-        # Atlas's own check of an Open item may ask; a dry run gets only read-only tools.
         check = _is_check(database, routine.id)
         toolset = "routine_dry_run" if dry_run else ("proactive" if check else "routine")
         effective_occurrence = (
             occurrence or f"dry_run:{uuid.uuid4().hex}" if dry_run else occurrence
         )
         because = _because(effective_occurrence, event)
-        opening = _opening(routine, because, what_changed)
-        if dry_run:
-            opening = (
-                "Dry run (read-only preview): inspect what you would do and report it clearly"
-                " without sending messages, creating drafts, or modifying external state.\n\n"
-                + opening
-            )
         agent.run(
             session_id,
             routine.instruction,
             trigger="event" if event else "job",
-            # A run a change started is still the routine's run, never a wake-up of Atlas's own.
             surface="routine",
             toolset=toolset,
             instructions=routine_block.text(
                 database,
                 routine,
                 rep_timezone(),
-                # Named now for a routine saved before task folders; every run shares it.
                 folder=task_folders.of_routine(database, routine.id, routine.name, now=now)
                 if cloud_computer_configured()
                 else None,
             ),
-            model_text=opening,
-            # A saved routine's run and an Open item's check are Subagents reporting to the
-            # Coordinator (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
-            # A dry run runs as its own read-only RunKind (`routine_dry_run`).
+            model_text=_opening_for_run(routine, because, what_changed, dry_run=dry_run),
             subagent_type=None if dry_run else ("openItemCheck" if check else "routineRun"),
             description=f"{routine.name} (dry run)" if dry_run else routine.name,
         )
@@ -189,6 +175,18 @@ def first_message(database: sqlite3.Connection, task: tasks.Task, now: float) ->
         ],
     )
     routines.started(database, task.id, now)
+
+
+def _opening_for_run(
+    routine: routines.Routine, because: str, what_changed: str | None, *, dry_run: bool
+) -> str:
+    opening = _opening(routine, because, what_changed)
+    if not dry_run:
+        return opening
+    return (
+        "Dry run (read-only preview): inspect what you would do and report it clearly"
+        " without sending messages, creating drafts, or modifying external state.\n\n" + opening
+    )
 
 
 def _opening(
