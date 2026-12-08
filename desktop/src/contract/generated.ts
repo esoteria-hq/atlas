@@ -3184,6 +3184,7 @@ export interface CodingJobStep {
   tool: string;
   status: string;
   title: string;
+  output?: string | null;
 }
 
 export type CodingJobRole = "user" | "assistant";
@@ -3211,6 +3212,7 @@ export interface CodingJobWorkResult {
   summary?: string | null;
   commits?: string[];
   unavailable?: string | null;
+  diff?: string | null;
 }
 
 // atlas.api.contracts.coding_tool_setup: The user's Coding tool setup over the device line
@@ -6948,6 +6950,7 @@ export interface CodingToolStep {
   tool: string;
   status: string;
   title: string;
+  output?: string | null;
 }
 
 /**
@@ -6970,6 +6973,7 @@ export interface CodingTranscriptResult {
   job_id: JobId;
   entries: CodingTranscriptEntry[];
   cut?: boolean;
+  diff?: string | null;
 }
 
 export interface CodingCommit {

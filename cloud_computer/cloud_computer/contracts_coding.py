@@ -195,6 +195,7 @@ class ToolStep(Contract):
     tool: str
     status: str
     title: str
+    output: str | None = None
 
 
 class TranscriptEntry(Contract):
@@ -210,3 +211,4 @@ class CodingTranscript(Contract):
     job_id: str
     entries: list[TranscriptEntry]
     cut: bool = False
+    diff: str | None = None

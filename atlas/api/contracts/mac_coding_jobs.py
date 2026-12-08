@@ -219,6 +219,7 @@ class CodingToolStep(BaseModel):
     tool: str
     status: str
     title: str
+    output: str | None = None
 
 
 class CodingTranscriptEntry(BaseModel):
@@ -243,6 +244,7 @@ class CodingTranscriptResult(BaseModel):
     job_id: JobId
     entries: list[CodingTranscriptEntry]
     cut: bool = False
+    diff: str | None = None
 
 
 class CodingCommit(BaseModel):

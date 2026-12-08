@@ -8,6 +8,7 @@ import { isRecord } from "../../shared/narrow";
 export const MOST_ENTRIES = 400;
 export const MOST_WORDS = 20_000;
 const MOST_TITLE = 500;
+const MOST_OUTPUT = 4_000;
 
 /** One message as it is being read: its words so far and each tool it ran, a step's status
  * changing as its result comes. */
@@ -21,8 +22,10 @@ export function said(role: Said["role"], text?: string): Said {
   return { role, texts: text === undefined ? [] : [text], tools: [] };
 }
 
-export function step(tool: string, status: string, title: string): CodingToolStep {
-  return { tool, status, title: title.slice(0, MOST_TITLE) };
+export function step(tool: string, status: string, title: string, output?: string): CodingToolStep {
+  const trimmed = output?.trim();
+  const base: CodingToolStep = { tool, status, title: title.slice(0, MOST_TITLE) };
+  return trimmed ? { ...base, output: trimmed.slice(0, MOST_OUTPUT) } : base;
 }
 
 const TARGETS = [
@@ -59,7 +62,11 @@ export function fromRepository(
   const within = (title: string) => title.replaceAll(`${root}/`, "").replace(bare, ".");
   return entries.map((entry) => ({
     ...entry,
-    tools: (entry.tools ?? []).map((each) => ({ ...each, title: within(each.title) })),
+    tools: (entry.tools ?? []).map((each) => ({
+      ...each,
+      title: within(each.title),
+      ...(each.output ? { output: within(each.output) } : {}),
+    })),
   }));
 }
 
@@ -103,8 +110,10 @@ function openCodeReply(message: Record<string, unknown>): Said {
     if (part["type"] !== "tool") continue;
     const state = isRecord(part["state"]) ? part["state"] : {};
     const given = isRecord(state["input"]) ? state["input"] : {};
+    const rawOutput = state["output"] ?? state["error"];
+    const output = typeof rawOutput === "string" ? rawOutput : undefined;
     reply.tools.push(
-      step(String(part["name"] ?? ""), String(state["status"] ?? ""), target(given)),
+      step(String(part["name"] ?? ""), String(state["status"] ?? ""), target(given), output),
     );
   }
   return reply;
