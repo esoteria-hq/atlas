@@ -32,11 +32,12 @@ no AI provider, and said disconnecting deletes nothing Atlas read.
   of that list (block or warn), with no change to its shape.
 - **Disconnect Google asks: keep what Atlas read, or delete it.** Keep is the default and works as
   before. Delete sends `connection.remove` with `forget`, which deletes what Atlas kept from that
-  account (`store.connection_forget`), even when Google won't sign Atlas out, before the
-  connection goes so pressing again finishes a removal that stopped partway. The connection is
-  then kept as forgotten, and each table holding what Atlas read refuses a row for it (a trigger
-  per table), so a Gmail notice, first look or chat run still reading when the delete finished
-  keeps nothing; a connection id is never reused. The chats, Rolodex, memory, cards, meetings
+  account (`store.connection_forget`), even when Google won't sign Atlas out, in one
+  transaction with the connection, so a removal that stopped before it keeps the connection to
+  press again, or to reconnect as it was. The connection is kept as forgotten in that same
+  transaction, and each table holding what Atlas read refuses a row for it (a trigger per table),
+  so a Gmail notice, first look or chat run still reading when the delete finished keeps nothing;
+  the account connected again comes back under a new id. The chats, Rolodex, memory, cards, meetings
   Atlas recorded and the files it put in Drive stay: they are what the user and Atlas made, and
   Forget everything deletes them. Only Google offers the choice for now.
 - **Switch account asks the same about the account it lets go**, and passes the answer to that

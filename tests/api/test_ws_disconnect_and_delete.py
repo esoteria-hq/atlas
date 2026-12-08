@@ -10,8 +10,7 @@ from fastapi.testclient import TestClient
 from atlas.api import connections
 from atlas.integrations import google_event_bindings
 from atlas.integrations.google_event_bindings import Binding
-from atlas.store import connection_forget, observations
-from atlas.store.connections import find_connection
+from atlas.store import observations
 from atlas.store.db import connect
 from atlas.store.observations import Observation
 from tests.api.google_accounts import connect_google, connect_microsoft
@@ -203,16 +202,20 @@ def test_deleting_goes_ahead_when_google_refuses_to_sign_atlas_out(
     assert rpc.call("connection.list")["connections"] == []
 
 
+def _engine_quits(_: str) -> None:
+    raise RuntimeError("the engine quit")
+
+
 def test_a_delete_stopped_before_the_connection_went_ends_the_same_when_pressed_again(
-    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     priya = connect_google(rpc, browser, fake_google, "priya@acme.com")
     _bind(priya, PRIYAS_ROUTE)
     _seed(priya, "priya@acme.com", PRIYAS_ROUTE)
-    with closing(connect()) as database:
-        connection = find_connection(database, priya)
-        assert connection is not None
-        connection_forget.forget(database, connection, [PRIYAS_ROUTE])
+    with monkeypatch.context() as cut:
+        cut.setattr(connections, "delete_tokens", _engine_quits)
+        with pytest.raises(RpcError):
+            rpc.call("connection.remove", {"connection_id": priya, "forget": True})
 
     assert rpc.call("connection.remove", {"connection_id": priya, "forget": True}) == {}
 
@@ -255,12 +258,8 @@ def test_a_delete_cut_short_leaves_the_account_readable_when_connected_again(
     rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     priya = connect_google(rpc, browser, fake_google, "priya@acme.com")
-
-    def engine_quits(_: str) -> None:
-        raise RuntimeError("the engine quit")
-
     with monkeypatch.context() as cut:
-        cut.setattr(connections, "delete_tokens", engine_quits)
+        cut.setattr(connections, "delete_tokens", _engine_quits)
         with pytest.raises(RpcError):
             rpc.call("connection.remove", {"connection_id": priya, "forget": True})
     again = connect_google(rpc, browser, fake_google, "priya@acme.com")
@@ -268,7 +267,11 @@ def test_a_delete_cut_short_leaves_the_account_readable_when_connected_again(
 
     with closing(connect()) as database:
         observations.receive(database, mail, 0.0)
-        _insert(database, "last_looked", {"connection_id": again, "product": "mail"})
+        _insert(
+            database,
+            "last_looked",
+            {"connection_id": again, "product": "mail", "looked_by": "round"},
+        )
         kept = database.execute(
             "SELECT count(*) FROM proactive_observations WHERE connection_id = ?", (again,)
         ).fetchone()[0]

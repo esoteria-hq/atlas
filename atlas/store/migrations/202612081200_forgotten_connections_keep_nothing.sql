@@ -1,6 +1,7 @@
 -- The connections whose account Atlas deleted what it read from (`store.connection_forget`), so a
 -- read still under way when the delete finished keeps nothing: each table holding what Atlas read,
--- by its connection_id, refuses a row for one. A connection id is never reused.
+-- by its connection_id, refuses a row for one. A record is written with its connection's delete, so
+-- an account connected again comes back under a new id.
 CREATE TABLE forgotten_connections (id TEXT PRIMARY KEY);
 
 CREATE TRIGGER discovery_batches_not_for_a_forgotten_connection BEFORE INSERT ON discovery_batches

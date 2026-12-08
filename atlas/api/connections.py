@@ -104,9 +104,9 @@ async def remove_connection(
     even when the provider can't be reached or refuses, the refresh included, and when its
     sign-in won't open with this Vault key. `before_sign_out` runs while the sign-in still works
     (the app's notices stopped at the app). With `forget`, what Atlas read from the account goes
-    too (`store.connection_forget`), before the connection, so a removal stopped partway deletes
-    it when run again, and a read still under way keeps nothing. Raises NoSuchConnection, for an
-    Atlas-supplied one too, and OnlyGoogleForgets."""
+    with the connection, in one transaction (`store.connection_forget`): a removal stopped before
+    it deletes nothing and keeps the connection as it was, and a read still under way keeps
+    nothing. Raises NoSuchConnection, for an Atlas-supplied one too, and OnlyGoogleForgets."""
     connection = find_connection(database, connection_id)
     if connection is None or connection.atlas_supplied:
         raise NoSuchConnection(f"No connection {connection_id!r}.")
@@ -128,8 +128,6 @@ async def remove_connection(
             logger.warning(
                 "couldn't sign Atlas out of %s: its sign-in won't open", connection.in_logs
             )
-    if forget:
-        _forget(database, connection)
     if connection.provider == "linear":
         from atlas.integrations.linear_events import remove_connection as remove_event_bindings
 
@@ -143,6 +141,9 @@ async def remove_connection(
             remove_connection as remove_google_bindings,
         )
 
+        if forget:
+            routes = [route for route, _ in google_event_bindings.for_connection(connection.id)]
+            connection_forget.forget_notices(database, routes)
         remove_google_bindings(connection.id)
     if connection.provider == "microsoft":
         from atlas.integrations.graph_event_bindings import (
@@ -157,7 +158,10 @@ async def remove_connection(
 
         messaging_bindings.remove(connection.id)
     delete_tokens(connection.id)
-    delete_connection(database, connection.id)
+    if forget:
+        _forget(database, connection)
+    else:
+        delete_connection(database, connection.id)
     if not connection.custom and not any(
         each.provider == connection.provider for each in list_connections(database)
     ):
@@ -168,6 +172,5 @@ async def remove_connection(
 def _forget(database: sqlite3.Connection, connection: Connection) -> None:
     from atlas.api import calendar_ahead
 
-    routes = [route for route, _ in google_event_bindings.for_connection(connection.id)]
-    connection_forget.forget(database, connection, routes)
+    connection_forget.forget(database, connection)
     calendar_ahead.forget(connection.id)
