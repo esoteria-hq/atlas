@@ -162,8 +162,11 @@ export class ComposeController extends ComposeBase {
   /** A verify-only finished press. An expected app must be in front before capture; without
    * one, Atlas's page takes the words. The physical key and microphone are not driven. */
   async said(words: string, expectedApp?: string): Promise<PressOutcome> {
-    if (this.listening.busy || this.phase.kind === "working")
+    const phase = this.phase;
+    if (this.listening.busy || phase.kind === "working") {
+      if (phase.kind === "working") this.showBusy(phase);
       return { went: "nothing", notice: NOTICES.busy };
+    }
     if (expectedApp !== undefined) {
       const [secure, { app }] = await Promise.all([
         this.ports.helper.secureInputOn(),
@@ -196,12 +199,7 @@ export class ComposeController extends ComposeBase {
     const phase = this.phase;
     if (phase.kind === "working") {
       this.ports.resetGesture();
-      clearTimeout(phase.still);
-      phase.still = setTimeout(() => {
-        phase.still = undefined;
-        if (this.phase === phase) this.showWorking(phase);
-      }, STILL_MS);
-      this.showWorking(phase);
+      this.showBusy(phase);
       return;
     }
     if (phase.kind === "review") phase.decide(false);
@@ -214,6 +212,15 @@ export class ComposeController extends ComposeBase {
     this.listening.handle(
       keyAt === undefined ? { kind: "prepare" } : { kind: "prepare", at: keyAt },
     );
+  }
+
+  private showBusy(phase: Working): void {
+    clearTimeout(phase.still);
+    phase.still = setTimeout(() => {
+      phase.still = undefined;
+      if (this.phase === phase) this.showWorking(phase);
+    }, STILL_MS);
+    this.showWorking(phase);
   }
 
   private latch(atlasInFront: boolean): void {
