@@ -71,6 +71,7 @@ from atlas.harness.memory_upkeep import MemoryUpkeep
 from atlas.harness.openai_transport import OpenAITransport
 from atlas.integrations.blitz import Blitz
 from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchdog_for
+from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.tavily import Tavily
 from atlas.integrations.typesafe import Decider
 from atlas.local_models import LocalModels
@@ -160,6 +161,7 @@ class Engine:
     hosted: HostedMcp
     sign_ins: SignIns
     speech_downloads: LocalModels = field(default_factory=LocalModels)
+    relay_broker: RelayBroker | None = None
 
 
 # The service every piece of the engine's own work needs: its one-off tasks, which need in turn
@@ -372,6 +374,7 @@ def _loops(engine: Engine) -> list[Concern]:
         Concern(
             "routine_descriptions", cadence=Loop(lambda: routine_descriptions.follow(own, side))
         ),
+        *_relay_concerns(engine),
         *(
             [
                 Concern(
@@ -409,6 +412,19 @@ def _loops(engine: Engine) -> list[Concern]:
             else []
         ),
         Concern("waiting_chats", start=lambda: agent.name_waiting_chats()),
+    ]
+
+
+def _relay_concerns(engine: Engine) -> list[Concern]:
+    relay = engine.relay_broker
+    if relay is None:
+        return []
+    return [
+        Concern(
+            "webhook_relay",
+            cadence=Loop(relay.run, passes=False),
+            close=relay.close,
+        )
     ]
 
 

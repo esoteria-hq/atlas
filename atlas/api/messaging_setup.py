@@ -9,7 +9,7 @@ from atlas.api.contracts.connections import MessagingSetupView
 from atlas.config_file import load, section
 from atlas.integrations import messaging_bindings
 from atlas.integrations.public_address import address_refusal
-from atlas.integrations.route_broker import NotRouted, RouteBroker
+from atlas.integrations.route_broker import NotRouted, route_broker_from_config
 from atlas.integrations.tokens import load_key, load_key_secrets, save_key
 from atlas.store.connections import Connection
 
@@ -18,7 +18,7 @@ async def connected(connection: Connection) -> MessagingSetupView:
     """Claim an opaque routed callback, or an explicitly configured standalone public origin."""
     provider = connection.provider
     route = uuid.uuid4().hex
-    broker = RouteBroker()
+    broker = route_broker_from_config()
     url = None
     if broker.present():
         try:

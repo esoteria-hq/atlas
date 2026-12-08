@@ -23,7 +23,6 @@ from atlas.integrations import (
     route_broker,
 )
 from tests.fakes.fake_openai import FakeOpenAI
-from tests.fakes.fake_tavily import FakeTavily
 
 
 @pytest.fixture
@@ -214,8 +213,7 @@ def test_relay_broker_forwards_webhooks_blocks_internal_paths_and_replays_on_rec
                 reconnect_max=0.1,
             )
             app = create_app(
-                transport=FakeOpenAI().transport(),
-                web_search=FakeTavily(),
+                openai=FakeOpenAI().client(),
                 observe_sources=False,
                 route_broker=relay,
             )
