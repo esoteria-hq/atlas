@@ -33,6 +33,7 @@ import type {
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import {
+  localServersQuery,
   MODEL_KEY,
   type ModelsAsked,
   modelKeyQuery,
@@ -47,6 +48,7 @@ import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useTimer } from "../../lib/timers";
 import { useOffline } from "../../store/reach";
+import { BackgroundModelSection } from "./BackgroundModelSection";
 import { type ChosenModel, choicesOf, ModelChoice, modelWords } from "./ModelChoice";
 import { accountWords, capital, chosenAccount, ForAtlasRow, PLAN_PROGRAM } from "./PlanAccount";
 import { SettingsFrame } from "./SettingsPage";
@@ -94,9 +96,45 @@ export function ModelTab() {
             provider bills you for what Atlas uses; your own model costs nothing. The key is kept
             sealed and never shown again.
           </p>
+          <BackgroundModelSection shown={shown} />
+          <UsageSection />
         </>
       )}
     </SettingsFrame>
+  );
+}
+
+function UsageSection() {
+  const engine = useEngine();
+  const usage = useQuery({
+    queryKey: ["profile-costs"],
+    queryFn: () => engine.request("cost.read", {}),
+  });
+  const data = usage.data;
+  if (!data) return null;
+  const input = data.input_tokens ?? 0;
+  const cached = data.cached_tokens ?? 0;
+  const output = data.output_tokens ?? 0;
+  const reasoning = data.reasoning_tokens ?? 0;
+  const total = input + output;
+  const billed = data.model_billed_usd;
+  return (
+    <Group title="Usage">
+      <ul className={ROWS}>
+        <Row title="Recorded tokens">
+          <span className="text-meta text-ink-2 tabular-nums">
+            {total > 0
+              ? `${input.toLocaleString("en-US")} in · ${cached.toLocaleString("en-US")} cached · ${output.toLocaleString("en-US")} out${reasoning > 0 ? ` · ${reasoning.toLocaleString("en-US")} reasoning` : ""}`
+              : "None recorded yet"}
+          </span>
+        </Row>
+        {billed > 0 && (
+          <Row title="Recorded model spend">
+            <span className="text-meta text-ink-2 tabular-nums">${billed.toFixed(4)}</span>
+          </Row>
+        )}
+      </ul>
+    </Group>
   );
 }
 
@@ -424,6 +462,11 @@ export function KeyForm({
     }));
   const askSoon = (next: { key: string; address: string }) => settle.start(600, () => ask(next));
   const server = chosen !== undefined && isModelServer(chosen);
+  const detected = useQuery({
+    ...localServersQuery(engine),
+    enabled: server && shown.plan === null,
+  });
+  const localServers = detected.data?.servers ?? [];
   const list = useQuery({
     ...modelListQuery({ engine, provider: chosen?.name ?? "openai", asked, server }),
     enabled: chosen !== undefined && (!server || asked.address !== ""),
@@ -450,14 +493,14 @@ export function KeyForm({
     ask({ key: "", address });
     setProblem(null);
   };
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async (keepSubscription: boolean) => {
     setBusy(true);
     setProblem(null);
     const asked: ModelKeySaveParams = {
       provider: chosen.name,
       model: model.name.trim(),
       key: keepsKey ? null : key,
+      ...(keepSubscription ? { keep_subscription: true } : {}),
     };
     const saved = await attempt(
       engine.once("model_key.save", server ? { ...asked, address: address.trim() } : asked),
@@ -469,13 +512,24 @@ export function KeyForm({
       ask({ key: "", address });
       setModel({ from: "choice", name: asked.model });
       toast(
-        server
-          ? "Atlas now runs on your own model."
-          : `Atlas now runs on your ${chosen.shown} key.`,
+        keepSubscription
+          ? `Saved ${chosen.shown} key beside your subscription.`
+          : server
+            ? "Atlas now runs on your own model."
+            : `Atlas now runs on your ${chosen.shown} key.`,
       );
     } else setProblem(reason(saved.error));
     setBusy(false);
   };
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    void submit(false);
+  };
+  const disabled =
+    busy ||
+    offline ||
+    !model.name.trim() ||
+    (server ? !address.trim() : !keepsKey && key.trim().length < LEAST_KEY);
   return (
     <form aria-label="Your own key" autoComplete="off" onSubmit={(event) => void save(event)}>
       <Group title={shown.provider ? "Change your key" : "Your own key"} anchor="own-key">
@@ -498,7 +552,37 @@ export function KeyForm({
           {server && (
             <Row
               title="Address"
-              sub={`Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network.`}
+              sub={
+                <>
+                  {`Where your model server answers: Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network.`}
+                  {localServers.length > 0 && (
+                    <span className="mt-2 flex flex-wrap gap-1.5">
+                      {localServers.map((found) => (
+                        <Button
+                          key={found.address}
+                          type="button"
+                          size="sm"
+                          variant="quiet"
+                          disabled={busy}
+                          onClick={() => {
+                            setAddress(found.address);
+                            if (found.models[0]) {
+                              setModel({ from: "choice", name: found.models[0] });
+                            }
+                            settle.cancel();
+                            ask({ key, address: found.address });
+                            setProblem(null);
+                          }}
+                        >
+                          {found.models.length > 0
+                            ? `Use ${found.name} (${found.models.length})`
+                            : `Use ${found.name}`}
+                        </Button>
+                      ))}
+                    </span>
+                  )}
+                </>
+              }
             >
               <input
                 aria-label="Address"
@@ -573,17 +657,18 @@ export function KeyForm({
               A model on a computer without a graphics card can take a few minutes to answer.
             </p>
           )}
-          <Button
-            type="submit"
-            size="sm"
-            variant="primary"
-            disabled={
-              busy ||
-              offline ||
-              !model.name.trim() ||
-              (server ? !address.trim() : !keepsKey && key.trim().length < LEAST_KEY)
-            }
-          >
+          {shown.subscription !== null && (
+            <Button
+              type="button"
+              size="sm"
+              variant="quiet"
+              disabled={disabled}
+              onClick={() => void submit(true)}
+            >
+              Keep subscription &amp; save
+            </Button>
+          )}
+          <Button type="submit" size="sm" variant="primary" disabled={disabled}>
             {busy
               ? server
                 ? "Checking your model server…"

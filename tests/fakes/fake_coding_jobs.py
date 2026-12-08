@@ -160,16 +160,21 @@ class FakeCodingJobs:
             return answer(409, {"error": "The intended attachment changed."})
         return httpx.Response(200, content=content)
 
-    def said_in_coding_job(self, job_id: str, text: str, *, tools: list[Json]) -> None:
+    def said_in_coding_job(
+        self, job_id: str, text: str, *, tools: list[Json], diff: str | None = None
+    ) -> None:
         """The coding agent says `text` in the working job, having run `tools`."""
         self._coding_said[job_id].append({"role": "assistant", "text": text, "tools": tools})
+        if diff is not None:
+            self.coding_jobs[job_id]["_diff"] = diff
 
     def _transcript(self, job_id: str) -> Json:
         entries = [
             {"role": line["role"], "text": line["text"], "tools": line.get("tools", [])}
             for line in self._coding_said.get(job_id, [])
         ]
-        return {"job_id": job_id, "entries": entries, "cut": False}
+        diff = self.coding_jobs.get(job_id, {}).get("_diff")
+        return {"job_id": job_id, "entries": entries, "cut": False, "diff": diff}
 
     def _said(self, job_id: str, *texts: str) -> None:
         self._coding_said.setdefault(job_id, []).extend(

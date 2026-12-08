@@ -84,6 +84,7 @@ def test_a_linux_install_gets_the_app_its_chip_runs_and_puts_it_in_the_apps_menu
     assert app.stat().st_mode & 0o111
     entry = menu_entry(linux)
     assert entry["Name"] == "Atlas"
+    assert entry["Comment"] == "Your AI agent"
     assert entry["Exec"] == f'"{app}" %U'
     assert entry["Icon"] == "ai.esoteria.atlas"
     assert entry["StartupWMClass"] == "ai.esoteria.atlas"

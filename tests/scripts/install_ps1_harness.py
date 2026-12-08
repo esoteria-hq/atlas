@@ -28,7 +28,7 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "install.ps1"
 PARTS = SCRIPT.parent / "install-windows"
 CHROME_VERSION = "158.0.8127.88"
 # install.ps1's steps, in the order it loads them.
-STEPS = ["common", "system", "code", "profile", "tasks", "chrome", "main"]
+STEPS = ["common", "system", "code", "profile", "tasks", "chrome", "app", "main"]
 GIT_VERSION = "2.56.1"
 TASK = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
 
@@ -632,6 +632,7 @@ def computer(tmp_path: Path, standin: Path) -> Iterator[Computer]:
             "ProgramFiles(x86)": str(tmp_path / "Program Files (x86)"),
             "PATH": f"{fakes};{os.environ['PATH']}",
             "ATLAS_INSTALL_UV": str(fakes / "uv.exe"),
+            "ATLAS_WINDOWS_APP_FEED": "none",
             "FAKES": str(fakes),
             "FAKE_PYTHON": sys.executable,
             "STANDIN": str(standin),

@@ -76,10 +76,10 @@ describe("onboarding", () => {
     expect(titles(later())).toEqual(["Your calls", "Your files"]);
     expect(
       screen.getByText(
-        "Four permissions and Atlas works in every app. You can change any of them later.",
+        "Allow what you want now so Atlas works in every app. You can skip and change any of these later.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Atlas" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Skip for now" })).toBeEnabled();
     expect(await screen.findByText("0 of 4 allowed")).toBeInTheDocument();
 
     await user.click(within(row("Microphone")).getByRole("button", { name: "Allow: Microphone" }));
@@ -96,7 +96,7 @@ describe("onboarding", () => {
     expect(await within(row("Accessibility")).findByText("Allowed")).toBeInTheDocument();
 
     for (const title of ["Input Monitoring", "Screen Recording"]) {
-      expect(screen.getByRole("button", { name: "Open Atlas" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Skip for now" })).toBeEnabled();
       await user.click(within(row(title)).getByRole("button", { name: `Turn on: ${title}` }));
     }
     expect(computer.asked).toEqual([
@@ -259,7 +259,7 @@ describe("onboarding", () => {
     expect(screen.queryByText(/The switches are in System Settings/)).toBeNull();
   });
 
-  it("Screen Recording is asked for Compose, and Open Atlas waits for it", async () => {
+  it("Screen Recording is asked for Compose, and Skip for now turns into Open Atlas once allowed", async () => {
     const { user, computer } = await firstLaunch();
     computer.allowAll();
     computer.states.screen_recording = "prompt";
@@ -273,12 +273,23 @@ describe("onboarding", () => {
       within(row("Screen Recording")).getByRole("button", { name: "Turn on: Screen Recording" }),
     );
     expect(computer.asked).toEqual(["screen_recording"]);
-    expect(await screen.findByRole("button", { name: "Open Atlas" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Skip for now" })).toBeEnabled();
     expect(screen.getByText("3 of 4 allowed")).toBeInTheDocument();
 
     computer.states.screen_recording = "granted";
     await act(async () => window.dispatchEvent(new Event("focus")));
     await waitFor(() => expect(screen.getByRole("button", { name: "Open Atlas" })).toBeEnabled());
+  });
+
+  it("lets a user skip permissions and open Atlas right away", async () => {
+    const { user, computer } = await firstLaunch();
+    await heading("Let Atlas in on this Mac.");
+
+    await user.click(await screen.findByRole("button", { name: "Skip for now" }));
+    expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
+    expect(computer.onboarded).toBe(true);
+    expect(computer.asked).toEqual([]);
+    await waitFor(() => expect(statuses()).toContain("Welcome in. Ask Atlas anything here."));
   });
 
   it("asks nothing about Glances, which is on already on a Mac", async () => {
@@ -298,7 +309,7 @@ describe("onboarding", () => {
     ).toBeInTheDocument();
     expect(within(permissions()).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.queryByRole("list", { name: "Add now or later" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Open Atlas" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Skip for now" })).toBeEnabled();
     expect(screen.queryByRole("switch", { name: "Glances" })).toBeNull();
   });
 

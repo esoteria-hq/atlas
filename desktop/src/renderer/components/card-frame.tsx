@@ -97,7 +97,14 @@ const HeadCloses = createContext<(() => void) | null>(null);
 
 export function pressMainKey(event: KeyboardEvent<HTMLElement>, lit: boolean): void {
   if (event.repeat) return;
-  if (event.key !== "Enter" || !event.metaKey || !lit) return;
+  if (
+    event.key !== "Enter" ||
+    !(event.metaKey || event.ctrlKey) ||
+    event.altKey ||
+    event.shiftKey ||
+    !lit
+  )
+    return;
   const key = event.currentTarget.querySelector<HTMLButtonElement>(
     "[data-main-key]:not(:disabled)",
   );

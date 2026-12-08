@@ -18,16 +18,19 @@ import {
   CardSub,
 } from "../../components/card-frame";
 import { Button } from "../../components/ui/button";
+import { useTimer } from "../../lib/timers";
 import { draftSubmission } from "../../store/card-drafts";
 import { askWhy } from "../../store/dismiss-reasons";
 import { ReasonPlaceContext } from "../cards/DismissReasons";
 import type { CardPart } from "../../store/chat";
-import { aim, lightGroup } from "../../store/voice";
+import { aim, lightGroup, pressUndoMs } from "../../store/voice";
 import { ApprovalCardView } from "./ApprovalCardView";
 import { useCardState } from "./CardActionState";
 import { CategoryTag, type CategoryOf, pillWorth, sameChip } from "./CategoryTag";
 import { ICON, sourceOf } from "./card-view-parts";
 import { FoldLayer } from "../../components/open-layer";
+
+const UNDO_SEND_KINDS = new Set(["email.send", "slack.send", "imessage.send", "browser.send"]);
 
 const said = (part: CardPart) => part.card.heading || part.card.summary;
 
@@ -49,6 +52,8 @@ export function CardGroupView({
   const place = use(ReasonPlaceContext);
   const [open, setOpen] = useState<string | null>(null);
   const [pressing, setPressing] = useState(false);
+  const [pendingUndo, setPendingUndo] = useState<number | null>(null);
+  const undoTimer = useTimer();
   const [problem, setProblem] = useState<string | null>(null);
   const shines = lit && open === null && parts.length > 0;
   useEffect(() => (shines ? lightGroup() : undefined), [shines]);
@@ -60,18 +65,24 @@ export function CardGroupView({
   const title = groupTitle(parts);
   const keys = groupKeys(lead, pressed.length);
   const head = sourceOf(lead);
+  const abouts = [
+    ...new Set(parts.map((part) => (part.card.about ? JSON.stringify(part.card.about) : ""))),
+  ].filter(Boolean);
+  const crossWake = abouts.length > 1;
+  const from = crossWake ? null : lead.about ? { about: lead.about } : null;
   const headMoney: CategoryOf = {
     worth: groupWorth(parts.map((part) => part.card)),
     category: lead.category,
   };
-  const decideAll = (decision: "approve" | "dismiss") => {
-    const held = decision === "approve" ? editedLine(pressed) : null;
-    setProblem(held);
-    if (held) return;
+  const cancelUndo = () => {
+    undoTimer.cancel();
+    setPendingUndo(null);
+  };
+  const commitDecideAll = (decision: "approve" | "dismiss", target: readonly CardPart[]) => {
     setPressing(true);
     engine
       .request("approval.decide_all", {
-        cards: pressed.map((part) => ({
+        cards: target.map((part) => ({
           approval_id: part.card.id,
           expected_revision: part.card.content_revision,
         })),
@@ -92,6 +103,22 @@ export function CardGroupView({
       )
       .finally(() => setPressing(false));
   };
+  const decideAll = (decision: "approve" | "dismiss") => {
+    const held = decision === "approve" ? editedLine(pressed) : null;
+    setProblem(held);
+    if (held) return;
+    const waitMs = decision === "approve" && UNDO_SEND_KINDS.has(lead.kind) ? pressUndoMs() : 0;
+    if (waitMs > 0) {
+      const snapshot = [...pressed];
+      setPendingUndo(snapshot.length);
+      undoTimer.start(waitMs, () => {
+        setPendingUndo(null);
+        commitDecideAll(decision, snapshot);
+      });
+      return;
+    }
+    commitDecideAll(decision, pressed);
+  };
   const toggle = (id: string) => {
     setOpen(open === id ? null : id);
     if (open !== id) aim(id);
@@ -104,12 +131,15 @@ export function CardGroupView({
             icon={ICON[lead.kind]}
             source={head.source}
             kind={head.kind}
-            from={lead.about ? { about: lead.about } : null}
+            from={from}
             // A chat's cards carry no tag; Needs you's carry theirs.
             tag={lead.place === "chat" ? undefined : <CategoryTag {...headMoney} />}
           />
           <CardHeading>{title}</CardHeading>
-          <CardSub>In {lead.acts_from ?? lead.account}</CardSub>
+          <CardSub>
+            {crossWake ? `From ${abouts.length} wake-ups · ` : ""}In{" "}
+            {lead.acts_from ?? lead.account}
+          </CardSub>
         </header>
         <ul aria-label={title} className="m-0 flex list-none flex-col gap-2 p-0">
           {parts.map((part) => (
@@ -123,24 +153,35 @@ export function CardGroupView({
           ))}
         </ul>
         {problem && <CardProblem>{problem}</CardProblem>}
-        {pressed.length > 1 && (
+        {pendingUndo !== null ? (
           <CardFoot>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={pressing}
-              onClick={() => decideAll("dismiss")}
-            >
-              {keys.no}
+            <span role="status" className="mr-auto text-meta text-ink-2">
+              Sending {pendingUndo}…
+            </span>
+            <Button size="sm" variant="ghost" onClick={cancelUndo}>
+              Undo
             </Button>
-            <CardMainKey
-              quiet={open !== null || !lit}
-              disabled={pressing}
-              onClick={() => decideAll("approve")}
-            >
-              {keys.yes}
-            </CardMainKey>
           </CardFoot>
+        ) : (
+          pressed.length > 1 && (
+            <CardFoot>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={pressing}
+                onClick={() => decideAll("dismiss")}
+              >
+                {keys.no}
+              </Button>
+              <CardMainKey
+                quiet={open !== null || !lit}
+                disabled={pressing}
+                onClick={() => decideAll("approve")}
+              >
+                {keys.yes}
+              </CardMainKey>
+            </CardFoot>
+          )
         )}
       </div>
     </CardFrame>

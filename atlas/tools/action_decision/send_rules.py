@@ -1,6 +1,7 @@
 """The Allow automatically rule for sends to exactly a draft card's recipients, in the user's words
 ("Send emails from sam@acme.com to dana@acme.com without a draft card")."""
 
+import re
 import sqlite3
 from typing import cast
 
@@ -35,20 +36,61 @@ def send_rule(card: Card) -> str | None:
 def covered(database: sqlite3.Connection, card: Card) -> bool:
     """Whether the user's Allow automatically rules cover every recipient of `card`, an email or
     Slack draft card: the rule for exactly its recipients, or for an email, one for each person
-    alone; for a Slack message, the rule saved for exactly its conversation (`conversation`)."""
+    alone or a matching `@domain.tld` pattern rule (never overriding Ask first or `MANY_PEOPLE`);
+    for a Slack message, the rule saved for exactly its conversation (`conversation`)."""
     exact = send_rule(card)
     if exact is None:
         return False
     if card.kind == "slack.send":
         where = conversation(card)
         return where is not None and auto_review_rules.allows(database, exact, conversation=where)
+    reached = recipients(card.kind, card.payload) if card.kind == "email.send" else []
+    rules = auto_review_rules.auto_review_rules(database)
+    if _asked_first(rules.ask_first, reached):
+        return False
     if auto_review_rules.allows(database, exact):
         return True
-    reached = recipients(card.kind, card.payload) if card.kind == "email.send" else []
-    return len(reached) > 1 and all(
+    domains = _allowed_domains(rules.allow_automatically, card.account)
+    return bool(reached) and all(
         auto_review_rules.allows(database, _email_rule(card.account, [person]))
+        or _domain_of(person) in domains
         for person in reached
     )
+
+
+_DOMAIN_PATTERN = re.compile(r"(?<![\w.+-])@([a-z0-9-]+(?:\.[a-z0-9-]+)+)\b", re.IGNORECASE)
+_FROM_ACCOUNT = re.compile(r"\bfrom\s+([^\s,;]+@[^\s,;]+)", re.IGNORECASE)
+
+
+def _domain_of(address: str) -> str:
+    return address.rsplit("@", 1)[-1].strip().casefold()
+
+
+def _allowed_domains(rules: tuple[auto_review_rules.AutoReviewRule, ...], account: str) -> set[str]:
+    allowed: set[str] = set()
+    for rule in rules:
+        from_match = _FROM_ACCOUNT.search(rule.text)
+        if from_match and from_match.group(1).casefold() != account.casefold():
+            continue
+        for match in _DOMAIN_PATTERN.finditer(rule.text):
+            allowed.add(match.group(1).casefold())
+    return allowed
+
+
+def _asked_first(rules: tuple[auto_review_rules.AutoReviewRule, ...], reached: list[str]) -> bool:
+    if not rules or not reached:
+        return False
+    addresses = {person.casefold() for person in reached}
+    domains = {_domain_of(person) for person in reached}
+    for rule in rules:
+        lower = rule.text.casefold()
+        if any(addr in lower for addr in addresses):
+            return True
+        if any(
+            match.group(1).casefold() in domains for match in _DOMAIN_PATTERN.finditer(rule.text)
+        ):
+            return True
+    return False
 
 
 def conversation(card: Card) -> str | None:

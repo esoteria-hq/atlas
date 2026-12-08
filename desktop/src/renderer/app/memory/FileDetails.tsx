@@ -170,7 +170,11 @@ function Section({
         )
       );
     case "voice":
-      return files.voice && <VoiceSection voice={files.voice} now={now} changes={changes} />;
+      return (
+        files.voice && (
+          <VoiceSection voice={files.voice} now={now} changes={changes} onAsk={onAsk} />
+        )
+      );
     case "learned":
       return (
         files.learned && (

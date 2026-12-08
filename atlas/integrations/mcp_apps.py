@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from atlas import config
 from atlas.apps import App, McpRoute, address_asked, app_named
 from atlas.credential_privacy import without_secrets
 from atlas.integrations import app_actions, mcp, mcp_sign_in
@@ -17,7 +18,7 @@ from atlas.integrations.app_actions import AppAction, cut_short
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.mcp_sign_in import McpServer
 from atlas.integrations.oauth import Account, OAuthApp, OAuthError
-from atlas.integrations.public_address import address_refusal
+from atlas.integrations.public_address import address_refusal, local_or_public_address_refusal
 from atlas.integrations.tokens import Tokens
 from atlas.sales_arguments import check_arguments
 from atlas.sales_policy import DENIED, SALES_SHELVES, app_runs
@@ -61,11 +62,16 @@ def mcp_server(app: App, at: str | None = None) -> McpServer:
 def own_address(app: App, typed: str) -> str:
     """The address the user `typed` for `app`, an app at their own address, as Atlas keeps it:
     https when they gave no scheme, without the path its MCP server is at there when they pasted
-    the server's whole address, and without a closing slash. Raises AddressRefused unless it is
-    https on a public host with no name, password, `?` or `#` in it."""
+    the server's whole address, and without a closing slash. Self-hosted Atlas allows http or
+    https on localhost, LAN, or public hosts (still blocking link-local metadata); hosted Atlas
+    requires https on a public host."""
     given = typed.strip()
     address = given if "://" in given else f"https://{given}"
-    refusal = address_refusal(address)
+    refusal = (
+        local_or_public_address_refusal(address)
+        if config.self_hosted()
+        else address_refusal(address)
+    )
     if refusal is not None:
         raise AddressRefused(f"Atlas can't sign in to {app.name} at {given}: {refusal}")
     path = cast(McpRoute, app.route).address
@@ -73,7 +79,10 @@ def own_address(app: App, typed: str) -> str:
     if path and kept.endswith(path):
         kept = kept.removesuffix(path).rstrip("/")
     parts = urlsplit(kept)
-    return f"https://{parts.netloc.lower()}{parts.path}"
+    scheme = (
+        parts.scheme.lower() if config.self_hosted() and parts.scheme.lower() == "http" else "https"
+    )
+    return f"{scheme}://{parts.netloc.lower()}{parts.path}"
 
 
 def oauth_app(app: App, client_id: str = "", client_secret: str = "") -> OAuthApp:

@@ -81,18 +81,27 @@ export const KIND_WORDS: Record<NeedKind, string> = {
   unblock: "Needs you to unblock",
 };
 
-function workKind(cards: readonly NeedingCard[]): { kind: NeedKind; when: NeedWhen } {
+function moreUrgent(a: NeedWhen, b: NeedWhen): NeedWhen {
+  return WHENS.indexOf(a) <= WHENS.indexOf(b) ? a : b;
+}
+
+function workKind(
+  cards: readonly NeedingCard[],
+  urgency?: NeedWhen | null,
+): { kind: NeedKind; when: NeedWhen } {
   if (cards.includes("question")) return { kind: "answer", when: "now" };
   if (cards.includes("stuck")) return { kind: "unblock", when: "now" };
-  return { kind: "unblock", when: "whenever" };
+  return { kind: "unblock", when: urgency ?? "whenever" };
 }
 
 const startOfToday = (now: Date) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
 
-/** A waiting card's group: drafted today, or earlier. */
-export function yesWhen(card: Pick<ApprovalCard, "proposed_at">, now: Date): NeedWhen {
-  return card.proposed_at >= startOfToday(now) ? "today" : "whenever";
+/** A waiting card's group: engine urgency when urgent or due today, else drafted today or
+ * earlier. */
+export function yesWhen(card: Pick<ApprovalCard, "proposed_at" | "urgency">, now: Date): NeedWhen {
+  const byAge: NeedWhen = card.proposed_at >= startOfToday(now) ? "today" : "whenever";
+  return card.urgency ? moreUrgent(card.urgency, byAge) : byAge;
 }
 
 /** A chat task's own wait on the user: a question to answer or a fix only the user can make. Its
@@ -182,7 +191,7 @@ export function needsOf({
     if (!cards.length) continue;
     items.push({
       key: `work:${work.id}`,
-      ...workKind(cards),
+      ...workKind(cards, work.urgency),
       at: work.scheduled_at,
       from: "work",
       work,
@@ -206,6 +215,11 @@ export function needsOf({
       .filter((work) => liveTasks(work).some((task) => task.wait_reason === "approval"))
       .map((work) => work.id),
   );
+  const workUrgency = new Map(
+    works
+      .filter((work): work is ExecutionCard & { urgency: NeedWhen } => !!work.urgency)
+      .map((work) => [work.id, work.urgency]),
+  );
   const heldWaiting = new Map<CardPart, string>();
   for (const part of waiting) {
     const heldBy = holderOf(part, blockers, connectors, customs);
@@ -217,16 +231,22 @@ export function needsOf({
     const group = heldBy ? undefined : groupOf(groups, part);
     if (group && group[0] !== part) continue;
     const blockerWhen = heldBy && blockers.find((blocker) => blocker.key === heldBy)?.when;
+    const members = group ?? [part];
+    const memberWhen = members.reduce<NeedWhen>((best, each) => {
+      const cardWhen = yesWhen(each.card, now);
+      const ownerWhen = each.card.execution_id
+        ? workUrgency.get(each.card.execution_id)
+        : undefined;
+      return moreUrgent(best, ownerWhen ? moreUrgent(cardWhen, ownerWhen) : cardWhen);
+    }, "whenever");
     items.push({
       key: `card:${part.card.id}`,
       kind: "yes",
       when:
         blockerWhen ||
-        ((group ?? [part]).some(
-          (each) => each.card.execution_id && parked.has(each.card.execution_id),
-        )
+        (members.some((each) => each.card.execution_id && parked.has(each.card.execution_id))
           ? "now"
-          : yesWhen(part.card, now)),
+          : memberWhen),
       at: part.card.proposed_at,
       from: "approval",
       part,
@@ -246,10 +266,8 @@ export function needsOf({
       items.splice(at < 0 ? items.length : at, at < 0 ? 0 : 1, { ...leaving, leaving: true });
   }
   const order = (need: Need) => WHENS.indexOf(need.when) * 10 + (need.kind === "yes" ? 1 : 0);
-  const dollars = (need: Need) => needWorth(need)?.usd ?? 0;
   const sorted = items.sort(
-    (a, b) =>
-      order(a) - order(b) || dollars(b) - dollars(a) || b.at - a.at || a.key.localeCompare(b.key),
+    (a, b) => order(a) - order(b) || b.at - a.at || a.key.localeCompare(b.key),
   );
   const held = sorted.filter((need) => need.heldBy);
   if (!held.length) return sorted;

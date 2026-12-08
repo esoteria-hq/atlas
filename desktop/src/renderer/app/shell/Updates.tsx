@@ -206,10 +206,14 @@ function TooOld({ state }: { state: NonNullable<ReturnType<typeof useUpdateState
   );
 }
 
+const RELEASES_URL = "https://github.com/esoteria-hq/atlas/releases";
+
 function useDownloadPage(): string | null {
+  const selfHosted = useSelfHosted();
   const server = useQuery({
     queryKey: ["connection-server"],
     queryFn: async () => (await window.atlas.connection())?.serverUrl ?? "",
   }).data;
+  if (selfHosted) return RELEASES_URL;
   return server?.startsWith("https://") ? `${server}/download` : null;
 }

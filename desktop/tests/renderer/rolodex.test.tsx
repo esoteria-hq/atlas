@@ -209,11 +209,13 @@ describe("the Rolodex on its pages", () => {
     expect(engine.rolodexPages.opened).toEqual([]);
   });
 
-  it("Add someone asks Atlas in a chat", async () => {
+  it("Add someone opens the manual add drawer and offers Ask Atlas instead", async () => {
     const engine = engineWith(PRIYA);
     const { user } = await openRolodex(engine);
 
     await user.click(await screen.findByRole("button", { name: "Add someone" }));
+    const drawer = await screen.findByRole("dialog", { name: "Add to Rolodex" });
+    await user.click(within(drawer).getByRole("button", { name: "Ask Atlas instead" }));
     expect((await engine.nextRun()).prompt).toBe("Add someone to my Rolodex");
   });
 

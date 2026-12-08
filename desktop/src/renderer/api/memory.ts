@@ -12,6 +12,7 @@ import {
   type MemoryPointKind,
   type MemorySource,
   RPC_ERROR_CODES,
+  type VoiceRefreshStatus,
 } from "../../contract/generated";
 import { EngineError } from "../../shared/engine-client";
 import { kept } from "./page-copy";
@@ -156,7 +157,9 @@ export type ArchivedLine = Omit<WireArchivedLine, "at" | "moved_at"> & {
 export type MemoryFile = "about" | "context" | "preferences" | "business" | "voice";
 
 /** A file a line can be added to. */
-export type AddableFile = "about" | "context" | "preferences" | "business";
+export type AddableFile = "about" | "context" | "preferences" | "business" | "voice";
+
+export type { VoiceRefreshStatus };
 
 const REFUSALS = [
   "changed",

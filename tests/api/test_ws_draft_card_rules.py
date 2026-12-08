@@ -188,8 +188,10 @@ def test_a_card_that_isnt_a_draft_card_offers_no_rule_and_saving_one_is_refused(
 def test_saving_its_rule_with_a_full_allow_list_is_refused_and_the_card_still_waits(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
+    from atlas.store.auto_review_rules import MOST_RULES
+
     card = _email(fake_openai, rpc)
-    for n in range(20):
+    for n in range(MOST_RULES):
         rpc.call(
             "auto_review.add_rule",
             {"text": f"Email person{n}@acme.com without asking", "kind": "allow_automatically"},

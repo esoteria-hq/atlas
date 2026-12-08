@@ -115,7 +115,7 @@ const config = {
   win: { target: smoke ? ["dir"] : ["nsis"], icon: "build/icon.png", ...signing.win },
   nsis: { include: nsisInclude, oneClick: true, perMachine: false, allowElevation: false, runAfterFinish: true, deleteAppDataOnUninstall: false },
   // The AppImage is both the download and what the app updates itself from (latest-linux.yml).
-  linux: { target: ["AppImage"], icon: "build/icon.png", category: "Office", synopsis: "Your sales agent", description: "Your sales agent", syncDesktopName: true },
+  linux: { target: ["AppImage"], icon: "build/icon.png", category: "Office", synopsis: "Your AI agent", description: "Your AI agent", syncDesktopName: true },
   // The static AppImage runtime: the legacy one needs libfuse2, which Ubuntu 22.04 and later lack.
   toolsets: { appimage: "1.0.3" },
 };

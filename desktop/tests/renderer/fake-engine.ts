@@ -465,6 +465,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
     "desktop.glances": ({ glances }, { answer }) => answer({ kept: glances.length }),
+    "desktop.glances_clear": (_params, { answer }) => answer({ cleared: 0 }),
     ...pageHandlers(this),
     ...this.autoReview.handlers,
     ...this.autoReviewNumbers.handlers,
@@ -547,6 +548,10 @@ export class FakeEngine extends FakeWorkEngine {
         pricing_configured: false,
         storage_month_estimated_usd: null,
         server_month_estimated_usd: null,
+        input_tokens: 0,
+        cached_tokens: 0,
+        output_tokens: 0,
+        reasoning_tokens: 0,
       }),
     "notification.claim": ({ viewing_session_id }, { answer }) =>
       answer({
@@ -782,9 +787,7 @@ export class FakeEngine extends FakeWorkEngine {
     else this.runs.push(run);
   }
 
-  private knows(sessionId: string): boolean {
-    return this.sessions.has(sessionId) || this.stored.has(sessionId);
-  }
+  private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
 
   private liveSession(sessionId: string): LiveSession {
     let session = this.sessions.get(sessionId);

@@ -664,8 +664,8 @@ describe("a job's messages and steps for its Open view, as the cloud computer re
         role: "assistant",
         text: "Reading the handler.",
         tools: [
-          { tool: "Read", status: "completed", title: "src/login.py" },
-          { tool: "Bash", status: "error", title: "pytest" },
+          { tool: "Read", status: "completed", title: "src/login.py", output: "redirect()" },
+          { tool: "Bash", status: "error", title: "pytest", output: "1 failed" },
         ],
       },
       { role: "assistant", text: "Fixed the redirect loop.", tools: [] },

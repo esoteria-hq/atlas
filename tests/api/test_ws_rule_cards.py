@@ -393,7 +393,7 @@ def test_runs_atlas_starts_itself_never_offer_it(toolset: str) -> None:
 
 
 def _fill(kind: auto_review_rules.RuleKind) -> None:
-    for n in range(20):
+    for n in range(50):
         kept_rule(f"Email person{n}@acme.com without asking", kind)
 
 
@@ -412,10 +412,10 @@ def test_a_rule_for_a_full_list_makes_no_card_and_asks_which_to_remove(
 
     assert card == {}
     assert output["error"] == (
-        "No card was shown: the user already has 20 Allow automatically rules, the most there"
+        "No card was shown: the user already has 50 Allow automatically rules, the most there"
         " can be. Ask which one to remove or reword first."
     )
-    assert len(output["allow_automatically"]) == 20
+    assert len(output["allow_automatically"]) == 50
 
 
 def test_a_list_filled_before_the_click_fails_saying_so_and_saves_nothing(
@@ -433,7 +433,7 @@ def test_a_list_filled_before_the_click_fails_saying_so_and_saves_nothing(
 
     assert settled["status"] == "failed"
     assert settled["problem"] == (
-        "You already have 20 Ask first rules, the most there can be. Remove or reword one first."
+        "You already have 50 Ask first rules, the most there can be. Remove or reword one first."
     )
     assert CLIENTS not in [rule["text"] for rule in rpc.call("auto_review.read")["ask_first"]]
 
@@ -445,4 +445,4 @@ def test_settings_refuses_a_twenty_first_rule(rpc: Rpc) -> None:
         rpc.call("auto_review.add_rule", {"text": CLIENTS, "kind": "ask_first"})
 
     assert refused.value.code == RpcErrorCode.INVALID_PARAMS
-    assert len(rpc.call("auto_review.read")["ask_first"]) == 20
+    assert len(rpc.call("auto_review.read")["ask_first"]) == 50

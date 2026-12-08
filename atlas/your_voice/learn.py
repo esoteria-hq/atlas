@@ -9,7 +9,7 @@ import re
 from concurrent.futures import Future
 from datetime import timedelta
 from email.utils import parseaddr
-from typing import cast
+from typing import Literal, cast
 
 from atlas.config import Effort
 from atlas.connections import mail, slack_sends
@@ -108,6 +108,22 @@ class YourVoice:
         if not any(reach.allows("mail") for reach in reachable(self._using)):
             return
         self._start()
+
+    def refresh_now(
+        self,
+    ) -> Literal["started", "already_running", "no_mail", "disabled", "held"]:
+        """Refresh the user's voice on demand, bypassing the 30-day freshness and retry gates."""
+        if not self._learns:
+            return "disabled"
+        if not forget_hold.free():
+            return "held"
+        if self._learning is not None and not self._learning.done():
+            self._again = True
+            return "already_running"
+        if not any(reach.allows("mail") for reach in reachable(self._using)):
+            return "no_mail"
+        self._start()
+        return "started"
 
     def connected(self, connection_id: str) -> None:
         """A connection was added. A mail account is new mail to learn from, so learn now however

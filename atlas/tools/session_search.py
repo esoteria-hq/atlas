@@ -4,8 +4,8 @@ Ports Hermes's `tools/session_search_tool.py` (commit 517b5e1); see THIRD_PARTY_
 
 import json
 from collections.abc import Sequence
-from datetime import UTC, datetime, tzinfo
-from typing import Any
+from datetime import UTC, date, datetime, time, tzinfo
+from typing import Any, cast
 
 from atlas.config import rep_timezone
 from atlas.store.session_search import (
@@ -26,7 +26,7 @@ _DEFAULT_LIMIT, _MAX_LIMIT = 3, 10
 _DEFAULT_WINDOW, _MAX_WINDOW = 5, 20
 _SCAN_LIMIT = 300
 _SEARCHED_ROLES: tuple[Role, ...] = ("user", "assistant")
-_DEMOTED: tuple[Source, ...] = ("job",)
+_VALID_SOURCES: frozenset[str] = frozenset({"chat", "compose", "job", "event", "round"})
 _HIT_WINDOW, _BOOKEND = 5, 3
 _WINDOW_CHARS, _BOOKEND_CHARS, _READ_CHARS = 4000, 1200, 2000
 _READ_HEAD, _READ_TAIL = 20, 10
@@ -70,6 +70,28 @@ SEARCH: JsonObject = {
                 "description": (
                     "Keywords, phrases, or boolean expressions to find in past sessions. Omit"
                     " to browse recent sessions."
+                ),
+            },
+            "since": {
+                "type": "string",
+                "description": (
+                    "Optional start date or timestamp (YYYY-MM-DD or ISO datetime in the user's "
+                    "timezone) to narrow matches or browse results."
+                ),
+            },
+            "until": {
+                "type": "string",
+                "description": (
+                    "Optional end date or timestamp (YYYY-MM-DD, inclusive of the whole day, or "
+                    "ISO datetime in the user's timezone)."
+                ),
+            },
+            "source": {
+                "type": "string",
+                "enum": ["chat", "compose", "job", "event", "round"],
+                "description": (
+                    "Optional session kind filter: 'chat' (user chats), 'compose' (drafts), "
+                    "'job' (routines), 'event' (wake-ups), or 'round'."
                 ),
             },
             "limit": {
@@ -140,24 +162,78 @@ def session_search(args: JsonObject, context: ToolContext) -> str:
             return _scroll(context, zone, session_id.strip(), around, args.get("window"))
         return _read(context, zone, session_id.strip())
     limit = _clamp(args.get("limit"), _DEFAULT_LIMIT, 1, _MAX_LIMIT)
+    since_ts, since_err = _bound(args.get("since"), zone, end_of_day=False, name="since")
+    if since_err:
+        return tool_error(since_err, success=False)
+    until_ts, until_err = _bound(args.get("until"), zone, end_of_day=True, name="until")
+    if until_err:
+        return tool_error(until_err, success=False)
+    if since_ts is not None and until_ts is not None and since_ts > until_ts:
+        return tool_error("'since' comes after 'until'.", success=False)
+    source_raw = args.get("source")
+    source: Source | None = None
+    if source_raw is not None and source_raw != "":
+        if not isinstance(source_raw, str) or source_raw not in _VALID_SOURCES:
+            return tool_error(
+                "'source' must be one of: chat, compose, job, event, round.", success=False
+            )
+        source = cast(Source, source_raw)
     query = args.get("query")
     if not isinstance(query, str) or not query.strip():
-        return _browse(context, zone, limit)
-    return _discover(context, zone, query.strip(), limit)
+        return _browse(context, zone, limit, since=since_ts, until=until_ts, source=source)
+    return _discover(
+        context, zone, query.strip(), limit, since=since_ts, until=until_ts, source=source
+    )
 
 
-def _discover(context: ToolContext, zone: tzinfo, query: str, limit: int) -> str:
+def _bound(
+    raw: object, zone: tzinfo, *, end_of_day: bool, name: str
+) -> tuple[float | None, str | None]:
+    if raw is None or raw == "":
+        return None, None
+    if not isinstance(raw, str):
+        return None, f"'{name}' must be YYYY-MM-DD or an ISO datetime."
+    text = raw.strip()
+    if len(text) == 10:
+        try:
+            day = date.fromisoformat(text)
+        except ValueError:
+            return None, f"'{name}' must be YYYY-MM-DD or an ISO datetime."
+        moment = time(23, 59, 59, 999999) if end_of_day else time(0, 0, 0)
+        return datetime.combine(day, moment, tzinfo=zone).timestamp(), None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None, f"'{name}' must be YYYY-MM-DD or an ISO datetime."
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=zone)
+    return parsed.timestamp(), None
+
+
+def _discover(
+    context: ToolContext,
+    zone: tzinfo,
+    query: str,
+    limit: int,
+    *,
+    since: float | None = None,
+    until: float | None = None,
+    source: Source | None = None,
+) -> str:
     matches = matching_messages(
         context.database,
         query,
         roles=_SEARCHED_ROLES,
         leave_out=context.session_id,
         limit=_SCAN_LIMIT,
+        since=since,
+        until=until,
+        source=source,
     )
     if not matches:
         return _ok(mode="discover", query=query, results=[], count=0, message=_NO_MATCH)
     best: dict[str, MessageMatch] = {}
-    for match in sorted(matches, key=lambda match: match.source in _DEMOTED):
+    for match in sorted(matches, key=lambda match: match.source == "job"):
         if len(best) == limit:
             break
         best.setdefault(match.session_id, match)
@@ -203,8 +279,23 @@ def _hit(context: ToolContext, zone: tzinfo, match: MessageMatch, *, full: bool)
     }
 
 
-def _browse(context: ToolContext, zone: tzinfo, limit: int) -> str:
-    sessions = recent_sessions(context.database, leave_out=context.session_id, limit=limit)
+def _browse(
+    context: ToolContext,
+    zone: tzinfo,
+    limit: int,
+    *,
+    since: float | None = None,
+    until: float | None = None,
+    source: Source | None = None,
+) -> str:
+    sessions = recent_sessions(
+        context.database,
+        leave_out=context.session_id,
+        limit=limit,
+        since=since,
+        until=until,
+        source=source,
+    )
     results = [
         {
             "session_id": session.id,

@@ -238,7 +238,7 @@ jobs:
     env:
       TARGETS: darwin-universal,linux-x64,linux-arm64,win32-x64,win32-arm64
     permissions:
-      contents: read
+      contents: write
       id-token: write
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
@@ -271,3 +271,18 @@ jobs:
         run: |
           test -n "$RELEASE_BUCKET"
           uv run python scripts/publish_desktop.py staged --commit "$(git rev-parse HEAD)" --targets "$TARGETS" --bucket "$RELEASE_BUCKET" --prefix "$RELEASE_PREFIX"
+      - name: Publish installers to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          assets=()
+          for file in staged/*/*.dmg staged/*/*.AppImage staged/*/*.exe; do
+            [ -f "$file" ] && assets+=("$file")
+          done
+          test "${#assets[@]}" -gt 0
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" --title "$RELEASE_TAG" --generate-notes
+          fi

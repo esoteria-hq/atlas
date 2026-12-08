@@ -53,6 +53,7 @@ describe("chat pieces that wait for the engine", () => {
     expect(screen.queryByRole("region", { name: "Task progress" })).toBeNull();
     await user.dblClick(within(rail()).getByRole("button", { name: "Acme" }));
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Pin",
       "Rename",
       "Delete",
     ]);

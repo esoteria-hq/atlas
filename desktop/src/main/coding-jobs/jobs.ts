@@ -71,7 +71,7 @@ import { OpenCodeDown } from "./opencode";
 import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
-import { commitsIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
+import { commitsIn, diffIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
@@ -712,10 +712,13 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       },
       "coding.transcript": async ({ job_id }) => {
         const kept = found(job_id);
+        const repo = join(folderOf(job_id), REPOSITORY);
         const events = jsonLines(readText(join(folderOf(job_id), "events.jsonl")));
+        const diff = await diffIn(readerOf(kept), repo, kept.start).catch(() => null);
         const read = (entries: CodingTranscriptEntry[]) => ({
           job_id,
-          ...newest(fromRepository(entries, join(folderOf(job_id), REPOSITORY))),
+          ...newest(fromRepository(entries, repo)),
+          ...(diff ? { diff } : {}),
         });
         if (kept.agent !== "atlas") return read(PROGRAMS[kept.agent].entries(events));
         const served = live.get(job_id)?.served;

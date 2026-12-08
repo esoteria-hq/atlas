@@ -1,11 +1,13 @@
 """Live hosted MCP contracts and token lifecycle through selected profile-owned slots."""
 
 import sqlite3
+from typing import cast
 
+from atlas import paths
 from atlas.authority import check_research
 from atlas.hosted_mcp_catalog import require_url
-from atlas.integrations import mcp_sign_in
-from atlas.integrations.custom_mcp import discover, endpoint, server
+from atlas.integrations import mcp_sign_in, mcp_stdio
+from atlas.integrations.custom_mcp import discover, discover_stdio, endpoint, server
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.oauth import OAuthError, SignedOut
 from atlas.integrations.providers import Providers
@@ -14,6 +16,7 @@ from atlas.integrations.tokens import (
     TokensLock,
     check_sealing,
     load_tokens,
+    read_private,
     save_tokens,
 )
 from atlas.store import connections, custom_mcp
@@ -91,28 +94,54 @@ async def _refreshed(
         lock.release()
 
 
+def load_stdio_env(saved: SavedMcp) -> dict[str, str]:
+    """Load the sealed environment variables for a local stdio MCP connection."""
+    mcp_stdio.require_self_hosted()
+    if not saved.env_keys:
+        return {}
+    path = paths.credentials_dir() / f"{saved.credential_id}.json"
+    try:
+        stored = read_private(path)
+    except FileNotFoundError as error:
+        raise ValueError("Reconnect this local MCP server in Connectors.") from error
+    secrets: object = (
+        cast(dict[object, object], stored).get("secrets") if isinstance(stored, dict) else None
+    )
+    if not isinstance(secrets, dict):
+        raise ValueError("Reconnect this local MCP server in Connectors.")
+    return {
+        k: v
+        for k, v in cast(dict[object, object], secrets).items()
+        if isinstance(k, str) and isinstance(v, str)
+    }
+
+
 async def refresh(
     database: sqlite3.Connection, providers: Providers, connection_id: str, now: float
 ) -> SavedMcp:
     """Reconcile remote contracts; new/changed tools stay off and 401 repairs remain bounded."""
     old = custom_mcp.get(database, connection_id)
-    access = await token(database, providers, old, now)
-    try:
-        tools = await discover(providers.custom_http, old.url, access)
-    except ProviderError as error:
-        if error.kind != "token_refused":
-            raise
-        if old.auth != "oauth":
-            refused(database, old, "The server refused this credential.")
-            raise ValueError("Reconnect this custom MCP in Connectors.") from error
-        access = await token(database, providers, old, now, force=True)
+    if old.transport == "stdio":
+        env = load_stdio_env(old)
+        tools = await discover_stdio(old.command, old.args, env)
+    else:
+        access = await token(database, providers, old, now)
         try:
             tools = await discover(providers.custom_http, old.url, access)
-        except ProviderError as second:
-            if second.kind == "token_refused":
-                refused(database, old, "Sign in again from Connectors.")
-                raise ValueError("Reconnect this custom MCP in Connectors.") from second
-            raise
+        except ProviderError as error:
+            if error.kind != "token_refused":
+                raise
+            if old.auth != "oauth":
+                refused(database, old, "The server refused this credential.")
+                raise ValueError("Reconnect this custom MCP in Connectors.") from error
+            access = await token(database, providers, old, now, force=True)
+            try:
+                tools = await discover(providers.custom_http, old.url, access)
+            except ProviderError as second:
+                if second.kind == "token_refused":
+                    refused(database, old, "Sign in again from Connectors.")
+                    raise ValueError("Reconnect this custom MCP in Connectors.") from second
+                raise
     current = custom_mcp.get(database, connection_id)
     if current.generation != old.generation:
         raise ValueError("This connection changed while its tools were being read.")

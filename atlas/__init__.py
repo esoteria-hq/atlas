@@ -1,4 +1,4 @@
-"""Atlas engine: the proactive sales agent that runs per profile on the server."""
+"""Atlas engine: the proactive AI agent that runs per profile."""
 
 from importlib.metadata import version
 

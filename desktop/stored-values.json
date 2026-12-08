@@ -37,6 +37,13 @@
       "what": "The connections whose views the user switched off in Manage (Show its views in Atlas), by name: a JSON list of names."
     },
     {
+      "key": "atlas.sessions.pinned",
+      "in": "localStorage",
+      "owner": "src/renderer/store/pinned-chats.ts",
+      "signOut": "forget",
+      "what": "Chat session ids pinned to the top of the sidebar: a JSON list of session ids."
+    },
+    {
       "key": "atlas.home.found-today",
       "in": "localStorage",
       "owner": "src/renderer/store/found-today.ts",
@@ -172,6 +179,13 @@
       "owner": "web/bridge.ts",
       "signOut": "keep",
       "what": "The website's window.atlas: this browser's id for task alerts."
+    },
+    {
+      "key": "atlas.appearance.theme",
+      "in": "localStorage",
+      "owner": "src/renderer/store/theme.ts",
+      "signOut": "keep",
+      "what": "Appearance theme choice: system, light, or dark."
     },
     {
       "key": "desktop-state.json",

@@ -9,6 +9,7 @@ import sqlite3
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from atlas import bringing
 from atlas.api.background_loops import passed
 from atlas.api.contracts.financial import (
     FinancialChangedPayload,
@@ -22,7 +23,7 @@ from atlas.api.month_worth import this_month
 from atlas.harness.agent import Agent, Clock
 from atlas.memory.store import memory_snapshot, prompt_blocks
 from atlas.source_refs import read_sources
-from atlas.store import financial, financial_recovery, round_started, tasks
+from atlas.store import financial, financial_recovery, model_keys, round_started, tasks
 from atlas.store.db import transaction
 from atlas.store.financial_brief import brief
 from atlas.store.financial_evidence import origin_task, readable
@@ -48,6 +49,15 @@ def summary_of(
     return FinancialSummary(**financial.summary(database, month, area))
 
 
+def valuation_enabled(database: sqlite3.Connection) -> bool:
+    """Whether Atlas runs background financial valuation for shown cards. Explicit config wins;
+    otherwise off by default when running on the user's own model key or subscription."""
+    chosen = bringing.card_valuation_choice()
+    if chosen is not None:
+        return chosen
+    return model_keys.saved(database) is None and model_keys.subscription(database) is None
+
+
 async def recover(
     agent: Agent, database: sqlite3.Connection, clock: Clock, sessions: LiveSessions
 ) -> None:
@@ -64,17 +74,20 @@ async def recover(
             for task_id in state.stop_tasks:
                 agent.stop_descendants(task_id)
             owned_sessions.intersection_update(state.sessions)
-            for request in financial.due(database, now):
-                if len(active) >= 2:
-                    break
-                session = uuid.uuid4().hex
-                if financial.start(
-                    database, request["card_key"], request["revision"], session, now
-                ):
-                    owned_sessions.add(session)
-                    work = asyncio.create_task(_evaluate(agent, database, clock, session, request))
-                    active.add(work)
-                    work.add_done_callback(active.discard)
+            if valuation_enabled(database):
+                for request in financial.due(database, now):
+                    if len(active) >= 2:
+                        break
+                    session = uuid.uuid4().hex
+                    if financial.start(
+                        database, request["card_key"], request["revision"], session, now
+                    ):
+                        owned_sessions.add(session)
+                        work = asyncio.create_task(
+                            _evaluate(agent, database, clock, session, request)
+                        )
+                        active.add(work)
+                        work.add_done_callback(active.discard)
             passed()
             await asyncio.sleep(0.25)  # noqa: TID251 - a fixed-interval poll; tests count its passes
     finally:

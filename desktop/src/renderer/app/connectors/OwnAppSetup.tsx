@@ -20,6 +20,27 @@ import { TypedField } from "./TypedField";
 const CLIENT_ID: KeyField = { id: "client_id", label: "Client ID" };
 const CLIENT_SECRET: KeyField = { id: "client_secret", label: "Client secret", secret: true };
 
+function isNonLocalHttp(address: string): boolean {
+  try {
+    const parsed = new URL(address);
+    if (parsed.protocol !== "http:") return false;
+    return !["localhost", "127.0.0.1", "::1"].includes(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+function ReturnAddressWarning({ address }: { address: string }) {
+  if (!isNonLocalHttp(address)) return null;
+  return (
+    <p role="note" className="m-0 rounded-[10px] bg-paper-3 px-3 py-2 text-faint text-ink-2">
+      Most providers reject non-localhost <code>http://</code> return addresses. Serve Atlas over{" "}
+      <code>https://</code> (for example behind Caddy or Tailscale HTTPS) or use{" "}
+      <code>http://localhost</code>.
+    </p>
+  );
+}
+
 export function OwnAppSetup({
   c,
   app,
@@ -78,6 +99,7 @@ export function OwnAppSetup({
         </Button>
       </div>
       <Copyable label="Return address" value={app.returnAddress} />
+      <ReturnAddressWarning address={app.returnAddress} />
       {app.scopes.length > 0 && <Copyable label="Scopes" value={app.scopes.join(" ")} />}
       {app.optionalScopes.length > 0 && (
         <Copyable label="Optional scopes" value={app.optionalScopes.join(" ")} />
@@ -139,26 +161,30 @@ export function OwnAppSaved({ c, app }: { c: Connector; app: OwnClientApp }) {
     await queries.invalidateQueries({ queryKey: CONNECTORS_KEY });
   };
   return (
-    <div className="flex items-center gap-2 text-meta text-ink-2">
-      <Icon name="key" size="xs" />
-      <p className="m-0 min-w-0 flex-1">
-        Signs in through your app{" "}
-        <code aria-label={`Your ${c.name} app's client ID`} className="font-mono text-faint">
-          {app.clientId}
-        </code>
-      </p>
-      {c.status === "off" && (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          aria-busy={busy || undefined}
-          aria-label={`Change your ${c.name} app`}
-          onClick={() => void change()}
-        >
-          Change
-        </Button>
-      )}
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2 text-meta text-ink-2">
+        <Icon name="key" size="xs" />
+        <p className="m-0 min-w-0 flex-1">
+          Signs in through your app{" "}
+          <code aria-label={`Your ${c.name} app's client ID`} className="font-mono text-faint">
+            {app.clientId}
+          </code>
+        </p>
+        {c.status === "off" && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            aria-busy={busy || undefined}
+            aria-label={`Change your ${c.name} app`}
+            onClick={() => void change()}
+          >
+            Change
+          </Button>
+        )}
+      </div>
+      <Copyable label="Return address" value={app.returnAddress} />
+      <ReturnAddressWarning address={app.returnAddress} />
     </div>
   );
 }

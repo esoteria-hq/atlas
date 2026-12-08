@@ -17,9 +17,10 @@ import {
   CardStatePill,
   type CardFrom,
 } from "../../components/card-frame";
+import { SpokenBar } from "../../components/proposal-card";
 import { displayExecution } from "../../store/displayed-executions";
 import { useLitCard } from "../../store/lit-card";
-import { aim, press } from "../../store/voice";
+import { aim, press, undoFor } from "../../store/voice";
 import type { ApprovalCard, ApprovalDecision, DecisionBy } from "../../../contract/generated";
 import type { CardEdits, CardPart } from "../../store/chat";
 import { filesNow } from "./card-files";
@@ -605,6 +606,7 @@ function VoiceBars({
   const { revision, spoken, editing } = voice;
   return (
     <>
+      {spoken && waiting && undoFor(spoken) > 0 && <SpokenBar heard={spoken} doing="Sending" />}
       {revision && waiting && !spoken && !editing && (
         <RevisionBar revision={revision} onUndo={voice.undo} />
       )}

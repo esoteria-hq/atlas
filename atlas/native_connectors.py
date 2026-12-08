@@ -468,6 +468,7 @@ _FINANCE: tuple[NativeConnector, ...] = (
         name="QuickBooks",
         connects_by="sign_in",
         secrets=("ATLAS_QUICKBOOKS_CLIENT_ID", "ATLAS_QUICKBOOKS_CLIENT_SECRET"),
+        own_app=OWN_APPS["quickbooks"],
         finance_switch=False,
         # Only a company admin can connect an app to QuickBooks Online.
         admin_invite=True,

@@ -3,7 +3,7 @@
 import { Icon } from "../../components/icon";
 import { cn } from "../../lib/utils";
 
-export type RunState = "waiting" | "found" | "quiet";
+export type RunState = "waiting" | "found" | "quiet" | "skipped";
 
 export function RunMark({ state }: { state: RunState }) {
   if (state === "waiting")
@@ -15,6 +15,14 @@ export function RunMark({ state }: { state: RunState }) {
       >
         <Icon name="pause" size="xs" />
       </span>
+    );
+  if (state === "skipped")
+    return (
+      <span
+        aria-hidden="true"
+        data-dot="skipped"
+        className="mt-[7px] ml-[3.5px] size-[7px] rounded-full border-[1.5px] border-ink-3 bg-transparent"
+      />
     );
   return (
     <span

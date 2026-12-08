@@ -7,6 +7,8 @@ from atlas.api.contracts.bringing import (
     BringingPage,
     BringingReadParams,
     BringingRemoveLessonParams,
+    BringingSetAutomatedAlertsParams,
+    BringingSetCardValuationParams,
     BringingSetLevelParams,
     BringingSetWritingFirstParams,
     BringingUndoParams,
@@ -26,6 +28,18 @@ BRINGING_SET_LEVEL = MethodContract(
     BringingSetLevelParams,
     BringingPage,
     "Set how much Atlas brings the user: Quiet, Balanced or Eager.",
+)
+BRINGING_SET_CARD_VALUATION = MethodContract(
+    "bringing.set_card_valuation",
+    BringingSetCardValuationParams,
+    BringingPage,
+    "Switch background dollar valuation on cards on or off.",
+)
+BRINGING_SET_AUTOMATED_ALERTS = MethodContract(
+    "bringing.set_automated_alerts",
+    BringingSetAutomatedAlertsParams,
+    BringingPage,
+    "Switch waking on automated problem alerts (CI, monitoring, security) on or off.",
 )
 BRINGING_SET_WRITING_FIRST = MethodContract(
     "bringing.set_writing_first",
@@ -72,6 +86,8 @@ BRINGING_UNDO = MethodContract(
 BRINGING_METHODS = (
     BRINGING_READ,
     BRINGING_SET_LEVEL,
+    BRINGING_SET_CARD_VALUATION,
+    BRINGING_SET_AUTOMATED_ALERTS,
     BRINGING_SET_WRITING_FIRST,
     BRINGING_ADD_CHECK,
     BRINGING_REMOVE_CHECK,

@@ -11,6 +11,7 @@ from atlas.api.contracts.request_keys import Keyed
 # A deal with a story and a topic several people share have pages of their own
 # (docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md); a group has none the app shows.
 type PageKind = Literal["person", "company", "deal", "topic"]
+type CreatableKind = Literal["person", "company"]
 # Who left someone out: the user, or they asked.
 type LeftOutBy = Literal["user", "them"]
 # What someone is to the user, as a page's top block may say (atlas.store.rolodex_top_block).
@@ -497,3 +498,41 @@ class RolodexUndoParams(Keyed):
 class RolodexUndoResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     change: RolodexChange = Field(description="The change that undid it.")
+
+
+class RolodexCreateParams(Keyed):
+    """Create a new person or company page directly in the Rolodex."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: CreatableKind
+    name: str
+    handles: list[str] = Field(default_factory=list)
+    title: str | None = None
+    company: str | None = None
+    relationship: Relationship | None = None
+    domains: list[str] = Field(default_factory=list)
+    website: str | None = None
+    industry: str | None = None
+    notes: str | None = None
+
+
+class RolodexCreateResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str
+    change: RolodexChange
+
+
+class RolodexMergeParams(Keyed):
+    """Merge `merge_path` into `keep_path` atomically, rewriting incoming links."""
+
+    model_config = ConfigDict(extra="forbid")
+    keep_path: str
+    merge_path: str
+
+
+class RolodexMergeResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str
+    merged: str
+    rewritten: list[str]
+    change: RolodexChange

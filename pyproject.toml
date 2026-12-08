@@ -1,7 +1,7 @@
 [project]
 name = "atlas"
 version = "0.1.11"
-description = "Atlas engine: the proactive sales agent that runs per profile on the server"
+description = "Atlas engine: the open-source proactive AI agent that runs on your computer or server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=1,<2",
@@ -25,7 +25,6 @@ dependencies = [
     "openpyxl>=3.1.5,<4",
     "phonenumbers>=9,<10",
     "pillow>=13.0.0,<14",
-    "pillow-heif>=1.9.0,<2",
     "publicsuffixlist>=1.1.2,<2",
     "pydantic>=2.14.0,<3",
     "pypdf>=6.21.4,<7",
@@ -48,6 +47,10 @@ dependencies = [
 # (atlas/harness/claude_turns.py, claude_once.py): `uv sync --extra claude`. Its wheel carries a copy of Claude
 # Code (about 384 MB) Atlas never runs, so the server and other installs leave it out.
 claude = ["claude-agent-sdk>=0.2.189,<0.3"]
+# Optional HEIC/HEIF photo support via pillow-heif (whose binary wheels bundle GPLv2 x265):
+# omitted from default Apache-2.0 installs and the official Docker image. Install explicitly with
+# `uv sync --extra heic` if you need HEIC decoding.
+heic = ["pillow-heif>=1.9.0,<2"]
 
 [project.scripts]
 atlas = "atlas.cli:main"
@@ -73,6 +76,7 @@ dev = [
     "http-message-signatures>=3.0.0,<4",
     "hypothesis>=6.170.15,<7",
     "import-linter>=2.15,<3",
+    "pillow-heif>=1.9.0,<2",
     "pyright>=1.1.414,<2",
     "pytest>=9.1.1,<10",
     "pytest-timeout>=2.4,<3",

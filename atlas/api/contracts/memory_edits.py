@@ -12,7 +12,8 @@ from atlas.api.contracts.request_keys import Keyed
 
 # A memory file a line lives in, and one a line can be added to.
 type MemoryFile = Literal["about", "context", "preferences", "business", "voice"]
-type AddableFile = Literal["about", "context", "preferences", "business"]
+type AddableFile = Literal["about", "context", "preferences", "business", "voice"]
+type VoiceRefreshStatus = Literal["started", "already_running", "no_mail", "disabled", "held"]
 # Where Forget looks for the words, as memory.forget names a store still holding them; "open
 # chats" are the sessions' frozen prompts, built again from memory when one held the line.
 type ForgetStore = Literal[
@@ -106,6 +107,19 @@ class MemoryHeardParams(Keyed):
 
 class MemoryChangedResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class MemoryRefreshVoiceParams(Keyed):
+    """Trigger an on-demand refresh of YOUR_VOICE.md from sent mail and edited drafts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class MemoryRefreshVoiceResult(BaseModel):
+    """Whether the refresh started, was already running, or had no mail to learn from."""
+
+    model_config = ConfigDict(extra="forbid")
+    status: VoiceRefreshStatus
 
 
 class MemoryForgetParams(Keyed):
