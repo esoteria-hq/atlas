@@ -41,7 +41,7 @@ import {
   type ProviderWhere,
   ProviderList,
 } from "./provider-card";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { Group, NOTE, NotReady, Row, ROWS } from "./settings-parts";
 
 /** The sheet open over the page: a provider's key, the user's own model server, or a plan's

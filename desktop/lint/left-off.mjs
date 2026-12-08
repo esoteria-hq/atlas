@@ -247,7 +247,6 @@ export const LEFT_OFF = {
     "style: 15 findings, written the other way here (layout is bun fmt's)",
   "import/no-anonymous-default-export":
     "style: 3 findings, written the other way here (layout is bun fmt's)",
-  "import/no-cycle": "restriction: 48 findings, a ban on what the desktop uses on purpose",
   "import/no-default-export": "restriction: 10 findings, a ban on what the desktop uses on purpose",
   "import/no-duplicates": "style: 27 findings, written the other way here (layout is bun fmt's)",
   "import/no-internal-modules": "32 findings, written the other way here",

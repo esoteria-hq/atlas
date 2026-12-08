@@ -16,7 +16,7 @@ import {
 import { AtlasBalanceSection } from "./AtlasBalance";
 import { CardSheet } from "./CardSheet";
 import { PlanSection } from "./PlanSection";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { CARD, Group, ROWS, Row } from "./settings-parts";
 
 const BRANDS: Readonly<Record<string, string>> = {

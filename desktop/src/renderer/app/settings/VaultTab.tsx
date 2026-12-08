@@ -10,7 +10,7 @@ import { DrawerField, DrawerFields, DrawerText } from "../../components/drawer";
 import { Empty, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useOffline } from "../../store/reach";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { Confirm, Group, NOTE, ROWS } from "./settings-parts";
 import { SecretsSection } from "./SecretsSection";
 import { ImportCsvDrawer } from "./VaultCsvImport";
