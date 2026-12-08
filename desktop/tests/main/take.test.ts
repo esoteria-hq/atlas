@@ -607,6 +607,25 @@ describe("a Dictate take", () => {
     expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
   });
 
+  it("a take that heard only a filler word (Hmm.) types nothing and says so", async () => {
+    const take = harness();
+    take.voice.final = async () => "Hmm.";
+
+    await holdAndRelease(take);
+
+    expect(take.helper.inserted).toEqual([]);
+    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
+  });
+
+  it("words with a filler among them are typed as heard", async () => {
+    const take = harness();
+    take.voice.final = async () => "Uh, book a table.";
+
+    await holdAndRelease(take);
+
+    expect(take.helper.inserted).toEqual(["Uh, book a table."]);
+  });
+
   it("a mic that gave only silence says to check the microphone (live-test-fixes 23)", async () => {
     const take = harness();
     take.voice.final = async () => "";

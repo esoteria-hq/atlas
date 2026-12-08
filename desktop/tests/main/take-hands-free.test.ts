@@ -41,6 +41,36 @@ describe("a hands-free Dictate take", () => {
     expect(take.clipboard.written).toEqual([]);
   });
 
+  it('a tapped press that hears only "Uh" ends at 4 s with nothing pasted', async () => {
+    const take = harness();
+    take.voice.final = async () => "Uh.";
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+    take.voice.handlers?.onPartial("Uh.");
+
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    expect(take.voice.cancelled).toBe(true);
+    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
+    expect(take.clipboard.written).toEqual([]);
+    expect(take.helper.inserted).toEqual([]);
+  });
+
+  it("words with a filler among them keep a tapped press open", async () => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+    take.voice.handlers?.onPartial("Uh, book a table");
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(take.voice.cancelled).toBe(false);
+  });
+
   it("a hands-free take's 4 s without speech count from its start tone, not the key", async () => {
     const take = harness();
     take.controller.handle({ kind: "prepare" });
