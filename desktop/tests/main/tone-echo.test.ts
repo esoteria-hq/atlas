@@ -1,11 +1,31 @@
 // The start tone taken back out of the moment after it plays, and a voice over it kept.
 import { describe, expect, it } from "vitest";
 import { TONE_ECHO_MS, withoutToneEcho } from "../../src/main/tone-echo";
-import { VOWELS, at, dbfs, energy, hiss, pcm, toneEcho, voice, vowel, word } from "./sounds";
+import {
+  VOWELS,
+  at,
+  dbfs,
+  energy,
+  hiss,
+  pcm,
+  toneEcho,
+  voice,
+  vowel,
+  wholeTone,
+  word,
+} from "./sounds";
 
 const window = () => new Float64Array(at(TONE_ECHO_MS));
 const KEPT = 0.9;
-const { a, o, e, u } = VOWELS;
+const { a, o, e, u, i } = VOWELS;
+const db = (level: number) => 32_768 * 10 ** (level / 20);
+/** "So": its /s/, then the vowel. */
+const so = () => {
+  const out = new Float64Array(at(370));
+  out.set(hiss(at(120), db(-36)));
+  out.set(vowel(o, 250, db(-24)), at(120));
+  return out;
+};
 const WORDS = {
   OK: word(
     [
@@ -29,7 +49,17 @@ const WORDS = {
     ],
     32_768 * 10 ** (-24 / 20),
   ),
+  So: so(),
+  Hi: word(
+    [
+      [a, 150],
+      [i, 150],
+    ],
+    32_768 * 10 ** (-24 / 20),
+  ),
 };
+const over = (heard: Float64Array, said: Float64Array, fromMs: number) =>
+  said.forEach((v, n) => (heard[at(fromMs) + n] = (heard[at(fromMs) + n] ?? 0) + v));
 
 describe("the start tone's echo", () => {
   it("the tone heard back with nothing said comes out silent", () => {
@@ -45,6 +75,86 @@ describe("the start tone's echo", () => {
     toneEcho(heard, 120, 70);
 
     expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-75);
+  });
+
+  it("a 100 ms burst and the room's echo of it come out silent", () => {
+    const heard = window();
+    toneEcho(heard, 100, 100, { ms: 60, db: -48 });
+
+    expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-75);
+  });
+
+  it("the whole tone, while the echo cancelling hasn't caught up, comes out silent", () => {
+    const heard = window();
+    wholeTone(heard, 60);
+
+    expect(dbfs(pcm(heard))).toBeGreaterThan(-40);
+    expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-70);
+  });
+
+  it("the whole tone with no echo cancelling comes out silent", () => {
+    const heard = window();
+    wholeTone(heard, 30);
+
+    expect(dbfs(withoutToneEcho(pcm(heard), { echoCancelling: false }))).toBeLessThan(-70);
+  });
+
+  it.each(Object.entries(WORDS))(
+    "with no echo cancelling, a word said over the whole tone (%s) still gets through",
+    (_, said) => {
+      const heard = window();
+      wholeTone(heard, 30);
+      over(heard, said, 300);
+
+      const kept = withoutToneEcho(pcm(heard), { echoCancelling: false });
+
+      expect(energy(kept, at(300), at(300) + said.length) / energy(said)).toBeGreaterThan(0.15);
+      expect(dbfs(kept.slice(0, at(250)))).toBeLessThan(-70);
+    },
+  );
+
+  it("a press let go inside the burst sends none of it", () => {
+    const heard = new Float64Array(at(140));
+    toneEcho(heard, 100);
+
+    expect(dbfs(withoutToneEcho(pcm(heard), { endsTake: true }))).toBeLessThan(-75);
+  });
+
+  it("says when each early sound started, how long and loud it was, and whether it was kept", () => {
+    const heard = window();
+    toneEcho(heard, 100);
+    over(heard, vowel(a, 300, db(-24)), 300);
+    const told: unknown[] = [];
+
+    withoutToneEcho(pcm(heard), { heard: (sounds) => told.push(...sounds) });
+
+    expect(told).toEqual([
+      expect.objectContaining({ fromMs: 100, kept: false }),
+      expect.objectContaining({ fromMs: 300, kept: true }),
+    ]);
+    expect(told[0]).toMatchObject({ ms: expect.any(Number), dbfs: expect.any(Number) });
+  });
+
+  it("a soft speaker's quiet /s/ before their vowel is kept", () => {
+    const heard = window();
+    const s = hiss(at(100), db(-55));
+    heard.set(s, at(500));
+    heard.set(vowel(o, 200, db(-42)), at(600));
+
+    const kept = withoutToneEcho(pcm(heard));
+
+    expect(energy(kept, at(500), at(600)) / energy(s)).toBeGreaterThan(0.9);
+  });
+
+  it("a soft /s/ just before a vowel in the tone's moment is kept", () => {
+    const heard = window();
+    const s = hiss(at(100), db(-55));
+    heard.set(s, at(280));
+    heard.set(vowel(o, 200, db(-42)), at(380));
+
+    const kept = withoutToneEcho(pcm(heard));
+
+    expect(energy(kept, at(290), at(380)) / energy(s, at(10))).toBeGreaterThan(0.85);
   });
 
   it("a lone click where the tone comes back comes out silent", () => {

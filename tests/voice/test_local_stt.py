@@ -20,7 +20,11 @@ from atlas.speech_models import PARAKEET_V3, LocalModel
 from atlas.store import db, takes
 from atlas.voice import local_stt
 from atlas.voice.local_stt import LocalStt
-from atlas.voice.stt import SpeechToTextBroken, SpeechToTextPreparing, SpeechToTextUnavailable
+from atlas.voice.stt import (
+    SpeechToTextBroken,
+    SpeechToTextDownloadFailed,
+    SpeechToTextPreparing,
+)
 from tests.api.rep_client import rep_client
 from tests.fakes.clock import MovableClock
 from tests.waits import HANG_GUARD
@@ -245,7 +249,7 @@ def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloa
     assert tried == [1]
 
 
-def test_a_press_within_30_s_of_the_last_try_says_speech_is_down_and_after_starts_one(
+def test_a_press_within_30_s_of_a_failed_try_says_the_download_failed_and_after_starts_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     models = local_models.LocalModels()
@@ -262,9 +266,8 @@ def test_a_press_within_30_s_of_the_last_try_says_speech_is_down_and_after_start
         asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
     asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=clock().timestamp()))
 
-    with pytest.raises(SpeechToTextUnavailable) as refused:
+    with pytest.raises(SpeechToTextDownloadFailed):
         asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
-    assert not isinstance(refused.value, SpeechToTextPreparing)
 
 
 def test_a_press_once_a_wrong_copys_extra_try_failed_says_the_download_is_broken(

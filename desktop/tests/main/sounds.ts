@@ -45,16 +45,35 @@ function startTone(): Float64Array {
 
 /** The start tone as the mic hears it through the echo cancelling, as measured in the container:
  * the tone's first `burstMs` (40-70 ms), then a residue about -62 dBFS fading out over a quarter
- * second. */
-export function toneEcho(into: Float64Array, fromMs: number, burstMs = 45): void {
+ * second. `echo`: the room's echo of the tone after the burst, its notes steady at `db` dBFS. */
+export function toneEcho(
+  into: Float64Array,
+  fromMs: number,
+  burstMs = 45,
+  echo?: { ms: number; db: number },
+): void {
   startTone()
     .slice(0, at(burstMs))
     .forEach((v, i) => (into[at(fromMs) + i] = (into[at(fromMs) + i] ?? 0) + v * 32_768));
+  if (echo) {
+    const rms = 32_768 * 10 ** (echo.db / 20);
+    for (let i = 0; i < at(echo.ms); i++) {
+      const to = at(fromMs + burstMs) + i;
+      const t = to / RATE;
+      const notes = START_TONE_HZ.reduce((sum, hz) => sum + Math.sin(2 * Math.PI * hz * t), 0);
+      into[to] = (into[to] ?? 0) + rms * notes;
+    }
+  }
   const tail = hiss(at(250), 32_768 * 10 ** (-62 / 20));
   tail.forEach((v, i) => {
     const to = at(fromMs + 50) + i;
     into[to] = (into[to] ?? 0) + v * (1 - i / tail.length);
   });
+}
+
+/** The whole start tone as the mic hears it with no echo cancelling: as loud as it plays. */
+export function wholeTone(into: Float64Array, fromMs: number): void {
+  startTone().forEach((v, i) => (into[at(fromMs) + i] = (into[at(fromMs) + i] ?? 0) + v * 32_768));
 }
 
 /** Vowels by their first three formants, in Hz. */
@@ -63,6 +82,7 @@ export const VOWELS = {
   o: [570, 840, 2410],
   e: [530, 1840, 2480],
   u: [300, 870, 2240],
+  i: [270, 2290, 3010],
 } as const;
 
 /** A spoken vowel: a voice at `f0` Hz shaped by its formants, faded in and out. At 132 Hz its 4th

@@ -7,7 +7,8 @@ import { Microphone } from "../../src/renderer/app/capsule/microphone";
 function microphone() {
   const events: MicEvent[] = [];
   const port = { onmessage: vi.fn<(event: { data: unknown }) => void>(), postMessage: vi.fn() };
-  const track = Object.assign(new EventTarget(), { stop: vi.fn() });
+  const settings = { echoCancellation: true };
+  const track = Object.assign(new EventTarget(), { stop: vi.fn(), getSettings: () => settings });
   const source = { connect: vi.fn(), disconnect: vi.fn() };
   vi.stubGlobal("window", {
     atlas: { capsule: { sendMic: (event: MicEvent) => events.push(event) } },
@@ -30,7 +31,7 @@ function microphone() {
       port = port;
     },
   );
-  return { mic: new Microphone({ onLevel: () => {} }), events, port, track };
+  return { mic: new Microphone({ onLevel: () => {} }), events, port, track, settings };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -63,7 +64,17 @@ it("says the mic is live with its first samples, not when its stream connects", 
   port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([0.25]) } });
   port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([0.25]) } });
 
-  expect(events).toEqual([{ takeId: "press", kind: "live" }]);
+  expect(events).toEqual([{ takeId: "press", kind: "live", echoCancelling: true }]);
+});
+
+it("says whether the browser turned echo cancelling on, so a press without it notches the tone", async () => {
+  const { mic, events, port, settings } = microphone();
+  settings.echoCancellation = false;
+  await mic.open("press");
+
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([0.25]) } });
+
+  expect(events).toEqual([{ takeId: "press", kind: "live", echoCancelling: false }]);
 });
 
 it("bounds a worklet that never acknowledges closing", async () => {
@@ -222,7 +233,9 @@ it.each(["resolve", "reject"])("ignores a canceled microphone's late %s", async 
   port.onmessage({ data: { kind: "drained", takeId: "new" } });
   await vi.advanceTimersByTimeAsync(5_000);
   expect(events.filter((e) => e.kind === "failed")).toEqual([]);
-  expect(events.filter((e) => e.kind === "live")).toEqual([{ takeId: "new", kind: "live" }]);
+  expect(events.filter((e) => e.kind === "live")).toEqual([
+    { takeId: "new", kind: "live", echoCancelling: true },
+  ]);
 });
 
 it("bounds a pending browser microphone request and releases its late stream", async () => {
@@ -343,7 +356,7 @@ it("tries the configured microphone backups instead of silently taking another i
       },
     },
   ]);
-  expect(events).toContainEqual({ takeId: "preferred", kind: "live" });
+  expect(events).toContainEqual({ takeId: "preferred", kind: "live", echoCancelling: true });
   mic.stop("drop");
 });
 
@@ -390,7 +403,7 @@ it("can use an explicitly ranked system default when a named-device scan fails",
   });
   await mic.open("fallback");
   port.onmessage({ data: { kind: "audio", takeId: "fallback", pcm: new Float32Array([0.25]) } });
-  expect(events).toContainEqual({ takeId: "fallback", kind: "live" });
+  expect(events).toContainEqual({ takeId: "fallback", kind: "live", echoCancelling: true });
   expect(getUserMedia).toHaveBeenCalledOnce();
   mic.stop("drop");
 });

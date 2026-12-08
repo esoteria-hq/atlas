@@ -21,6 +21,10 @@ class SpeechToTextPreparing(SpeechToTextUnavailable):
     """The local model that hears the take is still downloading: worth trying again soon."""
 
 
+class SpeechToTextDownloadFailed(SpeechToTextUnavailable):
+    """The local model's last download try failed (no connection, a host down); the next waits."""
+
+
 class SpeechToTextBroken(SpeechToTextUnavailable):
     """The local model's download came out wrong and had its extra try: tried again later."""
 

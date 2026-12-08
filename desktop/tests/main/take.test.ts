@@ -550,6 +550,7 @@ describe("a Dictate take", () => {
     ["stt_unavailable", "Speech is down. Try again in a moment."],
     ["stt_preparing", "Speech is still downloading. Try again soon."],
     ["stt_download_broken", "The speech download broke. Atlas retries later."],
+    ["stt_download_failed", "The speech download stopped. Check the connection."],
   ])("the speech service failing mid-take (%s) drains audio and says why", async (code, says) => {
     const take = harness();
     take.controller.handle({ kind: "prepare" });

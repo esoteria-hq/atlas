@@ -163,6 +163,16 @@ def test_a_broken_download_is_reported_as_such() -> None:
     assert error == {"type": "error", "code": "stt_download_broken"}
 
 
+def test_a_download_cut_off_is_reported_as_such() -> None:
+    client = rep_client(create_app(speech_to_text=ScriptedSpeechToText(download_failed=True)))
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        error = socket.receive_json()
+
+    assert error == {"type": "error", "code": "stt_download_failed"}
+
+
 def test_a_desktop_gone_before_its_words_are_sent_leaves_no_error() -> None:
     class LeftBeforeTheWords:
         scope: dict[str, object] = {}
