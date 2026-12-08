@@ -14,16 +14,20 @@ key, WebSearch and WebFetch go through it.
 - `chrome-search`: with no search key, WebSearch reads DuckDuckGo's results in Atlas's Chrome; the
   engine logs `a web search went through Atlas's Chrome: <n> results`.
 - `chrome-card`: an input that sends a form waits on its website card, as on the cloud computer.
-- `chrome-show` (#258's watch-only window): under the live picture the pane offers `Dropdowns,
-  autofill or file pickers? Show Atlas's browser`. Show opens a visible Chrome window on the same
+- `chrome-show` (#258's watch-only window): at the foot's end the pane offers `Open in a window`
+  (its reason, `For dropdowns, autofill or file pickers`, as its title and description), #258's
+  Show Atlas's browser, while Atlas holds the browser and while the user does. It opens a visible Chrome window on the same
   page alone, in front, with what its form held and where it was scrolled, once Atlas's step under
   way ends, with no Chrome warning bar ("unsupported command-line flag") above it, its tabs in a
   blue tab group named `Atlas`; Atlas keeps holding
   it and its steps go on there, minimised or not, and the pane says `Atlas's browser is open in
   its own window for you to watch, and Atlas keeps working in it. To click or type there
   yourself, press Take over first. The window closes once Atlas is done with it.` While the
-  window opens the pane says `Opening Atlas's browser…` with Show and Take over greyed (a Take
-  over in the pane says no Opening). Show
+  window opens the page area says `Opening Atlas's browser…`, once, with Open in a window and Take
+  over greyed (a Take over in the pane says no Opening). `Take over` then keeps that window, the
+  pane saying `You have Atlas's browser, in its own window. Atlas waits until you press Hand
+  back.`; `Hand back` with the window open closes it, and the pane draws the page again at once,
+  with what the user typed in the window. Show
   while a send waits on its card is refused (`Atlas's browser can't be shown yet: …`) and the
   send still goes once approved; another chat's steps go on while Show waits for a step under
   way. Closing a watched window only hides it, with no hand-over, and the pane's watching line
@@ -61,7 +65,8 @@ key, WebSearch and WebFetch go through it.
   shown tab's address, read-only), the page filling the pane to its foot at a readable size (laid
   out at the pane's size between Atlas's steps), and the foot `Click the page to take over` with
   `Open in a window`. A press on it, or `Take over`, makes it the user's with no restart: the
-  header key reads `Hand back`, the foot `Atlas waits until you hand back`, the bar's keys work
+  header key reads `Hand back`, the foot `You have Atlas's browser. Atlas waits until you press
+  Hand back.`, the bar's keys work
   (`click button Back --exact --in toolbar:Browser`, since the page has a `Back` of its own; `fill
   textbox Address <host/path>`, then `press Enter`), and presses, keys, typed and composed text,
   paste and copy reach the page (copy lands on the system clipboard). A press while Atlas is
@@ -93,13 +98,7 @@ key, WebSearch and WebFetch go through it.
   start and end read from the profile's `messages`); during a non-browsing essay, the task's
   Chrome killed, the pane said closed, not `Opening…`; held, `http://127.0.0.1:<the service's
   port>/` typed in the bar said it can't open that address and the form stayed.
-- `chrome-show`: at the foot's end, `Open in a window` (its reason, `For dropdowns, autofill or
-  file pickers`, as its title);
-  pressed, it takes over and a visible Chrome window opens on the task's page alone, in front,
-  with what its form held and where it was scrolled, with no Chrome warning bar ("unsupported
-  command-line flag") above it and its tabs in a blue tab group named `Atlas`. `Hand back` with
-  the window open closes it, and the pane draws the page again at once, with what the user typed
-  in the window. The user closing the window hands back instead: on
+- `chrome-closed-window`: the user closing a window they took over hands back instead: on
   Linux and Windows that Chrome exits; on a Mac the driver opens a tab in a minimised window and
   the service closes that Chrome; either way no new window shows and no Chrome is left for the
   task (a Hand back with the closed ending).

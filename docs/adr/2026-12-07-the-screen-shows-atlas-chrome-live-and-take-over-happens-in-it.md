@@ -87,7 +87,9 @@ back in Atlas's browser pane.
 ## Amendment (2026-12-07): a plain browser
 
 At the user's request the pane looks and works like a normal browser, with no tab list and no step
-list. This reverses two choices above.
+list. This reverses two choices above. It builds on #258
+(`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`) as the decision above does:
+where the two differ, #258 wins.
 
 - **Layout, while watching.** The page is laid out at the pane's size while anyone watches, not
   only while the user holds it: at least 768 wide, scaled below that, as on Take over. While Atlas
@@ -95,7 +97,10 @@ list. This reverses two choices above.
   observation refuses any other (`browser_pixels.Pixels._remember`), and the layout changes only
   between Atlas's steps: the follower changes it only while no browser request of the task's is
   under way (`OwnedBrowser.requests`), holding the task's mutex so a request that starts meanwhile
-  waits before it acts (`Browsers.between_steps`). Once the last viewer leaves, Atlas's own layout
+  waits before it acts. That is the same gap Show, Take over and Hand back wait for (#258), one
+  helper (`Browsers.between_steps`): they wait for the step under way outside the lock every task's
+  browser shares, while the pane neither waits nor takes that lock, keeping the layout it has until
+  a gap comes. Once the last viewer leaves, Atlas's own layout
   comes back the same way, or after 60 s at the latest; a viewer arriving before then keeps the
   pane's layout and the picture, and a task with no Chrome has nothing to wait for. A layout change between steps can't
   mislead a pixel click: an observation binds the page's width and height, so one taken before the
@@ -120,12 +125,17 @@ list. This reverses two choices above.
   `go_refused` (0x05, its `url`) and the page stays.
 - **The pane.** Under the header, back, forward, reload and the address (host, then the path
   dimmed), dimmed and inert while Atlas holds the task; the page fills the pane to its foot on the
-  pane's own colour; the foot says "Click the page to take over" or "Atlas waits until you hand
-  back", with "Open in a window" (Show Atlas's browser before) at its end. While Atlas is
-  browsing right now (the chat's entry lit) and its Chrome isn't up yet, the page area says
-  "Opening Atlas's browser…", never once Chrome can't start; with no page the foot offers no
-  click. An address the bar won't open says "Atlas's browser can't open that address" and keeps
-  what was typed.
+  pane's own colour; the foot says "Click the page to take over", #258's watching line while a
+  window is shown, or that the user has the browser (and in its own window, when Show opened one),
+  with "Open in a window" at its end. Open in a window is #258's Show Atlas's browser under a
+  plainer name: offered while Atlas holds the browser and while the user does, a window to watch
+  while Atlas keeps working, refused as Show is while the page holds what Atlas filled in.
+  "Opening Atlas's browser…" has one wording and one place, over the page area: while Show's
+  window opens (#258's Opening, which said it in the pane's status line before) and while Atlas is
+  browsing right now (the chat's entry lit) and its Chrome isn't up yet, never once Chrome can't
+  start. The page is what is opening either way, so the line sits where the page will be, and the
+  cards' Screen says it in the same place. With no page the foot offers no click. An address the
+  bar won't open says "Atlas's browser can't open that address" and keeps what was typed.
 
 ## Considered options
 
