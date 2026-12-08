@@ -38,6 +38,29 @@ describe("Settings › Speech", () => {
     expect(within(cloud).getByText(/Sent to Groq/)).toBeVisible();
   });
 
+  it("names the selected missing model without replacing its download or size", async () => {
+    const engine = new FakeEngine();
+    engine.speech.chosen = "parakeet-tdt-0.6b-v2";
+    const { section } = await openSpeech(engine);
+    const row = within(
+      await section.findByRole("listitem", { name: "Parakeet v2 Selected for speech" }),
+    );
+    expect(row.getByText("Selected for speech")).toBeVisible();
+    expect(row.getByRole("button", { name: "Download Parakeet v2" })).toBeVisible();
+    expect(row.getByText("700 MB")).toBeVisible();
+    expect(section.getAllByText("Selected for speech")).toHaveLength(1);
+    expect(section.queryByText("In use")).not.toBeInTheDocument();
+  });
+
+  it("leaves both local rows unmarked when a cloud model is selected", async () => {
+    const engine = new FakeEngine();
+    engine.speech.chosen = "deepgram-nova-3";
+    const { section } = await openSpeech(engine);
+    expect(await section.findByRole("button", { name: "Download Parakeet v2" })).toBeVisible();
+    expect(section.getByRole("button", { name: "Use Parakeet v3" })).toBeVisible();
+    expect(section.queryByText("Selected for speech")).not.toBeInTheDocument();
+  });
+
   it("downloads a model with its progress, then listens with it from the next press", async () => {
     const { user, engine, section } = await openSpeech();
     await user.click(await section.findByRole("button", { name: "Download Parakeet v2" }));

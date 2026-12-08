@@ -55,6 +55,7 @@ export interface ProviderCardProps {
   cost: ProviderCost;
   where: ProviderWhere;
   state: ProviderState;
+  selectionNote?: string;
   /** A call for this card is running: its keys wait. */
   busy?: boolean;
   /** Download, and Retry after a failed one. */
@@ -89,8 +90,9 @@ export function ProviderList({ label, children }: { label?: string; children: Re
 }
 
 export function ProviderCard(props: ProviderCardProps) {
-  const { name, detail, cost, where, state, busy = false } = props;
+  const { name, detail, cost, where, state, selectionNote, busy = false } = props;
   const nameId = useId();
+  const selectionId = `${nameId}-selection`;
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState<string | null>(null);
   const test = async () => {
@@ -110,7 +112,7 @@ export function ProviderCard(props: ProviderCardProps) {
   const said = (state.kind === "failed" || state.kind === "unsupported") && state.said;
   return (
     <li
-      aria-labelledby={nameId}
+      aria-labelledby={selectionNote ? `${nameId} ${selectionId}` : nameId}
       aria-current={state.kind === "chosen" ? "true" : undefined}
       className="flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
     >
@@ -132,6 +134,12 @@ export function ProviderCard(props: ProviderCardProps) {
           ]
             .filter(Boolean)
             .join(" · ")}
+          {selectionNote && (
+            <>
+              {" · "}
+              <span id={selectionId}>{selectionNote}</span>
+            </>
+          )}
         </span>
         {said && <span className="text-faint text-ink-2">{said}</span>}
         {props.problem && (
