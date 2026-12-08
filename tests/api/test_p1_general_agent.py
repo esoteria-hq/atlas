@@ -32,7 +32,7 @@ def test_automated_problem_alerts_stay_asleep_by_default_and_wake_when_opted_in(
 def test_write_up_skips_crm_updates_when_no_crm_is_connected(clock: MovableClock) -> None:
     now = clock().timestamp()
     with closing(connect()) as database:
-        assert brief_execution._crm(database, "first") == "off"
+        assert brief_execution.crm_mode(database, "first") == "off"
         connections.save_connection(
             database,
             provider="hubspot",
@@ -41,7 +41,7 @@ def test_write_up_skips_crm_updates_when_no_crm_is_connected(clock: MovableClock
             scopes=(),
             now=now,
         )
-        assert brief_execution._crm(database, "first") == "on"
+        assert brief_execution.crm_mode(database, "first") == "on"
 
 
 def test_engineering_category_maps_to_operations_work_area() -> None:

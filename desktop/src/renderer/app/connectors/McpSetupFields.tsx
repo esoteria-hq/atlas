@@ -92,7 +92,7 @@ export function McpSetupFields({
               className="mt-1 block w-full rounded-[6px] border border-hair-2 bg-transparent p-2 font-mono text-xs"
               rows={3}
               autoComplete="off"
-              placeholder="API_KEY=..."
+              placeholder="NAME=value"
               value={envText}
               onChange={(e) => setEnvText(e.target.value)}
             />

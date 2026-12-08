@@ -62,7 +62,7 @@ class Attempt:
     transport: str = "http"
     command: str = ""
     args: tuple[str, ...] = ()
-    env: dict[str, str] = field(default_factory=dict, repr=False)
+    env: dict[str, str] = field(default_factory=dict[str, str], repr=False)
 
 
 class HostedMcp:

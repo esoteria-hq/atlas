@@ -104,7 +104,9 @@ def load_stdio_env(saved: SavedMcp) -> dict[str, str]:
         stored = read_private(path)
     except FileNotFoundError as error:
         raise ValueError("Reconnect this local MCP server in Connectors.") from error
-    secrets = stored.get("secrets") if isinstance(stored, dict) else None
+    secrets: object = (
+        cast(dict[object, object], stored).get("secrets") if isinstance(stored, dict) else None
+    )
     if not isinstance(secrets, dict):
         raise ValueError("Reconnect this local MCP server in Connectors.")
     return {

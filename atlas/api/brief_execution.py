@@ -300,12 +300,15 @@ def _updates_crm_here(database: sqlite3.Connection) -> bool:
     return any(conn.provider in _CRM_PROVIDERS for conn in connections.list_connections(database))
 
 
-def _crm(database: sqlite3.Connection, edition: str) -> Literal["on", "off", "rewrite"]:
+def crm_mode(database: sqlite3.Connection, edition: str) -> Literal["on", "off", "rewrite"]:
     """What a write-up does in the user's CRM
     (docs/adr/2026-11-09-a-write-up-updates-the-deal-in-the-crm.md)."""
     if not _updates_crm_here(database):
         return "off"
     return "rewrite" if edition == "rewrite" else "on"
+
+
+_crm = crm_mode
 
 
 _CRM_TOLD = {
