@@ -95,7 +95,11 @@ def test_the_engine_hears_its_model_once_before_the_first_press(
     monkeypatch.setattr(local_stt, "warm_up", warm_up)
     monkeypatch.setattr(local_models, "on_disk", on_disk)
 
-    until(lambda: len(looked) >= 3)
+    # The loop may have looked before the stand-ins went in, and warms after a look's two
+    # keep_ready calls: wait for the warm-up, then for two more whole looks.
+    until(lambda: bool(warmed))
+    after = len(looked)
+    until(lambda: len(looked) >= after + 4)
     assert warmed == [PARAKEET_V3.id]
 
 
