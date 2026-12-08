@@ -22,11 +22,15 @@ export interface GoRefusal {
 export function BrowserBar({
   url,
   held,
+  canGoBack,
+  canGoForward,
   refusal,
   onNav,
 }: {
   url: string | null;
   held: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
   refusal: GoRefusal | null;
   onNav: (action: NavAction, url?: string) => void;
 }) {
@@ -73,6 +77,11 @@ export function BrowserBar({
     setTyped(null);
     setCant(false);
   };
+  const moveDisabled: Record<Exclude<NavAction, "go">, boolean> = {
+    back: !held || !canGoBack,
+    forward: !held || !canGoForward,
+    reload: !held,
+  };
   return (
     <div className="flex-none border-b border-hair-2">
       <div
@@ -88,7 +97,7 @@ export function BrowserBar({
             size="icon-sm"
             aria-label={label}
             title={label}
-            disabled={!held}
+            disabled={moveDisabled[action]}
             onClick={() => onNav(action)}
           >
             <Icon name={icon} size="s" />

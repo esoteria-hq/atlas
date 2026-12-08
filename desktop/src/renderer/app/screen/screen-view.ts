@@ -12,6 +12,8 @@ export type Clipped = (way: "pasted" | "copied", typed: number, whole: number) =
 export interface ShownPage {
   url: string;
   title: string;
+  back: boolean;
+  forward: boolean;
 }
 
 export type NavAction = "back" | "forward" | "reload" | "go";
