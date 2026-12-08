@@ -69,13 +69,19 @@ export function createOpenSession(
     update(() => ({ sessionId, refreshWhenBack: false, startedFrom: null, ...state }));
   };
 
-  const load = async (sessionId: string) => {
+  const load = async (sessionId: string, keepModelHold = false) => {
     generation += 1;
     const current = watch();
     update(() => ({ opening: true, refreshWhenBack: false }));
     try {
       const keepShown = readThisVisit;
-      if (await showStored(engine, transcript, sessionId, current, { copies, keepShown }))
+      if (
+        await showStored(engine, transcript, sessionId, current, {
+          copies,
+          keepShown,
+          keepModelHold,
+        })
+      )
         readThisVisit = true;
     } catch (error) {
       if (!current()) return;
@@ -98,10 +104,10 @@ export function createOpenSession(
     watch,
     /** The reply this event belongs to is on screen. If not, another computer started the run:
      * reload the session to show its message and the reply so far. */
-    showsRun(): boolean {
+    showsRun(keepModelHold = false): boolean {
       const { messages, opening, sessionId } = $chat.get();
       if (aReplyStreams(messages)) return true;
-      if (!opening && sessionId) void load(sessionId);
+      if (!opening && sessionId) void load(sessionId, keepModelHold);
       return false;
     },
     /** Atlas said something by itself: read the open session again to show it, unless a reply
@@ -186,7 +192,15 @@ async function showStored(
   transcript: Transcript,
   sessionId: string,
   current: () => boolean,
-  { copies, keepShown }: { copies: ChatCopies | null; keepShown: boolean },
+  {
+    copies,
+    keepShown,
+    keepModelHold,
+  }: {
+    copies: ChatCopies | null;
+    keepShown: boolean;
+    keepModelHold: boolean;
+  },
 ): Promise<boolean> {
   const resumed = await engine.request("session.resume", { session_id: sessionId });
   if (!current()) return false;
@@ -198,13 +212,23 @@ async function showStored(
   if (!current()) return false;
   transcript.update(({ messages, older }) => {
     const earlier = keepShown ? shownBefore(messages, history) : [];
+    const shown = withHistory(messages, history.messages);
+    const tail = shown.at(-1);
+    const notice = keepModelHold ? messages.at(-1) : undefined;
+    const asked = messages.at(-2);
+    if (
+      notice?.role === "atlas" &&
+      notice.status === "error" &&
+      notice.error === ERRORS.heldOnModel &&
+      asked?.role === "rep" &&
+      tail?.role === "rep" &&
+      tail.messageId === asked.messageId
+    )
+      shown.push(notice);
     return {
       opening: false,
       older: earlier.length ? older : (history.older ?? null),
-      messages: withNextLooks(
-        [...earlier, ...withHistory(messages, history.messages)],
-        history.next_looks,
-      ),
+      messages: withNextLooks([...earlier, ...shown], history.next_looks),
     };
   });
   return true;
