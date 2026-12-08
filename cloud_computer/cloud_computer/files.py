@@ -32,7 +32,7 @@ from cloud_computer.contracts import (
     FileWritten,
 )
 from cloud_computer.contracts_base import HOME, HOME_FOLDERS
-from cloud_computer.file_flags import NOFOLLOW
+from cloud_computer.file_flags import NOFOLLOW, NONBLOCK, OPENS_FOLDERS
 
 LINE_CHARS = 2_000
 READ_CHARS = 100_000
@@ -139,25 +139,28 @@ class Files:
         where = self._path(path)
         if not where.parts:
             raise NoSuchFile(self._outside(path))
+        flags = os.O_RDONLY | NONBLOCK | _NOT_FOLLOWED | getattr(os, "O_BINARY", 0)
         try:
-            with self._folder(where.folder, where.parts[:-1]) as folder:
-                fd = os.open(
-                    where.parts[-1], os.O_RDONLY | os.O_NONBLOCK | _NOT_FOLLOWED, dir_fd=folder
+            if OPENS_FOLDERS:
+                with self._folder(where.folder, where.parts[:-1]) as folder:
+                    fd = os.open(where.parts[-1], flags, dir_fd=folder)
+            else:
+                target = _path_without_links(
+                    self._folders[where.folder], where.parts, NoSuchFile(self._outside(path))
                 )
-                with os.fdopen(fd, "rb") as file:
-                    before = os.fstat(file.fileno())
-                    if not stat.S_ISREG(before.st_mode):
-                        raise NoSuchFile(self._outside(path))
-                    if before.st_size > 50_000_000:
-                        raise FileRefusal("This artifact exceeds the 50 MB transfer limit.")
-                    content = file.read(50_000_001)
-                    after = os.fstat(file.fileno())
-                    if len(content) > 50_000_000:
-                        raise FileRefusal("This artifact exceeds the 50 MB transfer limit.")
-                    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
-                        raise Conflict(
-                            "The file changed while it was read; read its metadata again."
-                        )
+                fd = os.open(target, flags)
+            with os.fdopen(fd, "rb") as file:
+                before = os.fstat(file.fileno())
+                if not stat.S_ISREG(before.st_mode):
+                    raise NoSuchFile(self._outside(path))
+                if before.st_size > 50_000_000:
+                    raise FileRefusal("This artifact exceeds the 50 MB transfer limit.")
+                content = file.read(50_000_001)
+                after = os.fstat(file.fileno())
+                if len(content) > 50_000_000:
+                    raise FileRefusal("This artifact exceeds the 50 MB transfer limit.")
+                if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+                    raise Conflict("The file changed while it was read; read its metadata again.")
         except OSError:
             raise NoSuchFile(self._outside(path)) from None
         digest = hashlib.sha256(content).hexdigest()
@@ -584,6 +587,24 @@ def _replace_at(folder: int, name: str, content: str) -> None:
         with suppress(FileNotFoundError):
             os.unlink(staged, dir_fd=folder)
         raise
+
+
+def _path_without_links(root: Path, parts: tuple[str, ...], refused: Exception) -> Path:
+    """Resolve `parts` below `root` on platforms without dir_fd, refusing any symlink or reparse
+    point along the way."""
+    current = root
+    for part in parts:
+        current = current / part
+        try:
+            status = current.lstat()
+        except OSError:
+            raise refused from None
+        reparse = getattr(status, "st_file_attributes", 0) & getattr(
+            stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0
+        )
+        if stat.S_ISLNK(status.st_mode) or reparse:
+            raise refused
+    return current
 
 
 @contextmanager

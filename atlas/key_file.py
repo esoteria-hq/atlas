@@ -14,7 +14,7 @@ def values(names: Collection[str], path: Path | None = None) -> dict[str, str]:
     """The value of each of `names` the key file (this profile's, or `path`) holds; none when it
     can't be read."""
     try:
-        lines = (path or paths.key_file()).read_text().splitlines()
+        lines = (path or paths.key_file()).read_text(encoding="utf-8").splitlines()
     except OSError:
         return {}
     pairs = (line.partition("=") for line in lines)
@@ -39,7 +39,8 @@ def replace(names: Collection[str], lines: Mapping[str, str]) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     staged = path.with_name(path.name + ".tmp")
     descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    os.fchmod(descriptor, 0o600)
+    if hasattr(os, "fchmod"):
+        os.fchmod(descriptor, 0o600)
     with os.fdopen(descriptor, "wb") as file:
         file.write(after)
         file.flush()

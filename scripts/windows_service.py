@@ -53,9 +53,13 @@ def _say(log: Path, words: str) -> None:
         out.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} windows_service: {words}\n")
 
 
-def _rotate(log: Path) -> None:
-    if log.exists() and log.stat().st_size > LOG_KEPT:
-        os.replace(log, log.with_name(log.name + ".1"))
+def rotate(log: Path) -> None:
+    try:
+        if log.exists() and log.stat().st_size > LOG_KEPT:
+            os.replace(log, log.with_name(log.name + ".1"))
+    except OSError:
+        # Windows refuses to rename a log another program holds open; keep appending and try again.
+        pass
 
 
 def _go_down_together() -> str | None:
@@ -129,7 +133,7 @@ def main(argv: list[str]) -> int:
     # Under pythonw the program gets a hidden console, which every program it starts then shares.
     hidden = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     while True:
-        _rotate(args.log)
+        rotate(args.log)
         _say(args.log, f"starting {subprocess.list2cmdline(command)}")
         started = time.monotonic()
         with args.log.open("ab") as out:

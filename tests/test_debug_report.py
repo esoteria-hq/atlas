@@ -73,6 +73,37 @@ def test_off_a_mac_the_readme_says_where_the_engines_log_is_instead(tmp_path: Pa
     assert "chrome.log" in said and "journalctl --user -u atlas-chrome" in said
 
 
+def test_service_logs_dir_finds_windows_and_non_systemd_linux_logs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas import paths
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert paths.service_logs_dir(platform="win32") == tmp_path / "local" / "atlas" / "logs"
+
+    install_root = tmp_path / "atlas-install"
+    code = install_root / "code"
+    code.mkdir(parents=True)
+    (install_root / ".atlas-install").write_text("", encoding="utf-8")
+    (install_root / "logs").mkdir()
+    assert paths.service_logs_dir(platform="linux", code=code) == install_root / "logs"
+    assert paths.service_logs_dir(platform="linux", code=tmp_path / "uninstalled" / "code") is None
+
+
+def test_on_windows_missing_service_logs_do_not_mention_journalctl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(debug_report.sys, "platform", "win32")
+    said = readme(
+        debug_report.built(
+            made=MADE, chat=None, desktop_log=None, places=places(tmp_path, mac=False)
+        )
+    )
+
+    assert "journalctl" not in said
+    assert "engine.log" in said
+
+
 def test_the_readme_says_what_it_is_when_it_was_made_and_that_issues_are_public(
     tmp_path: Path,
 ) -> None:

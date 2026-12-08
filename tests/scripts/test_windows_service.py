@@ -77,6 +77,21 @@ def test_the_program_starts_again_each_time_it_ends_with_the_keys_and_utf8_mode(
     assert log.read_text().count("it ended with exit code 3") == 2
 
 
+def test_rotate_keeps_running_when_windows_holds_the_log_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = tmp_path / "engine.log"
+    log.write_bytes(b"x" * (windows_service.LOG_KEPT + 1))
+
+    def locked(_src: Path, _dst: Path) -> None:
+        raise PermissionError("file in use")
+
+    monkeypatch.setattr(windows_service.os, "replace", locked)
+
+    windows_service.rotate(log)
+    assert log.exists()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="a Job Object is Windows's")
 def test_on_windows_what_it_runs_goes_when_it_is_stopped(tmp_path: Path) -> None:
     started = tmp_path / "started"

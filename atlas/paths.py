@@ -372,11 +372,23 @@ def desktop_logs_dir() -> Path:
     return atlas_home() / "desktop-logs"
 
 
-def service_logs_dir(platform: str = sys.platform) -> Path | None:
-    """~/Library/Logs/Atlas on a Mac, where launchd writes what a Self-hosted Atlas's engine
-    (`engine.log`) and Atlas's Chrome (`chrome.log`) print (`scripts/install.sh`, `mac_logs`);
-    None elsewhere, where systemd's journal keeps it."""
-    return Path.home() / "Library" / "Logs" / "Atlas" if platform == "darwin" else None
+def service_logs_dir(platform: str = sys.platform, code: Path | None = None) -> Path | None:
+    """Where a Self-hosted Atlas's engine (`engine.log`) and Chrome (`chrome.log`) write logs:
+    `~/Library/Logs/Atlas` on a Mac, `<install_dir>/logs` on Windows (or
+    `%LOCALAPPDATA%\\atlas\\logs`) and on Linux without systemd, else None where systemd's journal
+    keeps them."""
+    if platform == "darwin":
+        return Path.home() / "Library" / "Logs" / "Atlas"
+    installed = install_log(code)
+    if platform == "win32":
+        if installed is not None:
+            return installed.parent / "logs"
+        local = os.environ.get("LOCALAPPDATA")
+        base = Path(local) if local else Path.home() / "AppData" / "Local"
+        return base / "atlas" / "logs"
+    if installed is not None and (installed.parent / "logs").is_dir():
+        return installed.parent / "logs"
+    return None
 
 
 def install_log(code: Path | None = None) -> Path | None:

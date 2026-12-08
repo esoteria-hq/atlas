@@ -131,6 +131,10 @@ jobs:
           uv run pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest"
           tests/test_file_locks.py
           tests/test_no_follow.py
+          tests/test_key_file.py
+          tests/test_debug_report.py
+          tests/test_connect_command.py
+          tests/tools/test_video_parts.py
           tests/test_config.py
           tests/memory
           tests/scripts/test_install_ps1.py
@@ -181,6 +185,11 @@ jobs:
           --deselect tests/devices/test_local_folders.py::test_the_mounted_documents_are_where_atlas_documents_names_them
           --deselect "tests/api/test_engine_files.py::test_secrets_anywhere_in_an_open_folder_are_never_listed_searched_read_or_changed[mounted]"
           --deselect tests/api/test_engine_files.py::test_files_read_refuses_a_file_that_changed_while_it_was_read
+      - name: cloud-computer tests that hold on Windows
+        if: ${{ !inputs.install_only }}
+        run: |
+          uv sync --project cloud_computer --locked
+          uv run --project cloud_computer pytest -p no:cacheprovider -rs "--basetemp=$env:RUNNER_TEMP\pytest-cc" cloud_computer/tests/test_windows_compat.py cloud_computer/tests/test_chrome_on_each_platform.py
       # Everything it downloads, Chrome for Testing among it: minutes and hundreds of megabytes, so
       # only when run by hand, each night or by the release, whether or not the tests passed.
       - name: install.ps1 installs Atlas for real, then removes it

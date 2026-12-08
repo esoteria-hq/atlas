@@ -60,13 +60,16 @@ def parts(content: bytes, ending: str = ".mp4", *, most_bytes: int = 20_000_000)
 
 
 def _cut(source: Path, folder: str, ending: str, seconds: float) -> list[Part]:
+    ffmpeg = shutil.which("ffmpeg", path=paths.PROGRAMS)
+    if ffmpeg is None:
+        return []
     for old in Path(folder).glob("part-*" + ending):
         old.unlink()
     pattern = Path(folder) / ("part-%03d" + ending)
     try:
         subprocess.run(
             [
-                *("ffmpeg", "-loglevel", "error", "-i", str(source)),
+                *(ffmpeg, "-loglevel", "error", "-i", str(source)),
                 *("-map", "0:v", "-map", "0:a?", "-c", "copy"),
                 *("-f", "segment", "-segment_time", str(seconds)),
                 *("-reset_timestamps", "1", str(pattern)),
@@ -76,7 +79,7 @@ def _cut(source: Path, folder: str, ending: str, seconds: float) -> list[Part]:
             timeout=_SECONDS,
             env=paths.program_environment(),
         )
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+    except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return []
     found: list[Part] = []
     starts = 0.0
@@ -88,10 +91,13 @@ def _cut(source: Path, folder: str, ending: str, seconds: float) -> list[Part]:
 
 
 def _length(video: Path) -> float | None:
+    ffprobe = shutil.which("ffprobe", path=paths.PROGRAMS)
+    if ffprobe is None:
+        return None
     try:
         measured = subprocess.run(
             [
-                *("ffprobe", "-v", "error", "-show_entries", "format=duration"),
+                *(ffprobe, "-v", "error", "-show_entries", "format=duration"),
                 *("-of", "default=noprint_wrappers=1:nokey=1", str(video)),
             ],
             capture_output=True,
@@ -101,7 +107,7 @@ def _length(video: Path) -> float | None:
             env=paths.program_environment(),
         )
         return float(measured.stdout.strip())
-    except (subprocess.TimeoutExpired, ValueError):
+    except (FileNotFoundError, subprocess.TimeoutExpired, ValueError):
         return None
 
 

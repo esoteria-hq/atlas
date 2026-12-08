@@ -84,6 +84,17 @@ async def run_on(
         raise RepTookOver(ran[0].error["message"])
 
 
+def worker_environment(scratch: str, *, platform: str = sys.platform) -> dict[str, str]:
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch}
+    if platform == "win32":
+        env["TEMP"] = scratch
+        env["TMP"] = scratch
+        for name in ("SYSTEMROOT", "COMSPEC", "USERPROFILE"):
+            if value := os.environ.get(name):
+                env[name] = value
+    return env
+
+
 async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool]) -> Ran:
     """One call of the worker on the page `target` of the Chrome at `cdp_url`, while `ours` says
     Atlas still has the computer."""
@@ -124,7 +135,7 @@ async def run_code(cdp_url: str, target: str, code: str, ours: Callable[[], bool
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         cwd=scratch,
-        env={"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch},
+        env=worker_environment(scratch),
         limit=_LINE_BYTES,
     )
     try:

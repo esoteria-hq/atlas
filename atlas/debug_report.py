@@ -291,6 +291,12 @@ def _no_chat() -> tuple[Part, ...]:
 
 def _service_logs(folder: Path | None) -> tuple[Part, ...]:
     if folder is None:
+        if sys.platform == "win32":
+            why = "this Windows installation has no service log folder"
+            return (
+                Missing("engine.log", "the engine's log", why),
+                Missing("chrome.log", "Atlas's Chrome's log", why),
+            )
         return (
             Missing(
                 "engine.log",
