@@ -146,15 +146,28 @@ function useRoutineSheet(
     return suggestion && reading ? { sentence: suggestionSentence(suggestion), reading } : null;
   });
   const [opened] = useState<SetupSeed | undefined>(() =>
-    known && suggestion
-      ? { sentence: known.sentence, name: suggestion.name, slot: `suggestion:${suggestion.id}` }
+    suggestion
+      ? {
+          sentence: suggestionSentence(suggestion),
+          name: suggestion.name,
+          slot: `suggestion:${suggestion.id}`,
+        }
       : seed,
   );
   const { text, setText, name, setName } = useSetupDraft(edit, profile, opened);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const typed = text.trim();
-  const read = useRoutineReading(typed, edit?.id, known);
+  const read = useRoutineReading({
+    sentence: typed,
+    routineId: edit?.id,
+    suggestion: suggestion ? { profile, id: suggestion.id, original: known } : undefined,
+  });
+  const changeWords = (words: string) => {
+    setText(words);
+    if (suggestion && words.trim() !== typed) read.requestRead();
+    setRefusal(null);
+  };
   const reading = read.reading;
   const shownName = name ?? reading?.name ?? "";
   const ready =
@@ -174,14 +187,12 @@ function useRoutineSheet(
     refusal,
     ready: ready && !out,
     say: (words: string) => {
-      setText(words);
-      if (!known) setName(null);
-      setRefusal(null);
+      changeWords(words);
+      if (!suggestion) setName(null);
     },
     pick: (template: RoutineTemplate) => {
-      setText(template.sentence);
+      changeWords(template.sentence);
       setName(template.name);
-      setRefusal(null);
     },
     save: async () => {
       if (!ready || out || !reading || !reading.scheduleSaid) return;
@@ -253,6 +264,12 @@ function Reading({
 }) {
   const reading = read.reading;
   const zone = useRoutinesZone();
+  if (read.unread)
+    return (
+      <Button variant="ghost" size="sm" onClick={read.requestRead}>
+        Read it again
+      </Button>
+    );
   return (
     <>
       <span className="label">Atlas read it as</span>
@@ -264,7 +281,7 @@ function Reading({
       {read.error && (
         <p role="alert" className="m-0 flex items-center gap-2 text-meta">
           {read.error}
-          <Button variant="ghost" size="sm" onClick={read.retry}>
+          <Button variant="ghost" size="sm" onClick={read.requestRead}>
             Try again
           </Button>
         </p>

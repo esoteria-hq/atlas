@@ -95,6 +95,13 @@ what it wants (a Profile and a routine), never a key. A new value adds its modul
 a changed key or stored format is read from the old one once, with a test, so users keep what
 they had.
 
+**Routine suggestion drafts.** **Change it first** opens on the suggestion's words and cadence
+unless the user has unsaved changes to that suggestion. **Cancel** keeps those words in its own
+draft slot and creates no routine. Reopening, including after reload, never reads the words.
+The form only shows a preview for the current words: the suggestion's own preview or a matching
+read still in the window's query cache. The cache does not go into the page copy. If the form
+has no matching preview, changing the words or pressing **Read it again** asks Atlas to read.
+
 Pages open with data, never grey lines, when the window has any
 (`docs/adr/2026-10-24-the-desktop-keeps-a-page-copy.md`). A page's first reads are written as
 `queryOptions` factories beside their hooks (`rolodexListQuery`, `meetingsQuery`…) and spread

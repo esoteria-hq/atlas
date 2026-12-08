@@ -35,10 +35,12 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   (`doneBy`: Meeting prep while the pre-meeting brief is on, which the + menu still lists) and
   not already one of the user's routines by name, each with the apps it `uses`. A picked template keeps its own name (the user's to
   change), not the reading's: one Atlas also suggests goes by the suggestion's name, so saving it
-  hides that suggestion. A suggestion's Change it first opens New routine on its cadence and
-  instruction under its name, read as Atlas suggested it (`suggestionReading`), so Create needs no
-  reading until the words change, and saving adds it through `routine.suggestion_add` with the
-  changed words and trigger (it keeps its area and leaves Suggested for you).
+  hides that suggestion. **Change it first** opens on the suggestion's words and cadence unless
+  you have unsaved changes to that suggestion. **Cancel** keeps your words without creating a
+  routine. Reopening the same suggestion, even after reloading, does not ask Atlas to read it.
+  The form only shows a preview that matches the current words. If there is none, change the
+  words or press **Read it again**. Other suggestions open on their own words. Saving still uses
+  `routine.suggestion_add` and keeps the suggestion's area.
   Off or On shows at once and holds until Atlas's fresh read lands; every change, Run now and
   Undo live in `use-routine-changes.ts`. A routine shows its name, what it does in the user's
   words (`RoutineView.description`, `Routine.does`), how often and when next (`howOften` in
