@@ -33,6 +33,10 @@ This is the exact list for the Google Cloud project's Data Access page:
 - `https://www.googleapis.com/auth/spreadsheets`
 - `https://www.googleapis.com/auth/presentations`
 
+Gmail's is the only restricted scope. `documents`, `spreadsheets` and `presentations` are sensitive
+scopes with full access, kept because Atlas reads and edits the user's existing Docs, Sheets and
+Slides by their link, which `drive.file` can't reach.
+
 Remove the seven scopes above from the Data Access page before submitting. The People, Tasks,
 Meet and Forms APIs can stay enabled: no new account grants them.
 
@@ -53,6 +57,9 @@ Meet and Forms APIs can stay enabled: no new account grants them.
   and tick them, since reconnecting can't give them now.
 - An account connected earlier keeps the scopes it granted, and with them its Contacts, Tasks,
   Meet and Forms, until it reconnects. A reconnect asks only for the new list, and they go.
+- With several Google accounts, a Google method call that names no account runs on the first
+  account that has the method's product. One that names an account without it is told which
+  account has it.
 - Microsoft's contacts and the Mac's Contacts app are untouched.
 
 ## Adding them back
