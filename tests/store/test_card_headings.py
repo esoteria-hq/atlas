@@ -88,6 +88,12 @@ def test_a_comma_after_a_number_never_groups_it() -> None:
     )
 
 
+def test_a_grouped_figure_that_starts_the_source_vouches_whatever_ends_it() -> None:
+    source = "48,000 is what Globex signed for, paid upfront,"
+
+    assert unwritten_dollars("Globex signed for $48k", source) == []
+
+
 @pytest.mark.parametrize(
     "date",
     [

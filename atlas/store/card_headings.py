@@ -299,7 +299,8 @@ def _figures_in(source: str, named: list[tuple[float, float]]) -> list[float]:
         ):
             continue
         money = money or found.group("scale")
-        grouped = "," in found.group("digits") and text[found.start("digits") - 1] != ","
+        digits = found.start("digits")
+        grouped = "," in found.group("digits") and (digits == 0 or text[digits - 1] != ",")
         if money or grouped or (value >= 1000 and _labelled(found, text)):
             figures.append(value)
     return figures
