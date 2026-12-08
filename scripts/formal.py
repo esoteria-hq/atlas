@@ -295,9 +295,36 @@ def _checked(
     return run_tlc(folder, model.stem, workers=workers, processors=processors)
 
 
+_work_pool: ThreadPoolExecutor | None = None
+
+
+def _check_break(
+    folder: Path, model: Path, source: str, each: Break, processors: int | None
+) -> bool:
+    with tempfile.TemporaryDirectory() as scratch:
+        copy = Path(scratch)
+        (copy / model.name).write_text(broken(source, each.edits))
+        for config in folder.glob("*.cfg"):
+            shutil.copy(config, copy)
+        # One worker: an edit that breaks two properties is reported by the same one each run.
+        result = _checked(copy, model, workers="1", processors=processors)
+    if each.fails in result.violated:
+        print(f"formal: {folder.name} catches {each.name!r} ({each.fails} fails)")
+        return True
+    print(result.output)
+    got = ", ".join(sorted(result.violated)) or ("nothing" if result.passed else "an error")
+    print(f"formal: {folder.name} misses {each.name!r}: wanted {each.fails}, got {got}")
+    return False
+
+
 def check_model(folder: Path, *, processors: int | None = None) -> bool:
     model = model_file(folder)
-    result = _checked(folder, model, processors=processors)
+    pool = _work_pool
+    result = (
+        pool.submit(_checked, folder, model, processors=processors).result()
+        if pool is not None
+        else _checked(folder, model, processors=processors)
+    )
     if not result.passed:
         print(result.output)
         failed = ", ".join(sorted(result.violated)) or "nothing named"
@@ -306,25 +333,29 @@ def check_model(folder: Path, *, processors: int | None = None) -> bool:
     print(f"formal: {folder.name} passes")
     ok = True
     table = folder / "table.json"
+    source = model.read_text()
+    break_processors = 1 if pool is not None else processors
+    if pool is not None:
+        table_future = (
+            pool.submit(lean_table, folder, model.stem)
+            if model.suffix == ".lean" and table.exists()
+            else None
+        )
+        break_futures = [
+            pool.submit(_check_break, folder, model, source, each, break_processors)
+            for each in breaks(folder)
+        ]
+        if table_future is not None and table_future.result() != table.read_text():
+            ok = False
+            print(f"formal: {folder.name}'s table.json is not what its model prints: regenerate it")
+        return all([ok, *[future.result() for future in break_futures]])
     printed = lean_table(folder, model.stem) if model.suffix == ".lean" else None
     if table.exists() and printed != table.read_text():
         ok = False
         print(f"formal: {folder.name}'s table.json is not what its model prints: regenerate it")
     for each in breaks(folder):
-        with tempfile.TemporaryDirectory() as scratch:
-            copy = Path(scratch)
-            (copy / model.name).write_text(broken(model.read_text(), each.edits))
-            for config in folder.glob("*.cfg"):
-                shutil.copy(config, copy)
-            # One worker: an edit that breaks two properties is reported by the same one each run.
-            result = _checked(copy, model, workers="1", processors=processors)
-        if each.fails in result.violated:
-            print(f"formal: {folder.name} catches {each.name!r} ({each.fails} fails)")
-            continue
-        ok = False
-        print(result.output)
-        got = ", ".join(sorted(result.violated)) or ("nothing" if result.passed else "an error")
-        print(f"formal: {folder.name} misses {each.name!r}: wanted {each.fails}, got {got}")
+        if not _check_break(folder, model, source, each, break_processors):
+            ok = False
     return ok
 
 
@@ -418,7 +449,12 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("install")
     check = commands.add_parser("check")
-    check.add_argument("--jobs", type=int, default=4, help="maximum model checks in parallel")
+    check.add_argument(
+        "--jobs",
+        type=int,
+        default=None,
+        help="maximum checks in parallel (default: all available cores)",
+    )
     check.add_argument("models", nargs="*")
     covers = commands.add_parser("covers")
     covers.add_argument("--update", action="store_true")
@@ -432,11 +468,11 @@ def main() -> int:
     folders = [MODELS / name for name in args.models] or sorted(
         {model.parent for pattern in ("*/*.tla", "*/*.lean") for model in MODELS.glob(pattern)}
     )
-    if args.jobs < 1:
+    if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs must be positive")
     affinity = getattr(os, "sched_getaffinity", None)
     available = len(affinity(0)) if affinity else os.cpu_count() or 1
-    jobs = min(args.jobs, available, len(folders))
+    jobs = min(args.jobs, available) if args.jobs is not None else available
     if jobs <= 1:
         return 0 if all([check_model(folder) for folder in folders]) else 1
     model_types = {model_file(folder).suffix for folder in folders}
@@ -445,11 +481,19 @@ def main() -> int:
     if ".lean" in model_types:
         install_lean()
     folders.sort(key=lambda folder: len(breaks(folder)), reverse=True)
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
-        checks = [
-            pool.submit(check_model, folder, processors=available // jobs) for folder in folders
-        ]
-        return 0 if all([check.result() for check in checks]) else 1
+    global _work_pool
+    with (
+        ThreadPoolExecutor(max_workers=jobs) as work_pool,
+        ThreadPoolExecutor(max_workers=max(1, len(folders))) as model_pool,
+    ):
+        _work_pool = work_pool
+        try:
+            checks = [
+                model_pool.submit(check_model, folder, processors=available) for folder in folders
+            ]
+            return 0 if all([check.result() for check in checks]) else 1
+        finally:
+            _work_pool = None
 
 
 if __name__ == "__main__":

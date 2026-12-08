@@ -3,10 +3,14 @@
 # full Xcode needed) and joined with lipo. Prints the joined binary's path.
 set -euo pipefail
 cd "$(dirname "$0")"
-for triple in arm64-apple-macosx13.0 x86_64-apple-macosx13.0; do
-  swift build -c release --triple "$triple" >&2
-done
+swift build -c release --triple arm64-apple-macosx13.0 --scratch-path .build/arm64 >&2 &
+arm_pid=$!
+swift build -c release --triple x86_64-apple-macosx13.0 --scratch-path .build/x86_64 >&2 &
+x64_pid=$!
+wait "$arm_pid"
+wait "$x64_pid"
 mkdir -p .build/universal
 lipo -create -output .build/universal/atlas-helper \
-  .build/arm64-apple-macosx/release/atlas-helper .build/x86_64-apple-macosx/release/atlas-helper
+  .build/arm64/arm64-apple-macosx/release/atlas-helper \
+  .build/x86_64/x86_64-apple-macosx/release/atlas-helper
 echo "$PWD/.build/universal/atlas-helper"

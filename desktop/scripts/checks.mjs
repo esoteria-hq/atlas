@@ -10,6 +10,7 @@
 import { Buffer } from "node:buffer";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 
 const DESKTOP = join(import.meta.dirname, "..");
@@ -44,8 +45,19 @@ const BUILDS = {
 
 const args = process.argv.slice(2);
 const skipped = (args.find((arg) => arg.startsWith("--skip="))?.slice(7) ?? "").split(",");
-const chosen = args.includes("builds") ? BUILDS : CHECKS;
+const isBuilds = args.includes("builds");
+const chosen = isBuilds ? BUILDS : CHECKS;
 const runs = Object.entries(chosen).filter(([name]) => !skipped.includes(name));
+// Divide React Compiler worker threads evenly across parallel Vite builds so all cores stay busy
+// without oversubscribing.
+const buildEnv = isBuilds
+  ? {
+      ...process.env,
+      ATLAS_REACT_COMPILER_WORKERS: String(
+        Math.max(1, Math.ceil(availableParallelism() / Math.max(1, runs.length))),
+      ),
+    }
+  : process.env;
 
 // Runs a check through bash, whose `times` then writes to fd 3 the CPU time (user, system) of
 // what it waited for: the check and every process it started. Node gives no child's CPU time.
@@ -70,6 +82,7 @@ function run(name, command) {
   const [program, ...rest] = costed ? ["bash", "-c", ...COSTED, ...command] : command;
   const child = spawn(program, rest, {
     cwd: DESKTOP,
+    env: buildEnv,
     stdio: ["ignore", "pipe", "pipe", ...(costed ? ["pipe"] : [])],
   });
   const said = [];
