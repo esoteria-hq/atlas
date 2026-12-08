@@ -55,7 +55,7 @@ def test_wrong_calculated_result_is_not_published(fake_openai: FakeOpenAI, rpc: 
             "sheets": [{"name": "Totals", "cells": {"A1": "=1+1"}, "expected": {"A1": 3}}],
         },
     )
-    assert "expected result" in called.result["error"]
+    assert called.result["error"] == "Calculated cell Totals!A1 is 2, not the expected 3."
     assert rpc.call("artifact.list")["files"] == []
 
 
