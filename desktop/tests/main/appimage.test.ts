@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { installAppImage, ownAppImage, reopenAppImage } from "../../src/main/appimage";
 
 const APPIMAGE_TS = join(import.meta.dirname, "../../src/main/appimage.ts");
@@ -21,6 +21,19 @@ const startedWith = async (started: string) => {
   await vi.waitFor(() => expect(existsSync(started)).toBe(true), { timeout: 3000 });
   return readFileSync(started, "utf8");
 };
+
+// Runs until the test ends it, so "not yet" and "once it has ended" follow the test's steps, not a
+// clock.
+function runningAtlas(): { pid: number; end: () => Promise<unknown> } {
+  const atlas = spawn("sleep", ["30"]);
+  const ended = new Promise((resolve) => atlas.once("exit", resolve));
+  const end = () => {
+    atlas.kill();
+    return ended;
+  };
+  onTestFinished(end);
+  return { pid: atlas.pid ?? 0, end };
+}
 
 const MOUNT = "/tmp/.mount_AtlasXy12";
 
@@ -51,17 +64,14 @@ describe("whether Atlas runs from its own AppImage", () => {
 describe.skipIf(process.platform !== "linux")("reopening Atlas from its own AppImage", () => {
   it("starts the AppImage with Atlas's arguments once this Atlas has ended", async () => {
     const { image, started } = standIn();
-    const atlas = spawn("sleep", ["0.5"]);
-    const ended = new Promise((resolve) => atlas.on("exit", resolve));
+    const atlas = runningAtlas();
     const env = { APPIMAGE: image, APPDIR: dirname(process.execPath) };
 
-    expect(reopenAppImage(env, process.execPath, ["--no-sandbox", "--x"], atlas.pid ?? 0)).toBe(
-      true,
-    );
+    expect(reopenAppImage(env, process.execPath, ["--no-sandbox", "--x"], atlas.pid)).toBe(true);
 
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(existsSync(started)).toBe(false);
-    await ended;
+    await atlas.end();
     await vi.waitFor(() => expect(readFileSync(started, "utf8")).toBe("--no-sandbox --x\n"), {
       timeout: 3000,
     });
@@ -135,24 +145,28 @@ os.waitpid(pid, 0)
 describe.skipIf(process.platform === "win32")(
   "installing an update to Atlas's own AppImage",
   () => {
-    it("puts the update in its place and starts it, with no arguments, once this Atlas has ended", async () => {
-      const { folder, image, started } = standIn();
-      const update = join(folder, "Atlas-0.1.11.AppImage");
-      writeFileSync(update, readFileSync(image));
-      chmodSync(update, 0o755);
-      writeFileSync(image, "the old copy");
-      const atlas = spawn("sleep", ["0.5"]);
-      const ended = new Promise((resolve) => atlas.on("exit", resolve));
-      const env = { APPIMAGE: image, APPDIR: "/" };
+    // Waiting for this Atlas to end reads /proc, which only Linux has.
+    it.skipIf(process.platform !== "linux")(
+      "puts the update in its place and starts it, with no arguments, once this Atlas has ended",
+      async () => {
+        const { folder, image, started } = standIn();
+        const update = join(folder, "Atlas-0.1.11.AppImage");
+        writeFileSync(update, readFileSync(image));
+        chmodSync(update, 0o755);
+        writeFileSync(image, "the old copy");
+        const atlas = runningAtlas();
+        const env = { APPIMAGE: image, APPDIR: "/" };
 
-      expect(installAppImage(update, env, process.execPath, atlas.pid ?? 0, true)).toBe(true);
+        expect(installAppImage(update, env, process.execPath, atlas.pid, true)).toBe(true);
 
-      expect(readFileSync(image, "utf8")).toContain("echo");
-      expect(existsSync(update)).toBe(false);
-      expect(existsSync(started)).toBe(false);
-      await ended;
-      expect(await startedWith(started)).toBe("\n");
-    });
+        expect(readFileSync(image, "utf8")).toContain("echo");
+        expect(existsSync(update)).toBe(false);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(existsSync(started)).toBe(false);
+        await atlas.end();
+        expect(await startedWith(started)).toBe("\n");
+      },
+    );
 
     // An ordinary Quit installs a ready update and stays closed; electron-updater ran the new copy
     // from Atlas instead and waited for it to end.
