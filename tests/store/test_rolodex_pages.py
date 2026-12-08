@@ -1,6 +1,8 @@
 """The Rolodex's pages through the page store's public functions: what a write keeps, and every
 guardrail code holds (the top block, one handle one page, no stale writes, one commit a change)."""
 
+from pathlib import Path
+
 import pytest
 
 from atlas import paths
@@ -601,3 +603,46 @@ def test_a_phone_written_with_its_area_code_in_brackets_is_found_as_a_phone() ->
     )
 
     assert page_for_handle("415-555-0177") == "people/sam-cole.md"
+
+
+def test_the_newest_change_is_the_commit_a_write_just_made() -> None:
+    first = write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
+    assert rolodex_pages.head() == first.id
+
+    again = PRIYA.replace("VP Sales", "Head of Sales")
+    second = write([Change("people/priya-shah.md", again, version_of(PRIYA))], by="atlas", why="r")
+
+    assert rolodex_pages.head() == second.id != first.id
+
+
+def test_asking_for_the_newest_change_again_with_nothing_changed_does_not_run_git(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
+    newest = rolodex_pages.head()
+    ran: list[tuple[str, ...]] = []
+    real = rolodex_pages.git_bytes
+
+    def counted(folder: Path, *args: str, given: bytes | None = None) -> bytes:
+        ran.append(args)
+        return real(folder, *args, given=given)
+
+    monkeypatch.setattr(rolodex_pages, "git_bytes", counted)
+
+    assert [rolodex_pages.head() for _ in range(5)] == [newest] * 5
+    assert ran == []
+
+
+def test_the_newest_change_is_right_after_gits_refs_are_packed_and_after_a_commit_on_them() -> None:
+    first = write([Change("people/priya-shah.md", PRIYA)], by="atlas", why="reading")
+    assert rolodex_pages.head() == first.id
+
+    rolodex_pages.git(paths.rolodex_dir(), "pack-refs", "--all")
+    assert rolodex_pages.head() == first.id
+
+    again = PRIYA.replace("VP Sales", "Head of Sales")
+    second = write([Change("people/priya-shah.md", again, version_of(PRIYA))], by="atlas", why="r")
+    assert rolodex_pages.head() == second.id
+
+    rolodex_pages.git(paths.rolodex_dir(), "pack-refs", "--all")
+    assert rolodex_pages.head() == second.id

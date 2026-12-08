@@ -700,10 +700,45 @@ def _commit_time(folder: Path, commit_id: str) -> str:
 
 
 def _head(folder: Path) -> str | None:
+    seen = _what_git_reads_for_head(folder)
+    kept = _HEADS.get(folder)
+    if seen is not None and kept is not None and kept[0] == seen:
+        return kept[1]
     try:
-        return git(folder, "rev-parse", "--verify", "-q", "HEAD").strip() or None
+        head = git(folder, "rev-parse", "--verify", "-q", "HEAD").strip() or None
     except subprocess.CalledProcessError:
+        head = None
+    if seen is not None:
+        _HEADS[folder] = (seen, head)
+    return head
+
+
+type _Stat = tuple[int, int, int] | None
+_HEADS: dict[Path, tuple[tuple[_Stat, _Stat, _Stat], str | None]] = {}
+
+
+def _what_git_reads_for_head(folder: Path) -> tuple[_Stat, _Stat, _Stat] | None:
+    """The files `git rev-parse HEAD` reads, as they stand; None when HEAD names no branch here.
+
+    Taken before git runs, so a commit landing meanwhile makes the next ask run git again."""
+    dot_git = folder / ".git"
+    try:
+        named_at = _stat(dot_git / "HEAD")
+        named = (dot_git / "HEAD").read_text(encoding="utf-8")
+        if named_at is None or not named.startswith("ref: refs/"):
+            return None
+        branch = _stat(dot_git / named.removeprefix("ref: ").strip())
+        return named_at, branch, _stat(dot_git / "packed-refs")
+    except (OSError, UnicodeDecodeError):
         return None
+
+
+def _stat(file: Path) -> _Stat:
+    try:
+        at = file.stat()
+    except FileNotFoundError:
+        return None
+    return at.st_ino, at.st_mtime_ns, at.st_size
 
 
 def git(folder: Path, *args: str) -> str:
