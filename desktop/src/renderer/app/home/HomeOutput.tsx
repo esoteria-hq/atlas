@@ -53,7 +53,8 @@ export function HomeOutput() {
   const now = useNow(60_000);
   const timeZone = useTimeZone();
   const zone = timeZone.data?.name;
-  const today = (at: number) => daysFrom(at, now, zone) === 0;
+  const dayDelta = (at: number) => daysFrom(at, now, zone);
+  const today = (at: number) => dayDelta(at) === 0;
   const cards = useExecutionCards();
   const unseen = useHomeResults();
   const todays = useTodayRecords();
@@ -112,7 +113,7 @@ export function HomeOutput() {
     })),
   ].sort((a, b) => b.at - a.at);
   const earlier = keepReading(noCard)
-    .filter((record) => !isToday(record))
+    .filter((record) => !!record.at && dayDelta(Date.parse(record.at)) < 0)
     .sort((a, b) => Date.parse(b.at ?? "") - Date.parse(a.at ?? ""));
   const earlierRows = earlier.slice(0, SINCE_LAST);
   const shown = holding ? (lowest ? (brief ? 0 : 1) : brief ? 1 : low ? 2 : 3) : 6;
