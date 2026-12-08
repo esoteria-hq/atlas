@@ -6,6 +6,7 @@ import type {
   RpcMethods,
   VaultEntry,
   VaultLogin,
+  VaultStatusResult,
 } from "../../src/contract/generated";
 
 type Method =
@@ -14,7 +15,8 @@ type Method =
   | "vault.update"
   | "vault.save_login"
   | "vault.update_login"
-  | "vault.delete";
+  | "vault.delete"
+  | "vault.status";
 type Handlers = {
   [M in Method]: (
     params: RpcMethods[M]["params"],
@@ -61,6 +63,8 @@ export class FakeVault {
   passwords = new Map<string, string>();
   /** Set to refuse every Vault method with this reason. */
   unavailable: string | null = null;
+  /** Optional custom status response for vault.status tests. */
+  statusOverride: Partial<VaultStatusResult> | null = null;
   private next = 1;
 
   /** Seeds a login as if the user had saved it. */
@@ -143,6 +147,20 @@ export class FakeVault {
       if (this.entries.length === before)
         return refuse({ code: INVALID_PARAMS, message: "That entry isn't in the Vault any more." });
       answer({ deleted: id });
+    },
+    "vault.status": (_params, { answer }) => {
+      const unreadable = this.entries.filter((each) => each.unreadable).length;
+      const readable = this.entries.length - unreadable;
+      answer({
+        available: !this.unavailable,
+        source: this.unavailable ? "missing" : "key_file",
+        key_fingerprint: this.unavailable ? null : "a1b2c3d4e5f6",
+        sealed_entries: readable,
+        unreadable_entries: unreadable,
+        sealed_files: 1,
+        backup_command: this.unavailable ? null : "grep '^ATLAS_VAULT_KEY=' ~/.atlas/keys.env",
+        ...this.statusOverride,
+      });
     },
   };
 }

@@ -10,6 +10,8 @@ from atlas.api.contracts.vault import (
     VaultListResult,
     VaultSaveLoginParams,
     VaultSaveParams,
+    VaultStatusParams,
+    VaultStatusResult,
     VaultUpdateLoginParams,
     VaultUpdateParams,
 )
@@ -50,6 +52,12 @@ VAULT_DELETE = MethodContract(
     VaultDeleteResult,
     "Remove an entry from the Vault.",
 )
+VAULT_STATUS = MethodContract(
+    "vault.status",
+    VaultStatusParams,
+    VaultStatusResult,
+    "Health, source, and non-secret fingerprint of this profile's Vault key.",
+)
 
 VAULT_METHODS = (
     VAULT_LIST,
@@ -58,4 +66,5 @@ VAULT_METHODS = (
     VAULT_SAVE_LOGIN,
     VAULT_UPDATE_LOGIN,
     VAULT_DELETE,
+    VAULT_STATUS,
 )

@@ -4,15 +4,20 @@ answered, only replaced."""
 
 from __future__ import annotations
 
+import hashlib
+import shlex
+import sys
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
+from atlas import config, key_file, paths
 from atlas.api.contracts.registry_vault import (
     VAULT_DELETE,
     VAULT_LIST,
     VAULT_SAVE,
     VAULT_SAVE_LOGIN,
+    VAULT_STATUS,
     VAULT_UPDATE,
     VAULT_UPDATE_LOGIN,
 )
@@ -22,16 +27,20 @@ from atlas.api.contracts.vault import (
     VaultDeleteParams,
     VaultDeleteResult,
     VaultEntry,
+    VaultKeySource,
     VaultListParams,
     VaultListResult,
     VaultLogin,
     VaultSaveLoginParams,
     VaultSaveParams,
+    VaultStatusParams,
+    VaultStatusResult,
     VaultUpdateLoginParams,
     VaultUpdateParams,
 )
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
+from atlas.integrations import tokens
 from atlas.store import vault
 from atlas.store.vault import EntryUnreadable, NoSuchEntry, VaultUnavailable
 from atlas.vault_entries import LoginDetails
@@ -141,6 +150,55 @@ def _view(entry: vault.VaultEntry) -> VaultEntry:
     )
 
 
+def _key_source(
+    env_key: str | None, filed_key: str | None, *, platform: str | None = None
+) -> VaultKeySource:
+    current = sys.platform if platform is None else platform
+    if filed_key:
+        return "key_file"
+    if env_key and current == "darwin" and config.self_hosted():
+        return "keychain"
+    if env_key:
+        return "environment"
+    return "missing"
+
+
+async def status(connection: RpcConnection, _: VaultStatusParams) -> VaultStatusResult:
+    """Health, source, and non-secret SHA-256 prefix fingerprint of this profile's Vault key."""
+    env_key = config.secret(vault.KEY_NAME)
+    filed_key = key_file.values((vault.KEY_NAME,)).get(vault.KEY_NAME, "").strip() or None
+    raw = env_key or filed_key
+    source = _key_source(env_key, filed_key)
+    key_bytes = tokens.vault_key_bytes(raw) if raw else None
+    fingerprint = hashlib.sha256(key_bytes).hexdigest()[:12] if key_bytes else None
+    sealed_entries = 0
+    unreadable_entries = 0
+    available = False
+    try:
+        sealed_entries = len(vault.entries(connection.database))
+        unreadable_entries = len(vault.unreadable(connection.database))
+        available = True
+    except VaultUnavailable:
+        available = False
+    backup_command: str | None = None
+    if config.self_hosted() and available:
+        if source == "keychain":
+            account = shlex.quote(key_file.keychain_account())
+            service = shlex.quote(key_file.KEYCHAIN_SERVICE)
+            backup_command = f"security find-generic-password -s {service} -a {account} -w"
+        elif source == "key_file":
+            backup_command = f"grep '^ATLAS_VAULT_KEY=' {shlex.quote(str(paths.key_file()))}"
+    return VaultStatusResult(
+        available=available,
+        source=source,
+        key_fingerprint=fingerprint,
+        sealed_entries=sealed_entries,
+        unreadable_entries=unreadable_entries,
+        sealed_files=len(tokens.sealed_files()),
+        backup_command=backup_command,
+    )
+
+
 VAULT_ANSWERS = (
     answered_by(VAULT_LIST, listing),
     answered_by(VAULT_SAVE, save),
@@ -148,4 +206,5 @@ VAULT_ANSWERS = (
     answered_by(VAULT_SAVE_LOGIN, save_login),
     answered_by(VAULT_UPDATE_LOGIN, update_login),
     answered_by(VAULT_DELETE, delete),
+    answered_by(VAULT_STATUS, status),
 )

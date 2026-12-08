@@ -160,3 +160,24 @@ class VaultUpdateLoginParams(Keyed):
 
     id: Annotated[str, Field(min_length=1)]
     login: LoginEdit
+
+
+type VaultKeySource = Literal["environment", "key_file", "keychain", "missing"]
+
+
+class VaultStatusParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class VaultStatusResult(BaseModel):
+    """Health, source, and non-secret fingerprint of this profile's Vault key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool
+    source: VaultKeySource
+    key_fingerprint: str | None = None
+    sealed_entries: int = 0
+    unreadable_entries: int = 0
+    sealed_files: int = 0
+    backup_command: str | None = None

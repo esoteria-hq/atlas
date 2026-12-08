@@ -16,6 +16,8 @@ import { isCloudComputer } from "../screen/screen-words";
 import { SettingsFrame } from "./SettingsPage";
 import { Confirm, Group, NOTE, ROWS } from "./settings-parts";
 import { SecretsSection } from "./SecretsSection";
+import { ImportCsvDrawer } from "./VaultCsvImport";
+import { VaultKeyCard } from "./VaultKeyCard";
 import { LoginDrawer, LoginRow, loginName } from "./VaultLogins";
 import { vaultQuery } from "../../api/vault-reads";
 import { VAULT_ROW, VaultDrawer, lines, useVaultWrite } from "./vault-parts";
@@ -40,6 +42,7 @@ export function VaultTab() {
   const read = useQuery(vaultQuery(sources));
   const offline = useOffline();
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [importingCsv, setImportingCsv] = useState(false);
   const [removing, setRemoving] = useState<VaultEntry | null>(null);
   const entries = read.data ?? [];
   const logins = entries.filter((entry) => entry.kind === "login");
@@ -96,14 +99,24 @@ export function VaultTab() {
           <Group
             title="Logins"
             action={
-              <Button
-                size="sm"
-                data-ui-anchor="add-login"
-                disabled={offline}
-                onClick={() => setEditing({ kind: "new-login" })}
-              >
-                Add a login
-              </Button>
+              <span className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  disabled={offline}
+                  onClick={() => setImportingCsv(true)}
+                >
+                  Import CSV
+                </Button>
+                <Button
+                  size="sm"
+                  data-ui-anchor="add-login"
+                  disabled={offline}
+                  onClick={() => setEditing({ kind: "new-login" })}
+                >
+                  Add a login
+                </Button>
+              </span>
             }
           >
             <Saved label="Logins">{logins.map(row)}</Saved>
@@ -127,6 +140,7 @@ export function VaultTab() {
         </>
       )}
       {(!selfHosted || isCloudComputer(screenState)) && <SecretsSection />}
+      <VaultKeyCard />
       {(editing?.kind === "new" || editing?.kind === "edit") && (
         <EntryDrawer editing={editing} onClose={() => setEditing(null)} />
       )}
@@ -135,6 +149,9 @@ export function VaultTab() {
           saved={editing.kind === "edit-login" ? editing : null}
           onClose={() => setEditing(null)}
         />
+      )}
+      {importingCsv && (
+        <ImportCsvDrawer existing={entries} onClose={() => setImportingCsv(false)} />
       )}
       {removing && <RemoveEntry entry={removing} onClose={() => setRemoving(null)} />}
     </SettingsFrame>

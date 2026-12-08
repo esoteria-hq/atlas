@@ -233,3 +233,49 @@ def test_no_method_shows_a_saved_password_to_anyone(rpc: Rpc) -> None:
 
     assert refused.value.code == RpcErrorCode.METHOD_NOT_FOUND
     assert PASSWORD not in str(rpc.received())
+
+
+def test_vault_status_reports_health_fingerprint_and_backup_without_exposing_key(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    from atlas import key_file
+
+    monkeypatch.setenv("ATLAS_VAULT_KEY", KEY)
+    key_file.replace(("ATLAS_VAULT_KEY",), {"ATLAS_VAULT_KEY": KEY})
+    rpc.call("vault.save", {"kind": "contact", "details": HOME})
+    acme = rpc.call("vault.save_login", {"login": LOGIN})
+    with closing(connect()) as database:
+        database.execute("UPDATE vault_entries SET sealed=x'00' WHERE id=?", (acme["id"],))
+
+    info = rpc.call("vault.status")
+    assert info["available"] is True
+    assert info["source"] == "key_file"
+    assert isinstance(info["key_fingerprint"], str) and len(info["key_fingerprint"]) == 12
+    assert info["sealed_entries"] == 1
+    assert info["unreadable_entries"] == 1
+    assert info["sealed_files"] >= 0
+    assert info["backup_command"] is not None
+    assert "ATLAS_VAULT_KEY" in info["backup_command"]
+    assert KEY not in str(info)
+    assert KEY not in str(rpc.received())
+
+    key_file.replace(("ATLAS_VAULT_KEY",), {})
+    monkeypatch.setattr(sys, "platform", "darwin")
+    mac = rpc.call("vault.status")
+    assert mac["source"] == "keychain"
+    assert mac["backup_command"] is not None
+    assert "security find-generic-password" in mac["backup_command"]
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    env_only = rpc.call("vault.status")
+    assert env_only["source"] == "environment"
+    assert env_only["backup_command"] is None
+
+    monkeypatch.delenv("ATLAS_VAULT_KEY", raising=False)
+    missing = rpc.call("vault.status")
+    assert missing["available"] is False
+    assert missing["source"] == "missing"
+    assert missing["key_fingerprint"] is None
+    assert missing["backup_command"] is None

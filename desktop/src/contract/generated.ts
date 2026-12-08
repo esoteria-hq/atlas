@@ -12953,6 +12953,21 @@ export interface VaultUpdateLoginParams {
   login: LoginEdit;
 }
 
+export type VaultKeySource = "environment" | "key_file" | "keychain" | "missing";
+
+export type VaultStatusParams = Record<string, never>;
+
+/** Health, source, and non-secret fingerprint of this profile's Vault key. */
+export interface VaultStatusResult {
+  available: boolean;
+  source: VaultKeySource;
+  key_fingerprint?: string | null;
+  sealed_entries?: number;
+  unreadable_entries?: number;
+  sealed_files?: number;
+  backup_command?: string | null;
+}
+
 // atlas.api.contracts.voice: WS /voice/dictate and /voice/compose: one take's frames, desktop →
 // server and back. A Compose press uses the same frames, its id as `take_id`, and sends no outcome.
 
@@ -14628,6 +14643,8 @@ export interface RpcMethods {
   "vault.save": { params: VaultSaveParams; result: VaultEntry };
   /** Add a login the user typed to the Vault. */
   "vault.save_login": { params: VaultSaveLoginParams; result: VaultEntry };
+  /** Health, source, and non-secret fingerprint of this profile's Vault key. */
+  "vault.status": { params: VaultStatusParams; result: VaultStatusResult };
   /** Replace a contact entry with the user's edit of it. */
   "vault.update": { params: VaultUpdateParams; result: VaultEntry };
   /** Replace a login with the user's edit of it; no password keeps the saved one. */

@@ -137,6 +137,7 @@ READS = frozenset(
         "trail.list",
         "transcript.download",
         "vault.list",
+        "vault.status",
         "voice_memo.audio",
         "voice_memo.segments",
         "web_search.get",
