@@ -33,6 +33,21 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && rm -rf /opt/atlas/.venv/lib/python3.12/site-packages/claude_agent_sdk/_bundled \
     && cd /opt/atlas && python3 scripts/install_canvas_compiler.py --code /opt/atlas
 
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS web-build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates nodejs \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/atlas
+COPY scripts/install-bun.mjs scripts/install-bun.mjs
+RUN node scripts/install-bun.mjs /usr/local/bin
+COPY desktop/bunfig.toml desktop/bun.lock desktop/package.json desktop/
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    cd desktop && bun install --frozen-lockfile --ignore-scripts
+COPY desktop/renderer-react.ts desktop/tsconfig*.json desktop/
+COPY desktop/web desktop/web
+COPY desktop/src desktop/src
+RUN cd desktop && bun run web:build && chmod -R a+rX web/dist
+
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 LABEL org.opencontainers.image.title="Atlas" \
       org.opencontainers.image.description="A Self-hosted Atlas: its engine and its own Chrome, for the Atlas app to connect to" \
@@ -52,6 +67,7 @@ RUN apt-get update \
     && chown atlas:atlas /data /documents \
     && chmod 700 /data /documents
 COPY --from=build /opt/atlas /opt/atlas
+COPY --from=web-build /opt/atlas/desktop/web/dist /opt/atlas/desktop/web/dist
 RUN ln -s /opt/atlas/cloud_computer/.venv/bin/cloud-computer /usr/local/bin/cloud-computer \
     && ln -s /opt/atlas/scripts/docker/start.sh /usr/local/bin/atlas-start
 # HOME is the volume too, so a Claude Code or Codex the user installs (~/.local/bin) and its sign-in

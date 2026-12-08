@@ -199,3 +199,5 @@ def test_the_dockerfile_includes_nodejs_and_canvas_compiler_packages() -> None:
     assert "nodejs" in dockerfile
     for package in ("typescript", "@types/react", "csstype"):
         assert package in dockerfile, package
+    assert "bun run web:build" in dockerfile
+    assert "/opt/atlas/desktop/web/dist" in dockerfile
