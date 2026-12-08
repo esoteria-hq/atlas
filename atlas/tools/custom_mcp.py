@@ -27,6 +27,25 @@ from atlas.tools.registry import JsonObject, ToolContext, tool_error, within_sco
 from atlas.tools.saved import answered
 from atlas.tools.skill_guides import usage_reference
 
+# How long a recently verified tool contract stays fresh for non-approval reads before re-listing.
+_CONTRACT_TTL_SECONDS = 60.0
+_FRESH_CONTRACTS: dict[tuple[int, str, int, int], float] = {}
+
+
+def _is_contract_fresh(database: object, connection: SavedMcp, now: float) -> bool:
+    checked = _FRESH_CONTRACTS.get(
+        (id(database), connection.id, connection.generation, connection.revision)
+    )
+    return checked is not None and 0.0 <= now - checked < _CONTRACT_TTL_SECONDS
+
+
+def _mark_contract_fresh(database: object, connection: SavedMcp, now: float) -> None:
+    if len(_FRESH_CONTRACTS) >= 256:
+        _FRESH_CONTRACTS.clear()
+    _FRESH_CONTRACTS[(id(database), connection.id, connection.generation, connection.revision)] = (
+        now
+    )
+
 
 def available(context: ToolContext) -> list[SavedMcp]:
     """Selected profile slots within inherited limits."""
@@ -156,9 +175,12 @@ async def call(args: JsonObject, context: ToolContext) -> str:
         return tool_error("The connection's transport is unavailable.")
     try:
         chosen = chosen_connection(args, context)
-        current = await live.refresh(
-            context.database, providers, chosen.id, context.clock().timestamp()
-        )
+        now = context.clock().timestamp()
+        if not context.run.decided_card and _is_contract_fresh(context.database, chosen, now):
+            current = custom_mcp.get(context.database, chosen.id)
+        else:
+            current = await live.refresh(context.database, providers, chosen.id, now)
+            _mark_contract_fresh(context.database, current, now)
         tool = next(
             (t for t in current.tools if t["name"] == args.get("action") and t["enabled"]), None
         )

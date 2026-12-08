@@ -51,11 +51,7 @@ def test_search_answers_hunters_free_read_for_the_reps_words_with_how_to_call_it
         },
         "runs": "at once",
     }
-    assert [r.body["method"] for r in hunter.mcp_requests] == [
-        "initialize",
-        "notifications/initialized",
-        "tools/list",
-    ]
+    assert [r.body["method"] for r in hunter.mcp_requests] == ["tools/list"]
 
 
 def test_hunters_tool_list_is_kept_an_hour_and_a_tool_it_adds_later_then_appears_by_itself(

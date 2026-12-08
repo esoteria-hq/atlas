@@ -5,10 +5,12 @@ a server-sent event stream. The tool list's MCP annotations (`ANNOTATIONS`) are 
 Review's reviewer reads: they never decide what a tool may do.
 """
 
+import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, cast
+from weakref import WeakKeyDictionary
 
 import httpx
 
@@ -65,6 +67,79 @@ class _Session:
         return headers
 
 
+# Maximum cached sessions per AsyncClient; avoids unbounded growth across many servers.
+_MAX_SESSIONS_PER_CLIENT = 64
+type _SessionKey = tuple[str, str, tuple[tuple[str, str], ...], bool]
+_SESSIONS: WeakKeyDictionary[httpx.AsyncClient, dict[_SessionKey, _Session]] = WeakKeyDictionary()
+
+
+def _session_key(
+    url: str, access_token: str, headers: Mapping[str, str] | None, strict: bool
+) -> _SessionKey:
+    token_hash = hashlib.sha256(access_token.encode()).hexdigest() if access_token else ""
+    extra = tuple(sorted((headers or {}).items()))
+    return (url, token_hash, extra, strict)
+
+
+def _cached_session(http: httpx.AsyncClient, key: _SessionKey) -> _Session | None:
+    bucket = _SESSIONS.get(http)
+    return bucket.get(key) if bucket is not None else None
+
+
+def _store_session(http: httpx.AsyncClient, key: _SessionKey, session: _Session) -> None:
+    bucket = _SESSIONS.get(http)
+    if bucket is None:
+        bucket = {}
+        _SESSIONS[http] = bucket
+    elif len(bucket) >= _MAX_SESSIONS_PER_CLIENT and key not in bucket:
+        bucket.pop(next(iter(bucket)))
+    bucket[key] = session
+
+
+def _evict_session(http: httpx.AsyncClient, key: _SessionKey) -> None:
+    bucket = _SESSIONS.get(http)
+    if bucket is not None:
+        bucket.pop(key, None)
+
+
+async def _with_session[T](
+    http: httpx.AsyncClient,
+    url: str,
+    access_token: str,
+    *,
+    server: str,
+    strict: bool = False,
+    headers: Mapping[str, str] | None = None,
+    call: Callable[[_Session], Awaitable[T]],
+) -> T:
+    """Reuse an initialized MCP session for the exact `(http, url, token, headers, strict)` key;
+    if the server rejects a reused session with HTTP 400/404, re-initialize and retry once."""
+    key = _session_key(url, access_token, headers, strict)
+    cached = _cached_session(http, key)
+    if cached is not None:
+        try:
+            return await call(cached)
+        except ProviderError as error:
+            if error.status in {400, 401, 404} or error.kind == "token_refused":
+                _evict_session(http, key)
+            if error.status not in {400, 404}:
+                raise
+        except httpx.HTTPError:
+            _evict_session(http, key)
+            raise
+    session = await _open(http, url, access_token, server=server, strict=strict, headers=headers)
+    _store_session(http, key, session)
+    try:
+        return await call(session)
+    except ProviderError as error:
+        if error.status in {400, 401, 404} or error.kind == "token_refused":
+            _evict_session(http, key)
+        raise
+    except httpx.HTTPError:
+        _evict_session(http, key)
+        raise
+
+
 async def call_tool(
     http: httpx.AsyncClient,
     url: str,
@@ -104,9 +179,19 @@ async def call_tool_result(
     `structuredContent`, `isError`, `_meta`), for an MCP App, which reads it whole; `tool_answer`
     reads it as `call_tool` answers. Raises as `call_tool` does, but not for the tool saying it
     failed (`isError`), which stays in the result; with `strict`, a malformed result raises."""
-    session = await _open(http, url, access_token, server=server, strict=strict, headers=headers)
-    result = await _request(
-        http, session, _CALL, "tools/call", {"name": tool, "arguments": arguments}, server=server
+
+    async def invoke(session: _Session) -> dict[str, Any]:
+        return await _request(
+            http,
+            session,
+            _CALL,
+            "tools/call",
+            {"name": tool, "arguments": arguments},
+            server=server,
+        )
+
+    result = await _with_session(
+        http, url, access_token, server=server, strict=strict, headers=headers, call=invoke
     )
     if strict and not _valid_tool_result(result):
         raise ProviderError("failed", f"{server} returned a malformed MCP tool result.")
@@ -126,22 +211,29 @@ async def list_tools(
     name is left out, one without an input schema takes no arguments. Raises ProviderError as
     `call_tool` does (`failed` too for a list that pages on past `_MOST_PAGES`); httpx errors when
     the server doesn't answer."""
-    session = await _open(http, url, access_token, server=server, strict=strict, headers=headers)
-    tools: list[McpTool] = []
-    cursor: object = None
-    for page in range(_MOST_PAGES):
-        params: dict[str, Any] = {"cursor": cursor} if isinstance(cursor, str) else {}
-        result = await _request(http, session, _CALL + page, "tools/list", params, server=server)
-        if strict and not isinstance(result.get("tools"), list):
-            raise ProviderError("failed", "The MCP server did not return a tools list.")
-        listed = cast(list[object], result.get("tools") or [])
-        if strict and not all(_valid_definition(t) for t in listed):
-            raise ProviderError("failed", "The MCP server returned malformed tool definitions.")
-        tools += [tool for tool in map(_tool, listed) if tool is not None]
-        cursor = result.get("nextCursor")
-        if not isinstance(cursor, str) or not cursor:
-            return tools
-    raise ProviderError("failed", f"{server} lists more tools than Atlas reads.")
+
+    async def fetch(session: _Session) -> list[McpTool]:
+        tools: list[McpTool] = []
+        cursor: object = None
+        for page in range(_MOST_PAGES):
+            params: dict[str, Any] = {"cursor": cursor} if isinstance(cursor, str) else {}
+            result = await _request(
+                http, session, _CALL + page, "tools/list", params, server=server
+            )
+            if strict and not isinstance(result.get("tools"), list):
+                raise ProviderError("failed", "The MCP server did not return a tools list.")
+            listed = cast(list[object], result.get("tools") or [])
+            if strict and not all(_valid_definition(t) for t in listed):
+                raise ProviderError("failed", "The MCP server returned malformed tool definitions.")
+            tools += [tool for tool in map(_tool, listed) if tool is not None]
+            cursor = result.get("nextCursor")
+            if not isinstance(cursor, str) or not cursor:
+                return tools
+        raise ProviderError("failed", f"{server} lists more tools than Atlas reads.")
+
+    return await _with_session(
+        http, url, access_token, server=server, strict=strict, headers=headers, call=fetch
+    )
 
 
 def _valid_definition(value: object) -> bool:
@@ -191,8 +283,11 @@ async def read_resource(
     the server gave it (`mimeType`, `text` or `blob`, `_meta`). Raises ProviderError as
     `call_tool` does, `failed` too when the answer holds no content for `uri`; httpx errors when
     the server doesn't answer."""
-    session = await _open(http, url, access_token, server=server, headers=headers)
-    result = await _request(http, session, _CALL, "resources/read", {"uri": uri}, server=server)
+
+    async def read(session: _Session) -> dict[str, Any]:
+        return await _request(http, session, _CALL, "resources/read", {"uri": uri}, server=server)
+
+    result = await _with_session(http, url, access_token, server=server, headers=headers, call=read)
     contents = result.get("contents")
     found = next(
         (
