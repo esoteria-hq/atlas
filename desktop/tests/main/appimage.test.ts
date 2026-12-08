@@ -22,9 +22,9 @@ const startedWith = async (started: string) => {
   return readFileSync(started, "utf8");
 };
 
-function runningAtlas(): { pid: number; end: () => Promise<unknown> } {
+function runningAtlas(): { pid: number; end: () => Promise<void> } {
   const atlas = spawn("sleep", ["infinity"]);
-  const ended = new Promise((resolve) => atlas.once("exit", resolve));
+  const ended = new Promise<void>((resolve) => atlas.once("exit", () => resolve()));
   const end = () => {
     atlas.kill();
     return ended;
