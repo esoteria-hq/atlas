@@ -174,11 +174,11 @@ heard=)` tells `heard` (with `observe_sources`, `device_bootstrap.listener`, whi
   the first words go out as a `transcript.partial`, and each look that finds none sends an empty
   one with `heard_ms`, how far it has heard (0 as the take opens). The desktop ends a tapped press
   without words once 4 s past its start tone were heard, by `heard_ms` when the engine sends it
-  and by the clock when it doesn't, and 12 s after the tone whatever it says; a word counts only
-  once one ends over a second past the tone (each `transcript.partial` says where its last word
-  ends, `spoken_to_ms`: Deepgram's word times, or a local look's from the runtime's
-  `--word-times`), so the tone heard through the speakers as a word doesn't keep a press open; a
-  partial without it counts. A take longer than 20 s is heard in parts while
+  and by the clock when it doesn't, and 12 s after the tone whatever it says, with "Didn't catch
+  that."; any word keeps it open. The desktop holds the mic's first 1.2 s after the start tone and
+  sends it with the tone heard back through the speakers taken out (`withoutToneEcho`), so no
+  engine hears the tone as a word. Each local run hears a stretch quieter than -60 dBFS for over a
+  second as half a second of pause. A take longer than 20 s is heard in parts while
   the user speaks, each cut at the quietest 50 ms of its last 4 s and sent as a
   `transcript.partial`, so only its last part is heard once they let go. The part in flight, then
   what is left in parts (a Retry sends a whole kept take at once), are heard each within 30 s

@@ -70,17 +70,29 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   on Deepgram the clock's 4 s ends it first. The tone sounds with the microphone's first samples
   and the counts start there, not at the key: in the Linux container the first press after
   launch got its first samples 1.3 to 2.0 s after the key.
-- **Words count once one ends past the start tone, by the engine's word times.** Each partial
-  says where its last word ends in the take (`spoken_to_ms`: Deepgram times its words, and a
-  local look asks the runtime for word times, as meetings do). A word that ends within 1 s of
-  the tone's start keeps a tapped press waiting: the microphone can hear the tone through the
-  speakers, up to half a second late, and the model heard it as "Full." or "Fool.", which kept a
-  press open about 106 s, 3 times in 3. Any word ending later keeps it open whatever the room
-  or the voice's level, and so does a word from an engine that doesn't say when its words end:
-  losing what the user said is worse than a press held open, so when unsure the words count.
-  Two loudness checks came first and lost words (2026-12-08): sound since the tone counted any
-  room as speech, and 2.5 times the room's quietest moment dropped speech with no pause, or a
-  voice under 2.5 times a noisy room.
+- **The start tone heard back is taken out before any engine hears it, and any word counts.**
+  The microphone can hear the tone through the speakers, and in the container the model heard
+  it as a word ("Full.", "Sure.", "Four.") in about half of all presses: a tapped press that heard
+  nothing stayed open, a double tap pasted the word, and a word said over the tone came out
+  "Please do not know." So the desktop holds the microphone's first 1.2 s after the tone, notches
+  the tone's two notes (`START_TONE_HZ`) out of it, and fades out what is left only where it is
+  quieter than -45 dBFS or shorter than 80 ms (`withoutToneEcho`): the echo cancelling lets the
+  tone's first 40 to 50 ms through, then a residue about -62 dBFS for a quarter second, and a
+  voice is louder and longer. A press let go inside that moment sends what it held, cleaned,
+  before asking for its words. On the verifier's 90 saved looks, re-heard by the real model this
+  way, none of the 7 tone words survived, no word appeared, and every "Please." was kept; in the
+  container afterwards, 6 tone-only presses ended with nothing pasted and 8 presses of "Please."
+  in the first second pasted it. With the tone gone, any word keeps a tapped press open, whatever
+  the room or the voice's level: losing what the user said is worse than a press held open.
+  Two loudness checks and then a rule on word times came first and lost words (2026-12-08): sound
+  since the tone counted any room as speech; 2.5 times the room's quietest moment dropped speech
+  with no pause, or a voice under 2.5 times a noisy room; and a word ending within 1 s of the tone
+  was taken for the tone, which dropped "Please." said at once.
+- **A tapped press that heard no words says so.** It ends with "Didn't catch that." (or, while
+  the key is still being taught, how to speak) instead of vanishing.
+- **The local model hears a long quiet as a pause.** Handed "Please." and 11 s of quiet in one
+  run, the model pasted "Please, you can see that we'll see."; so every local run has each stretch
+  quieter than -60 dBFS for over a second cut to half a second. No word is that quiet that long.
 - **A long take is heard in parts, and only whole.** A take past 20 s is heard in parts cut at
   the user's pauses while they speak, since a whole two-minute take took 4.6 s; each part's text
   goes out as a partial. Once the user lets go, the part in flight and then what is left, in
@@ -112,14 +124,12 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
 - Local takes don't use `voice.keyterms` or the user's names; Deepgram still does.
 - Forget everything during a download stops it, and the next download goes on from its partial
   file if that is still there.
-- A single word that ends within a second of the tone ("Yes" said at once, then nothing) is taken
-  for the tone, and a tapped press with nothing else ends with nothing pasted: the price of never
-  keeping a press open on the tone. A word said after that second is kept.
-- A word the model makes out of room noise past the tone keeps a tapped press open until the
-  user taps again (none was seen in the container; the tone was every phantom the verifier
-  found).
-- A double tap with no speech can still paste the tone's word, as on main; the final text carries
-  no word times yet.
+- A word the model makes out of room noise keeps a tapped press open until the user taps again;
+  none was seen in the container, where the tone was every phantom the verifier found.
+- The microphone's first 1.2 s after the tone reach the engine 1.2 s late, so the first partial
+  of a tapped press comes about a second later than before.
+- A soft word quieter than -45 dBFS and shorter than 80 ms in that moment is faded out with the
+  tone's echo; a voice that quiet is below what the echo cancelling leaves of the tone.
 - Esoteria's hosted engines also default to local unless their profiles choose Deepgram.
 - An older desktop shows `stt_preparing` as "Atlas can't be reached."
 - models.yaml's `stt.model` still names Deepgram's model; the `deepgram-nova-3` id only chooses

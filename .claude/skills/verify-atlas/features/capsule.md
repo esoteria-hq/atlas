@@ -126,6 +126,18 @@ with a stand-in Deepgram key and no setting, register a recording and upload a s
 Deepgram and was refused. The engine log keeps only failed takes' lines, so log each run in the
 runtime script.
 
+The start tone heard back (run `2026-12-08-00-24-21-35`). With nothing playing into the virtual
+mic, the app's own start tone loops into it, so a tapped press with no recording is a tone-only
+press: it should end about 5 s after the tap with "Didn't catch that." (the first in a minute says
+"Tap Alt Shift Space and speak") and nothing on the clipboard. A word in the first second: a WAV
+with 0.3 s of silence and then `say -o please.aiff "Please."`, played from the tap; second tap at
+2 s or 12 s, and "Please" (any punctuation) is the clipboard. Under `--fixture productivity` the
+engine downloads no model and logs no `dictation take` lines: install the model with
+`local_models.install(PARAKEET_V3)` in the container, read outcomes from the `takes` table, and
+copy what the engine hands the runtime from `/tmp/atlas-take-*/take.wav` while presses run. X key
+repeat turns a held Alt+Shift+Space into several short presses (`xset r off` doesn't stop it), so
+a held press isn't driven there.
+
 ## Gotchas
 
 - The window opens on the developer's screen like the main window; a view shown stays until hidden or replaced (a notice hides itself after a few seconds).
