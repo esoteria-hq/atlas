@@ -27,7 +27,7 @@ import { openItemsQuery } from "../api/open-items";
 import { prospectListsQuery } from "../api/prospect-lists";
 import { meetingsQuery } from "../api/meetings";
 import { peopleQuery } from "../api/people";
-import { memoryFilesQuery, memoryOverviewQuery } from "../api/memory";
+import { memoryFilesQuery, memoryOverviewAheadQuery } from "../api/memory";
 import { repQuery } from "../api/rep";
 import { rolodexListQuery } from "../api/rolodex-pages";
 import {
@@ -152,7 +152,7 @@ export function pageReads(
     ],
     documents: [documents],
     trail: [trail, ...money],
-    memory: [ahead(memoryOverviewQuery(sources)), ahead(memoryFilesQuery(sources))],
+    memory: [ahead(memoryOverviewAheadQuery(sources)), ahead(memoryFilesQuery(sources))],
     home: [
       rep,
       cards,

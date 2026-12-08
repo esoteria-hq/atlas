@@ -87,7 +87,15 @@ export function MemoryOverview() {
   const asking = usePageAsk(spec.page);
   const question = useMemoryQuestion(asking);
   const notice = "m-0 text-ink-3";
-  const nothing = !!read.data && points.length === 0 && changes.gone.length === 0;
+  const loading =
+    read.isPending ||
+    (read.fetchStatus !== "idle" && !read.isFetchedAfterMount && points.length === 0);
+  const nothing =
+    read.isSuccess &&
+    read.isFetchedAfterMount &&
+    points.length === 0 &&
+    read.data.unavailable.length === 0 &&
+    changes.gone.length === 0;
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
@@ -148,7 +156,7 @@ export function MemoryOverview() {
             group={group}
             points={points}
             find={find}
-            loading={read.isPending}
+            loading={loading}
             read={!!read.data}
             changes={changes}
           />
