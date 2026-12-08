@@ -387,7 +387,7 @@ def _stuck_until_connected_or_applied(run: _Run) -> None:
                 "text": "This routine lists the threads in your inbox that still owe a reply.",
                 "category": "save",
                 "reason": "Replies owed are the deals most likely to slip.",
-                "stuck_reason": "No mailbox is connected, so there are no threads to read.",
+                "stuck_reason": "Connect Google so Atlas can read your Gmail threads.",
                 "stuck_fix": "connect",
                 "connector": "google",
             },
@@ -583,16 +583,12 @@ def _chats(model: FakeOpenAI, address: str, issue: str) -> None:
             "CreateLinearComment",
             {
                 "request_id": "tour-comment-1",
-                "fields": {"issueId": issue, "body": "Kickoff booked with Priya."},
+                "fields": {"issueId": issue, "body": "Proposed next step: a pilot kickoff with Priya."},
             },
         ),
         when=moving,
     )
-    # The held comment's card is the whole ask: the turn ends with nothing said about the cards.
-    model.reply("", when=moving)
-    # Each decision wakes the chat to say how it went, in whatever order the user decides.
-    model.reply(say("Sent, booked and commented.", end_turn=True), when=moving)
-    model.fallback_reply(say("That one's done.", end_turn=True), when=moving)
+    model.fallback_reply("", when=moving)
 
     meetings = _holding(CHATS["meetings"])
     moved = kickoff.replace(hour=17) - timedelta(days=1)
