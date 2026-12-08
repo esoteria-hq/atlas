@@ -51,14 +51,17 @@ suppress redundant notifications.
 96 kbps both desktops record), streams it to an atomic file under `paths.recordings_dir`,
 verifies its SHA-256, then acknowledges storage before asynchronous processing.
 `create_app(meeting_transcriber=)` takes the fake in tests. The default is
-`voice.local_meeting_stt.ParakeetMeetings`, with the speech model `voice: speech_model:` chooses
-for all listening (Parakeet v3 unless the user chose another). It cancels speaker bleed, runs it locally in
+`voice.chosen_speech.ChosenMeetings`, which reads the speech model `voice: speech_model:` chooses
+for all listening at each recording (Parakeet v3 unless the user chose another in Settings ›
+Speech): a local one through `voice.local_meeting_stt.ParakeetMeetings`. It cancels speaker bleed, runs it locally in
 overlapping windows on each channel, and uses the desktop speaker timeline when present or local
 Nemotron to label the system channel. The recording processor retains the audio for retry if the
 first model download or transcription fails. `speech_model: deepgram-nova-3` under `voice:` selects
 `voice.meeting_stt.DeepgramMeetings` (as does the older `meeting_transcription: deepgram` while
 `speech_model` is unset), which sends the cleaned stereo FLAC or original recording
-to Deepgram. Both build whole lines for each speaker in the order they began. A transcriber
+to Deepgram. Another cloud model (`voice.cloud_stt.CloudMeetings`) is sent each channel in 30 s
+parts with the user's key; it answers text only, so its words are spread over each part and the
+desktop's speaker timeline, when sent, tells the call's speakers apart. Both build whole lines for each speaker in the order they began. A transcriber
 answers a `MeetingTranscript`: the turns, and whether the mic heard the
 speakers, which the recording keeps in its `speaker_bleed` column (not its capture metadata, which
 the Mac sends and can't know this) and `Recording.speaker_bleed` serves to the meeting's page;

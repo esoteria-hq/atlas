@@ -590,7 +590,7 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if "local_models" not in work:
         return []
     chosen = speech_model()
-    heard_here = [
+    heard_here: list[LocalModel] = [
         model for model in (chosen, meeting_speech_model()) if isinstance(model, LocalModel)
     ]
     if heard_here:
@@ -598,19 +598,19 @@ def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
     if isinstance(chosen, LocalModel):
         heard_here.append(VOICE_DETECTOR)
     local_models.drop_unfinished(*heard_here)
-    if not isinstance(chosen, LocalModel):
-        return []
     devices, clock, models = engine.devices, engine.using.clock, engine.speech_downloads
-    warmed = False
+    warmed: set[str] = set()
 
     async def look() -> None:
-        nonlocal warmed
+        current = speech_model()
+        if not isinstance(current, LocalModel):
+            return
         desktop_on_line = bool(devices.on_line() - {ENGINE_DEVICE_ID})
-        for model in (chosen, VOICE_DETECTOR, SPEAKER_LABELS):
+        for model in (current, VOICE_DETECTOR, SPEAKER_LABELS):
             await models.keep_ready(model, desktop_on_line=desktop_on_line, now=clock().timestamp())
-        if not warmed and local_models.on_disk(chosen) is not None:
-            warmed = True
-            await local_stt.warm_up(chosen)
+        if current.id not in warmed and local_models.on_disk(current) is not None:
+            warmed.add(current.id)
+            await local_stt.warm_up(current)
 
     return [
         Concern(

@@ -13,7 +13,6 @@ from openai import AsyncOpenAI
 from pydantic import SecretStr
 
 from atlas import config, key_file, speech_models
-from atlas.api import app as api_app
 from atlas.approvals import cost_cards
 from atlas.connections import apollo_emails
 from atlas.connections.reach import Reach
@@ -29,6 +28,7 @@ from atlas.store.approvals import Card
 from atlas.store.db import connect
 from atlas.text_security import redact
 from atlas.voice import speech_keys
+from atlas.voice.chosen_speech import ChosenFiles, ChosenMeetings
 from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscript
 
 NOW = 1_794_000_000.0
@@ -189,8 +189,8 @@ def test_p0_9_meetings_and_files_hot_swap_deepgram_key_and_support_windows(
 
     # Build transcribers BEFORE saving a Deepgram key (simulating running engine).
     conn = db.connect()
-    meetings_tx = api_app._meetings(LocalModels(), conn)  # pyright: ignore[reportPrivateUsage] - tests hot-swap helper
-    files_tx = api_app._files(LocalModels(), conn)  # pyright: ignore[reportPrivateUsage] - tests hot-swap helper
+    meetings_tx = ChosenMeetings(LocalModels(), conn)
+    files_tx = ChosenFiles(LocalModels(), conn)
     assert files_tx is not None
 
     deepgram_meeting_calls: list[str] = []

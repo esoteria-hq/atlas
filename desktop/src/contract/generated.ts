@@ -11801,27 +11801,95 @@ export interface SourceListResult {
   connections: SourceHealth[];
 }
 
-// atlas.api.contracts.speech: Settings › Voice and keys speech-to-text configuration over /ws.
+// atlas.api.contracts.speech: Settings › Speech on the wire: the speech models Atlas can hear the
+// user with, the one chosen, each local model's download, and each cloud provider's key
+// (speech.get, .choose, .download, .cancel, .delete, .save_key, .test_key, .remove_key). A key
+// crosses the wire only into the engine, on the user's own save; no answer ever holds one.
 
-export type DeepgramSource = "env" | "saved";
+export type SpeechLanguages = "english" | "multilingual";
+
+export type LocalSpeechState = "installed" | "downloading" | "missing" | "failed" | "unsupported";
+
+export type SpeechProviderId =
+  "deepgram" | "openai" | "groq" | "elevenlabs" | "assemblyai" | "mistral" | "gemini";
+
+export type ProviderKeyFrom = "key_file" | "environment";
+
+/**
+ * A model that hears the user on this computer, free, and how far its download is.
+ *
+ * While it downloads, how many bytes have arrived of how many (the runtime's too on a first one).
+ */
+export interface LocalSpeechModelView {
+  id: string;
+  name: string;
+  languages: SpeechLanguages;
+  languages_said: string;
+  bytes: number;
+  state: LocalSpeechState;
+  received?: number | null;
+  total?: number | null;
+}
+
+/**
+ * A company that hears the user on its own servers with the user's own key.
+ *
+ * Where they make one, and where the key Atlas has is read from (None: no key).
+ */
+export interface SpeechProviderView {
+  id: SpeechProviderId;
+  name: string;
+  keys_at: string;
+  key_from: ProviderKeyFrom | null;
+}
+
+/** One provider's model the user can listen with once its key is there. */
+export interface CloudSpeechModelView {
+  id: string;
+  name: string;
+  provider: SpeechProviderView;
+}
+
+/**
+ * Every model Atlas can hear the user with, in Settings' order, and the one chosen.
+ *
+ * The chosen one hears Dictate, Compose, recordings and videos sent in chat, and meetings.
+ */
+export interface SpeechView {
+  chosen: string;
+  local: LocalSpeechModelView[];
+  cloud: CloudSpeechModelView[];
+}
 
 export type SpeechGetParams = Record<string, never>;
 
-export interface SpeechSaveDeepgramKeyParams {
+/** The model a choice, a download, a cancel or a delete is for, by its id. */
+export interface SpeechModelParams {
   request_key?: string | null;
+  model: string;
+}
+
+/** The key the user pasted for `provider`, tried on a short clip before it is kept. */
+export interface SpeechSaveKeyParams {
+  request_key?: string | null;
+  provider: SpeechProviderId;
   key: string;
 }
 
-export interface SpeechRemoveDeepgramKeyParams {
+export interface SpeechProviderParams {
   request_key?: string | null;
+  provider: SpeechProviderId;
 }
 
-export interface SpeechView {
-  active_id: string;
-  active_name: string;
-  local_supported: boolean;
-  deepgram_source: DeepgramSource | null;
-  openai_available: boolean;
+/**
+ * Whether the key heard Atlas's short clip, said plainly, and the models after it.
+ *
+ * "Your Groq key works.", or why not.
+ */
+export interface SpeechKeyResult {
+  works: boolean;
+  said: string;
+  speech: SpeechView;
 }
 
 // atlas.api.contracts.starters: The day's starters an empty new chat offers (`starters.today`; see
@@ -13162,7 +13230,8 @@ export type VoiceErrorCode =
   | "stt_unsupported"
   | "stt_preparing"
   | "stt_download_broken"
-  | "stt_download_failed";
+  | "stt_download_failed"
+  | "stt_key_refused";
 
 /** The take can't go on; the server closes the socket after sending it. */
 export interface VoiceError {
@@ -13173,7 +13242,8 @@ export interface VoiceError {
    * computer and no cloud speech key is set. `stt_preparing`: the local model that hears the take
    * is still downloading. `stt_download_broken`: its download came out wrong twice; it is tried
    * again later. `stt_download_failed`: its last download try failed (no connection, a host down);
-   * the next comes soon.
+   * the next comes soon. `stt_key_refused`: the cloud service the user chose refused their key, or
+   * there is none; Settings › Speech fixes it.
    */
   code: VoiceErrorCode;
 }
@@ -14684,17 +14754,47 @@ export interface RpcMethods {
   /** Observation capability and current health for connected sources. */
   "source.list": { params: SourceListParams; result: SourceListResult };
   /**
-   * The active speech-to-text model, whether local speech is supported on this engine, and whether
-   * Deepgram or OpenAI transcription keys are available. Never returns a key.
+   * Stop a local model's download; nothing half-fetched stays. Refused (invalid params) for an id
+   * that isn't a local model.
+   */
+  "speech.cancel": { params: SpeechModelParams; result: SpeechView };
+  /**
+   * Listen with this model from the next press, file or meeting on, no restart. Refused (invalid
+   * params) for a model Atlas doesn't know, a local one not on this computer yet, or a cloud one
+   * whose provider has no key.
+   */
+  "speech.choose": { params: SpeechModelParams; result: SpeechView };
+  /**
+   * Delete a local model from this computer. Refused (invalid params) for the model Atlas listens
+   * with now, or an id that isn't a local model.
+   */
+  "speech.delete": { params: SpeechModelParams; result: SpeechView };
+  /**
+   * Start downloading a local model in the engine's background; speech.get says how far it has got.
+   * Refused (invalid params) for an id that isn't a local model.
+   */
+  "speech.download": { params: SpeechModelParams; result: SpeechView };
+  /**
+   * Every speech model Atlas can hear the user with, local ones with their downloads and cloud ones
+   * with whether their provider's key is there, and the one chosen. Never a key.
    */
   "speech.get": { params: SpeechGetParams; result: SpeechView };
-  /** Remove the profile's saved Deepgram API key and return the updated speech view. */
-  "speech.remove_deepgram_key": { params: SpeechRemoveDeepgramKeyParams; result: SpeechView };
   /**
-   * Save a Deepgram API key sealed in the profile's credentials folder and return the updated
-   * speech view.
+   * Forget the provider's key from the key file. When Atlas listened with that provider, it listens
+   * with the local default again.
    */
-  "speech.save_deepgram_key": { params: SpeechSaveDeepgramKeyParams; result: SpeechView };
+  "speech.remove_key": { params: SpeechProviderParams; result: SpeechView };
+  /**
+   * Try the user's key on Atlas's short built-in clip with the provider's model and keep it in the
+   * key file only if the provider heard it. Refused (invalid params) when the text can't be a key;
+   * nothing is kept unless it works.
+   */
+  "speech.save_key": { params: SpeechSaveKeyParams; result: SpeechKeyResult };
+  /**
+   * Try the provider's saved key on Atlas's short built-in clip and say plainly whether it works.
+   * Keeps nothing.
+   */
+  "speech.test_key": { params: SpeechProviderParams; result: SpeechKeyResult };
   /**
    * What an empty new chat offers from the user's day and to try, as Atlas wrote them ahead: at
    * once, never waiting on the model; `preparing` while Atlas writes new ones.

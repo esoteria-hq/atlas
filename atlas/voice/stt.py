@@ -31,6 +31,11 @@ class SpeechToTextUnavailable(Exception):
     """The speech-to-text service could not be reached or refused the stream."""
 
 
+class SpeechKeyRefused(SpeechToTextUnavailable):
+    """The cloud speech service refused the user's key, or there is none; Settings › Speech fixes
+    it."""
+
+
 class SpeechToTextPreparing(SpeechToTextUnavailable):
     """The local model that hears the take is still downloading: worth trying again soon."""
 

@@ -17,6 +17,7 @@ describe("the capsule's errors", () => {
       serverDown: "Atlas can't be reached.",
       speechDown: "Speech is down. Try again in a moment.",
       speechUnsupported: "Add a Deepgram key in Voice settings.",
+      speechKeyRefused: "Your speech key didn't work.",
       speechDownloading: "Speech is still downloading. Try again soon.",
       speechDownloadBroken: "The speech download broke. Atlas retries later.",
       speechDownloadFailed: "The speech download stopped. Check the connection.",
@@ -29,6 +30,7 @@ describe("the capsule's errors", () => {
     expect(NOTICE_ACTS).toEqual({
       micFailed: { label: "Open Settings", does: "mic-settings" },
       silentMic: { label: "Sound settings", does: "sound-settings" },
+      speechKeyRefused: { label: "Open Settings", does: "speech-settings" },
     });
     expect(NOT_SET_UP).toEqual({ text: "Finish setting up Atlas.", act: OPEN_ATLAS });
     expect(SIGNED_OUT).toEqual({ text: "Atlas is signed out.", act: OPEN_ATLAS });

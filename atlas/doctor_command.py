@@ -168,7 +168,8 @@ def _check_speech() -> Check:
             status="warn",
             detail="Local speech is unavailable on this platform and no cloud speech key is set.",
             fix=(
-                "Add a Deepgram key in Settings › Voice and keys or an AI key in Settings › Model."
+                "Add a cloud speech key in Settings › Speech"
+                " or an OpenAI key in Settings › Language."
             ),
         )
     return Check(

@@ -5,17 +5,15 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
-import stat
 from datetime import UTC, datetime
 
 import pytest
 
-from atlas import paths, speech_models
-from atlas.api import app_routes
+from atlas import provider_keys, speech_models
 from atlas.local_models import LocalModels
 from atlas.store import db
-from atlas.voice import speech_keys
+from atlas.voice import cloud_speech
+from atlas.voice.chosen_speech import ChosenSpeech
 from atlas.voice.local_stt import LocalStt
 from atlas.voice.stt import SpeechToTextUnsupported
 from tests.api.rpc import Rpc
@@ -24,46 +22,42 @@ from tests.fakes.clock import MovableClock
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 
 
-def test_speech_rpc_seals_deepgram_key_and_hot_switches_stt(
+def test_speech_rpc_saves_deepgram_key_and_hot_switches_stt(
     rpc: Rpc, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+
+    async def _ok_check(_model: speech_models.CloudModel, _key: str) -> cloud_speech.KeyCheck:
+        return cloud_speech.KeyCheck(works=True, said="")
+
+    monkeypatch.setattr(cloud_speech, "check_key", _ok_check)
+
     initial = rpc.call("speech.get")
-    assert initial["deepgram_source"] is None
-    assert initial["active_id"] in {
-        speech_models.PARAKEET_V3.id,
-        speech_models.DEEPGRAM_NOVA_3.id,
-        speech_models.OPENAI_TRANSCRIBE.id,
-    }
+    dg_initial = next(m["provider"] for m in initial["cloud"] if m["provider"]["id"] == "deepgram")
+    assert dg_initial["key_from"] is None
 
     secret = "dg-secret-key-windows-42"
-    saved = rpc.call("speech.save_deepgram_key", {"key": secret})
-    assert saved["deepgram_source"] == "saved"
-    assert saved["active_id"] == speech_models.DEEPGRAM_NOVA_3.id
+    saved = rpc.call("speech.save_key", {"provider": "deepgram", "key": secret})
+    assert saved["works"] is True
     assert secret not in json.dumps(saved)
+    dg_saved = next(
+        m["provider"] for m in saved["speech"]["cloud"] if m["provider"]["id"] == "deepgram"
+    )
+    assert dg_saved["key_from"] == "key_file"
+    assert provider_keys.value("DEEPGRAM_API_KEY") == secret
 
-    cred_path = paths.credentials_dir() / "speech-keys.json"
-    assert cred_path.is_file()
-    assert stat.S_IMODE(os.stat(cred_path).st_mode) == 0o600
-    raw = cred_path.read_text()
-    assert secret not in raw
-    envelope = json.loads(raw)
-    assert envelope.get("v") == 1 and isinstance(envelope.get("sealed"), str)
-    assert speech_keys.deepgram_key() == secret
-    assert speech_keys.active_speech_model() == speech_models.DEEPGRAM_NOVA_3
-
-    # Dynamic STT resolves to DeepgramStt without engine restart.
+    # ChosenSpeech resolves dynamically without engine restart.
     conn = db.connect()
     try:
-        stt = app_routes._speech_to_text(LocalModels(), MovableClock(NOW), conn)  # pyright: ignore[reportPrivateUsage] - verifies live STT factory
+        stt = ChosenSpeech(LocalModels(), MovableClock(NOW), conn)
         assert stt is not None
     finally:
         conn.close()
 
-    removed = rpc.call("speech.remove_deepgram_key")
-    assert removed["deepgram_source"] is None
-    assert not cred_path.exists()
-    assert speech_keys.deepgram_key() is None
+    removed = rpc.call("speech.remove_key", {"provider": "deepgram"})
+    dg_removed = next(m["provider"] for m in removed["cloud"] if m["provider"]["id"] == "deepgram")
+    assert dg_removed["key_from"] is None
+    assert provider_keys.value("DEEPGRAM_API_KEY") is None
 
 
 def test_unsupported_local_speech_raises_stt_unsupported(

@@ -2,10 +2,8 @@
 user's speech never leaves it, hearing only the voice the voice detector finds in the take. Each
 take, opened or not, leaves one line (`listened.log_listened`)."""
 
-import asyncio
 import logging
 import tempfile
-import time
 import wave
 from collections.abc import Callable
 from datetime import datetime
@@ -26,19 +24,11 @@ from atlas.voice.stt import (
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
     SpeechToTextUnsupported,
-    spoken,
 )
+from atlas.voice.whole_takes import A_SECOND, WholeTakeStream
 
 logger = logging.getLogger(__name__)
 
-A_SECOND = 32_000
-LOOK_EVERY = A_SECOND
-# Each look hears from this far before where the last one ended: a word cut there is heard whole.
-LOOK_BACK = A_SECOND
-PART = 20 * A_SECOND
-# Looks go on until the first part is heard: a tapped press waits 12 s after its tone for words.
-LOOK_UNTIL = PART
-PAUSE_WITHIN = 4 * A_SECOND
 _FRAME = A_SECOND // 20
 # Quieter than -60 dBFS for over a second holds no word. Handed such quiet after words in one run,
 # the model makes words up ("Please, you can see that we'll see."), so it hears it as a pause.
@@ -62,7 +52,7 @@ class LocalStt:
         on_checked: OnChecked | None = None,
         kind: Listening = "dictation",
         take_id: str | None = None,
-    ) -> "LocalStream":
+    ) -> WholeTakeStream:
         """The take, opened at once when the model is on disk, with the voice detector when it is
         there and loads (otherwise heard whole, and a missing detector asked for). Otherwise it
         leaves its line and raises SpeechToTextPreparing while the model is downloading or this
@@ -73,14 +63,29 @@ class LocalStt:
         installed = on_disk(self._model)
         if installed is not None:
             voices = voice_detector.Voices(self._detector(installed))
-            return LocalStream(
-                installed, self._model, voices, on_partial, on_checked, kind=kind, take_id=take_id
+            model = self._model
+
+            async def hear(pcm: bytes) -> str:
+                return await _transcribe(installed, model, _with_short_pauses(pcm))
+
+            return WholeTakeStream(
+                hear,
+                on_partial,
+                by=model.name,
+                sent=False,
+                kind=kind,
+                take_id=take_id,
+                voices=voices,
+                on_checked=on_checked,
+                finish_within=FINISH_WITHIN,
             )
         state = self._models.state(self._model)
         now = self._clock().timestamp()
         asked = state in ("missing", "failed") and self._models.want(self._model, now)
         log_listened(
-            Listened("Parakeet", kind, take_id, 0.0, 0, 0.0, f"not ready: model {state}", True, 0)
+            Listened(
+                self._model.name, kind, take_id, 0.0, 0, 0.0, f"not ready: model {state}", True, 0
+            )
         )
         if state == "downloading" or asked:
             raise SpeechToTextPreparing(f"{self._model.name} is still downloading")
@@ -103,188 +108,6 @@ class LocalStt:
             return None
         model = _loaded(installed)
         return voice_detector.VoiceDetector(model) if model is not None else None
-
-
-class LocalStream:
-    """One take. Until its first words it looks once a second at the newest audio that holds a
-    voice, saying how far it has heard with nothing left to make out. The model hears only the
-    voice. However it ends (finished, or dropped by its caller), it leaves one line."""
-
-    def __init__(
-        self,
-        installed: Installed,
-        model: LocalModel,
-        voices: voice_detector.Voices,
-        on_partial: OnPartial | None,
-        on_checked: OnChecked | None,
-        *,
-        kind: Listening,
-        take_id: str | None,
-    ) -> None:
-        self._installed = installed
-        self._model = model
-        self._voices = voices
-        self._on_partial = on_partial
-        self._on_checked = on_checked
-        self._kind: Listening = kind
-        self._take_id = take_id
-        self._began = time.monotonic()  # real clock: measures how long a take lasted
-        self._audio = bytearray()
-        self._parts: list[str] = []
-        self._heard_to = 0
-        self._first_words = ""
-        self._looked_at = 0
-        self._no_words_to = 0
-        self._said_heard = -1
-        self._looking = False
-        self._runs = 0
-        self._more = asyncio.Event()
-        self._finishing = False
-        self._problem: str | None = None
-        self._logged = False
-        self._listener = asyncio.create_task(self._listen())
-
-    async def send(self, audio: bytes) -> None:
-        self._audio += audio
-        self._voices.hear(audio)
-        self._more.set()
-
-    async def finish(self) -> str:
-        """The whole take's text: its part in flight, then what is left in parts, each heard
-        within `FINISH_WITHIN` seconds and said as it is (a Retry sends a long take at once).
-        Raises SpeechToTextUnavailable when one stalled or failed: never the words of the parts
-        before it as if they were the take."""
-        finished = time.monotonic()  # real clock: measures how long the finish took
-        try:
-            try:
-                async with asyncio.timeout(FINISH_WITHIN):
-                    await self._stop_listening(drop_a_part=False)
-                while not self._problem and len(self._audio) - self._heard_to > PART:
-                    async with asyncio.timeout(FINISH_WITHIN):
-                        await self._hear_a_part()
-                async with asyncio.timeout(FINISH_WITHIN):
-                    end = len(self._audio)
-                    last = await self._hear(self._heard_to, end) if not self._problem else ""
-            except TimeoutError:
-                self._problem = f"stalled: no text within {FINISH_WITHIN:g} s of finishing"
-            except (OSError, RuntimeError) as error:
-                self._problem = f"error {type(error).__name__}"
-            else:
-                self._parts += [last] if last else []
-            if not self._parts and self._first_words and not self._problem:
-                self._parts = [self._first_words]
-            # real clock: measures how long the finish took
-            self._ended(f"finished in {time.monotonic() - finished:.1f} s")
-        finally:
-            await self.close()
-        if self._problem:
-            raise SpeechToTextUnavailable(f"{self._model.name} {self._problem}")
-        return self._text()
-
-    async def close(self) -> None:
-        await self._stop_listening(drop_a_part=True)
-        self._ended("dropped by Atlas before it finished")
-
-    def _text(self) -> str:
-        return " ".join(self._parts)
-
-    async def _listen(self) -> None:
-        try:
-            await self._say_heard()
-            while not self._finishing:
-                await self._more.wait()
-                self._more.clear()
-                heard = len(self._audio)
-                if (
-                    not self._first_words
-                    and heard <= LOOK_UNTIL
-                    and heard - self._looked_at >= LOOK_EVERY
-                ):
-                    await self._look_for_first_words()
-                elif heard - self._heard_to >= PART:
-                    await self._hear_a_part()
-                await self._say_heard()
-        except (OSError, RuntimeError) as error:
-            self._problem = f"error {type(error).__name__} while it was spoken"
-
-    async def _say_heard(self) -> None:
-        """Until the first words, how far the take was heard with nothing left to make out, when
-        that moved on: past no voice, and past a voice only once it is over and heard to its end
-        with no words."""
-        if self._first_words or not self._on_checked:
-            return
-        heard = self._voices.quiet_to(self._no_words_to) * 1000 // A_SECOND
-        if heard > self._said_heard:
-            self._said_heard = heard
-            await self._on_checked(heard, self._voices.checked)
-
-    async def _look_for_first_words(self) -> None:
-        start, self._looked_at = max(0, self._looked_at - LOOK_BACK), len(self._audio)
-        if not self._voices.found(start, self._looked_at):
-            self._no_words_to = self._looked_at
-            return
-        self._looking = True
-        try:
-            words = await self._hear(start, self._looked_at)
-        finally:
-            self._looking = False
-        if spoken(words):
-            self._first_words = words
-            if self._on_partial:
-                await self._on_partial(words)
-        else:
-            self._no_words_to = self._looked_at
-
-    async def _hear_a_part(self) -> None:
-        end = self._heard_to + PART
-        cut = _pause(self._audio, end - PAUSE_WITHIN, end)
-        part = await self._hear(self._heard_to, cut)
-        self._parts += [part] if part else []
-        self._heard_to = cut
-        if self._on_partial and self._parts:
-            await self._on_partial(self._text())
-        elif not self._parts:
-            self._no_words_to = max(self._no_words_to, cut)
-            await self._say_heard()
-
-    async def _stop_listening(self, *, drop_a_part: bool) -> None:
-        """A look in flight is dropped; a part in flight is waited for unless `drop_a_part`."""
-        self._finishing = True
-        self._more.set()
-        if self._looking or drop_a_part:
-            self._listener.cancel()
-        await asyncio.wait([self._listener])
-
-    async def _hear(self, start: int, end: int) -> str:
-        """What the model hears in the take's `start:end`, its voice alone; nothing when it holds
-        none."""
-        pcm = self._voices.only_voice(start, bytes(self._audio[start:end]))
-        if not any(pcm):
-            return ""
-        self._runs += 1
-        return await _transcribe(self._installed, self._model, _with_short_pauses(pcm))
-
-    def _ended(self, closed: str) -> None:
-        if self._logged:
-            return
-        self._logged = True
-        runs = "1 run" if self._runs == 1 else f"{self._runs} runs"
-        closed = f"{closed} after {runs}"
-        if self._problem:
-            closed = f"{closed}, {self._problem}"
-        log_listened(
-            Listened(
-                "Parakeet",
-                self._kind,
-                self._take_id,
-                len(self._audio) / A_SECOND,
-                len(self._audio),
-                time.monotonic() - self._began,  # real clock: measures how long a take lasted
-                closed,
-                self._problem is not None,
-                len(self._text().split()),
-            )
-        )
 
 
 async def warm_up(model: LocalModel) -> None:
@@ -349,10 +172,3 @@ def _with_short_pauses(pcm: bytes) -> bytes:
             keep[quiet_from * frame + _PAUSE // 4 : at * frame - _PAUSE // 4] = False
         quiet_from = None
     return samples[keep].tobytes()
-
-
-def _pause(audio: bytearray, start: int, end: int) -> int:
-    samples = np.frombuffer(bytes(audio[start:end]), dtype=np.int16).astype(np.float32)
-    frames = samples[: len(samples) // (_FRAME // 2) * (_FRAME // 2)].reshape(-1, _FRAME // 2)
-    quietest = int(np.argmin(np.abs(frames).mean(axis=1)))
-    return start + quietest * _FRAME + _FRAME // 2

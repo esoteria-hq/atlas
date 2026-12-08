@@ -377,6 +377,7 @@ class Providers:
         # The client ID and secret ("" for a public client) of each of Esoteria's desktop apps
         # this Atlas holds, for a connector its hosted app isn't set up for.
         self._built_ins: dict[str, tuple[str, str]] = {}
+        self._revision = 0
         for name in OWN_APPS:
             steps = self.own_app_steps(name)
             kept = own_apps.load(name) if steps and steps.token is None else None
@@ -421,7 +422,12 @@ class Providers:
         if steps is not None and steps.token is not None:
             app = _signing_in(name).app("", "")
             provider = self._set_up[name] = Provider(app, self._own_app_http())
+            self._revision += 1
         return provider
+
+    @property
+    def revision(self) -> int:
+        return self._revision
 
     def own_app_steps(self, name: str) -> OwnAppSteps | None:
         """How the user registers their own app with `name`, where this server offers one: a
@@ -479,23 +485,28 @@ class Providers:
                 self._built_ins[name] = client
                 if self._sources.get(name) in (None, "built_in"):
                     self._use_built_in(name)
+                else:
+                    self._revision += 1
 
     def _use(self, own: OwnApp) -> None:
         app = _signing_in(own.provider).app(own.client_id, own.client_secret)
         self._set_up[own.provider] = Provider(app, self._own_app_http())
         self._sources[own.provider] = "own_app"
         self._own_apps[own.provider] = own
+        self._revision += 1
 
     def _use_built_in(self, name: str) -> None:
         app = _DEFINITIONS[name].app(*self._built_ins[name])
         before = self._set_up.get(name)
         self._set_up[name] = Provider(app, before.http if before else self._own_app_http())
         self._sources[name] = "built_in"
+        self._revision += 1
 
     async def _drop(self, name: str) -> None:
         self._own_apps.pop(name, None)
         if self._sources.get(name) in ("own_app", "built_in"):
             del self._sources[name]
+            self._revision += 1
             await self._set_up.pop(name).http.aclose()
 
     def signs_in(self, name: str) -> bool:

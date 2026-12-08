@@ -11,8 +11,7 @@ from typing import Any, Protocol, cast, runtime_checkable
 
 import httpx
 
-from atlas import config, paths
-from atlas.integrations import tokens
+from atlas import provider_keys
 from atlas.listened import Listened, Listening, log_listened
 
 type Json = dict[str, Any]
@@ -157,6 +156,7 @@ class Deepgram:
                     closed,
                     body is None,
                     _words(body or {}),
+                    sent=True,
                 )
             )
 
@@ -199,23 +199,10 @@ class Deepgram:
         return await asyncio.to_thread(transcript_from, heard)
 
 
-def deepgram_api_key() -> str | None:
-    """Active Deepgram API key from environment or sealed profile credentials."""
-    if env_key := config.secret(KEY_NAME):
-        return env_key
-    try:
-        stored = tokens.read_private(paths.credentials_dir() / "speech-keys.json")
-    except (FileNotFoundError, OSError, ValueError, tokens.CredentialsShut):
-        return None
-    if not isinstance(stored, dict):
-        return None
-    raw = cast(dict[object, object], stored).get("deepgram")
-    return raw.strip() if isinstance(raw, str) and raw.strip() else None
-
-
 def deepgram_from_config() -> Deepgram | None:
-    """Deepgram with the profile's sealed key or server env key; None without one."""
-    key = deepgram_api_key()
+    """Deepgram with the user's key (`provider_keys`: the key file, else the environment);
+    None without one."""
+    key = provider_keys.value(KEY_NAME)
     return Deepgram(key) if key else None
 
 

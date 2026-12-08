@@ -8,7 +8,7 @@ import pytest
 
 from atlas.voice import deepgram_stt
 from atlas.voice.deepgram_stt import DeepgramStt
-from atlas.voice.stt import SpeechToTextUnavailable
+from atlas.voice.stt import SpeechKeyRefused, SpeechToTextUnavailable
 from tests.fakes.fake_deepgram import FakeDeepgram, results_frame, running
 from tests.waits import HANG_GUARD
 
@@ -114,8 +114,8 @@ async def test_deepgram_failing_mid_take_still_returns_what_it_heard() -> None:
     assert text == "Lunch on Thursday"
 
 
-async def test_without_an_api_key_deepgram_is_unavailable() -> None:
-    with pytest.raises(SpeechToTextUnavailable, match="DEEPGRAM_API_KEY"):
+async def test_without_an_api_key_deepgram_says_the_key_is_missing() -> None:
+    with pytest.raises(SpeechKeyRefused, match="no Deepgram key"):
         await DeepgramStt(api_key="").open()
 
 
@@ -379,4 +379,4 @@ async def test_a_take_with_no_key_leaves_one_warning_saying_so(
     [line] = _lines(caplog)
     assert line.levelno == logging.WARNING
     assert "take-11 failed" in line.getMessage()
-    assert "closed DEEPGRAM_API_KEY is not set on the server" in line.getMessage()
+    assert "closed There is no Deepgram key" in line.getMessage()

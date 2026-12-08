@@ -78,12 +78,15 @@ def claim_due_job(
     if not leases:
         return None
     kinds = ", ".join("?" * len(leases))
+    due_sql = (
+        f"SELECT id, kind FROM jobs WHERE kind IN ({kinds}) AND next_run_at <= ?"
+        " AND (lease_until IS NULL OR lease_until <= ?) ORDER BY next_run_at, id LIMIT 1"
+    )
+    due_params = (*leases, now, now)
+    if database.execute(due_sql, due_params).fetchone() is None:
+        return None
     with transaction(database):
-        due = database.execute(
-            f"SELECT id, kind FROM jobs WHERE kind IN ({kinds}) AND next_run_at <= ?"
-            " AND (lease_until IS NULL OR lease_until <= ?) ORDER BY next_run_at, id LIMIT 1",
-            (*leases, now, now),
-        ).fetchone()
+        due = database.execute(due_sql, due_params).fetchone()
         if due is None:
             return None
         job_id, kind = cast(tuple[str, str], due)

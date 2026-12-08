@@ -188,6 +188,16 @@ FINANCE_SWITCHES = {
 }
 
 
+def finance_switches() -> dict[str, bool]:
+    """Every finance provider's on/off switch from config.yaml's `finance.providers` over
+    `FINANCE_SWITCHES`, read in one load."""
+    switches = _section(_section(_load(paths.config_file()), "finance"), "providers")
+    return {
+        provider: switches[provider] if isinstance(switches.get(provider), bool) else default
+        for provider, default in FINANCE_SWITCHES.items()
+    }
+
+
 def finance_switched_on(provider: str) -> bool:
     """Whether config.yaml's `finance.providers` (over `FINANCE_SWITCHES`) has `provider` on; any
     provider that isn't a finance one is never switched, so always on. A value that isn't on or
@@ -305,14 +315,11 @@ def reviewer_model() -> ReviewerModel:
 
 
 DecisionProvider = Literal["auto", "typesafe", "llm", "off"]
-_DECISION_PROVIDERS: frozenset[str] = frozenset({"auto", "typesafe", "llm", "off"})
 
 
 @dataclass(frozen=True)
 class DecisionModel:
-    """The Decision model in front of ambient work (`models.yaml`'s `llm.decision`, overridden by
-    the profile's `decision:`): which provider runs it, its model, yes/stop thresholds, and how
-    long one decision may take before the change wakes Atlas anyway."""
+    """Ambient work decision model (`models.yaml` `llm.decision`, overridden by `decision:`)."""
 
     provider: DecisionProvider = "auto"
     model: str = "jev-latest"
@@ -323,10 +330,7 @@ class DecisionModel:
 
     @property
     def sure(self) -> float:
-        """How sure a yes must be for the Decision model to be sure a change is a buyer's, about
-        money or one the user asked to watch: it lifts a stop marked "sure"
-        (`ambient_decision.LIFTED_BY`), and no lesson and no quiet card rests on such a change
-        (`store.lesson_bounds`)."""
+        """Threshold for lifting a stop marked 'sure' (`ambient_decision.LIFTED_BY`)."""
         return self.stop_at
 
 
@@ -334,20 +338,18 @@ def decision_model() -> DecisionModel:
     """`models.yaml`'s `llm.decision` merged with profile `config.yaml`'s `decision:`."""
     llm = _section(_load(paths.models_file()), "llm")
     given = {**_section(llm, "decision"), **_section(_load(paths.config_file()), "decision")}
-    default = DecisionModel()
-    raw_provider = given.get("provider", default.provider)
-    provider = "off" if raw_provider is False else str(raw_provider).strip().lower()
-    if provider not in _DECISION_PROVIDERS:
-        raise ValueError(
-            f"Unknown decision.provider {provider!r}: expected one of auto, typesafe, llm, off."
-        )
+    d = DecisionModel()
+    raw = given.get("provider", d.provider)
+    provider = "off" if raw is False else str(raw).strip().lower()
+    if provider not in {"auto", "typesafe", "llm", "off"}:
+        raise ValueError(f"Unknown decision.provider {provider!r} (auto, typesafe, llm, off).")
     return DecisionModel(
         provider=cast(DecisionProvider, provider),
-        model=str(given.get("model", default.model)),
-        yes_at=float(given.get("yes_at", default.yes_at)),
-        stop_at=float(given.get("stop_at", default.stop_at)),
-        within=float(given.get("within", default.within)),
-        llm_within=float(given.get("llm_within", default.llm_within)),
+        model=str(given.get("model", d.model)),
+        yes_at=float(given.get("yes_at", d.yes_at)),
+        stop_at=float(given.get("stop_at", d.stop_at)),
+        within=float(given.get("within", d.within)),
+        llm_within=float(given.get("llm_within", d.llm_within)),
     )
 
 
@@ -499,6 +501,14 @@ def save_line(name: str, value: str) -> None:
         raise ValueError(f"config.yaml's {name} wasn't saved: it can't be read back.") from error
     if updated != text:
         _replace_file(path, updated)
+
+
+def save_speech_model(model_id: str) -> None:
+    """Listen with the speech model `model_id` names from now on, in `voice:` beside the user's
+    other voice settings; the older `meeting_transcription` goes, since this choice covers it."""
+    voice = _section(_load(paths.config_file()), "voice")
+    kept = {name: value for name, value in voice.items() if name != "meeting_transcription"}
+    save_line("voice", json.dumps({**kept, "speech_model": model_id}))
 
 
 def save_model_allowance(*, used_up: bool) -> None:

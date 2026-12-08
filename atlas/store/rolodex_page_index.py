@@ -9,7 +9,7 @@ import unicodedata
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from atlas.store.rolodex_top_block import (
     PAGE_LINK,
@@ -69,7 +69,7 @@ def open_index(file: Path) -> sqlite3.Connection:
     state = _shape_state(connection)
     if state == "ready":
         return connection
-    if state == "corrupt":
+    if state == "stale":
         connection.close()
         for suffix in ("", "-wal", "-shm"):
             Path(f"{file}{suffix}").unlink(missing_ok=True)
@@ -82,15 +82,17 @@ def open_index(file: Path) -> sqlite3.Connection:
     return connection
 
 
-def _shape_state(connection: sqlite3.Connection) -> str:
+def _shape_state(
+    connection: sqlite3.Connection,
+) -> Literal["ready", "empty", "stale", "upgrade_wal"]:
     try:
         row = connection.execute("SELECT value FROM meta WHERE key = 'shape'").fetchone()
     except sqlite3.OperationalError:
         return "empty"
     except sqlite3.DatabaseError:
-        return "corrupt"
+        return "stale"
     if row is None or row[0] != _SHAPE:
-        return "corrupt"
+        return "stale"
     mode = connection.execute("PRAGMA journal_mode").fetchone()
     if mode is None or str(mode[0]).lower() != "wal":
         return "upgrade_wal"

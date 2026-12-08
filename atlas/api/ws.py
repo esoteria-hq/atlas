@@ -196,7 +196,8 @@ class Accounts:
     custom_mcp: HostedMcp | None = None
     relay_broker: RelayBroker | None = None
     startup_webhooks: WebhookSettings | None = None
-    speech_downloads: LocalModels | None = None
+    # This engine's local speech model downloads, shared with voice routes and the model loop.
+    speech_downloads: LocalModels = field(default_factory=LocalModels)
 
 
 @dataclass

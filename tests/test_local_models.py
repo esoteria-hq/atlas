@@ -521,3 +521,81 @@ def test_a_host_that_says_to_come_back_later_keeps_the_partial_file(
 
     assert asked == ["bytes=3-", "bytes=3-"]
     assert (paths.local_models_dir() / "parakeet.gguf").read_bytes() == body
+
+
+def test_a_download_the_user_starts_says_how_far_it_has_got_and_ends_installed(
+    assets: dict[str, bytes],
+) -> None:
+    models = local_models.LocalModels()
+    seen: list[tuple[int, int] | None] = []
+    reached, release = asyncio.Event(), asyncio.Event()
+
+    async def request(query: httpx.Request) -> httpx.Response:
+        if Path(query.url.path).name == "parakeet.gguf":
+            seen.append(models.progress(PARAKEET))
+            reached.set()
+            await release.wait()
+        return httpx.Response(200, content=assets[Path(query.url.path).name])
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            models.start(PARAKEET, http=client)
+            models.start(PARAKEET, http=client)
+            assert models.state(PARAKEET) == "downloading"
+            await asyncio.wait_for(reached.wait(), HANG_GUARD)
+            release.set()
+            await asyncio.wait_for(models.downloaded(PARAKEET), HANG_GUARD)
+            assert models.state(PARAKEET) == "installed"
+            assert models.progress(PARAKEET) is None
+
+    asyncio.run(exercise())
+    runtime = len(assets["runtime.tar.gz"])
+    assert seen == [(runtime, runtime + len(b"parakeet"))]
+
+
+def test_a_cancelled_download_leaves_nothing_and_waits_until_someone_asks_again(
+    assets: dict[str, bytes],
+) -> None:
+    models = local_models.LocalModels()
+    asked = 0
+    reached = asyncio.Event()
+
+    async def request(query: httpx.Request) -> httpx.Response:
+        nonlocal asked
+        if Path(query.url.path).name == "parakeet.gguf":
+            asked += 1
+            if asked == 1:
+                reached.set()
+                await asyncio.Event().wait()
+        return httpx.Response(200, content=assets[Path(query.url.path).name])
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            models.start(PARAKEET, http=client)
+            await asyncio.wait_for(reached.wait(), HANG_GUARD)
+            await models.cancel(PARAKEET)
+            assert models.state(PARAKEET) == "missing"
+            assert not list(paths.local_models_dir().glob("*.partial"))
+            await models.keep_ready(PARAKEET, desktop_on_line=True, now=0.0, http=client)
+            assert asked == 1
+            models.want(PARAKEET)
+            await models.keep_ready(PARAKEET, desktop_on_line=True, now=0.0, http=client)
+            assert models.state(PARAKEET) == "installed"
+
+    asyncio.run(exercise())
+
+
+def test_deleting_a_model_frees_its_file_and_leaves_the_others(assets: dict[str, bytes]) -> None:
+    def request(query: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=assets[Path(query.url.path).name])
+
+    async def exercise() -> None:
+        models = local_models.LocalModels()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            await models.fetch(PARAKEET, DIARIZER, http=client)
+            await models.delete(PARAKEET)
+            await models.delete(PARAKEET)
+        assert models.state(PARAKEET) == "missing"
+        assert models.state(DIARIZER) == "installed"
+
+    asyncio.run(exercise())
