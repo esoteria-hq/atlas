@@ -31,7 +31,7 @@ from atlas import config, paths
 from atlas.api import app as engine_app
 from atlas.api.background_loops import NotStopped
 from atlas.document_models import DocumentSpec, Generated, Verification
-from atlas.harness import routine_reading
+from atlas.harness import auto_review, routine_reading
 from atlas.integrations import document_runtime
 from atlas.store import approvals, forget_everything, published_files, sessions
 from atlas.store.db import connect
@@ -122,10 +122,22 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
 
 
 def _reviews_fail(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
-    times = int(given.get("times", 1))
+    """The next `times` Auto Review checks fail `how`: the model `busy` (503, the default), an
+    `error` (500), a `timeout` (no answer within the reviewer's 15 s) or an `unreadable` answer."""
+    times, how = int(given.get("times", 1)), str(given.get("how", "busy"))
     for _ in range(times):
-        fixture.model.fail(503, when=is_auto_review_call)
-    return {"failing_reviews": times}
+        match how:
+            case "busy":
+                fixture.model.fail(503, when=is_auto_review_call)
+            case "error":
+                fixture.model.fail(500, when=is_auto_review_call)
+            case "timeout":
+                fixture.model.late(auto_review.TIMEOUT_SECONDS + 5, when=is_auto_review_call)
+            case "unreadable":
+                fixture.model.reply("I think it's fine.", when=is_auto_review_call)
+            case _:
+                raise ValueError("Give how as busy, error, timeout or unreadable.")
+    return {"failing_reviews": times, "how": how}
 
 
 def _edit_waiting_email(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
