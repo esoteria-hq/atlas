@@ -95,6 +95,7 @@ def _tailscale_ipv4() -> str | None:
             capture_output=True,
             text=True,
             timeout=5,
+            env=paths.program_environment(),
             check=False,
         )
     except (OSError, subprocess.SubprocessError):

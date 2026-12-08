@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, quote
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
+from atlas import paths
 from atlas.api import answer_headers, auth
 from atlas.bearer import AUTH_COOKIE, presented_token
 
@@ -50,9 +51,8 @@ def web_dist_dir() -> Path | None:
     candidates: list[Path] = []
     if configured := os.environ.get("ATLAS_WEB_DIST", "").strip():
         candidates.append(Path(configured))
-    repo_root = Path(__file__).resolve().parents[2]
-    candidates.append(repo_root / "desktop" / "web" / "dist")
-    candidates.append(Path(__file__).resolve().parents[1] / "web_dist")
+    candidates.append(paths.checkout() / "desktop" / "web" / "dist")
+    candidates.append(paths.checkout() / "atlas" / "web_dist")
     for candidate in candidates:
         if web_index_file(candidate) is not None:
             return candidate

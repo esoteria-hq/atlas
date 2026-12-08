@@ -11644,19 +11644,24 @@ export interface SourceListResult {
 
 // atlas.api.contracts.speech: Settings › Voice and keys speech-to-text configuration over /ws.
 
+export type DeepgramSource = "env" | "saved";
+
 export type SpeechGetParams = Record<string, never>;
 
 export interface SpeechSaveDeepgramKeyParams {
+  request_key?: string | null;
   key: string;
 }
 
-export type SpeechRemoveDeepgramKeyParams = Record<string, never>;
+export interface SpeechRemoveDeepgramKeyParams {
+  request_key?: string | null;
+}
 
 export interface SpeechView {
   active_id: string;
   active_name: string;
   local_supported: boolean;
-  deepgram_source: "env" | "saved" | null;
+  deepgram_source: DeepgramSource | null;
   openai_available: boolean;
 }
 

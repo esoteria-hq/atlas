@@ -33,6 +33,10 @@ class ListenFailed(Exception):
     the user, so it calls Deepgram "Atlas's transcription"."""
 
 
+class TranscriberUnavailable(ListenFailed):
+    """No transcription backend is configured for this recording right now."""
+
+
 @dataclass(frozen=True)
 class Turn:
     """One speaker's words, from `at_sec` seconds into the recording."""

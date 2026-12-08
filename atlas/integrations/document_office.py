@@ -27,11 +27,7 @@ _USER = "" if sys.platform == "win32" else f"{os.getuid()}-"
 def convert(source: Path, suffix: str, root: Path, *, office: str | None = None) -> Path:
     """`source` converted to `suffix` in `root` by `office`, the LibreOffice program; by default
     the one on this process's PATH, which in a worker is the engine's program path."""
-    executable = (
-        office
-        or shutil.which("libreoffice", path=paths.PROGRAMS)
-        or shutil.which("soffice", path=paths.PROGRAMS)
-    )
+    executable = office or shutil.which("libreoffice") or shutil.which("soffice")
     if not executable:
         raise ValueError("LibreOffice is unavailable for conversion or recalculation.")
     destination = Path(tempfile.mkdtemp(prefix="converted-" + suffix, dir=root))

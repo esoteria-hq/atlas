@@ -4,17 +4,21 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from atlas.api.contracts.request_keys import Keyed
+
+type DeepgramSource = Literal["env", "saved"]
+
 
 class SpeechGetParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class SpeechSaveDeepgramKeyParams(BaseModel):
+class SpeechSaveDeepgramKeyParams(Keyed):
     model_config = ConfigDict(extra="forbid")
     key: str = Field(min_length=1, max_length=512)
 
 
-class SpeechRemoveDeepgramKeyParams(BaseModel):
+class SpeechRemoveDeepgramKeyParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
 
@@ -23,5 +27,5 @@ class SpeechView(BaseModel):
     active_id: str
     active_name: str
     local_supported: bool
-    deepgram_source: Literal["env", "saved"] | None
+    deepgram_source: DeepgramSource | None
     openai_available: bool

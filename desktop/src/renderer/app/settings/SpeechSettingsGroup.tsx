@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { SpeechView } from "../../../contract/generated";
+import { answerOf } from "../../api";
 import { useEngine } from "../../api/engine-context";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -43,7 +44,7 @@ export function SpeechSettingsGroup() {
     event.preventDefault();
     const key = draft.trim();
     if (!key) return;
-    const done = await one(engine.request("speech.save_deepgram_key", { key }));
+    const done = await one(engine.once("speech.save_deepgram_key", { key }).then(answerOf));
     if (!done.ok) {
       toast(notSaved(done.error));
       return;
@@ -54,7 +55,7 @@ export function SpeechSettingsGroup() {
   };
 
   const remove = async () => {
-    const done = await one(engine.request("speech.remove_deepgram_key", {}));
+    const done = await one(engine.once("speech.remove_deepgram_key", {}).then(answerOf));
     if (!done.ok) {
       toast(notSaved(done.error));
       return;

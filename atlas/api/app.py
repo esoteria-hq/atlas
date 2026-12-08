@@ -70,8 +70,8 @@ from atlas.integrations.cloud_computer import (
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener, tunnel_from_config
 from atlas.integrations.deepgram import (
     Deepgram,
-    ListenFailed,
     Transcriber,
+    TranscriberUnavailable,
     Transcript,
     deepgram_from_config,
 )
@@ -268,7 +268,7 @@ class _DynamicFiles:
             return await Deepgram(key).transcribe(audio, media_type, about=about)
         fallback = deepgram_from_config()
         if fallback is None:
-            raise ListenFailed("Add a speech or AI key in Settings to transcribe audio.")
+            raise TranscriberUnavailable("Add a speech or AI key in Settings to transcribe audio.")
         return await fallback.transcribe(audio, media_type, about=about)
 
 
