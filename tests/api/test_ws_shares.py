@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from atlas import paths
 from tests.api.conftest import CADDY
+from tests.api.page_styles import styled_only_by_its_own_style
 from tests.api.rpc import Rpc, RpcError
 from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.api.test_ws_canvases import PIPELINE
@@ -230,6 +231,7 @@ def test_a_shared_canvas_shows_its_newest_version_sealed_until_revoked(
     assert f'<iframe src="{page}?drawn=1"' in opened.text
     outer = opened.headers["content-security-policy"]
     assert "default-src 'none'" in outer and "frame-src 'self'" in outer
+    assert styled_only_by_its_own_style(opened.text, outer), outer
     assert drawn.status_code == 200
     assert "// the kit" in drawn.text and "$168,000" in drawn.text
     policy = drawn.headers["content-security-policy"]
