@@ -129,9 +129,11 @@ export function UndoBar({
 export function SayingBars({
   waiting,
   className,
+  onUndo,
 }: {
   waiting: readonly Saying[];
   className?: string;
+  onUndo?: (saying: Saying) => void;
 }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
@@ -142,7 +144,10 @@ export function SayingBars({
           doing={saying.doing}
           at={saying.at}
           wait={UNDO_MS}
-          onUndo={() => undoSaying(saying.key)}
+          onUndo={() => {
+            undoSaying(saying.key);
+            onUndo?.(saying);
+          }}
         />
       ))}
     </div>

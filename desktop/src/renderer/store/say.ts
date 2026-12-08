@@ -203,7 +203,7 @@ const timers = keyedTimers<string>();
 
 /** Said: waits out the Undo, then does what saying the phrase does as it is then, if its phrase
  * still shows where it was said. Saying it again starts the Undo again. */
-export function waitOut(phrase: ShownPhrase, said: string): void {
+export function waitOut(phrase: ShownPhrase, said: string): Saying {
   const key = `${phrase.owner} ${fold(phrase.words)}`;
   const saying = { key, owner: phrase.owner, said, doing: phrase.doing, at: Date.now() };
   $saying.set([...$saying.get().filter((s) => s.key !== key), saying]);
@@ -211,6 +211,7 @@ export function waitOut(phrase: ShownPhrase, said: string): void {
     undoSaying(key);
     shownNow(phrase)?.spoken();
   });
+  return saying;
 }
 
 export function undoSaying(key: string): void {
