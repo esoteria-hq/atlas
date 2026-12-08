@@ -13,7 +13,7 @@ const GOOGLE = connector({
   name: "Google",
   shelf: "mail_and_calendar",
   what: "Inbox triage, drafts, calendar prep.",
-  reads: "Gmail, Calendar, Drive, Docs, Sheets, Contacts",
+  reads: "Gmail, Calendar, Drive, Docs, Sheets, Slides",
   mayDraft: "Replies and invites",
 });
 const MICROSOFT = connector({
@@ -181,9 +181,7 @@ describe("Connectors: adding apps", () => {
     );
     const drawer = screen.getByRole("dialog", { name: "Connect Google" });
     expect(within(drawer).getByText("Inbox triage, drafts, calendar prep.")).toBeVisible();
-    expect(
-      within(drawer).getByText("Gmail, Calendar, Drive, Docs, Sheets, Contacts"),
-    ).toBeVisible();
+    expect(within(drawer).getByText("Gmail, Calendar, Drive, Docs, Sheets, Slides")).toBeVisible();
     expect(within(drawer).getByText("Replies and invites")).toBeVisible();
     expect(
       within(drawer).getByText(
