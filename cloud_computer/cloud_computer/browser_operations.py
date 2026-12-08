@@ -6,10 +6,17 @@ import contextlib
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
+from urllib.parse import urlsplit
 
 from browser_use.browser.events import CloseTabEvent, NavigateToUrlEvent
 
-from cloud_computer.browser_errors import BrowserRefusal, NotAllowed, PageStuck
+from cloud_computer.browser_errors import (
+    NAVIGATION_FAILED,
+    BrowserRefusal,
+    NotAllowed,
+    PageNotOpened,
+    PageStuck,
+)
 from cloud_computer.browser_forms import Edit
 from cloud_computer.browser_session_state import ANSWER_SECONDS as _ANSWER_SECONDS
 from cloud_computer.browser_session_state import fresh_tab
@@ -30,9 +37,15 @@ async def perform(
     answering: Callable[[ReadySession], Awaitable[str | None]],
     read: Callable[[ReadySession, Edit | None], Awaitable[Page]],
     signals: Signals | None = None,
+    *,
+    opens_a_page: bool = False,
 ) -> Page:
     """Run once inside the original budget, wait for the page to settle, then return protected
     page or modal evidence with what the action changed (`browser_settle`).
+
+    An action on the page in front first refuses filled private fields there. Opening a web
+    address (`opens_a_page`) leaves that page untouched, so only the page it opens is checked; a
+    `javascript:` address runs in the page in front and is checked like any other action.
 
     Uncertain effects propagate for observation, never automatic replay.
     """
@@ -49,9 +62,10 @@ async def perform(
             notice = await answering(session)
             if action is not None:
                 current = await session.must_get_current_page()
-                await refuse_filled_credentials(
-                    current, give_up_after=seconds, admit_own_fills=True
-                )
+                if not opens_a_page:
+                    await refuse_filled_credentials(
+                        current, give_up_after=seconds, admit_own_fills=True
+                    )
                 proof = Page(
                     url=await current.get_url(), title=await current.get_title(), snapshot=""
                 )
@@ -80,6 +94,35 @@ async def perform(
     except Exception as error:
         raise BrowserRefusal(f"The browser couldn't do that: {error}") from error
     return page.model_copy(update={"notice": notice}) if notice else page
+
+
+async def open_url(
+    session: ReadySession,
+    url: str,
+    *,
+    new_tab: bool,
+    seconds: float,
+    dispatch: Callable[[ReadySession, object], Awaitable[object]],
+    explain: Callable[[str, str], str] | None = None,
+) -> None:
+    event = NavigateToUrlEvent(
+        url=url,
+        new_tab=new_tab,
+        wait_until="domcontentloaded",
+        event_timeout=seconds,
+    )
+    try:
+        await dispatch(session, event)
+    except RuntimeError as error:
+        if not str(error).startswith(NAVIGATION_FAILED):
+            raise
+        reason = str(error).removeprefix(NAVIGATION_FAILED)
+        reason = explain(url, reason) if explain else reason
+        raise PageNotOpened(f"Couldn't open {url}: {reason}") from None
+
+
+def is_web_address(url: str) -> bool:
+    return urlsplit(url).scheme in {"http", "https"}
 
 
 async def _act_and_settle(

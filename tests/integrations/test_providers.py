@@ -138,8 +138,11 @@ def test_a_provider_whose_client_secret_is_missing_is_not_offered(
     ],
 )
 async def test_an_app_at_the_reps_own_address_sends_nothing_to_a_host_that_isnt_public(
-    url: str,
+    url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from atlas import config_profile
+
+    monkeypatch.setattr(config_profile, "_served_as", "hosted")
     providers = providers_from_config()
     n8n = providers.get("n8n")
     assert n8n is not None

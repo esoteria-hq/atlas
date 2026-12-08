@@ -262,6 +262,9 @@ function claudeEntries(said: Line[]): CodingTranscriptEntry[] {
         const used = tools.get(String(block["tool_use_id"]));
         if (block["type"] === "tool_result" && used) {
           used.status = block["is_error"] ? "error" : "completed";
+          const content = block["content"];
+          const raw = typeof content === "string" ? content : textOf(blocks(block));
+          if (raw.trim()) used.output = raw.trim().slice(0, 4_000);
         }
       }
     } else if (event["type"] === "result" && event["subtype"] !== INTERRUPTED) {
@@ -499,8 +502,8 @@ function codexEntries(said: Line[]): CodingTranscriptEntry[] {
     open = true;
     return made;
   };
-  const ran = (tool: string, title: string, failed: boolean) =>
-    reply().tools.push(step(tool, failed ? "error" : "completed", title));
+  const ran = (tool: string, title: string, failed: boolean, output?: string) =>
+    reply().tools.push(step(tool, failed ? "error" : "completed", title, output));
   for (const event of said) {
     const params = isRecord(event["params"]) ? event["params"] : {};
     if (event["method"] === "turn/completed") {
@@ -528,10 +531,13 @@ function codexEntries(said: Line[]): CodingTranscriptEntry[] {
         break;
       case "commandExecution": {
         const exit = item["exitCode"];
+        const raw = item["aggregatedOutput"] ?? item["output"];
+        const output = typeof raw === "string" ? raw : undefined;
         ran(
           "exec_command",
           String(item["command"] ?? ""),
           (exit !== 0 && exit !== null && exit !== undefined) || failed,
+          output,
         );
         break;
       }

@@ -64,44 +64,47 @@ export function RepMessageView({
     >
       <div className="flex min-w-0 flex-col items-end gap-1.5">
         <SentFiles files={message.files} />
-        <div className="flex min-w-0 items-center gap-1">
-          {!paneShowing && (
-            <div
-              ref={barRef}
-              role="toolbar"
-              aria-label="Message actions"
-              onKeyDown={barKeys}
-              onFocus={barFocus}
-              className="flex flex-none items-center gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within/you:opacity-100 group-hover/you:opacity-100"
-            >
-              <Button
-                variant="faint"
-                size="icon-sm"
-                className={cn(!editable && "invisible")}
-                aria-hidden={!editable || undefined}
-                aria-label="Edit message"
-                title="Edit message"
-                disabled={!canAct || !editable}
-                onClick={() => onEditing(true)}
-              >
-                <Icon name="pen" size="xs" />
-              </Button>
-              <CopyKey text={message.text} />
-              <Button
-                variant="faint"
-                size="icon-sm"
-                className={cn(!editable && "invisible")}
-                aria-hidden={!editable || undefined}
-                aria-label="Send again"
-                title="Send again"
-                disabled={!canAct || !editable}
-                onClick={() => onEdit(message.text)}
-              >
-                <Icon name="undo" size="xs" />
-              </Button>
-            </div>
+        <div
+          className={cn(
+            "flex min-w-0 gap-1",
+            paneShowing ? "flex-col-reverse items-end" : "items-center",
           )}
-          <Bubble>{message.text}</Bubble>
+        >
+          <div
+            ref={barRef}
+            role="toolbar"
+            aria-label="Message actions"
+            onKeyDown={barKeys}
+            onFocus={barFocus}
+            className="flex flex-none items-center gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within/you:opacity-100 group-hover/you:opacity-100"
+          >
+            <Button
+              variant="faint"
+              size="icon-sm"
+              className={cn(!editable && "invisible")}
+              aria-hidden={!editable || undefined}
+              aria-label="Edit message"
+              title="Edit message"
+              disabled={!canAct || !editable}
+              onClick={() => onEditing(true)}
+            >
+              <Icon name="pen" size="xs" />
+            </Button>
+            <CopyKey text={message.text} />
+            <Button
+              variant="faint"
+              size="icon-sm"
+              className={cn(!editable && "invisible")}
+              aria-hidden={!editable || undefined}
+              aria-label="Send again"
+              title="Send again"
+              disabled={!canAct || !editable}
+              onClick={() => onEdit(message.text)}
+            >
+              <Icon name="undo" size="xs" />
+            </Button>
+          </div>
+          {message.text.trim() && <Bubble>{message.text}</Bubble>}
         </div>
         {message.reaction && <ReactionPill emoji={message.reaction} />}
       </div>

@@ -124,14 +124,15 @@ it("says only that the read failed when what needs the user can't be read", asyn
   expect(within(main()).queryByRole("article")).toBeNull();
 });
 
-it("asks for email only when the whole profile is in first run", async () => {
+it("keeps Work and its ask box open beside the email offer on first run", async () => {
   const engine = engineWith({ mail: false });
   engine.discovery = { ...engine.discovery, state: "waiting" };
   await open(engine, "Work");
   expect(
     await within(main()).findByText("Connect your email and Atlas starts looking."),
   ).toBeVisible();
-  expect(within(main()).queryByRole("article")).toBeNull();
+  expect(box()).toBeVisible();
+  expect(within(main()).getAllByRole("article").length).toBeGreaterThan(0);
 });
 
 it("out of reach, the box and the starts wait and the cards stay readable", async () => {

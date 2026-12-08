@@ -1,6 +1,7 @@
 // The application menu's commands in the main window, and what the Edit menu's Undo would take
 // back.
 import { useEffect, useRef } from "react";
+import { onMac } from "../../lib/platform";
 import { $undo, runUndo, topUndo, undoMenuLabel } from "../../store/undo";
 import type { Navigator } from "../../store/nav";
 import { comeBackByKey } from "./keep-place";
@@ -71,14 +72,56 @@ export function useMenuCommands(shell: MenuShell) {
 
     const onKey = (event: KeyboardEvent) => {
       if (event.isComposing || event.defaultPrevented) return;
-      if (event.metaKey && event.key === "." && dialogOpen()) {
+      const mac = onMac();
+      if ((mac ? event.metaKey : event.ctrlKey) && event.key === "." && dialogOpen()) {
         event.preventDefault();
         (document.activeElement ?? document.body).dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
         );
         return;
       }
-      if (menu || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      const lower = event.key.toLowerCase();
+      if (!mac && event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (lower === "z" && !isEditable(document.activeElement)) {
+          event.preventDefault();
+          undoOrRedo(event.shiftKey ? "redo" : "undo");
+          return;
+        }
+        if (!now.current.enabled) return;
+        if (!event.shiftKey && event.key === ",") {
+          event.preventDefault();
+          now.current.navigator.go("settings");
+          return;
+        }
+        if (!event.shiftKey && event.key === "[") {
+          event.preventDefault();
+          runMenuCommand("back", now.current);
+          return;
+        }
+        if (!event.shiftKey && event.key === "]") {
+          event.preventDefault();
+          runMenuCommand("forward", now.current);
+          return;
+        }
+        if (
+          ((event.shiftKey && lower === "s") || (!event.shiftKey && lower === "b")) &&
+          !isEditable(document.activeElement)
+        ) {
+          event.preventDefault();
+          runMenuCommand("fold", now.current);
+          return;
+        }
+        if (!event.shiftKey && /^[0-9]$/.test(event.key)) {
+          const item = GO_MENU.find((each) => each.key === event.key);
+          if (item) {
+            event.preventDefault();
+            now.current.navigator.go(item.page);
+            return;
+          }
+        }
+        return;
+      }
+      if (menu || !(event.metaKey || event.ctrlKey) || lower !== "z") return;
       if (isEditable(document.activeElement)) return;
       event.preventDefault();
       undoOrRedo(event.shiftKey ? "redo" : "undo");

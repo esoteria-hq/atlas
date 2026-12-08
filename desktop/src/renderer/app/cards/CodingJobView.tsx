@@ -143,6 +143,7 @@ export function CodingJobView({ jobId, plain = false }: { jobId: string; plain?:
                 <Markdown text={read.summary} />
               </div>
             )}
+            {read.diff && <DiffSection diff={read.diff} />}
             {!plain && (read.commits ?? []).length > 0 && (
               <div className="flex flex-col gap-1">
                 <h4 className="m-0 text-meta font-medium text-ink-2">Its commits</h4>
@@ -279,14 +280,46 @@ function stepWords(tool: string): string {
 const STEP_DONE = new Set(["completed", "done", "ok", "success"]);
 const STEP_FAILED = new Set(["error", "failed"]);
 
+function DiffSection({ diff }: { diff: string }) {
+  const lines = diff.replace(/\r\n/g, "\n").split("\n");
+  return (
+    <details className="group flex flex-col gap-2" open>
+      <summary className="cursor-pointer text-meta font-medium text-ink-2 select-none">
+        Changes
+      </summary>
+      <pre
+        aria-label="Unified diff"
+        className="m-0 max-h-80 overflow-auto rounded-lg border border-hairline bg-paper-2 p-2.5 font-mono text-faint leading-5 text-ink"
+      >
+        {lines.map((line, at) => (
+          <div key={at} className={diffLineClass(line)}>
+            {line || " "}
+          </div>
+        ))}
+      </pre>
+    </details>
+  );
+}
+
+function diffLineClass(line: string): string {
+  if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff --git ")) {
+    return "font-medium text-ink-2";
+  }
+  if (line.startsWith("@@")) return "text-ink-3";
+  if (line.startsWith("+")) return "bg-paper-3 text-ink";
+  if (line.startsWith("-")) return "bg-paper text-ink-3";
+  return "text-ink-2";
+}
+
 function Step({ step }: { step: CodingJobStep }) {
   const icon = STEP_DONE.has(step.status)
     ? "check"
     : STEP_FAILED.has(step.status)
       ? "alert"
       : "clock";
-  return (
-    <li className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">
+  const output = step.output?.trim();
+  const content = (
+    <>
       <Icon
         name={icon}
         size="xs"
@@ -294,6 +327,20 @@ function Step({ step }: { step: CodingJobStep }) {
       />
       <span className="flex-none font-medium">{stepWords(step.tool)}</span>
       {step.title && <span className="min-w-0 truncate text-ink-3">{step.title}</span>}
+    </>
+  );
+  if (!output) {
+    return <li className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">{content}</li>;
+  }
+  return (
+    <li className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 items-center gap-1.5 text-meta text-ink-2">{content}</div>
+      <details className="ml-5 text-faint text-ink-3">
+        <summary className="cursor-pointer select-none">Output</summary>
+        <pre className="mt-1 mb-0 max-h-48 overflow-auto rounded-md border border-hairline bg-paper-2 p-2 font-mono text-faint whitespace-pre-wrap text-ink-2">
+          {output}
+        </pre>
+      </details>
     </li>
   );
 }

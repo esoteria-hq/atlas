@@ -63,6 +63,16 @@ def test_a_website_send_the_user_asked_for_goes_once_auto_review_lets_it(
     assert _pressed(fake_cloud_computer)
 
 
+def test_a_website_send_that_goes_at_once_goes_in_the_turn_its_run_holds(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    _press(fake_openai, rpc, fake_cloud_computer, "Send")
+
+    (parked,) = [r for r in fake_cloud_computer.requests if r.path == "/browser/park"]
+    (sent,) = [r for r in fake_cloud_computer.requests if r.path == "/parked/send"]
+    assert sent.body["run"] == parked.body["session_id"]
+
+
 @pytest.mark.parametrize("button", ["Pay now", "Place order", "Delete account", "Grant access"])
 def test_a_website_button_that_pays_deletes_or_grants_access_keeps_its_card(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer, button: str

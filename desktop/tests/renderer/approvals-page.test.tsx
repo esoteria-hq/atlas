@@ -382,19 +382,25 @@ describe("the Approvals page", () => {
     );
   });
 
-  it("a pressed Approve goes at once, with no Undo, though a proposal's press would wait", async () => {
+  it("a pressed Send waits briefly with Undo so a misclick can be cancelled, while Discard acts at once", async () => {
     const { engine, user } = await openApprovals();
     setPressUndoMs(5_000);
     try {
       const email = await openCard(user, EMAIL.summary);
       await user.click(within(email).getByRole("button", { name: /^(Send|Book)$/ }));
 
+      const undo = await within(email).findByRole("button", { name: "Undo" });
+      expect(engine.decisions).toHaveLength(0);
+      await user.click(undo);
+      expect(engine.decisions).toHaveLength(0);
+      expect(within(email).queryByRole("button", { name: "Undo" })).toBeNull();
+
+      await user.click(within(email).getByRole("button", { name: "Discard" }));
       await waitFor(() =>
         expect(engine.decisions).toMatchObject([
-          { approval_id: EMAIL.id, decision: "approve", by: "pressed" },
+          { approval_id: EMAIL.id, decision: "dismiss", by: "pressed" },
         ]),
       );
-      expect(within(email).queryByRole("button", { name: "Undo" })).toBeNull();
     } finally {
       setPressUndoMs(0);
     }

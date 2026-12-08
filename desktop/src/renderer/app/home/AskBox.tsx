@@ -27,7 +27,7 @@ export function AskBox({ rest = true }: { rest?: boolean } = {}) {
   const takesFiles = useChatExtras().messageFiles;
   const files = useMessageFiles(unsent, KEPT_AS);
   const [busy, setBusy] = useState(false);
-  const ready = text.trim().length > 0;
+  const ready = text.trim().length > 0 || (takesFiles && files.files.length > 0);
   const modelOff = useModelOff();
   const [held, setHeld] = useState(false);
 

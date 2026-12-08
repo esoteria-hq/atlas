@@ -235,10 +235,17 @@ async def work(connection: RpcConnection, params: CodingJobWorkParams) -> Coding
     if isinstance(transcript, str):
         return said.model_copy(update={"unavailable": transcript})
     entries = cast(list[dict[str, Any]], transcript.get("entries") or [])
+    raw_diff = transcript.get("diff")
+    diff = (
+        _from_its_repository(raw_diff, job)
+        if isinstance(raw_diff, str) and raw_diff.strip()
+        else None
+    )
     return said.model_copy(
         update={
             "entries": [_entry(each, job) for each in entries if each.get("role") in _ROLES],
             "cut": bool(transcript.get("cut")),
+            "diff": diff,
         }
     )
 
@@ -286,10 +293,17 @@ def _entry(said: dict[str, Any], job: Job) -> CodingJobEntry:
                 tool=str(each.get("tool") or ""),
                 status=str(each.get("status") or ""),
                 title=_from_its_repository(str(each.get("title") or ""), job),
+                output=_step_output(each.get("output"), job),
             )
             for each in tools
         ],
     )
+
+
+def _step_output(raw: object, job: Job) -> str | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    return _from_its_repository(raw.strip(), job)
 
 
 def _from_its_repository(words: str, job: Job) -> str:

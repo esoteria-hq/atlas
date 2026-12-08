@@ -459,12 +459,17 @@ export function VoiceSection({
   voice,
   now,
   changes,
+  onAsk,
 }: {
   voice: NonNullable<MemoryFiles["voice"]>;
   now: Date;
   changes: FileChanges;
+  onAsk: (question: string) => boolean;
 }) {
+  const offline = useOffline();
   const [fixing, setFixing] = useState<{ line: string; text: string } | null>(null);
+  const [adding, setAdding] = useKeptWords("voice-add");
+  const refreshing = changes.busy === busyKey.refreshVoice();
   const row = (line: string, when?: string) =>
     fixing?.line === line ? (
       <FixRow
@@ -492,11 +497,23 @@ export function VoiceSection({
     );
   return (
     <>
-      <SectionHead title="Your voice">
-        {voice.readFrom
-          ? `Read from ${voice.readFrom.toLocaleString("en-US")} emails you sent${voice.readOn ? `, ${dateWords(voice.readOn, now)}` : ""}`
-          : undefined}
-      </SectionHead>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <SectionHead title="Your voice">
+          {voice.readFrom
+            ? `Read from ${voice.readFrom.toLocaleString("en-US")} emails you sent${voice.readOn ? `, ${dateWords(voice.readOn, now)}` : ""}`
+            : undefined}
+        </SectionHead>
+        <Button
+          variant="ghost"
+          size="sm"
+          title={offline ? OFF : "Re-read sent mail and draft edits now"}
+          disabled={offline || refreshing}
+          onClick={() => void changes.refreshVoice()}
+        >
+          <Icon name="repeat" size="xs" />
+          {refreshing ? "Refreshing…" : "Refresh voice"}
+        </Button>
+      </div>
       {voice.lines.length ? (
         <ol className={LINES}>{voice.lines.map((line) => row(line))}</ol>
       ) : (
@@ -505,6 +522,21 @@ export function VoiceSection({
           connected, then learns from your edits to its drafts.
         </p>
       )}
+      <AddLine
+        value={adding}
+        onValue={setAdding}
+        maxLength={400}
+        placeholder="Add a writing rule, like “Never use exclamation marks”"
+        label="Add a writing rule"
+        keyLabel="Add"
+        busy={changes.busy === busyKey.add("voice")}
+        onAsk={onAsk}
+        onAdd={() =>
+          void changes
+            .add("voice", adding, "Added. Atlas writes it your way from now on.")
+            .then((done) => done && setAdding(""))
+        }
+      />
       {voice.learned.length > 0 && (
         <Aside label="Learned from your edits">
           <ol className={LINES}>

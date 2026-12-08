@@ -38,9 +38,38 @@ const chatTask = (id: string, wait: string): TaskView => ({
 });
 
 describe("the one list", () => {
-  it("says a draft is a yes, ready today or from an earlier day", () => {
+  it("says a draft is a yes, ready today or from an earlier day, honoring engine urgency", () => {
     expect(yesWhen({ proposed_at: at(2) }, NOW)).toBe("today");
     expect(yesWhen({ proposed_at: at(30) }, NOW)).toBe("whenever");
+    expect(yesWhen({ proposed_at: at(30), urgency: "now" }, NOW)).toBe("now");
+    expect(yesWhen({ proposed_at: at(30), urgency: "today" }, NOW)).toBe("today");
+    expect(yesWhen({ proposed_at: at(2), urgency: "whenever" }, NOW)).toBe("today");
+  });
+
+  it("ranks urgent deadlines under Now and sorts within a bucket by recency rather than USD", () => {
+    const urgentOld = draft("urgent-old", 30, { urgency: "now" });
+    const richOlder = draft("rich-older", 3, {
+      value: {
+        amount_cents: 5_000_000,
+        currency: "USD",
+        book: "grow",
+        cadence: "once",
+        source: "user",
+        label: "$50,000",
+      } as unknown as ApprovalCard["value"],
+    });
+    const recentNoMoney = draft("recent-no-money", 1);
+    const items = needsOf({
+      waiting: [richOlder, urgentOld, recentNoMoney],
+      stuck: [],
+      works: [],
+      now: NOW,
+    });
+    expect(items.map((need) => [need.key, need.when])).toEqual([
+      ["card:urgent-old", "now"],
+      ["card:recent-no-money", "today"],
+      ["card:rich-older", "today"],
+    ]);
   });
 
   it("a chat's question is an answer, a sign-in an unblock, and Atlas at work is nothing", () => {

@@ -1827,6 +1827,18 @@
           "title": "Cut",
           "type": "boolean"
         },
+        "diff": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diff"
+        },
         "entries": {
           "items": {
             "$ref": "#/$defs/TranscriptEntry"
@@ -7811,6 +7823,20 @@
           "title": "Parked Id",
           "type": "string"
         },
+        "run": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run"
+        },
         "task_id": {
           "anyOf": [
             {
@@ -8490,6 +8516,18 @@
     "ToolStep": {
       "additionalProperties": false,
       "properties": {
+        "output": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output"
+        },
         "status": {
           "title": "Status",
           "type": "string"

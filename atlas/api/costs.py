@@ -18,11 +18,26 @@ async def read(connection: Connection, params: CostReadParams) -> CostReadResult
     amounts = computer_costs.breakdown(connection.database, params.task_id)
     if params.task_id:
         pending = allowances.totals(connection.database, params.task_id)[1]
+        tokens = connection.database.execute(
+            "WITH RECURSIVE family(id) AS ("
+            "  SELECT ? UNION ALL "
+            "  SELECT t.id FROM tasks t JOIN family f ON t.parent_id = f.id"
+            ") "
+            "SELECT COALESCE(SUM(input_tokens), 0), COALESCE(SUM(cached_tokens), 0), "
+            "COALESCE(SUM(output_tokens), 0), COALESCE(SUM(reasoning_tokens), 0) "
+            "FROM runs WHERE task_id IN (SELECT id FROM family)",
+            (params.task_id,),
+        ).fetchone()
     else:
         pending = connection.database.execute(
             "SELECT COALESCE(SUM(amount),0) FROM call_allowances "
             f"WHERE status IN {ALLOWANCES.sql('unsettled')}"
         ).fetchone()[0]
+        tokens = connection.database.execute(
+            "SELECT COALESCE(SUM(input_tokens), 0), COALESCE(SUM(cached_tokens), 0), "
+            "COALESCE(SUM(output_tokens), 0), COALESCE(SUM(reasoning_tokens), 0) "
+            "FROM runs"
+        ).fetchone()
     return CostReadResult(
         research_usage=[
             ResearchUsage.model_validate(row)
@@ -36,6 +51,10 @@ async def read(connection: Connection, params: CostReadParams) -> CostReadResult
         pricing_configured=usage is not None and usage.pricing_configured,
         storage_month_estimated_usd=usage.storage_month_usd if usage else None,
         server_month_estimated_usd=usage.server_month_usd if usage else None,
+        input_tokens=int(tokens[0]),
+        cached_tokens=int(tokens[1]),
+        output_tokens=int(tokens[2]),
+        reasoning_tokens=int(tokens[3]),
     )
 
 

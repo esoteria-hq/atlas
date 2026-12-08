@@ -539,8 +539,10 @@ def test_opaque_or_protected_effects_never_become_generic_reviews(
 def test_invalid_endpoint_is_rejected_before_any_provider_request(
     custom_rpc: Rpc, server: Server, url: str
 ) -> None:
+    from atlas import config
     from tests.api.rpc import RpcError
 
+    config.serve_as("hosted")
     with pytest.raises(RpcError):
         custom_rpc.call("mcp.start", {"name": "Invalid", "url": url, "auth": "anonymous"})
     assert server.requests == []

@@ -103,8 +103,10 @@ class CodingJobs:
         return self._receipts.output(request)
 
     async def transcript(self, request: CodingJobRequest) -> CodingTranscript:
-        messages = await self._messages(self._receipts.owned(request))
-        return self._receipts.transcript(request, messages)
+        record = self._receipts.owned(request)
+        messages = await self._messages(record)
+        diff = await self._receipts.transcript_diff(record)
+        return self._receipts.transcript(request, messages, diff=diff)
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         messages = await self._messages(self._receipts.owned(request))

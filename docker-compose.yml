@@ -1,0 +1,17 @@
+services:
+  atlas:
+    image: ghcr.io/esoteria-hq/atlas:latest
+    container_name: atlas
+    restart: unless-stopped
+    cap_add:
+      - SYS_ADMIN
+    stop_grace_period: 120s
+    ports:
+      - "127.0.0.1:8700:8700"
+    volumes:
+      - atlas-data:/data
+      # Optional: mount local documents read-only for Rolodex and chat.
+      # - ./documents:/documents:ro
+
+volumes:
+  atlas-data:

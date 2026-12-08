@@ -3,11 +3,13 @@
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 import httpx2
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
+from atlas import config
 from atlas.harness import own_model
 from atlas.model_providers import ServerAddress, ServerModel, server_address
 
@@ -160,6 +162,66 @@ async def listed(address: ServerAddress, key: SecretStr) -> list[str]:
         for name, each in zip(names, shown, strict=True)
         if each and "tools" in each.capabilities
     ]
+
+
+_LOCAL_PROBES: tuple[tuple[str, str], ...] = (
+    ("Ollama", "http://127.0.0.1:11434"),
+    ("LM Studio", "http://127.0.0.1:1234"),
+)
+_DETECT_SECONDS = 2.0
+
+
+@dataclass(frozen=True)
+class DetectedServer:
+    """A local OpenAI-compatible model server detected on loopback on self-hosted Atlas."""
+
+    name: str
+    address: str
+    models: tuple[str, ...]
+    needs_key: bool
+
+
+async def detect_local() -> list[DetectedServer]:
+    """Probe the standard loopback ports for Ollama (:11434) and LM Studio (:1234) on self-hosted
+    Atlas. Always returns empty on hosted Atlas, and never probes user-supplied addresses."""
+    if not config.self_hosted():
+        return []
+    timeout = httpx2.Timeout(_DETECT_SECONDS)
+    async with httpx2.AsyncClient(transport=own_model.http(), timeout=timeout) as client:
+        found = await asyncio.gather(
+            *(_probe_local(client, label, root) for label, root in _LOCAL_PROBES)
+        )
+    return [server for server in found if server is not None]
+
+
+async def _probe_local(client: httpx2.AsyncClient, label: str, root: str) -> DetectedServer | None:
+    try:
+        answer = await client.get(f"{root}/v1/models")
+    except httpx2.HTTPError:
+        return None
+    if answer.status_code in (401, 403):
+        return DetectedServer(label, root, (), needs_key=True)
+    listed_models = _parsed(answer, _Models) if answer.status_code == 200 else None
+    if listed_models is None:
+        return None
+    names = [each.id for each in listed_models.data]
+    if await _read(client, "GET", f"{root}/api/version", _Version) is not None:
+        shown = await asyncio.gather(
+            *(_read(client, "POST", f"{root}/api/show", _Shown, {"model": name}) for name in names)
+        )
+        tool_models = [
+            name
+            for name, each in zip(names, shown, strict=True)
+            if each and "tools" in each.capabilities
+        ]
+        chosen = tool_models if any(shown) else [n for n in names if "embed" not in n.lower()]
+        return DetectedServer("Ollama", root, tuple(chosen), needs_key=False)
+    return DetectedServer(
+        label,
+        root,
+        tuple(name for name in names if "embed" not in name.lower()),
+        needs_key=False,
+    )
 
 
 def notes(model: str, server: ServerModel) -> list[str]:

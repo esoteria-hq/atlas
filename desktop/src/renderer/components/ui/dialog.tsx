@@ -4,7 +4,7 @@ import type * as React from "react";
 import { cn } from "@renderer/lib/utils";
 
 const SCRIM =
-  "fixed inset-0 z-60 bg-[rgba(18,17,23,0.22)] backdrop-blur-[2px] animate-scrim-in motion-reduce:animate-none reduce-transparency:bg-[rgba(18,17,23,0.5)] reduce-transparency:backdrop-blur-none";
+  'fixed inset-0 z-60 bg-[rgba(18,17,23,0.22)] [:root[data-theme="dark"]_&]:bg-[rgba(0,0,0,0.62)] backdrop-blur-[2px] animate-scrim-in motion-reduce:animate-none reduce-transparency:bg-[rgba(18,17,23,0.5)] [:root[data-theme="dark"]_&]:reduce-transparency:bg-[rgba(0,0,0,0.82)] reduce-transparency:backdrop-blur-none';
 
 const Dialog = Primitive.Root;
 const DialogTitle = Primitive.Title;

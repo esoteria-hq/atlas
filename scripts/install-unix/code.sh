@@ -118,17 +118,31 @@ get_packages() {
 # desktop/canvas/compile.mjs finds them. Atlas runs without them; it makes no Canvas.
 get_canvas_compiler() {
   for package in typescript @types/react csstype; do
-    get_npm_package "$package" && continue
+    pinned=$(sed -n "s|^    \"$package\": \[\"$package@\([^\"]*\)\", .*\"\(sha512-[^\"]*\)\"\],\$|\1 \2|p" "$code/desktop/bun.lock" 2>/dev/null)
+    get_npm_package "$package" "$pinned" "$code/desktop/node_modules" && continue
     say_note "Atlas couldn't download $package, which it makes Canvases with, so it can't make one yet. Run this again to try once more."
     return 0
   done
 }
 
+# The playwright-core Atlas's browser scripts run with
+# (docs/adr/2026-11-02-browser-scripts-run-through-an-allow-list.md), at the version and integrity
+# run_code's lockfile pins, where the Chrome service's worker finds it. Atlas browses without it;
+# it runs no script.
+get_browser_script_runtime() {
+  pinned=$("$python" -I -c 'import json, sys
+held = json.load(open(sys.argv[1]))["packages"]["node_modules/playwright-core"]
+print(held["version"], held["integrity"])' "$code/cloud_computer/run_code/package-lock.json" 2>/dev/null)
+  get_npm_package playwright-core "$pinned" "$code/cloud_computer/run_code/node_modules" && return 0
+  say_note "Atlas couldn't download playwright-core, which it runs browser scripts with, so it can't run one yet. Run this again to try once more."
+}
+
+# The npm package $1 at $2, its pinned "version sha512-integrity", in the node_modules folder $3.
 get_npm_package() {
-  pinned=$(sed -n "s|^    \"$1\": \[\"$1@\([^\"]*\)\", .*\"\(sha512-[^\"]*\)\"\],\$|\1 \2|p" "$code/desktop/bun.lock" 2>/dev/null)
+  pinned=$2
   [ -n "$pinned" ] || return 1
   version=${pinned% *}
-  folder="$code/desktop/node_modules/$1"
+  folder="$3/$1"
   [ "$(version_of "$folder")" = "$version" ] && return 0
   scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-npm.XXXXXX") || return 1
   url="https://registry.npmjs.org/$1/-/${1##*/}-$version.tgz"

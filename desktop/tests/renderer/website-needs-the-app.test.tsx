@@ -156,6 +156,7 @@ describe("what the website leaves to the app", () => {
       "Invite",
       "Model",
       "Coding",
+      "Skills",
       "Vault",
       "Privacy",
     ]);

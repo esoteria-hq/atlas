@@ -109,6 +109,7 @@ def service_on(
     proxy: BrowserProxy | None = None,
     cloud_exit: CloudExit | None = None,
     holder_quiet_after: float = 120.0,
+    wait_for_turn: float = 20.0,
     chrome: Path | None = None,
 ) -> TestClient:
     app = create_app(
@@ -120,6 +121,7 @@ def service_on(
         browser_proxy=proxy or local_proxy(),
         cloud_exit=cloud_exit,
         holder_quiet_after=holder_quiet_after,
+        wait_for_turn=wait_for_turn,
     )
     return TestClient(app, headers={"Authorization": f"Bearer {KEY}"})
 

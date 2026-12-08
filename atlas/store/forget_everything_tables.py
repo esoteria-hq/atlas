@@ -437,6 +437,7 @@ TABLES: dict[str, Fate] = {
     ),
     **_all(
         _CREDENTIALS,
+        "background_model_key",
         "cloud_secrets",
         "own_model_key",
         "passkeys",

@@ -57,6 +57,8 @@ This Mac.
   on a self-hosted Atlas the user's Claude or ChatGPT plan.
 - `settings/coding`: Settings › Coding: default coding harness (Atlas's OpenCode, Pi, or custom
   open-source ACP harnesses) and ACP harness configuration.
+- `settings/skills`: Settings › Skills: installed bundled and personal skills, enable/disable,
+  inspect, import, and remove.
 - `settings/vault`: Settings › Vault: saved logins, addresses, phones and people, secrets.
 - `settings/privacy`: Settings › Privacy: what Atlas knows and did, export, forget everything,
   Glances on a Mac.

@@ -22,7 +22,7 @@ Installs Atlas's engine on this computer and keeps it running.
   --listen          let the Atlas app on your other computers reach this engine at <address>, this
                     computer's address on your network or Tailscale (such as 192.168.1.20), and
                     print the connect code they take (remembered; --no-listen undoes it)
-  --no-app          on a Mac, don't download the Atlas app
+  --no-app          don't download the Atlas app (on a Mac or Linux)
   --machine         tab-separated progress lines, for a program to read
   --uninstall       remove the engine's service and code; your data stays
   --remove-data     with --uninstall, delete your Atlas data too
@@ -172,6 +172,7 @@ install() {
   get_code
   get_packages
   get_canvas_compiler
+  get_browser_script_runtime
   link_command
   write_settings
   set_up_profile

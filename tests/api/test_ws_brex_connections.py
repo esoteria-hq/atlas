@@ -89,6 +89,7 @@ def test_coming_back_from_brex_connects_the_rep_as_their_brex_user(
         "settings": {},
         "notice": None,
         "connected_by": None,
+        "connected_at": connection["connected_at"],
     }
     stored = read_private(isolated_home / "credentials" / f"{connection['id']}.json")
     assert (stored["access_token"], stored["refresh_token"]) == ("brex-access-1", "brex-refresh-1")

@@ -24,7 +24,7 @@ LIST_NAMES: dict[RuleKind, str] = {
     "allow_automatically": "Allow automatically",
     "ask_first": "Ask first",
 }
-MOST_RULES = 20
+MOST_RULES = 50
 
 
 class RulesFull(ValueError):

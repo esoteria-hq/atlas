@@ -77,7 +77,7 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     expect(start).toHaveFocus();
     expect(
       screen.getByText(
-        "Your sales agent. It runs on your Mac, works through your mail, calendar and apps, and brings you what needs you.",
+        "Your AI agent. It runs on your Mac, works through your mail, calendar and apps, and brings you what needs you.",
       ),
     ).toBeVisible();
     expect(screen.getByText("Free. Uses your Claude or ChatGPT plan, or an AI key.")).toBeVisible();
@@ -101,7 +101,7 @@ describe("Welcome on a Mac that can run Atlas itself", () => {
     expect(screen.getByRole("button", { name: "Get started" })).toHaveFocus();
     expect(
       screen.getByText(
-        "Your sales agent. It runs on your PC, works through your mail, calendar and apps, and brings you what needs you.",
+        "Your AI agent. It runs on your PC, works through your mail, calendar and apps, and brings you what needs you.",
       ),
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
@@ -376,7 +376,7 @@ describe("a first launch on Linux", () => {
     const { user, fake } = await welcome({ platform: "linux" });
     expect(
       screen.getByText(
-        "Your sales agent. It runs on this computer, works through your mail, calendar and apps, and brings you what needs you.",
+        "Your AI agent. It runs on this computer, works through your mail, calendar and apps, and brings you what needs you.",
       ),
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();

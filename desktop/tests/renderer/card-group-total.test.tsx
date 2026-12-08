@@ -83,7 +83,7 @@ describe("a group's total", () => {
     ).toBeUndefined();
   });
 
-  it("sorts a group by its total: $32,500 over a $30,000 card", () => {
+  it("sorts within a bucket by recency rather than dollar total", () => {
     const single = yours(
       { ...followUp("card-many", "team@acme.com", 0), group: null },
       3_000_000,
@@ -95,7 +95,7 @@ describe("a group's total", () => {
       works: [],
       now: new Date(NOW * 1000),
     });
-    expect(items.map((need) => need.key)).toEqual(["card:card-priya", "card:card-many"]);
+    expect(items.map((need) => need.key)).toEqual(["card:card-many", "card:card-priya"]);
   });
 });
 

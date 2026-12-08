@@ -27,7 +27,9 @@ export interface ThisDevice {
 const PATH = join(atlasHome(), "device.json");
 const CONNECTORS: readonly DeviceConnector[] = [
   "apple_notes",
+  "apple_mail",
   "imessage",
+  "mac_contacts",
   "mac_files",
   "mac_commands",
   "mac_apps",

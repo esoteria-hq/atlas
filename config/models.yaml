@@ -44,9 +44,10 @@ llm:
   # high, xhigh as max. DeepSeek takes none (no thinking), low, high and max: minimal goes as low,
   # medium as high, xhigh as max.
   effort:
-    run: high # chat, Compose and job runs
+    run: high # chat and Compose
+    background_run: low # rounds, wake-ups, routines, tidy-up, card valuation and Rolodex readings
     compression_summary: high
-    memory_upkeep: high # the hourly memory upkeep, and learning the user's voice
+    memory_upkeep: low # the hourly memory upkeep, and learning the user's voice
     title: none
     rolodex: low # side calls outside a run: offer replies, page suggestions, write-up parts
     vision: medium # browser_vision looking at a picture of a page

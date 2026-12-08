@@ -106,25 +106,33 @@ export function useRunNow() {
   const [nothing, setNothing] = useState<Record<string, { said: string; connect?: string | null }>>(
     {},
   );
-  const run = async (r: Pick<Routine, "id" | "name">) => {
-    if (pressing.current.has(r.id)) return;
+  const run = async (r: Pick<Routine, "id" | "name">, options?: { dryRun?: boolean }) => {
+    const key = options?.dryRun ? `${r.id}:dry` : r.id;
+    if (pressing.current.has(key)) return;
     if (offline) {
       toast("Atlas hasn't answered yet, so nothing ran. Try again when it's back.");
       return;
     }
-    pressing.current.add(r.id);
-    const answer = await sources.runRoutine(r.id).catch((problem: unknown) => ({ problem }));
-    if (typeof answer === "string") toast(runSaid(r.name, answer, r.id.startsWith("brief:")));
-    else if ("nothing" in answer) {
+    pressing.current.add(key);
+    const answer = await sources
+      .runRoutine(r.id, options)
+      .catch((problem: unknown) => ({ problem }));
+    if (typeof answer === "string") {
+      toast(
+        options?.dryRun && answer === "started"
+          ? `Running a read-only dry run of ${r.name}.`
+          : runSaid(r.name, answer, r.id.startsWith("brief:")),
+      );
+    } else if ("nothing" in answer) {
       setNothing((said) => ({
         ...said,
         [r.id]: { said: answer.nothing, connect: answer.connect },
       }));
-      pressing.current.delete(r.id);
+      pressing.current.delete(key);
       return;
     } else toast(whyNot(answer.problem, `Atlas couldn't start ${r.name}. Try again.`));
     const read = await attempt(reread());
-    pressing.current.delete(r.id);
+    pressing.current.delete(key);
     if (!read.ok) throw read.error;
   };
   return {
@@ -135,6 +143,26 @@ export function useRunNow() {
       const said = nothing[r.id];
       return said?.connect ? { connector: said.connect, why: said.said } : undefined;
     },
+  };
+}
+
+export function useResetRoutineMemory() {
+  const sources = useSources();
+  const reread = useReread();
+  const offline = useOffline();
+  return async (r: Pick<Routine, "id" | "name">) => {
+    if (offline) {
+      toast("Atlas hasn't answered yet, so nothing changed. Try again when it's back.");
+      return;
+    }
+    if (!sources.resetRoutineMemory) return;
+    const done = await attempt(sources.resetRoutineMemory(r.id));
+    if (!done.ok) {
+      toast(whyNot(done.error, `Atlas couldn't reset ${r.name}'s memory. Try again.`));
+      return;
+    }
+    toast(`Cleared remembered progress for ${r.name}.`);
+    await reread();
   };
 }
 

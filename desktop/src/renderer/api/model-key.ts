@@ -56,3 +56,15 @@ export const programsQuery = (engine: EngineClient) =>
     queryKey: PROGRAMS,
     queryFn: () => engine.request("model_key.programs", {}),
   });
+
+export const LOCAL_SERVERS = ["model_key.local_servers"] as const;
+
+/** Local model servers (Ollama, LM Studio) detected on standard loopback ports on self-hosted
+ * Atlas. */
+export const localServersQuery = (engine: EngineClient) =>
+  queryOptions({
+    queryKey: LOCAL_SERVERS,
+    queryFn: () => engine.request("model_key.local_servers", {}),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });

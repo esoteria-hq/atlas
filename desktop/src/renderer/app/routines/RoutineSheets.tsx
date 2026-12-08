@@ -36,6 +36,9 @@ export function RoutineRuns({
   onDraft,
   onPause,
   onRun,
+  onDryRun,
+  onResetMemory,
+  onSaveInstruction,
   onEdit,
   onDelete,
   onStop,
@@ -51,6 +54,9 @@ export function RoutineRuns({
   onDraft: () => void;
   onPause: () => void;
   onRun: () => void;
+  onDryRun?: () => void;
+  onResetMemory?: () => void;
+  onSaveInstruction?: (instruction: string) => Promise<string | null>;
   onEdit: () => void;
   onDelete: () => void;
   onStop?: () => void;
@@ -59,6 +65,23 @@ export function RoutineRuns({
   connectToRun?: ConnectFirst;
 }) {
   const navigator = useNavigator();
+  const offline = useOffline();
+  const skippedCount = r.runs.filter(
+    (run) => run.status === "skipped" && run.skipped !== "off",
+  ).length;
+  const [editingInstruction, setEditingInstruction] = useState(false);
+  const [draftInstruction, setDraftInstruction] = useState(r.instruction ?? "");
+  const [savingInstruction, setSavingInstruction] = useState(false);
+  const [instructionProblem, setInstructionProblem] = useState<string | null>(null);
+  const saveInstruction = async () => {
+    if (!onSaveInstruction || !draftInstruction.trim() || savingInstruction) return;
+    setSavingInstruction(true);
+    setInstructionProblem(null);
+    const problem = await onSaveInstruction(draftInstruction.trim());
+    setSavingInstruction(false);
+    if (problem) setInstructionProblem(problem);
+    else setEditingInstruction(false);
+  };
   const none: RunRow = unread
     ? {
         at: "Atlas can't read its runs right now",
@@ -87,6 +110,7 @@ export function RoutineRuns({
           onDraft={onDraft}
           onPause={onPause}
           onRun={onRun}
+          onDryRun={onDryRun}
           onDelete={onDelete}
           onStop={onStop}
           nothingToRun={nothingToRun}
@@ -116,7 +140,7 @@ export function RoutineRuns({
           <Icon name="chev" size="xs" className="mr-1 inline group-open:rotate-90" />
           How it runs
         </summary>
-        <div className="pt-2">
+        <div className="flex flex-col gap-2 pt-2">
           <Facts
             facts={[
               { term: "Memory", value: "Remembers previous work automatically" },
@@ -134,8 +158,91 @@ export function RoutineRuns({
                 : []),
             ]}
           />
+          {!r.builtIn && onResetMemory && (
+            <div>
+              <Button
+                size="sm"
+                variant="quiet"
+                disabled={offline}
+                title={offline ? OFFLINE : undefined}
+                onClick={onResetMemory}
+              >
+                Reset memory
+              </Button>
+            </div>
+          )}
         </div>
       </details>
+      {!r.builtIn && r.instruction && (
+        <details className="group text-meta">
+          <summary className="cursor-pointer list-none text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
+            <Icon name="chev" size="xs" className="mr-1 inline group-open:rotate-90" />
+            Instruction
+          </summary>
+          <div className="flex flex-col gap-2 pt-2">
+            {editingInstruction ? (
+              <>
+                <textarea
+                  data-raw="field"
+                  aria-label="Routine instruction"
+                  rows={5}
+                  value={draftInstruction}
+                  onChange={(event) => setDraftInstruction(event.target.value)}
+                  className="w-full resize-y rounded-[10px] bg-paper-3 px-3 py-2 font-mono text-faint text-ink outline-none focus-visible:outline-2 focus-visible:outline-ink"
+                />
+                {instructionProblem && (
+                  <p role="alert" className="m-0 text-faint font-medium text-ink-2">
+                    {instructionProblem}
+                  </p>
+                )}
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={offline || savingInstruction || !draftInstruction.trim()}
+                    onClick={() => void saveInstruction()}
+                  >
+                    {savingInstruction ? "Saving…" : "Save instruction"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={savingInstruction}
+                    onClick={() => {
+                      setEditingInstruction(false);
+                      setDraftInstruction(r.instruction ?? "");
+                      setInstructionProblem(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="m-0 rounded-lg border border-hairline bg-paper-2 p-2.5 text-faint whitespace-pre-wrap text-ink-2">
+                  {r.instruction}
+                </p>
+                {onSaveInstruction && (
+                  <div>
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      disabled={offline}
+                      onClick={() => {
+                        setDraftInstruction(r.instruction ?? "");
+                        setEditingInstruction(true);
+                      }}
+                    >
+                      Edit instruction
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </details>
+      )}
       <RoutineAutomationFacts r={r} />
       {r.trigger?.kind === "event" && r.trigger.source === "custom.webhook" && (
         <WebhookSetup key={r.id} routineId={r.id} enabled={r.on} />
@@ -146,7 +253,14 @@ export function RoutineRuns({
             Unfinished work: {r.memory.progress.pending_items.map(String).join(", ")}
           </p>
         )}
-      <h3 className="label m-0">Recent runs</h3>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="label m-0">Recent runs</h3>
+        {skippedCount > 0 && (
+          <span className="text-faint font-medium text-ink-2">
+            {skippedCount} skipped {skippedCount === 1 ? "run" : "runs"}
+          </span>
+        )}
+      </div>
       <ul aria-label="Recent runs" className={LIST}>
         {(rows.length ? rows : [none]).map((run) => {
           const review = run.taskId ? reviewOf?.(run.taskId) : undefined;
@@ -190,7 +304,9 @@ function RunLine({
     run.cut || run.text.length > CUT_CHARS || run.text.split("\n").filter(Boolean).length > 2;
   const head = (
     <>
-      <RunMark state={review ? "waiting" : run.found ? "found" : "quiet"} />
+      <RunMark
+        state={review ? "waiting" : run.skipped ? "skipped" : run.found ? "found" : "quiet"}
+      />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-meta">
           <b className="font-medium text-ink">{run.at}</b>
@@ -259,6 +375,7 @@ function RunsKeys({
   onDraft,
   onPause,
   onRun,
+  onDryRun,
   onDelete,
   onStop,
   nothingToRun,
@@ -268,6 +385,7 @@ function RunsKeys({
   onDraft: () => void;
   onPause: () => void;
   onRun: () => void;
+  onDryRun?: () => void;
   onDelete: () => void;
   onStop?: () => void;
   nothingToRun?: string;
@@ -297,6 +415,11 @@ function RunsKeys({
           {r.running ? "Running now" : "Run it now"}
         </Button>
       ) : null}
+      {!r.builtIn && !r.ended && onDryRun && (
+        <Button variant="quiet" disabled={offline || r.running} title={why} onClick={onDryRun}>
+          Dry run
+        </Button>
+      )}
       {!r.builtIn && (
         <Button variant="quiet" disabled={offline} title={why} onClick={onEdit}>
           <Icon name="pen" size="s" />

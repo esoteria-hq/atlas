@@ -137,9 +137,9 @@ function shownOf({
 function leadOf(shown: Shown, elsewhere: string): string {
   switch (shown) {
     case "welcome-get-started":
-      return `Your sales agent. It runs on ${onLinux() ? "this computer" : `your ${computerWord()}`}, works through your mail, calendar and apps, and brings you what needs you.`;
+      return `Your AI agent. It runs on ${onLinux() ? "this computer" : `your ${computerWord()}`}, works through your mail, calendar and apps, and brings you what needs you.`;
     case "welcome-sign-in":
-      return "Your sales agent. It works through your mail, calendar and apps, and brings you what needs you.";
+      return "Your AI agent. It works through your mail, calendar and apps, and brings you what needs you.";
     case "signed-out-here":
       return `Your Atlas on this ${deviceWord()} doesn't take this app's key any more, so Atlas has stopped here. ${STAYS}`;
     case "signed-out-elsewhere":

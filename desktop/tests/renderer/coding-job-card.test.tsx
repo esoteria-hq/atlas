@@ -677,4 +677,46 @@ describe("the coding job card", () => {
       ]),
     );
   });
+
+  it("shows unified diff changes and expandable step output in the work pane", async () => {
+    const { engine, user } = await launched({ jobs: [{ state: "done" }] });
+    engine.codingJobs.work.set("job-1", {
+      entries: [
+        {
+          role: "assistant",
+          text: "Ran tests and patched the redirect.",
+          steps: [
+            {
+              tool: "bash",
+              status: "completed",
+              title: "pytest tests/test_login.py",
+              output: "2 passed in 0.42s",
+            },
+            {
+              tool: "read",
+              status: "completed",
+              title: "src/login.ts",
+            },
+          ],
+        },
+      ],
+      diff: [
+        "diff --git a/src/login.ts b/src/login.ts",
+        "@@ -10,2 +10,2 @@",
+        "-return '/login';",
+        "+return '/home';",
+      ].join("\n"),
+    });
+    const card = await theCard();
+
+    await user.click(within(card).getByRole("button", { name: "Open" }));
+
+    const pane = await screen.findByRole("complementary", { name: "Coding job" });
+    const work = await within(pane).findByRole("region", { name: `${TITLE}: its work` });
+    const diff = await within(work).findByLabelText("Unified diff");
+    expect(diff).toHaveTextContent("-return '/login';");
+    expect(diff).toHaveTextContent("+return '/home';");
+    expect(within(work).getByText("Output")).toBeInTheDocument();
+    expect(within(work).getByText("2 passed in 0.42s")).toBeInTheDocument();
+  });
 });

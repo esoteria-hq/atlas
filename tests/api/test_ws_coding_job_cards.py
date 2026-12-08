@@ -356,7 +356,7 @@ def test_open_reads_the_jobs_own_work_as_it_goes(
     assert work["entries"][-1] == {
         "role": "assistant",
         "text": "Reading the login handler.",
-        "steps": [{"tool": "read", "status": "completed", "title": "src/login.py"}],
+        "steps": [{"tool": "read", "status": "completed", "title": "src/login.py", "output": None}],
     }
     assert work["unavailable"] is None
 

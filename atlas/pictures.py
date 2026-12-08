@@ -12,18 +12,30 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageOps
 
-# HEIC and HEIF, an iPhone's photos, open through pillow-heif, whose wheels bundle libheif and
-# libde265 (LGPLv3) and x265 (GPLv2): THIRD_PARTY_NOTICES.md.
-from pillow_heif import (
-    register_heif_opener,  # pyright: ignore[reportUnknownVariableType] - pillow-heif leaves the opener's options untyped
-)
 
-register_heif_opener()
+# Optional HEIC and HEIF support (an iPhone's photos) via the `heic` extra (`pillow-heif`, whose
+# binary wheels bundle libheif/libde265 LGPLv3 and x265 GPLv2: see THIRD_PARTY_NOTICES.md).
+def _register_heif() -> bool:
+    try:
+        from pillow_heif import (
+            register_heif_opener,  # pyright: ignore[reportUnknownVariableType] - pillow-heif leaves the opener's options untyped
+        )
+    except ImportError:
+        return False
+    register_heif_opener()
+    return True
+
+
+_HEIF_AVAILABLE = _register_heif()
 
 LONG_SIDE = 2048
 JPEG_QUALITY = 85
 # The kinds Atlas reads, by Pillow's format name; Pillow opens many more (EPS through Ghostscript).
-_READ = ("PNG", "JPEG", "GIF", "WEBP", "HEIF", "TIFF", "BMP")
+_READ = (
+    ("PNG", "JPEG", "GIF", "WEBP", "HEIF", "TIFF", "BMP")
+    if _HEIF_AVAILABLE
+    else ("PNG", "JPEG", "GIF", "WEBP", "TIFF", "BMP")
+)
 # The pictures the model takes as they are, by the format Pillow reads them as.
 _TAKEN = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp", "GIF": "image/gif"}
 # The pictures a slide holds as they are (python-pptx places them, PowerPoint and LibreOffice

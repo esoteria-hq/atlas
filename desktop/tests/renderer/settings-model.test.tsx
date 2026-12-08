@@ -734,4 +734,29 @@ describe("Settings › Model", () => {
       ]);
     });
   });
+
+  it("shows recorded tokens and spend in Usage without developer mode", async () => {
+    const engine = new FakeEngine();
+    engine.handlers["cost.read"] = (_params, { answer }) =>
+      answer({
+        model_billed_usd: 0.1234,
+        paid_tools_estimated_usd: 0,
+        computer_estimated_usd: 0,
+        reserved_or_uncertain_usd: 0,
+        infrastructure_uncertain: true,
+        pricing_configured: false,
+        storage_month_estimated_usd: null,
+        server_month_estimated_usd: null,
+        input_tokens: 4200,
+        cached_tokens: 1000,
+        output_tokens: 800,
+        reasoning_tokens: 250,
+        research_usage: [],
+      });
+    const { section } = await openModel(engine);
+    expect(
+      await section.findByText("4,200 in · 1,000 cached · 800 out · 250 reasoning"),
+    ).toBeVisible();
+    expect(section.getByText("$0.1234")).toBeVisible();
+  });
 });

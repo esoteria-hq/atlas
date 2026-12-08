@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useState } from "react";
 import type { ContactDetails, VaultEntry, VaultLogin } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
+import { useSelfHosted } from "../../api/self-hosted";
 import { useSources } from "../../api/sources";
 import { DrawerField, DrawerFields, DrawerText } from "../../components/drawer";
 import { Empty, Skeleton } from "../../components/page";
@@ -31,6 +32,7 @@ const entryName = (entry: VaultEntry) =>
 
 export function VaultTab() {
   const sources = useSources();
+  const selfHosted = useSelfHosted();
   const read = useQuery(vaultQuery(sources));
   const offline = useOffline();
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -120,7 +122,7 @@ export function VaultTab() {
           </Group>
         </>
       )}
-      <SecretsSection />
+      {!selfHosted && <SecretsSection />}
       {(editing?.kind === "new" || editing?.kind === "edit") && (
         <EntryDrawer editing={editing} onClose={() => setEditing(null)} />
       )}

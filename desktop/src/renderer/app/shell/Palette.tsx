@@ -164,7 +164,18 @@ function useHits(typed: string): PaletteRow[] {
       to: { section: "session", opts: { id: hit.id } },
       snippet: hit.snippet,
     }));
-  return [...counted, ...ranked, ...made, ...byWords].slice(0, MAX_HITS);
+  if (!typed.trim()) {
+    return [...counted, ...ranked, ...made].slice(0, MAX_HITS);
+  }
+  // Reserve up to 3 slots for matching chats so pages, starters, and contacts never crowd out
+  // full-text chat search results.
+  const rankedSessions = ranked.filter((row) => row.group === "Sessions");
+  const allSessions = [...rankedSessions, ...byWords];
+  const nonSessions = [...counted, ...ranked.filter((row) => row.group !== "Sessions"), ...made];
+  const reserved = Math.min(3, allSessions.length);
+  const pickedNonSessions = nonSessions.slice(0, Math.max(0, MAX_HITS - reserved));
+  const pickedSessions = allSessions.slice(0, Math.max(0, MAX_HITS - pickedNonSessions.length));
+  return [...pickedNonSessions, ...pickedSessions];
 }
 
 const optionId = (key: string | null) => `palette-option-${key ?? "none"}`;

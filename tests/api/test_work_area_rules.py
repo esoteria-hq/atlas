@@ -217,7 +217,7 @@ def test_a_card_takes_the_area_of_its_apps_business_category(
 
     assert _card_area(rpc, hubspot) == "sales"
     assert _card_area(rpc, brex) == "finance"
-    assert _card_area(rpc, github) is None
+    assert _card_area(rpc, github) == "operations"
     assert _task_areas(rpc, crm) == {"sales"}
 
 

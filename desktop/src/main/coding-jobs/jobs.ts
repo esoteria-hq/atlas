@@ -1,31 +1,10 @@
-// Coding jobs on this Mac (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`, `.transcript`,
-// `.remove`, `.pull_request`, `pull-request.ts`; a finished job's side copy goes once its Work
-// branch is done, `clear-away.ts`):
-// one long-running job each, in an Atlas folder of its own, `~/Atlas/coding-jobs/<job id>`, never in
-// the user's own checkout. The repository is cloned into the folder's `repo` with the user's own
-// GitHub sign-in onto the job's Work branch, from the ref its start names (`clone.ts`), or, for
-// one of the user's Project folders, `repo` is a side copy of it on that branch (`side-copy.ts`);
-// the coding agent (the user's Claude Code or Codex under their own sign-in, or Atlas's coding agent through
-// the model relay, OpenCode's server of the job's own, `opencode.ts`; each takes its turns in
-// `own-agent-turns.ts` or `atlas-agent-turns.ts`) works there, as one process group in the job's
-// box (`box.ts`), which writes only its repository and state folder and sees none of the user's
-// git or GitHub sign-ins; a follow-up reaches Atlas's coding agent at its next step (steer), after
-// its reply (queue) or by stopping its turn (interrupt), and the user's own after their turn. Once
-// done, the app pushes the branch it ended on (`ended-on.ts`) with the user's sign-in from a copy
-// of its own (leased on the commit it last pushed there, so a rewritten branch goes, and any other
-// branch only made or moved forward, so someone else's push is kept) and
-// opens its pull request with the user's `gh` when that is signed in. Everything the app keeps of the job (its record, prompts,
-// the coding agent's events and log, its transcript) is in the folder beside the repository, where
-// the box writes nothing. Each turn's files go into the repository's `uploads/` and are named in
-// its prompt (`uploads.ts`), and Atlas's coding skills are given the coding agent in the folder
-// (`skills.ts`).
-// How a turn ended is told to the engine over the device line, again after each hello until the
-// engine says it heard it (`coding_job_heard`); a job Atlas quitting cut short is told as failed
-// when Atlas starts again (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
-// One coding agent runs at most `MOST_RUNNING` jobs at once, as on the cloud computer: a run past
-// that (a start, or a follow-up starting an ended job again) is taken and waits its turn
-// (`waiting`), first come first served, and starts on its own once one of that agent's jobs ends;
-// one stopped while it waits never starts.
+// Coding jobs on this computer (`coding.start`, `.reply`, `.stop`, `.status`, `.dump`,
+// `.transcript`, `.diff`, `.open_folder`, `.remove`, `.pull_request`, `.check`):
+// each runs in its own folder under `~/Atlas/coding-jobs/<job id>` (cloned repo, git worktree
+// side copy of a Project folder, or new empty repo) inside the job's box (`box.ts`), with
+// uploads in `uploads/` and coding skills copied in (`skills.ts`). Finished turns push the
+// branch and open a PR with the user's `gh`, notify the engine (`coding_job_ended` /
+// `coding_job_heard`), and cap concurrent runs per agent at `MOST_RUNNING` (queued as `waiting`).
 import { spawn } from "node:child_process";
 import { loginEnvironment } from "../login-environment";
 import {
@@ -72,7 +51,15 @@ import { OpenCodeDown } from "./opencode";
 import { relayAddress } from "./relay";
 import { ownSession, saidSince, tellOwn } from "./own-agent-turns";
 import { jsonLines, PROGRAMS, quoted } from "./programs";
-import { commitsIn, diffIn, type GitRead, namedIn, progressIn, savedArtifacts } from "./progress";
+import {
+  commitsIn,
+  diffIn,
+  type GitRead,
+  namedIn,
+  progressIn,
+  savedArtifacts,
+  transcriptDiffIn,
+} from "./progress";
 import { collected, pushWorkBranch, workRange } from "./push";
 import { clearDoneSideCopies, removeJob } from "./clear-away";
 import { endedOn } from "./ended-on";
@@ -723,10 +710,13 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       },
       "coding.transcript": async ({ job_id }) => {
         const kept = found(job_id);
+        const repo = join(folderOf(job_id), REPOSITORY);
         const events = jsonLines(readText(join(folderOf(job_id), "events.jsonl")));
+        const diff = await transcriptDiffIn(readerOf(kept), repo, kept.start).catch(() => null);
         const read = (entries: CodingTranscriptEntry[]) => ({
           job_id,
-          ...newest(fromRepository(entries, join(folderOf(job_id), REPOSITORY))),
+          ...newest(fromRepository(entries, repo)),
+          ...(diff ? { diff } : {}),
         });
         if (kept.agent !== "atlas") return read(PROGRAMS[kept.agent].entries(events));
         const served = live.get(job_id)?.served;

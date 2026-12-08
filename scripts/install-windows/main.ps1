@@ -20,7 +20,7 @@ Installs Atlas's engine on this PC and keeps it running.
   -Listen      let the Atlas app on your other computers reach this engine at <address>, this PC's
                address on your network or Tailscale (such as 192.168.1.20), and print the
                connect code they take (remembered; -NoListen undoes it)
-  -NoApp       don't say where to get the Atlas app (the app passes it)
+  -NoApp       don't download the Atlas app (the app passes it)
   -Machine     tab-separated progress lines, for a program to read
   -Uninstall   remove the engine's tasks and code; your data stays
   -RemoveData  with -Uninstall, delete your Atlas data too
@@ -53,7 +53,11 @@ function Show-NextSteps {
   if (-not $script:NoApp -and -not $script:AppOnAnother) {
     $elsewhere = ""
     if (-not $script:Listen) { $elsewhere = " For the app on another computer instead, run this command again with -Listen and this PC's address on your network (-Listen 192.168.1.20)." }
-    Say-Next "The Atlas app for Windows isn't out yet. Once you have it, it connects to this engine with no sign-in.$elsewhere"
+    if ($script:AppPlace) {
+      Say-Next "Open Atlas from your Start menu (or run $($script:AppPlace)). It connects to this engine with no sign-in.$elsewhere"
+    } else {
+      Say-Next "Get the Atlas app for Windows from https://github.com/esoteria-hq/atlas/releases (or run it from a clone with bun run --cwd desktop dev). Once opened, it connects to this engine with no sign-in.$elsewhere"
+    }
   }
   if ($script:AppElsewhere) {
     Say-Next "Your profile was kept as it was, so the app doesn't connect to this engine yet. To connect it, run in PowerShell: `$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); & $(Get-Quoted $script:Atlas) setup --address http://127.0.0.1:$port (a token from before stops working)."
@@ -168,6 +172,7 @@ function Install-Atlas {
   } else {
     Say-Note "The engine answers on 127.0.0.1:$($script:Port)."
   }
+  Get-WindowsApp
   Show-NextSteps
   Show-ConnectCode
   if ($script:ListenGiven -eq "no") { Say-FirewallRemoval }
@@ -282,7 +287,7 @@ function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
   $script:LockDir = $null
   $script:Stopped = @()
   $script:Utf8 = New-Object Text.UTF8Encoding $false
-  $script:AppElsewhere = $false; $script:AppOnAnother = $false; $script:EngineClient = ""
+  $script:AppElsewhere = $false; $script:AppOnAnother = $false; $script:AppPlace = ""; $script:EngineClient = ""
   $script:ChromeFailed = $false; $script:ChromeBlocked = $false
   $script:ChromeSaid = ""; $script:Chrome = ""; $script:ChromePort = ""
   try {

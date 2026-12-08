@@ -4,8 +4,8 @@ Thanks for helping. Everyone who takes part follows the [code of conduct](CODE_O
 
 ## Ways to help
 
-- **Report a bug.** In Atlas, choose **Help → Save a debug report…** (on Linux, in the tray's
-  menu) and attach the file to a [bug report](https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml).
+- **Report a bug.** In Atlas, choose **Help → Save a debug report…** (on Linux and Windows, in the
+  tray's menu) and attach the file to a [bug report](https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml).
   Issues are public: read the report first and remove anything private.
 - **Suggest a feature.** Open a [feature request](https://github.com/esoteria-hq/atlas/issues/new?template=feature_request.yml)
   and say what you were trying to get done.
@@ -111,8 +111,8 @@ It installs Atlas's code with its own uv and Python into `~/.local/share/atlas`,
 in `~/.atlas` with its own Vault key in `~/.atlas/keys.env`, or on a Mac in your login Keychain
 (keep a copy: what the Vault and your saved sign-ins hold opens only with it), and runs the engine on `127.0.0.1:8700`, started at login and again if it
 stops (a launchd agent on a Mac, a systemd user service on Linux). Running it again updates Atlas
-from the same `--from` and `--ref` and keeps your data; `--uninstall` removes it. Every flag:
-`README.md`, Installing with one line.
+from the same `--from` and `--ref` and keeps your data; `--uninstall` removes it. Every flag and
+self-hosting option: [docs/self-hosting.md](docs/self-hosting.md).
 
 On a Windows PC, `scripts/install.ps1` does the same in Windows PowerShell, with the same flags,
 with no administrator rights: the code goes to `%LOCALAPPDATA%\atlas`, and the engine and Atlas's
@@ -128,8 +128,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -From $PWD
 uv run atlas migrate                           # make or update the profile's database (in ~/.atlas, or $ATLAS_HOME)
 uv run atlas setup                             # a token, and the desktop app on this computer connected to this engine
 set -a; . ~/.atlas/keys.env; set +a            # your keys: the engine reads them from its environment
-uv run atlas serve                             # the engine, on 127.0.0.1:8700
-uv run atlas worker                            # beside it: the profile's due jobs
+uv run atlas serve                             # the engine and its background jobs, on 127.0.0.1:8700
 ```
 
 To use the engine from another computer, run `atlas setup --address <an address that computer
@@ -146,8 +145,8 @@ profile's `keys.env` (one `NAME=value` a line, readable only by you). Put yours 
   `config/models.yaml` names: `DEEPSEEK_API_KEY` for the default, `OPENAI_API_KEY` or
   `MOONSHOT_API_KEY` for the others.
 - **The web.** With no key, Atlas searches and reads the web in its own Chrome, which the
-  installer sets up (`atlas chrome set-up` by hand). `TAVILY_API_KEY` and `PERPLEXITY_API_KEY`
-  add search through those services.
+  installer sets up (`atlas chrome set-up --port 8791` by hand). `TAVILY_API_KEY` and
+  `PERPLEXITY_API_KEY` add search through those services.
 - **Speech.** Dictate, Compose, meetings and the recordings and videos sent in chat are heard on
   your computer by default, with a model the engine downloads once in the background.
   `DEEPGRAM_API_KEY` enables Deepgram for a voice memo's speech, and for all listening if you put
@@ -169,16 +168,17 @@ Atlas browses in its own Chrome on your computer
 
 ### The desktop app and its updates
 
-- **Esoteria's signed app.** On a Mac the installer downloads it (`--no-app` leaves it out), and
-  `README.md` links its download; the Windows app isn't published yet. It connects to your engine
-  with no sign-in and updates itself from Esoteria's release feed. That feed carries only the app:
-  your engine updates when you run the installer again, or pull and restart it.
+- **Prebuilt releases.** On Mac and Linux the installer downloads the app (`--no-app` leaves it
+  out), and [GitHub Releases](https://github.com/esoteria-hq/atlas/releases) carries installers for
+  Mac, Linux and Windows. The app connects to your engine with no sign-in and updates itself from
+  its release feed. That feed carries only the app: your engine updates when you run the installer
+  again, or pull and restart it.
 - **Your own build.** `bun run --cwd desktop dev` runs the app from your clone, with hot reload.
   A build of your own has no updater and says so: to update it, pull, run
-  `bun install --cwd desktop` and run or build it again. To ship signed builds that update
-  themselves from a feed of your own, `bun run --cwd desktop package` builds one on a Mac or on
-  Windows with your signing certificate and `ATLAS_DESKTOP_UPDATE_URL` set to the HTTPS address
-  you publish the builds at (`scripts/package-desktop.mjs` names every setting it needs;
+  `bun install --cwd desktop` and run or build it again. To ship builds that update themselves from
+  a feed of your own, `bun run --cwd desktop package` builds one on Mac, Linux or Windows with your
+  signing settings and `ATLAS_DESKTOP_UPDATE_URL` set to the HTTPS address you publish the builds at
+  (`scripts/package-desktop.mjs` names every setting it needs;
   `docs/specs/2026-10-10-desktop-updates-and-releases.md`).
 
 ### What this repository leaves out

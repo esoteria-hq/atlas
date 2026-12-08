@@ -37,6 +37,10 @@
     "src/renderer/assets/brand/lockup-small-light.svg": {
       "made": "scripts/make_app_icon.py",
       "sha256": "1825bd65694e19e286457c6eaf41bf1aedb1be4d246a92ec57efda67484e616b"
+    },
+    "src/renderer/assets/brand/lockup-small-dark.svg": {
+      "made": "scripts/make_app_icon.py",
+      "sha256": "81823232c212b9f37796ffec54838ce78c1a9c549bacf8f6c73eb6bc62ab999b"
     }
   }
 }

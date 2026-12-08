@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from atlas import paths
+from atlas.memory.credentials import holds_a_credential
 from atlas.memory.sections import voice_line, voice_mark
 from atlas.memory.store import MemoryRefused, file_lock
 from atlas.memory.threats import first_threat_message
@@ -66,6 +67,26 @@ def save(text: str, *, at: float) -> None:
         shown = {voice_line(raw).casefold() for raw in lines}
         lines += [line for line in word["kept"] if line.casefold() not in shown]
         _write(lines, at)
+
+
+def add(line: str, *, at: float) -> bool:
+    """Keep a writing rule the user added themselves in YOUR_VOICE.md and preserve it across future
+    voice refreshes. False when the voice already has that line (case-insensitively)."""
+    if first_threat_message(line):
+        raise MemoryRefused("blocked")
+    if holds_a_credential(line):
+        raise MemoryRefused("credential")
+    path = paths.your_voice_file()
+    with file_lock(path):
+        lines = _lines()
+        shown = {voice_line(raw).casefold() for raw in lines}
+        if line.casefold() in shown:
+            _keep_word(kept=[line], unsaid=[line])
+            return False
+        lines.append(line)
+        _write(lines, learned_at() or at)
+        _keep_word(kept=[line], unsaid=[line])
+        return True
 
 
 def correct(line: str, to: str) -> tuple[int, str, str] | None:

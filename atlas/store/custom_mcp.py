@@ -27,6 +27,10 @@ class SavedMcp:
     state: str
     problem: str | None
     preset_id: str | None = None
+    transport: str = "http"
+    command: str = ""
+    args: tuple[str, ...] = ()
+    env_keys: tuple[str, ...] = ()
 
     @property
     def credential_id(self) -> str:
@@ -43,8 +47,8 @@ def digest(tool: Json) -> str:
 def get(database: sqlite3.Connection, connection_id: str) -> SavedMcp:
     row = database.execute(
         "SELECT c.id,c.name,m.url,m.auth,m.registration,m.generation,m.revision,m.tools,"
-        "m.checked_at,c.state,c.problem,m.preset_id FROM custom_mcp m JOIN connections c "
-        "ON c.id=m.connection_id WHERE c.id=?",
+        "m.checked_at,c.state,c.problem,m.preset_id,m.transport,m.command,m.args,m.env_keys "
+        "FROM custom_mcp m JOIN connections c ON c.id=m.connection_id WHERE c.id=?",
         (connection_id,),
     ).fetchone()
     if row is None:
@@ -62,6 +66,10 @@ def get(database: sqlite3.Connection, connection_id: str) -> SavedMcp:
         row[9],
         row[10],
         row[11],
+        row[12],
+        row[13],
+        tuple(cast(list[str], json.loads(row[14]))),
+        tuple(cast(list[str], json.loads(row[15]))),
     )
 
 
@@ -84,12 +92,19 @@ def save(
     expected_generation: int = 0,
     registration: str = "",
     preset_id: str | None = None,
+    transport: str = "http",
+    command: str = "",
+    args: tuple[str, ...] = (),
+    env_keys: tuple[str, ...] = (),
 ) -> SavedMcp:
     """Create an independent slot or replace one unchanged credential generation atomically."""
     with transaction(database):
         old = get(database, connection_id) if connection_id else None
         if old and (
-            old.url != url
+            old.transport != transport
+            or old.url != url
+            or old.command != command
+            or old.args != args
             or old.generation != expected_generation
             or old.preset_id is not None
             and old.preset_id != preset_id
@@ -103,8 +118,16 @@ def save(
             )
             database.execute(
                 "UPDATE custom_mcp SET auth=?,registration=?,tools=?,checked_at=?,preset_id=?,"
-                "generation=generation+1,revision=revision+1 WHERE connection_id=?",
-                (auth, registration, json.dumps(tools), now, preset_id, old.id),
+                "env_keys=?,generation=generation+1,revision=revision+1 WHERE connection_id=?",
+                (
+                    auth,
+                    registration,
+                    json.dumps(tools),
+                    now,
+                    preset_id,
+                    json.dumps(list(env_keys)),
+                    old.id,
+                ),
             )
             return get(database, old.id)
         account = connections.save_connection(
@@ -118,9 +141,22 @@ def save(
         )
         database.execute(
             "INSERT INTO custom_mcp"
-            "(connection_id,url,auth,registration,tools,checked_at,preset_id) "
-            "VALUES(?,?,?,?,?,?,?)",
-            (account.id, url, auth, registration, json.dumps(tools), now, preset_id),
+            "(connection_id,url,auth,registration,tools,checked_at,preset_id,"
+            "transport,command,args,env_keys) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                account.id,
+                url,
+                auth,
+                registration,
+                json.dumps(tools),
+                now,
+                preset_id,
+                transport,
+                command,
+                json.dumps(list(args)),
+                json.dumps(list(env_keys)),
+            ),
         )
         return get(database, account.id)
 

@@ -301,3 +301,53 @@ export function writeAudioPreferences({
 }): void {
   writeRaw(path, { audio: preferences });
 }
+
+export interface GlancePrivacyState {
+  apps: string[];
+  hosts: string[];
+  pausedUntil: number | null;
+}
+
+function cleanBlockedList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const cleaned = item.trim().toLowerCase();
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    out.push(cleaned);
+  }
+  return out;
+}
+
+export function readGlancePrivacy(path = PATH): GlancePrivacyState {
+  const fields = knownFields(path);
+  const blocked = fields?.["glances_blocked"];
+  const paused = fields?.["glances_paused_until"];
+  const apps = isRecord(blocked) ? cleanBlockedList(blocked["apps"]) : [];
+  const hosts = isRecord(blocked) ? cleanBlockedList(blocked["hosts"]) : [];
+  const pausedUntil = isFiniteNumber(paused) && paused > 0 ? paused : null;
+  return { apps, hosts, pausedUntil };
+}
+
+export function writeGlanceBlocked(
+  blocked: { apps: string[]; hosts: string[] },
+  path = PATH,
+): GlancePrivacyState {
+  const apps = cleanBlockedList(blocked.apps);
+  const hosts = cleanBlockedList(blocked.hosts);
+  writeRaw(path, { glances_blocked: { apps, hosts } });
+  return readGlancePrivacy(path);
+}
+
+export function writeGlancePausedUntil(
+  pausedUntil: number | null,
+  path = PATH,
+): GlancePrivacyState {
+  const value =
+    pausedUntil !== null && isFiniteNumber(pausedUntil) && pausedUntil > 0 ? pausedUntil : null;
+  writeRaw(path, { glances_paused_until: value });
+  return readGlancePrivacy(path);
+}

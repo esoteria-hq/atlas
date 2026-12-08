@@ -4,6 +4,8 @@ import type {
   AtlasBalance,
   AtlasMailbox,
   RolodexChange,
+  RolodexCreateResult,
+  RolodexMergeResult,
   RolodexPage,
   RolodexPagesParams,
   RolodexPagesResult,
@@ -55,13 +57,14 @@ import type {
   MemoryFiles,
   MemoryMarker,
   MemoryOverview,
+  VoiceRefreshStatus,
 } from "./memory";
 import type { FreeBusyRead, MeetingsRead } from "./meetings";
 import type { Tally } from "./worth";
 import type { AnswerAboutPage, KeptConversation, SuggestAsks, SuggestionReports } from "./page-ask";
 import type { PeopleRead } from "./people";
 import type { PersonReminder, ReminderAsk } from "./person";
-import type { PageRef } from "./rolodex-pages";
+import type { CreateRolodexInput, MergeRolodexInput, PageRef } from "./rolodex-pages";
 import type {
   RoutineReading,
   RoutinesRead,
@@ -173,6 +176,10 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   rolodexHistory(path: string, skip?: number): Promise<RolodexChange[]>;
   /** Undoes one change; rejects with the engine's words when a later change touched its files. */
   rolodexUndo(change: string): Promise<RolodexChange>;
+  /** Creates a person or company page directly in the Rolodex. */
+  rolodexCreate(asked: CreateRolodexInput): Promise<RolodexCreateResult>;
+  /** Merges a duplicate Rolodex page into the kept page atomically. */
+  rolodexMerge(asked: MergeRolodexInput): Promise<RolodexMergeResult>;
   reminders(email: string): Promise<PersonReminder[]>;
   /** `existed` when the same reminder was already set. */
   setReminder(ask: ReminderAsk): Promise<{ reminder: PersonReminder; existed: boolean }>;
@@ -217,8 +224,11 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** Deletes one of the user's own routines; `restoreRoutine` is its Undo. */
   deleteRoutine(id: string): Promise<void>;
   restoreRoutine(id: string): Promise<void>;
-  /** Runs it once now, never beside a run already going. */
-  runRoutine(id: string): Promise<RunAnswer>;
+  /** Runs it once now, never beside a run already going; `dryRun` runs read-only without
+   * side effects. */
+  runRoutine(id: string, options?: { dryRun?: boolean }): Promise<RunAnswer>;
+  /** Clears the routine's remembered progress and baseline snapshot. */
+  resetRoutineMemory?(id: string): Promise<void>;
   /** A routine said in a sentence, as Atlas reads it; with `routineId`, as the change to that
    * saved routine (Edit), which Atlas reads against the instruction it keeps for it. */
   readRoutine(sentence: string, routineId?: string): Promise<RoutineReading>;
@@ -279,6 +289,8 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   keepHeard(key: string): Promise<void>;
   /** Takes a line Atlas heard off Heard, not yet kept. */
   dismissHeard(key: string): Promise<void>;
+  /** Refreshes Your voice on demand from sent mail and draft edits. */
+  refreshVoice(): Promise<VoiceRefreshStatus>;
   /** The Trail, newest first; `before` reads the page that starts there; `words` narrows it to
    * the records they find. */
   trail(before: string | null, words?: string): Promise<TrailPage>;
@@ -397,6 +409,8 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   exportData(): Promise<Uint8Array>;
   /** Deletes every session and the user's memory, now. */
   forgetEverything(): Promise<Forgotten>;
+  /** Deletes stored Glances history and empties this computer's Glances outbox. */
+  clearGlances(): Promise<number>;
   /** Which of the chat pieces the engine backs one by one this Atlas backs. */
   chatExtras(): Promise<ChatExtras>;
   /** The files published for a session, newest first, and the old Projects' moved folders. */
