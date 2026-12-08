@@ -23,6 +23,7 @@ from atlas.voice.stt import (
     SpeechToTextDownloadFailed,
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
+    SpeechToTextUnsupported,
     spoken,
 )
 
@@ -82,6 +83,8 @@ class LocalStt:
             raise SpeechToTextDownloadFailed(
                 f"{self._model.name} didn't download; tried again soon"
             )
+        if state == "unsupported":
+            raise SpeechToTextUnsupported(f"{self._model.name} has no runtime on this computer")
         raise SpeechToTextUnavailable(f"{self._model.name} is {state}")
 
 

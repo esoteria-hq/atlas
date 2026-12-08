@@ -31,19 +31,20 @@ from atlas.api.recordings import RecordingProcessor, add_recording_routes
 from atlas.api.screen_ws import add_screen_routes
 from atlas.api.sign_ins import SignIns, add_sign_in_routes
 from atlas.api.voice_ws import add_voice_routes
-from atlas.config_voice import speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
 from atlas.harness.agent import Clock
+from atlas.integrations import speech_keys
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener
+from atlas.listened import Listening
 from atlas.local_models import LocalModels
 from atlas.release import release_build
 from atlas.speech_models import LocalModel
 from atlas.voice import deepgram_stt
 from atlas.voice.local_stt import LocalStt
-from atlas.voice.stt import SpeechToText
+from atlas.voice.stt import OnChecked, OnPartial, SpeechStream, SpeechToText
 
 
 def source_routes(app: FastAPI, using: Using, instant: InstantSources | None) -> None:
@@ -109,12 +110,36 @@ def mac_route(
     add_mac_route(app, relay)
 
 
-def _speech_to_text(models: LocalModels, clock: Clock) -> SpeechToText:
-    """What hears Dictate and Compose: the chosen speech model, on this computer from `models`."""
-    chosen = speech_model()
-    if isinstance(chosen, LocalModel):
-        return LocalStt(chosen, models, clock)
-    return deepgram_stt.from_config()
+class ConfiguredStt:
+    """Resolves the active SpeechToText provider on each take so saving or removing a Deepgram
+    key in Settings switches Dictate and Compose live with no restart."""
+
+    def __init__(self, models: LocalModels, clock: Clock) -> None:
+        self._models = models
+        self._clock = clock
+
+    def current(self) -> SpeechToText:
+        chosen = speech_keys.effective_speech_model()
+        if isinstance(chosen, LocalModel):
+            return LocalStt(chosen, self._models, self._clock)
+        return deepgram_stt.from_config()
+
+    async def open(
+        self,
+        on_partial: OnPartial | None = None,
+        *,
+        on_checked: OnChecked | None = None,
+        kind: Listening = "dictation",
+        take_id: str | None = None,
+    ) -> SpeechStream:
+        return await self.current().open(
+            on_partial, on_checked=on_checked, kind=kind, take_id=take_id
+        )
+
+
+def _speech_to_text(models: LocalModels, clock: Clock) -> ConfiguredStt:
+    """What hears Dictate and Compose: resolves dynamically per take."""
+    return ConfiguredStt(models, clock)
 
 
 def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:

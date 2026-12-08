@@ -11309,6 +11309,31 @@ export interface SourceListResult {
   connections: SourceHealth[];
 }
 
+// atlas.api.contracts.speech: Settings › Voice and keys: speech-to-text model status and
+// Vault-sealed Deepgram key.
+
+export type LocalSpeechState = "ready" | "missing" | "downloading" | "failed" | "unsupported";
+
+export type SpeechGetParams = Record<string, never>;
+
+export interface SpeechSaveKeyParams {
+  request_key?: string | null;
+  key: string;
+}
+
+export interface SpeechRemoveKeyParams {
+  request_key?: string | null;
+}
+
+/** Current speech-to-text configuration and local model availability; never returns keys. */
+export interface SpeechSettingsView {
+  hosted: boolean;
+  model: string;
+  deepgram_key_set: boolean;
+  local_supported: boolean;
+  local_state: LocalSpeechState;
+}
+
 // atlas.api.contracts.starters: The day's starters an empty new chat offers (`starters.today`; see
 // `atlas.api.day_starters`): up to two things from the user's day, each with the words that go in
 // the chat box and where it came from, and up to four things to try, each a short label and the
@@ -12636,6 +12661,7 @@ export interface TranscriptFinal {
 export type VoiceErrorCode =
   | "bad_request"
   | "stt_unavailable"
+  | "stt_unsupported"
   | "stt_preparing"
   | "stt_download_broken"
   | "stt_download_failed";
@@ -12645,7 +12671,8 @@ export interface VoiceError {
   type: "error";
   /**
    * `bad_request`: a frame the server can't read. `stt_unavailable`: speech can't be heard now, or
-   * the take's text couldn't be heard whole. `stt_preparing`: the local model that hears the take
+   * the take's text couldn't be heard whole. `stt_unsupported`: local speech has no runtime on this
+   * computer and no cloud speech key is set. `stt_preparing`: the local model that hears the take
    * is still downloading. `stt_download_broken`: its download came out wrong twice; it is tried
    * again later. `stt_download_failed`: its last download try failed (no connection, a host down);
    * the next comes soon.
@@ -13980,6 +14007,18 @@ export interface RpcMethods {
   "skill.remove": { params: SkillRemoveParams; result: SkillChangeResult };
   /** Observation capability and current health for connected sources. */
   "source.list": { params: SourceListParams; result: SourceListResult };
+  /**
+   * Read the active speech-to-text model, local Parakeet status, and whether a Deepgram key is
+   * saved.
+   */
+  "speech.get": { params: SpeechGetParams; result: SpeechSettingsView };
+  /** Remove the saved Deepgram API key from this profile. */
+  "speech.remove_key": { params: SpeechRemoveKeyParams; result: SpeechSettingsView };
+  /**
+   * Seal a Deepgram API key with the Vault key so Dictate, Compose, and meetings can use Deepgram
+   * immediately.
+   */
+  "speech.save_key": { params: SpeechSaveKeyParams; result: SpeechSettingsView };
   /**
    * What an empty new chat offers from the user's day and to try, as Atlas wrote them ahead: at
    * once, never waiting on the model; `preparing` while Atlas writes new ones.

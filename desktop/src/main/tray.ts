@@ -187,7 +187,7 @@ export function voiceItems(ports: TrayPorts, state: TrayState): MenuItemConstruc
   ];
 }
 
-function trayStatus(state: TrayState): string {
+export function trayStatus(state: TrayState): string {
   if (state.meeting.state === "recording") {
     const started = state.meeting.started_at;
     const seconds = started

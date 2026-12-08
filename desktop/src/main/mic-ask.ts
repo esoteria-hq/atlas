@@ -13,10 +13,20 @@ export function microphoneStatus(): MicrophoneStatus {
   return systemPreferences.getMediaAccessStatus("microphone");
 }
 
+/** Whether the microphone is allowed to record on `platform`. On Linux Electron has no OS-level
+ * media-access check (`"unknown"`), so only explicit `"denied"`/`"restricted"` blocks recording. */
+export function microphoneAllowed(
+  status: MicrophoneStatus = microphoneStatus(),
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (platform === "linux") return status !== "denied" && status !== "restricted";
+  return status === "granted";
+}
+
 /** Shows macOS's microphone prompt, or joins the one showing; resolves to whether it was allowed.
  * Off a Mac there is no prompt: it says whether the microphone is allowed now. */
 export function askMicrophone(): Promise<boolean> {
-  if (process.platform !== "darwin") return Promise.resolve(microphoneStatus() === "granted");
+  if (process.platform !== "darwin") return Promise.resolve(microphoneAllowed());
   asking ??= systemPreferences.askForMediaAccess("microphone").finally(() => {
     asking = null;
   });

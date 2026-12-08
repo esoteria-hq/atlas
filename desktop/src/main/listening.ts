@@ -139,6 +139,7 @@ export const NOTICES = {
   secureInput: "Not while a password field is active.",
   serverDown: OUT_OF_REACH,
   speechDown: "Speech is down. Try again in a moment.",
+  speechUnsupported: "Add a Deepgram key in Settings › Voice and keys.",
   speechDownloading: DOWNLOAD_FAILURES.stt_preparing,
   speechDownloadBroken: DOWNLOAD_FAILURES.stt_download_broken,
   speechDownloadFailed: DOWNLOAD_FAILURES.stt_download_failed,
@@ -153,6 +154,7 @@ export const NOTICES = {
 
 const FAILURE_NOTICES: Partial<Record<string, string>> = {
   stt_unavailable: NOTICES.speechDown,
+  stt_unsupported: NOTICES.speechUnsupported,
   stt_preparing: NOTICES.speechDownloading,
   stt_download_broken: NOTICES.speechDownloadBroken,
   stt_download_failed: NOTICES.speechDownloadFailed,

@@ -41,6 +41,7 @@ from atlas.api.contracts.registry_routines import ROUTINE_METHODS
 from atlas.api.contracts.registry_screen import SCREEN_METHODS
 from atlas.api.contracts.registry_sessions import SESSION_METHODS
 from atlas.api.contracts.registry_skills import SKILL_METHODS
+from atlas.api.contracts.registry_speech import SPEECH_METHODS
 from atlas.api.contracts.registry_tasks import TASK_METHODS
 from atlas.api.contracts.registry_text_sends import TEXT_SEND_METHODS
 from atlas.api.contracts.registry_trail import TRAIL_METHODS
@@ -91,6 +92,7 @@ METHODS = by_name(
     *SCREEN_METHODS,
     *SESSION_METHODS,
     *SKILL_METHODS,
+    *SPEECH_METHODS,
     *TASK_METHODS,
     *TEXT_SEND_METHODS,
     *TRAIL_METHODS,

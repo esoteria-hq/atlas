@@ -53,13 +53,13 @@ from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
 from atlas.compose.compose import Composer
-from atlas.config_voice import meeting_speech_model, speech_model
+from atlas.config_voice import meeting_speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
 from atlas.harness import openai_transport, run_record
 from atlas.harness.agent import Agent, Clock, utc_now
-from atlas.integrations import webhook_config
+from atlas.integrations import speech_keys, webhook_config
 from atlas.integrations.blitz import Blitz, blitz_from_config
 from atlas.integrations.cloud_computer import (
     CloudComputer,
@@ -297,7 +297,7 @@ def _meetings(models: LocalModels) -> MeetingTranscriber:
 
 
 def _files(models: LocalModels) -> Transcriber | None:
-    chosen = speech_model()
+    chosen = speech_keys.effective_speech_model()
     if isinstance(chosen, LocalModel):
         return ParakeetFiles(chosen, models)
     return deepgram_from_config()
@@ -387,6 +387,7 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
         hosted,
         relay_broker=engine.relay_broker,
         startup_webhooks=webhook_config.load(),
+        speech_downloads=engine.speech_downloads,
     )
 
 

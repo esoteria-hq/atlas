@@ -16,7 +16,7 @@ import {
   shell,
   webContents,
 } from "electron";
-import { microphoneStatus } from "./mic-ask";
+import { microphoneAllowed } from "./mic-ask";
 import { bindCapsule } from "./capsule-actions";
 import { CapsuleFront } from "./capsule-front";
 import { join } from "node:path";
@@ -536,8 +536,8 @@ function startKeys({
     engine: compose.engine,
     state: () => ({
       onboarded,
-      keysReady: helper.keysArmed,
-      micAllowed: microphoneStatus() === "granted",
+      keysReady: process.platform === "linux" ? true : helper.keysArmed,
+      micAllowed: microphoneAllowed(),
       connection: compose.connectionState(),
       reach: signIn.reach,
       dictate: dictate.controller.state,

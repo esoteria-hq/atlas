@@ -29,12 +29,12 @@ def test_speech_rpc_seals_deepgram_key_and_hot_switches_stt(
     monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
     initial = rpc.call("speech.get")
     assert initial["deepgram_key_set"] is False
-    assert initial["model"] in {"parakeet-v3", "deepgram-nova-3"}
+    assert initial["model"] in {speech_models.PARAKEET_V3.id, speech_models.DEEPGRAM_NOVA_3.id}
 
     secret = "dg-secret-key-windows-42"
     saved = rpc.call("speech.save_key", {"key": secret})
     assert saved["deepgram_key_set"] is True
-    assert saved["model"] == "deepgram-nova-3"
+    assert saved["model"] == speech_models.DEEPGRAM_NOVA_3.id
     assert secret not in json.dumps(saved)
 
     cred_path = paths.credentials_dir() / speech_keys.DEEPGRAM_KEY_FILE
@@ -48,8 +48,8 @@ def test_speech_rpc_seals_deepgram_key_and_hot_switches_stt(
     assert speech_keys.effective_speech_model() == speech_models.DEEPGRAM_NOVA_3
 
     # Configured STT resolves dynamically to DeepgramStt without engine restart.
-    stt = app_routes._speech_to_text(LocalModels(), MovableClock(NOW))  # pyright: ignore[reportPrivateUsage]
-    resolved = stt.current()  # type: ignore[attr-defined]
+    stt = app_routes.ConfiguredStt(LocalModels(), MovableClock(NOW))
+    resolved = stt.current()
     assert resolved.__class__.__name__ == "DeepgramStt"
 
     removed = rpc.call("speech.remove_key")
@@ -63,7 +63,11 @@ def test_unsupported_local_speech_raises_stt_unsupported(
 ) -> None:
     monkeypatch.setenv("ATLAS_HOME", str(tmp_path))
     models = LocalModels()
-    monkeypatch.setattr(models, "state", lambda _model: "unsupported")
+
+    def _unsupported(_model: speech_models.LocalModel) -> str:
+        return "unsupported"
+
+    monkeypatch.setattr(models, "state", _unsupported)
     stt = LocalStt(speech_models.PARAKEET_V3, models, MovableClock(NOW))
     with pytest.raises(SpeechToTextUnsupported):
         asyncio.run(stt.open())

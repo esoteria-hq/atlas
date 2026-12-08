@@ -36,6 +36,7 @@ from atlas.voice.stt import (
     SpeechToTextDownloadFailed,
     SpeechToTextPreparing,
     SpeechToTextUnavailable,
+    SpeechToTextUnsupported,
 )
 
 _frames: TypeAdapter[DictateFrame] = TypeAdapter(DictateFrame)
@@ -137,6 +138,9 @@ async def _heard(
         return None
     except SpeechToTextDownloadFailed:
         await _fail(socket, "stt_download_failed")
+        return None
+    except SpeechToTextUnsupported:
+        await _fail(socket, "stt_unsupported")
         return None
     except SpeechToTextUnavailable:
         await _fail(socket, "stt_unavailable")

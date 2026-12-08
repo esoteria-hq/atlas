@@ -392,11 +392,13 @@ export class CapsuleWindow implements ComposeCapsule {
   }
 
   // The app behind gets the mouse over the empty glass, its moves still forwarded (macOS and
-  // Windows).
+  // Windows). On Linux Electron does not support `{ forward: true }`, so pressable views accept
+  // mouse events directly instead of turning click-through.
   private mouse(): void {
     const window = this.open();
-    if (!pressable(this.view)) window.setIgnoreMouseEvents(true);
-    else if (this.overGlass) window.setIgnoreMouseEvents(true, { forward: true });
+    const mode = capsuleMouseMode(this.view, this.overGlass);
+    if (mode === "ignore") window.setIgnoreMouseEvents(true);
+    else if (mode === "forward") window.setIgnoreMouseEvents(true, { forward: true });
     else window.setIgnoreMouseEvents(false);
   }
 
@@ -539,3 +541,18 @@ export class CapsuleWindow implements ComposeCapsule {
 }
 
 const round = (ms: number): number => Math.round(ms * 10) / 10;
+
+export type CapsuleMouseMode = "ignore" | "forward" | "accept";
+
+/** Mouse-event policy for the capsule window. Electron only supports `{ forward: true }` on macOS
+ * and Windows, so on Linux pressable views accept clicks directly rather than turning
+ * click-through. */
+export function capsuleMouseMode(
+  view: CapsuleView,
+  overGlass: boolean,
+  platform: NodeJS.Platform = process.platform,
+): CapsuleMouseMode {
+  if (!pressable(view)) return "ignore";
+  if (overGlass && platform !== "linux") return "forward";
+  return "accept";
+}

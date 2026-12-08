@@ -68,6 +68,7 @@ import { FakeSecureForms } from "./fake-secure-forms";
 import { FakeStoredSessions, nextLooks, notFound } from "./fake-stored-sessions";
 import { FakeTextSends } from "./fake-text-sends";
 import { FakeBringing } from "./fake-bringing";
+import { FakeSpeech } from "./fake-speech";
 import { NO_STARTERS } from "./fake-home-reads";
 import { FakeMoneyReads } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
@@ -183,6 +184,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly textSends = new FakeTextSends();
   /** Settings › What Atlas brings you, as bringing.read serves it and its changes change it. */
   readonly bringing = new FakeBringing();
+  readonly speech = new FakeSpeech();
   /** What Atlas did, as trail.list serves it and trail.read marks it seen. */
   readonly trail = new FakeTrailEngine(() => this.cloud.publishedFiles.values());
   /** Not now, Dismiss and Bring back on the user's cards (fake-card-attention.ts). */
@@ -565,6 +567,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.macAppGrants.handlers,
     ...this.textSends.handlers,
     ...this.bringing.handlers,
+    ...this.speech.handlers,
     ...this.attention.handlers,
     ...accountHandlers(this, this.stored),
     "session.marks": (_params, { answer }) => answer({ marks: marksOf(this.tasks) }),

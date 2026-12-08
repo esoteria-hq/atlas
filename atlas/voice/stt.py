@@ -42,6 +42,10 @@ class SpeechToTextBroken(SpeechToTextUnavailable):
     """The local model's download came out wrong and had its extra try: tried again later."""
 
 
+class SpeechToTextUnsupported(SpeechToTextUnavailable):
+    """The local model has no native runtime on this computer; a cloud speech key is needed."""
+
+
 class SpeechStream(Protocol):
     """One take's live stream: 16 kHz mono PCM16 in, text out."""
 

@@ -68,6 +68,7 @@ from atlas.api.sent_once import SENT_ONCE_ANSWERS
 from atlas.api.shares import SHARE_ANSWERS
 from atlas.api.skills import SKILL_ANSWERS
 from atlas.api.source_handlers import SOURCE_ANSWERS
+from atlas.api.speech_handlers import SPEECH_ANSWERS
 from atlas.api.suggestion_events import SUGGESTION_EVENT_ANSWERS
 from atlas.api.task_methods import TASK_ANSWERS
 from atlas.api.teaching import TEACHING_ANSWERS
@@ -148,6 +149,7 @@ AREA_ANSWERS = (
     *SHARE_ANSWERS,
     *SKILL_ANSWERS,
     *SOURCE_ANSWERS,
+    *SPEECH_ANSWERS,
     *TASK_ANSWERS,
     *TEACHING_ANSWERS,
     *TEXT_SEND_ANSWERS,

@@ -151,6 +151,7 @@ from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudCompute
 from atlas.integrations.providers import Providers
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.webhook_config import WebhookSettings
+from atlas.local_models import LocalModels
 from atlas.side_model import SideModel
 from atlas.store import (
     chat_areas,
@@ -187,6 +188,7 @@ class Accounts:
     custom_mcp: HostedMcp | None = None
     relay_broker: RelayBroker | None = None
     startup_webhooks: WebhookSettings | None = None
+    speech_downloads: LocalModels | None = None
 
 
 @dataclass

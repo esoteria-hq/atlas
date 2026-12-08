@@ -11,7 +11,7 @@ from typing import Any, Protocol, cast, runtime_checkable
 
 import httpx
 
-from atlas import config
+from atlas.integrations import speech_keys
 from atlas.listened import Listened, Listening, log_listened
 
 type Json = dict[str, Any]
@@ -195,8 +195,8 @@ class Deepgram:
 
 
 def deepgram_from_config() -> Deepgram | None:
-    """Deepgram with the server's key, read once as the engine starts; None without one."""
-    key = config.secret(KEY_NAME)
+    """Deepgram with the profile's sealed key or server env key; None without one."""
+    key = speech_keys.deepgram_key()
     return Deepgram(key) if key else None
 
 

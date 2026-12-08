@@ -18,6 +18,7 @@ from websockets.exceptions import ConnectionClosed, WebSocketException
 from websockets.frames import CloseCode
 
 from atlas import config
+from atlas.integrations import speech_keys
 from atlas.listened import Listened, Listening, log_listened
 from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
 from atlas.voice.vocabulary import UserVocabulary
@@ -39,7 +40,7 @@ def from_config() -> "DeepgramStt":
     listening for the user's own names too (`vocabulary.UserVocabulary`)."""
     settings = config.speech_to_text()
     return DeepgramStt(
-        api_key=config.secret("DEEPGRAM_API_KEY") or "",
+        api_key=speech_keys.deepgram_key() or "",
         model=settings.model,
         language=settings.language,
         keyterms=settings.keyterms,

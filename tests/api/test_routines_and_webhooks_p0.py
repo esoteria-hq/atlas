@@ -76,25 +76,77 @@ def isolated_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[sq
         yield conn
 
 
+def _seed_existing_bindings(
+    google_id: str, ms_id: str, lin_id: str
+) -> tuple[str, str, str, str, str]:
+    cal_route, drive_route, graph_mail_route, graph_cal_route, linear_route = (
+        "1" * 32,
+        "2" * 32,
+        "3" * 32,
+        "4" * 32,
+        "5" * 32,
+    )
+    google_event_bindings.save(
+        cal_route,
+        google_event_bindings.Binding(
+            google_id,
+            "calendar",
+            ("primary",),
+            1,
+            f"https://hooks.example.com/events/google/{cal_route}",
+        ),
+    )
+    google_event_bindings.save(
+        drive_route,
+        google_event_bindings.Binding(
+            google_id,
+            "drive",
+            (google_event_bindings.WHOLE_DRIVE,),
+            1,
+            f"https://hooks.example.com/events/google/{drive_route}",
+        ),
+    )
+    graph_event_bindings.save(
+        graph_mail_route,
+        graph_event_bindings.Binding(
+            ms_id,
+            "me/messages",
+            "mail",
+            "s" * 32,
+            "sub-mail",
+            1,
+            f"https://hooks.example.com/events/graph/{graph_mail_route}",
+            NOW_TS + 3600,
+        ),
+    )
+    graph_event_bindings.save(
+        graph_cal_route,
+        graph_event_bindings.Binding(
+            ms_id,
+            "me/events",
+            "calendar",
+            "s" * 32,
+            "sub-cal",
+            1,
+            f"https://hooks.example.com/events/graph/{graph_cal_route}",
+            NOW_TS + 3600,
+        ),
+    )
+    linear_events.save(
+        linear_route,
+        linear_events.Binding(
+            lin_id, "", 1, "", ("create", "update"), "x" * 24, ambient=True, member_id="user-1"
+        ),
+    )
+    return cal_route, drive_route, graph_mail_route, graph_cal_route, linear_route
+
+
 def test_relay_restart_reclaims_existing_google_graph_and_linear_routes(
     isolated_db: sqlite3.Connection,
 ) -> None:
     clock = MovableClock(NOW)
     fake_google = FakeGoogle(clock)
     fake_google.calendar("dana@acme.com")
-    exp_ms = str(int((NOW_TS + 86400) * 1000))
-    fake_google.answer(
-        "POST",
-        "www.googleapis.com",
-        "/calendar/v3/calendars/dana@acme.com/events/watch",
-        {"id": "ch-cal", "resourceId": "res-cal", "expiration": exp_ms},
-    )
-    fake_google.answer(
-        "POST",
-        "www.googleapis.com",
-        "/drive/v3/changes/watch",
-        {"id": "ch-drive", "resourceId": "res-drive", "expiration": exp_ms},
-    )
     fake_ms = FakeMicrosoft(clock)
     fake_linear = Provider(
         app=OAuthApp(
@@ -139,70 +191,8 @@ def test_relay_restart_reclaims_existing_google_graph_and_linear_routes(
     save_tokens(ms_acc.id, fake_ms.signed_in("dana@contoso.com"))
     save_tokens(lin_acc.id, Tokens("ltok", "", NOW_TS + 86400, ("read",)))
 
-    cal_route = "1" * 32
-    drive_route = "2" * 32
-    graph_mail_route = "3" * 32
-    graph_cal_route = "4" * 32
-    linear_route = "5" * 32
-
-    google_event_bindings.save(
-        cal_route,
-        google_event_bindings.Binding(
-            google_acc.id,
-            "calendar",
-            ("primary",),
-            1,
-            f"https://hooks.example.com/events/google/{cal_route}",
-        ),
-    )
-    google_event_bindings.save(
-        drive_route,
-        google_event_bindings.Binding(
-            google_acc.id,
-            "drive",
-            (google_event_bindings.WHOLE_DRIVE,),
-            1,
-            f"https://hooks.example.com/events/google/{drive_route}",
-        ),
-    )
-    graph_event_bindings.save(
-        graph_mail_route,
-        graph_event_bindings.Binding(
-            ms_acc.id,
-            "me/messages",
-            "mail",
-            "s" * 32,
-            "sub-mail",
-            1,
-            f"https://hooks.example.com/events/graph/{graph_mail_route}",
-            NOW_TS + 3600,
-        ),
-    )
-    graph_event_bindings.save(
-        graph_cal_route,
-        graph_event_bindings.Binding(
-            ms_acc.id,
-            "me/events",
-            "calendar",
-            "s" * 32,
-            "sub-cal",
-            1,
-            f"https://hooks.example.com/events/graph/{graph_cal_route}",
-            NOW_TS + 3600,
-        ),
-    )
-    linear_events.save(
-        linear_route,
-        linear_events.Binding(
-            lin_acc.id,
-            "",
-            1,
-            "",
-            ("create", "update"),
-            "x" * 24,
-            ambient=True,
-            member_id="user-1",
-        ),
+    cal_route, drive_route, graph_mail_route, graph_cal_route, linear_route = (
+        _seed_existing_bindings(google_acc.id, ms_acc.id, lin_acc.id)
     )
 
     broker = _RecordingBroker(fail_gmail=True)

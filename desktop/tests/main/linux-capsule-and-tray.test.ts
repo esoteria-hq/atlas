@@ -1,5 +1,6 @@
 // Dictate & Compose P0.5 + P0.6: Linux capsule clickability and Linux mic/tray readiness.
 import { describe, expect, it } from "vitest";
+import type { CapsuleView } from "../../src/preload/bridge";
 import { capsuleMouseMode } from "../../src/main/capsule";
 import { microphoneAllowed } from "../../src/main/mic-ask";
 import { trayStatus, type TrayState } from "../../src/main/tray";
@@ -8,11 +9,11 @@ import { HEALTHY } from "../../src/shared/key-health";
 
 describe("Linux capsule mouse mode (P0.5)", () => {
   it("never sets click-through forward mode on pressable views on Linux", () => {
-    const pressableViews = [
+    const pressableViews: readonly CapsuleView[] = [
       { kind: "review", words: "Send email to Alice" },
-      { kind: "answer", text: "Done", insertable: false },
+      { kind: "answer", text: "Done", insertable: false, line: null },
       { kind: "notice", text: "Needs mic", act: { label: "Open Settings", does: "mic-settings" } },
-    ] as const;
+    ];
 
     for (const view of pressableViews) {
       expect(capsuleMouseMode(view, true, "linux")).toBe("accept");
@@ -22,7 +23,9 @@ describe("Linux capsule mouse mode (P0.5)", () => {
     }
 
     expect(capsuleMouseMode({ kind: "listening", bead: true }, true, "linux")).toBe("ignore");
-    expect(capsuleMouseMode({ kind: "working" }, true, "linux")).toBe("ignore");
+    expect(capsuleMouseMode({ kind: "working", going: true, line: null }, true, "linux")).toBe(
+      "ignore",
+    );
     expect(capsuleMouseMode({ kind: "notice", text: "Copied." }, true, "linux")).toBe("ignore");
   });
 });
@@ -45,14 +48,22 @@ describe("Linux microphone and tray readiness (P0.6)", () => {
       keysReady: true,
       micAllowed: microphoneAllowed("unknown", "linux"),
       connection: "open",
-      reach: { state: "ready" },
+      reach: "open",
       dictate: "idle",
       compose: "idle",
       keys: defaultKeys("linux"),
       keysHealth: HEALTHY,
       meeting: { state: "idle" },
-      update: { state: "idle", tooOld: false },
+      update: {
+        current: "0.1.11",
+        latest: null,
+        available: false,
+        tooOld: false,
+        checks: false,
+        canUpdate: false,
+        phase: "idle",
+      },
     };
-    expect(trayStatus(state)).toBe("Atlas · Ready");
+    expect(trayStatus(state)).toBe("Atlas · Connected");
   });
 });
