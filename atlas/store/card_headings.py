@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import re
+import sys
 from typing import Any, NamedTuple, cast
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,7 @@ _FIGURE = re.compile(
     r"(?P<word>[^\S\n]?(?i:dollars|usd)\b)?(?![\w:])"
 )
 # ISO 4217's codes but the US dollar's, and RMB.
-_CODES = (
+_CODE_LIST = (
     r"AED|AFN|ALL|AMD|ANG|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BGN|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD"
     r"|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUC|CUP|CVE|CZK|DJF|DKK|DOP"
     r"|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HRK|HTG|HUF|IDR|ILS"
@@ -46,13 +47,14 @@ _CODES = (
     r"|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|UYI|UYU|UYW|UZS"
     r"|VED|VES|VND|VUV|WST|XAF|XCD|XCG|XOF|XPF|YER|ZAR|ZMW|ZWG|ZWL"
 )
-_CURRENCY_BEFORE = re.compile(rf"(?:[€£¥₹₩₽₺₪₫฿₦₱₴]|(?<![A-Za-z])(?:{_CODES}))[^\S\n]?\Z")
+_CODES = frozenset(_CODE_LIST.split("|"))
+_CURRENCY_BEFORE = re.compile(r"(?:[€£¥₹₩₽₺₪₫฿₦₱₴]|(?<![A-Za-z])(?P<code>[A-Z]{3}))[^\S\n]?\Z")
 _CURRENCY_AFTER = re.compile(
-    rf"[^\S\n]?(?:(?:{_CODES})\b|(?i:euros?|pounds?|sterling|yen|rupees?|francs?|yuan)\b)"
+    r"[^\S\n]?(?:(?i:euros?|pounds?|sterling|yen|rupees?|francs?|yuan)\b|(?P<code>[A-Z]{3})\b)"
 )
-_CURRENCY_NAMED = re.compile(
-    rf"(?<![A-Za-z])(?:{_CODES})(?![A-Za-z])"
-    rf"|(?i:(?:(?<=[_(\[])(?:{_CODES})|(?<![a-z])(?:{_CODES})(?=_))(?![a-z]))"
+_CODE_NAMED = re.compile(
+    r"(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])|(?<=[_(\[])[A-Za-z]{3}(?![A-Za-z])"
+    r"|(?<![A-Za-z])[A-Za-z]{3}(?=_)"
 )
 _DOLLARS_ELSEWHERE = re.compile(
     r"(?<![A-Za-z])(?:C|CA|A|AU|NZ|HK|S|SG|NT|TW|MX|Mex|R|Z|J|TT|BZ|EC|FJ|N|B|BD|Bds|RD|CI|WS|T|SI"
@@ -334,21 +336,25 @@ class _Spans:
 def _figures_in(source: str, spans: _Spans) -> list[float]:
     text, cells = _read(source)
     figures = [cell for cell in cells if cell in spans]
+    written: set[float] = set()
     for found in _FIGURE.finditer(text):
         value = _amount(found)[0]
-        if value in cells or value not in spans:
+        if value in cells or value in written or value not in spans:
             continue
-        money = found.group("sign") or found.group("word")
+        sign = found.group("sign") or found.group("word")
+        money = sign or found.group("scale")
+        digits = found.start("digits")
+        grouped = "," in found.group("digits") and (digits == 0 or text[digits - 1] != ",")
+        if not (money or grouped or value >= 1000):
+            continue
         reach = max(0, found.start() - _LABEL_REACH)
         if _in_another_currency(found, text, reach):
             continue
-        if not money and (_COUNTED.match(text, found.end()) or _count_labelled(found, text)):
+        if not sign and (_COUNTED.match(text, found.end()) or _count_labelled(found, text)):
             continue
-        money = money or found.group("scale")
-        digits = found.start("digits")
-        grouped = "," in found.group("digits") and (digits == 0 or text[digits - 1] != ",")
-        if money or grouped or (value >= 1000 and _labelled(found, text)):
+        if money or grouped or _labelled(found, text):
             figures.append(value)
+            written.add(value)
     return figures
 
 
@@ -362,13 +368,21 @@ def _count_labelled(found: re.Match[str], text: str) -> bool:
     return not _MONEY_FOR_A_COUNT.match(text, max(label, reach), count.start())
 
 
+def _code(written: re.Match[str] | None) -> bool:
+    return bool(written) and (not written["code"] or written["code"] in _CODES)
+
+
+def _names_currency(text: str, start: int = 0, end: int = sys.maxsize) -> bool:
+    return any(code.group(0).upper() in _CODES for code in _CODE_NAMED.finditer(text, start, end))
+
+
 def _in_another_currency(found: re.Match[str], text: str, reach: int) -> bool:
     start = found.start()
     line = max(reach, text.rfind("\n", reach, start) + 1)
     return bool(
-        _CURRENCY_BEFORE.search(text, reach, start)
-        or _CURRENCY_NAMED.search(text, line, start)
-        or _CURRENCY_AFTER.match(text, found.end())
+        _code(_CURRENCY_BEFORE.search(text, reach, start))
+        or _names_currency(text, line, start)
+        or _code(_CURRENCY_AFTER.match(text, found.end()))
         or (
             (found.group("sign") or "").startswith("$")
             and _DOLLARS_ELSEWHERE.search(text, reach, start)
@@ -571,7 +585,7 @@ def _sheet(text: str) -> tuple[str, set[float]]:
             money = money if not line.strip() else []
         elif not any(_CELL_NUMBER.fullmatch(cell) for cell in cells):
             named = [_names_money(cell) for cell in cells]
-            priced = any(named) or any(_CURRENCY_NAMED.search(cell) for cell in cells)
+            priced = any(named) or any(_names_currency(cell) for cell in cells)
             money = named if priced else money
         else:
             by_row = _names_money(cells[0])
@@ -629,9 +643,7 @@ def _names_money(cell: str) -> bool:
     if len(cell) > _LABEL_REACH:
         return False
     label = _LABEL.search(cell + ":") or _MONEY_HEADER.search(cell)
-    return (
-        bool(label) and not _NOT_MONEY.search(label.group(0)) and not _CURRENCY_NAMED.search(cell)
-    )
+    return bool(label) and not _NOT_MONEY.search(label.group(0)) and not _names_currency(cell)
 
 
 def _written(named: tuple[float, float], figures: list[float]) -> bool:

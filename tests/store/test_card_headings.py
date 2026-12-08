@@ -716,3 +716,16 @@ def test_a_card_full_of_dollar_figures_reads_a_large_source_in_a_straight_line()
     # once, they take well under one. The bound leaves room for a busy machine.
     assert time.perf_counter() - start < 5
     assert unwritten == [f"${amount:,}" for amount in amounts if amount >= 126_000]
+
+
+@pytest.mark.parametrize("figure", ["1", "1,000"])
+def test_a_source_of_one_small_number_over_and_over_reads_in_a_straight_line(figure: str) -> None:
+    source = f"{figure} " * 150_000
+
+    start = time.perf_counter()
+    unwritten = unwritten_dollars(f"Pay ${figure} now", source)
+    # Every copy of a number the card names ran the label and currency checks: 300 KB took 7 s.
+    # A number that can't be money, or one already found, skips them. The bound leaves room for a
+    # busy machine.
+    assert time.perf_counter() - start < 5
+    assert unwritten == ([] if "," in figure else [f"${figure}"])
