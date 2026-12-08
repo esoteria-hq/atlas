@@ -47,9 +47,12 @@ from tests.test_this_computer import TASK, navigate, on_this_computer
 from tests.test_this_computer_gives_memory_back import on_this_computer as with_runs_ending
 from tests.test_this_computer_window import (
     chrome_launches,
+    close_the_window_as_the_user_does,
     holder,
     in_the_page,
+    quit_chrome_as_its_last_window_closes,
     take_over_in_a_window,
+    users_own_navigation,
 )
 
 KEY_HEADER = {"Authorization": f"Bearer {KEY}"}
@@ -250,10 +253,11 @@ def test_a_watched_chrome_outlasts_its_runs_end_until_10_idle_minutes(
             assert viewer.until(Status).chrome == "closed"
 
 
-def test_a_window_shown_from_the_pane_closes_once_its_run_lets_go_of_the_browser(
+def test_a_window_shown_from_the_pane_hides_once_its_run_lets_go_and_the_pane_stays_live(
     data_dir: Path,
     pages: str,
     recording_chrome: Path,
+    launches: Path,
     a_screen: None,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -269,8 +273,46 @@ def test_a_window_shown_from_the_pane_closes_once_its_run_lets_go_of_the_browser
 
             checks.run()
 
-            assert closed(caplog) == ["here"], "A window the pane watched outlived its run."
-            viewer.until(Status, lambda status: status.chrome == "closed")
+            assert "--headless=new" in chrome_launches(launches)[-1].split(), (
+                "A window the pane watched outlived its run."
+            )
+            viewer.until(Status, lambda status: status.chrome == "live" and not status.window)
+            viewer.painted("red")
+            users_own_navigation(data_dir, "here", f"{pages}/painted.html?paint=green")
+            viewer.painted("green")
+
+            machine.now += 11 * MINUTE
+            checks.run()
+            assert closed(caplog) == ["here"], "The pane kept a hidden Chrome past its idle time."
+
+
+@pytest.mark.parametrize(
+    "close_the_window",
+    [close_the_window_as_the_user_does, quit_chrome_as_its_last_window_closes],
+)
+def test_closing_a_watched_window_leaves_the_pane_live_on_a_hidden_chrome(
+    data_dir: Path,
+    pages: str,
+    recording_chrome: Path,
+    launches: Path,
+    a_screen: None,
+    close_the_window: Callable[[Path, str], None],
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
+        assert navigate(service, f"{pages}/painted.html?paint=red").status_code == 200
+        with watching(service) as viewer:
+            viewer.painted("red")
+            assert service.post("/screen/show", json={"task_id": "here"}).status_code == 200
+            viewer.until(Status, lambda status: status.window)
+
+            close_the_window(data_dir, "here")
+
+            viewer.until(Status, lambda status: status.chrome == "live" and not status.window)
+            assert "--headless=new" in chrome_launches(launches)[-1].split()
+            assert holder(service, "here") == "atlas"
+            viewer.painted("red")
+            users_own_navigation(data_dir, "here", f"{pages}/painted.html?paint=green")
+            viewer.painted("green")
 
 
 def test_hand_back_with_the_pane_open_keeps_what_the_user_typed_for_the_next_run(
