@@ -33,6 +33,7 @@ from atlas import bringing, config, paths
 from atlas.api import drive_changes, drive_comments
 from atlas.connections.reach import Using
 from atlas.integrations.typesafe import Answers, Choice, Decider, Noul, Question
+from atlas.memory import lessons
 from atlas.proactive import event_messages
 from atlas.store import (
     event_ownership,
@@ -92,7 +93,9 @@ WATCHED_ITEM = "watched item"
 _ABOUT_THE_USER = (
     "The state is one change in the user's apps (an email, a Slack message, a calendar or "
     "document change, an issue) with an email's list and machine headers, the user's open "
-    "items, the user's rules and the user's standing checks. "
+    "items, the user's rules, the user's standing checks, and what Atlas has learned from past "
+    "feedback (habits that never outrank the user's rules, standing checks, or watched items, "
+    "and are not `users_rule`). "
 )
 _PER_APP = (
     " Email: addressed to the user or their business. Slack: a direct mention or a DM, not channel "
@@ -383,8 +386,8 @@ def left_asleep_unwritten(database: sqlite3.Connection, refs: list[dict[str, str
 
 def state(using: Using, observation: observations.Observation, items: list[open_items.Item]) -> str:
     """What the Decision model reads: the change, the marks a list or a machine left on it
-    (`marks`) and its words (`words`), one line per open item, the user's rules and their
-    standing checks."""
+    (`marks`) and its words (`words`), one line per open item, the user's rules, their standing
+    checks, and learned habits from past feedback."""
     database = using.database
     change = event_messages.noticed(
         observation,
@@ -393,6 +396,7 @@ def state(using: Using, observation: observations.Observation, items: list[open_
     )
     lines = [_item_line(database, item) for item in items] or ["(none)"]
     checks = [f"- {check}" for check in heartbeat_file.checks()] or ["(none)"]
+    learned = lessons.prompt_block(using.clock().date())
     return (
         "The change:\n"
         + (change + marks(observation) + "\n" + words(observation))[:_NOTICE_CHARS]
@@ -402,6 +406,9 @@ def state(using: Using, observation: observations.Observation, items: list[open_
         + (rules() or "(none)")
         + "\n\nWhat the user asked Atlas to keep watching (standing checks):\n"
         + "\n".join(checks)
+        + "\n\nWhat Atlas has learned from past feedback (habits; outranked by user rules and"
+        + " standing checks):\n"
+        + (learned or "(none)")
     )
 
 
