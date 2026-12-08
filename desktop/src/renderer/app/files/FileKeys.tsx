@@ -1,11 +1,12 @@
 // A file's keys in What Atlas did and Documents: Download, Open in its app, or Save to Drive.
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DrivePlace, DriveRefusal, OpenFile } from "../../api/files";
 import { sessionFilesKey } from "../../api/session-files";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
+import { FoldLayer } from "../../components/open-layer";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -49,6 +50,8 @@ export function FileKeys({
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const showingShares = useStore($sharingNext) === file.id;
+  const shareKey = useRef<HTMLButtonElement>(null);
+  const shareReturn = useRef<HTMLElement>(null);
   const [placing, setPlacing] = useState(false);
   const [drive, setDrive] = useState<DrivePlace>();
   const driveFile = file.driveFile;
@@ -125,6 +128,7 @@ export function FileKeys({
         )}
         {file.retained && (
           <Button
+            ref={shareKey}
             variant="ghost"
             size="sm"
             aria-pressed={showingShares}
@@ -166,7 +170,19 @@ export function FileKeys({
           </Button>
         )}
       </div>
-      {showingShares && file.retained && <SharePanel file={file} />}
+      {showingShares && file.retained && (
+        <>
+          <FoldLayer
+            onClose={() => {
+              const key = shareKey.current;
+              shareReturn.current = key?.disabled ? key.closest("main") : key;
+              $sharingNext.set(null);
+            }}
+            back={shareReturn}
+          />
+          <SharePanel file={file} />
+        </>
+      )}
       {offline && !drive && !driveFile && (
         <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
           <Icon name="globe" size="xs" />
