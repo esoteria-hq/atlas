@@ -81,7 +81,7 @@ async def ask_whole_cloud_computer[T](context: ToolContext, ask: Ask[T]) -> T:
     return await _ask(context, ask, task_asker)
 
 
-def _asker(context: ToolContext, owner: tasks.Task | None) -> Asker:
+def _asker(context: ToolContext, owner: tasks.Task | None, *, browser_only: bool = False) -> Asker:
     session_id = owner.session_id if owner else context.session_id
     return Asker(
         session_id,
@@ -91,24 +91,31 @@ def _asker(context: ToolContext, owner: tasks.Task | None) -> Asker:
         context.authority_guard,
         context.expected_evidence,
         task_folders.folder_of(context.database, session_id, now=context.clock()),
+        browser_only=browser_only,
     )
 
 
-def run_asker(context: ToolContext) -> Asker:
-    """The browser owner (`tasks.browser_owner`) and session, with its chat task folder."""
-    owner = tasks.browser_owner(context.database, context.task) if context.task else None
-    return _asker(context, owner)
-
-
-def task_asker(context: ToolContext) -> Asker:
-    """The run's own task (or parent for computerUse), without chaining across chat messages."""
+def _own_task(context: ToolContext) -> tasks.Task | None:
     owner = context.task
     while owner is not None and owner.subagent_type == "computerUse" and owner.parent_id:
         parent = tasks.find(context.database, owner.parent_id)
         if parent is None:
             break
         owner = parent
-    return _asker(context, owner)
+    return owner
+
+
+def run_asker(context: ToolContext) -> Asker:
+    """The browser owner (`tasks.browser_owner`) and session, with its chat task folder."""
+    own = _own_task(context)
+    owner = tasks.browser_owner(context.database, context.task) if context.task else None
+    borrowed = owner is not None and own is not None and owner.id != own.id
+    return _asker(context, owner, browser_only=borrowed)
+
+
+def task_asker(context: ToolContext) -> Asker:
+    """The run's own task (or parent for computerUse), without chaining across chat messages."""
+    return _asker(context, _own_task(context))
 
 
 async def or_stop[T](context: ToolContext, waiting: Awaitable[T]) -> T:

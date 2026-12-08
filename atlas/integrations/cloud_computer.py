@@ -142,6 +142,7 @@ def _task(asker: Asker) -> dict[str, Any]:
         "trigger": asker.trigger,
         "task_id": asker.task_id,
         "epoch": asker.epoch,
+        **({"browser_only": True} if asker.browser_only else {}),
     }
 
 
@@ -177,7 +178,7 @@ class CloudComputer:
         self._holding: dict[str, Asker] = {}
         self._presses = screens.Presses()
         self._acted: dict[str, float] = {}
-        self._claims: dict[str, int] = {}
+        self._claims: dict[tuple[str, bool], int] = {}
         self._storage_policy: tuple[int, int] | None = None
         self.has_home_folder = True
         self.wake_recovery = MachineWake(
@@ -226,7 +227,7 @@ class CloudComputer:
         if asker is None:
             return
         if asker.task_id:
-            self._claims.pop(asker.task_id, None)
+            self._claims.pop((asker.task_id, asker.browser_only), None)
         await release_turn(self._http, asker)
 
     async def action_evidence(
@@ -435,8 +436,8 @@ class CloudComputer:
     async def renew_tasks(self, active_ids: frozenset[str]) -> None:
         """Renew already claimed executions without waking an unused computer."""
         selected = [
-            {"task_id": task_id, "epoch": epoch}
-            for task_id, epoch in self._claims.items()
+            {"task_id": task_id, "epoch": epoch, **({"browser_only": True} if browser else {})}
+            for (task_id, browser), epoch in self._claims.items()
             if task_id in active_ids
         ]
         if not selected:
@@ -447,7 +448,8 @@ class CloudComputer:
             )
             answer = answered(response, response_object(response))
             for task_id in answer.get("rejected", []):
-                self._claims.pop(task_id, None)
+                self._claims.pop((task_id, False), None)
+                self._claims.pop((task_id, True), None)
         except (httpx.HTTPError, CloudComputerError):
             logger.warning("Cloud browser ownership heartbeat did not arrive.")
 
@@ -482,18 +484,9 @@ class CloudComputer:
     async def claim_task(self, asker: Asker) -> None:
         if asker.task_id is None or asker.epoch is None:
             return
-        response = await self._send(
-            "/tasks/claim",
-            {
-                "session_id": asker.session_id,
-                "trigger": asker.trigger,
-                "task_id": asker.task_id,
-                "epoch": asker.epoch,
-            },
-            session_id=asker.session_id,
-        )
+        response = await self._send("/tasks/claim", _task(asker), session_id=asker.session_id)
         answered(response, response_object(response))
-        self._claims[asker.task_id] = asker.epoch
+        self._claims[(asker.task_id, asker.browser_only)] = asker.epoch
 
     async def _post_unwoken(
         self,
@@ -533,7 +526,9 @@ class CloudComputer:
         if asker.task_id is None or asker.epoch is None:
             return
         stop_answered(await self._post_unwoken("/tasks/stop", _task(asker), _STOP_PENDING))
-        self._claims.pop(asker.task_id, None)
+        self._claims.pop((asker.task_id, asker.browser_only), None)
+        if not asker.browser_only:
+            self._claims.pop((asker.task_id, True), None)
 
     async def delete_task(self, asker: Asker) -> None:
         """Permanently revoke and remove task resources, without waking the computer
@@ -541,7 +536,8 @@ class CloudComputer:
         response = await self._post_unwoken("/tasks/delete", _task(asker), _CLEANUP_PENDING)
         answered(response, response_object(response))
         if asker.task_id:
-            self._claims.pop(asker.task_id, None)
+            self._claims.pop((asker.task_id, False), None)
+            self._claims.pop((asker.task_id, True), None)
             self.updates.forgotten(asker.task_id)
 
     async def command_status(self, command_id: str, asker: Asker) -> dict[str, Any]:

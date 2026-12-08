@@ -255,7 +255,9 @@ def test_the_chrome_a_message_carries_on_in_is_renewed_while_it_runs(
 
     [browsed_at] = {each["epoch"] for each in _browsed(fake_cloud_computer, asked)}
     assert browsed_at > max(first.at)
-    assert {"task_id": first.task, "epoch": browsed_at} in renewal.body["tasks"]
+    assert {"task_id": first.task, "epoch": browsed_at, "browser_only": True} in renewal.body[
+        "tasks"
+    ]
 
 
 def test_a_lease_that_ran_out_unreleased_leaves_the_chat_browsing_in_its_chrome(

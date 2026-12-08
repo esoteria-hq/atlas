@@ -465,7 +465,8 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
                     self.fences.stop(body)
                 else:
                     self.fences.delete(body)
-                self._coding_task_stopped(body["task_id"])
+                if path == "/tasks/delete" or not body.get("browser_only"):
+                    self._coding_task_stopped(body["task_id"])
                 return answer(200, {})
             case "/tasks/claim":
                 return self.fences.claim(body)

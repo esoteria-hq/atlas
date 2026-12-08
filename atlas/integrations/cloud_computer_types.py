@@ -254,6 +254,7 @@ class Asker:
     before_dispatch: Callable[[], None] | None = None
     expected_evidence: str | None = None
     folder: str | None = None
+    browser_only: bool = False
 
     def __post_init__(self) -> None:
         # The service's published wire knows background jobs, not the engine's Round kind.
