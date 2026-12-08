@@ -25,7 +25,7 @@ import { SessionMenu } from "./SessionMenu";
 import { NAME_LANDED, sessionName, useNameLanded } from "./session-name";
 import { every, nextFrame } from "../../lib/timers";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
-import { RailIcon, StoppedMark } from "../shell/RailIcon";
+import { RailIcon } from "../shell/RailIcon";
 
 const RAIL_SESSIONS = 15;
 
@@ -252,7 +252,6 @@ export function FoldedChats({
               >
                 <RailIcon name="chat" size="s" />
                 <span className={NAME_FADE}>{title}</span>
-                {waits && <StoppedMark />}
               </DropdownMenuItem>
             );
           })}
@@ -376,7 +375,6 @@ function SessionRow({
             )}
             {name}
           </span>
-          {waits && <StoppedMark />}
         </button>
       )}
       {fresh && (

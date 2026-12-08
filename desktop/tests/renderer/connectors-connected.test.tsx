@@ -63,7 +63,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Connectors: connected apps", () => {
-  it("lists what needs you first, then each app that reads, as cards whose descriptions say when and as whom", async () => {
+  it("lists what needs you first in red, then each app as whom it's connected, as cards whose descriptions say when", async () => {
     const { user } = await openConnectors();
     await screen.findByRole("region", { name: "Connected" });
     (document.activeElement as HTMLElement | null)?.blur();
@@ -81,8 +81,15 @@ describe("Connectors: connected apps", () => {
         name: "Reconnect HubSpot",
       }),
     ).toBeInTheDocument();
-    expect(within(tile("HubSpot, needs you")).getByText("Needs reconnecting")).toBeInTheDocument();
-    expect(within(tile("Google")).getByText("Reading")).toBeInTheDocument();
+    const lost = within(tile("HubSpot, needs you")).getByText("Needs reconnecting");
+    expect(lost.parentElement).toHaveClass("text-warn");
+    expect(lost.parentElement?.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    const who = within(tile("Google")).getByText("dana@whitfieldfreight.com");
+    expect(who).toHaveClass("truncate");
+    expect(who).toHaveAttribute("title", "dana@whitfieldfreight.com");
+    expect(who.parentElement).not.toHaveClass("text-warn");
+    expect(who.parentElement?.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(within(tile("Gong")).getByText("Connected")).toBeInTheDocument();
     expect(tile("Google")).toHaveAccessibleDescription(
       "dana@whitfieldfreight.com · Gmail, Calendar, Drive.",
     );
@@ -143,7 +150,7 @@ describe("Connectors: connected apps", () => {
         within(rail()).getByRole("button", { name: /account and settings/ }),
       ).not.toHaveTextContent("Connectors need a look"),
     );
-    expect(within(tile("HubSpot")).getByText("Reading")).toBeInTheDocument();
+    expect(within(tile("HubSpot")).getByText("Connected")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "HubSpot stopped working" })).toBeNull();
     expect(within(connected()).getByRole("heading", { name: "Connected 3" })).toBeInTheDocument();
   });

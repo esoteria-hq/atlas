@@ -40,9 +40,17 @@ for (const platform of ["darwin", "win32"]) {
       const tile = within(screen.getByRole("region", { name: "Connected" })).getByRole("article", {
         name: "Obsidian",
       });
-      expect(tile).toHaveTextContent("/notes/Sales");
+      const vaultWord = within(tile).getByText("Sales");
+      expect(vaultWord).toHaveAttribute("title", "/notes/Sales");
+      expect(vaultWord.parentElement?.querySelector('[aria-hidden="true"]')).toBeNull();
+      expect(tile).toHaveAccessibleDescription(/\/notes\/Sales/);
+      expect(tile).toHaveAttribute("title", expect.stringContaining("/notes/Sales"));
       await user.click(within(tile).getByRole("button", { name: "Manage Obsidian" }));
       const manage = await screen.findByRole("dialog", { name: "Obsidian" });
+      expect(within(manage).getByText("Connected · Sales")).toHaveAttribute(
+        "title",
+        "/notes/Sales",
+      );
       expect(manage).toHaveTextContent("/notes/Sales");
       expect(within(manage).getByRole("button", { name: "Change vault" })).toBeInTheDocument();
       await user.click(within(manage).getByRole("button", { name: "Disconnect" }));

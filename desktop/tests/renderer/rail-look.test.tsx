@@ -9,8 +9,7 @@ const strokes = (box: Element) =>
   [...box.querySelectorAll("svg[data-icon]")].map(
     (icon) => `${icon.getAttribute("data-icon")} ${icon.getAttribute("stroke-width")}`,
   );
-const allRail = (box: Element) =>
-  strokes(box).filter((drawn) => !drawn.endsWith(" 1.7") && !drawn.startsWith("pause "));
+const allRail = (box: Element) => strokes(box).filter((drawn) => !drawn.endsWith(" 1.7"));
 
 describe("the rail's look", () => {
   it("draws Search, the pages, the Work row and the account row in the rail's glyphs", async () => {
