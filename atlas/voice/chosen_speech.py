@@ -93,9 +93,7 @@ class ChosenFiles:
     """A recording or video the user sent in chat. One `ParakeetFiles` per local model, so its
     files are heard one at a time."""
 
-    def __init__(
-        self, models: LocalModels, database: sqlite3.Connection | None = None
-    ) -> None:
+    def __init__(self, models: LocalModels, database: sqlite3.Connection | None = None) -> None:
         self._models = models
         self._database = database
         self._local: dict[str, ParakeetFiles] = {}
@@ -126,9 +124,7 @@ class ChosenFiles:
 class ChosenMeetings:
     """A meeting's recording, with Nemotron's speaker labels when a local model hears it."""
 
-    def __init__(
-        self, models: LocalModels, database: sqlite3.Connection | None = None
-    ) -> None:
+    def __init__(self, models: LocalModels, database: sqlite3.Connection | None = None) -> None:
         self._models = models
         self._database = database
         self._local: dict[str, ParakeetMeetings] = {}

@@ -134,7 +134,9 @@ async def remove_key(connection: RpcConnection, params: SpeechProviderParams) ->
 
 def view(models: LocalModels) -> SpeechView:
     """The models as they are now, the chosen one's id first among what the page reads."""
-    active = speech_model() if speech_models.runtime_supported() else speech_keys.active_speech_model()
+    active = (
+        speech_model() if speech_models.runtime_supported() else speech_keys.active_speech_model()
+    )
     return SpeechView(
         chosen=active.id,
         local=[_local_view(model, models) for model in speech_models.LOCAL],
