@@ -56,12 +56,12 @@ describe("a local connector's status in its Manage panel", () => {
     ["off", source("off"), "Off"],
     ["feeds waiting for the cloud computer", feeds, WAITS_FOR_THE_CLOUD_COMPUTER],
   ])("%s: the head and the Status row say the same", (_, c, words) => {
-    expect(localStatus(c, false)).toEqual({ words, lost: false });
+    expect(localStatus(c, false)).toEqual({ words, health: "off" });
     expect(localRowStatus(c, false, NOW)).toBe(words);
   });
 
   it("on: the head says its card's status and the row its last read", () => {
-    expect(localStatus(source("on"), false)).toEqual({ words: "Reading", lost: false });
+    expect(localStatus(source("on"), false)).toEqual({ words: "Connected", health: "ok" });
     expect(localRowStatus(source("on"), false, NOW)).toBe("Working");
   });
 });
