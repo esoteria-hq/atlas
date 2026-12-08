@@ -254,11 +254,17 @@ function SwitchNotice({
       </p>
       <NoticeWords notice={notice} recipient={recipient} />
       {forgetsWhatItRead(c) && (
-        <WhatItReadChoice
-          label={`What Atlas already read from ${c.account ?? "this account"}`}
-          read={read}
-          onChoose={setRead}
-        />
+        <>
+          <p className="m-0 text-meta text-ink-2">
+            Once you've switched, what should Atlas do with what it already read from{" "}
+            {c.account ?? "this account"}?
+          </p>
+          <WhatItReadChoice
+            label={`What Atlas already read from ${c.account ?? "this account"}`}
+            read={read}
+            onChoose={setRead}
+          />
+        </>
       )}
       <AgreeKeys
         notice={notice}

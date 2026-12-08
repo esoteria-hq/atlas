@@ -72,7 +72,6 @@ TEAM = "11111111-1111-4111-8111-111111111111"
 ISSUE = "22222222-2222-4222-8222-222222222222"
 SECRET = "verification-webhook-secret"
 ADDRESS = "rep@verification.example"
-SWITCHED_TO = "switched@verification.example"
 PILOT_ITEM = "Progress the customer pilot through proposal and acceptance."
 # The rule Auto Review suggests for `issue-after-send`'s held issue.
 ISSUE_RULE = "File Linear issues for the user's pilots"
@@ -124,15 +123,11 @@ class Fixture:
         self.address = ADDRESS
         self.connection = ""
         self.sequence = 0
-        # How far the engine's clock runs ahead (`clock`): a chat card's 30 minutes, at once; as
-        # far as the engine before a restart left it.
+        # How far the clock runs ahead (`clock`), as a restart left it: a chat card's 30 minutes.
         self.ahead = productivity_scenarios.saved_ahead()
         self.web = web_found.SyntheticWeb()
         self.google.accept_code("verification-google-code", ADDRESS, name="Verification Rep")
-        # Another account to land on, for Switch account (features/connectors.md).
-        self.google.accept_code(
-            "verification-google-switch", SWITCHED_TO, name="Verification Switch"
-        )
+        self.google.accept_code("verification-google-switch", "switched@verification.example")
         self.google.mailbox(ADDRESS).add(
             Mail(
                 "pilot-thread",

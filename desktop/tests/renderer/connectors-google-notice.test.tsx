@@ -258,6 +258,9 @@ describe("Switch Google account", () => {
     const old = engine.connect("priya@acme.com");
     const { user, drawer, openSignIn } = await switchFrom(engine);
 
+    expect(drawer).toHaveTextContent(
+      "Once you've switched, what should Atlas do with what it already read from priya@acme.com?",
+    );
     const choice = within(drawer).getByRole("radiogroup", {
       name: "What Atlas already read from priya@acme.com",
     });
