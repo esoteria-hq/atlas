@@ -47,7 +47,9 @@ the card "what needs me?" brings up; it is drawn unlit, P-R197: no light, no mai
 invitation, its yes the window's quiet key in the same place, `.sheet-act[data-quiet]`), which stays as it was, decided by a click or a spoken "not
 now" (a change or a figure said still reaches it, deciding nothing); a change said, "make it shorter", calls `approval.revise` and the card waits
 again as rewritten, "Changed. It waits for your yes.", never a second card; a figure, "it's worth
-30k", calls `approval.value` at once, "Set to $30,000. It waits for your yes."; the engine's
+30k", calls `approval.value` at once, "Set to $30,000. It waits for your yes.", and "forget my
+figure" takes the user's figure back the same way, "Forgot your figure. It waits for your yes.",
+or says "No figure of yours on this card." when it carries none; the engine's
 refusal is said on the card; "show me the next one" and anything else run as an ordinary press),
 go at once, with no Undo (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md):
 `approval.decide` on main's connection with `by` pressed or spoken, and the sheet then says what

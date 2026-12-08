@@ -13,7 +13,7 @@ from atlas.api.method_answers import after_the_answer, answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import card_worth
 from atlas.store import financial_corrections
-from atlas.store.approvals import find_card
+from atlas.store.approvals import Card, find_card
 from atlas.store.db import transaction
 
 if TYPE_CHECKING:
@@ -26,6 +26,8 @@ async def value(connection: RpcConnection, params: ApprovalValueParams) -> Appro
     if card is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, f"No approval card '{params.approval_id}'.")
     now = connection.accounts.clock().timestamp()
+    if params.amount_cents is None:
+        return _forget(connection, card, now=now)
     try:
         with transaction(database):
             said = card_worth.say(
@@ -50,6 +52,16 @@ async def value(connection: RpcConnection, params: ApprovalValueParams) -> Appro
         card_worth.onto_the_deal(said, now=now)
     after_the_answer(partial(connection.accounts.desk.published, card))
     return ApprovalValueResult(card=card_viewed(database, card, now=now))
+
+
+def _forget(connection: RpcConnection, card: Card, *, now: float) -> ApprovalValueResult:
+    try:
+        others = card_worth.forget(connection.database, card, now=now)
+    except card_worth.FigureRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    for each in (card, *others):
+        after_the_answer(partial(connection.accounts.desk.published, each))
+    return ApprovalValueResult(card=card_viewed(connection.database, card, now=now))
 
 
 CARD_VALUE_ANSWERS = (answered_by(APPROVAL_VALUE, value),)

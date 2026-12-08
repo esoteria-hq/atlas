@@ -82,7 +82,7 @@ async function approvalsWith(cards: ApprovalCard[], keys?: FakeKeys) {
     engine.reader.reads(words, { verb: "value", amount, currency, book });
     return page.say(words);
   };
-  return { ...page, engine, say };
+  return { ...page, engine, say, speak: page.say };
 }
 
 const region = (name: string) => screen.getByRole("region", { name });
@@ -138,6 +138,39 @@ describe("the rep's own figure", () => {
         /^Atlas couldn't set your figure\. Which currency/,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("“forget my figure” over a card carrying the user's figure puts Atlas's back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine, say, speak } = await approvalsWith([EMAIL]);
+    const card = region(EMAIL.summary);
+    await say("it's worth 30k", 30_000, null);
+    await waitFor(() => expect(card).toHaveTextContent("Grow: $30,000 Grow · You said"));
+
+    engine.reader.reads("forget my figure", { verb: "forget_figure" });
+    expect(await speak("forget my figure")).toMatchObject({
+      kind: "acted",
+      notice: "Forgetting your figure.",
+      short: "Forgetting your figure.",
+    });
+
+    await waitFor(() => expect(card).toHaveTextContent("Grow: $40,000"));
+    expect(card).not.toHaveTextContent("You said");
+    expect(engine.cardValues.said.at(-1)).toEqual({ approval_id: EMAIL.id, amount_cents: null });
+  });
+
+  it("“forget my figure” over a card with Atlas's figure only is refused, and nothing is sent", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { engine, speak } = await approvalsWith([EMAIL]);
+
+    engine.reader.reads("forget my figure", { verb: "forget_figure" });
+    expect(await speak("forget my figure")).toMatchObject({
+      kind: "refused",
+      notice: "No figure of yours on this card.",
+    });
+    await undoRunsOut();
+
+    expect(engine.cardValues.said).toEqual([]);
   });
 
   it("a figure the engine refuses says why on the card", async () => {

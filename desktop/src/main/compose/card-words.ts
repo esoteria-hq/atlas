@@ -7,5 +7,5 @@ export const decides = (verb: ComposeAppActResult["verb"]): verb is CapsuleDecis
 
 export function cardTakes(act: ComposeAppActResult): boolean {
   if (act.verb === "value") return !!act.amount && act.amount > 0;
-  return act.verb === "revise" || decides(act.verb);
+  return act.verb === "revise" || act.verb === "forget_figure" || decides(act.verb);
 }

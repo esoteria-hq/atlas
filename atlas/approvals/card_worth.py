@@ -7,7 +7,13 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from atlas import config
-from atlas.store import card_worth, financial_corrections, payment_tags, rolodex_people
+from atlas.store import (
+    card_worth,
+    financial_corrections,
+    payment_tags,
+    rolodex_history,
+    rolodex_people,
+)
 from atlas.store.approvals import Card, find_card
 from atlas.store.card_recipients import recipients
 from atlas.store.db import transaction
@@ -25,6 +31,7 @@ from atlas.store.worth import (
 logger = logging.getLogger(__name__)
 
 _YOU_SAID_ON = "You said on "
+_FORGOT_ON_A_CARD = "Forget my figure, on a card"
 
 
 class FigureRefused(Exception):
@@ -83,13 +90,12 @@ def onto_the_deal(figure: Worth, *, now: float) -> None:
     on no deal, or a page or deal gone since, changes nothing."""
     if figure.deal_id is None:
         return
-    said = amount_words(figure.amount_cents, figure.currency)
     whole, cents = divmod(figure.amount_cents, 100)
     day = datetime.fromtimestamp(now, config.rep_timezone() or UTC).date()
     try:
         rolodex_people.update_deal(
             figure.deal_id,
-            why=f"The user said the {figure.deal_id.partition('#')[2]} is worth {said}",
+            why=f"The user said {_worth_words(figure)}",
             today=edit_day(now),
             by="user",
             amount=figure.amount_cents / 100 if cents else whole,
@@ -98,6 +104,42 @@ def onto_the_deal(figure: Worth, *, now: float) -> None:
         )
     except Refused as refused:
         logger.warning("The user's figure stays off %s: %s", figure.deal_id, refused)
+
+
+def forget(database: sqlite3.Connection, card: Card, *, now: float) -> list[Card]:
+    """Forget the user's figure for the card everywhere saying it put it: the card, its financial
+    correction, and the deal change `onto_the_deal` made, put back as Undo in History does, which
+    takes it off every other card carrying it. Returns those other cards. A deal page changed since
+    keeps the figure. Raises FigureRefused for a payment."""
+    figure = card_worth.reps_figure(database, card.id)
+    _off_the_card(database, card, now=now)
+    if figure is None or figure.deal_id is None:
+        return []
+    before = rolodex_people.deals()
+    company = figure.deal_id.partition("#")[0]
+    said = f"The user said {_worth_words(figure)}"
+    try:
+        change = next(
+            (c for c in rolodex_history.history(company) if c.by == "user" and c.why == said),
+            None,
+        )
+        if change is None:
+            return []
+        rolodex_history.undo(
+            change.id,
+            by="user",
+            why=f"The user took back saying {_worth_words(figure)}",
+            users_word=_FORGOT_ON_A_CARD,
+        )
+    except Refused as refused:
+        logger.warning("The user's figure stays on %s: %s", figure.deal_id, refused)
+        return []
+    return off_the_cards(database, before, now=now)
+
+
+def _worth_words(figure: Worth) -> str:
+    deal = (figure.deal_id or "").partition("#")[2]
+    return f"the {deal} is worth {amount_words(figure.amount_cents, figure.currency)}"
 
 
 def off_the_cards(
@@ -117,11 +159,15 @@ def off_the_cards(
             card = find_card(database, card_id)
             if card is None:
                 continue
-            with transaction(database):
-                say(database, card, None, currency=None, book=None, now=now)
-                financial_corrections.say(database, "approval:" + card.id, None, None, None, now)
+            _off_the_card(database, card, now=now)
             taken.append(card)
     return taken
+
+
+def _off_the_card(database: sqlite3.Connection, card: Card, *, now: float) -> None:
+    with transaction(database):
+        say(database, card, None, currency=None, book=None, now=now)
+        financial_corrections.say(database, "approval:" + card.id, None, None, None, now)
 
 
 def worth_of(card: Card, *, reaching: Sequence[str] = ()) -> Worth | None:

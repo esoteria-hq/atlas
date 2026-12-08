@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.approvals import card_worth
 from atlas.store.approvals import create_card
 from atlas.store.db import connect
 from atlas.store.rolodex_pages import INDEX, Change, read, write
@@ -56,6 +57,25 @@ def emailed(fake_openai: FakeOpenAI, rpc: Rpc, to: str) -> Json:
     session_id = rpc.call("session.create")["session_id"]
     events = rpc.submit(session_id, "Email: " + json.dumps(arguments))
     return next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+
+def emailed_twice(fake_openai: FakeOpenAI, rpc: Rpc) -> tuple[str, str]:
+    """Two cards to Priya on the Acme pilot, each worth the pilot to Atlas; their ids."""
+    first = emailed(fake_openai, rpc, "priya@acme.com")
+    with closing(connect()) as database:
+        second = create_card(
+            database,
+            session_id=first["session_id"],
+            tool_call_id="call-2",
+            connection_id=None,
+            account=ACCOUNT,
+            kind="email.send",
+            payload={"to": ["priya@acme.com"], "subject": "Pilot", "body": "Friday works too."},
+            summary="Email Priya Shah",
+            now=READ_ON,
+        )
+        card_worth.value(database, second)
+    return first["id"], second.id
 
 
 def updated(rpc: Rpc, card_id: str) -> Json:
@@ -380,3 +400,58 @@ def test_a_figure_on_a_card_of_no_deal_changes_no_rolodex_page(
 
     assert rpc.call("rolodex.history")["changes"] == before
     assert acme_pilot(rpc)["amount"] == 40_000
+
+
+def test_forgetting_the_users_figure_puts_back_every_place_it_was_said(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    write_pilot(body=ACME_SAYS.format("40,000", "40k"))
+    researched_as_an_answer(fake_openai)
+    card = emailed(fake_openai, rpc, "priya@acme.com")
+    assessed(rpc, card["id"])
+    rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": 3_000_000})
+
+    forgot = rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": None})
+
+    assert forgot["card"]["value"]["by"] == "atlas"
+    assert money(rpc, card["id"]) == (
+        {"deals": (40_000, "USD")},
+        {"words": ACME_SAYS.format("40,000", "40k")},
+        {"card": (4_000_000, "atlas")},
+        {"tag": ("answer", None)},
+        {"home": []},
+    )
+    [change, *_] = rpc.call("rolodex.history", {"path": "companies/acme.md"})["changes"]
+    assert (change["by"], change["why"]) == (
+        "user",
+        "You took back saying the Acme pilot is worth $30,000",
+    )
+
+
+def test_forgetting_the_users_figure_on_one_card_takes_it_off_every_card_carrying_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    first, second = emailed_twice(fake_openai, rpc)
+    for card in (first, second):
+        rpc.call("approval.value", {"approval_id": card, "amount_cents": 3_000_000})
+    rpc.received()
+
+    rpc.call("approval.value", {"approval_id": first, "amount_cents": None})
+
+    assert updated(rpc, second)["value"]["by"] == "atlas"
+    assert acme_pilot(rpc)["amount"] == 40_000
+
+
+def test_a_deal_changed_since_keeps_its_amount_and_the_card_still_forgets_the_figure(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    first, second = emailed_twice(fake_openai, rpc)
+    rpc.call("approval.value", {"approval_id": first, "amount_cents": 3_000_000})
+    rpc.call("approval.value", {"approval_id": second, "amount_cents": 5_000_000})
+
+    forgot = rpc.call("approval.value", {"approval_id": first, "amount_cents": None})
+
+    assert forgot["card"]["value"] == {"deal_id": pilot, **atlas_said()}
+    assert acme_pilot(rpc)["amount"] == 50_000
+    kept = next(c for c in rpc.call("approval.list")["cards"] if c["id"] == second)
+    assert (kept["value"]["amount_cents"], kept["value"]["by"]) == (5_000_000, "rep")

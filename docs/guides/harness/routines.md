@@ -12,7 +12,7 @@ card verb with no card lit is `none`; a phrase that sends comes back alone only 
 word, `sends_plainly`; the model's approve stands only on a plain send word or the yes word
 with no not-yet, condition, joined change or question, `commits_plainly`; a value is `amount`
 and `currency`, the code kept only when the words name it, `currency_named`, so "dollars"
-alone is no currency). Agent.revise_draft makes the change a waiting card's editable fields
+alone is no currency; `forget_figure` takes back the user's own figure). Agent.revise_draft makes the change a waiting card's editable fields
 are asked in words (`draft_revising.py`: one strict-JSON side call answering `revised` with
 the fields given, or `unclear` with a question or `cannot` with why, today's date in the user's
 zone; an answer of any other shape is None); the API checks a revision as an edit and refuses

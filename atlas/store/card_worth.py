@@ -58,8 +58,17 @@ def said_on(database: sqlite3.Connection, deal_id: str, amount_cents: int) -> li
 
 def atlas_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
     """Atlas's own figure for the card, whatever the user said."""
+    return _figure_by(database, card_id, "atlas")
+
+
+def reps_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
+    """The user's own figure for the card, if they gave one."""
+    return _figure_by(database, card_id, "rep")
+
+
+def _figure_by(database: sqlite3.Connection, card_id: str, said_by: SaidBy) -> Worth | None:
     row = database.execute(
-        f"SELECT {_COLUMNS} FROM card_worth WHERE card_id = ? AND said_by = 'atlas'", (card_id,)
+        f"SELECT {_COLUMNS} FROM card_worth WHERE card_id = ? AND said_by = ?", (card_id, said_by)
     ).fetchone()
     return None if row is None else _worth(row)[1]
 

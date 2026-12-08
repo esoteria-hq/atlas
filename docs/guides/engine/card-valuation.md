@@ -90,7 +90,10 @@ leaves it, and research that links the card to a deal carries it there (`carry`;
 benefit other cards stay on), so every card on that deal shows it; the deal's Rolodex page takes it
 as its amount too, as the user's word, its words with it (`card_worth.onto_the_deal`); undoing
 that change (History's Undo or a run's) takes the figure back off every card carrying it, as
-clearing it on the card does, so the page, the cards, their tags and Home say what they said
+clearing it on the card does; clearing it on the card (`approval.value` with no amount, the user's
+"forget my figure", `card_worth.forget`) undoes that change too, found in the company page's History
+by its words, unless the page changed since in a way Undo refuses, when the page keeps it and only
+the card forgets, so the page, the cards, their tags and Home say what they said
 before (`card_worth.off_the_cards`, through `api.rolodex_undone`): clearing puts a card the figure
 joined to its deal's benefit back on the one its latest research gave it, or on none
 (`_back_to_its_research`), so a card that read Answer reads Answer again. Other cards' kept `card_worth`
