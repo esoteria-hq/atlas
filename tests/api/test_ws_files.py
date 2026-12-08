@@ -324,6 +324,15 @@ def test_a_new_google_connection_isnt_offered_find_contacts(
     assert "FindContacts" not in offered_tools(fake_openai, rpc)
 
 
+def test_find_contacts_on_a_new_google_connection_asks_for_microsoft_not_google(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    result, _ = run_tool(fake_openai, rpc, "FindContacts", {"query": "priya"})
+
+    assert "connect Microsoft on the Connectors page" in result["error"]
+    assert "Google" not in result["error"]
+
+
 @pytest.mark.usefixtures("connected_earlier")
 def test_an_account_connected_with_contacts_earlier_is_still_offered_find_contacts(
     fake_openai: FakeOpenAI, rpc: Rpc

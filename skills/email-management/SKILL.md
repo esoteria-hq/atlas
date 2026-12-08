@@ -77,7 +77,7 @@ Atlas can't do this step yet: unsubscribing from mail
 
 - Outlook Mail (the `using-microsoft` skill) for the user's Outlook and Microsoft 365 mailboxes.
 
-- `FindContacts` to look a recipient up in Google and Microsoft contacts, among people the user has emailed and in their company's directory.
+- `FindContacts` to look a recipient up in the contacts of the user's connected accounts, among people the user has emailed and in their company's directory.
 
 - Use `GetDynamicTools` to find other connectors and `Skill` to find related skills.
 
