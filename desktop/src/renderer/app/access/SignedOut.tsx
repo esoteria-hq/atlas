@@ -50,9 +50,9 @@ function shownOf({
 function leadOf(shown: Shown): string {
   switch (shown) {
     case "welcome-get-started":
-      return `Your sales agent. It runs on ${onLinux() ? "this computer" : `your ${computerWord()}`}, works through your mail, calendar and apps, and brings you what needs you.`;
+      return `Your AI agent. It runs on ${onLinux() ? "this computer" : `your ${computerWord()}`}, works through your mail, calendar and apps, and brings you what needs you.`;
     case "welcome-sign-in":
-      return "Your sales agent. It works through your mail, calendar and apps, and brings you what needs you.";
+      return "Your AI agent. It works through your mail, calendar and apps, and brings you what needs you.";
     case "signed-out-self-hosted":
       return "Your Atlas didn't take this computer's key, so Atlas has stopped here. Run atlas setup where Atlas runs, then Check again. Nothing leaves meanwhile, and everything stays: your chats, what Atlas knows and your connections.";
     case "signed-out":

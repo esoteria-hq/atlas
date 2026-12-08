@@ -8,6 +8,7 @@ import { DONE_BEFORE, EngineError, UNSURE } from "../../src/shared/engine-client
 import { TABS } from "../../src/renderer/app/settings/settings-parts";
 import { FakeSettings, FakeUpdates, NO_UPDATER } from "./fake-settings";
 import { FakeAccount } from "./fake-bridge";
+import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
@@ -455,6 +456,50 @@ describe("Settings", () => {
     expect(within(tabs()).getByRole("button", { name: "Privacy" })).toHaveAttribute(
       "aria-current",
       "page",
+    );
+  });
+
+  it("⌘K leaves out hosted and Mac-only Settings tabs on a Self-hosted Linux Atlas", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({
+      engine,
+      sources: new FakeSettings().sources,
+      server: { serverUrl: "http://127.0.0.1:8700", token: "dev", selfHosted: true },
+      platform: "linux",
+    });
+    await user.keyboard("{Control>}k{/Control}");
+    const box = screen.getByRole("combobox", { name: "Search" });
+    for (const hidden of ["billing", "invite", "this mac"]) {
+      await user.clear(box);
+      await user.type(box, hidden);
+      await waitFor(() =>
+        expect(screen.queryByRole("option", { name: new RegExp(`^${hidden}\\b`, "i") })).toBeNull(),
+      );
+    }
+    await user.clear(box);
+    await user.type(box, "model");
+    expect(await screen.findByRole("option", { name: /Model/ })).toBeInTheDocument();
+  });
+
+  it("Account leaves out Atlas mailboxes on a Self-hosted Atlas", async () => {
+    const engine = new FakeEngine();
+    engine.atlasMailboxes.listed = [
+      {
+        address: "sam@mail-example.com",
+        domain: "mail-example.com",
+        status: "ready",
+        ends_at: 1794200000,
+      },
+    ];
+    const { user } = await openMainWindow({
+      engine,
+      sources: new FakeSettings().sources,
+      server: { serverUrl: "http://127.0.0.1:8700", token: "dev", selfHosted: true },
+    });
+    await railTo(user, "Settings");
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Atlas mailboxes" })).toBeNull(),
     );
   });
 

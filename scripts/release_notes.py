@@ -45,7 +45,7 @@ OLD_WORD = re.compile(r"\b(?:rep's|reps'|reps|rep)\b", re.IGNORECASE)  # allow-w
 
 INSTRUCTIONS = """\
 Write the notes the Atlas desktop app shows for its new version, in its What's new panel and on \
-the card that offers the update. Atlas is a proactive sales agent for one person, the user: it \
+the card that offers the update. Atlas is a proactive AI agent for one person, the user: it \
 answers in chats, brings cards to Needs you, writes Documents, runs Routines and keeps the \
 Rolodex, through the apps on Connectors.
 

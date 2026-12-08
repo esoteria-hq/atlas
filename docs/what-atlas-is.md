@@ -7,8 +7,9 @@ something a user can do changes this page in the same PR.
 
 ## In a paragraph
 
-Atlas is a proactive sales agent for one user. A Python engine runs on a server, one profile per
-user, and the user works in a desktop app for Mac and Windows, or in a browser on the website.
+Atlas is a proactive AI agent for one user. A Python engine runs on your computer or a server,
+one profile per user, and the user works in a desktop app for Mac, Linux and Windows, or in a
+browser on the website.
 Atlas reads the user's mail, calendar, Slack and the other apps they connect, keeps a page on
 every person and company they deal with, and works for them in two ways: it answers when asked,
 and it picks up work nobody asked for. It leans to action: it does what it is allowed to and

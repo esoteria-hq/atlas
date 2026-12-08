@@ -290,7 +290,7 @@ describe("reaching Atlas", () => {
     expect(screen.queryByRole("navigation", { name: "Atlas" })).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        "Your sales agent. It works through your mail, calendar and apps, and brings you what needs you.",
+        "Your AI agent. It works through your mail, calendar and apps, and brings you what needs you.",
       ),
     ).toBeVisible();
     expect(
