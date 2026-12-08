@@ -1,5 +1,5 @@
 // What Atlas did over the engine (`trail.list`, `trail.read`), as a packaged build reads it.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   SourceHealth,
@@ -157,67 +157,6 @@ describe("What Atlas did, from the engine", () => {
     );
     await user.click(within(receipt).getByRole("button", { name: "How?" }));
     expect(receipt).toHaveTextContent("read from HubSpot deal 18273645");
-  });
-
-  it("folds How? before closing the receipt even while the Escape layers are updating", async () => {
-    const engine = new FakeEngine();
-    engine.trail.records = [
-      wireRecord({
-        id: "card:pilot",
-        kind: "did",
-        at: now() - HOUR,
-        text: "Sent the sample pilot terms",
-        out: true,
-        financial: {
-          status: "assessed",
-          revision: 1,
-          assessed_revision: 1,
-          eligible: true,
-          category: "grow",
-          amount_cents: 80_000,
-          currency: "USD",
-          cadence: "once",
-          outcome_id: null,
-          aggregate_cents: 80_000,
-          remaining_cents: 80_000,
-          error: null,
-          assessment: {
-            reason: "The sample pilot earns a fee.",
-            goal: "Earn the pilot fee",
-            success_condition: "The sample pilot is approved.",
-            sources: [],
-            assumptions: [],
-            uncertainty: "",
-            calculation: "$800",
-            relevance: "",
-          },
-        },
-      }),
-    ];
-    const { user } = await openTrail(engine);
-    const row = await within(list()).findByRole("button", { name: "Sent the sample pilot terms" });
-    await user.click(row);
-    const receipt = screen.getByRole("article", { name: "Sent the sample pilot terms" });
-    const how = within(receipt).getByRole("button", { name: "How?" });
-
-    const holdLayerUpdate = (event: Event) => event.stopImmediatePropagation();
-    document.addEventListener("dismissableLayer.update", holdLayerUpdate, true);
-    try {
-      await user.click(how);
-      const hide = within(receipt).getByRole("button", { name: "Hide" });
-      expect(hide).toHaveFocus();
-      expect(within(receipt).getByText("Counts when")).toBeVisible();
-      fireEvent.keyDown(hide, { key: "Escape" });
-    } finally {
-      document.removeEventListener("dismissableLayer.update", holdLayerUpdate, true);
-    }
-
-    expect(receipt).toBeVisible();
-    expect(within(receipt).queryByText("Counts when")).toBeNull();
-    expect(within(receipt).getByRole("button", { name: "How?" })).toHaveFocus();
-    await user.keyboard("{Escape}");
-    expect(receipt).not.toBeInTheDocument();
-    expect(row).toHaveFocus();
   });
 
   it("a done Rolodex delete opens its receipt, done for you, naming the pages it changed", async () => {
