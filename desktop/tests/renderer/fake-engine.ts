@@ -546,6 +546,10 @@ export class FakeEngine extends FakeWorkEngine {
         pricing_configured: false,
         storage_month_estimated_usd: null,
         server_month_estimated_usd: null,
+        input_tokens: 0,
+        cached_tokens: 0,
+        output_tokens: 0,
+        reasoning_tokens: 0,
       }),
     "notification.claim": ({ viewing_session_id }, { answer }) =>
       answer({

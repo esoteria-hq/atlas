@@ -487,7 +487,9 @@ describe("Settings", () => {
       {
         address: "sam@mail-example.com",
         domain: "mail-example.com",
-        status: "ready",
+        order_id: "ord-1",
+        months: 1,
+        state: "ready",
         ends_at: 1794200000,
       },
     ];

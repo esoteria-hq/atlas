@@ -2489,6 +2489,7 @@ export interface BringingPage {
   lessons: BringingLesson[] | null;
   week: WeekNumbers;
   changes: LessonChange[];
+  card_valuation?: boolean;
 }
 
 export type BringingReadParams = Record<string, never>;
@@ -2496,6 +2497,11 @@ export type BringingReadParams = Record<string, never>;
 export interface BringingSetLevelParams {
   request_key?: string | null;
   level: "quiet" | "balanced" | "eager";
+}
+
+export interface BringingSetCardValuationParams {
+  request_key?: string | null;
+  enabled: boolean;
 }
 
 /** Both as the user now wants them: null hours is any hour, a null number Atlas's default. */
@@ -4407,6 +4413,10 @@ export interface CostReadResult {
   pricing_configured: boolean;
   storage_month_estimated_usd: number | null;
   server_month_estimated_usd: number | null;
+  input_tokens?: number;
+  cached_tokens?: number;
+  output_tokens?: number;
+  reasoning_tokens?: number;
   research_usage?: ResearchUsage[];
 }
 
@@ -13091,6 +13101,8 @@ export interface RpcMethods {
    * Take a line out of what Atlas noticed; the weekly review learns it again only from later cards.
    */
   "bringing.remove_lesson": { params: BringingRemoveLessonParams; result: BringingPage };
+  /** Switch background dollar valuation on cards on or off. */
+  "bringing.set_card_valuation": { params: BringingSetCardValuationParams; result: BringingPage };
   /** Set how much Atlas brings the user: Quiet, Balanced or Eager. */
   "bringing.set_level": { params: BringingSetLevelParams; result: BringingPage };
   /**

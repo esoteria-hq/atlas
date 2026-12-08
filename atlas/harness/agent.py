@@ -470,6 +470,11 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
+        effort = (
+            self._language_model.effort.run
+            if task.trigger in {"chat", "compose"}
+            else self._language_model.effort.background_run
+        )
         return run_turns(
             RunContext(
                 self._connection,
@@ -477,7 +482,7 @@ class Agent:
                 task.session_id,
                 instructions=prompt,
                 tools=tools,
-                effort=self._language_model.effort.run,
+                effort=effort,
                 reasoning_summary=self._language_model.reasoning_summary,
                 clock=self._clock,
                 zone=zone,

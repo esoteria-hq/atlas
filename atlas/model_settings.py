@@ -27,6 +27,8 @@ class Efforts:
     vision: Effort
     # Short readings of the user's words: a routine sentence, a Compose app act, a draft revision.
     reading: Effort = "low"
+    # Background runs (rounds, routines, wake-ups, tidy-up, card valuation, Rolodex readings).
+    background_run: Effort = "low"
 
 
 @dataclass(frozen=True)

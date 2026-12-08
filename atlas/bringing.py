@@ -30,6 +30,17 @@ def save_level(chosen: Bringing) -> None:
     config.save_line("bringing", json.dumps(chosen))
 
 
+def card_valuation_choice() -> bool | None:
+    """config.yaml's `card_valuation:` switch, or None when unset."""
+    given = config.setting("card_valuation")
+    return given if isinstance(given, bool) else None
+
+
+def save_card_valuation(enabled: bool) -> None:
+    """Save whether Atlas runs background dollar valuation on cards."""
+    config.save_line("card_valuation", "true" if enabled else "false")
+
+
 def default_notifications_a_day() -> int:
     """The most notices a day when the user gave no number: their level's (Quiet 3, Eager 20),
     Balanced's `proactivity.daily_notifications`."""

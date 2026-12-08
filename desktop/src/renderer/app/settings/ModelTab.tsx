@@ -94,9 +94,44 @@ export function ModelTab() {
             provider bills you for what Atlas uses; your own model costs nothing. The key is kept
             sealed and never shown again.
           </p>
+          <UsageSection />
         </>
       )}
     </SettingsFrame>
+  );
+}
+
+function UsageSection() {
+  const engine = useEngine();
+  const usage = useQuery({
+    queryKey: ["profile-costs"],
+    queryFn: () => engine.request("cost.read", {}),
+  });
+  const data = usage.data;
+  if (!data) return null;
+  const input = data.input_tokens ?? 0;
+  const cached = data.cached_tokens ?? 0;
+  const output = data.output_tokens ?? 0;
+  const reasoning = data.reasoning_tokens ?? 0;
+  const total = input + output;
+  const billed = data.model_billed_usd;
+  return (
+    <Group title="Usage">
+      <ul className={ROWS}>
+        <Row title="Recorded tokens">
+          <span className="text-meta text-ink-2 tabular-nums">
+            {total > 0
+              ? `${input.toLocaleString("en-US")} in · ${cached.toLocaleString("en-US")} cached · ${output.toLocaleString("en-US")} out${reasoning > 0 ? ` · ${reasoning.toLocaleString("en-US")} reasoning` : ""}`
+              : "None recorded yet"}
+          </span>
+        </Row>
+        {billed > 0 && (
+          <Row title="Recorded model spend">
+            <span className="text-meta text-ink-2 tabular-nums">${billed.toFixed(4)}</span>
+          </Row>
+        )}
+      </ul>
+    </Group>
   );
 }
 

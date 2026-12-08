@@ -110,6 +110,7 @@ class BringingPage(BaseModel):
     )
     week: WeekNumbers
     changes: list[LessonChange]
+    card_valuation: bool = True
 
 
 class BringingReadParams(BaseModel):
@@ -120,6 +121,12 @@ class BringingSetLevelParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     level: Bringing
+
+
+class BringingSetCardValuationParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
 
 
 class BringingSetWritingFirstParams(Keyed):
