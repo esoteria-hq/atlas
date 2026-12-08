@@ -393,6 +393,8 @@ class Browsers:
         except BaseException:
             await finish_cleanup(entry.browser.close())
             entry.shown = False
+            if form is not None:
+                self._kept_forms.keep(task_id, form)
             raise
         if form is not None:
             await entry.browser.screen.fill(form)
@@ -668,6 +670,8 @@ class Browsers:
             raise
         if (form := self._kept_forms.take(task_id, self.held_fill_values())) is not None:
             await browser.screen.fill(form)
+            if shown:
+                self._kept_forms.keep(task_id, form)
         if shown:
             self._hand_back_when_closed(browser, task_id)
         return OwnedBrowser(

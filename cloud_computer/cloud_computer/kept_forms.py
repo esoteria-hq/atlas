@@ -52,16 +52,23 @@ class KeptForms:
     async def snapshot_shown(
         self, entry: OwnedBrowser, held_values: Callable[[], set[str]]
     ) -> None:
+        browser = entry.browser
         if (
             not entry.shown
             or entry.closed_by_the_user
-            or not entry.browser.running
+            or not browser.running
             or entry.mutex.locked()
         ):
             return
         with contextlib.suppress(Exception):
-            form = await entry.browser.screen.form()
-            if form is None:
+            form = await browser.screen.form()
+            if (
+                form is None
+                or not entry.shown
+                or entry.closed_by_the_user
+                or entry.browser is not browser
+                or entry.mutex.locked()
+            ):
                 return
             cleaned = form.without(held_values())
             if cleaned.fields:
