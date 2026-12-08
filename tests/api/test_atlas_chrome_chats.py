@@ -1,5 +1,5 @@
-"""A chat's messages on Atlas's Chrome: the next message carries on in the Chrome the previous one
-used, and chats never share one."""
+"""A chat's messages in Atlas's Chrome or on a cloud computer: the next message carries on in the
+Chrome the previous one used, and chats never share one."""
 
 import base64
 from collections.abc import Callable
@@ -133,7 +133,7 @@ def test_after_a_stopped_message_the_next_one_browses_in_a_chrome_of_its_own(
     assert second.browsed_as == {second.task}
 
 
-def test_on_a_cloud_computer_each_message_browses_in_a_browser_of_its_own(
+def test_on_a_cloud_computer_a_chats_next_message_browses_in_the_chrome_its_previous_message_used(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
     name_cloud_computer()
@@ -142,7 +142,8 @@ def test_on_a_cloud_computer_each_message_browses_in_a_browser_of_its_own(
     first = _browse(fake_openai, rpc, fake_cloud_computer, session, OPEN_PRICING)
     second = _browse(fake_openai, rpc, fake_cloud_computer, session, READ)
 
-    assert (first.browsed_as, second.browsed_as) == ({first.task}, {second.task})
+    assert first.browsed_as == second.browsed_as == {first.task}
+    assert min(second.at) > max(first.at)
 
 
 def test_a_secure_form_on_the_next_message_fills_the_chrome_it_browses(
