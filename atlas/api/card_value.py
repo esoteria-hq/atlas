@@ -14,7 +14,6 @@ from atlas.api.method_answers import after_the_answer, answered_by
 from atlas.api.rolodex_undone import figures_off
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import card_worth
-from atlas.store import card_worth as kept_worth
 from atlas.store import financial_corrections, rolodex_people
 from atlas.store.approvals import Card, find_card
 from atlas.store.db import transaction
@@ -51,8 +50,8 @@ async def value(connection: RpcConnection, params: ApprovalValueParams) -> Appro
             )
     except (card_worth.FigureRefused, ValueError) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    if said is not None and (change := card_worth.onto_the_deal(said, now=now)):
-        kept_worth.keep_deal_change(database, card.id, change)
+    if said is not None:
+        card_worth.onto_the_deal(database, card.id, said, now=now)
     after_the_answer(partial(connection.accounts.desk.published, card))
     return ApprovalValueResult(card=card_viewed(database, card, now=now))
 

@@ -85,18 +85,19 @@ def say(
     return figure
 
 
-def onto_the_deal(figure: Worth, *, now: float) -> str | None:
-    """Put the user's figure on its deal's Rolodex page, one change Undo there puts back, and
-    return that change's id. A figure on no deal, one the page already says, or a page or deal
-    gone since, changes nothing (None)."""
+def onto_the_deal(database: sqlite3.Connection, card_id: str, figure: Worth, *, now: float) -> None:
+    """Put the user's figure for the card on its deal's Rolodex page, one change Undo there puts
+    back, and keep that change with the card. A figure on no deal, one the page already says, or a
+    page or deal gone since, changes nothing."""
     if figure.deal_id is None:
-        return None
+        return
     whole, cents = divmod(figure.amount_cents, 100)
     day = datetime.fromtimestamp(now, config.rep_timezone() or UTC).date()
+    said = _worth_words(figure)
     try:
-        return rolodex_people.update_deal(
+        change = rolodex_people.update_deal(
             figure.deal_id,
-            why=f"The user said {_worth_words(figure)}",
+            why=f"The user said {said}",
             today=edit_day(now),
             by="user",
             amount=figure.amount_cents / 100 if cents else whole,
@@ -105,30 +106,32 @@ def onto_the_deal(figure: Worth, *, now: float) -> str | None:
         )
     except Refused as refused:
         logger.warning("The user's figure stays off %s: %s", figure.deal_id, refused)
-        return None
+        return
+    if change is not None:
+        card_worth.keep_deal_change(database, card_id, change, said)
 
 
 def forget(database: sqlite3.Connection, card: Card, *, now: float) -> bool:
     """Forget the user's figure for the card everywhere saying it put it: the card, its financial
-    correction, and the deal change `onto_the_deal` made for it, put back as Undo in History does;
-    whether that change was undone. A page changed after it keeps the figure. Raises FigureRefused
-    for a payment."""
-    figure = card_worth.users_figure(database, card.id)
-    change = card_worth.deal_change(database, card.id)
+    correction, and each change `onto_the_deal` made for it, put back newest first as Undo in
+    History does, up to one a later change of the page keeps; whether any was undone. Raises
+    FigureRefused for a payment."""
+    changes = card_worth.deal_changes(database, card.id)
     _off_the_card(database, card, now=now)
-    if figure is None or change is None:
-        return False
-    try:
-        rolodex_history.undo(
-            change,
-            by="user",
-            why=f"The user took back saying {_worth_words(figure)}",
-            users_word=_FORGOT_ON_A_CARD,
-        )
-    except Refused as refused:
-        logger.warning("The user's figure stays on %s: %s", figure.deal_id, refused)
-        return False
-    return True
+    undone = False
+    for change, said in changes:
+        try:
+            rolodex_history.undo(
+                change,
+                by="user",
+                why=f"The user took back saying {said}",
+                users_word=_FORGOT_ON_A_CARD,
+            )
+        except Refused as refused:
+            logger.warning("The user's figure stays on its deal at %s: %s", change[:7], refused)
+            break
+        undone = True
+    return undone
 
 
 def _worth_words(figure: Worth) -> str:
@@ -167,6 +170,7 @@ def _off_the_card(database: sqlite3.Connection, card: Card, *, now: float) -> No
     with transaction(database):
         say(database, card, None, currency=None, book=None, now=now)
         financial_corrections.say(database, "approval:" + card.id, None, None, None, now)
+        card_worth.forget_deal_changes(database, card.id)
 
 
 def worth_of(card: Card, *, reaching: Sequence[str] = ()) -> Worth | None:

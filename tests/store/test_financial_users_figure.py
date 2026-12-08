@@ -132,3 +132,30 @@ def test_clearing_one_unresearched_cards_figure_leaves_it_on_another_that_joined
         kept = viewed(database, second)
         assert (kept["category"], kept["amount_cents"]) == ("grow", 3_000_000)
         assert _money(database) == ([dict(book="grow", currency="USD", amount_cents=3_000_000)], 1)
+
+
+def test_a_changed_figure_checks_the_cards_money_again() -> None:
+    with closing(connect()) as database:
+        key = prepare(database)
+        revisions: list[int] = []
+        for cents in (3_000_000, 3_500_000):
+            card_worth.keep(
+                database,
+                key.removeprefix("approval:"),
+                Worth(
+                    deal_id=PILOT,
+                    amount_cents=cents,
+                    currency="USD",
+                    book="grow",
+                    basis="Acme pilot",
+                    how="You said it",
+                    source="You said",
+                    by="rep",
+                ),
+                now=NOW,
+            )
+            request = financial.request(database, key)
+            assert request
+            revisions.append(request["revision"])
+
+        assert revisions[1] == revisions[0] + 1

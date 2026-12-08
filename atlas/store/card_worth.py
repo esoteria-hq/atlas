@@ -21,18 +21,11 @@ def shown_figure_condition(row: str) -> str:
 
 
 def keep(database: sqlite3.Connection, card_id: str, worth: Worth, *, now: float) -> None:
-    """Keep `worth` as the card's, by whoever `worth.by` says, in place of theirs kept before. The
-    same figure said again keeps the deal change that put it on its deal's page."""
+    """Keep `worth` as the card's, by whoever `worth.by` says, in place of theirs kept before."""
     with transaction(database):
         database.execute(
-            f"INSERT INTO card_worth ({_COLUMNS}, set_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT (card_id, said_by) DO UPDATE SET"
-            " deal_change = CASE WHEN deal_id IS excluded.deal_id"
-            " AND amount_cents = excluded.amount_cents AND currency = excluded.currency"
-            " THEN deal_change END,"
-            " deal_id = excluded.deal_id, amount_cents = excluded.amount_cents,"
-            " currency = excluded.currency, book = excluded.book, basis = excluded.basis,"
-            " how = excluded.how, source = excluded.source, set_at = excluded.set_at",
+            f"INSERT OR REPLACE INTO card_worth ({_COLUMNS}, set_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 card_id,
                 worth.by,
@@ -48,21 +41,28 @@ def keep(database: sqlite3.Connection, card_id: str, worth: Worth, *, now: float
         )
 
 
-def keep_deal_change(database: sqlite3.Connection, card_id: str, change: str) -> None:
-    """`change` is the History change that put the user's figure for the card on its deal's page."""
+def keep_deal_change(database: sqlite3.Connection, card_id: str, change: str, said: str) -> None:
+    """`change` put the user's figure for the card on its deal's page, saying `said`."""
     with transaction(database):
         database.execute(
-            "UPDATE card_worth SET deal_change = ? WHERE card_id = ? AND said_by = 'rep'",
-            (change, card_id),
+            "INSERT OR IGNORE INTO card_deal_changes (card_id, change, said) VALUES (?, ?, ?)",
+            (card_id, change, said),
         )
 
 
-def deal_change(database: sqlite3.Connection, card_id: str) -> str | None:
-    """The History change that put the user's figure for the card on its deal's page, if one did."""
-    row = database.execute(
-        "SELECT deal_change FROM card_worth WHERE card_id = ? AND said_by = 'rep'", (card_id,)
-    ).fetchone()
-    return None if row is None or row[0] is None else str(row[0])
+def deal_changes(database: sqlite3.Connection, card_id: str) -> list[tuple[str, str]]:
+    """Each change the user's figures for the card made on its deal's page and what it said,
+    newest first."""
+    rows = database.execute(
+        "SELECT change, said FROM card_deal_changes WHERE card_id = ? ORDER BY rowid DESC",
+        (card_id,),
+    )
+    return [(str(change), str(said)) for change, said in rows]
+
+
+def forget_deal_changes(database: sqlite3.Connection, card_id: str) -> None:
+    with transaction(database):
+        database.execute("DELETE FROM card_deal_changes WHERE card_id = ?", (card_id,))
 
 
 def forget_reps(database: sqlite3.Connection, card_id: str) -> None:
@@ -82,17 +82,8 @@ def said_on(database: sqlite3.Connection, deal_id: str, amount_cents: int) -> li
 
 def atlas_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
     """Atlas's own figure for the card, whatever the user said."""
-    return _figure_by(database, card_id, "atlas")
-
-
-def users_figure(database: sqlite3.Connection, card_id: str) -> Worth | None:
-    """The user's own figure for the card, if they gave one."""
-    return _figure_by(database, card_id, "rep")
-
-
-def _figure_by(database: sqlite3.Connection, card_id: str, said_by: SaidBy) -> Worth | None:
     row = database.execute(
-        f"SELECT {_COLUMNS} FROM card_worth WHERE card_id = ? AND said_by = ?", (card_id, said_by)
+        f"SELECT {_COLUMNS} FROM card_worth WHERE card_id = ? AND said_by = 'atlas'", (card_id,)
     ).fetchone()
     return None if row is None else _worth(row)[1]
 

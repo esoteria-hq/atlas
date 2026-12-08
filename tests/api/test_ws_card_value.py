@@ -500,6 +500,31 @@ def test_a_figure_said_twice_on_one_card_is_forgotten_off_its_deal(
     assert acme_pilot(rpc)["amount"] == 40_000
 
 
+def test_a_figure_corrected_on_one_card_is_forgotten_off_its_deal(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
+) -> None:
+    card = emailed(fake_openai, rpc, "priya@acme.com")
+    for cents in (3_000_000, 3_500_000):
+        rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": cents})
+
+    rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": None})
+
+    assert acme_pilot(rpc)["amount"] == 40_000
+
+
+def test_a_figure_said_again_the_next_day_on_one_card_is_forgotten_off_its_deal(
+    fake_openai: FakeOpenAI, rpc: Rpc, pilot: str, clock: MovableClock
+) -> None:
+    card = emailed(fake_openai, rpc, "priya@acme.com")
+    rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": 3_000_000})
+    clock.now += timedelta(days=1)
+    rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": 3_000_000})
+
+    rpc.call("approval.value", {"approval_id": card["id"], "amount_cents": None})
+
+    assert acme_pilot(rpc)["amount"] == 40_000
+
+
 def test_a_decided_card_keeps_its_figure_and_its_deal(
     fake_openai: FakeOpenAI, rpc: Rpc, pilot: str
 ) -> None:

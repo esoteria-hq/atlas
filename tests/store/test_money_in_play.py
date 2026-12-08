@@ -263,7 +263,7 @@ def test_undoing_the_users_figure_on_its_deal_keeps_a_goal_research_settled_out_
         figure = card_worth.say(database, card, 60_000, currency="USD", book=None, now=NOW)
         assert figure is not None
         assert financial_corrections.say(database, key, 60_000, "USD", None, NOW)
-        card_worth.onto_the_deal(figure, now=NOW)
+        card_worth.onto_the_deal(database, card.id, figure, now=NOW)
         _settled_under_the_users_figure(database, key)
 
         before = rolodex_people.deals()
