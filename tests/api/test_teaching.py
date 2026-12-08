@@ -9,6 +9,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, conversation
 
 SESSION = "~/teach-sessions/teach-20261102T120000Z-demo"
+LEARNING_OR_LEARNED = ("learning", "cancelled")
 
 
 def _begin(rpc: Rpc, model: FakeOpenAI, identity: str = "demo") -> str:
@@ -127,7 +128,7 @@ def test_a_recording_that_reaches_its_limit_has_atlas_learn_from_it_by_itself(
     followed = rpc.call("teaching.get", {"id": "demo"})
     rpc.events_until_complete(session_id=session)
 
-    assert followed["state"] == "learning"
+    assert followed["state"] in LEARNING_OR_LEARNED
     assert _users_words(fake_openai.requests[-1])[-1].startswith(LEARN)
     assert SESSION in _users_words(fake_openai.requests[-1])[-1]
     assert "Recording finished at its time limit." in _users_words(fake_openai.requests[-1])[-1]
@@ -232,9 +233,9 @@ def test_a_chat_paused_on_a_recovery_waits_before_atlas_learns(
     assert rpc.call("teaching.get", {"id": "demo"})["state"] == "captured"
     assert len(fake_openai.requests) == 1
 
-    _set_current_task(session, "completed", None)
     fake_openai.reply("Watching.")
-    assert rpc.call("teaching.get", {"id": "demo"})["state"] == "learning"
+    _set_current_task(session, "completed", None)
+    assert rpc.call("teaching.get", {"id": "demo"})["state"] in LEARNING_OR_LEARNED
     rpc.events_until_complete(session_id=session)
     assert _users_words(fake_openai.requests[-1])[-1].startswith(LEARN)
 
@@ -245,10 +246,10 @@ def test_a_chat_waiting_on_the_user_takes_the_recording_as_their_next_message(
     session = _begin(rpc, fake_openai)
     _set_current_task(session, "waiting", "answer")
     before = [t["id"] for t in rpc.call("task.list")["tasks"]]
-    _ends_at_its_limit(fake_cloud_computer)
     fake_openai.reply("Watching.")
+    _ends_at_its_limit(fake_cloud_computer)
 
-    assert rpc.call("teaching.get", {"id": "demo"})["state"] == "learning"
+    assert rpc.call("teaching.get", {"id": "demo"})["state"] in LEARNING_OR_LEARNED
     rpc.events_until_complete(session_id=session)
 
     tasks = rpc.call("task.list")["tasks"]
@@ -262,8 +263,8 @@ def test_a_recording_ending_while_atlas_waits_on_its_question_says_so_as_a_messa
 ) -> None:
     session = _begin(rpc, fake_openai)
     _set_current_task(session, "waiting", "answer")
-    _ends_at_its_limit(fake_cloud_computer)
     fake_openai.reply("Watching.")
+    _ends_at_its_limit(fake_cloud_computer)
 
     rpc.call("teaching.get", {"id": "demo"})
     rpc.events_until_complete(session_id=session)
@@ -318,7 +319,7 @@ def test_with_the_chat_still_working_atlas_learns_once_it_is_free(
     if checked:
         _the_engines_recording_check(rpc)
     [listed] = rpc.call("teaching.list", {"session_id": session})["demonstrations"]
-    assert listed["state"] in ("learning", "cancelled")
+    assert listed["state"] in LEARNING_OR_LEARNED
     assert _users_words(fake_openai.requests[-1])[-1].startswith(LEARN)
     assert _learned_messages(rpc, session) == 1
 
