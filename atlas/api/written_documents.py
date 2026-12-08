@@ -74,6 +74,23 @@ def find(database: sqlite3.Connection, identity: str, zone: tzinfo | None) -> Do
     return Document.model_validate({**found[0].model_dump(), "body": ""}) if found else None
 
 
+def reports_of_runs(database: sqlite3.Connection, task_ids: list[str]) -> dict[str, str]:
+    """A readable report from each run's own work, not from a discussion after it."""
+    candidates = [
+        (task_id, file.id)
+        for task_id, file in published_files.files_from_runs(database, task_ids)
+        if _is_document(file)
+    ]
+    if not candidates:
+        return {}
+    delivered = published_files.delivered(database)
+    reports: dict[str, str] = {}
+    for task_id, file_id in candidates:
+        if file_id in delivered:
+            reports.setdefault(task_id, file_id)
+    return reports
+
+
 def read(database: sqlite3.Connection, identity: str, now: float, zone: tzinfo | None) -> float:
     """Stamp a document read, the first stamp kept; a chat document is read from when it was
     made. ValueError when there is no such document."""

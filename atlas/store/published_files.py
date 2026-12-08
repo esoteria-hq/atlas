@@ -238,6 +238,27 @@ def made_by_routines(
     )
 
 
+def files_from_runs(
+    database: sqlite3.Connection, task_ids: list[str]
+) -> list[tuple[str, PublishedFile]]:
+    """Original publications by the runs and their subagents, paired with the run's task id."""
+    if not task_ids:
+        return []
+    marks = ",".join("?" * len(task_ids))
+    rows = database.execute(
+        "WITH RECURSIVE run_work(run_id,task_id,session_id) AS ("
+        "SELECT t.id,t.id,t.session_id FROM tasks t JOIN routine_runs rr ON rr.task_id=t.id "
+        f"WHERE t.id IN ({marks}) AND rr.routine_id NOT LIKE 'brief:%' "
+        "UNION ALL SELECT w.run_id,t.id,t.session_id FROM run_work w JOIN tasks t "
+        "ON t.parent_id=w.task_id) "
+        f"SELECT w.run_id,{_COLUMNS} FROM run_work w CROSS JOIN published_files f "
+        "ON f.session_id=w.session_id AND f.task_id=w.task_id WHERE f.copy_of IS NULL "
+        "ORDER BY f.created_at DESC,f.rowid DESC",
+        task_ids,
+    )
+    return [(str(row[0]), PublishedFile(*row[1:])) for row in rows]
+
+
 def made_by_atlas(
     database: sqlite3.Connection, file_id: str | None = None, *, delivered_only: bool = False
 ) -> list[Made]:

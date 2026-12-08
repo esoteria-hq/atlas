@@ -10872,8 +10872,8 @@ export interface RoutineView {
   skipped?: SkippedOccurrence[];
   runs?: TaskView[];
   /**
-   * The document each of its runs wrote, by the run's task id: a brief's, which its Open the result
-   * opens (a brief is a document, never a card on Approvals).
+   * The brief or published report that opens in Documents, keyed by the task id of the run that
+   * wrote it.
    */
   documents?: { [key: string]: string };
   /** What each of its runs said, by the run's task id: its card's heading and words. */

@@ -1,14 +1,16 @@
 """A file a routine's run made is a Routine report in Documents."""
 
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from atlas import config
-from atlas.store import execution_cards
+from atlas.store import execution_cards, published_files, tasks
 from atlas.store.db import connect
 from tests.api.document_records import (
     atlas_s_own_work,
     card_of_run,
+    discussion_of,
+    helper_of,
     published,
     routine,
     run_of,
@@ -65,6 +67,49 @@ def test_a_routine_run_with_no_file_adds_nothing(rpc: Rpc, clock: MovableClock) 
     assert [doc for doc in listed(rpc).values() if doc["kind"] == "routine"] == []
 
 
+def test_recent_runs_link_each_private_report_even_when_the_files_have_the_same_name(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = RAN
+    pipeline = routine("Pipeline check", RAN)
+    expected: dict[str, str] = {}
+    for day, edition in enumerate(("A", "B")):
+        at = RAN + timedelta(days=day)
+        run = run_of(pipeline, at)
+        card_of_run(run, pipeline, at)
+        report = published(run, "Pipeline check.md", at, edition, sent=False)
+        published(run, "Unattached draft.md", at + timedelta(minutes=1), sent=False)
+        with closing(connect()) as database:
+            execution_cards.communicate(
+                database,
+                run.id,
+                title=f"Report {edition}",
+                text=f"Edition {edition} is ready.",
+                category="answer",
+                reason="",
+                quiet=False,
+                prepared_files=[report],
+            )
+            assert tasks.finish(database, run, "completed", now=at.timestamp())
+        expected[run.id] = report
+    quiet_at = RAN + timedelta(days=2)
+    quiet = run_of(pipeline, quiet_at)
+    published(quiet, "Unattached draft.md", quiet_at, sent=False)
+    with closing(connect()) as database:
+        assert tasks.finish(database, quiet, "completed", now=quiet_at.timestamp())
+
+    clock.now = quiet_at
+    detail = next(r for r in rpc.call("routine.list")["routines"] if r["id"] == pipeline)
+    assert detail["documents"] == expected
+    for task_id, report in expected.items():
+        document = rpc.call("document.get", {"id": report})["document"]
+        assert (document["file_id"], document["task_id"], document["routine_id"]) == (
+            report,
+            task_id,
+            pipeline,
+        )
+
+
 def test_only_the_files_a_routine_run_gave_the_user_are_reports(
     rpc: Rpc, clock: MovableClock
 ) -> None:
@@ -88,6 +133,39 @@ def test_only_the_files_a_routine_run_gave_the_user_are_reports(
     shown = listed(rpc)
     assert report in shown
     assert draft not in shown
+
+
+def test_recent_runs_keep_their_own_reports_not_files_from_a_later_discussion(
+    rpc: Rpc, clock: MovableClock
+) -> None:
+    clock.now = RAN
+    pipeline = routine("Pipeline check", RAN)
+    first = run_of(pipeline, RAN)
+    card_of_run(first, pipeline, RAN)
+    original = published(first, "Pipeline check.md", RAN, "Original")
+    next_day = RAN + timedelta(days=1)
+    second = run_of(pipeline, next_day)
+    helper = helper_of(second, next_day)
+    delegated = published(helper, "Pipeline check.md", next_day, "Written by a helper")
+    later = RAN + timedelta(days=2)
+    discussion = discussion_of(first, later)
+    revision = published(discussion, "Revised pipeline check.md", later, "From the discussion")
+    with closing(connect()) as database:
+        for task, at in ((first, RAN), (helper, next_day), (second, next_day), (discussion, later)):
+            assert tasks.finish(database, task, "completed", now=at.timestamp())
+    clock.now = later
+
+    def links() -> dict[str, str]:
+        return next(r for r in rpc.call("routine.list")["routines"] if r["id"] == pipeline)[
+            "documents"
+        ]
+
+    assert links() == {first.id: original, second.id: delegated}
+    assert listed(rpc)[revision]["task_id"] == first.id
+    with closing(connect()) as database:
+        assert published_files.delete(database, original)
+    assert links() == {second.id: delegated}
+    assert rpc.call("document.get", {"id": revision})["document"]["id"] == revision
 
 
 def test_a_file_a_briefs_run_made_is_no_routine_report(rpc: Rpc, clock: MovableClock) -> None:
