@@ -159,7 +159,7 @@ describe("the Screen", () => {
 
     expect(entry()).toHaveTextContent("Can't be used");
     expect(entry()).toHaveAccessibleDescription(new RegExp(outOfHours));
-    expect(screen.queryByRole("status", { name: "The cloud computer" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Cloud computer" })).toBeNull();
     expect(screen.getAllByText(outOfHours).every((said) => entry().contains(said))).toBe(true);
     expect(screen.queryByRole("complementary", { name: "Cloud computer" })).not.toBeInTheDocument();
   });
@@ -186,7 +186,7 @@ describe("the Screen", () => {
     const entry = screen.getByRole("button", { name: "Cloud computer" });
     expect(entry).toHaveAccessibleDescription(new RegExp(turn));
     expect(entry).toHaveAttribute("title", turn);
-    expect(screen.queryByRole("status", { name: "The cloud computer" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Cloud computer" })).toBeNull();
   });
 
   it("says which route Atlas browses from, follows the route as it changes, and offers Take over either way", async () => {

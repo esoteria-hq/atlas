@@ -1,7 +1,7 @@
 """The Screen of Atlas's Chrome on the user's own computer: the page in front, live, through the
 same ticket and `/screen` socket a cloud computer's Screen uses, followed across tabs, popups and
-Chrome starting again; the user's input reaches the page only while they hold the task, laid out at
-the pane's size, and Hand back gives Atlas its own layout on the tab the user left
+Chrome starting again; the user's input reaches the page only while they hold the task, as sharp as
+the pane, and Hand back gives Atlas its own pixel ratio on the tab the user left
 (docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md)."""
 
 import io
@@ -146,13 +146,26 @@ def press_on(viewer: Watching, data_dir: Path, task_id: str, element: str) -> No
         " innerWidth / innerHeight]) })()",
         visible=True,
     )
-    x, y, shape = cast(list[float], json.loads(str(where)))
-    deadline = time.monotonic() + 10
-    while (frame := viewer.latest) is None or abs(_shape_of(frame) - shape) > 0.02:
-        assert time.monotonic() < deadline, "No picture showed the page as it is laid out."
-        time.sleep(0.05)
+    x, y, width_over_height = cast(list[float], json.loads(str(where)))
+    frame = pictured_at(viewer, width_over_height)
     for action in ("down", "up"):
         viewer.send(Pointer(frame.seq, x, y, action, "left", 1, 0, 0, 0))
+
+
+def pictured_at(viewer: Watching, width_over_height: float) -> PageFrame:
+    deadline = time.monotonic() + 10
+    while (frame := viewer.latest) is None or abs(_shape_of(frame) - width_over_height) > 0.02:
+        assert time.monotonic() < deadline, "No picture showed the page as it is laid out."
+        time.sleep(0.05)
+    return frame
+
+
+def pictured_again(viewer: Watching, after: PageFrame) -> PageFrame:
+    deadline = time.monotonic() + 10
+    while (frame := viewer.latest) is None or frame.seq <= after.seq:
+        assert time.monotonic() < deadline, "No picture came for the page's new layout."
+        time.sleep(0.05)
+    return frame
 
 
 def _shape_of(frame: PageFrame) -> float:
@@ -189,11 +202,12 @@ def test_the_screen_streams_the_tasks_page_on_this_computer(data_dir: Path, page
 
         with watching(service) as viewer:
             assert viewer.until(Status) == Status(chrome="live", window=False)
-            frame = viewer.painted("green")
+            viewer.painted("green")
+            frame = pictured_at(viewer, PANE.width / PANE.height)
 
+    assert paint_of(frame) == "green"
     width, height = picture_size(frame)
     assert width <= PANE.width * PANE.scale and height <= PANE.height * PANE.scale
-    assert abs(width / height - 1920 / 1080) < 0.02, "The picture lost the page's shape."
 
 
 def test_a_screen_opened_before_chrome_runs_lights_up_when_it_starts(
@@ -448,7 +462,7 @@ def test_altgr_from_a_windows_pane_types_its_character(data_dir: Path, pages: st
             field_becomes(data_dir, "here", "@€")
 
 
-def test_the_page_is_laid_out_at_the_panes_size_while_held_and_atlas_gets_its_own_back(
+def test_held_the_page_is_as_sharp_as_the_pane_and_hand_back_gives_atlas_its_pixel_ratio(
     data_dir: Path, pages: str
 ) -> None:
     with on_this_computer(data_dir, proxy=local_proxy()) as service:
@@ -457,18 +471,38 @@ def test_the_page_is_laid_out_at_the_panes_size_while_held_and_atlas_gets_its_ow
         sharp = View(width=900, height=600, scale=3, keys="pc")
         with watching(service, view=sharp) as viewer:
             viewer.painted("red")
-            assert in_the_page(data_dir, "here", LAYOUT) == atlas_layout
+            layout_becomes(data_dir, "here", "900x600@1")
 
             take_over(service)
             layout_becomes(data_dir, "here", "900x600@2")
-            viewer.send(View(width=500, height=400, scale=1, keys="pc"))
-            layout_becomes(data_dir, "here", "768x614@1")
+            viewer.send(View(width=500, height=400, scale=2, keys="pc"))
+            layout_becomes(data_dir, "here", "768x614@2")
 
             hand_back(service)
 
-            assert in_the_page(data_dir, "here", LAYOUT) == atlas_layout
+            assert in_the_page(data_dir, "here", LAYOUT) == "768x614@1"
             assert service.post("/browser/snapshot", json=TASK).status_code == 200
-            assert in_the_page(data_dir, "here", LAYOUT) == atlas_layout
+            assert in_the_page(data_dir, "here", LAYOUT) == "768x614@1"
+
+        layout_becomes(data_dir, "here", str(atlas_layout))
+
+
+def test_every_take_over_and_hand_back_pictures_the_unchanging_page_at_its_new_layout(
+    data_dir: Path, pages: str
+) -> None:
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        with watching(service) as viewer:
+            viewer.painted("red")
+            layout_becomes(data_dir, "here", "900x600@1")
+            frame = pictured_at(viewer, PANE.width / PANE.height)
+            for _ in range(40):
+                take_over(service)
+                layout_becomes(data_dir, "here", "900x600@2")
+                frame = pictured_again(viewer, frame)
+                hand_back(service)
+                layout_becomes(data_dir, "here", "900x600@1")
+                frame = pictured_again(viewer, frame)
 
 
 def test_a_popup_the_user_opens_shows_and_atlas_carries_on_in_the_tab_they_left(

@@ -30,6 +30,7 @@ def on_this_computer(
     *,
     holder_quiet_after: float = 120.0,
     chrome: Path | None = None,
+    browser_limit: int = 4,
 ) -> Generator[TestClient]:
     app = create_app(
         data_dir=data_dir,
@@ -39,6 +40,7 @@ def on_this_computer(
         give_up_after=PRODUCTION_BUDGET,
         browser_proxy=local_proxy(),
         holder_quiet_after=holder_quiet_after,
+        browser_limit=browser_limit,
         clock=lambda: machine.now,
         idle_closing=replace(
             ON_THIS_COMPUTER, memory_low=lambda: machine.low, between_checks=checks.between

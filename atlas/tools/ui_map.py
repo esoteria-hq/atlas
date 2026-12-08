@@ -37,24 +37,31 @@ _CHECKED_ONLY = frozenset(
         "is_the_page",
         "hosted_only",
         "self_hosted_about",
+        "self_hosted_label",
+        "self_hosted_path",
     }
 )
 
 
+def _said(entry: JsonObject, key: str) -> str:
+    if config.self_hosted() and f"self_hosted_{key}" in entry:
+        return str(entry[f"self_hosted_{key}"])
+    return str(entry[key])
+
+
 def _about(entry: JsonObject) -> str:
-    if config.self_hosted() and "self_hosted_about" in entry:
-        return str(entry["self_hosted_about"])
-    return str(entry["about"])
+    return _said(entry, "about")
 
 
 def _rows(surface: JsonObject) -> list[JsonObject]:
     rows = cast(list[JsonObject], surface["rows"])
-    return [row for row in rows if not (config.self_hosted() and row.get("hosted_only"))]
+    return [_shown(row) for row in rows if not (config.self_hosted() and row.get("hosted_only"))]
 
 
 def _shown(row: JsonObject) -> JsonObject:
     shown = {key: value for key, value in row.items() if key not in _CHECKED_ONLY}
-    return {**shown, "about": _about(row)} if "about" in row else shown
+    said = {key: _said(row, key) for key in ("label", "path", "about") if key in row}
+    return {**shown, **said}
 
 
 def _likeness(item: str, row: JsonObject) -> float:
@@ -75,21 +82,21 @@ def ui_map(args: JsonObject, context: ToolContext) -> str:
     item = text(args, "item")
     if item is None:
         return json.dumps(
-            {**found, "about": _about(surface), "rows": [_shown(row) for row in rows]},
+            {**found, "about": _about(surface), "rows": rows},
             ensure_ascii=False,
         )
     wanted = item.casefold().strip()
     exact = [row for row in rows if wanted in (row["anchor"], str(row["label"]).casefold())]
     if exact:
-        return json.dumps({**found, "row": _shown(exact[0])}, ensure_ascii=False)
+        return json.dumps({**found, "row": exact[0]}, ensure_ascii=False)
     best = max(rows, key=lambda row: _likeness(wanted, row))
     if _likeness(wanted, best) >= _CLOSE_ENOUGH:
-        return json.dumps({**found, "row": _shown(best), "closest": True}, ensure_ascii=False)
+        return json.dumps({**found, "row": best, "closest": True}, ensure_ascii=False)
     return json.dumps(
         {
             **found,
             "message": f"The map has no row like {item!r}; here is the whole surface.",
-            "rows": [_shown(row) for row in rows],
+            "rows": rows,
         },
         ensure_ascii=False,
     )

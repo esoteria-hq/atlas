@@ -152,6 +152,27 @@ class BrowserScreen:
             return None
         return profile.viewport.width, profile.viewport.height, profile.device_scale_factor or 1.0
 
+    async def lay_out_again(self, target_id: str) -> None:
+        """Tab `target_id` at browser-use's own layout, set through browser-use's connection:
+        Chrome drops a layout once the connection that set it lets go of the tab."""
+        session = self._session()
+        if session is None:
+            return
+        cdp = await session.get_or_create_cdp_session(target_id, focus=False)
+        emulation = session.cdp_client.send.Emulation
+        await emulation.clearDeviceMetricsOverride(session_id=cdp.session_id)
+        if (layout := self.layout) is not None:
+            width, height, scale = layout
+            await emulation.setDeviceMetricsOverride(
+                params={
+                    "width": width,
+                    "height": height,
+                    "deviceScaleFactor": scale,
+                    "mobile": False,
+                },
+                session_id=cdp.session_id,
+            )
+
     async def bring_to_front(self, target_id: str) -> None:
         """Atlas works in tab `target_id` from now on, unless it is parked, gone or already
         Atlas's."""

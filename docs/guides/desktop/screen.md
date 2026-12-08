@@ -58,11 +58,24 @@ the engine's `browser` on `computer.update`, `screen.state` and `browser.health`
 on a cloud computer; Atlas's browser on a self-hosted Atlas browsing in its own Chrome
 (`docs/adr/2026-11-30-a-self-hosted-atlas-browses-in-its-own-chrome-on-the-users-computer.md`),
 whose Screen shows the page in front of the task's Chrome live and takes the user's input there
-after Take over, with no window, while Show Atlas's browser opens it in a window to watch
-(`docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`,
-`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`). In the side pane that key
-sits in the foot line under the picture, after its reason ("Dropdowns, autofill or file
-pickers?"), so the header keeps room for the switcher's whole name beside Take over.
+after Take over, with no window, while Open in a window is #258's Show Atlas's browser: it opens a
+window to watch while Atlas keeps working, refused as Show is while the page holds what Atlas
+filled in (`docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`,
+`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`). In the side pane it looks like
+a normal browser (`PageBody` in `ScreenPane.tsx`): under the header a bar (`BrowserBar.tsx`) with
+back, forward, reload and the address of the shown tab (from the page view's `onPage`), dimmed and
+inert while Atlas holds it; the page fills the pane to its foot on the pane's own colour; the foot
+says "Click the page to take over", #258's watching line while a window is shown, or who holds the
+browser and where once the user does (wrapped, never cut short; nothing while the window opens),
+with Open in a window at its end, its reason as its title and its description, so the header keeps
+room for the switcher's whole name beside Take over. No second window is offered while one is
+shown (`showOffered`).
+"Opening Atlas's browser…" (`placeWords(...).opening`) is said in one place, over the page
+(`OpeningCover`, also in the cards' Screen): while Show's window opens, and while Atlas is browsing
+right now (`cloudComputerUse`'s `now`, what lights the chat's entry), the service says no Chrome is
+up and the health line doesn't say Chrome can't start; otherwise a closed Chrome says "closed", and
+either way the foot offers no click. An address the bar or the service won't open (`go_refused`)
+says "Atlas's browser can't open that address" under the bar and keeps what was typed.
 The entry, the side pane's switcher line and the pane's label take that name. With no browser
 (`none`) a chat has no entry and the pane is never offered the Screen.
 A chat that used the cloud computer has a **Cloud computer entry** beside its title

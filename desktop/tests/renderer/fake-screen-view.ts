@@ -1,5 +1,11 @@
 // The Screen's drawing stood in for in every renderer test, since jsdom can't draw a remote screen.
-import type { Clipped, ScreenView, ViewStatus } from "../../src/renderer/app/screen/screen-view";
+import type {
+  Clipped,
+  NavAction,
+  ScreenView,
+  ShownPage,
+  ViewStatus,
+} from "../../src/renderer/app/screen/screen-view";
 
 export interface Drawn {
   picture: "desktop" | "page";
@@ -9,6 +15,9 @@ export interface Drawn {
   closed: () => void;
   status: (status: ViewStatus) => void;
   clipped: Clipped;
+  page: (page: ShownPage) => void;
+  goRefused: (url: string) => void;
+  navs: { action: NavAction; url: string }[];
   disconnected: boolean;
   viewOnly: boolean;
 }
@@ -25,6 +34,9 @@ function drawing(picture: Drawn["picture"]) {
       closed: () => undefined,
       status: () => undefined,
       clipped: () => undefined,
+      page: () => undefined,
+      goRefused: () => undefined,
+      navs: [],
       disconnected: false,
       viewOnly: true,
     };
@@ -45,6 +57,15 @@ function drawing(picture: Drawn["picture"]) {
       },
       onClipped: (listener) => {
         view.clipped = listener;
+      },
+      onPage: (listener) => {
+        view.page = listener;
+      },
+      onGoRefused: (listener) => {
+        view.goRefused = listener;
+      },
+      nav: (action, url = "") => {
+        if (!view.viewOnly) view.navs.push({ action, url });
       },
     };
   };

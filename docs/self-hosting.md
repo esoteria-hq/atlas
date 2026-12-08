@@ -227,7 +227,7 @@ To keep it in a folder of your own instead, give the folder to the container's u
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
 Choose your AI in **Settings → Model**: your own AI key works as it is. The
 chat's side pane shows Atlas's browser from a container too, and you take it
-over there. Only Show Atlas's browser, which opens it in a window of its own,
+over there. Only Open in a window, which opens it in a window of its own,
 needs a screen, and a container has none.
 
 Each new message in a chat carries on in the same Atlas's Chrome, on the page

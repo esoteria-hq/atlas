@@ -140,7 +140,8 @@ export interface PlaceWords {
   takeOver: string;
   atlasHolds: string | null;
   watching: string | null;
-  /** While Show waits for the browser's window to open; null where there is no window. */
+  /** Said in the pane's page area while Show's window opens, and while Atlas browses and its
+   * Chrome isn't up yet; null where there is no window. */
   opening: string | null;
   userHolds: string;
   /** Held in a window Show opened, which Take over kept; null where there is no window. */
@@ -151,6 +152,8 @@ export interface PlaceWords {
    * keeping it (#258's Show), and the reason said before it under the picture; null where there is
    * none. */
   showWindow: { why: string; key: string } | null;
+  /** The pane's foot while the user watches the page and no window is open. */
+  footWatching: string | null;
   open: string;
   closed: string | null;
   picture: string | null;
@@ -172,6 +175,7 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
       "Atlas needs you to sign in on the cloud computer. Take over, sign in, then hand it back and Atlas carries on.",
     signInHint: "Take over to sign in, then explicitly Hand back.",
     showWindow: null,
+    footWatching: null,
     open: "Open computer",
     closed: null,
     picture: null,
@@ -190,7 +194,8 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     signIn:
       "Atlas needs you to sign in. Press Take over, sign in beside the chat, then press Hand back so Atlas goes on.",
     signInHint: "Press Take over to sign in beside the chat, then press Hand back.",
-    showWindow: { why: "Dropdowns, autofill or file pickers?", key: "Show Atlas's browser" },
+    showWindow: { why: "For dropdowns, autofill or file pickers", key: "Open in a window" },
+    footWatching: "Click the page to take over",
     open: "Open Atlas's browser",
     closed: "Atlas's browser is closed. It opens again when Atlas browses.",
     picture: "Atlas's browser's page",
@@ -207,6 +212,7 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
     signIn: "Atlas needs you to sign in, but it has no browser on this computer.",
     signInHint: NO_BROWSER,
     showWindow: null,
+    footWatching: null,
     open: "Open computer",
     closed: null,
     picture: null,

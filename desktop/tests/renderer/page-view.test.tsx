@@ -51,6 +51,7 @@ const FROM_VIEWER: Record<number, string> = {
   0x43: "key",
   0x44: "text",
   0x45: "copy",
+  0x46: "nav",
 };
 
 function read(data: Uint8Array): Fields {
@@ -460,6 +461,33 @@ describe("the page view", () => {
     expect(heard).toEqual([
       { chrome: "live", window: true },
       { chrome: "closed", window: false },
+    ]);
+  });
+
+  it("passes on the shown tab's address and title", async () => {
+    const { view, socket } = await opened();
+    const heard: unknown[] = [];
+    view.onPage((page) => heard.push(page));
+
+    socket.receive(bytesOf("the page in front: its address and title"));
+
+    expect(heard).toEqual([{ url: "https://httpbin.org/forms/post", title: "Pizza order" }]);
+  });
+
+  it("sends the browser bar's moves only while the user holds the page", async () => {
+    const watched = await opened({ held: false });
+    watched.view.nav("back");
+    expect(watched.input()).toEqual([]);
+
+    const { view, input } = await opened();
+    view.nav("back");
+    view.nav("reload");
+    view.nav("go", "https://example.com/a b?q=1");
+
+    expect(input()).toEqual([
+      example("back").message,
+      example("reload").message,
+      example("an address the user typed").message,
     ]);
   });
 
