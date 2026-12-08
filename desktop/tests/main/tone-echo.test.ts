@@ -89,6 +89,31 @@ describe("the start tone's echo", () => {
     expect(dbfs(withoutToneEcho(pcm(heard)))).toBeLessThan(-75);
   });
 
+  it.each(
+    [60, 65, 70].flatMap((burstMs) =>
+      [undefined, -40, -48].map((echoDb) => [burstMs, echoDb] as const),
+    ),
+  )(
+    "a %i ms burst (room echo at %s dBFS) comes out silent wherever it starts in a frame",
+    (burstMs, echoDb) => {
+      const starts = Array.from({ length: 11 }, (_, n) => 100 + n);
+      const heardAt = starts.filter((fromMs) => {
+        const heard = window();
+        toneEcho(heard, fromMs, burstMs, echoDb === undefined ? undefined : { ms: 60, db: echoDb });
+        return dbfs(withoutToneEcho(pcm(heard))) >= -75;
+      });
+
+      expect(heardAt).toEqual([]);
+    },
+  );
+
+  it("the whole tone in a room just under the floor comes out silent", () => {
+    const heard = hiss(at(TONE_ECHO_MS), db(-55));
+    wholeTone(heard, 60);
+
+    expect(dbfs(withoutToneEcho(pcm(heard)).slice(0, at(400)))).toBeLessThan(-70);
+  });
+
   it("a 100 ms burst and the room's echo of it come out silent", () => {
     const heard = window();
     toneEcho(heard, 100, 100, { ms: 60, db: -48 });
@@ -169,21 +194,35 @@ describe("the start tone's echo", () => {
     expect(energy(kept, at(290), at(380)) / energy(s, at(10))).toBeGreaterThan(0.85);
   });
 
-  it.each([200, 300, 400].flatMap((fromMs) => [-30, -42].map((level) => [fromMs, level])))(
-    '"okay" from %i ms at %i dBFS keeps its short first syllable',
-    (fromMs, level) => {
+  it.each(
+    [200, 203, 300, 306, 350, 357].flatMap((fromMs) => [-30, -42].map((level) => [fromMs, level])),
+  )('"okay" from %i ms at %i dBFS keeps its short first syllable', (fromMs, level) => {
+    const heard = window();
+    toneEcho(heard, 100);
+    const said = okay(level);
+    over(heard, said, fromMs);
+
+    const kept = withoutToneEcho(pcm(heard));
+
+    const first = at(fromMs) + at(90);
+    expect(energy(kept, at(fromMs), first) / energy(said, 0, at(90))).toBeGreaterThan(0.9);
+    expect(energy(kept, at(fromMs), at(fromMs) + said.length) / energy(said)).toBeGreaterThan(0.9);
+  });
+
+  it.each([200, 203, 300, 306, 350, 357])(
+    'a soft "okay" (-48 dBFS) from %i ms loses at most its first syllable',
+    (fromMs) => {
       const heard = window();
       toneEcho(heard, 100);
-      const said = okay(level);
+      const said = okay(-48);
       over(heard, said, fromMs);
 
       const kept = withoutToneEcho(pcm(heard));
 
-      const first = at(fromMs) + at(90);
-      expect(energy(kept, at(fromMs), first) / energy(said, 0, at(90))).toBeGreaterThan(0.9);
-      expect(energy(kept, at(fromMs), at(fromMs) + said.length) / energy(said)).toBeGreaterThan(
-        0.9,
-      );
+      const kay = at(90 + 40);
+      expect(
+        energy(kept, at(fromMs) + kay, at(fromMs) + said.length) / energy(said, kay),
+      ).toBeGreaterThan(0.9);
     },
   );
 

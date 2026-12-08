@@ -246,6 +246,54 @@ describe("a hands-free Dictate take heard on the engine's own computer", () => {
     expect(take.voice.cancelled).toBe(true);
   });
 
+  it("a steady loud room after 1.3 s of digital silence still ends the press at 4 s", async () => {
+    const take = await tapped();
+    room(take, 1_300, 0);
+    room(take, 3_200, 2_900);
+
+    take.voice.handlers?.onHeard?.(4_000);
+
+    expect(take.voice.cancelled).toBe(true);
+  });
+
+  it("a sentence begun 4.3 s in keeps the press open with an engine keeping up", async () => {
+    const take = await tapped();
+    room(take, 4_300);
+    take.sound(50);
+
+    take.voice.handlers?.onHeard?.(4_350);
+    take.sound(50);
+    take.sound(50);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(take.voice.cancelled).toBe(false);
+    take.sound(1_000);
+    take.voice.handlers?.onPartial("Please send the notes.");
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(take.voice.cancelled).toBe(false);
+  });
+
+  it("a sentence begun 3.95 s after the tone keeps a press timed by the clock open", async () => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+    room(take, 3_950);
+    take.sound(50);
+
+    await vi.advanceTimersByTimeAsync(4_000);
+    take.sound(50);
+    take.sound(50);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(take.voice.cancelled).toBe(false);
+    take.sound(500);
+    take.voice.handlers?.onPartial("Please send the notes.");
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(take.voice.cancelled).toBe(false);
+  });
+
   it("a steady noisy room still ends the press at 4 s", async () => {
     const take = await tapped();
     room(take, 4_500, 3_000);
