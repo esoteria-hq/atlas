@@ -33,7 +33,7 @@ service's policy here if it has one.
 Esoteria runs no server that the Atlas app sends your content to. In particular:
 
 - Atlas has no Esoteria account and no sign-in to Esoteria. There is no usage tracking or analytics.
-- Crash reports stay on your computer, with the Atlas engine, and are never uploaded.
+- Crash reports stay with your Atlas engine, on your own computer, and are never sent to us.
 - Help › Save a debug report saves a file on your computer. It leaves out the words of your chats
   unless you choose to include them. It is sent to no one: you decide whether to share it, for
   example by attaching it to an issue on GitHub, where it becomes public.

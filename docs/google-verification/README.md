@@ -39,6 +39,10 @@ There is one product decision left in [privacy-policy.md](privacy-policy.md): wh
 AI providers that may train on what they're sent. It is marked `TODO(developer decision)`. Settle
 it before the policy goes live, because the notice in the app has to say the same thing.
 
+There is a second one in [casa-answers.md](casa-answers.md), under 2.2.1: the Mac app hides Sign
+out on a self-hosted engine, so CASA's logout and clear-at-logout cases (2.2.1 and 6.6) can't pass
+as written. Show Sign out there, or accept those two as honest Nos.
+
 ## Open decision: a Google Cloud project of its own for the Mac app
 
 Today the Mac app's desktop client sits in the same Google Cloud project as hosted Atlas. Giving
