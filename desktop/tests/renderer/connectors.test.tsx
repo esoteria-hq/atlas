@@ -121,7 +121,7 @@ describe("Connectors: adding apps", () => {
 
     await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "lark");
 
-    expect(screen.getByText("1 app to add matches “lark”, across every section.")).toBeVisible();
+    expect(screen.getByText("1 app matches “lark”, across every section.")).toBeVisible();
     expect(screen.getByRole("heading", { level: 3, name: "Engineering" })).toBeVisible();
     expect(
       within(tile("Lark")).getByText("Lark is switched off. It isn't available to connect yet."),
