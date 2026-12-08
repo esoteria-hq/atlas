@@ -1,11 +1,14 @@
 // A Rolodex page read short first: At a glance, then the page as folded rows
 // (docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md).
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { toString } from "mdast-util-to-string";
 import { useState } from "react";
+import { visit } from "unist-util-visit";
 import type { RolodexPage } from "../../api/rolodex-pages";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { Button } from "../../components/ui/button";
-import { namesOf, withAccountsAsWords, withPageLinks } from "./page-links";
+import { namesOf, placeOfLink, withAccountsAsWords, withPageLinks } from "./page-links";
 import { PageSection } from "./record-parts";
 import { ROVING_ROW } from "../../components/use-roving-list";
 
@@ -25,12 +28,30 @@ const MOVE_WORDS: Record<Overview["standing"][number]["move"], string> = {
   none: "Standing",
 };
 const TOUCHES_SHOWN = 3;
+const SOURCE_NOTE_PATH = /^raw\/\d{4}\/\d{2}\/[a-z0-9][a-z0-9._-]*\.md$/;
+
+function overviewProse(text: string): string {
+  if (!text.includes("](")) return text;
+  let prose = "";
+  let end = 0;
+  visit(fromMarkdown(text), "link", (link) => {
+    const place = placeOfLink(link.url);
+    if (!place || !("source" in place) || !SOURCE_NOTE_PATH.test(place.source)) return;
+    const start = link.position?.start.offset;
+    const after = link.position?.end.offset;
+    const label = toString(link, { includeHtml: false });
+    if (start === undefined || after === undefined || !label.trim()) return;
+    prose += text.slice(end, start) + label;
+    end = after;
+  });
+  return prose + text.slice(end);
+}
 
 export function AtGlance({ overview }: { overview: Overview }) {
   return (
     <PageSection label="At a glance">
       <p data-content="" className="m-0 text-[15px] leading-[1.55] text-ink">
-        {overview.who}
+        {overviewProse(overview.who)}
       </p>
       {overview.standing.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-meta">
@@ -46,7 +67,7 @@ export function AtGlance({ overview }: { overview: Overview }) {
                 {MOVE_WORDS[point.move]}
               </span>
               <span data-content="" className={point.move === "user" ? "text-ink" : "text-ink-2"}>
-                {point.text}
+                {overviewProse(point.text)}
               </span>
             </li>
           ))}
@@ -55,7 +76,7 @@ export function AtGlance({ overview }: { overview: Overview }) {
       {overview.next && (
         <p className="m-0 text-meta text-ink">
           <span className="font-medium">Next: </span>
-          <span data-content="">{overview.next}</span>
+          <span data-content="">{overviewProse(overview.next)}</span>
         </p>
       )}
     </PageSection>
