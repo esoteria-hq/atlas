@@ -294,6 +294,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         """Gmail answers `address` again."""
         self._gmail_refusals.pop(address.lower(), None)
         self._gmail_fail_after.pop(address.lower(), None)
+        self._gmail_timeouts.discard(address.lower())
 
     def signed_in(self, address: str, *, scopes: list[str] | None = None) -> Tokens:
         """Tokens Google gave `address` for `scopes` (every scope Atlas asks for when left out),

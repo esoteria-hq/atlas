@@ -432,7 +432,19 @@ QUOTE_NUDGE = {
 }
 
 
+def _google_offline(fixture: Mailboxes) -> dict[str, object]:
+    fixture.google.time_out_gmail(ADDRESS)
+    return {"google": "offline"}
+
+
+def _google_online(fixture: Mailboxes) -> dict[str, object]:
+    fixture.google.heal_gmail(ADDRESS)
+    return {"google": "online"}
+
+
 SCENARIOS = {
+    "google-offline": _google_offline,
+    "google-online": _google_online,
     # A Lessons offer's yes, then Dana's next email: its draft goes as a Result.
     "dana-again": _dana_again,
     # The same, its draft's subject linking a private file: it waits on its card. So does one

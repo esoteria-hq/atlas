@@ -16,6 +16,7 @@ from atlas.api.contracts.meetings import CalendarListParams, Meeting
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.connections.reach import Reach, Using
 from atlas.harness.agent import Agent, Clock
+from atlas.integrations.errors import TRANSIENT_NETWORK_ERRORS, brief_network_error
 from atlas.integrations.providers import Providers
 from atlas.store import (
     brief_notes,
@@ -468,9 +469,17 @@ class _Notes:
         first = min(m.start for m in due).astimezone(UTC).date()
         last = now.astimezone(UTC).date() + timedelta(days=1)
         for app in apps:
-            answer = await meeting_notes.listed(
-                database, using.providers, app, now.timestamp(), first, last
-            )
+            try:
+                answer = await meeting_notes.listed(
+                    database, using.providers, app, now.timestamp(), first, last
+                )
+            except TRANSIENT_NETWORK_ERRORS as error:
+                logger.warning(
+                    "couldn't check %s for meeting notes (%s); trying again later",
+                    app.name,
+                    brief_network_error(error),
+                )
+                continue
             entries = meeting_notes.entries(answer)
             logger.info("%s lists %d meetings; %d wait on notes", app.name, len(entries), len(due))
             for meeting in list(due):

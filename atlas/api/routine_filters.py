@@ -14,6 +14,7 @@ from atlas.connections import mail, mail_reading
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.harness.openai_transport import ModelRequest, OutputSchema
 from atlas.integrations import mail_authentication
+from atlas.integrations.errors import TRANSIENT_NETWORK_ERRORS, brief_network_error
 from atlas.side_model import SideModel
 from atlas.store import event_ownership, observations
 from atlas.store.db import transaction
@@ -81,6 +82,7 @@ async def _check(
     passed: set[str] = set()
     failed: set[str] = set()
     said: _Said | None = None
+    failed_open = False
     try:
         async with asyncio.timeout(_WITHIN):
             wants_words = any(owner.filters and owner.filters.about for owner in owners)
@@ -91,8 +93,19 @@ async def _check(
                 assert owner.filters is not None
                 verdict = await _verdict(using, model, owner.filters, said)
                 (failed if verdict == "no" else passed).add(owner.routine_id)
+    except TRANSIENT_NETWORK_ERRORS as error:
+        logger.warning(
+            "checking a routine's filters couldn't reach the network (%s); its routine runs",
+            brief_network_error(error),
+        )
+        failed_open = True
+    except TimeoutError:
+        logger.warning("checking a routine's filters timed out; its routine runs")
+        failed_open = True
     except Exception:
         logger.exception("checking a routine's filters failed; its routine runs")
+        failed_open = True
+    if failed_open:
         for owner in owners:
             if owner.routine_id not in passed | failed:
                 assert owner.filters is not None
