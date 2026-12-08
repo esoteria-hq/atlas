@@ -772,3 +772,27 @@ def test_opencode_ask_raises_opencode_down_on_non_json_body() -> None:
             await runner.cleanup()
 
     asyncio.run(scenario())
+
+
+def test_starting_an_own_agent_with_an_atlas_job_id_is_refused_without_shadowing(
+    service: TestClient,
+) -> None:
+    assert _start(service, "job-collide", "Fix the header").status_code == 200
+    assert _ended(service, "job-collide")["state"] == "done"
+
+    duplicate = service.post(
+        "/coding/start",
+        json={
+            **OWNER,
+            "job_id": "job-collide",
+            "agent": "claude_code",
+            "directory": "site",
+            "prompt": "Shadow the atlas job",
+            "work_branch": "atlas/job-collide",
+            "secrets": {"ANTHROPIC_API_KEY": "sk-ant-test-key"},
+        },
+    )
+
+    assert duplicate.status_code == 409, duplicate.text
+    status = service.post("/coding/status", json={**OWNER, "job_id": "job-collide"})
+    assert status.status_code == 200 and status.json()["state"] == "done"
