@@ -8119,7 +8119,9 @@ export interface MemoryFilesResult {
 
 export type MemoryFile = "about" | "context" | "preferences" | "business" | "voice";
 
-export type AddableFile = "about" | "context" | "preferences" | "business";
+export type AddableFile = "about" | "context" | "preferences" | "business" | "voice";
+
+export type VoiceRefreshStatus = "started" | "already_running" | "no_mail" | "disabled" | "held";
 
 export type ForgetStore =
   | "USER.md"
@@ -8199,6 +8201,16 @@ export interface MemoryHeardParams {
 }
 
 export type MemoryChangedResult = Record<string, never>;
+
+/** Trigger an on-demand refresh of YOUR_VOICE.md from sent mail and edited drafts. */
+export interface MemoryRefreshVoiceParams {
+  request_key?: string | null;
+}
+
+/** Whether the refresh started, was already running, or had no mail to learn from. */
+export interface MemoryRefreshVoiceResult {
+  status: VoiceRefreshStatus;
+}
 
 /**
  * `text`: the line's words as the page shows them (a How you sell answer's whole line).
@@ -13502,7 +13514,7 @@ export interface RpcMethods {
   "meeting.get": { params: MeetingParams; result: MeetingGetResult };
   /** The questions and answers kept on this meeting's page. */
   "meeting.history": { params: MeetingParams; result: MeetingHistoryResult };
-  /** Keep a new line in About you, Context, Preferences or Facts. */
+  /** Keep a new line in About you, Context, Preferences, Facts or Your voice. */
   "memory.add_line": { params: MemoryAddLineParams; result: MemoryAddLineResult };
   /** Dismiss a line Atlas heard from someone else: it leaves Heard, not yet kept. */
   "memory.dismiss_heard": { params: MemoryHeardParams; result: MemoryChangedResult };
@@ -13526,6 +13538,8 @@ export interface RpcMethods {
   "memory.markers": { params: MemoryMarkersParams; result: MemoryMarkersResult };
   /** What Atlas keeps in mind: About you and what it remembers, each with where it came from. */
   "memory.overview": { params: MemoryOverviewParams; result: MemoryOverviewResult };
+  /** Refresh Your voice now from sent mail and edited drafts, preserving user rules. */
+  "memory.refresh_voice": { params: MemoryRefreshVoiceParams; result: MemoryRefreshVoiceResult };
   /** Remove a line of the overview (by its id); the memory log keeps it for Undo. */
   "memory.remove": { params: MemoryRemoveParams; result: MemoryUndoResult };
   /** Remove a line of a memory file, by its words (Your voice's Not me). */

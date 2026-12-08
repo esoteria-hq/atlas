@@ -54,6 +54,7 @@ import type {
   MemoryFiles,
   MemoryMarker,
   MemoryOverview,
+  VoiceRefreshStatus,
 } from "./memory";
 import type { FreeBusyRead, MeetingsRead } from "./meetings";
 import type { Tally } from "./worth";
@@ -281,6 +282,8 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   keepHeard(key: string): Promise<void>;
   /** Takes a line Atlas heard off Heard, not yet kept. */
   dismissHeard(key: string): Promise<void>;
+  /** Refreshes Your voice on demand from sent mail and draft edits. */
+  refreshVoice(): Promise<VoiceRefreshStatus>;
   /** The Trail, newest first; `before` reads the page that starts there; `words` narrows it to
    * the records they find. */
   trail(before: string | null, words?: string): Promise<TrailPage>;

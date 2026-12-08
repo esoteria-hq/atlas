@@ -22,7 +22,8 @@ type Write =
   | "memory.keep_heard"
   | "memory.dismiss_heard"
   | "memory.forget"
-  | "memory.remove_marker";
+  | "memory.remove_marker"
+  | "memory.refresh_voice";
 type Handlers = {
   [M in Read | Write]: (
     params: RpcMethods[M]["params"],
@@ -182,6 +183,8 @@ export class FakeMemoryEngine {
         this.markers = this.markers.filter((m) => m.id !== id);
         return {};
       }),
+    "memory.refresh_voice": (_params, exchange) =>
+      this.change("memory.refresh_voice", exchange, () => ({ status: "started" })),
     "memory.save_selling": ({ key, value }, exchange) =>
       this.change("memory.save_selling", exchange, () => {
         const others = (this.files.selling ?? []).filter((f) => f.key !== key);
