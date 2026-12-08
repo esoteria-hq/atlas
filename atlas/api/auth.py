@@ -5,7 +5,6 @@ import contextlib
 import hmac
 import logging
 import math
-import os
 import re
 import time
 from collections.abc import Callable
@@ -14,7 +13,7 @@ from fastapi import FastAPI, Request, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
-from atlas import config, paths
+from atlas import config, profile_tokens
 from atlas.api.contracts.account import AccountSignOutResult
 from atlas.api.sign_ins import CALLBACK_PATH
 from atlas.bearer import (
@@ -26,8 +25,33 @@ from atlas.bearer import (
     token_digest,
 )
 from atlas.model_relay_route import profile_of as model_relay_profile
+from atlas.profile_tokens import (
+    DeviceToken,
+    create_device_token,
+    forget_token,
+    list_device_tokens,
+    revoke_device_token,
+    save_token,
+)
 from atlas.sign_in_return import ADMIN_LINK_PREFIX, LOOPBACK_PATH, is_share
 from atlas.source_event_route import route_of
+
+__all__ = [
+    "DeviceToken",
+    "OpenSockets",
+    "REFUSALS_LOGGED_A_MINUTE",
+    "RequireProfileToken",
+    "TOKEN_ENDED",
+    "accept_with_bearer",
+    "add_sign_out_route",
+    "create_device_token",
+    "forget_token",
+    "is_profile_token",
+    "list_device_tokens",
+    "reached_without_the_desktop",
+    "revoke_device_token",
+    "save_token",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -37,36 +61,26 @@ TOKEN_ENDED = 1008
 _PLAIN_PART = re.compile(r"[A-Za-z0-9_.-]{0,40}")
 
 
-def save_token(token: str) -> None:
-    """Make `token` the profile's token, replacing any other. Only its hash is written."""
-    path = paths.token_hash()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    staged = path.with_name(path.name + ".tmp")
-    fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as file:
-        file.write(token_digest(token) + "\n")
-    os.replace(staged, path)
-
-
-def forget_token() -> None:
-    """No token works until `save_token` sets a new one, as `atlas setup` does."""
-    paths.token_hash().unlink(missing_ok=True)
-
-
 class OpenSockets:
-    """The WebSockets the profile's token let in, so ending the token closes them: each is
-    closed with `TOKEN_ENDED`, sends nothing more, and its next message (or the client's answer to
-    the close) ends it unread; dialling again is refused. Receiving stays a plain await, so a
-    socket's messages are handled as promptly and in the same order as without it."""
+    """The WebSockets tokens let in, keyed by token digest so ending a device token closes only
+    its sockets, and ending the primary token closes all sockets with `TOKEN_ENDED`."""
 
     def __init__(self) -> None:
-        self._open: set[asyncio.Event] = set()
+        self._open: dict[asyncio.Event, str] = {}
 
     def close_all(self) -> None:
-        for ended in self._open:
+        for ended in list(self._open):
             ended.set()
 
-    async def carry(self, app: ASGIApp, scope: Scope, receive: Receive, send: Send) -> None:
+    def close_for(self, digest: str) -> None:
+        target = digest.lower()
+        for ended, opened_with in list(self._open.items()):
+            if hmac.compare_digest(opened_with, target):
+                ended.set()
+
+    async def carry(
+        self, app: ASGIApp, scope: Scope, receive: Receive, send: Send, *, digest: str = ""
+    ) -> None:
         ended = asyncio.Event()
 
         async def close_once_ended() -> None:
@@ -85,19 +99,18 @@ class OpenSockets:
                 await send(message)
 
         closer = asyncio.create_task(close_once_ended())
-        self._open.add(ended)
+        self._open[ended] = digest.lower()
         try:
             await app(scope, receiving, sending)
         finally:
-            self._open.discard(ended)
+            self._open.pop(ended, None)
             closer.cancel()
 
 
 def add_sign_out_route(app: FastAPI, sockets: OpenSockets) -> None:
-    """`POST /account/sign-out`, the desktop's Sign out on a self-hosted engine: it ends the
-    profile's token, which every computer `atlas connect` set up shares, and closes every socket
-    it opened, so each of them stops working. A profile the gateway serves has nothing of its
-    own to end (`signed_out: 0`); the gateway answers this path for its own Devices."""
+    """`POST /account/sign-out`: on a self-hosted engine, a browser cookie sign-out clears the
+    cookie without touching stored tokens; a per-device token revokes only that device and closes
+    only its sockets; the primary profile token ends `token.sha256` and closes all sockets."""
 
     @app.post("/account/sign-out")
     async def sign_out(request: Request, response: Response) -> AccountSignOutResult:
@@ -106,6 +119,13 @@ def add_sign_out_route(app: FastAPI, sockets: OpenSockets) -> None:
         if authenticated_by_cookie(request.scope):
             response.delete_cookie(key=AUTH_COOKIE, path="/", httponly=True, samesite="strict")
             return AccountSignOutResult(signed_out=1)
+        presented = presented_token(request.scope)
+        if presented:
+            digest = token_digest(presented)
+            if profile_tokens.find_device_token_by_digest(digest) is not None:
+                revoke_device_token(digest)
+                sockets.close_for(digest)
+                return AccountSignOutResult(signed_out=1)
         forget_token()
         sockets.close_all()
         return AccountSignOutResult(signed_out=1)
@@ -118,13 +138,11 @@ def is_profile_token(presented: str | None) -> bool:
 def _why_refused(presented: str | None) -> str | None:
     if not presented:
         return "no token"
-    try:
-        stored = paths.token_hash().read_text().strip()
-    except FileNotFoundError:
-        stored = ""
-    if not stored:
+    hashes = profile_tokens.all_token_hashes()
+    if not hashes:
         return "the profile has no token: signed out, or never set up"
-    if not hmac.compare_digest(token_digest(presented), stored):
+    digest = token_digest(presented)
+    if not any(hmac.compare_digest(digest, stored) for stored in hashes):
         return "a token that isn't the profile's"
     return None
 
@@ -191,9 +209,11 @@ class RequireProfileToken:
         if scope["type"] not in ("http", "websocket") or reached_without_the_desktop(scope):
             await self.app(scope, receive, send)
             return
-        why = _why_refused(presented_token(scope))
+        presented = presented_token(scope)
+        why = _why_refused(presented)
         if why is None and scope["type"] == "websocket":
-            await self._sockets.carry(self.app, scope, receive, send)
+            digest = token_digest(presented) if presented else ""
+            await self._sockets.carry(self.app, scope, receive, send, digest=digest)
             return
         if why is None:
             await self.app(scope, receive, send)

@@ -25,6 +25,14 @@ export type Connected =
   | { readonly ok: true }
   | { readonly ok: false; readonly why: ConnectRefusal; readonly address: string | null };
 
+/** A saved remote self-hosted Atlas computer, shown in Settings › Where Atlas runs without its
+ * token. */
+export interface SavedComputer {
+  readonly serverUrl: string;
+  readonly computer: string | null;
+  readonly active: boolean;
+}
+
 /** Whether Atlas at this address runs on this computer: its host, as written, is a loopback one,
  * any of 127.0.0.0/8 as four plain numbers, ::1 or localhost, as atlas connect and the installers
  * tell it (tests/this_computer_addresses.json). URL would read 127.1, one number, hex, leading

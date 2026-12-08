@@ -160,6 +160,11 @@ def token_hash() -> Path:
     return atlas_home() / "token.sha256"
 
 
+def device_tokens() -> Path:
+    """Per-device token records (id, name, sha256, created_at); raw tokens are never stored."""
+    return atlas_home() / "tokens.json"
+
+
 def client_file() -> Path:
     """client.json: the server and token the desktop app on this computer connects with
     (desktop/src/main/connection.ts reads it from the same home)."""

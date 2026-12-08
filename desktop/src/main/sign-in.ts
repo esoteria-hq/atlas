@@ -28,10 +28,12 @@ import { answer } from "./answer";
 import { reopenAppImage } from "./appimage";
 import { signInThroughBrowser } from "./browser-sign-in";
 import { type SignInRelay, signInRelay } from "./sign-in-relay";
+import { onThisComputer } from "../shared/where-atlas-runs";
 import {
   CLIENT_HERE_FILE,
   forgetToken,
   readConnection,
+  removeSavedClient,
   saveConnection,
   signInServer,
 } from "./connection";
@@ -329,8 +331,12 @@ export function answerSignOut({
       await sendMeetings().catch((error: unknown) =>
         console.warn(`[sign-out] the meetings didn't all reach Atlas first: ${String(error)}`),
       );
-      await signOutHere(readConnection());
+      const active = readConnection();
+      await signOutHere(active);
       (await deviceLine).stop();
+      if (active && !onThisComputer(active.serverUrl)) {
+        removeSavedClient(active.serverUrl);
+      }
       forgetToken();
       // This computer's own key belongs to its own Atlas and every computer `atlas connect` set up
       // with it, so only this app's copy goes, and those computers stay signed in.

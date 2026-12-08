@@ -206,20 +206,50 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
 
         config.save_model_allowance(used_up=args.state == "used-up")
     elif args.command == "token":
-        from atlas.api import auth
-
-        presented = sys.stdin.readline().strip()
-        if not presented:
-            parser.exit(2, "atlas token set: no token on stdin\n")
-        auth.save_token(presented)
+        _token(args, parser)
     elif args.command == "setup":
         _setup(args.address, parser)
     elif args.command == "connect":
         from atlas import connect_command
 
-        connect_command.run_command(args.address, parser)
+        connect_command.run_command(
+            args.address,
+            parser,
+            new_token=args.new,
+            device_name=args.name,
+            tailscale=args.tailscale,
+            ssh=args.ssh,
+        )
     elif args.command == "model":
         _model()
+
+
+def _token(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    from atlas import profile_tokens
+
+    if args.action == "set":
+        presented = sys.stdin.readline().strip()
+        if not presented:
+            parser.exit(2, "atlas token set: no token on stdin\n")
+        profile_tokens.save_token(presented)
+    elif args.action == "list":
+        tokens = profile_tokens.list_device_tokens()
+        if not tokens:
+            print("No per-device tokens.")
+            return
+        for record in tokens:
+            when = f"  ({record.created_at})" if record.created_at else ""
+            print(f"{record.id}  {record.name}{when}")
+    elif args.action == "create":
+        record, raw = profile_tokens.create_device_token(args.name)
+        print(f"id: {record.id}")
+        print(f"name: {record.name}")
+        print(f"token: {raw}")
+    elif args.action == "revoke":
+        removed = profile_tokens.revoke_device_token(args.token_id)
+        if removed is None:
+            parser.exit(1, f"atlas token revoke: no token matching {args.token_id!r}\n")
+        print(f"Revoked token {removed.id} ({removed.name}).")
 
 
 def _model() -> None:
@@ -446,30 +476,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
     commands.add_parser(
         "retire", help="stop archived task work after the profile service is stopped"
     )
-    token = commands.add_parser("token", help="this profile's token")
-    token.add_subparsers(dest="action", required=True).add_parser(
-        "set", help="make the token on stdin this profile's token (only its hash is kept)"
-    )
-    setup = commands.add_parser(
-        "setup",
-        help="connect the desktop app on this computer to this engine, with no Esoteria sign-in "
-        "(a new token, written to client.json)",
-    )
-    setup.add_argument(
-        "--address",
-        default="http://127.0.0.1:8700",
-        help="where the app reaches this engine (default: atlas serve's own address)",
-    )
-    connect = commands.add_parser(
-        "connect",
-        help="print the connect code that connects the Atlas app on another computer to this "
-        "engine (a secret: it holds this profile's token)",
-    )
-    connect.add_argument(
-        "--address",
-        help="how that computer reaches this engine, such as http://192.168.1.20:8700 (default: "
-        "the address the app on this computer uses)",
-    )
+    _add_token_and_connect_commands(commands)
     commands.add_parser(
         "model",
         help="say which model this profile's chats already run on, when it works (the installer's "
@@ -548,6 +555,58 @@ def _add_cloud_computer_command(commands: "CommandParsers") -> None:
         "off",
         help="the engine browses with no Atlas's Chrome (its key and profile kept), as the "
         "installer says when its Chrome can't start; set-up names it again",
+    )
+
+
+def _add_token_and_connect_commands(commands: "CommandParsers") -> None:
+    token = commands.add_parser("token", help="this profile's tokens")
+    token_actions = token.add_subparsers(dest="action", required=True)
+    token_actions.add_parser(
+        "set", help="make the token on stdin this profile's token (only its hash is kept)"
+    )
+    token_actions.add_parser("list", help="list active per-device tokens")
+    token_create = token_actions.add_parser("create", help="mint a new per-device token")
+    token_create.add_argument("--name", default="device", help="label for the device")
+    token_revoke = token_actions.add_parser("revoke", help="revoke a per-device token by id")
+    token_revoke.add_argument("token_id", help="token id from `atlas token list`")
+    setup = commands.add_parser(
+        "setup",
+        help="connect the desktop app on this computer to this engine, with no Esoteria sign-in "
+        "(a new token, written to client.json)",
+    )
+    setup.add_argument(
+        "--address",
+        default="http://127.0.0.1:8700",
+        help="where the app reaches this engine (default: atlas serve's own address)",
+    )
+    connect = commands.add_parser(
+        "connect",
+        help="print the connect code that connects the Atlas app on another computer to this "
+        "engine (a secret: it holds a profile token)",
+    )
+    connect.add_argument(
+        "--address",
+        help="how that computer reaches this engine, such as http://192.168.1.20:8700 (default: "
+        "the address the app on this computer uses)",
+    )
+    connect.add_argument(
+        "--new",
+        action="store_true",
+        help="mint a dedicated per-device token instead of sharing this computer's token",
+    )
+    connect.add_argument(
+        "--name",
+        help="device label when used with --new (e.g. 'Work laptop')",
+    )
+    connect.add_argument(
+        "--tailscale",
+        action="store_true",
+        help="use this computer's Tailscale IPv4 address automatically",
+    )
+    connect.add_argument(
+        "--ssh",
+        action="store_true",
+        help="print an SSH local-port-forward command and loopback connect code",
     )
 
 

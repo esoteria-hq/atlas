@@ -138,3 +138,38 @@ def test_connect_works_after_setup_with_a_lan_address(capsys: pytest.CaptureFixt
 
     said = capsys.readouterr().out
     assert _decoded(_code(said)) == {"server_url": "http://192.168.1.20:8700", "token": token}
+
+
+def test_connect_new_mints_per_device_token(capsys: pytest.CaptureFixture[str]) -> None:
+    main(["setup", "--address", "http://127.0.0.1:8700"])
+    primary = json.loads(paths.client_file().read_text())["token"]
+    capsys.readouterr()
+
+    main(["connect", "--new", "--name", "Work laptop", "--address", "http://100.64.0.9:8700"])
+    said = capsys.readouterr().out
+    decoded = _decoded(_code(said))
+    assert decoded["server_url"] == "http://100.64.0.9:8700"
+    assert decoded["token"] != primary
+    assert "Work laptop" in said
+    assert "atlas token revoke" in said
+    client = TestClient(create_app())
+    assert client.get("/health", headers={"Authorization": f"Bearer {decoded['token']}"}).is_success
+
+
+def test_connect_tailscale_and_ssh_helpers(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas import connect_command
+
+    main(["setup", "--address", "http://127.0.0.1:8712"])
+    capsys.readouterr()
+
+    monkeypatch.setattr(connect_command, "_tailscale_ipv4", lambda: "100.99.88.77")
+    main(["connect", "--tailscale"])
+    ts_out = capsys.readouterr().out
+    assert _decoded(_code(ts_out))["server_url"] == "http://100.99.88.77:8712"
+
+    main(["connect", "--ssh"])
+    ssh_out = capsys.readouterr().out
+    assert _decoded(_code(ssh_out))["server_url"] == "http://127.0.0.1:8712"
+    assert "ssh -N -L 8712:127.0.0.1:8712" in ssh_out
