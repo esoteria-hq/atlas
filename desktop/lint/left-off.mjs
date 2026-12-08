@@ -546,7 +546,6 @@ export const LEFT_OFF = {
   "typescript/require-await": "pedantic: 949 findings, stricter than the desktop's style",
   "typescript/restrict-plus-operands":
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
-  "typescript/restrict-template-expressions": "correctness: 4 findings to fix first",
   "typescript/return-await": "pedantic: 9 findings, stricter than the desktop's style",
   "typescript/strict-boolean-expressions":
     "pedantic: 2,386 findings, stricter than the desktop's style",

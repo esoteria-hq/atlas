@@ -385,7 +385,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     } catch (error) {
       answer = {
         ok: false,
-        errors: [{ line: null, column: null, message: `The compiler failed: ${error}` }],
+        errors: [
+          {
+            line: null,
+            column: null,
+            message: `The compiler failed: ${error instanceof Error ? error.message : String(error)}`,
+          },
+        ],
       };
     }
     process.stdout.write(JSON.stringify(answer) + "\n");

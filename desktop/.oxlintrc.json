@@ -385,6 +385,7 @@
     "typescript/prefer-enum-initializers": "error",
     "typescript/prefer-for-of": "error",
     "typescript/prefer-function-type": "error",
+    "typescript/restrict-template-expressions": "error",
     "unicorn/consistent-assert": "error",
     "unicorn/consistent-date-clone": "error",
     "unicorn/consistent-empty-array-spread": "error",
@@ -1191,6 +1192,10 @@
                 "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
               },
               {
+                "regex": "^(?:\\.\\./)+main(?:/|$)",
+                "message": "The renderer never imports from src/main/: put shared types or helpers in src/shared/, or expose main's capability through window.atlas (src/preload/edges/)."
+              },
+              {
                 "group": [
                   "lucide",
                   "lucide-react",
@@ -1248,6 +1253,10 @@
               {
                 "group": ["electron", "electron/*"],
                 "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "regex": "^(?:\\.\\./)+main(?:/|$)",
+                "message": "The renderer never imports from src/main/: put shared types or helpers in src/shared/, or expose main's capability through window.atlas (src/preload/edges/)."
               },
               {
                 "group": [

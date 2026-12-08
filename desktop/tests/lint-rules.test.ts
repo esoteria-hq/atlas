@@ -71,6 +71,16 @@ describe("imports between page folders", () => {
   });
 });
 
+describe("imports from main in the renderer", () => {
+  it("refuse renderer code importing from src/main", async () => {
+    const words = await said(
+      "src/renderer/app/home/Probe.tsx",
+      'import { version } from "../../../main/version";\nexport const v = version;\n',
+    );
+    expect(words).toEqual([expect.stringContaining("The renderer never imports from src/main/")]);
+  });
+});
+
 describe("effects in the renderer", () => {
   it("refuse an effect that copies a read's answer into state, naming useQuery", async () => {
     const words = await said(

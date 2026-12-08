@@ -14,6 +14,7 @@
   },
   "include": [
     "electron.vite.config.ts",
+    "canvas/vite.config.ts",
     "tests/lab/vite.lab.config.ts",
     "renderer-react.ts",
     "scripts/check-release-notes.ts",
