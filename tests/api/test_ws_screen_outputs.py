@@ -109,3 +109,51 @@ def test_recording_duration_boolean_uses_the_standard_default(
     assert result.result["file"]["kind"] == "video"
     request = next(r for r in fake_cloud_computer.requests if r.path == "/computer/record")
     assert request.body["seconds"] == 10
+
+
+def test_chained_message_records_stops_and_recovers_on_its_browser_owner(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    from tests.fakes.fake_openai import ToolCall
+
+    name_cloud_computer()
+    fake_cloud_computer.file("downloads/screen-demo.mp4", b"guarded-encoded-frames")
+    session = rpc.call("session.create")["session_id"]
+    fake_openai.reply("Ready.")
+    rpc.submit(session, "First message")
+    [first] = rpc.call("task.list", {"session_id": session})["tasks"]
+
+    fake_cloud_computer.recording_active = True
+    fake_openai.reply(ToolCall("RecordScreen", {"seconds": 120}, call_id="record-chained"))
+    rpc.call("prompt.submit", {"session_id": session, "text": "Record the next step"})
+    assert fake_cloud_computer.capture_started.wait(HANG_GUARD)
+    tasks_now = rpc.call("task.list", {"session_id": session})["tasks"]
+    second = next(task for task in tasks_now if task["id"] != first["id"])
+    rpc.call("task.stop", {"task_id": second["id"]})
+    rpc.events_until_complete(session_id=session)
+
+    files = rpc.call("artifact.list")["files"]
+    assert len(files) == 1 and files[0]["kind"] == "video", files
+
+    fake_openai.reply(
+        ToolCall(
+            "PublishScreenRecording",
+            {"task_id": second["id"], "call_id": "record-chained"},
+        )
+    )
+    fake_openai.reply("Recovered.")
+    rpc.submit(session, "Recover that recording")
+
+    record_tasks = {
+        r.body["task_id"]
+        for r in fake_cloud_computer.requests
+        if r.path in {"/computer/record", "/computer/record/status", "/computer/record/stop"}
+    }
+    file_tasks = {
+        r.body["task_id"]
+        for r in fake_cloud_computer.requests
+        if r.path in {"/files/info", "/files/read"}
+    }
+    assert record_tasks == {first["id"]}
+    assert file_tasks == {first["id"]}
+    assert len(rpc.call("artifact.list")["files"]) == 1
