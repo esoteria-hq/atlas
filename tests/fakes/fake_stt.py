@@ -18,7 +18,7 @@ class ScriptedStream:
     async def send(self, audio: bytes) -> None:
         self.audio.append(audio)
         if self.on_partial and len(self.audio) <= len(self.partials):
-            await self.on_partial(self.partials[len(self.audio) - 1])
+            await self.on_partial(self.partials[len(self.audio) - 1], None)
 
     async def finish(self) -> str:
         self.finished = True

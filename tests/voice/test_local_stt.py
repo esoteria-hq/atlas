@@ -5,6 +5,7 @@ it couldn't hear whole as if it had."""
 import asyncio
 import sys
 import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ from atlas.voice import local_stt
 from atlas.voice.local_stt import LocalStt
 from atlas.voice.stt import SpeechToTextPreparing, SpeechToTextUnavailable
 from tests.api.rep_client import rep_client
+from tests.fakes.clock import MovableClock
 from tests.waits import HANG_GUARD
 
 pytestmark = pytest.mark.skipif(
@@ -220,6 +222,7 @@ def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloa
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     models = local_models.LocalModels()
+    clock = MovableClock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
     monkeypatch.setattr(
         local_models,
         "_network",
@@ -235,7 +238,7 @@ def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloa
     monkeypatch.setattr(models, "fetch", fetch)
 
     with pytest.raises(SpeechToTextPreparing):
-        asyncio.run(LocalStt(PARAKEET_V3, models).open())
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
     asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=False, now=0.0))
 
     assert tried == [1]
@@ -245,18 +248,21 @@ def test_a_press_within_30_s_of_the_last_try_says_speech_is_down_and_after_start
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     models = local_models.LocalModels()
+    clock = MovableClock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
     monkeypatch.setattr(
         local_models,
         "_network",
         lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(503))),
     )
-    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=time.time() - 31))
+    tried_at = clock().timestamp()
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=tried_at))
+    clock.now += timedelta(seconds=31)
     with pytest.raises(SpeechToTextPreparing):
-        asyncio.run(LocalStt(PARAKEET_V3, models).open())
-    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=time.time()))
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=clock().timestamp()))
 
     with pytest.raises(SpeechToTextUnavailable) as refused:
-        asyncio.run(LocalStt(PARAKEET_V3, models).open())
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
     assert not isinstance(refused.value, SpeechToTextPreparing)
 
 

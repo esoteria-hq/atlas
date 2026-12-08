@@ -114,8 +114,9 @@ async def _heard(
         raise _BadFrame
     started_at = clock()
 
-    async def relay_partial(text: str) -> None:
-        await socket.send_text(TranscriptPartial(text=text).model_dump_json(exclude_none=True))
+    async def relay_partial(text: str, spoken_to_ms: int | None) -> None:
+        partial = TranscriptPartial(text=text, spoken_to_ms=spoken_to_ms)
+        await socket.send_text(partial.model_dump_json(exclude_none=True))
 
     async def relay_checked(heard_ms: int) -> None:
         partial = TranscriptPartial(text="", heard_ms=heard_ms)

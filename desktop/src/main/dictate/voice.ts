@@ -72,6 +72,7 @@ class SocketVoiceTake implements VoiceTake {
 
   cancel(): void {
     this.done = true;
+    clearTimeout(this.finalDue);
     this.awaitingFinal?.reject(new Error("cancelled"));
     this.frame({ type: "cancel" });
     this.socket.close();
@@ -96,11 +97,13 @@ class SocketVoiceTake implements VoiceTake {
     if (event.type === "transcript.partial") {
       if (typeof event.heard_ms === "number" && !event.text)
         this.handlers.onHeard?.(event.heard_ms);
-      else this.handlers.onPartial(event.text);
+      else this.handlers.onPartial(event.text, event.spoken_to_ms ?? undefined);
     } else if (event.type === "transcript.final") {
+      clearTimeout(this.finalDue);
       this.finalText = event.text;
       this.awaitingFinal?.resolve(event.text);
     } else {
+      clearTimeout(this.finalDue);
       this.done = true;
       this.awaitingFinal?.reject(new Error(event.code));
       this.handlers.onFailure(event.code);
@@ -110,6 +113,7 @@ class SocketVoiceTake implements VoiceTake {
   private lost(): void {
     if (this.done || this.finalText !== undefined) return;
     this.done = true;
+    clearTimeout(this.finalDue);
     this.awaitingFinal?.reject(new Error("disconnected"));
     this.handlers.onFailure("disconnected");
   }
@@ -132,9 +136,11 @@ function voiceEventOf(text: string): VoiceEvent | null {
   const words = fields["text"];
   if (type === "transcript.partial") {
     const heard = fields["heard_ms"];
+    const spoken = fields["spoken_to_ms"];
     if (typeof words !== "string") return null;
-    return typeof heard === "number"
-      ? { type, text: words, heard_ms: heard }
+    if (typeof heard === "number") return { type, text: words, heard_ms: heard };
+    return typeof spoken === "number"
+      ? { type, text: words, spoken_to_ms: spoken }
       : { type, text: words };
   }
   if (type === "transcript.final" && typeof words === "string") return { type, text: words };

@@ -10,7 +10,7 @@ import sqlite3
 import subprocess
 import time
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlencode
 
 from websockets.asyncio.client import ClientConnection, connect
@@ -253,17 +253,26 @@ class DeepgramStream:
             frame: dict[str, Any] = json.loads(message)
             if frame.get("type") != "Results":
                 continue
-            transcript = str(frame["channel"]["alternatives"][0]["transcript"]).strip()
+            heard = frame["channel"]["alternatives"][0]
+            transcript = str(heard["transcript"]).strip()
             if not frame.get("is_final"):
                 self._interim = transcript
             else:
                 self._finals += [transcript] if transcript else []
                 self._interim = ""
             if self._on_partial and transcript:
-                await self._on_partial(self._text())
+                await self._on_partial(self._text(), _spoken_to_ms(heard))
 
     async def close(self) -> None:
         dropped = not self._reader.done() and not self._finishing
         self._reader.cancel()
         await self._connection.close()
         self._ended(dropped=dropped)
+
+
+def _spoken_to_ms(heard: dict[str, Any]) -> int | None:
+    """Where the last of `heard`'s words ends, in ms into the stream: Deepgram times each word
+    from the stream's first audio."""
+    words = cast(list[dict[str, Any]], heard.get("words") or [])
+    ends = [float(word["end"]) for word in words if "end" in word]
+    return round(max(ends) * 1000) if ends else None

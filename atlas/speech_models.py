@@ -78,6 +78,8 @@ SPEAKER_LABELS = LocalModel(
         "08456d9e22cd9a323c0364d98375f3746d6e68507ebb705cd46438c534c7a3a1",
     ),
 )
+# Every model a local feature downloads: a stopped download of any of them is gone on from.
+LOCAL_MODELS: tuple[LocalModel, ...] = (PARAKEET_V3, SPEAKER_LABELS)
 DEEPGRAM_NOVA_3 = CloudModel("deepgram-nova-3", "Deepgram Nova-3", "DEEPGRAM_API_KEY")
 
 CHOICES: tuple[SpeechModel, ...] = (PARAKEET_V3, DEEPGRAM_NOVA_3)

@@ -37,7 +37,8 @@ export interface CapsulePort {
 }
 
 export interface VoiceHandlers {
-  onPartial(text: string): void;
+  /** The take's running text, and how far into it its last word ends, when the engine says. */
+  onPartial(text: string, spokenToMs?: number): void;
   /** No words yet: the engine, hearing the take on its own computer, has heard `ms` of it. */
   onHeard?(ms: number): void;
   onFailure(code: string): void;
@@ -177,26 +178,6 @@ const SILENT_SHARE = 0.9;
 /** PCM16 mono at 16 kHz. */
 const PCM16_BYTES_PER_MS = 32;
 
-/** Speech is this many times louder than the room: its quietest chunk heard since the tone. */
-const SPEECH_OVER_ROOM = 2.5;
-/** ...held this long without a break, so a click or a knock isn't speech. */
-const SPEECH_HELD_MS = 200;
-
-/** Whether `heard` (each chunk's loudness and length since the tone) holds speech: a quiet room
- * reads about 0.006 to 0.04 on a Mac, so sound alone isn't. Silent chunks (a mic giving nothing)
- * say nothing of the room. */
-export function heardSpeech(heard: readonly { loudness: number; ms: number }[]): boolean {
-  let room = Number.POSITIVE_INFINITY;
-  for (const chunk of heard)
-    if (chunk.loudness >= SILENT_RMS) room = Math.min(room, chunk.loudness);
-  let held = 0;
-  for (const chunk of heard) {
-    held = chunk.loudness >= room * SPEECH_OVER_ROOM ? held + chunk.ms : 0;
-    if (held >= SPEECH_HELD_MS) return true;
-  }
-  return false;
-}
-
 function silentTake(press: { micLive: boolean; chunks: number; silentChunks: number }): boolean {
   return press.micLive && press.chunks > 0 && press.silentChunks >= press.chunks * SILENT_SHARE;
 }
@@ -216,8 +197,8 @@ const NO_SPEECH_MS = 4_000;
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
 /** The start tone (about 0.2 s), which the mic may hear through the speakers up to about half a
- * second late, and a margin: speech counts from after it, or the tone heard as a word ("Full.")
- * would keep a tapped press open. */
+ * second late, and a margin: a word that ends within it may be the tone heard as a word ("Full."),
+ * so it doesn't keep a tapped press open. */
 const TONE_MS = 1_000;
 const STILL_HEARING_MS = 3_000;
 const LONGEST_PRESS_MS = 10 * 60_000;
@@ -242,11 +223,10 @@ interface Press<Voice> {
   toneAtMs: number;
   /** How far the engine has heard with no words, when it says. */
   engineHeardMs?: number;
-  /** A tapped press waiting for its words; they count once heard and the mic gave speech. */
+  /** A tapped press waiting for its words. */
   awaitingSpeech: boolean;
-  wordsHeard: boolean;
-  /** Each chunk's loudness and length since the tone, while the press awaits speech. */
-  sinceTone: { loudness: number; ms: number }[];
+  /** A word heard that ends past the tone, or from an engine that doesn't say when it ends. */
+  spoke: boolean;
   started: boolean;
   latched: boolean;
   teach?: boolean;
@@ -326,14 +306,8 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       if (press.audioClosed) return;
       press.audio?.append(event.pcm);
       press.chunks += 1;
-      const ms = event.pcm.byteLength / PCM16_BYTES_PER_MS;
-      const loudness = chunkLoudness(event.pcm);
-      press.audioMs += ms;
-      if (loudness < SILENT_RMS) press.silentChunks += 1;
-      if (press.awaitingSpeech && press.audioMs - press.toneAtMs >= TONE_MS) {
-        press.sinceTone.push({ loudness, ms });
-        if (press.wordsHeard) this.maybeSpoke(press);
-      }
+      press.audioMs += event.pcm.byteLength / PCM16_BYTES_PER_MS;
+      if (chunkLoudness(event.pcm) < SILENT_RMS) press.silentChunks += 1;
       if (press.phase === "recovering") return;
       if (press.voice) press.voice.sendAudio(event.pcm);
       else press.buffered.push(event.pcm);
@@ -367,8 +341,7 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
       audioMs: 0,
       toneAtMs: 0,
       awaitingSpeech: false,
-      wordsHeard: false,
-      sinceTone: [],
+      spoke: false,
       started: false,
       latched: false,
     };
@@ -414,10 +387,11 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     press.voice = this.ports.openVoice(
       { takeId: press.id, app: press.app },
       {
-        onPartial: (text) => {
+        onPartial: (text, spokenToMs) => {
           press.heard = text;
           if (!text.trim()) return;
-          press.wordsHeard = true;
+          if (spokenToMs !== undefined && spokenToMs - press.toneAtMs < TONE_MS) return;
+          press.spoke = true;
           this.maybeSpoke(press);
         },
         onHeard: (ms) => {
@@ -450,20 +424,20 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     if (press.latched) {
       press.awaitingSpeech = true;
       press.noSpeechTimer = setTimeout(() => {
-        if (press.engineHeardMs === undefined) this.heardNoSpeech();
+        if (press.awaitingSpeech && press.engineHeardMs === undefined) this.heardNoSpeech();
       }, NO_SPEECH_MS);
       press.noSpeechCapTimer = setTimeout(() => this.heardNoSpeech(), NO_SPEECH_CAP_MS);
+      this.maybeSpoke(press);
     }
     this.ports.capsule.cue("start");
     this.ports.capsule.announce?.("Listening");
   }
 
-  /** A tapped press's words count once the mic gave speech since the tone: a word heard in a
-   * quiet room's noise, the tone or a click doesn't keep it open. */
+  /** A tapped press's words keep it open once one ends past the tone, by the engine's word times:
+   * the tone heard as a word doesn't, and no level of the room or the voice decides. */
   private maybeSpoke(press: Press<Voice>): void {
-    if (!press.awaitingSpeech || !press.wordsHeard || !heardSpeech(press.sinceTone)) return;
+    if (!press.awaitingSpeech || !press.spoke) return;
     press.awaitingSpeech = false;
-    press.sinceTone = [];
     clearTimeout(press.noSpeechTimer);
     clearTimeout(press.noSpeechCapTimer);
   }

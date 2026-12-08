@@ -18,7 +18,7 @@ from typing import Literal
 
 import httpx
 
-from atlas import paths
+from atlas import paths, speech_models
 from atlas.file_locks import LockFile
 from atlas.speech_models import RUNTIME_VERSION, RUNTIMES, LocalModel, Pinned
 
@@ -134,7 +134,7 @@ class LocalModels:
         self._failures: dict[str, int] = {}
         self._next_try: dict[str, float] = {}
         self._wanted: set[str] = set()
-        self._press_tried: set[str] = set()
+        self._tried_at: dict[str, float] = {}
 
     def state(self, model: LocalModel) -> ModelState:
         if on_disk(model) is not None:
@@ -147,14 +147,17 @@ class LocalModels:
             return "downloading"
         return "failed" if model.id in self._failed else "missing"
 
-    def want(self, model: LocalModel) -> bool:
-        """Someone needs `model` now (a press): whether the next `keep_ready` fetches it, even
-        while a failure's wait runs. A press skips that wait once between the engine's own tries,
-        so presses can't make a failing download start again every few seconds."""
-        if model.id in self._press_tried:
-            return False
+    def want(self, model: LocalModel, now: float | None = None) -> bool:
+        """Someone needs `model` (a press at `now`, epoch seconds, or a file): the next
+        `keep_ready` fetches it, even while a failure's wait runs, once `RETRY_AFTER` has passed
+        since the last try, so presses can't make a failing download start again every few
+        seconds. Whether that is so at `now`: a press refused meanwhile can say to try again in a
+        moment."""
         self._wanted.add(model.id)
-        return True
+        return now is None or self._may_try(model, now)
+
+    def _may_try(self, model: LocalModel, now: float) -> bool:
+        return now - self._tried_at.get(model.id, float("-inf")) >= RETRY_AFTER
 
     async def fetch(self, *models: LocalModel, http: httpx.AsyncClient | None = None) -> Installed:
         """`install`, with `models` read as downloading meanwhile and failed if it raises."""
@@ -175,18 +178,15 @@ class LocalModels:
     async def keep_ready(self, model: LocalModel, *, desktop_on_line: bool, now: float) -> None:
         """One look of the background download at `now` (epoch seconds): fetch `model` when it
         isn't on disk and a press wants it, or a desktop is on the line, unless its last download
-        here failed and its wait (`RETRY_AFTER`, doubling) hasn't run out nor a press skipped it."""
-        wanted = model.id in self._wanted
+        here failed and its wait (`RETRY_AFTER`, doubling) hasn't run out and no press asked."""
+        wanted = model.id in self._wanted and self._may_try(model, now)
         state = self.state(model)
         if state in ("installed", "unsupported", "downloading") or not (wanted or desktop_on_line):
             return
         if not wanted and now < self._next_try.get(model.id, now):
             return
         self._wanted.discard(model.id)
-        if wanted:
-            self._press_tried.add(model.id)
-        else:
-            self._press_tried.discard(model.id)
+        self._tried_at[model.id] = now
         try:
             await self.fetch(model)
         except LocalModelsUnavailable as unavailable:
@@ -203,7 +203,6 @@ class LocalModels:
             )
         else:
             self._failures.pop(model.id, None)
-            self._press_tried.discard(model.id)
 
 
 def _network() -> httpx.AsyncClient:
@@ -249,8 +248,12 @@ def _adopt_meeting_folder(folder: Path) -> None:
 
 
 def _clear_unfinished(folder: Path, going_on: set[str]) -> None:
-    """What a stopped download left, but for the partial files named in `going_on`, which this
-    install goes on from: no install is running while the lock is held."""
+    """What a stopped download left, but for the partial files named in `going_on` and those of
+    every model local features download, which their next install goes on from (each feature's
+    install is its own): no install is running while the lock is held."""
+    going_on = going_on | {
+        _partial(folder / model.weights.name).name for model in speech_models.LOCAL_MODELS
+    }
     for place in (folder, folder / "meetings"):
         if not place.is_dir():
             continue
@@ -276,19 +279,36 @@ def _partial(target: Path) -> Path:
     return target.with_name(f"{target.name}.partial")
 
 
+class _StartAgain(Exception):
+    """A download gone on from its partial file that has to start from the beginning."""
+
+
 async def _download(http: httpx.AsyncClient, pinned: Pinned, target: Path) -> None:
     """`pinned` into `target`, going on from what an earlier try left in its partial file when
-    the host can send the rest. A copy that isn't the pinned size or checksum is dropped."""
+    the host can send the rest. A partial file the host won't go on from, or that comes out wrong,
+    is dropped and the file fetched whole at once; a whole copy that isn't the pinned size or
+    checksum is dropped and raises BadCopy."""
     partial = _partial(target)
     have = partial.stat().st_size if partial.is_file() else 0
     if have >= pinned.size:
         partial.unlink()
         have = 0
+    try:
+        await _fetch(http, pinned, partial, have)
+    except _StartAgain:
+        partial.unlink(missing_ok=True)
+        await _fetch(http, pinned, partial, 0)
+    os.replace(partial, target)
+
+
+async def _fetch(http: httpx.AsyncClient, pinned: Pinned, partial: Path, have: int) -> None:
     bad_copy = BadCopy(
         f"{pinned.name} did not match Atlas's expected size or checksum. Retry the download."
     )
     headers = {"Range": f"bytes={have}-"} if have else {}
     async with http.stream("GET", pinned.url, headers=headers, follow_redirects=True) as response:
+        if have and 400 <= response.status_code < 500:
+            raise _StartAgain
         response.raise_for_status()
         rest = response.status_code == 206 and response.headers.get("content-range", "").startswith(
             f"bytes {have}-"
@@ -299,14 +319,14 @@ async def _download(http: httpx.AsyncClient, pinned: Pinned, target: Path) -> No
             async for chunk in response.aiter_bytes():
                 size += len(chunk)
                 if size > pinned.size:
-                    partial.unlink()
-                    raise bad_copy
+                    break
                 digest.update(chunk)
                 file.write(chunk)
     if size != pinned.size or digest.hexdigest() != pinned.sha256:
-        partial.unlink()
+        if rest:
+            raise _StartAgain
+        await asyncio.to_thread(partial.unlink)
         raise bad_copy
-    os.replace(partial, target)
 
 
 def _digest_of(path: Path):  # hashlib names no public type for a digest
