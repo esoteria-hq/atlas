@@ -20,6 +20,7 @@ dependencies = [
     "jsonschema>=4.26,<5",
     "markitdown[docx,pptx]>=0.1.6,<0.2",
     "numpy>=2.5,<3",
+    "onnxruntime>=1.20.1,<2",  # runs the voice detector (atlas/voice/voice_detector.py)
     "openai>=3.26.1,<4",
     "openpyxl>=3.1.5,<4",
     "phonenumbers>=9,<10",

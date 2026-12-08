@@ -1,6 +1,6 @@
 """The speech models Atlas can use, each declared once: the local ones it downloads and runs on
-this computer through the pinned NeMo-Speech.cpp runtime, and the cloud ones it reaches with the
-user's own key."""
+this computer (through the pinned NeMo-Speech.cpp runtime, and the voice detector through ONNX
+Runtime), and the cloud ones it reaches with the user's own key."""
 
 from dataclasses import dataclass
 
@@ -17,7 +17,8 @@ class Pinned:
 
 @dataclass(frozen=True)
 class LocalModel:
-    """A model the runtime runs on this computer; `weights` is the file its `--model` names."""
+    """A model Atlas runs on this computer; `weights` is its file: what the runtime's `--model`
+    names, or the voice detector's ONNX model."""
 
     id: str
     name: str
@@ -78,8 +79,21 @@ SPEAKER_LABELS = LocalModel(
         "08456d9e22cd9a323c0364d98375f3746d6e68507ebb705cd46438c534c7a3a1",
     ),
 )
+# Silero VAD v6.2 (MIT, github.com/snakers4/silero-vad, in THIRD_PARTY_NOTICES.md): which 32 ms of
+# a Dictate or Compose take hold a voice, so only those reach the local model.
+VOICE_DETECTOR = LocalModel(
+    "silero-vad-6.2",
+    "Silero voice detector",
+    Pinned(
+        "silero-vad-6.2.onnx",
+        "https://raw.githubusercontent.com/snakers4/silero-vad/"
+        "5cd7945676eb32225748052e2e6a0580e4686a08/src/silero_vad/data/silero_vad.onnx",
+        2327524,
+        "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
+    ),
+)
 # Every model a local feature downloads: a stopped download of any of them is gone on from.
-LOCAL_MODELS: tuple[LocalModel, ...] = (PARAKEET_V3, SPEAKER_LABELS)
+LOCAL_MODELS: tuple[LocalModel, ...] = (PARAKEET_V3, VOICE_DETECTOR, SPEAKER_LABELS)
 DEEPGRAM_NOVA_3 = CloudModel("deepgram-nova-3", "Deepgram Nova-3", "DEEPGRAM_API_KEY")
 
 CHOICES: tuple[SpeechModel, ...] = (PARAKEET_V3, DEEPGRAM_NOVA_3)

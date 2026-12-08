@@ -500,6 +500,69 @@ describe("loud clicks every second or so with nobody speaking", () => {
   });
 });
 
+describe("a tapped press heard by an engine with a voice detector", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** A tapped press whose engine hears it on its own computer with a voice detector: how far it
+   * says it has heard stops at any voice it hasn't made out, or that ended under a second ago. */
+  const tapped = async () => {
+    const take = harness();
+    take.controller.handle({ kind: "prepare" });
+    await settle();
+    take.controller.handle({ kind: "begin", latched: true });
+    take.micLive();
+    take.voice.handlers?.onHeard?.(0, true);
+    return take;
+  };
+
+  it("a loud room that dips every couple of seconds ends once the engine heard 4 s with no voice", async () => {
+    const take = await tapped();
+    for (let t = 0; t < 5_000; t += 50) take.sound(50, t % 2_000 < 1_500 ? 3_000 : 250);
+
+    take.voice.handlers?.onHeard?.(4_000, true);
+
+    expect(take.voice.cancelled).toBe(true);
+    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
+  });
+
+  it("a TV's speech-like sound with no voice in it ends the press once the engine heard 4 s", async () => {
+    const take = await tapped();
+    for (let t = 0; t < 5_000; t += 50) take.sound(50, t % 350 < 200 ? 3_000 : 400);
+
+    take.voice.handlers?.onHeard?.(4_000, true);
+
+    expect(take.voice.cancelled).toBe(true);
+  });
+
+  it("keeps listening while the engine hasn't heard 4 s past the tone, however loud or quiet", async () => {
+    const take = await tapped();
+    room(take, 4_300);
+    take.voice.handlers?.onHeard?.(3_600, true);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(take.voice.cancelled).toBe(false);
+
+    take.sound(1_000);
+    take.voice.handlers?.onPartial("Please send the notes.");
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(take.voice.cancelled).toBe(false);
+    expect(take.takesEnded()).toBe(0);
+  });
+
+  it("still ends 12 s after the tone with no words", async () => {
+    const take = await tapped();
+    take.voice.handlers?.onHeard?.(2_000, true);
+
+    await vi.advanceTimersByTimeAsync(11_999);
+    expect(take.voice.cancelled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(take.voice.cancelled).toBe(true);
+    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
+  });
+});
+
 describe("the start tone heard back in a Dictate take", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -523,6 +586,18 @@ describe("the start tone heard back in a Dictate take", () => {
     take.micLive(echoCancelling);
     return take;
   };
+
+  it("doesn't reach an engine with a voice detector either: it took the tone's echo for a voice", async () => {
+    const take = await begun(true);
+    take.voice.handlers?.onHeard?.(0, true);
+    const heard = new Float64Array(at(2_000));
+    toneEcho(heard, 100);
+
+    hear(take, heard);
+
+    expect(sent(take)).toHaveLength(heard.length);
+    expect(Math.max(...sent(take).map(Math.abs))).toBeLessThan(10);
+  });
 
   it("with no echo cancelling, the whole tone doesn't reach the engine either", async () => {
     const take = await begun(true, false);
