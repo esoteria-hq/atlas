@@ -73,7 +73,7 @@ import { FakeBringing } from "./fake-bringing";
 import { NO_STARTERS } from "./fake-home-reads";
 import { FakeMoneyReads } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
-import { screenHandlers } from "./fake-screen-handlers";
+import { type ScreenControl, screenHandlers } from "./fake-screen-handlers";
 import { healthHandlers } from "./fake-health";
 import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
@@ -212,12 +212,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly screenHeld = new Map<string, string | null>();
   /** The sessions whose Atlas's browser is open in its window for the user to watch. */
   readonly windowsOpen = new Set<string>();
-  readonly screenControl: {
-    asked: "show" | "take_over" | "hand_back";
-    session: string | null;
-    continued?: boolean;
-    window?: true;
-  }[] = [];
+  readonly screenControl: ScreenControl[] = [];
   readonly publishedFiles = this.cloud.publishedFiles;
   readonly homeProjects = this.cloud.homeProjects;
   readonly publishedBytes = this.cloud.publishedBytes;
