@@ -1,0 +1,9 @@
+<!doctype html><title>Many frames</title>
+<h1>A page of many frames</h1>
+<script>
+  const asked = new URLSearchParams(location.search);
+  const help = asked.get("site") === "other"
+    ? `http://localhost:${location.port}/public-help.html`
+    : "/public-help.html";
+  for (let i = 0; i < Number(asked.get("count")); i++) document.write(`<iframe src="${help}"></iframe>`);
+</script>
