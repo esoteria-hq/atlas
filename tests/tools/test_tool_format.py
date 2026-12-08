@@ -297,6 +297,8 @@ _NOT_TOOLS = frozenset(
         ("atlas/github_sheet.py", "delete_file"),
         # Codex's own setting that switches its web search off, on the user's ChatGPT plan.
         ("atlas/harness/codex_program.py", "web_search"),
+        # The profile's config.yaml setting that names the user's chosen web search provider.
+        ("atlas/web_providers.py", "web_search"),
         *(
             (path, operation)
             for path, operations in _PAID_RESEARCH_OPERATIONS.items()
