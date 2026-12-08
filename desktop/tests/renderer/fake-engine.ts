@@ -791,11 +791,10 @@ export class FakeEngine extends FakeWorkEngine {
 
   private liveSession(sessionId: string): LiveSession {
     let session = this.sessions.get(sessionId);
-    if (!session)
-      this.sessions.set(
-        sessionId,
-        (session = { seq: 0, run: null, sockets: new Set(), recent: [], droppedThrough: 0 }),
-      );
+    if (!session) {
+      session = { seq: 0, run: null, sockets: new Set(), recent: [], droppedThrough: 0 };
+      this.sessions.set(sessionId, session);
+    }
     return session;
   }
 }

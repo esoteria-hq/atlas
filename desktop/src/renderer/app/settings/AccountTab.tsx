@@ -96,6 +96,7 @@ export function AccountTab() {
   const signedUpAs = useAccountView().data?.email;
   const email = mailbox ?? signedUpAs ?? null;
   const changes = useSettings().data != null;
+  const selfHosted = useSelfHosted();
   const offline = useOffline();
   const browserAlerts = window.atlas.browserAlerts;
   return (
