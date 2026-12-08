@@ -18,33 +18,36 @@ afterEach(() => {
 });
 
 describe("P1.2: planPrograms.signIn clears claude.sign-out-due on successful atlas-folder sign-in", () => {
-  it("removes plans/claude.sign-out-due when claude auth login exits 0", async () => {
-    const root = makeTemp();
-    const home = join(root, "home");
-    const bin = join(home, ".local", "bin");
-    const atlasHome = join(root, "atlas");
-    mkdirSync(bin, { recursive: true });
-    mkdirSync(join(atlasHome, "plans", "claude"), { recursive: true });
+  it.skipIf(process.platform === "win32")(
+    "removes plans/claude.sign-out-due when claude auth login exits 0",
+    async () => {
+      const root = makeTemp();
+      const home = join(root, "home");
+      const bin = join(home, ".local", "bin");
+      const atlasHome = join(root, "atlas");
+      mkdirSync(bin, { recursive: true });
+      mkdirSync(join(atlasHome, "plans", "claude"), { recursive: true });
 
-    const marker = join(atlasHome, "plans", "claude.sign-out-due");
-    writeFileSync(marker, "");
+      const marker = join(atlasHome, "plans", "claude.sign-out-due");
+      writeFileSync(marker, "");
 
-    const fakeClaude = join(bin, "claude");
-    writeFileSync(fakeClaude, "#!/bin/sh\nexit 0\n");
-    chmodSync(fakeClaude, 0o755);
+      const fakeClaude = join(bin, "claude");
+      writeFileSync(fakeClaude, "#!/bin/sh\nexit 0\n");
+      chmodSync(fakeClaude, 0o755);
 
-    const programs = planPrograms({
-      home,
-      atlasHome,
-      root,
-      environment: async () => ({ PATH: bin }),
-      install: async () => undefined,
-      open: async () => undefined,
-      log: () => undefined,
-    });
+      const programs = planPrograms({
+        home,
+        atlasHome,
+        root,
+        environment: async () => ({ PATH: bin }),
+        install: async () => undefined,
+        open: async () => undefined,
+        log: () => undefined,
+      });
 
-    const outcome = await programs.signIn("claude", "atlas");
-    expect(outcome).toBe("done");
-    expect(existsSync(marker)).toBe(false);
-  });
+      const outcome = await programs.signIn("claude", "atlas");
+      expect(outcome).toBe("done");
+      expect(existsSync(marker)).toBe(false);
+    },
+  );
 });

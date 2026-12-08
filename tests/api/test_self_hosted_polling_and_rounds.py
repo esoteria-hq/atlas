@@ -27,7 +27,7 @@ from atlas.api import (
     linear_startup,
 )
 from atlas.connections.reach import Using, reach_by_id
-from atlas.integrations import graph_event_bindings, slack_events
+from atlas.integrations import google_event_bindings, graph_event_bindings, slack_events
 from atlas.integrations.google import GOOGLE_SCOPES
 from atlas.integrations.microsoft import MICROSOFT_SCOPES
 from atlas.integrations.oauth import OAuthApp
@@ -127,7 +127,7 @@ def test_rounds_include_unrouted_slack_github_and_teams_and_exclude_them_once_bo
     assert (ms.id, "Outlook") not in first.apps
     assert (ms.id, "Calendar") not in first.apps
     assert (ms.id, "OneDrive") not in first.apps
-    assert all(owner != google.id for owner, _product in first.apps)
+    assert (google.id, "Gmail") not in first.apps
 
     slack_events.save(
         "a" * 32,
@@ -153,6 +153,27 @@ def test_rounds_include_unrouted_slack_github_and_teams_and_exclude_them_once_bo
             notification_url="https://atlas.example/events/graph/" + "c" * 32,
             expires_at=NOW_TS + 3600,
             tenant_id="tenant-1",
+        ),
+    )
+
+    google_event_bindings.save(
+        "d" * 32,
+        google_event_bindings.Binding(
+            connection_id=google.id,
+            product="calendar",
+            resources=("primary",),
+            callback_url="https://atlas.example/events/google/" + "d" * 32,
+            revision=1,
+        ),
+    )
+    google_event_bindings.save(
+        "e" * 32,
+        google_event_bindings.Binding(
+            connection_id=google.id,
+            product="drive",
+            resources=("drive",),
+            callback_url="https://atlas.example/events/google/" + "e" * 32,
+            revision=1,
         ),
     )
 

@@ -54,39 +54,42 @@ describe("P1.25: macOS and Linux sandboxes block symlinked secret targets", () =
     expect(jobProfile).toContain(caselessTag);
   });
 
-  it("Linux coding-job box covers secrets under both real path and symlink alias mount", () => {
-    const root = realpathSync(makeTemp());
-    const home = join(root, "home");
-    const realCache = join(root, "real-cache");
-    const aliasCache = join(home, ".cache");
-    mkdirSync(home, { recursive: true });
-    mkdirSync(join(realCache, ".aws"), { recursive: true });
-    symlinkSync(realCache, aliasCache);
+  it.skipIf(process.platform === "win32")(
+    "Linux coding-job box covers secrets under both real path and symlink alias mount",
+    () => {
+      const root = realpathSync(makeTemp());
+      const home = join(root, "home");
+      const realCache = join(root, "real-cache");
+      const aliasCache = join(home, ".cache");
+      mkdirSync(home, { recursive: true });
+      mkdirSync(join(realCache, ".aws"), { recursive: true });
+      symlinkSync(realCache, aliasCache);
 
-    const args = linuxBoxArgs(
-      {
-        folder: join(home, "Atlas", "coding-jobs", "job-1"),
-        home,
-        accountHome: home,
-        atlasFolders: [join(home, ".atlas")],
-        programs: [],
-        ownTemp: join(root, "own-tmp"),
-        agent: "atlas",
-        path: undefined,
-      },
-      realLook,
-    );
+      const args = linuxBoxArgs(
+        {
+          folder: join(home, "Atlas", "coding-jobs", "job-1"),
+          home,
+          accountHome: home,
+          atlasFolders: [join(home, ".atlas")],
+          programs: [],
+          ownTemp: join(root, "own-tmp"),
+          agent: "atlas",
+          path: undefined,
+        },
+        realLook,
+      );
 
-    const tmpfsTargets = new Set<string>();
-    for (let i = 0; i < args.length - 1; i++) {
-      if (args[i] === "--tmpfs") {
-        const next = args[i + 1];
-        if (next) tmpfsTargets.add(next);
+      const tmpfsTargets = new Set<string>();
+      for (let i = 0; i < args.length - 1; i++) {
+        if (args[i] === "--tmpfs") {
+          const next = args[i + 1];
+          if (next) tmpfsTargets.add(next);
+        }
       }
-    }
-    expect(tmpfsTargets.has(join(realCache, ".aws"))).toBe(true);
-    expect(tmpfsTargets.has(join(aliasCache, ".aws"))).toBe(true);
-  });
+      expect(tmpfsTargets.has(join(realCache, ".aws"))).toBe(true);
+      expect(tmpfsTargets.has(join(aliasCache, ".aws"))).toBe(true);
+    },
+  );
 });
 
 describe("P1.26: mac-files isWithin compares paths case-insensitively for macOS APFS", () => {

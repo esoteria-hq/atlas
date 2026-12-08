@@ -33,6 +33,10 @@ class ListenFailed(Exception):
     the user, so it calls Deepgram "Atlas's transcription"."""
 
 
+class ListenNotConfigured(ListenFailed):
+    """No cloud speech key is configured for the selected cloud speech model."""
+
+
 @dataclass(frozen=True)
 class Turn:
     """One speaker's words, from `at_sec` seconds into the recording."""

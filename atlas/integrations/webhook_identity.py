@@ -9,6 +9,8 @@ from typing import Any, cast
 import httpx
 
 from atlas import paths
+from atlas.integrations import slack
+from atlas.integrations.errors import ProviderError
 from atlas.integrations.route_broker import GitHubRoute, LinearRoute, NotRouted
 from atlas.integrations.tokens import read_private, write_private
 
@@ -59,15 +61,13 @@ async def gmail_mailbox(http: httpx.AsyncClient, token: str) -> str:
 
 async def slack_identity(http: httpx.AsyncClient, token: str) -> tuple[str, str, tuple[str, ...]]:
     """Resolve Slack workspace_id, user_id, and member/DM channel ids locally."""
-    headers = {"Authorization": f"Bearer {token}"}
     try:
-        auth = await http.post("https://slack.com/api/auth.test", headers=headers, timeout=_TIMEOUT)
-    except httpx.HTTPError as error:
-        raise NotRouted("Atlas couldn't reach Slack to confirm this workspace.") from error
-    auth_body = cast(dict[str, Any], auth.json()) if auth.status_code == 200 else {}
+        auth_body = await slack.call(http, token, "auth.test")
+    except (ProviderError, httpx.HTTPError) as error:
+        raise NotRouted("Atlas couldn't confirm this Slack workspace sign-in.") from error
     workspace_id = str(auth_body.get("team_id") or "")
     user_id = str(auth_body.get("user_id") or "")
-    if not auth_body.get("ok") or not workspace_id or not user_id:
+    if not workspace_id or not user_id:
         raise NotRouted("Slack didn't confirm this account's workspace sign-in.")
     channels: list[str] = []
     cursor = ""
@@ -80,17 +80,9 @@ async def slack_identity(http: httpx.AsyncClient, token: str) -> tuple[str, str,
         if cursor:
             params["cursor"] = cursor
         try:
-            listed = await http.get(
-                "https://slack.com/api/conversations.list",
-                headers=headers,
-                params=params,
-                timeout=_TIMEOUT,
-            )
-        except httpx.HTTPError as error:
+            body = await slack.call(http, token, "conversations.list", **params)
+        except (ProviderError, httpx.HTTPError) as error:
             raise NotRouted("Atlas couldn't list Slack channels for instant notices.") from error
-        body = cast(dict[str, Any], listed.json()) if listed.status_code == 200 else {}
-        if not body.get("ok"):
-            raise NotRouted("Slack refused to list channels for instant notices.")
         for item in cast(list[dict[str, Any]], body.get("channels") or []):
             cid = str(item.get("id") or "")
             if (

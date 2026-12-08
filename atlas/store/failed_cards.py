@@ -12,6 +12,7 @@ _SHOWN = (
     " AND id NOT IN (SELECT card_id FROM failed_card_dismissals)"
     " AND NOT (kind = 'finance.buy' AND json_extract(payload, '$.provider') = 'link')"
     " AND COALESCE(json_extract(outcome, '$.take_over'), 0) = 0"
+    " AND COALESCE(json_extract(outcome, '$.credits_spent'), 0) = 0"
 )
 
 

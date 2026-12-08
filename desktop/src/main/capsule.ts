@@ -396,7 +396,7 @@ export class CapsuleWindow implements ComposeCapsule {
   // mouse events directly instead of turning click-through.
   private mouse(): void {
     const window = this.open();
-    const mode = capsuleMouseMode(this.view, this.overGlass);
+    const mode = capsuleMouseMode(this.view, this.overGlass, this.platform);
     if (mode === "ignore") window.setIgnoreMouseEvents(true);
     else if (mode === "forward") window.setIgnoreMouseEvents(true, { forward: true });
     else window.setIgnoreMouseEvents(false);
@@ -550,7 +550,7 @@ export type CapsuleMouseMode = "ignore" | "forward" | "accept";
 export function capsuleMouseMode(
   view: CapsuleView,
   overGlass: boolean,
-  platform: NodeJS.Platform = process.platform,
+  platform: string = process.platform,
 ): CapsuleMouseMode {
   if (!pressable(view)) return "ignore";
   if (overGlass && platform !== "linux") return "forward";

@@ -148,8 +148,11 @@ _SETUP_PRODUCT_KEY: dict[tuple[str, str], str] = {
     ("google", "Calendar"): "calendar",
     ("google", "Drive"): "drive",
     ("microsoft", "Mail"): "mail",
+    ("microsoft", "Outlook"): "mail",
     ("microsoft", "Calendar"): "calendar",
     ("microsoft", "Files"): "drive",
+    ("microsoft", "OneDrive"): "drive",
+    ("microsoft", "SharePoint"): "drive",
     ("microsoft", "Teams"): "teams",
 }
 

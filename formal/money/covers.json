@@ -1,5 +1,5 @@
 {
-  "sync": "7c86fe271bcd69304fbf3e0b856e31560db1d625",
+  "sync": "617a7afdb03214240ed9ee6e376c4ad84781ee30",
   "skill": "formal-money",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -36,7 +36,7 @@
       "settle_interrupted": "6c1a43f39ce9dc16"
     },
     "atlas/store/failed_cards.py": {
-      "*": "4684877f62edc53b"
+      "*": "2c24c75a4824025d"
     },
     "atlas/store/action_reviews.py": {
       "resolve": "b5688dba1ebab987"

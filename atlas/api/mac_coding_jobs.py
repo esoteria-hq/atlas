@@ -69,7 +69,12 @@ def ended_with(devices: Devices) -> Ended:
 
 
 async def follow(
-    database: sqlite3.Connection, devices: Devices, now: float, using: Using | None = None
+    database: sqlite3.Connection,
+    devices: Devices,
+    now: float,
+    using: Using | None = None,
+    *,
+    require_github_route: bool = True,
 ) -> None:
     """Renew the tokens of the jobs running on a Mac on the line, read how each job waiting its
     turn there stands, give up on the jobs whose end
@@ -95,7 +100,7 @@ async def follow(
         except ProviderError:
             continue
         coding_jobs.pr_checked(database, job.job_id, job.result.pr_url)
-    await mac_pull_requests.read(database, devices, now)
+    await mac_pull_requests.read(database, devices, now, require_route=require_github_route)
 
 
 async def _read_waiting(

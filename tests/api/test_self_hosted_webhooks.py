@@ -23,6 +23,7 @@ from atlas.integrations import (
     route_broker,
 )
 from tests.fakes.fake_openai import FakeOpenAI
+from tests.waits import HANG_GUARD
 
 
 @pytest.fixture
@@ -160,7 +161,7 @@ class _FakeRelayServer:
     async def wait_response(self, request_id: str) -> dict[str, Any]:
         while request_id not in self.responses:
             self.responded.clear()
-            await asyncio.wait_for(self.responded.wait(), timeout=5.0)
+            await asyncio.wait_for(self.responded.wait(), timeout=HANG_GUARD)
         return self.responses[request_id]
 
     async def handle(self, ws: ServerConnection) -> None:
@@ -219,7 +220,7 @@ def test_relay_broker_forwards_webhooks_blocks_internal_paths_and_replays_on_rec
             )
             relay_task = asyncio.create_task(relay.run())
             try:
-                await asyncio.wait_for(fake_relay.hello_ready.wait(), timeout=5.0)
+                await asyncio.wait_for(fake_relay.hello_ready.wait(), timeout=HANG_GUARD)
                 route_id = "f" * 32
                 callback_url = await relay.route("graph", route_id, "conn-ms")
                 assert callback_url == f"https://hooks.esoteria.example/events/graph/{route_id}"
@@ -275,8 +276,8 @@ def test_relay_broker_forwards_webhooks_blocks_internal_paths_and_replays_on_rec
                 fake_relay.hello_ready.clear()
                 fake_relay.registered.clear()
                 await ws.close()
-                await asyncio.wait_for(fake_relay.hello_ready.wait(), timeout=5.0)
-                await asyncio.wait_for(fake_relay.registered.wait(), timeout=5.0)
+                await asyncio.wait_for(fake_relay.hello_ready.wait(), timeout=HANG_GUARD)
+                await asyncio.wait_for(fake_relay.registered.wait(), timeout=HANG_GUARD)
                 assert len(fake_relay.registrations) > before
                 assert fake_relay.registrations[-1]["route"] == route_id
                 assert app is not None

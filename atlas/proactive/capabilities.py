@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from typing import Literal
 
 from atlas.config import FINANCE_SWITCHES
-from atlas.integrations import graph_event_bindings, linear_events, slack_events
+from atlas.integrations import (
+    google_event_bindings,
+    graph_event_bindings,
+    linear_events,
+    slack_events,
+)
+from atlas.integrations.providers import products as granted_products
 from atlas.store import github_events
 from atlas.store.connections import PROVIDER_NAMES, Connection
 
@@ -128,7 +134,17 @@ def round_products(database: sqlite3.Connection, account: Connection) -> tuple[s
     if provider not in TELLS_OF_CHANGES:
         return looked_over(provider)
     if provider == "google":
-        return ()
+        granted = set(granted_products(provider, account.scopes, account.settings))
+        told = {
+            bound.product
+            for _route, bound in google_event_bindings.for_connection(account.id)
+            if bound.callback_url
+        }
+        return tuple(
+            product
+            for product, key in (("Calendar", "calendar"), ("Drive", "drive"))
+            if product in granted and key not in told
+        )
     if provider == "microsoft":
         has_teams_binding = any(
             bound.product == "teams"
@@ -137,12 +153,9 @@ def round_products(database: sqlite3.Connection, account: Connection) -> tuple[s
         return ("Teams",) if _has_teams_scope(account.scopes) and not has_teams_binding else ()
     if provider == "slack":
         workspace_id = account.workspace.id if account.workspace else ""
-        has_slack_binding = bool(
-            workspace_id
-            and any(
-                bound.workspace_id == workspace_id
-                for _route, bound in slack_events.for_connection(account.id)
-            )
+        has_slack_binding = any(
+            not workspace_id or bound.workspace_id == workspace_id
+            for _route, bound in slack_events.for_connection(account.id)
         )
         return () if has_slack_binding else ("Messages",)
     if provider == "linear":

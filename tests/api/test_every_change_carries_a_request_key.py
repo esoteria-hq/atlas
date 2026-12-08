@@ -83,6 +83,7 @@ READS = frozenset(
         "prompt.status",
         "prospect_list.list",
         "prospect_list.rows",
+        "speech.get",
         "rep.business_address",
         "rep.export",
         "rep.get",

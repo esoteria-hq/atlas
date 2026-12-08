@@ -74,7 +74,7 @@ from atlas.harness.session_context import OPEN as SESSION_CONTEXT
 from tests.fakes import report_turns
 from tests.fakes.holds import Hold, Quiet
 from tests.fakes.schema_fit import misfit
-from tests.fakes.side_calls import is_side_call
+from tests.fakes.side_calls import is_side_call, matches_ambient_decision
 
 type Json = dict[str, Any]
 
@@ -503,6 +503,7 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
                 and when
                 and (when is self._reserved or not reserved)
                 and when(body)
+                and (not side_call or matches_ambient_decision(when, body))
             ]
             unrouted = [
                 i

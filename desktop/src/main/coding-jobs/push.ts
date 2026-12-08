@@ -109,7 +109,7 @@ async function guardedOf(run: Run, copy: string, to: PushTo): Promise<Map<string
 }
 
 const SAFE_UPLOAD_PACK =
-  "git -c core.alternateRefsCommand= -c core.alternateRefsPrefixes= -c core.hooksPath=/dev/null -c core.fsmonitor=false -c uploadpack.packObjectsHook= upload-pack";
+  "git -c core.alternateRefsCommand= -c core.alternateRefsPrefixes= -c core.hooksPath=/dev/null -c core.fsmonitor=false upload-pack";
 
 function hasAlternates(repository: string): boolean {
   return [

@@ -205,7 +205,6 @@ def _retain(
                 thread,
                 state["scan"] + ":state:" + digest,
                 message_ts=str(item["ts"]),
-                preview=parsed.text[:2000],
                 from_user=bool(
                     parsed.author_id and bound.user_id and parsed.author_id == bound.user_id
                 ),
@@ -234,7 +233,6 @@ def _receive(
     *,
     deleted: bool = False,
     message_ts: str | None = None,
-    preview: str = "",
     from_user: bool = False,
 ) -> None:
     observations.receive(
@@ -253,7 +251,6 @@ def _receive(
                 "thread_ts": root,
                 "message_ts": message_ts,
                 "subtype": "message_deleted" if deleted else None,
-                "preview": preview,
                 "from_user": from_user,
                 "complete_history": False,
                 "transport": TRANSPORT,

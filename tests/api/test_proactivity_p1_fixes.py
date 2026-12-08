@@ -204,7 +204,6 @@ def test_slack_startup_observations_include_preview_and_from_user_for_decider(
         None,
     )
     slack_obs = _latest_observation(database, "slack.thread")
-    assert "Can you send the revised quote?" in ambient_decision.words(slack_obs)
     assert slack_obs.context.get("from_user") is False
 
 

@@ -52,10 +52,18 @@ _PULL_REQUEST = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)/?"
 type Delivered = tuple[str, str, delivered.Json, str | None]
 
 
-async def read(database: sqlite3.Connection, devices: Devices, now: float) -> None:
+async def read(
+    database: sqlite3.Connection,
+    devices: Devices,
+    now: float,
+    *,
+    require_route: bool = True,
+) -> None:
     """Read each pull request due whose job's Mac is on the line; never raises for one job."""
     on_line = devices.on_line()
-    for due in mac_pull_request_reads.due(database, now=now, every=READ_EVERY_S):
+    for due in mac_pull_request_reads.due(
+        database, now=now, every=READ_EVERY_S, require_route=require_route
+    ):
         job = coding_jobs.find(database, due.job_id)
         found = _PULL_REQUEST.fullmatch(due.url.strip())
         if job is None or job.device_id not in on_line or found is None:

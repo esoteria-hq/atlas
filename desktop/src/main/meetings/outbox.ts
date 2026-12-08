@@ -216,7 +216,7 @@ export class MeetingOutbox {
         const liveInfo = await stat(livePath);
         const live = readJson(await readFile(livePath, "utf8"));
         if (!isInterruptedTake(live)) {
-          if (!stillBeingWritten(liveInfo)) await rm(livePath, { force: true });
+          failed += 1;
           continue;
         }
         if (this.active.has(live.recording_id)) continue;

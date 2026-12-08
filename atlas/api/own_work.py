@@ -188,6 +188,7 @@ def concerns(
         engine.web,
         using.providers,
         engine.devices,
+        require_github_route=engine.instant is not None,
     )
     database, clock = using.database, using.clock
     own_work = [

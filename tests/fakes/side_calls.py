@@ -1,6 +1,7 @@
 """Which requests to the fake OpenAI are the engine's side calls rather than a run's model calls."""
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 from atlas.api.calendar_offers import INSTRUCTIONS as OFFER_EMAIL_INSTRUCTIONS
@@ -210,3 +211,14 @@ def revised_draft(fields: object) -> dict[str, object]:
 def is_auto_review_call(body: dict[str, Any]) -> bool:
     """Auto Review checking an action: the only call sent its instructions."""
     return body.get("instructions") == AUTO_REVIEW_INSTRUCTIONS
+
+
+def matches_ambient_decision(when: Callable[[dict[str, Any]], bool], body: dict[str, Any]) -> bool:
+    """Whether `when` explicitly targets an ambient-decision side call rather than blindly matching
+    the embedded event text in `input`."""
+    if not is_ambient_decision_call(body):
+        return True
+    try:
+        return not when({**body, "instructions": ""})
+    except (KeyError, TypeError, ValueError):
+        return True

@@ -70,7 +70,7 @@ from atlas.integrations.cloud_computer import (
 )
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener, tunnel_from_config
 from atlas.integrations.deepgram import (
-    ListenFailed,
+    ListenNotConfigured,
     Transcriber,
     Transcript,
     deepgram_from_config,
@@ -346,7 +346,7 @@ class _DynamicFiles:
             )
         client = deepgram_from_config()
         if client is None:
-            raise ListenFailed(
+            raise ListenNotConfigured(
                 "Atlas can't listen to audio here yet: add a Deepgram API key in Settings › Voice."
             )
         return await client.transcribe(audio, media_type, about=about)

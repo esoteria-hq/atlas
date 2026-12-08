@@ -8,7 +8,6 @@ import asyncio
 import json
 import socket
 import threading
-import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
@@ -24,6 +23,7 @@ from atlas.gateway import relay
 from atlas.integrations.relay_broker import RelayBroker, RelayHttpRequest, RelayHttpResponse
 from atlas.integrations.route_broker import HeldElsewhere
 from atlas.source_event_route import MOST_BYTES
+from tests.waits import HANG_GUARD, until
 
 
 def _free_port() -> int:
@@ -42,23 +42,19 @@ def _running_relay(cfg: relay.RelayConfig) -> Generator[tuple[str, str]]:
     thread.start()
     http_base = f"http://127.0.0.1:{port}"
     ws_url = f"ws://127.0.0.1:{port}/ws/relay"
-    deadline = time.monotonic() + 10.0
-    while time.monotonic() < deadline:
+
+    def _healthy() -> bool:
         try:
-            resp = httpx.get(f"{http_base}/health", timeout=0.5)
-            if resp.status_code == 200:
-                break
+            return httpx.get(f"{http_base}/health").status_code == 200
         except httpx.HTTPError:
-            time.sleep(0.05)
-    else:
-        server.should_exit = True
-        thread.join(timeout=5)
-        raise RuntimeError("Relay server did not become healthy in time")
+            return False
+
     try:
+        until(_healthy)
         yield http_base, ws_url
     finally:
         server.should_exit = True
-        thread.join(timeout=5)
+        thread.join(timeout=HANG_GUARD)
 
 
 def test_relay_auth_health_and_tenant_isolation() -> None:

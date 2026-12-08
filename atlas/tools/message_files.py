@@ -123,6 +123,8 @@ async def transcript(file: MessageFile, context: ToolContext) -> KeptTranscript 
         return f"Atlas can't listen to audio here, so it can't read {file.name}."
     try:
         heard = await transcriber.transcribe(_recording(file), file.media_type, about=file.id)
+    except deepgram.ListenNotConfigured:
+        return f"Atlas can't listen to audio here, so it can't read {file.name}."
     except deepgram.ListenFailed as failed:
         return str(failed)
     made = KeptTranscript(_lines(heard), heard.seconds, heard.speakers)

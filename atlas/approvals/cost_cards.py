@@ -127,9 +127,8 @@ async def _apollo_emails(card: Card, reach: Reach, database: sqlite3.Connection)
             if may_have_done(error):
                 return await _apollo_cut_off(reach, tally, before, len(batch))
             outcome = tally.outcome(before, await _apollo_balance(reach))
-            if tally.looked_up:
-                return Spent("unknown", outcome, f"{error} {outcome['said']}")
-            return Spent("failed", outcome, f"{error} No credits were spent.")
+            done = outcome["said"] if tally.looked_up else "No credits were spent."
+            return Spent("failed", outcome, f"{error} {done}")
         except httpx.HTTPError as error:
             logger.warning("an Apollo email lookup was cut off: %s", type(error).__name__)
             return await _apollo_cut_off(reach, tally, before, len(batch))

@@ -24,7 +24,7 @@ from atlas.integrations.deepgram import Deepgram, Transcript, Turn
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import OAuthApp, Provider, Providers
 from atlas.local_models import LocalModels, ModelState
-from atlas.store import model_keys, prospects
+from atlas.store import approvals, failed_cards, model_keys, prospects, sessions
 from atlas.store.approvals import Card
 from atlas.store.db import connect
 from atlas.text_security import redact
@@ -131,7 +131,25 @@ def test_p0_7_apollo_partial_spend_settles_unknown_not_retryable_failed(
 
     spent = asyncio.run(cost_cards.execute(card, cast(Reach, object()), database))
     assert calls == 2
-    assert spent.status == "unknown", f"Partial spend must not be retryable: {spent}"
+    assert spent.status == "failed"
+    assert float(spent.outcome.get("credits_spent") or 0) > 0
+    sessions.create_session(database, "chat-1", source="chat", model="m", now=NOW)
+    stored = approvals.create_card(
+        database,
+        session_id="chat-1",
+        tool_call_id="call-1",
+        connection_id="conn-apollo",
+        account="apollo@acme.test",
+        kind="credits.spend",
+        payload=card.payload,
+        summary="15 credits",
+        now=NOW,
+    )
+    approvals.start_sending(database, stored.id, card.payload, now=NOW)
+    approvals.finish(database, stored.id, "failed", problem=spent.problem, outcome=spent.outcome)
+    assert stored.id not in failed_cards.stuck(database, [stored.id]), (
+        "Partial spend must not be shown as retryable"
+    )
 
 
 def test_p0_8_key_file_works_without_os_fchmod(monkeypatch: pytest.MonkeyPatch) -> None:
