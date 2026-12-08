@@ -136,8 +136,5 @@ def _join(
     kept = found.get(name)
     if kept is None:
         found[name] = DataRecipient(name=name, shown=shown, gets=gets, runs_atlas=runs_atlas)
-        return
-        return
-    more = f"{gets[0].lower()}{gets[1:]}"
-    if not kept.runs_atlas and gets.lower() not in kept.gets.lower():
-        found[name] = kept.model_copy(update={"gets": f"{kept.gets}; {more}"})
+    elif not kept.runs_atlas and gets.lower() not in kept.gets.lower():
+        found[name] = kept.model_copy(update={"gets": f"{kept.gets}; {gets[0].lower()}{gets[1:]}"})
