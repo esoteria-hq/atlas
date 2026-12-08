@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Painted</title>
+  <style>
+    html, body { margin: 0; height: 100%; }
+    input, p, a { font-size: 24px; margin: 24px; display: block; }
+  </style>
+</head>
+<body>
+  <!-- The page's colour, from its address, tells a test which page a picture shows. -->
+  <label>Field <input id="field"></label>
+  <label>Secret <input id="secret" type="password"></label>
+  <p id="words">Copy these words</p>
+  <a id="popup" href="painted.html?paint=blue" target="_blank">Open blue</a>
+  <script>
+    document.body.style.background = new URLSearchParams(location.search).get("paint") || "red";
+  </script>
+</body>
+</html>

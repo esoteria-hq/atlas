@@ -36,7 +36,6 @@ UNCONTROLLED = {
     "/parked/show": "the user deciding a page their task parked",
     "/computer/screenshot": "a capture, which takes control itself (captures.py)",
     "/computer/page-pdf": "a capture, which takes control itself (captures.py)",
-    "/screen/ticket": "opens the Screen for the user",
     "/screen/teaching/start": "the user's own demonstration on the Screen",
     "/screen/teaching/status": "the user's own demonstration on the Screen",
     "/screen/teaching/finish": "the user's own demonstration on the Screen",

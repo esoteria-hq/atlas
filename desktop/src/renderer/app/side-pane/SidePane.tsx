@@ -311,27 +311,15 @@ function ScreenKeys() {
           Hand back
         </Button>
       ) : (
-        <>
-          {words.show && (
-            <Button
-              variant="quiet"
-              size="sm"
-              disabled={state.opening}
-              onClick={() => void screen.showBrowser()}
-            >
-              {words.show}
-            </Button>
-          )}
-          <Button
-            variant="yes"
-            size="sm"
-            disabled={state.opening}
-            onClick={() => void screen.takeOver(asked)}
-          >
-            <Icon name="hand" size="xs" />
-            {words.takeOver}
-          </Button>
-        </>
+        <Button
+          variant="yes"
+          size="sm"
+          disabled={state.opening}
+          onClick={() => void screen.takeOver(asked)}
+        >
+          <Icon name="hand" size="xs" />
+          {words.takeOver}
+        </Button>
       )}
       <ScreenTeaching engine={engine} screen={screen} />
     </>
@@ -342,6 +330,7 @@ function OnScreen({ expanded }: { expanded: boolean }) {
   const engine = useEngine();
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
+  const asked = waitsForRep(state, useNewestReply());
   return (
     <>
       {(state.pageTitle || state.pageUrl) && (
@@ -350,7 +339,7 @@ function OnScreen({ expanded }: { expanded: boolean }) {
           {state.pageUrl && <span className="truncate">{state.pageUrl}</span>}
         </p>
       )}
-      <ScreenBody engine={engine} screen={screen} expanded={expanded} />
+      <ScreenBody engine={engine} screen={screen} expanded={expanded} asked={asked} />
     </>
   );
 }

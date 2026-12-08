@@ -4,7 +4,6 @@ import asyncio
 import contextlib
 import json
 import sqlite3
-from contextlib import suppress
 from dataclasses import dataclass, field
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -137,7 +136,7 @@ from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
 from atlas.api.sign_ins import CantStart, NotSetUp, Refused, SignIns, return_address
 from atlas.api.task_admission import take_in_message
-from atlas.api.task_cleanup import forget_session
+from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
 from atlas.approvals.approvals import CardRefused
 from atlas.bearer import named_device
@@ -147,7 +146,7 @@ from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent, Clock
 from atlas.harness.control import CorrectionRefused
-from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
+from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.side_model import SideModel
 from atlas.store import (
@@ -354,15 +353,7 @@ async def _session_interrupt(
         if computer := connection.accounts.cloud_computer:
             for descendant in tasks.with_subagents(connection.database, task.id):
                 if descendant.stop_requested:
-                    await _revoke_task(
-                        computer,
-                        Asker(
-                            descendant.session_id,
-                            descendant.trigger,
-                            descendant.id,
-                            descendant.epoch,
-                        ),
-                    )
+                    await revoke_stopped(computer, connection.database, descendant)
     await coding_job_stops.send(
         connection.database,
         connection.accounts.cloud_computer,
@@ -767,9 +758,3 @@ def _failure(
     data: SpokenConfirmationData | None = None,
 ) -> RpcFailure:
     return RpcFailure(id=request_id, error=RpcErrorBody(code=code, message=message, data=data))
-
-
-async def _revoke_task(computer: CloudComputer, asker: Asker) -> None:
-    with suppress(CloudComputerError, TimeoutError):
-        async with asyncio.timeout(1):
-            await computer.revoke_task(asker)

@@ -75,8 +75,9 @@ connections from the browser/service UID.
   (`Terminal.task_active`). The close is an ordinary one, logged with its reason, and the task's
   next browser request reopens it on its last page
   (`docs/adr/2026-10-29-idle-task-browsers-close-to-their-page-note.md`). On the user's own
-  computer the rule is `ON_THIS_COMPUTER`: closed once its run lets go, else after 10 idle
-  minutes, its caches deleted with it, and a page a Secure Form waits on kept (`this-computer.md`).
+  computer the rule is `ON_THIS_COMPUTER`: closed once its run lets go unless the Screen
+  watches it, else after 10 idle minutes, its caches deleted with it, and a page a Secure Form
+  waits on kept (`this-computer.md`).
 
 - `chrome.py` passes only allowlisted runtime variables into Chrome, including task display and
   clock settings, and on Windows the system folder and the user's own (`SYSTEMROOT`, without

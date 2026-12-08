@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
 from atlas.api import screen_control
 from atlas.integrations.cloud_computer import CloudComputer
@@ -36,10 +37,13 @@ _ITS_ROUTES = (
     "/parked/",
     "/tasks/",
     "/screen/show",
+    "/screen/ticket",
     "/screen/take-over",
     "/screen/hand-back",
     "/screen/control",
 )
+CHROME_CLOSED = bytes.fromhex("0200000022") + b'{"chrome":"closed","window":false}'
+COPY = bytes.fromhex("450000000d") + b'{"cut":false}'
 
 
 class _AtlasChrome(FakeCloudComputer):
@@ -440,15 +444,30 @@ def _looks_since(fake_cloud_computer: FakeCloudComputer, looked: int) -> int:
     return [r.path for r in fake_cloud_computer.requests[looked:]].count("/screen/control")
 
 
-def test_the_screen_isnt_streamed_from_atlas_chrome_and_feeds_say_they_need_a_cloud_computer(
+def test_the_screen_is_relayed_from_atlas_chrome_and_feeds_still_need_a_cloud_computer(
+    client: TestClient, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    ticket = rpc.call("screen.open")["ticket"]
+    fake_cloud_computer.screen.shows(CHROME_CLOSED)
+
+    with client.websocket_connect(f"/screen?ticket={ticket}") as viewer:
+        assert viewer.receive_bytes() == CHROME_CLOSED
+        viewer.send_bytes(COPY)
+        fake_cloud_computer.screen.wait_for(COPY)
+
+    assert fake_cloud_computer.screen.opened_with == [ticket]
+    assert rpc.call("research.feed_list")["available"] is False
+    assert _not_its_routes(fake_cloud_computer) == []
+
+
+def test_take_over_asks_for_no_window_and_takes_no_window_flag(
     rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:
-    with pytest.raises(RpcError) as refused:
-        rpc.call("screen.open")
+    with pytest.raises(RpcError):
+        rpc.call("screen.take_over", {"window": True})
 
-    assert "its own window" in refused.value.message
-    assert rpc.call("research.feed_list")["available"] is False
-    assert fake_cloud_computer.requests == []
+    assert rpc.call("screen.take_over")["holder"] == "rep"
+    assert fake_cloud_computer.requests[-1].body == {"task_id": None}
 
 
 def test_chat_is_offered_the_computer_use_subagent_and_no_cloud_computer_tools(

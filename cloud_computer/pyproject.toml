@@ -104,6 +104,7 @@ ignore_imports = [
     "cloud_computer.browser_references -> browser_use",
     "cloud_computer.browser_region_tree -> browser_use",
     "cloud_computer.browser_regions -> browser_use",
+    "cloud_computer.browser_screen -> browser_use",
     "cloud_computer.browser_session_state -> browser_use",
     "cloud_computer.browser_sign_ins -> browser_use",
     "cloud_computer.browser_startup -> browser_use",

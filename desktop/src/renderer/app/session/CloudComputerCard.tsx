@@ -19,7 +19,7 @@ import { Button } from "../../components/ui/button";
 import type { Reply } from "../../store/chat";
 import { type AskedStep, type HandBackEnding, useScreenStore } from "../../store/screen";
 import { SCREEN_ITEM, useSidePane } from "../../store/side-pane";
-import { askIn, controlWords, placeWords, ScreenPreview, waitsForRep } from "../screen";
+import { askIn, controlWords, pictureOf, placeWords, ScreenPreview, waitsForRep } from "../screen";
 import { useChatStores } from "./chat-context";
 
 export function CloudComputerCard({ reply, newest }: { reply: Reply; newest: boolean }) {
@@ -140,9 +140,9 @@ function AskCard({
           ...ENDED[ended],
           detail: instruction || undefined,
           keys:
-            browser === "cloud_computer" ? (
+            pictureOf({ browser }) !== null ? (
               <Button variant="quiet" size="sm" onClick={onOpen}>
-                Open computer
+                {words.open}
               </Button>
             ) : undefined,
         }}
@@ -154,7 +154,7 @@ function AskCard({
     <div className="max-w-[min(80%,560px,100%_-_82px)]">
       <CardFrame label={title}>
         {head}
-        {browser === "cloud_computer" ? (
+        {pictureOf({ browser }) !== null ? (
           <ScreenPreview
             sessionId={sessionId}
             taskId={taskId}

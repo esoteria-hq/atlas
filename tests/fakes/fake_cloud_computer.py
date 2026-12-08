@@ -427,6 +427,8 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
             case "/screen/teaching/delete":
                 return self._teaching_deleted(body)
             case "/browser/release" | "/terminal/stop":
+                if path == "/browser/release":
+                    self.fences.release(body)
                 return answer(200, {})
             case "/screen/take-over" | "/screen/hand-back":
                 taker = "rep" if path == "/screen/take-over" else "atlas"  # allow-word: rep

@@ -6,13 +6,13 @@ import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browser import Browser, BrowserRefusal, NotAllowed
 from cloud_computer.browser_checkpoint import checkpoint, page_note
 from cloud_computer.browser_proxy import BrowserProxy
+from cloud_computer.browser_screen import TabForm
 from cloud_computer.browsing_place import CloudExit, Place, where
 from cloud_computer.challenges import ChallengeLog, add_counts
 from cloud_computer.chrome import (
@@ -28,6 +28,7 @@ from cloud_computer.display import Display
 from cloud_computer.dock import DockApp
 from cloud_computer.idle_closing import IdleClosing
 from cloud_computer.leases import Leases
+from cloud_computer.owned_browser import OwnedBrowser
 from cloud_computer.password_managers import ManagerStates
 from cloud_computer.rep_clock import RepClock
 from cloud_computer.screen import Control
@@ -39,6 +40,8 @@ from cloud_computer.web_bot_auth import Signer
 
 _LOG = logging.getLogger(__name__)
 
+_KEPT_FORMS = 16
+
 
 class DisplayBusy(BrowserRefusal):
     status = 423
@@ -46,40 +49,6 @@ class DisplayBusy(BrowserRefusal):
 
 class DisplayAsleep(BrowserRefusal):
     status = 503
-
-
-@dataclass
-class OwnedBrowser:
-    task_id: str | None
-    browser: Browser
-    control: Control
-    turns: Turns
-    mutex: asyncio.Lock
-    used: float
-    display: Display | None = None
-    screen_socket: Path | None = None
-    requests: int = 0
-    session_id: str | None = None
-    frozen: bool = False
-    freeze_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    shown: bool = False
-    shown_with_no_run: bool = False
-    closed_by_the_user: bool = False
-    form_waits_until: float = 0.0
-
-    async def wait_unfrozen(self) -> None:
-        """Through the freeze lock even when not frozen: a freeze already under way finishes
-        first, so what follows never runs on pages frozen beneath it."""
-        async with self.freeze_lock:
-            if self.frozen and self.browser.running:
-                await self.browser.set_pages_state("active")
-                self.frozen = False
-
-    async def thawed_for_closing(self) -> None:
-        """Thawed, so its pages' sign-ins are read from running pages as it closes; one that won't
-        thaw still closes."""
-        with contextlib.suppress(Exception):
-            await self.wait_unfrozen()
 
 
 class Browsers:
@@ -110,7 +79,6 @@ class Browsers:
         and runs headless, except in a window the user asked to see (`show`, `hide`)."""
         self._data, self._chrome = data, chrome
         self._headless = headless or this_computer is not None
-        self._shows_held = this_computer is not None
         self._this_computer = this_computer
         self._user_agent = reduced_user_agent(find_chrome(chrome)) if this_computer else None
         self._signer = signer
@@ -123,6 +91,7 @@ class Browsers:
         self._idle_closing = idle_closing or IdleClosing()
         self._clock = clock or (lambda: asyncio.get_running_loop().time())
         self.in_use: Callable[[str], Awaitable[bool]] = _never
+        self.watched: Callable[[str | None], bool] = lambda _: False
         self._invalidate_new = (data / "machine-recovery.json").is_file()
         self._rep_clock = rep_clock or RepClock()
         self.cloud_exit = cloud_exit
@@ -138,6 +107,7 @@ class Browsers:
         self._controls: dict[str | None, Control] = {}
         self._downloads: dict[str | None, tuple[Path, str]] = {}
         self._owned: dict[str | None, OwnedBrowser] = {}
+        self._kept_forms: dict[str | None, TabForm] = {}
         self._lock = asyncio.Lock()
         self._waiting: dict[str | None, tuple[float, float]] = {}
         self._selection: ContextVar[OwnedBrowser] = ContextVar("owned_browser")
@@ -293,9 +263,9 @@ class Browsers:
 
     async def show(self, task_id: str | None) -> None:
         """On the user's own computer, for the user to watch or once they took the task over: its
-        Chrome starts again in a window, on the same profile and the page in front, once Atlas's
-        step under way ends. One already shown stays as it is."""
-        if not self._shows_held:
+        Chrome starts again in a window, on the same profile, the page in front and its form, once
+        Atlas's step under way ends. One already shown stays as it is."""
+        if self._this_computer is None:
             return
         async with self._between_steps(task_id) as entry:
             if task_id and self.leases.deleted(task_id):
@@ -307,19 +277,29 @@ class Browsers:
                 return
             if entry.shown and entry.browser.running and not entry.closed_by_the_user:
                 return
-            await entry.thawed_for_closing()
-            await self._close_on_its_page(entry, task_id)
-            entry.browser = self._browser(task_id, entry.display, self._place(), shown=True)
-            entry.shown, entry.frozen, entry.closed_by_the_user = True, False, False
+            await self._reopen(entry, task_id, shown=True)
             entry.used, entry.shown_with_no_run = self._clock(), not entry.turns.run_going()
-            try:
-                await self._start(entry.browser)
-                entry.browser.invalidate()
-            except BaseException:
-                await finish_cleanup(entry.browser.close())
-                entry.shown = False
-                raise
             self._hand_back_when_closed(entry.browser, task_id)
+
+    async def hold(self, task_id: str | None) -> None:
+        """On the user's own computer, once the user took the task over: its Chrome runs, started
+        headless on its last page and form if it had closed or died, and thawed, so the Screen
+        shows it and takes the user's input. A running Chrome is left as it is, so a form keeps
+        what Atlas typed, and so is a window Show opened."""
+        if self._this_computer is None:
+            return
+        async with self._between_steps(task_id) as entry:
+            if task_id and self.leases.deleted(task_id):
+                raise BrowserRefusal("This task was deleted; its display cannot be recreated.")
+            if entry is None:
+                await self._room()
+                self._owned[task_id] = await self._new(task_id)
+                return
+            entry.used = self._clock()
+            if entry.browser.running and not entry.closed_by_the_user:
+                await entry.wait_unfrozen()
+                return
+            await self._reopen(entry, task_id, shown=False)
 
     def _hand_back_when_closed(self, browser: Browser, task_id: str | None) -> None:
         handing_back = self.hand_back_on_close
@@ -341,17 +321,44 @@ class Browsers:
 
         browser.when_window_closed(closed)
 
+    def chrome_of(self, task_id: str | None) -> Browser | None:
+        """The task's Chrome while it runs, for a viewer: never starts, thaws or keeps one."""
+        entry = self._owned.get(task_id)
+        return entry.browser if entry is not None and entry.browser.running else None
+
+    def shown(self, task_id: str | None) -> bool:
+        entry = self._owned.get(task_id)
+        return entry is not None and entry.shown
+
+    async def viewer_arrived(self, task_id: str | None) -> None:
+        """Someone began watching the task's Chrome: its pages thaw for a first picture, and freeze
+        again `freeze_after` later if nothing else uses them."""
+        if entry := self._owned.get(task_id):
+            entry.used = self._clock()
+            with contextlib.suppress(Exception):
+                await entry.wait_unfrozen()
+
     async def hide(self, task_id: str | None) -> None:
         """On the user's own computer, as the user hands the task back or closes the window they
-        watched: its window closes, and the task's next browser request starts its Chrome
-        headless."""
+        watched: its window closes. Handed back with it still open, or closed while the pane shows
+        it, its Chrome starts again headless on the same page and form, so the Screen stays live;
+        otherwise one the user closed, one that quit or won't start is left for the next request."""
         async with self._between_steps(task_id) as entry:
-            if entry is None or not entry.shown:
-                return
-            try:
-                await self._close_on_its_page(entry, task_id)
-            finally:
-                entry.shown = False
+            if entry is not None and entry.shown:
+                await self._hide(entry)
+
+    async def _hide(self, entry: OwnedBrowser) -> None:
+        entry.used = self._clock()
+        pane_keeps_it = self.watched(entry.task_id) and entry.control.holder == "atlas"
+        try:
+            if (entry.closed_by_the_user or not entry.browser.running) and not pane_keeps_it:
+                await self._close_on_its_page(entry, entry.task_id)
+            else:
+                await self._reopen(entry, entry.task_id, shown=False)
+        except Exception:  # noqa: BLE001 - the window is gone all the same; the next request retries
+            _LOG.warning("Atlas's Chrome didn't start again hidden", exc_info=True)
+        finally:
+            entry.shown = entry.shown_with_no_run = False
 
     async def _close_on_its_page(self, entry: OwnedBrowser, task_id: str | None) -> None:
         in_front = entry.browser.live_url
@@ -360,6 +367,27 @@ class Browsers:
         await finish_cleanup(entry.browser.close())
         if in_front.startswith(("http://", "https://")):
             checkpoint(page_note(self.root(task_id)), in_front)
+
+    async def _reopen(self, entry: OwnedBrowser, task_id: str | None, *, shown: bool) -> None:
+        """Within `_between_steps`, which holds the entry's mutex."""
+        form = await self._form_to_carry(entry)
+        await self._close_on_its_page(entry, task_id)
+        entry.browser = self._browser(task_id, entry.display, self._place(), shown=shown)
+        entry.shown, entry.frozen, entry.closed_by_the_user = shown, False, False
+        try:
+            await self._start(entry.browser)
+            entry.browser.invalidate()
+        except BaseException:
+            await finish_cleanup(entry.browser.close())
+            entry.shown = False
+            raise
+        if form is not None:
+            await entry.browser.screen.fill(form)
+
+    async def _form_to_carry(self, entry: OwnedBrowser) -> TabForm | None:
+        await entry.thawed_for_closing()
+        form = await entry.browser.screen.form() if entry.browser.running else None
+        return form.without(self.held_fill_values()) if form is not None else None
 
     async def freeze_idle(self) -> None:
         """Freeze the pages of each task browser nothing has used for `freeze_after` seconds: no
@@ -384,9 +412,10 @@ class Browsers:
 
     async def close_idle(self) -> None:
         """Close each task browser idle past `IdleClosing`'s time, or whose run let go of it when
-        `when_its_run_ends` (a window shown once its run had ended waits for a later run's end or
-        the idle time), oldest-idle first and at most `at_most` a check; its next request reopens
-        it on its last page."""
+        `when_its_run_ends` and the pane alone doesn't `watched` it (a window shown goes even while
+        watched, its Chrome starting again hidden for the pane; one shown once its run had ended
+        waits for a later run's end or the idle time), oldest-idle first and at most `at_most` a
+        check; its next request reopens it on its last page, with the form its tab in front held."""
         rule = self._idle_closing
         low = rule.memory_low()
         after = rule.after_when_low if low else rule.after
@@ -394,7 +423,9 @@ class Browsers:
 
         def used_before(entry: OwnedBrowser) -> float:
             ended = not entry.turns.run_going() and not entry.shown_with_no_run
-            return now if rule.when_its_run_ends and ended else now - after
+            run_ended = rule.when_its_run_ends and ended
+            pane_only = self.watched(entry.task_id) and not entry.shown
+            return now if run_ended and not pane_only else now - after
 
         oldest_first = sorted(
             (e for e in self._owned.values() if e.task_id and e.used <= used_before(e)),
@@ -408,6 +439,10 @@ class Browsers:
                 if self._owned.get(entry.task_id) is not entry or not await self._closable(
                     entry, used_before(entry)
                 ):
+                    continue
+                if entry.shown and self.watched(entry.task_id):
+                    async with entry.mutex:
+                        await self._hide(entry)
                     continue
                 await self._close_idle(entry)
             closed += 1
@@ -449,7 +484,11 @@ class Browsers:
         )
 
     async def _close_idle(self, entry: OwnedBrowser) -> None:
-        await entry.thawed_for_closing()
+        if (form := await self._form_to_carry(entry)) is not None and form.fields:
+            self._kept_forms.pop(entry.task_id, None)
+            self._kept_forms[entry.task_id] = form
+            while len(self._kept_forms) > _KEPT_FORMS:
+                del self._kept_forms[next(iter(self._kept_forms))]
         try:
             await entry.browser.close()
         finally:
@@ -497,7 +536,7 @@ class Browsers:
             e
             for e in self._owned.values()
             if not e.requests
-            and not (e.shown and e.control.holder == "rep")
+            and not (e.control.holder == "rep" and (e.shown or self._this_computer is not None))
             and e.form_waits_until <= self._clock()
             and (
                 e.control.holder == "rep"
@@ -614,7 +653,6 @@ class Browsers:
                 desktop=self._desktop,
                 launch=lambda app: self._launch(owner, app),
             )
-        shown = self._shows_held and (shown or control.holder == "rep")
         browser = self._browser(task_id, display, self._place(), shown=shown)
         try:
             if display:
@@ -627,6 +665,8 @@ class Browsers:
             if display:
                 await display.close()
             raise
+        if (form := self._kept_forms.pop(task_id, None)) is not None:
+            await browser.screen.fill(form)
         if shown:
             self._hand_back_when_closed(browser, task_id)
         return OwnedBrowser(
@@ -726,11 +766,13 @@ class Browsers:
             self._controls.pop(task_id, None)
             self._waiting.pop(task_id, None)
             self._downloads.pop(task_id, None)
+            self._kept_forms.pop(task_id, None)
 
     async def close(self) -> None:
         """Close every display, retaining leases/control but never caching a closed browser."""
         failure: Exception | None = None
         async with self._lock:
+            self._kept_forms.clear()
             for task_id, entry in list(self._owned.items()):
                 try:
                     try:

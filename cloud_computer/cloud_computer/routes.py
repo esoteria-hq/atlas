@@ -13,7 +13,7 @@ from cloud_computer import contracts_password_managers as managers
 type Asleep = Literal["refused", "served", "revoked"]
 type Passive = Literal["never", "always", "unless_waking"]
 type Lease = Literal["none", "task", "artifact", "retained", "parked", "parked_send"]
-type Surface = Literal["none", "browser"]
+type Surface = Literal["none", "browser", "display"]
 type Control = Literal["none", "reads", "acts"]
 type Lands = Literal["page", "target", "move"]
 type Pace = Literal["none", "paced", "opens_a_page"]
@@ -311,7 +311,7 @@ _SCREEN = (
         (c.ScreenTicket,),
         passive="unless_waking",
         lease="none",
-        surface="browser",
+        surface="display",
     ),
     Route(
         "/screen/control", None, (c.ScreenControl,), method="GET", passive="always", lease="none"

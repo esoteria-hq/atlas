@@ -541,7 +541,7 @@ it("shows the protected meeting Screen and explicitly hands it back", async () =
   });
 });
 
-it("with Atlas's Chrome, the meeting's Screen draws nothing and says its window is open", async () => {
+it("with Atlas's Chrome, the meeting's Screen draws its page and can show its window", async () => {
   const engine = meetingWithPausedTask("sign-in");
   engine.cloud.browser = "atlas_chrome";
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
@@ -550,12 +550,10 @@ it("with Atlas's Chrome, the meeting's Screen draws nothing and says its window 
   await user.click(await screen.findByRole("button", { name: "Sign in for task" }));
 
   const computer = within(await screen.findByRole("complementary", { name: "Screen" }));
-  await waitFor(() =>
-    expect(computer.getByText(/You have Atlas's browser, in its own window/)).toBeVisible(),
-  );
-  expect(screen.getByText(/^Press Take over to open Atlas's browser and sign in/)).toBeVisible();
-  expect(drawn).toHaveLength(0);
-  expect(engine.calls).not.toContain("screen.open");
+  await waitFor(() => expect(drawn.map((view) => view.picture)).toEqual(["page"]));
+  expect(computer.getByRole("button", { name: "Show Atlas's browser" })).toBeVisible();
+  expect(screen.getByText(/^Press Take over to sign in beside the chat/)).toBeVisible();
+  expect(engine.calls).toContain("screen.open");
 });
 
 it("shows the result when a paused meeting task continues", async () => {

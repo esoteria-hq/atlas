@@ -357,18 +357,35 @@ describe("the Screen", () => {
     await waitFor(() => expect(view(0).viewOnly).toBe(false));
     const pane = screen.getByRole("complementary", { name: "Cloud computer" });
 
-    await engineDoes(() => view(0).pasted(2_000, 9_500));
+    await engineDoes(() => view(0).clipped("pasted", 2_000, 9_500));
     expect(pane).toHaveTextContent(
       "Only the first 2,000 characters were pasted. Paste the rest in smaller parts.",
     );
 
-    await engineDoes(() => view(0).pasted(40, 40));
+    await engineDoes(() => view(0).clipped("pasted", 40, 40));
     expect(pane).not.toHaveTextContent("were pasted");
 
-    await engineDoes(() => view(0).pasted(2_000, 9_500));
+    await engineDoes(() => view(0).clipped("pasted", 2_000, 9_500));
     expect(pane).toHaveTextContent("were pasted");
     await user.click(screen.getByRole("button", { name: "Hand back" }));
     await waitFor(() => expect(pane).not.toHaveTextContent("were pasted"));
+  });
+
+  it("says plainly when a copy out was too long to copy in full", async () => {
+    const engine = new FakeEngine();
+    const { user } = await browsing(engine);
+    await waitFor(() => expect(drawn).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Take over" }));
+    await waitFor(() => expect(view(0).viewOnly).toBe(false));
+    const pane = screen.getByRole("complementary", { name: "Cloud computer" });
+
+    await engineDoes(() => view(0).clipped("copied", 16_384, 20_000));
+    expect(pane).toHaveTextContent(
+      "Only the first 16,384 characters were copied. Copy the rest in smaller parts.",
+    );
+
+    await engineDoes(() => view(0).clipped("copied", 12, 12));
+    expect(pane).not.toHaveTextContent("were copied");
   });
 
   it("a real problem shows over a paste note, which doesn't come back once it clears", async () => {
@@ -378,7 +395,7 @@ describe("the Screen", () => {
     await user.click(screen.getByRole("button", { name: "Take over" }));
     await waitFor(() => expect(view(0).viewOnly).toBe(false));
     const pane = screen.getByRole("complementary", { name: "Cloud computer" });
-    await engineDoes(() => view(0).pasted(2_000, 9_500));
+    await engineDoes(() => view(0).clipped("pasted", 2_000, 9_500));
     expect(pane).toHaveTextContent("were pasted");
 
     await engineDoes(() =>
