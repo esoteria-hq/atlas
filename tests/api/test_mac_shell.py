@@ -381,3 +381,32 @@ def test_task_stop_sends_commands_stop_for_a_background_mac_shell_job(
 
     assert answer == {"accepted": True}
     assert (stop_ask["method"], stop_ask["params"]) == ("commands.stop", {"job_id": "job-bg-2"})
+
+
+def test_stop_cancels_an_approved_run_computer_command_card_on_the_mac(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session = start_run(fake_openai, rpc, "RunComputerCommand", {"command": "sleep 60"})
+        rpc.events_until_complete()
+        card = waiting_card(rpc)
+        rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
+        ask = mac.next_ask()
+
+        answer = rpc.call("session.interrupt", {"session_id": session})
+        cancelled = mac.next_cancel()
+        deadline = time.monotonic() + HANG_GUARD
+        while True:
+            [listed] = [
+                c
+                for c in rpc.call("approval.list", {"include_recent": True})["cards"]
+                if c["id"] == card["id"]
+            ]
+            if listed["status"] != "sending":
+                break
+            assert time.monotonic() < deadline, "the stopped command card never settled"
+            time.sleep(0.05)
+
+    assert answer == {"status": "interrupted"}
+    assert (ask["method"], cancelled) == ("commands.shell", ask["id"])
+    assert listed["status"] == "unknown"

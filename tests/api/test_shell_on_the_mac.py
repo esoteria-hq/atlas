@@ -42,6 +42,26 @@ def what_it_gave(rpc: Rpc) -> Json:
         time.sleep(0.05)
 
 
+def test_stop_cancels_an_approved_shell_card_on_the_mac(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session = start_run(
+            fake_openai, rpc, "Shell", {"command": "sleep 60", "machineId": "mac-1"}
+        )
+        rpc.events_until_complete()
+        allowed(rpc)
+        ask = mac.next_ask()
+
+        answer = rpc.call("session.interrupt", {"session_id": session})
+        cancelled = mac.next_cancel()
+        result = what_it_gave(rpc)
+
+    assert answer == {"status": "interrupted"}
+    assert (ask["method"], cancelled) == ("commands.run", ask["id"])
+    assert "Stopped waiting on Rowan's MacBook Pro." in result["error"]
+
+
 def test_the_command_runs_on_the_mac_and_the_model_reads_what_it_printed(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
