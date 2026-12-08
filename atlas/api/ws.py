@@ -31,7 +31,12 @@ from atlas.api.card_decisions import decide_all as _approval_decide_all
 from atlas.api.card_decisions import status as _approval_decision_status
 from atlas.api.card_lists import cards_waiting
 from atlas.api.connection_keys import SettingRefused, add_key, update_settings
-from atlas.api.connections import NoSuchConnection, connection_list, remove_connection
+from atlas.api.connections import (
+    NoSuchConnection,
+    OnlyGoogleForgets,
+    connection_list,
+    remove_connection,
+)
 from atlas.api.connectors import connector_list
 from atlas.api.contracts.approval_email import (
     ApprovalOriginalParams,
@@ -510,8 +515,9 @@ async def _connection_remove(
             params.connection_id,
             now=accounts.clock().timestamp(),
             before_sign_out=accounts.instant.remove if accounts.instant else None,
+            forget=params.forget,
         )
-    except NoSuchConnection as error:
+    except (NoSuchConnection, OnlyGoogleForgets) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return ConnectionRemoveResult()
 

@@ -4026,6 +4026,11 @@ export interface ConnectionListResult {
 export interface ConnectionRemoveParams {
   request_key?: string | null;
   connection_id: string;
+  /**
+   * Also delete what Atlas read from the account and what it built only from that
+   * (`store.connection_forget`); Google's alone, refused (invalid params) for another provider.
+   */
+  forget?: boolean;
 }
 
 export type ConnectionRemoveResult = Record<string, never>;
@@ -8477,6 +8482,34 @@ export interface SubscriptionView {
   note: string | null;
 }
 
+export type RecipientName =
+  | "openai"
+  | "anthropic"
+  | "openrouter"
+  | "deepseek"
+  | "kimi"
+  | "gemini"
+  | "model-server"
+  | "typesafe"
+  | "deepgram"
+  | "tavily"
+  | "perplexity"
+  | "blitz"
+  | "langfuse";
+
+/**
+ * A company that can get some of what Atlas reads from a connected app under the settings
+ * and keys Atlas has now, and what it gets, in the user's words. Connect's notice names each
+ * before a sign-in opens.
+ */
+export interface DataRecipient {
+  name: RecipientName;
+  shown: string;
+  gets: string;
+  /** The AI Atlas runs on, which gets everything it reads. */
+  runs_atlas: boolean;
+}
+
 /**
  * Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
@@ -8495,6 +8528,11 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
+  /**
+   * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it
+   * has no AI.
+   */
+  recipients: DataRecipient[];
 }
 
 export type ModelKeyGetParams = Record<string, never>;
@@ -13265,7 +13303,8 @@ export interface RpcMethods {
   "connection.list": { params: ConnectionListParams; result: ConnectionListResult };
   /**
    * Remove a connection: Atlas is signed out at the provider where it can be, and its tokens are
-   * deleted. An unknown id is refused (invalid params).
+   * deleted, with `forget` what Atlas read from the account too, even when the provider can't sign
+   * it out. An unknown id is refused (invalid params).
    */
   "connection.remove": { params: ConnectionRemoveParams; result: ConnectionRemoveResult };
   /**

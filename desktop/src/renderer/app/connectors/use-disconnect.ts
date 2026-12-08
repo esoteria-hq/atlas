@@ -2,7 +2,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsSheet.tsx
 // `DisconnectSheet`.
 import { useQueryClient } from "@tanstack/react-query";
-import { type Connector, CONNECTORS_KEY } from "../../api/connectors";
+import { type Connector, CONNECTORS_KEY, type WhatItRead } from "../../api/connectors";
 import { useSources } from "../../api/sources";
 import { toast, toastWithUndo } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
@@ -17,18 +17,22 @@ export function useDisconnect() {
     if (held.undo(c.id)) toast(`${c.name} stays connected. Nothing was deleted.`);
   };
   return {
-    disconnect: (c: Connector, again: () => void) => {
+    disconnect: (c: Connector, again: () => void, read: WhatItRead = "keep") => {
       const fire = async () => {
-        const gone = await attempt(sources.disconnect(c.id));
+        const gone = await attempt(sources.disconnect(c.id, read));
         if (gone.ok)
-          toast(`${c.name} disconnected. Nothing it already read is deleted.`, {
-            action: { label: "Connect again", onClick: again },
-          });
+          toast(
+            read === "delete"
+              ? `${c.name} disconnected, and Atlas deleted what it read from it.`
+              : `${c.name} disconnected. Nothing it already read is deleted.`,
+            { action: { label: "Connect again", onClick: again } },
+          );
         else toast(`Atlas could not disconnect ${c.name}, so it is still connected.`);
         void queries.invalidateQueries({ queryKey: CONNECTORS_KEY });
       };
       if (!held.hold(c.id, fire)) return;
-      toastWithUndo(`Disconnecting ${c.name}. It goes in ${HELD_FOR}.`, {
+      const going = read === "delete" ? " and deleting what Atlas read" : "";
+      toastWithUndo(`Disconnecting ${c.name}${going}. It goes in ${HELD_FOR}.`, {
         label: `Disconnect ${c.name}`,
         run: () => undo(c),
       });

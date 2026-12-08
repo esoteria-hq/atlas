@@ -169,6 +169,7 @@ export class FakeModelKey {
       notes: [],
       providers: PROVIDERS,
       subscription: null,
+      recipients: waits ? [] : recipientsOf("deepseek"),
     };
   }
 
@@ -272,6 +273,7 @@ export class FakeModelKey {
         ...kept,
         providers: PROVIDERS,
         subscription: null,
+        recipients: recipientsOf(provider),
       };
       this.token = null;
       this.signIn = "program";
@@ -328,7 +330,12 @@ export class FakeModelKey {
       this.signIn = "program";
       this.view =
         this.saved !== null
-          ? { ...this.view, use: "own-key", subscription: null }
+          ? {
+              ...this.view,
+              use: "own-key",
+              subscription: null,
+              recipients: this.view.provider ? recipientsOf(this.view.provider) : [],
+            }
           : this.atlasKey();
       answer(structuredClone(this.view));
     },
@@ -344,9 +351,12 @@ export class FakeModelKey {
     return this.codex === "signed-in" ? null : CODEX_WORDS[this.codex];
   }
 
-  private onSubscription(name: SubscriptionName): Pick<ModelKeyView, "use" | "subscription"> {
+  private onSubscription(
+    name: SubscriptionName,
+  ): Pick<ModelKeyView, "use" | "subscription" | "recipients"> {
     return {
       use: name === "claude" ? "claude-subscription" : "chatgpt-subscription",
+      recipients: recipientsOf(name === "claude" ? "anthropic" : "openai"),
       subscription: {
         name,
         since: NOW,
@@ -356,4 +366,12 @@ export class FakeModelKey {
       },
     };
   }
+}
+
+/** The AI Atlas runs on alone, as an engine holding no other service's key names it. */
+function recipientsOf(provider: ModelProviderName): ModelKeyView["recipients"] {
+  const shown = PROVIDERS.find((each) => each.name === provider)?.shown;
+  return shown
+    ? [{ name: provider, shown, gets: "Everything Atlas reads, to do the work", runs_atlas: true }]
+    : [];
 }

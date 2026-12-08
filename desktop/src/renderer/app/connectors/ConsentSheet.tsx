@@ -30,6 +30,7 @@ import { useOffline } from "../../store/reach";
 import { ConnectorAsks } from "./ConnectorAsks";
 import { ConnectorMark, type Fact, Kv, SignInProblemNote } from "./connector-parts";
 import { ALWAYS_ASKS, NOT_SWITCHED_ON } from "./connector-words";
+import { AgreeKeys, noticeOf, NoticeWords, useRecipient } from "./data-notice";
 import { MessagingSetup } from "./MessagingSetup";
 import { OwnAppInstead, OwnAppSaved, OwnAppSetup } from "./OwnAppSetup";
 import { OwnAppTokenInstead, OwnAppTokenSetup } from "./OwnAppTokenSetup";
@@ -116,18 +117,25 @@ export function ConsentSheet({
     ...(c.mayDraft ? [["doc", "When you ask", c.mayDraft] as const] : []),
     ["lock", "Always asks", ALWAYS_ASKS],
   ];
+  const lost = needsYou(c) && c.note ? `${cap(c.note)}${c.problem ? `: ${c.problem}` : "."}` : "";
   return (
     <Drawer title={`${verb} ${c.name}`} onClose={onClose}>
       <ConnectorMark c={c} large />
-      <p className="m-0 text-body">
-        {needsYou(c) && c.note ? `${cap(c.note)}${c.problem ? `: ${c.problem}` : "."} ` : ""}
-        {c.purpose || c.what}
-      </p>
-      <Kv rows={facts} />
-      <p className="m-0 text-faint text-ink-3">
-        You can disconnect any time. Atlas then stops reading it; nothing it already read is
-        deleted.
-      </p>
+      {noticeOf(c) ? (
+        lost && <p className="m-0 text-body">{lost}</p>
+      ) : (
+        <>
+          <p className="m-0 text-body">
+            {lost && `${lost} `}
+            {c.purpose || c.what}
+          </p>
+          <Kv rows={facts} />
+          <p className="m-0 text-faint text-ink-3">
+            You can disconnect any time. Atlas then stops reading it; nothing it already read is
+            deleted.
+          </p>
+        </>
+      )}
       {offline && (
         <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
           <Icon name="globe" size="xs" /> Atlas hasn't answered yet. {verb} when it's back.
@@ -138,7 +146,14 @@ export function ConsentSheet({
           <Icon name="info" size="xs" /> {c.note || NOT_SWITCHED_ON}
         </p>
       ) : (
-        <ConnectFlow c={c} how={c.connect} onDone={landed} as={as} onStepLeft={onStepLeft} />
+        <ConnectFlow
+          c={c}
+          how={c.connect}
+          onDone={landed}
+          as={as}
+          onStepLeft={onStepLeft}
+          onBack={onClose}
+        />
       )}
     </Drawer>
   );
@@ -150,12 +165,15 @@ export function ConnectFlow({
   onDone,
   as,
   onStepLeft,
+  onBack,
 }: {
   c: Connector;
   how: HowItConnects;
   onDone: (said: string) => void;
   as?: string;
   onStepLeft?: () => void;
+  /** Leaves without connecting: a notice's Not now. */
+  onBack?: () => void;
 }) {
   const offline = useOffline();
   // A sign-in Atlas couldn't start opens the key folded under it, the other way in.
@@ -164,7 +182,14 @@ export function ConnectFlow({
     <fieldset disabled={offline} className="m-0 min-w-0 border-0 p-0">
       {how.kind === "signIn" ? (
         <div className="flex flex-col gap-4">
-          <SignIn c={c} how={how} onDone={onDone} as={as} onRefused={() => setKeyOpen(true)} />
+          <SignIn
+            c={c}
+            how={how}
+            onDone={onDone}
+            as={as}
+            onRefused={() => setKeyOpen(true)}
+            onBack={onBack}
+          />
           {how.orKey?.shown === "beside" && (
             <div className="flex flex-col gap-2.5">
               <p className="m-0 label text-ink-3">Or paste a {c.name} key</p>
@@ -216,13 +241,15 @@ function SignInWords({ reads, never }: { reads?: string | null; never?: string |
  * the connection lands. After three minutes Atlas stops waiting and says so. What the sign-in asks
  * first (an app at the rep's own address: that address, the connection's own filled in on
  * Reconnect) is typed here before the button does anything; Atlas refusing to start is said here,
- * with what was typed still there to fix. */
+ * with what was typed still there to fix. A connector with a notice (`data-notice.tsx`) says it
+ * here, and only its Agree starts the sign-in. */
 function SignIn({
   c,
   how,
   onDone,
   as,
   onRefused,
+  onBack,
 }: {
   c: Connector;
   how: Extract<HowItConnects, { kind: "signIn" }>;
@@ -230,7 +257,10 @@ function SignIn({
   as?: string;
   /** Atlas refused to start the sign-in. */
   onRefused: () => void;
+  onBack?: () => void;
 }) {
+  const notice = noticeOf(c);
+  const recipient = useRecipient();
   const sources = useSources();
   const queries = useQueryClient();
   const { stage, waiting, wait } = useSignInWait();
@@ -295,6 +325,7 @@ function SignIn({
           {refusal}
         </p>
       )}
+      {notice && <NoticeWords notice={notice} recipient={recipient} />}
       {stage.kind === "code" ? (
         <SignInCodeShown code={stage.code} provider={how.provider} />
       ) : stage.kind === "inBrowser" ? (
@@ -303,6 +334,14 @@ function SignIn({
           there, never here, and Atlas never sees your password. {how.hint && `${how.hint} `}This
           panel closes by itself when the connection lands.
         </p>
+      ) : notice ? (
+        <AgreeKeys
+          notice={notice}
+          recipient={recipient}
+          disabled={!ready}
+          onAgree={signIn}
+          onBack={onBack}
+        />
       ) : (
         <div className="flex">
           <Button

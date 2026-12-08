@@ -266,6 +266,13 @@ export interface SignInCode {
   expiresAt: number;
 }
 
+/** What Disconnect does with what Atlas already read from the account: keeps it, or deletes it
+ * (Google's alone: `forgetsWhatItRead`). */
+export type WhatItRead = "keep" | "delete";
+
+export const forgetsWhatItRead = (c: Pick<Connector, "id" | "connector">): boolean =>
+  (c.connector ?? c.id) === "google";
+
 /** A sign-in the provider sent back without connecting: the connector's tiles carry why. */
 export class SignInNotConnected extends Error {}
 

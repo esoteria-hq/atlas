@@ -215,6 +215,8 @@ Show Atlas how you do something once and it can learn it as a skill of your own.
   changes, and messages to many people or with attachments always wait for your yes.
 - **Every run is on the record.** `atlas trace` shows what started a run, every model call, and
   every tool Atlas used.
+- **Yours to delete.** Disconnect an app and delete what Atlas read from it, forget everything,
+  or remove Atlas with all its data: [Delete your data](docs/delete-your-data.md).
 
 ## How it's built
 

@@ -24,6 +24,7 @@ import {
   pickKind,
   shownKind,
 } from "./open-main-window";
+import { agreeToGoogle } from "./google-notice";
 
 async function openConnectors(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
@@ -74,7 +75,7 @@ describe("Connectors from the engine", () => {
     await shownKind();
     await user.click(within(addMore()).getByRole("button", { name: "Connect Google" }));
     const drawer = screen.getByRole("dialog", { name: "Connect Google" });
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
 
     await waitFor(() =>
       expect(openSignIn).toHaveBeenCalledWith(
@@ -339,7 +340,7 @@ describe("Connectors from the engine", () => {
       }),
     );
     const drawer = screen.getByRole("dialog", { name: "Reconnect Google" });
-    await user.click(within(drawer).getByRole("button", { name: "Connect Google" }));
+    await agreeToGoogle(user, drawer);
     await waitFor(() =>
       expect(engineRequests(engine, "connection.start")).toEqual([{ provider: "google" }]),
     );
@@ -479,6 +480,9 @@ describe("The rep's mailbox", () => {
     expect(drawer).not.toHaveTextContent("can't be disconnected");
     expect(within(drawer).getByRole("button", { name: "Disconnect" })).toBeEnabled();
     await user.click(within(drawer).getByRole("button", { name: "Switch account" }));
+    expect(drawer).toHaveTextContent("here's what Atlas does with your Google data.");
+    expect(openSignIn).not.toHaveBeenCalled();
+    await agreeToGoogle(user, drawer);
 
     await waitFor(() => expect(openSignIn).toHaveBeenCalled());
     expect(engineRequests(engine, "connection.remove")).toEqual([]);

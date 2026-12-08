@@ -86,6 +86,27 @@ def test_settings_offers_each_provider_and_runs_on_atlass_key_until_one_is_saved
     assert offered["gemini"]["free_tier"] and not offered["kimi"]["free_tier"]
 
 
+def test_what_atlas_reads_goes_to_the_company_behind_atlass_own_model_until_a_key_is_saved(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    configured = config.model_api(config.language_model().model)
+
+    [on_atlas] = rpc.call("model_key.get", {})["recipients"]
+    on_key = _save(rpc, CLAUDE_KEY)["recipients"]
+    [removed] = rpc.call("model_key.remove", {})["recipients"]
+
+    assert on_atlas["name"] == configured and on_atlas["runs_atlas"]
+    assert on_key == [
+        {
+            "name": "anthropic",
+            "shown": "Anthropic",
+            "gets": "Everything Atlas reads, to do the work",
+            "runs_atlas": True,
+        }
+    ]
+    assert removed == on_atlas
+
+
 def test_a_deepseek_key_deepseek_refuses_is_said_plainly_and_kept_nowhere(
     rpc: Rpc, providers: FakeProviders
 ) -> None:
@@ -635,6 +656,7 @@ def test_with_no_gateway_and_no_key_the_user_is_told_to_add_a_key_or_choose_a_su
     assert said["shown"]["use"] == "needs-key" and said["shown"]["plan"] is None
     assert (said["done"]["held"], said["done"]["reason"]) == (True, "your_key")
     assert said["health"]["problem"] == words and said["health"]["fix"] == "yours"
+    assert said["shown"]["recipients"] == []
 
 
 def test_on_atlass_plan_with_no_key_on_the_server_it_is_still_esoterias_to_fix(

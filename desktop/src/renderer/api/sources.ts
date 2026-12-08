@@ -32,6 +32,7 @@ import type {
   Refused,
   SignInCode,
   WaysIn,
+  WhatItRead,
 } from "./connectors";
 import type { DocumentsList, OpenDocument } from "./documents";
 import type {
@@ -355,11 +356,13 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   connectOwnApp(id: string, token: string): Promise<string | null>;
   /** Keeps the user's answers to what a connection asks, by question id. */
   saveAnswers(id: string, answers: Record<string, string>): Promise<void>;
-  /** Points the user's mail at another account and resolves with it once the switch lands; nothing
-   * changes until it does. */
-  switchAccount(id: string, signal: AbortSignal): Promise<string | null>;
-  /** Stops reading a connector and deletes its sign-in or key. */
-  disconnect(id: string): Promise<void>;
+  /** Points the user's mail at another account and resolves with it once the switch lands, then
+   * lets the old account go, with `delete` what Atlas read from it; nothing changes until it
+   * does. */
+  switchAccount(id: string, signal: AbortSignal, read: WhatItRead): Promise<string | null>;
+  /** Stops reading a connector and deletes its sign-in or key, and with `delete` what Atlas read
+   * from the account. */
+  disconnect(id: string, read: WhatItRead): Promise<void>;
   /** Reads a CSV export from any CRM into the Rolodex: what landed, or why Atlas won't read it. */
   addFromCsv(file: File): Promise<CsvRead | Refused>;
   /** Reads the user's LinkedIn connections file (LinkedIn's zip, or the CSV inside it). */
