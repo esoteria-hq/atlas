@@ -2,9 +2,9 @@
 
 One continuous screen recording, narrated in English, uploaded to YouTube as **Unlisted** (not
 Private: Google's reviewers can't open a private video). Aim for 6 to 9 minutes. Record on the
-signed Mac release build that has `vivekvkashyap/google-fewer-scopes` and
-`vivekvkashyap/google-connect-notice` merged, because the notice, the scope list and Disconnect's
-Delete it all come from those branches.
+signed Mac release build cut after every branch [README.md](README.md) lists is merged, and signed
+with the new project's desktop client: the scope list, the notice, Disconnect's Keep it or Delete it
+and Sign out all come from those branches.
 
 Google asks the video to show: the whole sign-in flow, the same app name and branding as the
 console, the consent screen in English with exactly the scopes submitted, the OAuth client ID in
@@ -34,7 +34,8 @@ below says which of these it covers. Write down the time each scene starts; the 
 4. **An AI key with a spend cap.** A key for the provider the policy names as acceptable, with a
    small monthly limit set at the provider (for example 20 USD). Add it in Atlas's onboarding or
    Settings › Model. `TODO(developer decision)`: use a provider that will stay allowed under the
-   AI training decision in [privacy-policy.md](privacy-policy.md).
+   AI training decision in [privacy-policy.md](privacy-policy.md). Add no other key to Atlas's key
+   file, so the notice's "Sent to" names that one company and nothing else.
 5. **The screen.** English for macOS and the browser. 1920 by 1080 or larger, the Atlas window and
    the browser side by side or switched between. Turn on Do Not Disturb. Close other apps and tabs.
    Make the address bar's text large enough to read (browser zoom 125% helps).
@@ -53,8 +54,9 @@ Say: "This is Atlas, made by Esoteria. Atlas is an assistant that runs on the us
 user asks it in a chat to work through their email, calendar and documents. This video shows how a
 user connects their Google account, and how Atlas uses each Google permission it asks for."
 
-Optional, recommended: show Google Cloud console › Google Auth Platform › Clients with the Atlas
-desktop client's ID, and say "This is the OAuth client the Atlas Mac app uses." It lets the reviewer
+Optional, recommended: show Google Cloud console › Google Auth Platform › Clients in the Mac app's
+own project, with the Atlas desktop client's ID, and say "This is the OAuth client the Atlas Mac app
+uses." It lets the reviewer
 match the ID in scene 4.
 
 ### 2. Who gets the data (Settings › Model)
@@ -69,7 +71,7 @@ keeps the data on this Mac."
 ### 3. Connectors, Google, the notice
 
 Click: the account row at the bottom of the left rail › Connectors. Find Google under Communication
-(its tile reads "Gmail, Calendar, Drive, Docs, Sheets") and press it.
+(its tile reads "Gmail, Calendar, Drive, Docs, Sheets, Slides") and press it.
 
 Show: the Connect Google drawer, and hold on the notice for five seconds. It says:
 
@@ -77,18 +79,25 @@ Show: the Connect Google drawer, and hold on the notice for five seconds. It say
 - Reads: "Your Gmail and Calendar, the Drive files Atlas makes, and your Docs, Sheets and Slides"
 - Drafts: "Emails and invites. It sends only what you asked for or said yes to, unless you let it
   send on its own."
+- Changes: "When you ask, it edits your Docs, Sheets and Slides; adds, moves and cancels events and
+  answers invites; labels and archives mail; and makes files in Drive, sharing only ones it made.
+  It never deletes your mail or files."
 - Keeps it: "On this Mac"
-- Sent to: "<the provider>, the AI Atlas runs on, to do the work. Change it in Settings › Model."
+- Sent to: "<the provider>, the AI Atlas runs on: everything Atlas reads, to do the work." and under
+  it "Change the AI in Settings › Model." With another key in the key file, each other company has a
+  line of its own here, saying what it gets.
 - "You can disconnect any time, and choose then whether Atlas deletes what it read."
-- The Privacy policy and esoteria.ai links, and the "Agree and continue to Google" and "Not now"
-  keys.
+- The links Privacy policy, Delete your data and esoteria.ai, and the keys "Agree and continue to
+  Google" and "Not now".
 
 Click: Privacy policy. Show the policy open in the browser at its "Google user data" section for a
-few seconds, then return to Atlas.
+few seconds, then return to Atlas. Click: Delete your data. Show the policy's "Delete your data"
+section, then return to Atlas.
 
-Say: "Before Google's page opens, Atlas says what it reads, what it drafts and sends, where it keeps
-the data and which AI receives it, with a link to our privacy policy. Nothing starts until the user
-presses Agree."
+Say: "Before Google's page opens, Atlas says what it reads, what it drafts and sends, what it
+changes when asked, where it keeps the data, and every company that gets some of it, here only the
+AI it runs on. It links our privacy policy and how to delete your data. Nothing starts until the
+user presses Agree."
 
 Click: Agree and continue to Google.
 
@@ -190,7 +199,7 @@ Type: "Find 30 minutes on Thursday afternoon and invite Dana, with a Google Meet
 
 Show: the calendar card with the time and the guest, and its Book key. Say "Calendar changes wait
 for the user's yes." Press Book. Show the event in Google Calendar with Dana as a guest and a Meet
-link.
+link. Say "Google Calendar adds the Meet link to the event; Atlas asks for no Meet permission."
 
 ### 12. Drive: files Atlas makes (drive.file)
 
@@ -226,27 +235,57 @@ files the user links."
 
 Click: account row › Connectors › Google › Manage › Disconnect.
 
-Show: the choice "Keep it" or "Delete it". Choose Delete it and hold on its words: "Atlas also
-deletes what it kept from this account: the changes it noticed in your mail, calendar and files,
-the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex
-and memory stay; Forget everything in Settings › Privacy deletes those." Press Disconnect.
+Show: "Atlas stops reading Google, and you can connect it again any time.", then the choice under
+"What Atlas already read":
+
+- Keep it: "What Atlas read stays, so it still knows it if you connect again."
+- Delete it: "Atlas also deletes what it kept from this account: the changes it noticed in your
+  mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their
+  briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes
+  those. What the AI and other companies already got stays with them, under their own terms."
+
+Choose Delete it and hold on its words. Press Disconnect.
 
 Show: Google leaving Connected after the 30-second undo, then
 https://myaccount.google.com/connections without Atlas.
 
 Say: "Disconnecting signs Atlas out at Google, and Delete it removes what Atlas kept from the
-account."
+account. Switch account asks the same question about the account it leaves."
 
 ### 15. Settings › Privacy
 
 Click: account row › Settings › Privacy.
 
-Show: Export everything and Forget everything, then the Esoteria group with Privacy policy and
-Website. Press Privacy policy's Open; show the policy's Google user data section and its Limited
-Use statement.
+Show: Export everything and Forget everything, then the Esoteria group with Privacy policy, Delete
+your data and Website. Press Privacy policy's Open; show the policy's Google user data section and
+its Limited Use statement.
 
-Say: "The privacy policy is linked from the app and from esoteria.ai. Forget everything deletes the
-user's chats and what Atlas knows."
+Say: "The privacy policy and how to delete your data are linked from the app and from esoteria.ai.
+Forget everything deletes the user's chats and what Atlas knows."
+
+### 16. Sign out
+
+Click: account row › Settings › Account › Sign out of Atlas.
+
+Show: the confirm's three lines, and hold for three seconds:
+
+- "Every window signed in with this key stops working at once: this one, and any on other computers
+  connected to this Atlas."
+- "On this Mac, Atlas also deletes what it kept for you here: drafts, Glances not yet sent, saved
+  copies of pages, and its log. A meeting still recording stops and is saved to your Atlas first,
+  with any recording waiting to be sent; one that can't be sent is deleted. Your chats, what Atlas
+  knows and your connections stay in your Atlas."
+- "To come back, press Sign in on this Mac."
+
+Press it. Show the signed-out screen, "This computer is signed out.", then press Sign in on this Mac
+and show Atlas open again.
+
+Say: "Sign out ends the app's session with the Atlas engine and clears what the app kept on this
+Mac."
+
+`CHECK:` Sign in on this Mac has been proven only in the Linux verify container so far, not on a
+Mac. Rehearse this scene on the release build first; if it fails there, cut the scene and fix it
+before submitting.
 
 End.
 
@@ -259,7 +298,7 @@ End.
 3. Problem: the app name or logo in the video differs from the Branding page. Fix: record after the
    Branding page is final, and check the consent screen says Atlas with the uploaded logo.
 4. Problem: the scopes on the consent screen differ from the Data Access page. Fix: record only
-   after both show the same nine, and on the release built from the branch that asks for them.
+   after both show the same nine, and on a release cut after the merges README.md lists.
 5. Problem: a requested scope's feature isn't shown. Fix: scenes 6 to 13 cover every scope; don't
    cut any.
 6. Problem: the video is Private, or needs a sign-in. Fix: Unlisted, and open the link in a private

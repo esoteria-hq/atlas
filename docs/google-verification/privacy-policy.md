@@ -2,10 +2,14 @@
 
 Publish everything below the line at https://esoteria.ai/privacy. Before publishing, settle every
 `TODO(developer decision)` and every `CHECK:`, and delete those notes. Keep the heading "Google user
-data" and give it the anchor `google-user-data`, so the homepage and the app can link straight to it.
+data" with the anchor `google-user-data`, so the homepage can link straight to it, and the heading
+"Delete your data" with the anchor `delete-your-data`: the app's Delete your data links (in Connect
+Google's notice and in Settings › Privacy) open https://esoteria.ai/privacy#delete-your-data. That
+section is `docs/delete-your-data.md`; when one changes, change the other.
 
-Facts checked against the code on 2026-12-08, on `main` plus `vivekvkashyap/google-fewer-scopes`
-and `vivekvkashyap/google-connect-notice` (both after merge).
+Facts checked against the code on 2026-12-08, on `main` plus the branches
+[README.md](README.md) lists. The companies under "Who receives your Google data" are those
+`atlas/api/data_recipients.py` names, in the same words as the notice in the app.
 
 ---
 
@@ -26,7 +30,7 @@ service's policy here if it has one.
 - To do the work you ask for, Atlas sends what it reads to the AI provider you choose. You can also
   turn on other services yourself; this policy names each one.
 - Esoteria doesn't sell your data, doesn't use it for ads, and doesn't read it.
-- You can delete what Atlas keeps at any time. See "Deleting your data".
+- You can delete what Atlas keeps at any time. See "Delete your data".
 
 ## What Esoteria receives
 
@@ -57,19 +61,19 @@ that is FileVault, which we recommend you turn on.
 
 Atlas sends data only where the work needs it:
 
-- **Your AI provider.** Atlas sends the AI model the instructions and the content each task needs.
-  You choose the provider in Settings › Model. It is one of OpenAI, Anthropic, OpenRouter (which
-  passes the request on to the company that runs the model you picked there), DeepSeek, Moonshot AI
-  (Kimi) and Google (the Gemini API), each with your own key; or Anthropic through your own Claude
-  subscription; or OpenAI through your own ChatGPT subscription; or a model server you run yourself.
-  The provider handles that data under its own terms with you.
-- **The web.** When Atlas searches the web or opens a page for you, the search words go to the
-  search service and the page's website sees the visit. With no search key set, Atlas searches with
-  DuckDuckGo and opens pages in its own browser on your computer.
-- **Services you turn on.** Some features use a service only after you add that service's own key
-  to Atlas's key file. Each is named in "Who receives your Google data" below.
+- **The AI Atlas runs on.** Atlas sends the AI model the instructions and the content each task
+  needs. You choose the AI in Settings › Model. The company that receives it handles that data
+  under its own terms with you.
+- **Services you turn on.** Some features use another company only after you add that company's
+  key to Atlas's key file (`keys.env` in your Atlas profile), or turn it on in Atlas's settings.
+- **The web.** When Atlas opens a page in its own browser on your computer, or searches the web
+  there with DuckDuckGo (as it does with no search key set), the website or DuckDuckGo sees the
+  visit as it would see yours.
 - **Apps you connect.** When you ask Atlas to act in one of your apps (post in Slack, update a
   CRM), it sends that app what the action needs.
+
+"Who receives your Google data" below names each of these companies, what it gets and when. The
+same list covers what Atlas reads from your other connected apps.
 
 ## Google user data
 
@@ -79,9 +83,13 @@ applies on top of the rest of this policy, and where they differ, this section w
 ### When Atlas gets access
 
 Atlas gets access only after you press Connect on Google in Atlas, read Atlas's notice of what it
-does with your Google data (what it reads, what it drafts and sends, where it keeps it and which AI
-gets it), press "Agree and continue to Google", and then allow access on Google's own page. You can
-remove the access at any time (see "Deleting your Google data").
+does with your Google data, press "Agree and continue to Google", and then allow access on Google's
+own page. The notice says what Atlas reads, what it drafts and when it sends, what it changes when
+you ask, that it keeps the data on your computer, and every company that can get some of it under
+your Atlas's keys and settings at that moment, with what each gets. It links this policy and "Delete
+your data". The same notice comes first wherever a Google sign-in starts: Connectors, Add another
+account, Switch account, a chat's Connect card, Home and the first setup. You can remove the access
+at any time (see "Deleting your Google data").
 
 ### What Atlas accesses, and what it does with it
 
@@ -90,12 +98,13 @@ remove the access at any time (see "Deleting your Google data").
 | Your email address and basic profile (`openid`, `userinfo.email`, `userinfo.profile`) | Your address and name | To show which account is connected, and to know which emails and invites are yours |
 | Gmail (`gmail.modify`) | Your email, its attachments, drafts and labels, and your send-as addresses and signature | To find, read and summarize email when you ask; to notice new email you should act on; to write drafts; to send email you approved or allowed; to archive, mark read or unread, star and label email when you ask |
 | Google Calendar (`calendar`) | Your calendars, their events and your free and busy times | To answer questions about your schedule, prepare you for meetings, find free time, and create, move, answer or cancel events after you approve (or on its own, if you allowed that for calendar changes) |
-| Google Drive (`drive.file`) | Only the files Atlas creates in your Drive | To save the documents, sheets and decks you ask Atlas to make, in a folder named "Atlas", and to read and update them later |
+| Google Drive (`drive.file`) | Only the files Atlas creates in your Drive, and their comments | To save the documents, sheets and decks you ask Atlas to make, in a folder named "Atlas"; to read, update and comment on them later; and to share one when you ask |
 | Google Docs, Sheets and Slides (`documents`, `spreadsheets`, `presentations`) | A document, sheet or deck you give Atlas a link to | To read it, and to change it when you ask |
 
-Atlas doesn't search or list the rest of your Drive. It never deletes or trashes your email or your
-Drive files, never changes your Gmail settings (forwarding, filters, delegates) and never shares
-your calendar. It cancels a calendar event only when you organized it and you approve the
+Atlas doesn't search or list the rest of your Drive, and it comments on and shares only the files it
+made. It never deletes or trashes your email or your Drive files, never changes your Gmail settings
+(forwarding, filters, delegates, send-as) and never shares your calendar. Sharing a file always
+waits for your yes. It cancels a calendar event only when you organized it and you approve the
 cancellation, every time. A calendar change that invites or tells more than 10 people always waits
 for you too.
 
@@ -117,36 +126,64 @@ upcoming meetings with the briefs it prepared; and your Google sign-in, encrypte
 
 ### Who receives your Google data
 
-Esoteria doesn't receive your Google data. Atlas shares it only with the services below, only to do
-what you asked or turned on, and only as much as the task needs:
+Esoteria doesn't receive your Google data. Atlas shares it only with the companies below, only to
+do what you asked or turned on, and only as much as the task needs. Before you connect Google,
+Atlas's notice lists the ones your Atlas can send to at that moment, with what each gets.
 
-1. **The AI provider you chose** (see "The services Atlas sends data to"). This is the only one on by
-   default. Atlas's notice names it before you connect Google, and Settings › Model shows it at any
-   time. It receives the parts of your email, events and documents that a task needs, to read,
-   summarize, draft and decide what to do.
-2. **The web search service and websites**, when a task searches the web or opens a link: the
-   search words or the link can come from your email (for example, looking up a company that wrote
-   to you). With no search key, this is DuckDuckGo and the website itself. With a Tavily key, it is
-   Tavily, and Perplexity too with a Perplexity key.
-3. **Services you turn on by adding their key to Atlas's key file.** None is on unless you add its
-   key:
-   - TypeSafe (typesafe.ai), whose model decides whether a new email or calendar change should
-     start work in Atlas. It receives that email or event, the words of its thread, and your open
-     items, rules and standing checks.
-   - OpenAI's image service, when you ask Atlas for a picture. It receives the description and any
-     pictures you give as a reference, which can come from your email or Drive.
-   - Deepgram, for voice. It turns Atlas's spoken replies into audio (a reply can quote your email
-     or calendar), turns your dictation into text, and transcribes meetings if you choose Deepgram
-     for that.
-   - Google's Gemini API, to watch a video you ask about, such as one attached to an email or saved
-     in Drive. It receives the video and the question.
-   - Langfuse, to keep records of Atlas's AI calls, which contain the content of those calls, at the
-     Langfuse address you set (your own server or your own Langfuse account). It is off unless you
-     turn it on.
-4. **Other apps you connect, when you ask.** If you ask Atlas to post a summary of an email in Slack
+1. **The AI Atlas runs on: everything Atlas reads, to do the work.** This is the only one Atlas
+   always uses. It receives the parts of your email, events and documents that a task needs, to
+   read, summarize, draft and decide what to do. It is:
+   - Anthropic, when you use your own Claude subscription, or OpenAI, when you use your own ChatGPT
+     subscription;
+   - otherwise the company of the key you added in Settings › Model: OpenAI, Anthropic, OpenRouter
+     (which passes the request on to the company that runs the model you picked there), DeepSeek,
+     Kimi (Moonshot AI) or Google's Gemini API; or your own model server, wherever you run it;
+   - otherwise the company of the model Atlas's settings name, with that company's key in Atlas's
+     key file.
+2. **Calls the AI Atlas runs on doesn't take.** These go to the company of your own key while it
+   works, otherwise to the company of the model Atlas's settings name for that work. Most of the
+   time that is the same company as in 1.
+   - Pictures, such as scanned PDF pages: only while you use a Claude or ChatGPT subscription,
+     which takes no call that shows a picture.
+   - The chat, to check an action before it runs (Auto Review): only while you don't use a
+     subscription.
+   - The work it hands to helpers: only when Atlas's settings give a helper a model of its own.
+     None has one unless you set it.
+   - Videos from your mail and Drive: only when you add a Gemini key to Atlas's key file. Atlas then
+     sends a video you ask about to Google's Gemini API, or to your own key's company while that key
+     works.
+3. **Companies you turn on.** None of these is on until you add its key to Atlas's key file:
+   - **TypeSafe** (typesafe.ai): each new email and calendar or Drive change, to decide whether it
+     needs you. It receives that change, the words of its thread, and your open items, rules and
+     standing checks. Only when you add its key.
+   - **Deepgram**: the sound of videos, replies it reads aloud, and names of people from your mail
+     and calendar, to hear them as you speak, in your dictation and in meeting transcription. Only
+     when you add its key.
+   - **Tavily**: what it searches the web for, and pages it reads. The search words or a link can
+     come from your email, such as a company that wrote to you. Only when you add its key.
+   - **Perplexity**: what its routines watch the web for, when you add its key; and what it searches
+     the web for, when you add both Tavily's key and Perplexity's.
+   - **Blitz**: the people and companies it looks up. Only when you add its key and turn on its
+     lookups in Atlas's settings.
+   - **OpenAI**, for pictures: descriptions of pictures you ask it to make, and any picture you give
+     it to start from, which can come from your email or Drive. Only when you add an OpenAI key and
+     Atlas's settings name a priced picture model.
+   - **Langfuse**, at the address you set: a copy of each AI call, to trace Atlas's work. Only when
+     you set its address in Atlas's settings and its keys in the key file. The address can be your
+     own server or your own Langfuse account.
+4. **Websites.** When Atlas opens a page in its own browser on your computer, or searches the web
+   there with DuckDuckGo (as it does with no Tavily key), the website or DuckDuckGo sees the visit
+   as it would see yours. The link or the search words can come from your email.
+5. **Other apps you connect, when you ask.** If you ask Atlas to post a summary of an email in Slack
    or note a meeting in your CRM, that app receives what you asked Atlas to put there.
 
-Atlas transfers Google data for no other purpose.
+Atlas transfers Google data for no other purpose. What a company already received stays with it
+under its own terms, even after you delete your data from Atlas; its privacy policy says how to ask
+it to delete it.
+
+`CHECK:` the notice's line for OpenAI's pictures says "Descriptions of pictures you ask it to make",
+but a picture call also sends the reference pictures given to it (`openai_images.make`). Add them
+to that line in `atlas/api/data_recipients.py`, so the notice and this list say the same.
 
 ### AI training
 
@@ -178,30 +215,18 @@ option, build it, and replace this paragraph with its sentence. The notice in th
 
 ### Deleting your Google data
 
-- **Disconnect Google and delete what Atlas read.** In Atlas, open Connectors, press Manage on
-  Google, press Disconnect, choose "Delete it", then Disconnect. After 30 seconds (time to undo),
-  Atlas signs out of your Google account at Google, so Google stops giving it access, and deletes
-  what it kept from that account: the changes it noticed in your mail, calendar and files, the
-  threads and quotes it read when it first looked through your mail, the passages it read to learn
-  from, and the meetings from that calendar it didn't record, with their briefs. It keeps your
-  chats, Rolodex and what Atlas knows about you, its cards and its record of what it did, meetings
-  it recorded with their write-ups, and the files it put in your Drive (they stay in your Drive). If
-  Google can't be reached, Atlas still deletes the data; check
-  [your Google Account's third-party connections](https://myaccount.google.com/connections) and
-  remove Atlas there to be sure.
-- **Forget everything.** In Settings › Privacy, press Forget everything. Atlas deletes every chat,
-  what it knows about you and your Rolodex at once. It keeps the addresses of people who asked not
-  to be written to (so Atlas never writes to them), your meetings with their write-ups, your
-  routines, and your connected apps.
-- **Remove Atlas and all its data.** Disconnect Google first. Then run the uninstall command with
-  `--remove-data` from the help page linked below. It deletes your whole Atlas profile, including
-  chats, Rolodex, memory, sign-ins and keys, and on a Mac the Atlas key in your Keychain.
+- **Disconnect Google and delete what Atlas read.** In Connectors, press Manage on Google, press
+  Disconnect, choose "Delete it", then Disconnect. Atlas signs out of your Google account at Google
+  and deletes what it kept from that account, in one step with the connection, so nothing a read
+  still under way finds is kept afterwards. "Delete your data" below says exactly what goes and
+  what stays.
+- **Switch account** asks the same question, Keep it or Delete it, about the account you leave.
+- **Forget everything**, in Settings › Privacy, deletes your chats, what Atlas knows about you and
+  your Rolodex.
+- **Remove Atlas and all its data** with the uninstall command, after disconnecting Google.
 - **At Google.** You can remove Atlas's access at any time at
   https://myaccount.google.com/connections. Atlas then can't read anything more; what it already
-  kept stays on your computer until you delete it as above.
-
-Step-by-step help: `CHECK:` link the published copy of `docs/delete-your-data.md`, for example
-https://github.com/esoteria-hq/atlas/blob/main/docs/delete-your-data.md.
+  kept stays on your computer until you delete it in one of the ways above.
 
 ### Security
 
@@ -246,6 +271,79 @@ including the Limited Use requirements.
 information received from Google Workspace scopes will adhere to the Google User Data Policy,
 including the Limited Use requirements." Use Google's wording if you'd rather match it word for
 word.
+
+## Delete your data
+
+Atlas keeps what it reads on the computer it runs on, in your Atlas profile (`~/.atlas`). There
+are three ways to delete it, from one app's data to all of Atlas.
+
+### Disconnect Google and delete what Atlas read
+
+1. Open **Connectors**, find Google under **Connected** and press **Manage**.
+2. Press **Disconnect**. Atlas asks what to do with what it already read from that account.
+3. Choose **Delete it**, then press **Disconnect**.
+
+You have 30 seconds to undo. After that Atlas signs out of your Google account, so Google stops
+giving it access, and deletes what it kept from that account:
+
+- the changes it noticed in your mail, calendar and files;
+- the threads and quotes it read when it first looked through your mail;
+- the passages it read to learn from;
+- the meetings from that calendar it didn't record, with their briefs.
+
+It keeps what you and Atlas made: your chats, your Rolodex, what Atlas knows about you, its cards
+and What Atlas did, meetings it recorded with their write-ups, and the files it put in your Drive,
+which stay in your Drive. To delete those too, use Forget everything below.
+
+If Google can't be reached when you disconnect, Atlas deletes the data anyway. To be sure Atlas
+no longer has access, check
+[your Google Account's third-party connections](https://myaccount.google.com/connections) and
+remove Atlas there.
+
+Choosing **Keep it** instead disconnects Google and leaves what Atlas read, so it still knows it if
+you connect again.
+
+**Switch account** asks the same question about the account you leave: choose **Delete it** there,
+and once you've signed in to the new account Atlas deletes what it read from the old one, as above.
+
+Atlas can delete only what it keeps. What it already sent to its AI, and to the other companies
+Connect Google names before you sign in, stays with each of them under its own terms; their privacy
+policies say how to ask them to delete it.
+
+### Forget everything
+
+Open **Settings › Privacy** and press **Forget everything** under **Export or forget everything**.
+Press **Export everything** first if you want a copy.
+
+Atlas deletes every chat you've had with it, what it knows about you and your Rolodex, at once.
+This can't be undone. It keeps:
+
+- people who asked not to be written to, or whom you left out, by their address alone, so Atlas
+  never writes to them;
+- your meetings and their write-ups, and your routines;
+- your connected apps, which stay connected. Disconnect Google as above to stop Atlas reading it.
+
+### Remove Atlas and all its data
+
+Disconnect Google first, so Atlas signs out of your Google account. Then, on a Mac or Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.sh | bash -s -- --uninstall --remove-data
+```
+
+On Windows, in PowerShell:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/esoteria-hq/atlas/main/scripts/install.ps1))) -Uninstall -RemoveData
+```
+
+This stops Atlas's engine, removes its code and deletes your Atlas profile with everything in it:
+chats, Rolodex, memory, sign-ins and keys. On a Mac it also deletes the Vault key Atlas kept in
+your login Keychain. On a Mac or Linux with Docker, it also removes Atlas's cloud computer and its
+data.
+
+It doesn't remove the Atlas app itself: drag Atlas from Applications to the Bin on a Mac, or delete
+`~/Applications/Atlas.AppImage` on Linux.
 
 ## Children
 

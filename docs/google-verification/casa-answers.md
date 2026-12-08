@@ -7,31 +7,30 @@ Alliance's CASA testing guide; it doesn't test the app itself. One section per r
 
 Status words:
 
-- **Meets**: true on `main` today.
-- **Meets after merge**: true once the named branch is on `main`. Merge before sending this file.
+- **Meets**: true of the release built from `main` once the branches [README.md](README.md) lists
+  are merged. Send this file only after those merges.
 - **Honest No**: Atlas doesn't do what the test case asks; the answer gives the compensating
   controls.
 - **N/A**: the test case describes something Atlas doesn't have.
 - **Evidence owed**: the answer is ready, but the lab also wants an artifact nobody has produced
   yet.
 
-Evidence is named by file and function rather than line, so it survives edits. The code was read
-on `main` at 374161744 (2026-12-08) and on the branches named. Most of it comes from the gap map
-made the same week, with the route and SSRF probes it ran.
+Evidence is named by file and function rather than line, so it survives edits, and the scan and
+probe output by what it is. The code was read on 2026-12-08, on `main` at 15281cd52 and on the
+branches README.md lists. The evidence pack (the scan reports, the secret scan, the advisory check
+and the probes) was made the same day from those branches' heads.
 
 ## Scope
 
 Give the lab this sentence for what is assessed:
 
 > This assessment covers the Atlas Mac app and the Atlas engine it installs on the user's own Mac,
-> which together use Esoteria's Google OAuth desktop client. Esoteria's hosted Atlas service is a
-> separate deployment that this app does not use, and is out of scope.
+> which together use Esoteria's Google OAuth desktop client. That client sits in a Google Cloud
+> project of its own, which holds nothing else. Esoteria's hosted Atlas service is a separate
+> deployment, with its own project, that this app does not use, and is out of scope.
 
 What that leaves out of the evidence: `atlas/gateway`, `atlas/machines`, `infra/`, cloud computers
 on EC2, and shares and admin links served through the gateway.
-
-`CHECK:` if the developer gives the Mac app its own Google Cloud project (see
-[README.md](README.md)), say so here: the project then holds only the Mac app's client.
 
 For 1.1, 1.2, 1.3, 2.2.2 and 3.3:
 
@@ -72,7 +71,7 @@ Evidence: device flow in `atlas/api/sign_ins.py`.
 
 ## 2 Session management
 
-### 2.1 No secrets in URLs (2.1.1, DAST): Meets; evidence owed
+### 2.1 No secrets in URLs (2.1.1, DAST): Meets
 
 > The engine reads its token only from the `Authorization: Bearer` header or the
 > `atlas-bearer.<token>` WebSocket subprotocol, never from a URL. The app sends it the same two
@@ -83,47 +82,63 @@ Evidence: device flow in `atlas/api/sign_ins.py`.
 
 Evidence: `atlas/bearer.py`; `desktop/src/shared/engine-client.ts`,
 `desktop/src/shared/client-version.ts`; `atlas/api/screen_ws.py`; access log off in `atlas/cli.py`
-(`serve`). Owed: the authenticated scan (see "The authenticated scan").
+(`serve`). The authenticated scans (see "The scans") found no secret in a URL. Their one
+informational note of this kind names the debug report's `session` parameter, which is the id of
+the chat to include in the report, not a credential (`atlas/api/debug_reports.py`).
 
 ### 2.2 Session invalidation (2.2.1 to 2.2.3)
 
-**2.2.1 Logout: Honest No until the developer decides.**
+**2.2.1 Logout: Meets.**
 
-What exists: `POST /account/sign-out` deletes the token's hash and closes every socket that token
-opened (code 1008); every later request is refused with "the profile has no token". The app's sign
-out calls it, stops its device line, deletes the token files and clears what the window kept (see
-6.6). Evidence: `add_sign_out_route()` and the token check in `atlas/api/auth.py`;
-`answerSignOut()` in `desktop/src/main/sign-in.ts`.
+> The Mac app shows Sign out of Atlas in Settings › Account. Before anything ends, its confirm says
+> that every window signed in with this key stops at once (this one and any on other computers
+> connected to this Atlas), what the app deletes on this Mac (see 6.6), and how to come back. On
+> Sign out the engine deletes the token's hash and closes every socket that token opened (WebSocket
+> code 1008); every later request with it is refused with 401. The app then deletes its token files
+> and clears what it kept on the Mac.
 
-The gap: the Mac app doesn't show Sign out on a self-hosted engine. `AccountTab()` in
-`desktop/src/renderer/app/settings/AccountTab.tsx` hides it (`signsOut = changes && !selfHosted`),
-although `SignOut()` already has the self-hosted words ("This signs out every computer that uses
-this Atlas, this one too. To sign back in, run atlas setup on ...").
+Evidence: `add_sign_out_route()` and the token check in `atlas/api/auth.py`; `answerSignOut()` in
+`desktop/src/main/sign-in.ts`; `SignOut()` and `selfHostedSignOutWords()` in
+`desktop/src/renderer/app/settings/AccountTab.tsx`;
+`docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md`, with its
+2026-12-08 section on the Mac app's Sign out.
 
-`TODO(developer decision):` show Sign out in the self-hosted Mac app before the lab. It is a
-one-line change plus a test, and turns 2.2.1 and 6.6 into Meets. If it stays hidden, the answer is:
+**Signing out of another computer's Atlas.** While the app uses an Atlas engine on another computer
+of the user's, it also holds a copy of the key to the engine on this Mac (`client-here.json`), so
+the user can switch back. That key belongs to the engine on this Mac and every device it set up, so
+Sign out deletes this app's copy from disk and doesn't end it. The answer, if the lab asks:
 
-> The engine's session is ended by running `atlas setup` again on the Mac, which replaces the
-> token's hash so the old token is refused, or by the uninstaller. Atlas has no account to log out
-> of; the token stands for the macOS user's own login.
+> The key for the engine on this Mac belongs to that engine and the devices it set up; signing out
+> of another computer's Atlas removes this app's copy of it from disk.
 
-`CHECK:` in that case, test that `atlas setup` closes sockets the old token opened; the
-sign-out route does, `atlas setup` may not.
+**Signing back in: Honest No, with the reason.**
+
+> After Sign out, the signed-out screen offers Sign in on this Mac. It runs that engine's own
+> `atlas setup`, the same command the installer ran at the first launch, which makes a new key,
+> keeps its hash and writes the app's token file. It needs only the logged-in macOS user, the same
+> trust as the first setup: the key is made by the user's own account writing files only it can
+> write. No engine route makes a key, so no web page and no other computer can ask for one. The app
+> makes a key only while the engine refuses the app's key and keeps no key's hash, as after a Sign
+> out, so it never replaces a key another computer still uses.
+
+Evidence: `desktop/src/main/self-hosting/sign-in-here.ts`; `SignedOut()` in
+`desktop/src/renderer/app/access/SignedOut.tsx`; the same ADR's 2026-12-08 section.
 
 **Expiry: Honest No, with the reason.**
 
 > The engine's token is a stateful, server-side-revocable credential: the engine keeps only its
 > SHA-256 hash and compares in constant time. It is created when the user sets up Atlas on their Mac
-> and ends at sign-out, which deletes the hash and closes open connections. It doesn't expire on a
+> and ends at Sign out, which deletes the hash and closes open connections. It doesn't expire on a
 > timer, because the engine acts for the user in the background (scheduled routines, new email) and
 > the app reconnects to it after sleep and restarts. In the default setup it never leaves the Mac,
 > and it is stored readable only by the user's macOS account.
 
 2.2.3 (stateless tokens) doesn't apply: the token is stateful.
 
-**Connections at sign-out.** Sign-out doesn't disconnect Google or other apps, by design. Removing a
-connection revokes it at the provider first (Google's revoke endpoint), then deletes its tokens.
-Evidence: `remove_connection()` in `atlas/api/connections.py`; `revoke` in
+**Connections at Sign out.** Sign out doesn't disconnect Google or other apps, by design: the
+connections belong to the user's Atlas, not to the app's session, and the confirm says they stay.
+Removing a connection revokes it at the provider first (Google's revoke endpoint), then deletes its
+tokens. Evidence: `remove_connection()` in `atlas/api/connections.py`; `revoke` in
 `atlas/integrations/google.py`.
 
 **2.2.2 Password change: N/A.** Atlas has no passwords. Changing the Google password makes Google
@@ -134,7 +149,7 @@ revoke Gmail-scoped refresh tokens itself (Google's behaviour).
 - **2.3.1, 2.3.2 Cookie flags: N/A.** The engine sets no cookies. Custom MCP clients are built
   without cookies (`atlas/integrations/providers.py`, `custom_http`).
 - **2.3.3 Session tokens, not static keys: Meets, with the 2.2 answer.** The token is minted fresh at
-  each setup (`secrets.token_urlsafe(32)`) and ends at sign-out. It is long-lived; see 2.2.
+  each setup (`secrets.token_urlsafe(32)`) and ends at Sign out. It is long-lived; see 2.2.
 - **2.3.4 JWT: N/A.** The engine issues no JWTs. It verifies Google's push JWTs on the hosted
   service only (`atlas/integrations/google_push_auth.py`); the Mac app doesn't use push.
 
@@ -150,39 +165,41 @@ Evidence: the middleware in `atlas/api/app_routes.py` and `atlas/api/auth.py`;
 
 ## 3 Access control
 
-### 3.1 Access control (3.1.1 to 3.1.6): Meets; 3.1.2 meets after merge
+### 3.1 Access control (3.1.1 to 3.1.6): Meets
 
 **3.1.1 to 3.1.3:**
 
 > The engine serves one user: the macOS user who installed it. One middleware in front of every
 > HTTP route and WebSocket refuses any request without that user's token with 401, before any
-> handler runs. The exceptions are five kinds of request that a browser or a provider makes without
-> the token, and each is authorised by its own secret: an OAuth state the engine minted, a random
-> admin approval link, a random share link, a provider's HMAC signature, or a coding job's own
-> token. There are no roles: the token holder owns all data in the profile. Access control fails
-> closed: a missing token file refuses every request, and any other read error stops the engine.
+> handler runs. The exceptions are the requests a browser or a provider makes without the token,
+> and each is authorised by its own secret: an OAuth state the engine minted, a random admin
+> approval link, a provider's HMAC signature on a random route, or a coding job's own token. A
+> share link opens nothing on the Mac app's engine. There are no roles: the token holder owns all
+> data in the profile. Access control fails closed: a missing token file refuses every request,
+> and any other read error stops the engine.
 
 Evidence:
 
 - The middleware: `atlas/api/app_routes.py`, `atlas/api/auth.py`.
-- Measured in the gap map's route probe: every HTTP route answers 401 without the token (including
-  `/openapi.json`, `/docs`, `/redoc`, `/health`, `/client/compatibility`, `POST /client/crashes`,
+- The unauthenticated pass in the evidence pack: every HTTP route answers 401 without the token
+  (including `/health`, `/client/compatibility`, `POST /client/crashes`,
   `POST /client/debug-report`, `PUT /recordings/{id}/audio`, `POST /account/sign-out`,
-  `/canvases/{file_id}`, and probes of `/static/`, `/assets/`, `/.git/`), and every WebSocket
-  (`/ws`, `/voice/dictate`, `/voice/compose`, `/device`, `/screen`, `/mac-route`) refuses no token
-  and a wrong one.
-- The five token-free kinds: `GET /` and `GET /oauth/callback` (state check in
+  `/canvases/{file_id}`, `/docs`, `/redoc`, `/openapi.json`, and probes of `/static/`, `/assets/`,
+  `/.git/`), and every WebSocket (`/ws`, `/voice/dictate`, `/voice/compose`, `/device`, `/screen`,
+  `/mac-route`) refuses no token and a wrong one. The only routes that answer without the token are
+  the designed open routes below, each with its own check.
+- The designed open routes: `GET /` and `GET /oauth/callback` (state check in
   `atlas/sign_in_return.py`, `atlas/api/sign_ins.py`); `GET /connect/{token}`
-  (`atlas/api/admin_links.py`, hashed, 7 days); `GET /shared/{link}` (`atlas/api/shares.py`);
-  `POST /events/{provider}/{route}` (random route from `atlas/source_event_route.py`, and each
-  provider's signature checked with `hmac.compare_digest` in `atlas/api/*_events.py` and
-  `atlas/api/messaging_callbacks.py`); `POST /model-relay/...` (`atlas/api/model_relay.py`).
+  (`atlas/api/admin_links.py`, hashed, 7 days); `GET /shared/{link}` (`atlas/api/shares.py`, which
+  opens no share on a self-hosted engine); `POST /events/{provider}/{route}` (random route from
+  `atlas/source_event_route.py`, and each provider's signature checked with `hmac.compare_digest`
+  in `atlas/api/*_events.py` and `atlas/api/messaging_callbacks.py`); `POST /model-relay/...`
+  (`atlas/api/model_relay.py`).
 
-**3.1.2, after merge of `vivekvkashyap/casa-engine-round-two`:** a self-hosted engine makes no share
-links and opens no share, so the gateway-only viewer header it used to trust is never read. On
-`main` today, `/shared/{link}` trusts `X-Atlas-Viewer` with no gateway in front; low risk (a
-self-hosted engine can't make a share, and links are 256-bit random), fixed by the branch
-(`atlas/api/shares.py`, `tests/api/test_self_hosted_shares.py`).
+**3.1.2:** a self-hosted engine, which the Mac app's is, makes no share links and opens no share,
+so the viewer header that only Esoteria's hosted gateway sets is never read there. Share links are
+256-bit random besides. Evidence: `_public_address()` and the share route in
+`atlas/api/shares.py`; `tests/api/test_self_hosted_shares.py`.
 
 **3.1.4 IDOR:**
 
@@ -197,9 +214,10 @@ Evidence: `atlas/api/recordings.py` (typed `UUID`), `atlas/store/message_files.p
 
 > There are no cookies or other ambient credentials. The token travels in a header or WebSocket
 > subprotocol that a cross-site page can't set or read, which also rules out cross-site WebSocket
-> hijacking. The token-free routes each check their own one-time secret.
+> hijacking. The token-free routes each check their own one-time secret. Every HTTP answer carries
+> `Cross-Origin-Resource-Policy: same-origin`, so no other site can load it.
 
-Evidence: `atlas/bearer.py`.
+Evidence: `atlas/bearer.py`; `atlas/api/answer_headers.py`.
 
 **3.1.6 Directory listing:** no static file mount exists in the engine (measured: the route list
 has none, and `/static/`, `/assets/` and `/.git/` answer 401).
@@ -218,8 +236,8 @@ Evidence: `pkce()` and `consent_url()` in `atlas/integrations/oauth.py` (verifie
 `secrets.token_urlsafe(64)`, `code_challenge_method` S256, `response_type` code); `mint_state()`
 and `loopback_return()` in `atlas/sign_in_return.py` (`v1.<profile>.<token_hex(32)>`); single use
 and 600-second expiry in `atlas/api/sign_ins.py`; the Google connector's `Loopback("127.0.0.1")` in
-`atlas/native_connectors.py`; the page's headers (`default-src 'none'`, `no-store`) in
-`atlas/sign_in_return.py`; the allow-list in `desktop/src/main/sign-in.ts`.
+`atlas/native_connectors.py`; the page's headers (`default-src 'none'`, its one style allowed by
+hash, `no-store`) in `atlas/sign_in_return.py`; the allow-list in `desktop/src/main/sign-in.ts`.
 
 `CHECK:` Slack's sign-in returns through a page on esoteria.ai (`atlas/native_connectors.py`). It
 must redirect only to `http://127.0.0.1:<port>/`. Not Google, but a lab reading 3.2.2 may ask.
@@ -292,12 +310,15 @@ Evidence: `atlas/store/db.py` (plain SQLite); the profile folder mode 0700 and t
 
 ## 5 Data validation
 
-### 5.1 Input validation (5.1.1 to 5.1.10): Meets; 5.1.5 hardening after merge; scan owed
+### 5.1 Input validation (5.1.1 to 5.1.10): Meets
 
-Most of these are DAST cases: the authenticated scan is the evidence. What the code shows:
+Most of these are DAST cases: the authenticated scans are the evidence (see "The scans"). What the
+code shows:
 
 - **5.1.1 parameter pollution, 5.1.6 XML:** untrusted XML goes through `defusedxml`; ruff bans the
-  standard parsers (`pyproject.toml`, banned-api list).
+  standard parsers (`pyproject.toml`, banned-api list). A request refused for its shape is answered
+  422 with where and why, never with the value sent, so nothing submitted is reflected
+  (`atlas/api/refused_input.py`).
 - **5.1.2 open redirect:** the engine never redirects to a URL from a request. The app opens only
   `https:` and `mailto:` links outside, denies new windows and blocks navigation
   (`desktop/src/main/links.ts`, `desktop/src/main/window-guards.ts`).
@@ -313,17 +334,12 @@ Most of these are DAST cases: the authenticated scan is the evidence. What the c
   Evidence: `cloud_computer/cloud_computer/browser_run_code.py`, `cloud_computer/run_code/worker.mjs`.
 - **5.1.4 templates:** no template engine.
 - **5.1.5 SSRF:** see below.
-- **5.1.7 XSS:** one `dangerouslySetInnerHTML`, fed only bundled SVG paths
-  (`desktop/src/renderer/components/icon.tsx`). Markdown renders with `skipHtml`
-  (`desktop/src/renderer/components/markdown.tsx`). Email HTML, pages Atlas made and MCP views
-  render in sandboxed iframes on the `atlas-page:` scheme with no `allow-same-origin` and
-  `default-src 'none'` (`desktop/src/main/sealed-pages.ts`). The window's CSP is
-  `default-src 'self'; script-src 'self'` (`desktop/src/renderer/index.html`).
+- **5.1.7 XSS:** see below.
 - **5.1.8 SQL:** every value is bound with `?`. SQL text is built only from code constants: lists of
   placeholders, quoted state names from code, a choice between two code strings, column lists from
-  code. After merge of `vivekvkashyap/casa-engine-round-two`, the written answer to bandit's 517
-  SQL-string warnings is that branch's decision record "SQL text is built from code and every value
-  is bound" (dated 2026-12-08, in `docs/adr/`); give the lab that file.
+  code. The written answer to bandit's 517 SQL-string warnings is the decision record "SQL text is
+  built from code and every value is bound" (2026-12-08, in `docs/adr/`), checked site by site;
+  give the lab that file.
 - **5.1.9 OS commands:** no `shell=True`, `os.system` or `os.popen`; every subprocess takes an
   argument list.
 - **5.1.10 file inclusion:** file names are uuid4 or checked patterns; file reads on the Mac go
@@ -334,28 +350,28 @@ Most of these are DAST cases: the authenticated scan is the evidence. What the c
 
 > Every URL that comes from a user, the model, an email or a web page is fetched through a guard
 > that allows only https to public addresses: it refuses localhost, single-label names and any
-> address that isn't global, resolves the name and refuses if any answer isn't public, then
+> address that isn't global unicast, resolves the name and refuses if any answer isn't public, then
 > connects to exactly the address it checked, so DNS rebinding can't swap it; redirects are checked
-> hop by hop. Atlas's own browser runs behind a proxy that applies the same rule to every request,
-> loopback included. Web search with a key goes through the search provider's servers, so nothing
-> on the Mac connects to the URL.
+> hop by hop. Pictures inside an email are fetched the same way. An IPv4 address wrapped in IPv6
+> (mapped, compatible, or local-use NAT64) is refused; well-known NAT64 (`64:ff9b::/96`), which an
+> IPv6-only network's DNS64 answers for an IPv4-only site, is judged by the IPv4 address it
+> carries, so it reaches a public site and never a private one. Atlas's own browser runs behind a
+> proxy that applies the same rule to every request, loopback included, and the app's own guard
+> judges alike. Web search with a key goes through the search provider's servers, so nothing on
+> the Mac connects to the URL.
 
-Evidence: `atlas/integrations/public_address.py`, `atlas/integrations/public_network.py`
-(`PublicOnly`, `PublicTransport`); `cloud_computer/cloud_computer/this_computer.py`,
-`cloud_computer/cloud_computer/browser_proxy.py`; `desktop/src/main/mac-route/public-address.ts`.
-Measured in the gap map's probe: refused 127.0.0.1, localhost, plain http, 169.254.169.254, `[::1]`,
-`[::ffff:127.0.0.1]`, decimal and hex encodings of 127.0.0.1, 10.0.0.1, names answering private or
-loopback addresses, a name with one public and one loopback answer, and a public name redirecting to
-a private one.
-
-After merge of `vivekvkashyap/casa-engine-round-two`:
-
-- The engine's guard refuses NAT64 addresses (`64:ff9b::/96`) and the rest of the reserved IPv6
-  blocks, as the browser service's and the app's guards already do (the browser service's
-  `is_public()` in `cloud_computer/cloud_computer/public_address.py` refuses reserved addresses,
-  and NAT64 sits in `::/8`). On `main` the engine lets NAT64 through (measured).
-- Pictures inside an email are fetched from the exact address their name was checked at
-  (`atlas/approvals/email_original.py`). On `main` the name is looked up twice.
+Evidence: `is_public()` in `atlas/integrations/public_address.py`,
+`atlas/integrations/public_network.py` (`PublicOnly`, `PublicTransport`);
+`picture_transport()` in `atlas/approvals/email_original.py`;
+`cloud_computer/cloud_computer/public_address.py`, `cloud_computer/cloud_computer/browser_proxy.py`;
+`desktop/src/main/mac-route/public-address.ts`; the three guards' shared cases in
+`cloud_computer/tests/public_addresses.json`, which include NAT64 of a public address (taken) and
+NAT64 of loopback, private and link-local addresses (refused). The SSRF probe in the evidence pack
+refused 127.0.0.1, localhost, plain http, 169.254.169.254, `[::1]`, `[::ffff:127.0.0.1]`, decimal
+and hex encodings of 127.0.0.1, 10.0.0.1, `[fd00::1]`, names answering private or loopback
+addresses, a name with one public and one loopback answer, and a public name redirecting to a
+private one; the picture probe showed an email picture fetched from the address its name was
+checked at, with nothing reaching 127.0.0.1.
 
 The scanner's SSRF candidates, each answered:
 
@@ -375,12 +391,74 @@ The scanner's SSRF candidates, each answered:
 7. `desktop/src/main/where-atlas-runs.ts`: intentional; the user pastes a code naming their own
    engine, and the app asks only `/health` and `/client/compatibility` there.
 
+**5.1.7 XSS.**
+
+> The app's window runs only its own bundled code (`default-src 'self'; script-src 'self'`).
+> Markdown renders without raw HTML, and the one `dangerouslySetInnerHTML` is fed only bundled SVG
+> paths. Email HTML, pages Atlas made and app views render in sandboxed frames with no
+> `allow-same-origin` and `default-src 'none'`. Every HTTP answer of the engine carries
+> `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin` and a
+> `Permissions-Policy` that turns off camera, microphone and every other device feature, and
+> states its true content type. The engine's own pages (the sign-in return, the share and admin
+> link pages) run no script and allow only their own style, by its SHA-256 hash; no page allows
+> `'unsafe-inline'`. A Canvas page, which draws a chart or view the model wrote, runs only its own
+> two scripts and the style its runtime adds, by a nonce made for each answer, loads nothing from
+> any origin, is sandboxed to scripts alone with an opaque origin, may be framed only by the
+> engine's own pages, and is isolated from other sites' windows and resources
+> (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). A
+> refused input is never echoed.
+
+Evidence: `desktop/src/renderer/index.html`; `desktop/src/renderer/components/markdown.tsx`
+(`skipHtml`); `desktop/src/renderer/components/icon.tsx`; `desktop/src/main/sealed-pages.ts`;
+`atlas/api/answer_headers.py`; `LOCKED_DOWN_PAGE_HEADERS` and `style_source()` in
+`atlas/sign_in_return.py`; `atlas/api/shares.py`; `drawn()` in `atlas/api/canvas_pages.py`;
+`atlas/api/refused_input.py`; `tests/api/test_response_headers.py`. The scans' informational
+"user-controllable attribute" note is the Canvas page's `theme` parameter, which the page reduces
+to `light` or `dark` before writing it.
+
+**The Mac app's Canvas frame: Honest answer.**
+
+> In the Mac app, a Canvas and a web page Atlas made are shown in a frame the app serves itself, on
+> its private `atlas-page:` scheme, from memory in its own process. That frame's policy allows
+> inline script and style (`'unsafe-inline'`), because the page is the Canvas itself. No network
+> address reaches it: nothing outside the app can load or frame it. It loads nothing from any
+> origin (`default-src 'none'`), and it is sandboxed without `allow-same-origin`, so it can't read
+> the app's storage or call the app.
+
+Evidence: `POLICY` and `SealedPages` in `desktop/src/main/sealed-pages.ts`; the scheme's handler
+in `desktop/src/main/index.ts`;
+`docs/adr/2026-10-12-web-page-previews-run-sealed.md`.
+
+**WebRTC in a Canvas: Honest answer.** Both Canvas policies carry the CSP Level 3 draft directive
+`webrtc 'block'`, but it doesn't block WebRTC in Atlas:
+
+> Chromium, which the Mac app's Electron is built on, doesn't know the `webrtc` directive. It logs
+> it as unrecognized and ignores it, and applies the rest of the policy unchanged; we measured a
+> page under the policy still gathering WebRTC candidates. What keeps a Canvas from WebRTC is the
+> Canvas compiler: the engine compiles every Canvas on the server and refuses one that names
+> `RTCPeerConnection`, `webkitRTCPeerConnection` or `RTCDataChannel`, or any other way out of its
+> page (`fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `importScripts`,
+> `Worker`, `SharedWorker`, `serviceWorker`, `WebTransport`, `location`) or of making code from
+> text (`eval`, `Function`), whether by name or through `window`, `globalThis`, `self`,
+> `navigator`, `document`, `top`, `parent` or `frames`, and it refuses using a global object as a
+> value or indexing it by a computed name. The directive stays in the policy so that a browser that
+> enforces it blocks WebRTC too.
+
+Evidence: `OUTSIDE`, `GLOBALS` and `GLOBAL_OBJECTS` in `desktop/canvas/compile.mjs`, which the
+engine runs (`atlas/integrations/canvas_compiler.py`); the WebRTC probe in the evidence pack
+(Chromium logs "Unrecognized Content-Security-Policy directive 'webrtc'" and still gathers
+candidates).
+
+If the lab wants a block at run time as well: remove `RTCPeerConnection` and its kin from the
+frame's window before the Canvas module runs (`desktop/src/canvas/runtime.tsx`), and set Electron's
+WebRTC IP handling policy to `disable_non_proxied_udp` (about half a day, with tests).
+
 ### 5.2 Untrusted files (5.2.1): Meets
 
 > Uploads are limited to an allow-list of endings and media types. Every file is parsed in a
 > separate process with limits on input size, expansion, members, entries, output, memory and time.
 > Nothing uploaded is executed. HTML a user uploads or Atlas makes is shown only in the sandboxed
-> frame described under 5.1.7, and downloads are served as attachments with `nosniff` and a strict
+> frames described under 5.1.7, and downloads are served as attachments with `nosniff` and a strict
 > CSP.
 
 Evidence: `atlas/store/message_files.py`, `atlas/file_kinds.py`, `atlas/file_limits.py`,
@@ -388,32 +466,34 @@ Evidence: `atlas/store/message_files.py`, `atlas/file_kinds.py`, `atlas/file_lim
 
 ## 6 Configuration
 
-### 6.1 Dependencies (6.1.1): Meets after merge; scan output owed
+### 6.1 Dependencies (6.1.1): Meets
 
-After merge of `vivekvkashyap/casa-dependency-upgrades`: every package Atlas ships (the engine's,
-the browser service's, the app's runtime dependencies and Electron) is checked against OSV in CI,
-and the check fails on any advisory rated high or critical (`scripts/check_advisories.py`, run by
-`scripts/check`). The same branch upgrades the packages it flagged: pypdf 6.21.4, aiohttp 3.14.5,
-certifi, pyasn1, soupsieve, Electron 44.12.1, and the app's build tools.
+> Every package Atlas ships (the engine's, the browser service's and its npm tools, the app's
+> runtime dependencies and Electron) is looked up in the OSV database. A change to any dependency
+> file fails CI when one of them has an advisory that GitHub's advisory database rates high or
+> critical, a CVSS v3 or v4 base score of 7.0 or more, or a malicious-package record. A daily run on
+> `main` looks every package up again, so an advisory published after a release is seen the day it
+> appears, and opens an issue. The attached output is from the release we submit: 0 high or
+> critical advisories in 636 shipped packages.
 
-> Atlas's CI checks every shipped package against the OSV database on each change and fails on any
-> advisory rated high or critical by GitHub's advisory database. The attached output is from the
-> release we submit.
+Evidence: `scripts/check_advisories.py` and `scripts/cvss_scores.py`, run by `scripts/check` and
+daily by `.github/workflows/advisories.yml`; the advisory check's output in the evidence pack. The
+upgrades it called for (pypdf 6.21.4, aiohttp 3.14.5, certifi, pyasn1, soupsieve, Electron 44.12.1,
+and the app's build tools) are in `uv.lock`, `cloud_computer/uv.lock` and `desktop/bun.lock`.
 
-Owed: the check's output for the release build (or an OWASP Dependency-Check report if the lab
-wants that tool), with a written reason for any advisory it accepts.
+`CHECK:` re-run `python3 scripts/check_advisories.py --always` on the release commit and attach
+that output, since the count above is from the branch heads.
 
-### 6.2 Debug modes (6.2.1): Meets; docs pages after merge
+### 6.2 Debug modes (6.2.1): Meets
 
 > The engine runs with FastAPI's debug mode off; no handler returns a stack trace, and unexpected
-> errors return a fixed message. Release builds of the app refuse a debugging port or pipe and set
-> Electron's fuses; DevTools open only in development or when the user creates a `developer` file
-> in the app's data folder.
+> errors return a fixed message. It serves no API documentation pages or schema: `/docs`, `/redoc`
+> and `/openapi.json` answer 401 without the token and 404 with it. Release builds of the app
+> refuse a debugging port or pipe and set Electron's fuses; DevTools open only in development or
+> when the user creates a `developer` file in the app's data folder.
 
-Evidence: `atlas/api/app.py`, `atlas/api/ws.py`; `desktop/src/main/release-debugging.ts`,
-`desktop/src/main/developer.ts`. After merge of `vivekvkashyap/casa-engine-round-two`, the engine
-serves no API documentation pages or schema (`/docs`, `/redoc`, `/openapi.json` are 404); on `main`
-they need the token but exist.
+Evidence: `_app()` in `atlas/api/app.py` (`docs_url`, `redoc_url` and `openapi_url` off),
+`atlas/api/ws.py`; `desktop/src/main/release-debugging.ts`, `desktop/src/main/developer.ts`.
 
 ### 6.3 Origin header (6.3.1): Meets
 
@@ -422,7 +502,7 @@ they need the token but exist.
 
 Evidence: no `Origin` handling in `atlas/` (grep).
 
-### 6.4 Subdomain takeover (6.4.1): evidence owed
+### 6.4 Subdomain takeover (6.4.1): Evidence owed
 
 Applies to the Esoteria hosts the Mac app depends on: the update feed (`CHECK:` its host, the
 `ATLAS_DESKTOP_UPDATE_URL` repository variable; downloads.esoteria.ai for the Linux installer),
@@ -436,56 +516,81 @@ Evidence: `desktop/src/main/signed-feed.ts`. Owed: an export of the esoteria.ai 
 each record points at a resource Esoteria controls, any CNAME to a third party (CloudFront, S3, R2,
 Vercel) pointing at a live resource (about 1 hour).
 
-### 6.5 Credentials in logs (6.5.1): Meets; wider scrubbing after merge; log sample owed
+### 6.5 Credentials in logs (6.5.1): Meets; log sample owed
 
 > One log filter in the engine removes credentials from every log message, exception text and stack
-> before any handler sees it. The HTTP access log is off, because the OAuth return carries its code
-> in the query. Refused requests log only the first part of the path and the reason. The installer
-> prints the connect code to the terminal, never to its log file. Debug reports mask Google tokens.
+> before any handler sees it: known key shapes, a bare `token` value, a sign-in's `code=` in an
+> address and Atlas's own connect codes. The debug report applies the same filter to the logs it
+> carries. The HTTP access log is off, because the OAuth return carries its code in the query.
+> Refused requests log only the first part of the path and the reason. The installer prints the
+> connect code to the terminal, never to its log file.
 
-Evidence: `atlas/credential_logging.py`, `atlas/text_security.py`; access log off in `atlas/cli.py`;
-refusal logs in `atlas/api/auth.py`; `scripts/install-unix/main.sh`. After merge of
-`vivekvkashyap/casa-engine-round-two`, the scrubber also removes a bare `token=` value, a query's
-`code=` and connect codes (measured passing through on `main`).
+Evidence: `atlas/credential_logging.py`; `redact_log()` in `atlas/text_security.py`;
+`atlas/credential_shapes.py`; `atlas/debug_report.py`; access log off in `atlas/cli.py`; refusal
+logs in `atlas/api/auth.py`; `scripts/install-unix/main.sh`; `tests/test_credential_logging.py`.
 
 Owed: a sample of `~/Library/Logs/Atlas/engine.log` captured during a Google sign-in on the test
 setup, showing no token or code (AL1 asks for "a sample from a log captured during a login
 process").
 
-### 6.6 Client storage at logout (6.6.1): Meets after merge, if Sign out is shown
+### 6.6 Client storage at logout (6.6.1): Meets
 
-After merge of `vivekvkashyap/sign-out-clears-the-app`:
+> When the user presses Sign out in the Mac app, a meeting still recording first stops and is saved
+> to the user's Atlas with any recording waiting to be sent, for up to two minutes; one that can't
+> be sent is deleted. Then the app ends the session on the engine (token hash deleted, sockets
+> closed), stops its device line, and deletes this computer's token (`client.json`) and its copy of
+> the key to this Mac's own engine (`client-here.json`). It deletes the Glances not yet sent, the
+> recordings that couldn't be sent, the desktop log and crash reports, and the user's drafts, and
+> empties the window's browser storage whole: localStorage, sessionStorage, IndexedDB, Cache
+> Storage, service workers, cookies, the HTTP cache, the HTTP auth cache and the spell-check words.
+> It puts back only layout settings that hold no user data (sidebar fold, side-pane width,
+> update-card state, one-time hints). Each part is deleted whatever became of the others; if one
+> can't be, the signed-out screen names it with Try deleting again. A Glance or recording still
+> waiting carries the sign-in it was taken under, so no later sign-in sends it.
+>
+> The user's chats, what Atlas knows and the connections stay in their Atlas engine, which is their
+> own data on their own Mac, and the confirm says so.
 
-> At sign-out the app ends the session on the engine (token hash deleted, sockets closed), deletes
-> this computer's tokens (`client.json` and `client-here.json`), the Glances not yet sent, the
-> desktop log and unsent crash reports, and the user's drafts, and empties the window's browser
-> storage whole: localStorage, sessionStorage, IndexedDB, Cache Storage, service workers, cookies,
-> the HTTP cache, the HTTP auth cache and the spell-check words. It keeps only layout settings that
-> hold no user data (sidebar fold, side-pane width, update-card state, one-time hints), restored
-> after the wipe. Meeting recordings not yet uploaded stay, but each carries whose sign-in it was
-> made under, and only that sign-in can send it.
+Evidence: `answerSignOut()` in `desktop/src/main/sign-in.ts` and `NOT_FORGOTTEN` in
+`desktop/src/preload/bridge.ts`; `emptyBrowserStorage()` in `desktop/src/main/browser-storage.ts`;
+`sendMeetingsBeforeSignOut()` in `desktop/src/main/meetings/index.ts`;
+`desktop/src/main/glances/outbox.ts`, `desktop/src/main/meetings/outbox.ts`,
+`desktop/src/main/whose-sign-in.ts`; `desktop/src/renderer/store/sign-out.ts`,
+`desktop/src/renderer/store/kept.ts`; `desktop/stored-values.json`. Proven in the Linux verify
+container with a self-hosted engine (`verify-atlas up --self-hosted`): the recording, the partial
+wipe with Try deleting again, and the other-computer cases.
 
-Evidence: `answerSignOut()` in `desktop/src/main/sign-in.ts`; `emptyBrowserStorage()` in
-`desktop/src/main/browser-storage.ts`; `desktop/src/main/glances/outbox.ts`,
-`desktop/src/main/meetings/outbox.ts`, `desktop/src/main/whose-sign-in.ts`;
-`desktop/src/renderer/store/sign-out.ts`; `desktop/stored-values.json`. Proven in the Linux verify
-container, runs `2026-12-08-07-47-20-35` (main) and `2026-12-08-08-12-34-35` (branch).
+`CHECK:` run Sign out and Sign in on this Mac once on the test Mac's release build before sending
+this file. They have been proven only in the Linux container so far.
 
-On `main` today, sign-out leaves the Glance outbox, the browser storage and `client-here.json`.
+**A key ended elsewhere: Honest answer.** When the key is ended from another computer (its Sign
+out, or `atlas setup` making a new key), this computer only forgets the drafts typed here:
 
-This answer needs Sign out to be reachable in the self-hosted Mac app: see the 2.2.1 decision.
+> A Sign out the user didn't press on this computer doesn't wipe it, because the user here didn't
+> choose to. The app forgets what was typed here and keeps its log, so a debug report can still
+> show why it was signed out. Its waiting Glances and recordings carry the sign-in they were taken
+> under, so no other sign-in sends them.
 
-### 6.7 Secrets storage (6.7.1): partly Meets; honest answer for the rest
+**Coding jobs: Honest answer.** Sign out keeps them.
+
+> Coding jobs are the user's own code changes, kept in a folder in their home that they can open
+> and delete; they hold no credentials, and Sign out leaves them as it leaves the user's documents.
+
+Evidence: the "Coding jobs stay" part of
+`docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md`.
+
+### 6.7 Secrets storage (6.7.1): partly Meets; Honest No for the rest
 
 > Atlas runs on the user's own Mac for that user alone, so its secrets never sit on a shared server.
 > OAuth tokens, AI keys and saved passwords are encrypted with AES-256-GCM under a key derived
 > (HKDF-SHA256) from a 256-bit Vault key kept in the user's macOS login Keychain; the engine refuses
 > to start without it. Other service keys (in `keys.env`) and the app's local engine token (in
-> `client.json`) are stored in files readable only by the user's macOS account (mode 0600, in a
-> 0700 folder), under FileVault. Access control is the operating system's: only the user's account
-> can read them, and the Keychain asks before another program reads the Vault key. Atlas doesn't
-> log reads of secrets separately; the engine is the only reader. The Google desktop client's
-> secret in `keys.env` is not confidential under Google's rules for installed apps.
+> `client.json`, and `client-here.json` while the app uses an engine on another computer) are
+> stored in plain files readable only by the user's macOS account (mode 0600, in a 0700 folder),
+> under FileVault. Access control is the operating system's: only the user's account can read them,
+> and the Keychain asks before another program reads the Vault key. Atlas doesn't log reads of
+> secrets separately; the engine is the only reader. The Google desktop client's secret in
+> `keys.env` is not confidential under Google's rules for installed apps.
 
 Evidence: `atlas/integrations/tokens.py`; `atlas/key_file.py`; `atlas/integrations/built_in_apps.py`;
 `_setup()` in `atlas/cli.py`; `scripts/install-unix/services.sh`.
@@ -495,27 +600,95 @@ the installer and the app both change).
 
 ## Scanner findings to answer before the lab sees them
 
-1. About 43 test files hold made-up keys in real shapes (`sk-ant-`, `ghp_`, `xox*-`, `GOCSPX-`,
-   `ya29.`, `AKIA`, private key headers). After merge of `vivekvkashyap/casa-engine-round-two`,
-   `.gitleaks.toml` skips them; run gitleaks over the full history before the repository goes
-   public, and rotate anything real it finds.
-2. Bandit's two "trojan source" hits are invisible characters written literally in patterns that
-   strip them. After merge of the same branch they are written as escapes
-   (`atlas/integrations/mail_quoted.py`, `atlas/memory/threats.py`).
+1. Gitleaks: 0 findings in the tree and 0 in the full history. About 43 test files hold made-up keys
+   in real shapes (`sk-ant-`, `ghp_`, `xox*-`, `GOCSPX-`, `ya29.`, `AKIA`, private key headers);
+   `.gitleaks.toml` skips each by its value or by a mark no real key has, so a real key pasted into
+   a test is still a finding.
+2. Bandit's two "trojan source" hits were invisible characters written literally in patterns that
+   strip them. They are written as escapes now (`atlas/integrations/mail_quoted.py`,
+   `atlas/memory/threats.py`).
 3. Bandit's 517 SQL-string warnings: the ADR named under 5.1.8.
 4. `chmod 0o666` on a socket in `atlas/machines/socket.py`: hosted only, out of scope, and the socket
    checks its peer's credentials.
 5. `yaml.load` in `atlas/store/rolodex_top_block.py` uses a `SafeLoader` subclass.
 6. `new Function` in `cloud_computer/run_code/worker.mjs`: see 5.1.3.
 
+## The scans
+
+The engine was the target: an Atlas engine with a seeded profile and a Canvas, in the Linux verify
+container, reached with the profile's token. OWASP ZAP ran three authenticated scans, each adding
+`Authorization: Bearer <token>` to every request:
+
+- an active scan at normal attack strength;
+- an active scan at high attack strength;
+- an API scan, from a route description generated from the engine for the scan (the engine serves
+  none).
+
+Each found 0 High and 0 Medium. Two Lows are left, with these answers:
+
+1. **CSP: Notices (10055), "Unrecognized directive webrtc", on `/canvases/{file_id}` only.**
+
+   > The Canvas page's policy includes `webrtc 'block'`, a directive of the CSP Level 3 draft.
+   > ZAP's policy parser doesn't know it, and neither does Chromium, which the Mac app is built on:
+   > it ignores the directive and applies the rest of the policy unchanged, so the directive weakens
+   > nothing, and it doesn't block WebRTC either. The Canvas compiler's check is what keeps a
+   > Canvas from WebRTC (see "WebRTC in a Canvas" under 5.1.7). The rest of that policy runs only
+   > the page's own scripts and style by a nonce made for each answer, loads nothing from any
+   > origin (`default-src 'none'`), sandboxes the page to scripts alone with an opaque origin, and
+   > lets only the engine's own pages frame it.
+
+2. **Unexpected Content-Type was returned (100001), API scan only.**
+
+   > This rule is a script in ZAP's API scan that flags every response whose type is not JSON, XML,
+   > YAML, text/plain or application/octet-stream, without reading the route description. The
+   > description the scan used describes these routes as what they return: the sign-in return
+   > pages (`/`, `/oauth/callback`), the admin link page (`/connect/{token}`), the share page
+   > (`/shared/{link}`) and the Canvas page (`/canvases/{file_id}`) as text/html, and the debug
+   > report (`POST /client/debug-report`) as application/zip. Each answer carries its stated
+   > Content-Type with `X-Content-Type-Options: nosniff`.
+
+The informational notes are answered under 2.1 (the debug report's `session` parameter) and 5.1.7
+(the Canvas page's `theme` parameter); the "Base64 disclosure" note is the Canvas page's nonce.
+
+The unauthenticated pass (3.1.1) and the SSRF, picture and WebRTC probes (5.1.5, 5.1.7) are in the
+same evidence pack.
+
+`CHECK:` the scans ran on the branch heads in the Linux container. Re-run them on the release build
+if the lab wants output from that exact build: `scan_engine.py`, `zap-plan.yaml` and
+`zap-scan.sh` in the evidence pack's scripts do it.
+
+If the lab wants Burp Suite instead, the same target and seeds work:
+
+1. On a test Mac's dedicated user account, install the release, connect the test Google account
+   and add the capped AI key, so the routes have data behind them.
+2. Read the engine token, which the app uses, from that account's own profile:
+   `python3 -c 'import json, pathlib; print(json.loads((pathlib.Path.home() / ".atlas/client.json").read_text())["token"])'`
+   Treat it as a secret. Run this only in the test account, never in an account with real data.
+3. In Burp Suite, load the ADA's Burp audit scan configuration (`ADA Burp Audit Scan
+   Configuration.json` from the App Defense Alliance's CASA repository). Add a session handling
+   rule that adds `Authorization: Bearer <token>` to every request in scope, with
+   `http://127.0.0.1:8700` as the only target in scope.
+4. Seed the site map by hand, since the engine serves no pages to crawl: `GET /health`,
+   `GET /client/compatibility`, `GET /`, `GET /oauth/callback?state=x&code=x`, `GET /connect/x`,
+   `GET /shared/x`, `GET /canvases/<a Canvas's file id>`, `POST /client/debug-report`,
+   `POST /client/crashes`, `POST /events/google/x`, `POST /account/sign-out` (last, as it ends the
+   token), and the WebSockets `/ws`, `/device`, `/voice/dictate` with the subprotocol
+   `atlas-bearer.<token>`.
+5. Run the audit and export the report (HTML and XML). Each DAST test case passes when the report
+   shows none of the Burp issue IDs the testing guide lists for it. Almost every action is JSON-RPC
+   over the `/ws` WebSocket, which Burp's scanner barely fuzzes; say so in the cover note.
+6. After the scan, end the token: Sign out of Atlas in the app, then Sign in on this Mac.
+
 ## What to give the lab
 
 AL1 means the lab reads evidence; it doesn't install Atlas. Give it:
 
-1. This file, with every "after merge" branch merged and every `CHECK:` and `TODO` resolved.
-2. The authenticated scan report (below), the dependency check output, the log sample and the DNS
-   export.
-3. The release build's version, and a link to the public source at that version.
+1. This file, with every `CHECK:` and `TODO` resolved.
+2. The evidence pack: the three ZAP reports, the unauthenticated pass, the SSRF, picture and WebRTC
+   probes, the gitleaks output for the tree and the history, and the advisory check's output; then
+   the log sample and the DNS export once made.
+3. The ADRs this file cites, starting with the SQL one.
+4. The release build's version, and a link to the public source at that version.
 
 If the lab asks to see the app working, or wants to run its own scan, give it a test setup of its
 own:
@@ -527,39 +700,6 @@ own:
 - **An AI key with a spending limit** (about 20 USD) at the provider, made for the assessment and
   revoked after it.
 
-## The authenticated scan
-
-The engine is the scan target: `http://127.0.0.1:8700` on the test Mac, with the token. Run it
-after the "after merge" branches are on the release build.
-
-1. On the test Mac's dedicated user account, install the release, connect the test Google account
-   and add the capped AI key, so the routes have data behind them.
-2. Read the engine token, which the app uses, from that account's own profile:
-   `python3 -c 'import json, pathlib; print(json.loads((pathlib.Path.home() / ".atlas/client.json").read_text())["token"])'`
-   Treat it as a secret. Run this only in the test account, never in an account with real data.
-3. In Burp Suite, load the ADA's Burp audit scan configuration (`ADA Burp Audit Scan
-   Configuration.json` from the App Defense Alliance's CASA repository). Add a session handling
-   rule that adds `Authorization: Bearer <token>` to every request in scope, with
-   `http://127.0.0.1:8700` as the only target in scope.
-4. Seed the site map by hand, since the engine serves no pages to crawl: `GET /health`,
-   `GET /client/compatibility`, `GET /`, `GET /oauth/callback?state=x&code=x`, `GET /connect/x`,
-   `GET /shared/x`, `GET /canvases/x`, `POST /client/debug-report`, `POST /client/crashes`,
-   `POST /events/google/x`, `POST /account/sign-out` (last, as it ends the token), and the
-   WebSockets `/ws`, `/device`, `/voice/dictate` with the subprotocol `atlas-bearer.<token>`. Then
-   use the app for a few minutes through Burp's proxy if possible, so real `/ws` messages appear.
-   `CHECK:` whether the Electron app can be pointed at Burp's proxy on the test account; if not,
-   replay a few recorded `/ws` JSON-RPC messages by hand.
-5. Run the audit and export the report (HTML and XML). Each DAST test case passes when the report
-   shows none of the Burp issue IDs the testing guide lists for it.
-6. Expect a near-empty report: almost every action is JSON-RPC over the `/ws` WebSocket, which
-   Burp's scanner barely fuzzes. That is still the evidence the lab asks for. Say so in the cover
-   note.
-7. After the scan, end the token: Sign out in the app (once it is shown on a self-hosted engine) or
-   `atlas setup` again (`CHECK:` the `atlas` command is at `~/.local/bin/atlas` on a Mac install).
-
-ZAP works too, if the lab accepts it: the same target, a Replacer rule adding the header, and the
-same seed list.
-
 ## Renewal log
 
 Update this every assessment. Next year's assessment starts from here: re-check each No, and keep
@@ -569,15 +709,28 @@ each promise or say why not.
 
 What we answered No, and the compensating control:
 
-1. 2.2.1: Sign out hidden in the self-hosted app, unless the developer shows it first. `TODO`:
-   record the decision.
-2. 2.2 and 2.3.3: the engine token has no expiry; it is stateful, hashed, revocable at sign-out,
-   and stays on the Mac.
-3. 4.1.1 and 4.1.2: no TLS on the engine's own port; loopback by default, and the user's network or
+1. 4.1.1 and 4.1.2: no TLS on the engine's own port; loopback by default, and the user's network or
    Tailscale for `--listen`.
-4. Mail at rest: not encrypted by Atlas; relies on FileVault, credentials sealed.
-5. 6.7: `keys.env` and `client.json` in plain text with mode 0600; no log of secret reads.
-6. 5.1.3: model-written browser scripts are the one dynamic code path, sandboxed.
+2. 2.2 and 2.3.3: the engine token has no expiry; it is stateful, hashed, ends at Sign out, and
+   stays on the Mac.
+3. 2.2.1: signing back in on this Mac needs only the logged-in macOS user, the same trust as the
+   first setup; no route makes a key, and the app never replaces a key another computer uses.
+4. 6.6: a key ended from another computer forgets only what was typed here; coding jobs stay at
+   Sign out as the user's own work.
+5. 6.7: `keys.env`, `client.json` and `client-here.json` are plain files with mode 0600; no log of
+   secret reads.
+6. Mail at rest: not encrypted by Atlas; relies on FileVault, credentials sealed.
+7. 5.1.7: the Mac app's Canvas frame allows inline code, but nothing on the network can reach it;
+   CSP's `webrtc 'block'` isn't enforced by Chromium, and the Canvas compiler's check is what keeps
+   WebRTC out.
+8. 5.1.3: model-written browser scripts are the one dynamic code path, sandboxed.
+
+Decided for this assessment:
+
+- 2026-12-08: the Mac app shows Sign out, so 2.2.1 and 6.6 meet.
+- 2026-12-08: the Mac app's desktop client has a Google Cloud project of its own.
+- 2026-12-08: signing out of another computer's Atlas deletes this app's copy of this Mac's engine
+  key and doesn't end it.
 
 What we promised (fill in from the lab's questions and our answers):
 

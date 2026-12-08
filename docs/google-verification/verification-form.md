@@ -25,14 +25,17 @@ your app"):
 > the user's computer, not on Esoteria's servers. To do the work, Atlas sends the content each task
 > needs to the AI model provider the user chooses (for example Anthropic or OpenAI, with the user's
 > own key). Before Google's consent page, Atlas shows a notice saying what it reads, what it drafts
-> and sends, where it keeps the data, and which AI provider receives it, and the user must press
-> "Agree and continue to Google".
+> and sends, what it changes when asked, where it keeps the data, and every company that can get
+> some of it under the user's settings and keys at that moment, with what each gets. It links our
+> privacy policy and how to delete your data, and the user must press "Agree and continue to
+> Google".
 >
 > Atlas asks before it sends an email or changes a calendar event, unless the user turned on sending
 > on its own for that case; even then, emails to more than 10 people, with attachments or with links
 > to private files, and every cancellation, still wait for the user. Atlas never deletes or trashes
-> email or Drive files: its code refuses those calls. When the user disconnects Google, Atlas
-> revokes its token at Google and offers to delete what it stored from the account.
+> email or Drive files: its code refuses those calls. When the user disconnects Google or switches
+> to another Google account, Atlas asks whether to keep or delete what it stored from the account
+> it lets go, and revokes its token at Google.
 
 ## Which features will you use (restricted scope use case)
 
@@ -47,7 +50,8 @@ Text for "Describe your use case", if asked:
 > reads the user's email to summarize threads and answer questions, drafts replies, sends the
 > emails the user approves, and files email (archive, mark read, labels) at the user's request. The
 > user is the only person whose data Atlas reads, and the data stays on their computer except for
-> what the AI provider they chose needs to do each task.
+> what the AI provider they chose needs to do each task, and what a service the user turned on with
+> its own key receives. Atlas's notice names each of them before Google's consent page.
 
 ## Scopes and how each is used
 
@@ -76,8 +80,8 @@ Note for the reviewer, with timestamps:
 >
 > - [mm:ss] Settings › Model: the AI provider that receives what Atlas reads.
 > - [mm:ss] Connectors › Google: Atlas's notice before Google's page (what it reads, drafts and
->   sends, where it keeps the data, which AI gets it, privacy policy link), and the user's "Agree
->   and continue to Google".
+>   sends, what it changes, where it keeps the data, every company that gets some of it, the privacy
+>   policy and delete-your-data links), and the user's "Agree and continue to Google".
 > - [mm:ss] Google's consent screen: the client ID in the address bar, the app name Atlas, the
 >   language set to English, and the full list of permissions, all ticked.
 > - [mm:ss] openid, userinfo.email, userinfo.profile: Connectors shows the connected address.
@@ -94,8 +98,11 @@ Note for the reviewer, with timestamps:
 > - [mm:ss] documents, summarize a Doc the user made in Google Docs, by its link.
 > - [mm:ss] spreadsheets, add a row to the user's existing Sheet, by its link.
 > - [mm:ss] presentations, change a slide title in the user's existing deck, by its link.
-> - [mm:ss] Disconnect with Delete it; Atlas leaves the Google Account's third-party connections.
-> - [mm:ss] Settings › Privacy links the privacy policy.
+> - [mm:ss] Disconnect, with its choice of Keep it or Delete it; Delete it chosen; Atlas leaves the
+>   Google Account's third-party connections.
+> - [mm:ss] Settings › Privacy links the privacy policy and how to delete your data.
+> - [mm:ss] Sign out of Atlas ends the app's session and clears what the app kept on the Mac; Sign
+>   in on this Mac comes back.
 
 ## Test instructions for the reviewer
 
@@ -117,6 +124,8 @@ choosing (a test account), and an AI key, which we provide with a spending limit
 >    my calendar tomorrow?", "Write a one-page Google Doc in my Google Drive about <topic>",
 >    "Summarize this document: <link to a Google Doc you own>".
 > 5. To disconnect: Connectors › Google › Manage › Disconnect › Delete it › Disconnect.
+> 6. To sign out of the app: account menu › Settings › Account › Sign out of Atlas. Press Sign in on
+>    this Mac on the signed-out screen to come back.
 >
 > Atlas keeps everything it reads on the Mac it runs on; nothing reaches Esoteria. The privacy
 > policy is at https://esoteria.ai/privacy.
@@ -124,7 +133,8 @@ choosing (a test account), and an AI key, which we provide with a spending limit
 ## Privacy policy and Limited Use
 
 Privacy policy URL: https://esoteria.ai/privacy (the "Google user data" section is at
-https://esoteria.ai/privacy#google-user-data).
+https://esoteria.ai/privacy#google-user-data, and how to delete your data at
+https://esoteria.ai/privacy#delete-your-data).
 
 Limited Use statement, as published in the policy and linked from the homepage:
 
@@ -145,12 +155,18 @@ Limited Use statement, as published in the policy and linked from the homepage:
 
 **Who else receives Google user data?**
 
-> The AI provider the user chose in Atlas's Settings › Model, which is the one Atlas's in-app
-> notice names before Google's consent page. Other services receive it only when the user turns
-> them on by adding that service's own key, each named in our privacy policy (a web search service,
-> TypeSafe for deciding which new email needs attention, OpenAI images, Deepgram voice, Google's
-> Gemini API for videos, Langfuse records at the user's own address), and apps the user connected
-> when the user asks Atlas to act there.
+> The AI Atlas runs on, which the user chose in Settings › Model: everything Atlas reads, to do the
+> work. Calls that AI doesn't take (pictures while on a Claude or ChatGPT subscription, the safety
+> review off a subscription, helpers given a model of their own, videos when the user added a Gemini
+> key) go to the company of the user's own key, or of the model Atlas's settings name. Other
+> companies receive some of it only after the user adds that company's key to Atlas's key file:
+> TypeSafe (each new email or calendar or Drive change, to decide whether it needs the user),
+> Deepgram (the sound of videos, replies read aloud, and people's names to hear in dictation and
+> transcription), Tavily (web searches and pages read), Perplexity (web watches, and searches with
+> Tavily), Blitz (people and company lookups), OpenAI (pictures the user asks for) and Langfuse
+> (a copy of each AI call, at an address the user sets). Atlas's notice lists the ones live for that
+> user, with what each gets, before Google's consent page, and our privacy policy lists them all.
+> Apps the user connected receive what the user asks Atlas to put there.
 
 **Is Google user data used to train AI models?**
 
@@ -181,10 +197,12 @@ Evidence: `FROM_OTHERS` in `atlas/source_evidence.py`, `atlas/memory/threats.py`
 
 **How can users delete their data?**
 
-> In Atlas: Connectors › Google › Manage › Disconnect › Delete it deletes what Atlas kept from the
-> account and revokes access; Settings › Privacy › Forget everything deletes all chats and what
-> Atlas learned; the uninstaller's --remove-data option deletes the whole profile and the Keychain
-> key. Help page: `CHECK:` the published link to `docs/delete-your-data.md`.
+> In Atlas: Connectors › Google › Manage › Disconnect › Delete it revokes access and deletes what
+> Atlas kept from the account, in one step with the connection; Switch account offers the same for
+> the account it leaves; Settings › Privacy › Forget everything deletes all chats and what Atlas
+> learned; the uninstaller's --remove-data option deletes the whole profile and the Keychain key.
+> Help page, linked from the notice and from Settings › Privacy:
+> https://esoteria.ai/privacy#delete-your-data
 
 **Why is the client secret in the app?**
 

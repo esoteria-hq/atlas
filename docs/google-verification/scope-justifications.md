@@ -5,9 +5,12 @@ makes, why the narrower scope can't do it and what would break, and where the de
 it. Paste each section's "For the form" text into the Verification Center's justification for that
 scope. Fill the `[mm:ss]` timestamps after recording.
 
-The list is `GOOGLE_SCOPES` in `atlas/integrations/google.py` on `vivekvkashyap/google-fewer-scopes`
-(after merge). Atlas asks for all of them in one sign-in, with `access_type=offline`,
-`prompt=consent` and PKCE (S256), and doesn't use incremental authorization.
+The list is `GOOGLE_SCOPES` in `atlas/integrations/google.py`, once the branches
+[README.md](README.md) lists are merged. Atlas asks for all nine in one sign-in, with
+`access_type=offline`, `prompt=consent` and PKCE (S256), and doesn't use incremental authorization.
+Contacts, Tasks, Meet and Forms are held back (`HELD_BACK` in the same file) until Google approves
+this sign-in; each comes back later with its own justification (the decision record "Connect
+Google asks for Gmail, Calendar and Drive alone", 2026-12-08, in `docs/adr/`).
 
 What Atlas is, for every section: Atlas is a desktop assistant that runs on the user's own Mac. The
 user asks it, in a chat, to work through their email, calendar and documents: find and summarize
@@ -31,7 +34,9 @@ and name, and Atlas tells the user's own address apart from others.
   `atlas/integrations/google_calendar.py`) and which address a reply goes from (`reply_to()` in
   `atlas/integrations/gmail.py`).
 
-There is no narrower scope.
+There is no narrower scope. Without them, Connectors couldn't say which account is connected,
+connecting the same account again would add a second connection, and Atlas couldn't tell the user's
+own place on an invite or the address a reply goes from.
 
 **Video.** `[mm:ss]` Connectors shows "Connected as" the test address after the consent screen.
 
@@ -59,7 +64,8 @@ account twice, and to know which calendar guest and which sender is the user."
 - Send: `users.messages.send`, only from the email card's Send or a send the user allowed (the
   tools DraftExternalMessage and SendEmail). A raw send through Atlas's general Google tool is
   refused.
-- The user's own addresses and signature: `users.settings.sendAs.list`.
+- The user's own addresses and signature: `users.settings.sendAs.list`, read by Atlas's own code
+  (`atlas/integrations/gmail.py`) and never offered to the model.
 - Filing: `users.messages.modify`, `users.messages.batchModify`, `users.threads.modify` (add or
   remove labels, which is how Gmail archives, marks read and stars), and `users.labels.create`,
   `patch` and `update`. These run through Atlas's general Google tool (RunGoogleMethod) when the
@@ -70,8 +76,9 @@ account twice, and to know which calendar guest and which sender is the user."
 delete, clear, emptyTrash or trash: `messages.trash`, `messages.delete`, `messages.batchDelete`,
 `threads.trash`, `threads.delete`, `drafts.delete` and `labels.delete`. `body_refusal()` refuses a
 label change that adds `TRASH`. The model is told: "Atlas never deletes in the user's accounts. The
-user can do it themselves." Every `users.settings.*` change (forwarding, filters, delegates,
-send-as) is refused too.
+user can do it themselves." Atlas's general Google tool never offers, reads or changes a
+`users.settings.*` method (forwarding, filters, delegates, send-as), and refuses a raw
+`messages.send` or `drafts.send`: sending goes only through the email card.
 
 **Why not a narrower scope.**
 
@@ -95,8 +102,7 @@ turn on Allow automatically for the recipients of work Atlas started. Even then,
 reviewer checks the send when the work read an email or a web page, and an email to more than 10
 people, with an attachment, or with a link to a private file always waits for the user
 (`send_clear` in `atlas/tools/action_decision/floor.py`, `atlas/tools/action_decision/sends.py`,
-`atlas/tools/auto_review_gate.py`). `CHECK:` that these rules still match those files at
-submission.
+`atlas/tools/auto_review_gate.py`).
 
 **Watching for new mail.** On the Mac, Atlas checks for new mail by asking Gmail for changes since
 its last read (`users.history.list`), about every three minutes while it runs
@@ -175,37 +181,46 @@ user's calendar list (to know which calendars are theirs and their time zones), 
 free time with freeBusy, and creates, moves, answers and cancels events. Every change waits on a
 card in Atlas until the user approves it, unless the user chose to let small changes go on their
 own; cancelling, and any change telling more than 10 people, always waits. Cancelling applies only
-to meetings the user organizes. calendar.readonly and calendar.events.readonly can't create or change events.
-calendar.events alone doesn't allow calendarList.list or freeBusy.query, so Atlas couldn't tell the
-user's calendars and time zones apart or find free time. Atlas never shares a calendar (ACL methods
-are refused in code) and never deletes a calendar."
+to meetings the user organizes. calendar.readonly and calendar.events.readonly can't create or
+change events. calendar.events alone doesn't allow calendarList.list or freeBusy.query, so Atlas
+couldn't tell the user's calendars and time zones apart or find free time. Atlas never shares a
+calendar (ACL methods are refused in code) and never deletes a calendar."
 
 ## drive.file
 
 **Feature.** When the user asks Atlas to write a document, sheet or deck, Atlas puts it in the
 user's Google Drive, in a folder named "Atlas", as a Google Doc, Sheet or Slides file the user can
 open and share. Atlas can also save a file to Drive when asked (UploadFile), and later find, read
-and update the files it made.
+and update the files it made, read and answer comments on them, and share one when the user asks.
 
-**Calls** (`atlas/integrations/google_drive.py`, `atlas/connections/google.py`):
+**Calls** (`atlas/integrations/google_drive.py`, `atlas/connections/google.py`,
+`atlas/integrations/google_observation.py`):
 
 - `files.create` (the "Atlas" folder, and a resumable upload converted to a Google Doc, Sheet or
-  Slides file), `files.get`, `files.export`, `files.list`, `comments.list` (read only).
-- `changes.getStartPageToken` and `changes.list`, to notice changes to Atlas's files.
-- Refused in code: `files.delete`, `files.emptyTrash`, `permissions.delete`, and `files.update`
-  that sets `trashed`. Sharing a file (`permissions.create`) has no tool of its own; through the
-  general Google tool it always waits for the user's yes on a card.
+  Slides file), `files.get`, `files.export`, `files.list`, `comments.list`.
+- `changes.getStartPageToken` and `changes.list`, to notice changes to Atlas's files and comments
+  on them.
+- Through Atlas's general Google tool, when the user asks: `comments.create` and `update`,
+  `replies.create` and `update`, which Atlas allows only on a file it made, and
+  `permissions.create` to share one, which always waits for the user's yes on a card.
+- Refused in code: `files.delete`, `files.emptyTrash`, `permissions.delete`, every other delete,
+  and `files.update` that sets `trashed`.
 
 **Why this scope.** `drive.file` is the narrowest Drive scope: Atlas sees only files it created, and
 search finds only those (`_only_atlas_files()` in `atlas/tools/files.py` tells the model so).
 Atlas doesn't ask for `drive.readonly` or `drive`.
 
+**What breaks without it.** Atlas couldn't save what it writes to the user's Drive, so a document,
+sheet or deck the user asked for would exist only inside Atlas, and Atlas couldn't find or update
+it later.
+
 **Video.** `[mm:ss]` The user asks for a short Doc, a Sheet and a deck; the "Atlas" folder in Drive
 shows the three new files.
 
 **For the form.** "Atlas creates the documents, sheets and decks the user asks for in a folder named
-Atlas in the user's Drive, and saves files there when asked. drive.file is the narrowest Drive scope
-and gives Atlas access only to those files. Atlas never deletes Drive files (refused in code)."
+Atlas in the user's Drive, and saves files there when asked. It reads and updates those files
+later, and shares one only when the user approves it. drive.file is the narrowest Drive scope and
+gives Atlas access only to those files. Atlas never deletes Drive files (refused in code)."
 
 ## documents, spreadsheets, presentations
 
@@ -220,15 +235,23 @@ plan", "add these three deals to our pipeline sheet", "fix the date on slide 2".
   ID from the link (`file_id()` parses docs.google.com and drive.google.com links).
 - Edit, when the user asks, through Atlas's general Google tool: `documents.batchUpdate`,
   `spreadsheets.batchUpdate`, `spreadsheets.values.update`, `append` and `batchUpdate`,
-  `presentations.batchUpdate`. An edit that removes a tab, a sheet or a slide always waits on a
-  card.
+  `presentations.batchUpdate`. An edit that deletes something the file holds (a document's tab, a
+  sheet, rows or a range, a slide or shape) always waits on a card, and an edit by position must
+  name the revision it was worked out from, so Google refuses it if the file changed meanwhile
+  (`atlas/integrations/google_catalogue.py`).
 
-**Why not a narrower scope.**
+**Why these are full-access scopes.** Atlas reads and edits the user's existing files by their
+link, which `drive.file` can't reach. Short of all of Drive, these are the only scopes that reach a
+file Atlas didn't create. These three are sensitive scopes; Gmail's is still the only restricted
+one Atlas asks for.
+
+**Why not a narrower scope, and what breaks.**
 
 - `drive.file` gives access only to files Atlas created or that the user opened with Atlas through
   Google's Picker. The user's own documents, which they link in a chat or receive in an email, would
-  be unreadable and uneditable. Atlas is a desktop app whose requests come in a chat, with no web
-  page to host the Picker.
+  be unreadable and uneditable: "summarize this plan" and "add these deals to our pipeline sheet"
+  would both fail. Atlas is a desktop app whose requests come in a chat, with no web page to host
+  the Picker.
 - `documents.readonly`, `spreadsheets.readonly` and `presentations.readonly` can read but not edit.
   Updating a sheet or fixing a document the user asked for would break.
 - These three are narrower than `drive` or `drive.readonly`: they don't let Atlas list or search
