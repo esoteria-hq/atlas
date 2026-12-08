@@ -68,7 +68,7 @@ def test_resuming_a_job_clears_a_stale_owed_mac_stop(
     monkeypatch.setattr(mac_coding_jobs, "STOP_S", 0.3)
     claude = {**ON_THE_MAC, "agent": "claude_code"}
     with mac_on_the_line(client, "mac_commands") as mac:
-        session, job_id, _ = launched_always(client, rpc, fake_openai, mac, claude)
+        _, job_id, _ = launched_always(client, rpc, fake_openai, mac, claude)
     # Simulate an offline card Stop queuing an owed stop, then the job resuming on a follow-up.
     from atlas.store.db import open_database
 
