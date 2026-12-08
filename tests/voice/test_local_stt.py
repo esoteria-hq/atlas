@@ -131,6 +131,23 @@ def test_while_no_words_come_each_look_hears_only_the_newest_audio_and_says_how_
     assert max(_runs(runtime)[:-1]) <= 2
 
 
+def test_a_long_quiet_after_the_words_reaches_the_model_as_a_short_pause(runtime: Path) -> None:
+    """The verifier's tapped "Please." followed by 11 s of quiet came back "Please, you can see
+    that we'll see." from the model; with the quiet cut to a pause it came back "Please"."""
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SPEECH)
+        for _ in range(11):
+            socket.send_bytes(SILENCE)
+        socket.send_json({"type": "stop"})
+        final = _next(socket, "transcript.final")
+
+    assert final["text"] == "Hi Sarah."
+    assert _runs(runtime)[-1] <= 1.5
+
+
 def test_a_part_that_hangs_ends_the_take_in_an_error_not_the_words_so_far(
     runtime: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
