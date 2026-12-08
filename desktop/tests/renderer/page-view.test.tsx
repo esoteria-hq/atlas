@@ -202,6 +202,19 @@ describe("the page view", () => {
     expect(socket.sent).toEqual([example("the pane's size and a Mac's keys").message]);
   });
 
+  it("sends the pane's size once the socket opens when it was measured while the socket connected", () => {
+    const target = document.createElement("div");
+    target.getBoundingClientRect = () => box(0, 0, 704, 440);
+    document.body.append(target);
+    openScreenView(target, "ws://engine/screen", ["atlas.ticket"]);
+    const socket = StandInSocket.opened.at(-1) as StandInSocket;
+
+    for (const changed of resized) changed();
+    socket.open();
+
+    expect(socket.sent).toEqual([example("the pane's size and a Mac's keys").message]);
+  });
+
   it("sends the view again on every resize, with a PC's keys off a Mac", async () => {
     window.atlas = { ...window.atlas, platform: "win32" };
     vi.stubGlobal("devicePixelRatio", 1.25);
