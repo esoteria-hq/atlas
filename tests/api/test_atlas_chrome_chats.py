@@ -165,6 +165,7 @@ def test_a_secure_form_on_the_next_message_fills_the_chrome_it_browses(
     [asked] = [e["payload"]["form"] for e in events if e["type"] == "secure_form.card"]
     fake_openai.reply("Signed in.", when=_chat)
     values = {"username": "dana@acme.com", "password": "correct-horse-9"}
+    before_submit = len(fake_cloud_computer.requests)
 
     filled = _sending(
         rpc,
@@ -175,6 +176,16 @@ def test_a_secure_form_on_the_next_message_fills_the_chrome_it_browses(
     rpc.events_until_complete(session_id=session)
 
     assert filled.browsed_as == {first.task}
+    claims = [
+        r.body
+        for r in fake_cloud_computer.requests[before_submit:]
+        if r.path == "/tasks/claim" and r.body["task_id"] == first.task
+    ]
+    assert claims and all(c.get("browser_only") is True for c in claims), claims
+    assert (
+        fake_cloud_computer.fences.refused("/coding/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
 
 
 def test_a_saved_login_on_the_next_message_fills_the_chrome_it_browses(
@@ -196,6 +207,7 @@ def test_a_saved_login_on_the_next_message_fills_the_chrome_it_browses(
     events = rpc.submit(session, "Sign in with my login")
     [asked] = [e["payload"]["row"] for e in events if e["type"] == "saved_login.card"]
     fake_openai.reply("Signed in.", when=_chat)
+    before_allow = len(fake_cloud_computer.requests)
 
     filled = _sending(
         rpc,
@@ -206,6 +218,16 @@ def test_a_saved_login_on_the_next_message_fills_the_chrome_it_browses(
     rpc.events_until_complete(session_id=session)
 
     assert filled.browsed_as == {first.task}
+    claims = [
+        r.body
+        for r in fake_cloud_computer.requests[before_allow:]
+        if r.path == "/tasks/claim" and r.body["task_id"] == first.task
+    ]
+    assert claims and all(c.get("browser_only") is True for c in claims), claims
+    assert (
+        fake_cloud_computer.fences.refused("/coding/status", {"task_id": first.task, "epoch": 1})
+        is None
+    )
 
 
 def test_hand_back_on_the_chrome_the_next_message_browses_carries_that_message_on(

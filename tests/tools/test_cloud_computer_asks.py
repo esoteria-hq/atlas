@@ -213,3 +213,152 @@ def test_shell_action_evidence_reads_named_files_on_the_messages_own_task(
         r.body["task_id"] for r in fake.requests if r.path in {"/files/info", "/files/read"}
     }
     assert file_tasks == {second.id}
+
+
+def _chained_chat(database: sqlite3.Connection, session_id: str) -> tuple[tasks.Task, tasks.Task]:
+    sessions.create_session(database, session_id, source="chat", model="gpt", now=1.0)
+    first_msg = sessions.add_message(
+        database, session_id, sessions.Message("user", "Open acme.com"), now=1.0
+    )
+    first = tasks.begin(
+        database,
+        session_id=session_id,
+        message_id=first_msg,
+        instruction="Open acme.com",
+        trigger="chat",
+        toolset="chat",
+        owner="atlas",
+        now=1.0,
+    )
+    tasks.finish(database, first, "completed", now=2.0, result="Opened")
+    second_msg = sessions.add_message(
+        database, session_id, sessions.Message("user", "Carry on"), now=3.0
+    )
+    second = tasks.begin(
+        database,
+        session_id=session_id,
+        message_id=second_msg,
+        instruction="Carry on",
+        trigger="chat",
+        toolset="chat",
+        owner="atlas",
+        now=3.0,
+    )
+    return first, second
+
+
+def test_site_sends_look_for_sent_on_a_borrowed_browser_claims_browser_only(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.approvals import site_sends
+    from atlas.connections.reach import Using
+    from atlas.integrations.cloud_computer import Asker, Parked, ParkedField
+    from atlas.integrations.providers import Providers
+    from atlas.store import action_reviews, approvals
+
+    name_cloud_computer()
+    fake = FakeCloudComputer()
+    url = "https://acme.com/messages"
+    body = "Confirming the renewal terms for next quarter."
+    fake.page(url, title="Acme Messages", snapshot=f"Sent: {body}")
+    first, second = _chained_chat(database, "chat-send")
+    client = CloudComputer(ADDRESS, KEY, transport=fake, wait=fake.wait)
+    asyncio.run(client.claim_task(Asker("chat-send", "chat", first.id, first.epoch)))
+    card = site_sends.propose_browser_send(
+        database,
+        session_id="chat-send",
+        tool_call_id="call-send",
+        parked=Parked("park-1", url, "Acme Messages", "Send", [ParkedField("Message", body)], ""),
+        summary="Send renewal note",
+        now=3.0,
+    )
+    action_reviews.bind(database, card.id, second)
+    approvals.start_sending(database, card.id, card.payload, now=3.5)
+    approvals.finish(database, card.id, "unknown", problem="Timed out")
+    unknown_card = approvals.find_card(database, card.id)
+    assert unknown_card is not None
+    before = len(fake.requests)
+
+    using = Using(
+        database,
+        Providers(),
+        lambda: datetime.fromtimestamp(4.0, tz=UTC),
+        cloud_computer=client,
+    )
+    asyncio.run(site_sends.look_for_sent(unknown_card, using))
+
+    claims = [
+        r.body
+        for r in fake.requests[before:]
+        if r.path == "/tasks/claim" and r.body["task_id"] == first.id
+    ]
+    assert claims and all(c.get("browser_only") is True for c in claims), claims
+    assert fake.fences.refused("/coding/status", {"task_id": first.id, "epoch": 1}) is None
+
+
+def test_checkout_pay_on_a_borrowed_browser_claims_browser_only(
+    database: sqlite3.Connection,
+) -> None:
+    from atlas.approvals import checkouts
+    from atlas.integrations.cloud_computer import Asker
+    from atlas.store import action_reviews, approvals
+    from tests.integrations.test_cloud_computer_checkout import one_time_card
+
+    name_cloud_computer()
+    fake = FakeCloudComputer()
+    fake.page(
+        "https://saastr.example/checkout",
+        title="Checkout · SaaStr",
+        snapshot="Total $399.00\n[7] Pay now",
+    )
+    first, second = _chained_chat(database, "chat-buy")
+    client = CloudComputer(ADDRESS, KEY, transport=fake, wait=fake.wait)
+    asyncio.run(client.claim_task(Asker("chat-buy", "chat", first.id, first.epoch)))
+    context = ToolContext(
+        "chat-buy",
+        MemoryStore(),
+        database,
+        cloud_computer=client,
+        trigger="chat",
+        task=second,
+        clock=lambda: datetime.fromtimestamp(3.0, tz=UTC),
+    )
+    browsing = run_asker(context)
+    card = approvals.create_card(
+        database,
+        session_id="chat-buy",
+        tool_call_id="call-buy",
+        connection_id=None,
+        account="Ramp",
+        kind="finance.buy",
+        payload={
+            "provider": "ramp",
+            "merchant": "SaaStr",
+            "amount": {"display": "$399.00", "amount_minor": 39900, "currency": "USD"},
+            "checkout": {
+                "url": "https://saastr.example/checkout",
+                "title": "Checkout · SaaStr",
+                "button": "Pay now",
+                "pay_button": 7,
+                "evidence": "d1",
+                "task_id": browsing.task_id,
+                "epoch": browsing.epoch,
+            },
+        },
+        summary="Buy SaaStr ticket",
+        now=3.0,
+    )
+    action_reviews.bind(database, card.id, second)
+    before = len(fake.requests)
+
+    asyncio.run(
+        checkouts.pay(card, client, one_time_card(), valid_until="2027-01", database=database)
+    )
+
+    claims = [
+        r.body
+        for r in fake.requests[before:]
+        if r.path == "/tasks/claim" and r.body["task_id"] == first.id
+    ]
+    assert claims and all(c.get("browser_only") is True for c in claims), claims
+    assert fake.fences.refused("/coding/status", {"task_id": first.id, "epoch": 1}) is None
