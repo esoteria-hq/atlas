@@ -731,3 +731,44 @@ def test_a_routines_next_run_takes_over_the_job_an_earlier_run_launched_naming_i
     assert named.status_code == 200, named.text
     assert _ended(service, "job-12", next_run)["state"] == "done"
     assert service.post("/coding/status", json={**OWNER, "job_id": "job-12"}).status_code == 404
+
+
+def test_opencode_config_uses_anthropic_package_for_messages_wire() -> None:
+    from cloud_computer import opencode
+    from cloud_computer.contracts_coding import ModelRelay
+
+    relay = ModelRelay(
+        base_url="https://atlas.example/model-relay/dana/v1",
+        token="a" * 32,
+        wire="messages",
+    )
+    configured = opencode.config(relay, "")
+    assert configured["providers"][opencode.PROVIDER]["package"] == "aisdk:@ai-sdk/anthropic"
+
+
+def test_opencode_ask_raises_opencode_down_on_non_json_body() -> None:
+    import asyncio
+
+    from aiohttp import web
+
+    from cloud_computer.opencode import OpenCode, OpenCodeDown
+
+    async def scenario() -> None:
+        async def broken(_request: web.Request) -> web.Response:
+            return web.Response(text="not-json", status=200)
+
+        app = web.Application()
+        app.router.add_get("/api/session/active", broken)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        try:
+            assert site._server is not None
+            port = site._server.sockets[0].getsockname()[1]
+            with pytest.raises(OpenCodeDown):
+                await OpenCode(port, "secret", "/tmp").settled("ses-1")
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(scenario())
