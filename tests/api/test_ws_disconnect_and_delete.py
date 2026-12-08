@@ -1,6 +1,7 @@
 """Disconnecting Google and deleting what Atlas read from that account, or keeping it."""
 
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 
 import pytest
@@ -8,9 +9,10 @@ from fastapi.testclient import TestClient
 
 from atlas.integrations import google_event_bindings
 from atlas.integrations.google_event_bindings import Binding
-from atlas.store import connection_forget
+from atlas.store import connection_forget, observations
 from atlas.store.connections import find_connection
 from atlas.store.db import connect
+from atlas.store.observations import Observation
 from tests.api.google_accounts import connect_google, connect_microsoft
 from tests.api.rpc import Rpc, RpcError
 from tests.fakes.fake_google import FakeGoogle
@@ -215,6 +217,37 @@ def test_a_delete_stopped_before_the_connection_went_ends_the_same_when_pressed_
 
     assert _counts(priya, "priya@acme.com", PRIYAS_ROUTE) == dict.fromkeys(READ_FROM_IT, 0)
     assert rpc.call("connection.list")["connections"] == []
+
+
+def test_a_read_still_under_way_when_the_delete_finished_keeps_nothing(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    priya = connect_google(rpc, browser, fake_google, "priya@acme.com")
+    rpc.call("connection.remove", {"connection_id": priya, "forget": True})
+    late = Observation("mail.changed", priya, "inbox", "v2", 0.0, {"subject": "Renewal"}, "event")
+    writes: list[Callable[[sqlite3.Connection], object]] = [
+        lambda database: observations.receive(database, late, 0.0),
+        lambda database: _noticed(database, priya),
+        lambda database: _met(database, priya, "priya@acme.com"),
+        lambda database: _insert(
+            database,
+            "last_looked",
+            {"connection_id": priya, "product": "mail", "looked_by": "round"},
+        ),
+        *(
+            lambda database, table=table: _insert(database, table, {"connection_id": priya})
+            for table in KEYED_BY_CONNECTION
+        ),
+    ]
+
+    with closing(connect()) as database:
+        database.execute("PRAGMA foreign_keys=OFF")
+        for write in writes:
+            with pytest.raises(sqlite3.IntegrityError, match="Atlas deleted what it read"):
+                write(database)
+
+    left = _counts(priya, "priya@acme.com", PRIYAS_ROUTE)
+    assert {table: n for table, n in left.items() if n} == {}
 
 
 def test_a_meeting_atlas_recorded_stays_with_its_recording(
