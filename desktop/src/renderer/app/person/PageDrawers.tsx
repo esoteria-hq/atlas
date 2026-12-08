@@ -111,7 +111,9 @@ export function PageHistory({
                 size="sm"
                 aria-label={`Undo: ${change.why}`}
                 disabled={undo.isPending}
-                onClick={() => undoOne(change)}
+                onClick={(event) => {
+                  if (event.detail <= 1) undoOne(change);
+                }}
               >
                 Undo
               </Button>
