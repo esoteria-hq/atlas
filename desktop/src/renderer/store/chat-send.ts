@@ -66,12 +66,17 @@ interface FreshChatOpening {
   askedAfterTheUserLeaves: boolean;
   gaveUp: AbortController;
   openedAndShownIfStillOnScreen: Promise<{ sessionId: string; shown: boolean }>;
+  /** Rejects the moment the user leaves the chat it opens. */
+  userLeft: Promise<never>;
 }
 
-/** The user stopped a new chat before Atlas opened it: nothing went, and nothing is wrong. */
+/**
+ * The user stopped a new chat before Atlas opened it, or left it while files waited on it: nothing
+ * went, and nothing is wrong.
+ */
 export class StoppedOpening extends Error {
-  constructor() {
-    super("You stopped it before Atlas opened the chat.");
+  constructor(message = "You stopped it before Atlas opened the chat.") {
+    super(message);
     this.name = "StoppedOpening";
   }
 }
@@ -81,6 +86,18 @@ function freshChatOpenings({ engine, transcript, session }: SendContext) {
   const begin = (): FreshChatOpening => {
     const stillOnScreen = session.watch();
     const gaveUp = new AbortController();
+    let leave: (why: StoppedOpening) => void = () => {};
+    const userLeft = new Promise<never>((_, reject) => {
+      leave = reject;
+    });
+    userLeft.catch(() => {});
+    const stopWatching = transcript.$chat.listen(() => {
+      if (stillOnScreen()) return;
+      stopWatching();
+      const left = new StoppedOpening("You left the chat before Atlas opened it.");
+      leave(left);
+      if (!started.askedAfterTheUserLeaves) gaveUp.abort(left);
+    });
     const stillAsking = () => {
       if (!started.askedAfterTheUserLeaves && !stillOnScreen())
         throw new Error("Another session was opened.");
@@ -91,6 +108,7 @@ function freshChatOpenings({ engine, transcript, session }: SendContext) {
       stillAsking,
       gaveUp.signal,
     ).then((sessionId) => {
+      stopWatching();
       const shown = stillOnScreen();
       if (shown) session.switchTo(sessionId);
       return { sessionId, shown };
@@ -100,18 +118,34 @@ function freshChatOpenings({ engine, transcript, session }: SendContext) {
       askedAfterTheUserLeaves: false,
       gaveUp,
       openedAndShownIfStillOnScreen,
+      userLeft,
     };
     const settled = () => {
+      stopWatching();
       if (opening === started) opening = null;
     };
     openedAndShownIfStillOnScreen.then(settled, settled);
     return started;
   };
+  const opened = () => {
+    if (!opening?.stillOnScreen()) opening = begin();
+    return opening;
+  };
   return {
-    open(waiting: "a message" | "files"): FreshChatOpening["openedAndShownIfStillOnScreen"] {
-      if (!opening?.stillOnScreen()) opening = begin();
-      if (waiting === "a message") opening.askedAfterTheUserLeaves = true;
-      return opening.openedAndShownIfStillOnScreen;
+    /** Ends when Atlas opens the chat; the user leaving it first doesn't give it up. */
+    forAMessage(): FreshChatOpening["openedAndShownIfStillOnScreen"] {
+      const waitedOn = opened();
+      waitedOn.askedAfterTheUserLeaves = true;
+      return waitedOn.openedAndShownIfStillOnScreen;
+    },
+    /** Ends when Atlas opens the chat, or the moment the user leaves it. */
+    async forFiles(): Promise<string> {
+      const waitedOn = opened();
+      const { sessionId } = await Promise.race([
+        waitedOn.openedAndShownIfStillOnScreen,
+        waitedOn.userLeft,
+      ]);
+      return sessionId;
     },
     stop(): boolean {
       if (!opening?.stillOnScreen()) return false;
@@ -194,7 +228,7 @@ async function submit(
   try {
     let sessionId = transcript.$chat.get().sessionId;
     if (!sessionId) {
-      const opened = await newChat.open("a message");
+      const opened = await newChat.forAMessage();
       sessionId = opened.sessionId;
       // The user opened another chat meanwhile: the message still goes to the one made for it,
       // and the window stays where they went.
@@ -256,9 +290,7 @@ async function submit(
 async function openedSession({ transcript, newChat }: Sending): Promise<string> {
   const open = transcript.$chat.get().sessionId;
   if (open) return open;
-  const { sessionId, shown } = await newChat.open("files");
-  if (!shown) throw new Error("Another session was opened.");
-  return sessionId;
+  return newChat.forFiles();
 }
 
 async function correct(

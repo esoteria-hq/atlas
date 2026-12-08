@@ -291,7 +291,7 @@ type HandOver =
   | { kind: "here"; sent: MessageFile[] }
   | { kind: "elsewhere" }
   | { kind: "refused"; why: string }
-  /** The user stopped the new chat they were going to: they stay on the box as they were. */
+  /** The user stopped the new chat they were going to, or left it: the box stays as it was. */
   | { kind: "stopped" };
 
 function useHandOver(

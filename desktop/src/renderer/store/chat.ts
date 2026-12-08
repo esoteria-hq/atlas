@@ -52,7 +52,8 @@ export interface Chat {
   /**
    * Send files ahead of the user's next message, opening the session first if there is none.
    * Answers the session they went to, which only their message may go to. Rejects with the
-   * engine's refusal of any of them.
+   * engine's refusal of any of them, and with a `StoppedOpening` at once when the user stops the
+   * new chat they open, or leaves it, before Atlas opens it.
    */
   sendFiles(files: readonly File[]): Promise<SentFiles>;
   /**

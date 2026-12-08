@@ -386,7 +386,7 @@ it("a Stop that gives up files going to a new chat keeps them and the words, wit
   expect(screen.queryByText(/You stopped it/)).not.toBeInTheDocument();
 });
 
-it("starting another new chat while files wait on the last one ends the wait, with no error", async () => {
+it("starting another new chat while files wait on the last one ends the wait, keeping them and the words", async () => {
   const engine = new FakeEngine();
   const { user, held } = await filesWaitOnANewChat(engine);
 
@@ -400,6 +400,8 @@ it("starting another new chat while files wait on the last one ends the wait, wi
   expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
   await engineDoes(() => held.splice(0).forEach((answer) => answer()));
   await engineDoes(() => undefined);
+  expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveValue("Summarise this");
+  expect(screen.getByText("report.pdf")).toBeVisible();
   expect(screen.queryByText(/Atlas couldn't take those files/)).not.toBeInTheDocument();
   expect(submittedTo(engine)).toEqual([]);
   expect(engine.messageFiles.sent.size).toBe(0);
