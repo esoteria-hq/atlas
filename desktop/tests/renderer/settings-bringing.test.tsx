@@ -399,4 +399,45 @@ describe("Settings › What Atlas brings you", () => {
 
     expect(within(section).queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
   });
+
+  it("keeps the restart notice until Atlas reconnects and reports the saved mode is applied", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+    const webhooks = within(part(section, "Real-time webhooks"));
+    const deliveryMode = webhooks.getByRole("combobox", { name: "Webhook delivery mode" });
+    const notice = () =>
+      webhooks.queryByText("Restart Atlas for webhook routing changes to take effect.");
+    const reads = () => engine.requests.filter(({ method }) => method === "bringing.read").length;
+
+    await user.selectOptions(deliveryMode, "off");
+    await user.click(webhooks.getByRole("button", { name: "Save webhooks" }));
+    await waitFor(() => expect(notice()).toBeVisible());
+    expect(deliveryMode).toHaveDisplayValue("Polling only");
+
+    const beforeDrop = reads();
+    const reconnect = engine.holdOpening();
+    await act(async () => engine.drop());
+    expect(notice()).toBeVisible();
+    expect(reads()).toBe(beforeDrop);
+    await act(async () => reconnect());
+    await waitFor(() => expect(reads()).toBe(beforeDrop + 1));
+    expect(notice()).toBeVisible();
+
+    await user.selectOptions(deliveryMode, "auto");
+    const letOpen = engine.holdOpening();
+    await act(async () => engine.restart());
+    expect(notice()).toBeVisible();
+
+    engine.bringing.page.webhooks.restart_needed = false;
+    await act(async () => letOpen());
+    await waitFor(() => expect(notice()).not.toBeInTheDocument());
+    expect(deliveryMode).toHaveDisplayValue("Automatic");
+    expect(engine.bringing.changes).toHaveLength(1);
+
+    await settingsTo(user, "Account");
+    const reopened = await settingsTo(user, "What Atlas brings you");
+    expect(
+      within(reopened).getByRole("combobox", { name: "Webhook delivery mode" }),
+    ).toHaveDisplayValue("Polling only");
+  });
 });
