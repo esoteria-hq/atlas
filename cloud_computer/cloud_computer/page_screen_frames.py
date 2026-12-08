@@ -262,7 +262,7 @@ def _bool(header: dict[str, Any], name: str) -> bool:
     return value
 
 
-def _optional_bool(header: dict[str, Any], name: str, default: bool = False) -> bool:
+def _optional_bool(header: dict[str, Any], name: str, default: bool = True) -> bool:
     if name not in header:
         return default
     return _bool(header, name)
@@ -309,8 +309,8 @@ def _page(header: dict[str, Any], body: bytes) -> PageShown:
     return PageShown(
         _string(header, "url"),
         _string(header, "title"),
-        _optional_bool(header, "back"),
-        _optional_bool(header, "forward"),
+        _optional_bool(header, "back", True),
+        _optional_bool(header, "forward", True),
     )
 
 

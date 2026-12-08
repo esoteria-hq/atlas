@@ -25,7 +25,8 @@ export type Keys = "mac" | "pc";
  * `frame`: a picture of the page in front, a JPEG in the page's own shape; `seq` rises with each
  * frame. `status`: whether a Chrome runs for the task (`closed`: none now; frames start again when
  * one does) and whether it is open in a window of its own too. `copied`: the page's selection,
- * answering a `copy`. `page`: the address and title of the tab shown, on connect and on change.
+ * answering a `copy`. `page`: the address, title and history of the tab shown, on connect and on
+ * change.
  * `go_refused`: a `nav` `go` to `url` wasn't sent to the page, an address Atlas's browser doesn't
  * open (one on this computer or its network); the page stays.
  */
@@ -156,7 +157,7 @@ function bool(header: Header, name: string): boolean {
   return value;
 }
 
-function optionalBool(header: Header, name: string, fallback = false): boolean {
+function optionalBool(header: Header, name: string, fallback = true): boolean {
   if (!(name in header)) return fallback;
   return bool(header, name);
 }
@@ -216,8 +217,8 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
         type: "page",
         url: string(header, "url"),
         title: string(header, "title"),
-        back: optionalBool(header, "back"),
-        forward: optionalBool(header, "forward"),
+        back: optionalBool(header, "back", true),
+        forward: optionalBool(header, "forward", true),
       };
     },
   ],
