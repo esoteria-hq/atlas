@@ -539,15 +539,16 @@ def test_switching_tabs_away_from_a_refused_page_checks_only_the_tab_it_switches
 
 @pytest.mark.parametrize("mode", ["replace", "navigate"])
 def test_a_public_page_with_rotating_ad_frames_is_still_readable(
-    service: TestClient, pages: str, mode: str
+    data_dir: Path, pages: str, mode: str
 ) -> None:
     url = f"{pages}/changing-ad-frames.html?static=30&slots=2&every=150&mode={mode}"
-    opened = service.post("/browser/navigate", json={**ASKER, "url": url})
-    assert opened.status_code == 200, opened.json()
-    assert "Public article text" in opened.json()["snapshot"]
-    snapshot = service.post("/browser/snapshot", json=ASKER)
-    assert snapshot.status_code == 200, snapshot.json()
-    assert "Public article text" in snapshot.json()["snapshot"]
+    with service_on(data_dir, give_up_after=PRODUCTION_BUDGET) as client:
+        opened = client.post("/browser/navigate", json={**ASKER, "url": url})
+        assert opened.status_code == 200, opened.json()
+        assert "Public article text" in opened.json()["snapshot"]
+        snapshot = client.post("/browser/snapshot", json=ASKER)
+        assert snapshot.status_code == 200, snapshot.json()
+        assert "Public article text" in snapshot.json()["snapshot"]
 
 
 def test_a_rotating_ad_frame_holding_a_filled_credential_is_still_refused(
