@@ -9,8 +9,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { type BoardReads, boardShelves, BoardView } from "../../src/renderer/app/work/board";
 import { goingOutOf } from "../../src/renderer/app/work/board/GoingOutRows";
+import { createNavigator } from "../../src/renderer/store/nav";
 import { card, cardNeed, engineWith, open } from "./work-fixtures";
 import { draw, emptyReads, NOW, openItem } from "./board-fixtures";
+import { openMainWindow, railTo } from "./open-main-window";
 
 const DAY = 86_400;
 const SECONDS = NOW / 1000;
@@ -146,6 +148,13 @@ describe("Marketing's Going out", () => {
     summary: "Post to Buffer: the winter launch is live",
     area: "marketing",
   });
+  const FAILED_SALES_POST = card("failed-sales-post", {
+    kind: "slack.send",
+    summary: "Post in #deals",
+    area: "sales",
+    status: "failed",
+    stuck: true,
+  });
 
   it("takes only the cards the engine files under marketing", () => {
     const filed = cardNeed(BUFFER_POST);
@@ -179,6 +188,55 @@ describe("Marketing's Going out", () => {
     expect(names(going)).toHaveLength(1);
     expect(names(going).filter((name) => shown.includes(name))).toEqual([]);
     expect(screen.queryByText("Atlas has nothing to show here yet.")).toBeNull();
+  });
+
+  it("opens each Going out draft in Needs you instead of the failed Sales post", async () => {
+    const engine = engineWith();
+    const launch = card("launch-post", {
+      kind: "slack.send",
+      summary: "Post in #launch",
+      area: "marketing",
+      proposed_at: BUFFER_POST.proposed_at - 1,
+    });
+    const webinar = {
+      ...BUFFER_POST,
+      id: "webinar-post",
+      summary: "Post to Buffer: webinar sign-ups are open",
+      proposed_at: BUFFER_POST.proposed_at - 2,
+    };
+    const other = {
+      ...BUFFER_POST,
+      id: "other-post",
+      summary: "Post to Buffer: the spring sale",
+      proposed_at: BUFFER_POST.proposed_at + 1,
+    };
+    for (const post of [BUFFER_POST, other, launch, webinar, FAILED_SALES_POST])
+      engine.cards.set(post.id, structuredClone(post));
+
+    const { user } = await open(engine, "Marketing");
+    for (const post of [launch, webinar]) {
+      const going = await screen.findByRole("region", { name: "Going out" });
+      await user.click(within(going).getByRole("button", { name: post.summary }));
+      const list = await screen.findByRole("region", { name: "What needs you" });
+      await waitFor(() =>
+        expect(list.querySelector("[data-need]")).toHaveAttribute("data-need", `card:${post.id}`),
+      );
+      await railTo(user, "Marketing");
+    }
+    expect(engine.decisions).toHaveLength(0);
+  });
+
+  it("leaves Needs you collapsed when the Going out draft is absent", async () => {
+    const engine = engineWith();
+    engine.cards.set(FAILED_SALES_POST.id, structuredClone(FAILED_SALES_POST));
+    createNavigator().go("approvals", { id: "card:missing-draft" });
+    await openMainWindow({ engine });
+    const list = await screen.findByRole("region", { name: "What needs you" });
+    await within(list).findAllByText("Post in #deals");
+    expect(list.querySelector("[data-need]")).toBeNull();
+    expect(engine.requests).not.toContainEqual(
+      expect.objectContaining({ method: "execution.get" }),
+    );
   });
 
   it("leaves out a Marketing card that neither publishes nor sends", async () => {

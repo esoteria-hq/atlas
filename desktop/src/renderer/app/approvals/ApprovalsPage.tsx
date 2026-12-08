@@ -34,8 +34,10 @@ import { useRovingList } from "../../components/use-roving-list";
 export function ApprovalsPage() {
   useScreenMeta({ crumbs: [["Needs you"]] });
   const nav = useNavigator();
-  const { id: selected, tab: openedCard, visit } = useStore(nav.$nav);
-  useOpenedCard(openedCard, visit);
+  const { id, tab: openedCard, visit } = useStore(nav.$nav);
+  const cardKey = id?.startsWith("card:") ? id : null;
+  const selected = cardKey === null ? id : null;
+  useOpenedCard(openedCard ?? cardKey?.slice("card:".length) ?? null, visit);
   const read = useExecutionCards();
   const works = read.data?.cards ?? [];
   const { items, shown, bothListsRead, failed, failingSince } = useNeeds();
@@ -103,7 +105,12 @@ export function ApprovalsPage() {
         className="flex flex-col gap-8"
       >
         {drawn && (
-          <NeedsList items={shown} grouped picked={pickedBy(shown, selected, openedCard)} />
+          <NeedsList
+            items={shown}
+            grouped
+            picked={cardKey ?? pickedBy(shown, selected, openedCard)}
+            exactPick={cardKey !== null}
+          />
         )}
       </section>
       <ActionUpdates recentOnly />

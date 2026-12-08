@@ -123,12 +123,22 @@ export const KIND_ICON: Record<NeedKind, IconName> = {
   unblock: "lock",
 };
 
-function useOpen(items: readonly Need[], picked: string | null, movedAtPick: UserMove) {
+function useOpen({
+  items,
+  picked,
+  fallback,
+  movedAtPick,
+}: {
+  items: readonly Need[];
+  picked: string | null;
+  fallback: Need | undefined;
+  movedAtPick: UserMove;
+}) {
   const moved = useUserMove();
   const movedTo = moved ? ownCard(items, moved) : undefined;
   const pickedNeed = items.find((need) => need.key === picked);
   if (movedTo && moved !== movedAtPick) return { need: movedTo, resting: false };
-  return { need: pickedNeed ?? items[0], resting: true };
+  return { need: pickedNeed ?? fallback, resting: true };
 }
 
 const ownCard = (items: readonly Need[], move: NonNullable<UserMove>) =>
@@ -154,6 +164,7 @@ export function NeedsList({
   first,
   more,
   picked: pickedFromOutside = null,
+  exactPick = false,
   clampLetters = false,
   startShut = false,
   onShut,
@@ -163,6 +174,7 @@ export function NeedsList({
   first?: number;
   more?: (rest: number) => void;
   picked?: string | null;
+  exactPick?: boolean;
   clampLetters?: boolean;
   startShut?: boolean;
   onShut?: (openFirst: (() => void) | null) => void;
@@ -176,7 +188,13 @@ export function NeedsList({
   const [atRest, setAtRest] = useState<UserMove>(movedAtStart);
   const ours = mine && mine.under === pickedFromOutside ? mine : null;
   const picked = ours ? ours.key : pickedFromOutside;
-  const { need: opening, resting } = useOpen(items, picked, ours ? ours.moved : atRest);
+  const fallback = exactPick ? undefined : items[0];
+  const { need: opening, resting } = useOpen({
+    items,
+    picked,
+    fallback,
+    movedAtPick: ours ? ours.moved : atRest,
+  });
   const moved = useUserMove();
   const movedNow = useRef(moved);
   useEffect(() => {
@@ -302,7 +320,7 @@ export function NeedsList({
   const closed = (need: Need) => {
     setClosing(null);
     leave();
-    const restsOn = items.find((one) => one.key === pickedFromOutside) ?? items[0];
+    const restsOn = items.find((one) => one.key === pickedFromOutside) ?? fallback;
     const card = document.querySelector<HTMLElement>(`[data-need="${CSS.escape(need.key)}"]`);
     const wasAt = card?.getBoundingClientRect().top ?? null;
     const press = closedBy.current ?? notePress();
