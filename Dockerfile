@@ -44,6 +44,7 @@ COPY desktop/bunfig.toml desktop/bun.lock desktop/package.json desktop/
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     cd desktop && bun install --frozen-lockfile --ignore-scripts
 COPY desktop/renderer-react.ts desktop/tsconfig*.json desktop/
+COPY desktop/scripts/react-compiler-worker.mjs desktop/scripts/
 COPY desktop/web desktop/web
 COPY desktop/src desktop/src
 RUN cd desktop && bun run web:build && chmod -R a+rX web/dist

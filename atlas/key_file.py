@@ -76,6 +76,7 @@ def macos_keychain_vault_key() -> str | None:
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
+            env=paths.program_environment(),
             timeout=3.0,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -123,6 +124,7 @@ def linux_secret_service_vault_key(account: str | None = None) -> str | None:
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
+            env=paths.program_environment(),
             timeout=3.0,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -150,6 +152,7 @@ def save_linux_secret_service_vault_key(value: str, account: str | None = None) 
             check=True,
             capture_output=True,
             text=True,
+            env=paths.program_environment(),
             timeout=5.0,
         )
     except (OSError, subprocess.SubprocessError):

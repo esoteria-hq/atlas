@@ -219,7 +219,7 @@ function toPage(from: HTMLElement | null): void {
 function inBrowserPage(event: KeyboardEvent): boolean {
   if (event.defaultPrevented) return true;
   const el = event.target instanceof Element ? event.target : null;
-  return el?.closest("[data-keys-pass]") !== null;
+  return el?.closest("[data-holder='user']") !== null;
 }
 
 function useTrailKey(enabled: boolean) {
