@@ -93,11 +93,14 @@ async def _check(
                 assert owner.filters is not None
                 verdict = await _verdict(using, model, owner.filters, said)
                 (failed if verdict == "no" else passed).add(owner.routine_id)
-    except (*TRANSIENT_NETWORK_ERRORS, TimeoutError) as error:
+    except TRANSIENT_NETWORK_ERRORS as error:
         logger.warning(
             "checking a routine's filters couldn't reach the network (%s); its routine runs",
             brief_network_error(error),
         )
+        failed_open = True
+    except TimeoutError:
+        logger.warning("checking a routine's filters timed out; its routine runs")
         failed_open = True
     except Exception:
         logger.exception("checking a routine's filters failed; its routine runs")

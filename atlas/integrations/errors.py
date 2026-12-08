@@ -8,7 +8,7 @@ import httpx
 from atlas.authority import AuthorityChanged as AuthorityChanged
 from atlas.authority import check_research
 from atlas.connection_problems import record_problem
-from atlas.text_security import redact
+from atlas.text_security import redact, redact_log
 
 # `token_refused`: the provider refused the access token, which a refreshed one may cure;
 # `needs_reconnect`: the user's sign-in is gone, and only connecting again brings it back.
@@ -49,12 +49,18 @@ _SAID_CHARS = 300
 _SAID_AT = ("errors.message", "error.message", "message", "error_description", "error", "detail")
 # Requests that change nothing at the provider, so one it failed on can be asked again.
 _READS = frozenset({"GET", "HEAD", "OPTIONS"})
-TRANSIENT_NETWORK_ERRORS: tuple[type[Exception], ...] = (httpx.TransportError, ConnectionError)
+TRANSIENT_NETWORK_ERRORS: tuple[type[Exception], ...] = (
+    httpx.NetworkError,
+    httpx.TimeoutException,
+    httpx.RemoteProtocolError,
+    httpx.ProxyError,
+    ConnectionError,
+)
 
 
 def brief_network_error(error: BaseException) -> str:
     """One redacted line naming a transient network failure, for a warning log."""
-    detail = " ".join(redact(str(error)).split())
+    detail = " ".join(redact_log(str(error)).split())
     name = type(error).__name__
     return f"{name}: {_cut_short(detail)}" if detail else name
 
