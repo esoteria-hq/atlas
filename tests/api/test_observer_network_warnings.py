@@ -61,13 +61,22 @@ def test_transient_network_drop_logs_one_line_warning_and_recovers(
     fake_google: FakeGoogle,
     fake_openai: FakeOpenAI,
     clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     fake_openai.reply("Connected account reviewed privately; no useful result.")
     account = connect_google(rpc, browser, fake_google, "dana@acme.com")
     wait_calls(rpc, fake_openai, 1)
 
-    fake_google.offline = True
+    online_handle = fake_google.handle_async_request
+    offline = True
+
+    async def maybe_offline(request: httpx.Request) -> httpx.Response:
+        if offline:
+            raise httpx.ConnectError("All connection attempts failed", request=request)
+        return await online_handle(request)
+
+    monkeypatch.setattr(fake_google, "handle_async_request", maybe_offline)
     caplog.set_level(logging.WARNING, logger="atlas.api.source_observers")
     gmail_tells_atlas(account, clock)
 
@@ -81,7 +90,7 @@ def test_transient_network_drop_logs_one_line_warning_and_recovers(
     assert all("\n" not in r.getMessage() for r in warnings)
     assert any("ConnectError" in r.getMessage() for r in warnings)
 
-    fake_google.offline = False
+    offline = False
     fake_openai.reply("Read the new email quietly.")
     fake_google.mailbox("dana@acme.com").add(
         Mail(
@@ -287,6 +296,15 @@ def test_routine_filter_network_drop_logs_warning_while_bug_logs_error(
         )
 
 
+def _notes_app(app_id: str, name: str, url: str, checked_at: float) -> meeting_notes.NotesApp:
+    return meeting_notes.NotesApp(
+        app_id,
+        name,
+        NotesListing(tool="list_meetings", arguments={}),
+        SavedMcp(app_id, name, url, "oauth", "dynamic", 1, 1, [], checked_at, "connected", None),
+    )
+
+
 def test_brief_delivery_notes_poll_network_drop_logs_warning_while_bug_logs_error(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -301,45 +319,13 @@ def test_brief_delivery_notes_poll_network_drop_logs_warning_while_bug_logs_erro
         attendees=["buyer@acme.com"],
         accepted=True,
     )
-    app_one = meeting_notes.NotesApp(
-        "granola",
-        "Granola",
-        NotesListing(tool="list_meetings", arguments={}),
-        SavedMcp(
-            "mcp-1",
-            "Granola",
-            "https://mcp.granola.ai/mcp",
-            "oauth",
-            "dynamic",
-            1,
-            1,
-            [],
-            now.timestamp(),
-            "connected",
-            None,
-        ),
-    )
-    app_two = meeting_notes.NotesApp(
-        "other",
-        "Other Notes",
-        NotesListing(tool="list_meetings", arguments={}),
-        SavedMcp(
-            "mcp-2",
-            "Other Notes",
-            "https://notes.example/mcp",
-            "oauth",
-            "dynamic",
-            1,
-            1,
-            [],
-            now.timestamp(),
-            "connected",
-            None,
-        ),
-    )
+    apps = [
+        _notes_app("granola", "Granola", "https://mcp.granola.ai/mcp", now.timestamp()),
+        _notes_app("other", "Other Notes", "https://notes.example/mcp", now.timestamp()),
+    ]
 
     def connected_apps(_database: Any) -> list[meeting_notes.NotesApp]:
-        return [app_one, app_two]
+        return apps
 
     async def fake_listing(*_args: Any, **_kwargs: Any) -> CalendarListResult:
         return CalendarListResult(

@@ -200,7 +200,6 @@ class FakeGoogle(httpx.AsyncBaseTransport):
         # Set, each change times out before Calendar made it: nothing changes.
         self.drop_event_changes = False
         self.lose_upload_response = False
-        self.offline = False
 
     def provider(self) -> Provider:
         """The engine's Google provider: the fake's OAuth client, on this transport."""
@@ -393,8 +392,6 @@ class FakeGoogle(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         recorded = _record(request, await request.aread())
         self.requests.append(recorded)
-        if self.offline:
-            raise httpx.ConnectError("All connection attempts failed", request=request)
         scripted = self._answers.get(
             (
                 request.method,
