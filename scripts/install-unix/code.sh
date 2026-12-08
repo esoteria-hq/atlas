@@ -112,6 +112,45 @@ get_packages() {
   [ -x "$atlas" ] || fail 7 "the packages installed, but $atlas isn't there."
 }
 
+# The TypeScript and React types the Canvas compiler checks a Canvas with
+# (docs/adr/2026-10-31-canvases-compile-on-the-server.md), from npm's registry at the version and
+# integrity the desktop's lockfile pins, in the code's desktop/node_modules, where
+# desktop/canvas/compile.mjs finds them. Atlas runs without them; it makes no Canvas.
+get_canvas_compiler() {
+  for package in typescript @types/react csstype; do
+    get_npm_package "$package" && continue
+    say_note "Atlas couldn't download $package, which it makes Canvases with, so it can't make one yet. Run this again to try once more."
+    return 0
+  done
+}
+
+get_npm_package() {
+  pinned=$(sed -n "s|^    \"$1\": \[\"$1@\([^\"]*\)\", .*\"\(sha512-[^\"]*\)\"\],\$|\1 \2|p" "$code/desktop/bun.lock" 2>/dev/null)
+  [ -n "$pinned" ] || return 1
+  version=${pinned% *}
+  folder="$code/desktop/node_modules/$1"
+  [ "$(version_of "$folder")" = "$version" ] && return 0
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-npm.XXXXXX") || return 1
+  url="https://registry.npmjs.org/$1/-/${1##*/}-$version.tgz"
+  if quietly download -fsSL --retry 3 -o "$scratch/package.tgz" "$url" &&
+    [ "$(integrity_of "$scratch/package.tgz")" = "${pinned#* }" ] &&
+    mkdir "$scratch/package" && quietly tar -xzf "$scratch/package.tgz" -C "$scratch/package" --strip-components 1 &&
+    mkdir -p "$(dirname "$folder")" && rm -rf "$folder" && mv "$scratch/package" "$folder"; then
+    rm -rf "$scratch"
+    return 0
+  fi
+  rm -rf "$scratch"
+  return 1
+}
+
+version_of() { "$python" -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$1/package.json" 2>/dev/null; }
+
+# A file's integrity as npm and bun.lock write it: sha512- and its SHA-512 in base64.
+integrity_of() {
+  "$python" -I -c 'import base64, hashlib, sys
+print("sha512-" + base64.b64encode(hashlib.sha512(open(sys.argv[1], "rb").read()).digest()).decode())' "$1"
+}
+
 # The `atlas` command a terminal runs: a link in ~/.local/bin, where Claude Code and Codex put
 # theirs, to the engine's own. An `atlas` there that isn't this link is the user's and stays.
 command_link() { echo "$HOME/.local/bin/atlas"; }

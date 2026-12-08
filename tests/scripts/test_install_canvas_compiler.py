@@ -78,6 +78,6 @@ def test_a_package_that_isn_t_the_one_bun_lock_pins_is_left_out_and_the_install_
     assert installed.stdout.splitlines()[-1] == "done\thttp://127.0.0.1:8700"
     assert "typescript" not in installed_versions(linux)
     assert (
-        "note\tAtlas couldn't get typescript from npm's registry, so it can't make Canvases yet."
-        " Run this again to try once more."
+        "note\tAtlas couldn't download typescript, which it makes Canvases with, so it can't make"
+        " one yet. Run this again to try once more."
     ) in installed.stdout.splitlines()
