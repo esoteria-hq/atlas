@@ -540,6 +540,10 @@ def _card(call: Call) -> ActionCard:
     )
 
 
+def _runs_somewhere() -> bool:
+    return cloud_computer_configured() or files_computer.commands_on_a_mac()
+
+
 def _offered(_toolset: str) -> JsonObject:
     return _SHELL if files_computer.commands_on_a_mac() else _SHELL_ON_THE_CLOUD_COMPUTER
 
@@ -555,6 +559,7 @@ register(
     "Shell",
     _SHELL,
     shell,
+    check_fn=_runs_somewhere,
     in_toolset=_offered,
     device="cloud computer",
     card=_card,

@@ -21,6 +21,7 @@ from atlas.store.db import connect
 from atlas.tools import coding_job_reads
 from atlas.tools.registry import ToolContext, definitions
 from atlas.tools.step_words import step_words
+from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc, RpcError
 from tests.waits import until
 
@@ -174,6 +175,7 @@ def test_beside_a_mac_asleep_a_search_says_it_reads_the_computer_atlas_runs_on(
 def test_shell_tells_of_a_command_on_a_mac_while_a_mac_app_runs_commands(
     devices: Devices, home: Path, connectors: list[str], on_the_mac: bool
 ) -> None:
+    name_cloud_computer()
     engine = EngineDevice(devices, platform="linux", home=home, name="atlas-box", kernel="6.8.0")
     devices.attach("mac-1", name="MacBook", platform="macos", connectors=connectors, line=_MacApp())
 
@@ -210,6 +212,7 @@ def test_on_a_mac_with_no_cloud_computer_shell_is_offered_only_while_its_app_run
 def test_on_a_pc_shell_tells_of_no_mac_and_a_command_runs_on_the_pc(
     devices: Devices, home: Path
 ) -> None:
+    name_cloud_computer()
     engine = EngineDevice(devices, platform="win32", home=home)
     devices.attach(
         "pc-1", name="DESKTOP-1", platform="windows", connectors=["mac_commands"], line=_MacApp()
@@ -269,6 +272,7 @@ def test_on_the_server_beside_only_a_windows_pc_shell_takes_no_machine_id(
     devices: Devices, home: Path
 ) -> None:
     config.serve_as("dana")
+    name_cloud_computer()
     devices.attach("pc-1", name="Dana's PC", platform="windows", connectors=[], line=_MacApp())
 
     EngineDevice(devices, platform="linux", home=home, name="atlas-dana").tick(0)
@@ -317,6 +321,7 @@ def test_on_the_server_a_mac_app_keeps_shells_mac_path(
     devices: Devices, home: Path, remembered: list[tuple[str, str, list[str]]]
 ) -> None:
     config.serve_as("dana")
+    name_cloud_computer()
     before = next(t for t in definitions("chat") if t["name"] == "Shell")
     for device_id, platform, connectors in remembered:
         devices.attach(
