@@ -13,7 +13,6 @@ import {
   type ChatState,
   ERRORS,
   isStreaming,
-  type Reply,
   type StartedFrom,
   type Transcript,
   type TranscriptMessage,
@@ -26,26 +25,30 @@ export const isGone = (error: unknown) =>
 export type OpenSession = ReturnType<typeof createOpenSession>;
 
 type ReplyEnding = Extract<SessionEvent, { type: "message.complete" }>;
-type FollowedReply = {
-  ending: () => ReplyEnding | undefined;
-  holdFor: (messageId: number) => Reply | undefined;
+type ModelHold = {
+  replyId: string;
+  askId: string;
+  messageId: number | null;
+  taskId: string | null;
 };
 
 const KEPT_CHATS = 20;
 
-function modelHold(messages: TranscriptMessage[]) {
-  const at = messages.at(-1);
-  const offset = at && isStreaming(at) ? -2 : -1;
-  const notice = messages.at(offset);
-  const asked = messages.at(offset - 1);
-  if (
-    notice?.role === "atlas" &&
-    notice.status === "error" &&
-    notice.error === ERRORS.heldOnModel &&
-    asked?.role === "rep" &&
-    asked.messageId !== null
-  )
-    return { messageId: asked.messageId, notice };
+function withoutModelHold(messages: TranscriptMessage[], replyId: string): TranscriptMessage[] {
+  return messages.flatMap((reply): TranscriptMessage[] => {
+    if (reply.role !== "atlas" || reply.id !== replyId) return [reply];
+    return reply.parts.length || reply.callIds.length
+      ? [{ ...reply, status: "cleared-model-hold", error: null }]
+      : [];
+  });
+}
+
+function heldOnModel(ending: ReplyEnding | undefined): boolean {
+  return (
+    ending?.payload.status === "error" &&
+    ending.payload.held === true &&
+    ending.payload.reason === "model_off"
+  );
 }
 
 function leavesModelHold({ turn, turn_id }: TurnStatePayload): boolean {
@@ -77,8 +80,28 @@ export function createOpenSession(
   let readThisVisit = false;
   let newestEnding: ReplyEnding | undefined;
   let newestTurn: TurnStatePayload | undefined;
+  let heldReply: ModelHold | undefined;
+  let seenThrough: number | undefined;
   let soughtThisVisit = new Map<string, number>();
   const missedCards = new Map<string, Set<string>>();
+
+  const clearHold = () => {
+    const previous = heldReply;
+    heldReply = undefined;
+    if (previous)
+      update(({ messages }) => ({ messages: withoutModelHold(messages, previous.replyId) }));
+  };
+
+  const loseContinuity = () => {
+    newestEnding = undefined;
+    clearHold();
+  };
+
+  const hear = (event: SessionEvent) => {
+    if (seenThrough !== undefined && event.seq > seenThrough + 1) loseContinuity();
+    seenThrough = event.seq;
+    onEvent(event);
+  };
 
   const watch = () => {
     const mine = generation;
@@ -98,44 +121,62 @@ export function createOpenSession(
     readThisVisit = false;
     newestEnding = undefined;
     newestTurn = undefined;
+    heldReply = undefined;
+    seenThrough = undefined;
     soughtThisVisit = new Map();
     stopSessionEvents?.();
-    stopSessionEvents = sessionId ? engine.onSession(sessionId, onEvent) : undefined;
+    stopSessionEvents = sessionId ? engine.onSession(sessionId, hear) : undefined;
     update(() => ({ sessionId, refreshWhenBack: false, startedFrom: null, ...state }));
   };
 
   const load = async (sessionId: string, { followingRun = false } = {}) => {
     generation += 1;
     const current = watch();
-    const held = followingRun ? modelHold($chat.get().messages) : undefined;
-    const turnId = newestTurn?.turn_id;
-    const followed: FollowedReply | undefined = held
-      ? {
-          ending: () => newestEnding,
-          holdFor: (messageId) => {
-            const ended = newestEnding?.payload;
-            if (
-              held.messageId === messageId &&
-              ended?.held &&
-              ended.reason === "model_off" &&
-              (!newestTurn ||
-                (!leavesModelHold(newestTurn) && (turnId == null || turnId === newestTurn.turn_id)))
-            )
-              return held.notice;
-          },
-        }
-      : undefined;
+    if (!followingRun) clearHold();
+    const captured = heldReply;
+    const before = $chat.get().messages;
+    const notice = captured && before.find((message) => message.id === captured.replyId);
+    const asked = captured && before.find((message) => message.id === captured.askId);
+    const messageId = captured?.messageId ?? (asked?.role === "rep" ? asked.messageId : null);
     update(() => ({ opening: true, refreshWhenBack: false }));
     try {
-      const keepShown = readThisVisit;
-      if (
-        await showStored(engine, transcript, sessionId, current, {
-          copies,
-          keepShown,
-          followed,
-        })
-      )
-        readThisVisit = true;
+      const resumed = await engine.request("session.resume", { session_id: sessionId });
+      if (!current()) return;
+      if (seenThrough !== undefined && resumed.latest_seq > seenThrough) loseContinuity();
+      seenThrough = Math.max(seenThrough ?? 0, resumed.latest_seq);
+      const inflight =
+        captured && newestEnding && newestEnding.seq > resumed.latest_seq ? null : resumed.inflight;
+      update(({ messages }) => ({
+        messages: withInflight(messages, inflight, transcript.newReply),
+      }));
+      const history = await pageOf(engine, sessionId, null);
+      copies?.write(sessionId, history);
+      if (!current()) return;
+      update(({ messages, older }) => {
+        const earlier = readThisVisit ? shownBefore(messages, history) : [];
+        const shown = withHistory(messages, history.messages);
+        const tail = history.messages.at(-1);
+        if (
+          captured &&
+          captured === heldReply &&
+          heldOnModel(newestEnding) &&
+          tail?.role === "rep" &&
+          tail.id === messageId &&
+          notice?.role === "atlas"
+        ) {
+          captured.messageId = messageId;
+          const last = shown.at(-1);
+          shown.splice(last && isStreaming(last) ? -1 : shown.length, 0, notice);
+        } else if (captured && captured === heldReply) {
+          heldReply = undefined;
+        }
+        return {
+          opening: false,
+          older: earlier.length ? older : (history.older ?? null),
+          messages: withNextLooks([...earlier, ...shown], history.next_looks),
+        };
+      });
+      readThisVisit = true;
     } catch (error) {
       if (!current()) return;
       if (error instanceof EngineError && error.code === null) {
@@ -160,24 +201,34 @@ export function createOpenSession(
     showsRun({ ending }: { ending?: ReplyEnding } = {}): boolean {
       if (ending) newestEnding = ending;
       const { messages, opening, sessionId } = $chat.get();
-      if (aReplyStreams(messages)) {
-        const held = ending && modelHold(messages);
-        if (held)
-          update(() => ({ messages: messages.filter((message) => message !== held.notice) }));
+      const streaming = messages.find(isStreaming);
+      if (streaming) {
+        if (ending) {
+          clearHold();
+          const asked = messages.filter((message) => message.role === "rep").at(-1);
+          if (heldOnModel(ending) && asked)
+            heldReply = {
+              replyId: streaming.id,
+              askId: asked.id,
+              messageId: asked.messageId,
+              taskId: newestTurn && !leavesModelHold(newestTurn) ? newestTurn.turn_id : null,
+            };
+        }
         return true;
       }
       if (!opening && sessionId) void load(sessionId, { followingRun: true });
       return false;
     },
     observeTurn(turn: TurnStatePayload) {
-      const { sessionId, messages } = $chat.get();
+      const { sessionId } = $chat.get();
       if (turn.session_id !== sessionId) return;
       if (newestTurn && turn.built_at < newestTurn.built_at) return;
-      const changedTask = newestTurn?.turn_id != null && newestTurn.turn_id !== turn.turn_id;
       newestTurn = turn;
-      if (!changedTask && !leavesModelHold(turn)) return;
-      const held = modelHold(messages);
-      if (held) update(() => ({ messages: messages.filter((message) => message !== held.notice) }));
+      if (
+        heldReply &&
+        (leavesModelHold(turn) || (heldReply.taskId !== null && heldReply.taskId !== turn.turn_id))
+      )
+        clearHold();
     },
     /** Atlas said something by itself: read the open session again to show it, unless a reply
      * is streaming in it, whose own events are on screen. */
@@ -193,6 +244,7 @@ export function createOpenSession(
         if (engine.state !== "open") update(() => ({ refreshWhenBack: true }));
         return;
       }
+      clearHold();
       keep();
       switchTo(sessionId, kept.get(sessionId) ?? keptPage(copies?.read(sessionId)));
       void load(sessionId);
@@ -215,6 +267,7 @@ export function createOpenSession(
       await showOlderOnce();
     },
     startNew(from: StartedFrom | null = null) {
+      clearHold();
       keep();
       switchTo(null, { messages: [], opening: false, older: null, startedFrom: from });
     },
@@ -222,7 +275,7 @@ export function createOpenSession(
     listen(): () => void {
       update(() => ({ connection: engine.state }));
       const sessionId = $chat.get().sessionId;
-      if (sessionId) stopSessionEvents = engine.onSession(sessionId, onEvent);
+      if (sessionId) stopSessionEvents = engine.onSession(sessionId, hear);
       const stopState = engine.onState((connection) => {
         update(() => ({ connection }));
         const { sessionId, refreshWhenBack } = $chat.get();
@@ -230,7 +283,10 @@ export function createOpenSession(
           void load(sessionId, { followingRun: true });
       });
       const stopStale = engine.onStale((stale) => {
-        if (stale === $chat.get().sessionId) void load(stale, { followingRun: true });
+        if (stale !== $chat.get().sessionId) return;
+        loseContinuity();
+        seenThrough = undefined;
+        void load(stale);
       });
       return () => {
         stopState();
@@ -255,47 +311,6 @@ function keepChat(kept: Map<string, KeptChat>, chat: ChatState) {
   kept.set(sessionId, { messages, older });
   const oldest = kept.keys().next();
   if (kept.size > KEPT_CHATS && !oldest.done) kept.delete(oldest.value);
-}
-
-async function showStored(
-  engine: EngineClient,
-  transcript: Transcript,
-  sessionId: string,
-  current: () => boolean,
-  {
-    copies,
-    keepShown,
-    followed,
-  }: {
-    copies: ChatCopies | null;
-    keepShown: boolean;
-    followed?: FollowedReply;
-  },
-): Promise<boolean> {
-  const resumed = await engine.request("session.resume", { session_id: sessionId });
-  if (!current()) return false;
-  transcript.update(({ messages }) => {
-    const ending = followed?.ending();
-    const inflight = ending && ending.seq > resumed.latest_seq ? null : resumed.inflight;
-    return { messages: withInflight(messages, inflight, transcript.newReply) };
-  });
-  const history = await pageOf(engine, sessionId, null);
-  copies?.write(sessionId, history);
-  if (!current()) return false;
-  transcript.update(({ messages, older }) => {
-    const earlier = keepShown ? shownBefore(messages, history) : [];
-    const shown = withHistory(messages, history.messages);
-    const tail = history.messages.at(-1);
-    const notice = tail?.role === "rep" ? followed?.holdFor(tail.id) : undefined;
-    const last = shown.at(-1);
-    if (notice) shown.splice(last && isStreaming(last) ? -1 : shown.length, 0, notice);
-    return {
-      opening: false,
-      older: earlier.length ? older : (history.older ?? null),
-      messages: withNextLooks([...earlier, ...shown], history.next_looks),
-    };
-  });
-  return true;
 }
 
 function shownBefore(messages: TranscriptMessage[], page: SessionHistoryResult) {

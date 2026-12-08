@@ -5,10 +5,16 @@ import type { FakeEngine } from "./fake-engine";
 
 /** The engine says the chat's turn is `turn`, fresh for `freshFor` seconds, on every open socket
  * (the desktop keeps each chat's by its session id). */
-export function sayTurn(engine: FakeEngine, sessionId: string, turn: Turn, freshFor = 90): void {
+export function sayTurn(
+  engine: FakeEngine,
+  sessionId: string,
+  turn: Turn,
+  freshFor = 90,
+  turnId = `turn-of-${sessionId}`,
+): void {
   const payload: TurnStatePayload = {
     session_id: sessionId,
-    turn_id: `turn-of-${sessionId}`,
+    turn_id: turnId,
     turn,
     built_at: Date.now() / 1000,
     fresh_for: freshFor,

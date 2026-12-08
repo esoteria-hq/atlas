@@ -266,7 +266,7 @@ describe("the Session page's replies", () => {
     expect(sessionCalls(engine).filter((method) => method === "prompt.submit")).toHaveLength(1);
   });
 
-  it("only an accepted Dismiss clears the held reply when there is no live run to stop", async () => {
+  it("only an accepted idle Dismiss clears the hold and leaves already sent words", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
     const prompt = "Confirm the paper beacon.";
@@ -297,6 +297,7 @@ describe("the Session page's replies", () => {
         updated_at: 2,
       });
       sayTurn(engine, run.sessionId, { state: "held" });
+      run.send("I found the paper beacon.");
       run.fail("Out of credit.", { held: true, reason: "model_off" });
     });
     const log = within(sessionLog());
@@ -310,6 +311,124 @@ describe("the Session page's replies", () => {
     await log.findByText("Stopped");
     expect(log.queryByText(notice)).not.toBeInTheDocument();
     expect(log.queryByRole("button", { name: "Ask it again" })).not.toBeInTheDocument();
+    expect(log.getByText("I found the paper beacon.")).toBeInTheDocument();
+  });
+
+  it("an answer to a typed follow-up clears the earlier hold on the same task", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    const notice = "Atlas will answer this once its model is back.";
+    await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      sayTurn(engine, run.sessionId, { state: "held" });
+      run.fail("Out of credit.", { held: true, reason: "model_off" });
+    });
+    const log = within(sessionLog());
+    expect(log.getByText(notice)).toBeInTheDocument();
+
+    await user.type(messageBox(), "Use the blue beacon instead.{Enter}");
+    const retry = await engine.nextRun();
+    expect(retry.sessionId).toBe(run.sessionId);
+    await engineDoes(() => sayTurn(engine, run.sessionId, { state: "working" }));
+    expect(log.getByText(notice)).toBeInTheDocument();
+    await engineDoes(() => {
+      retry.send("The blue beacon is ready.");
+      retry.complete();
+      sayTurn(engine, run.sessionId, { state: "idle", ended: "answered" });
+    });
+    expect(log.getByText("The blue beacon is ready.")).toBeInTheDocument();
+    expect(log.queryByText(notice)).not.toBeInTheDocument();
+    expect(log.getAllByRole("button", { name: "Ask it again" })).toHaveLength(1);
+  });
+
+  it("a different turn does not inherit the prior task's hold", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    const notice = "Atlas will answer this once its model is back.";
+    await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      sayTurn(engine, run.sessionId, { state: "held" });
+      run.fail("Out of credit.", { held: true, reason: "model_off" });
+    });
+    const log = within(sessionLog());
+    expect(log.getByText(notice)).toBeInTheDocument();
+
+    await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+    await engine.nextRun();
+    await engineDoes(() => sayTurn(engine, run.sessionId, { state: "working" }, 90, "next-turn"));
+    expect(log.getAllByText("Confirm the paper beacon.")).toHaveLength(2);
+    expect(log.queryByText(notice)).not.toBeInTheDocument();
+  });
+
+  it("does not restore a stopped hold from a pending read when the same task continues", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    const notice = "Atlas will answer this once its model is back.";
+    await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      sayTurn(engine, run.sessionId, { state: "held" });
+      run.fail("Out of credit.", { held: true, reason: "model_off" });
+    });
+    const read = engine.handlers["session.history"];
+    const pending: (() => void)[] = [];
+    engine.handlers["session.history"] = (params, exchange) =>
+      pending.push(() => read(params, exchange));
+    await engineDoes(() =>
+      engine.continueElsewhere(run.sessionId).fail("Out of credit.", {
+        held: true,
+        reason: "model_off",
+      }),
+    );
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await engineDoes(() => sayTurn(engine, run.sessionId, { state: "idle", ended: "stopped" }));
+    const log = within(sessionLog());
+    expect(log.queryByText(notice)).not.toBeInTheDocument();
+    await engineDoes(() => sayTurn(engine, run.sessionId, { state: "working" }));
+    engine.handlers["session.history"] = read;
+    await engineDoes(() => pending.forEach((reply) => reply()));
+    expect(log.queryByText(notice)).not.toBeInTheDocument();
+  });
+
+  it("does not reuse an old model hold if reconnect cannot replay the newer ending", async () => {
+    const engine = new FakeEngine({ replayEvents: 1 });
+    const { user, messageBox } = await openSessionPage(engine);
+    const notice = "Atlas will answer this once its model is back.";
+    await user.type(messageBox(), "Confirm the paper beacon.{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => {
+      sayTurn(engine, run.sessionId, { state: "held" });
+      run.fail("Out of credit.", { held: true, reason: "model_off" });
+    });
+    expect(within(sessionLog()).getByText(notice)).toBeInTheDocument();
+
+    const read = engine.handlers["session.history"];
+    engine.handlers["session.history"] = () => undefined;
+    await engineDoes(() =>
+      engine.continueElsewhere(run.sessionId).fail("Out of credit.", {
+        held: true,
+        reason: "model_off",
+      }),
+    );
+    await waitFor(() => expect(sessionCalls(engine)).toContain("session.history"));
+    engine.handlers["session.history"] = read;
+    const releaseConnection = engine.holdOpening();
+    await engineDoes(() => engine.drop());
+    engine.continueElsewhere(run.sessionId).fail("Model allowance used up.", {
+      held: true,
+      reason: "allowance_used",
+    });
+    engine.title(run.sessionId, "Paper beacon");
+    await engineDoes(releaseConnection);
+    await waitFor(() =>
+      expect(
+        sessionCalls(engine).filter((method) => method === "session.history").length,
+      ).toBeGreaterThan(1),
+    );
+    await engineDoes(() => sayTurn(engine, run.sessionId, { state: "held" }));
+    expect(within(sessionLog()).queryByText(notice)).not.toBeInTheDocument();
   });
 
   it.each([false, true])(
