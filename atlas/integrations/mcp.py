@@ -24,7 +24,8 @@ PROTOCOL_VERSION = "2025-06-18"
 _ACCEPT = "application/json, text/event-stream"
 _INITIALIZE, _CALL = 1, 2
 # The most pages of a tool list Atlas reads: a server that pages on past it lists too much.
-_MOST_PAGES = 20
+MOST_PAGES = 20
+_MOST_PAGES = MOST_PAGES
 # The MCP annotations Auto Review's reviewer is given (the 2025-06-18 spec's `ToolAnnotations`):
 # the title as words, each hint as true or false.
 ANNOTATIONS = ("title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
@@ -236,13 +237,16 @@ async def list_tools(
     )
 
 
-def _valid_definition(value: object) -> bool:
+def valid_definition(value: object) -> bool:
     entry = json_object(value)
     schema = entry.get("inputSchema")
     return isinstance(entry.get("name"), str) and bool(entry["name"]) and isinstance(schema, dict)
 
 
-def _tool(listed: object) -> McpTool | None:
+_valid_definition = valid_definition
+
+
+def parse_tool(listed: object) -> McpTool | None:
     entry = json_object(listed)
     name = entry.get("name")
     if not isinstance(name, str) or not name:
@@ -263,6 +267,9 @@ def _tool(listed: object) -> McpTool | None:
         annotations,
         _app(json_object(entry.get("_meta"))),
     )
+
+
+_tool = parse_tool
 
 
 def _app(meta: dict[str, Any]) -> str:
@@ -453,7 +460,7 @@ def _raise_for_status(response: httpx.Response, server: str) -> None:
         )
 
 
-def _valid_tool_result(result: dict[str, Any]) -> bool:
+def valid_tool_result(result: dict[str, Any]) -> bool:
     content = result.get("content", [])
     if not isinstance(content, list):
         return False
@@ -470,6 +477,9 @@ def _valid_tool_result(result: dict[str, Any]) -> bool:
         if entry["type"] == "text" and not isinstance(entry.get("text"), str):
             return False
     return True
+
+
+_valid_tool_result = valid_tool_result
 
 
 def tool_answer(result: dict[str, Any], server: str) -> dict[str, Any]:

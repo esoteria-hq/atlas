@@ -6,6 +6,7 @@ import type {
   McpConnectionView,
   McpPresetView,
   McpStartResult,
+  McpTransport,
 } from "../../../contract/generated";
 import { answerOf, reason } from "../../api";
 import { MCP_KEY, finishMcpSignIn, useCustomMcp, useMcpCatalog } from "../../api/custom-mcp";
@@ -47,7 +48,11 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
       !(reconnect && c.id === initial?.id) &&
       c.name.trim().toLowerCase() === name.trim().toLowerCase(),
   )?.name;
+  const [transport, setTransport] = useState<McpTransport>(initial?.transport ?? "http");
   const [url, setUrl] = useState(initial?.url ?? preset?.url ?? asked?.url ?? "");
+  const [command, setCommand] = useState(initial?.command ?? "");
+  const [argsText, setArgsText] = useState((initial?.args ?? []).join(" "));
+  const [envText, setEnvText] = useState("");
   const [auth, setAuth] = useState<McpAuth>(initial?.auth ?? preset?.auth ?? "anonymous");
   const [token, setToken] = useState("");
   const [reveal, setReveal] = useState(false);
@@ -74,18 +79,31 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
       }
       settle();
     };
+    const parsedEnv =
+      transport === "stdio" ? parseEnvLines(envText) : { ok: true as const, value: {} };
+    if (!parsedEnv.ok) return failed(new Error(parsedEnv.error));
     controllerRef.current = new AbortController();
     const started = await attempt(
       engine
         .once("mcp.start", {
           name,
-          url,
-          auth,
-          ...((preset?.id ?? initial?.preset_id)
-            ? { preset_id: preset?.id ?? initial?.preset_id }
-            : {}),
+          transport,
+          ...(transport === "stdio"
+            ? {
+                auth: "anonymous" as const,
+                command: command.trim(),
+                args: parseCommandArgs(argsText),
+                env: parsedEnv.value,
+              }
+            : {
+                url,
+                auth,
+                ...((preset?.id ?? initial?.preset_id)
+                  ? { preset_id: preset?.id ?? initial?.preset_id }
+                  : {}),
+                ...(auth === "bearer" ? { token } : {}),
+              }),
           ...(reconnect && initial ? { connection_id: initial.id } : {}),
-          ...(auth === "bearer" ? { token } : {}),
         })
         .then(answerOf),
     );
@@ -106,6 +124,7 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
       setSetup(answer);
     }
     setToken("");
+    setEnvText("");
     setSelected(answer.tools.filter((t) => t.enabled).map((t) => t.name));
     settle();
   };
@@ -137,8 +156,16 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
     taken: taken ?? null,
     name,
     setName,
+    transport,
+    setTransport,
     url,
     setUrl,
+    command,
+    setCommand,
+    argsText,
+    setArgsText,
+    envText,
+    setEnvText,
     auth,
     setAuth,
     token,
@@ -153,6 +180,48 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
     inspect,
     connect,
   };
+}
+
+function parseCommandArgs(text: string): string[] {
+  const args: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | null = null;
+  for (const ch of text) {
+    if (quote) {
+      if (ch === quote) quote = null;
+      else current += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (/\s/.test(ch)) {
+      if (current) {
+        args.push(current);
+        current = "";
+      }
+    } else {
+      current += ch;
+    }
+  }
+  if (current) args.push(current);
+  return args;
+}
+
+function parseEnvLines(
+  text: string,
+): { ok: true; value: Record<string, string> } | { ok: false; error: string } {
+  const env: Record<string, string> = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) {
+      return {
+        ok: false,
+        error: `Use KEY=VALUE format for environment variables (bad line: ${line}).`,
+      };
+    }
+    env[line.slice(0, eq).trim()] = line.slice(eq + 1);
+  }
+  return { ok: true, value: env };
 }
 
 function useSetupLifetime(engine: EngineClient) {

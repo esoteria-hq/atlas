@@ -4438,6 +4438,8 @@ export interface CostReadResult {
 
 export type McpAuth = "anonymous" | "bearer" | "oauth";
 
+export type McpTransport = "http" | "stdio";
+
 export type BusinessCategory =
   | "communication"
   | "sales"
@@ -4475,16 +4477,24 @@ export interface McpConnectionView {
   tools: McpToolView[];
   checked_at: number;
   preset_id?: string | null;
+  transport?: McpTransport | null;
+  command?: string;
+  args?: string[];
+  env_keys?: string[];
 }
 
 export interface McpStartParams {
   request_key?: string | null;
   name: string;
-  url: string;
-  auth: McpAuth;
+  url?: string;
+  auth?: McpAuth;
   token?: string | null;
   connection_id?: string | null;
   preset_id?: string | null;
+  transport?: McpTransport;
+  command?: string | null;
+  args?: string[];
+  env?: { [key: string]: string };
 }
 
 export interface McpStartResult {

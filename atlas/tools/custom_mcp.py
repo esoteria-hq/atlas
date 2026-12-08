@@ -9,10 +9,11 @@ import httpx
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
+from atlas import config
 from atlas import hosted_mcp_catalog as hosted
 from atlas.authority import AuthorityChanged, guarded
 from atlas.connections import custom_mcp as live
-from atlas.integrations import mcp
+from atlas.integrations import mcp, mcp_stdio
 from atlas.integrations.custom_mcp import endpoint
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import Providers
@@ -67,6 +68,10 @@ def listed(context: ToolContext) -> list[tuple[SavedMcp, str]]:
 
 
 def _status(connection: SavedMcp) -> str:
+    if connection.transport == "stdio":
+        if not config.self_hosted():
+            return "error"
+        return "ready" if connection.state == "connected" else "needsAuth"
     try:
         hosted.require_url(connection.url, connection.preset_id)
     except ValueError:
@@ -74,9 +79,15 @@ def _status(connection: SavedMcp) -> str:
     return "ready" if connection.state == "connected" else "needsAuth"
 
 
+def _server_label(connection: SavedMcp) -> str:
+    if connection.transport == "stdio":
+        return f"stdio:{connection.command}"
+    return connection.url
+
+
 def _names(connection: SavedMcp) -> set[str]:
     names = {"custom_mcp", connection.id}
-    if preset := hosted.at(connection.url):
+    if connection.transport == "http" and (preset := hosted.at(connection.url)):
         names |= {preset.id, preset.service_id}
     return names
 
@@ -96,7 +107,7 @@ async def search(args: JsonObject, context: ToolContext) -> list[JsonObject]:
             continue
         if named and named not in _names(connection) | {connection.name}:
             continue
-        preset = hosted.at(connection.url)
+        preset = hosted.at(connection.url) if connection.transport == "http" else None
         guide = usage_reference(context, preset.guide, preset.reference) if preset else None
         for tool in connection.tools:
             if not tool["enabled"]:
@@ -114,7 +125,7 @@ async def search(args: JsonObject, context: ToolContext) -> list[JsonObject]:
                         "about": tool["description"],
                         "input_schema": tool["input_schema"],
                         "runs": "inspect",
-                        "server": connection.url,
+                        "server": _server_label(connection),
                     }
                 )
                 if preset and guide:
@@ -142,27 +153,52 @@ def chosen_connection(args: JsonObject, context: ToolContext) -> SavedMcp:
 
 
 def _binding(connection: SavedMcp, tool: JsonObject, arguments: JsonObject) -> str:
-    return hashlib.sha256(
-        json.dumps(
-            [
-                connection.id,
-                connection.url,
-                connection.generation,
-                connection.revision,
-                tool["digest"],
-                arguments,
-            ],
-            sort_keys=True,
-        ).encode()
-    ).hexdigest()
+    payload: list[object] = [
+        connection.id,
+        connection.url,
+        connection.generation,
+        connection.revision,
+        tool["digest"],
+        arguments,
+    ]
+    if connection.transport == "stdio":
+        payload.extend([connection.transport, connection.command, list(connection.args)])
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 def _reviewed(connection: SavedMcp, tool: JsonObject, arguments: JsonObject) -> str:
-    return hashlib.sha256(
-        json.dumps(
-            [connection.id, connection.url, tool["digest"], arguments], sort_keys=True
-        ).encode()
-    ).hexdigest()
+    payload: list[object] = [connection.id, connection.url, tool["digest"], arguments]
+    if connection.transport == "stdio":
+        payload.extend([connection.transport, connection.command, list(connection.args)])
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+async def _invoke(
+    current: SavedMcp,
+    providers: Providers,
+    tool: JsonObject,
+    arguments: JsonObject,
+    context: ToolContext,
+) -> JsonObject:
+    if current.transport == "stdio":
+        return await mcp_stdio.call_tool_result(
+            current.command,
+            current.args,
+            live.load_stdio_env(current),
+            tool["name"],
+            arguments,
+            server=current.name,
+            strict=True,
+        )
+    return await mcp.call_tool_result(
+        providers.custom_http,
+        current.url,
+        await live.token(context.database, providers, current, context.clock().timestamp()),
+        tool["name"],
+        arguments,
+        server=current.name,
+        strict=True,
+    )
 
 
 async def call(args: JsonObject, context: ToolContext) -> str:
@@ -201,7 +237,7 @@ async def call(args: JsonObject, context: ToolContext) -> str:
             "provider": "custom_mcp",
             "connection_id": current.id,
             "account": current.name,
-            "server": current.url,
+            "server": _server_label(current),
             "tool_contract": tool,
             "effect": effect,
             "requires_exact_review": True,
@@ -232,15 +268,7 @@ async def call(args: JsonObject, context: ToolContext) -> str:
         with guarded(guard):
             guard()
             sent = True
-            result = await mcp.call_tool_result(
-                providers.custom_http,
-                current.url,
-                await live.token(context.database, providers, current, context.clock().timestamp()),
-                tool["name"],
-                arguments,
-                server=current.name,
-                strict=True,
-            )
+            result = await _invoke(current, providers, tool, arguments, context)
         answer = mcp.tool_answer(result, current.name)
         await mcp_app_cards.capture(context, current, tool, arguments, result)
         return _result(current, tool, effect, answer, checked)
@@ -283,7 +311,7 @@ async def _effect(
             "custom_mcp",
             {
                 "connection_id": current.id,
-                "server": current.url,
+                "server": _server_label(current),
                 "tool_contract": {k: tool[k] for k in ("name", "description", "input_schema")},
                 "arguments": arguments,
             },
@@ -307,8 +335,11 @@ def _guard(
 ) -> None:
     if context.authority_guard:
         context.authority_guard()
-    endpoint(current.url)
-    hosted.require_url(current.url, current.preset_id)
+    if current.transport == "stdio":
+        mcp_stdio.require_self_hosted()
+    else:
+        endpoint(current.url)
+        hosted.require_url(current.url, current.preset_id)
     now = custom_mcp.get(context.database, current.id)
     active = next((t for t in now.tools if t["name"] == tool["name"] and t["enabled"]), None)
     allowed = {c.id for c in available(context)}

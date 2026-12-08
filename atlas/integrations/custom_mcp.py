@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Mapping, Sequence
 from typing import Any, cast
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
@@ -12,7 +13,7 @@ from atlas.apps import APPS, McpRoute
 from atlas.config import finance_switched_on, self_hosted
 from atlas.credential_values import contains
 from atlas.hosted_mcp_catalog import require_url
-from atlas.integrations import mcp
+from atlas.integrations import mcp, mcp_stdio
 from atlas.integrations.finance_apps import FINANCE_APPS
 from atlas.integrations.finance_mcp import FinanceMcp
 from atlas.integrations.mcp_sign_in import McpServer
@@ -93,15 +94,9 @@ def _local_refs(value: object) -> bool:
     return True
 
 
-async def discover(http: httpx.AsyncClient, url: str, token: str) -> list[dict[str, Any]]:
-    """Initialize and list bounded, valid contracts, never execute a business tool."""
-    endpoint(url)
-    require_url(url)
-    try:
-        async with asyncio.timeout(20):
-            listed = await mcp.list_tools(http, url, token, server="Custom MCP", strict=True)
-    except TimeoutError as error:
-        raise httpx.ReadTimeout("The MCP tool list exceeded its time limit.") from error
+def _validate_tools(
+    listed: list[mcp.McpTool], *, secrets: tuple[str, ...] = ()
+) -> list[dict[str, Any]]:
     if len(listed) > 500:
         raise ValueError("This server lists more tools than Atlas currently supports.")
     tools: list[dict[str, Any]] = []
@@ -125,12 +120,32 @@ async def discover(http: httpx.AsyncClient, url: str, token: str) -> list[dict[s
     encoded = json.dumps(tools, ensure_ascii=False)
     if len(encoded.encode()) > 1024 * 1024:
         raise ValueError("The server's tool definitions exceed Atlas's size limit.")
-    if contains(encoded, values=(token,)):
+    if secrets and contains(encoded, values=secrets):
         raise ValueError(
             "The server returned private credentials in tool definitions. "
             "Atlas cannot safely offer these tools."
         )
     return tools
+
+
+async def discover(http: httpx.AsyncClient, url: str, token: str) -> list[dict[str, Any]]:
+    """Initialize and list bounded, valid contracts, never execute a business tool."""
+    endpoint(url)
+    require_url(url)
+    try:
+        async with asyncio.timeout(20):
+            listed = await mcp.list_tools(http, url, token, server="Custom MCP", strict=True)
+    except TimeoutError as error:
+        raise httpx.ReadTimeout("The MCP tool list exceeded its time limit.") from error
+    return _validate_tools(listed, secrets=(token,) if token else ())
+
+
+async def discover_stdio(
+    command: str, args: Sequence[str], env: Mapping[str, str]
+) -> list[dict[str, Any]]:
+    """Initialize a local stdio MCP process and list bounded, valid contracts."""
+    listed = await mcp_stdio.list_tools(command, args, env, server="Custom MCP", strict=True)
+    return _validate_tools(listed, secrets=tuple(v for v in env.values() if v))
 
 
 def server(url: str, registration: str, metadata: str | None = None) -> McpServer:
