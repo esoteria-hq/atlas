@@ -409,3 +409,32 @@ def test_stop_cancels_an_approved_run_computer_command_card_on_the_mac(
     assert answer == {"status": "interrupted"}
     assert (ask["method"], cancelled) == ("commands.shell", ask["id"])
     assert listed["status"] == "unknown"
+
+
+def test_task_stop_cancels_an_approved_run_computer_command_card_on_the_mac(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        session = start_run(fake_openai, rpc, "RunComputerCommand", {"command": "sleep 60"})
+        rpc.events_until_complete()
+        [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+        card = waiting_card(rpc)
+        rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
+        ask = mac.next_ask()
+
+        answer = rpc.call("task.stop", {"task_id": task["id"]})
+        cancelled = mac.next_cancel()
+        listed = until(
+            lambda: next(
+                (
+                    c
+                    for c in rpc.call("approval.list", {"include_recent": True})["cards"]
+                    if c["id"] == card["id"] and c["status"] != "sending"
+                ),
+                None,
+            )
+        )
+
+    assert answer == {"accepted": True}
+    assert (ask["method"], cancelled) == ("commands.shell", ask["id"])
+    assert listed["status"] == "unknown"
