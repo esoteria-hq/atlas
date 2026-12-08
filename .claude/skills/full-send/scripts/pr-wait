@@ -15,13 +15,11 @@ Progress and errors that do not end the run go to stderr.
               run decides once that run completes; an older run it cancelled no
               longer counts, nor, while a rerun goes, the failures it reruns.
               A check skipped in that run passes (a path filter
-              skipped it), except a required one. A run from while the PR was a
-              draft, all of its jobs skipped, waits for the run marking it ready
-              starts. A finished run that skipped every job, a required one among
-              them, is such a draft run whenever it registered: a ready PR's
-              required checks skip only for a draft, and GitHub can register a
-              draft's runs minutes after the PR turns ready. A draft is never
-              green: CI skips a draft's jobs
+              skipped it), except a required one. On a ready PR, a finished run
+              that skipped every job is a draft run, whenever it registered: every
+              workflow runs a job for a ready PR, and GitHub can register a draft's
+              runs after the ready runs, even minutes after. The workflow waits for
+              a run that ran. A draft is never green: CI skips a draft's jobs
   ready      green, Greptile or Macroscope reviewed the current head, and no
               review thread is unresolved (default)
   any-change  stop after the first poll that prints an event, draft or not
@@ -31,11 +29,11 @@ Exit codes
   1  the condition cannot be met without action: the PR is a draft (`green` and
      `ready` print "draft: CI skips drafts, mark it ready (gh pr ready <pr>)"),
      a check failed, a check was cancelled (the line names the run to rerun),
-     a required check skipped or ended neutral, a run failed before creating any
-     job (a broken workflow file), a run has more jobs than one read returns, the
-     branch conflicts with its base, the PR closed, `ready` is blocked by
-     unresolved threads or a BEHIND branch, the base branch's required checks
-     could not be read, or GitHub stayed unreachable
+     a required check skipped or ended neutral, a run ended before creating any
+     job without succeeding (a broken workflow file), a run has more jobs than
+     one read returns, the branch conflicts with its base, the PR closed,
+     `ready` is blocked by unresolved threads or a BEHIND branch, the base
+     branch's required checks could not be read, or GitHub stayed unreachable
   2  bad arguments, unknown PR, or another pr-wait already watches this PR
 
 Events
@@ -113,9 +111,6 @@ query($owner: String!, $name: String!, $number: Int!) {
           isResolved path line
           comments(first: 100) { nodes { id url body author { login __typename } } }
         }
-      }
-      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) {
-        nodes { ... on ReadyForReviewEvent { createdAt } }
       }
       commits(last: 1) {
         nodes {
@@ -272,51 +267,44 @@ def run_row(run: Json, bucket: str, conclusion: str = "") -> Json:
     }
 
 
-def ran_as_draft(suite: Json, ready_at: str | None, required: set[str]) -> bool:
-    """A finished run that skipped every job, from before the PR was last marked ready or with a
-    required check among its jobs: CI skips drafts, and only a draft's run skips a required check."""
-    return (
-        suite["status"] == "COMPLETED"
-        and all(row["conclusion"] == "skipped" for row in suite["rows"])
-        and (
-            bool(ready_at) and suite["workflowRun"]["createdAt"] < ready_at
-            or any(row["name"] in required for row in suite["rows"])
-        )
+def ran_as_draft(suite: Json) -> bool:
+    """A finished run that skipped every job. On a ready PR only a draft's run does: every workflow
+    has a job that runs whenever the PR isn't a draft."""
+    return suite["status"] == "COMPLETED" and bool(suite["rows"]) and all(
+        row["conclusion"] == "skipped" for row in suite["rows"]
     )
 
 
 def workflow_rows(
-    suites_oldest_first: list[Json],
-    ready_at: str | None,
-    required: set[str],
-    attempt_started: Callable[[int], str],
+    suites_oldest_first: list[Json], ready: bool, latest_attempt: Callable[[int], tuple[str, str]]
 ) -> list[Json]:
     """One workflow's checks. Its newest run decides, and stays pending until that run completes:
     a job that waits on another isn't created until that one finishes, so an older run cancelled
     by this one may be the only copy of it for a while."""
-    counted = [suite for suite in suites_oldest_first if not ran_as_draft(suite, ready_at, required)]
-    if counted and counted[-1]["status"] == "COMPLETED":
-        newest = counted[-1]
-        if not newest["rows"] and newest["conclusion"] in ("FAILURE", "STARTUP_FAILURE"):
-            # A broken workflow file fails its run before the run creates any job.
-            return [run_row(newest["workflowRun"], "fail", newest["conclusion"].lower())]
-        return newest["rows"]
-    # Still going, or only draft runs so far (the run marking it ready starts hasn't registered).
-    # A skip there doesn't count yet: a run an edit started while it was a draft skips everything.
-    newest = (counted or suites_oldest_first)[-1]
+    counted = [suite for suite in suites_oldest_first if not (ready and ran_as_draft(suite))]
+    if not counted:
+        # Only draft runs so far: the run marking it ready starts hasn't registered.
+        return [{**row, "bucket": "pending"} for row in suites_oldest_first[-1]["rows"]]
+    newest = counted[-1]
     run = newest["workflowRun"]
     # A rerun keeps the previous attempt's copy of each job until it creates its own, so a failure
-    # that finished before the latest attempt started is the one being rerun.
-    rerun_from = (
-        attempt_started(run["databaseId"])
-        if counted and any(row["bucket"] in FAILED for row in newest["rows"])
-        else ""
+    # that finished before the latest attempt started is the one being rerun. Right after
+    # `gh run rerun`, the run's suite can still read finished.
+    status, rerun_from = (
+        latest_attempt(run["databaseId"])
+        if any(row["bucket"] in FAILED for row in newest["rows"])
+        else ("completed", "")
     )
+    if newest["status"] == "COMPLETED" and status == "completed":
+        if newest["rows"]:
+            return newest["rows"]
+        # A run that ends before creating any job: a broken workflow file, or a cancel.
+        conclusion = newest["conclusion"] or ""
+        return [run_row(run, CONCLUSIONS.get(conclusion, "fail"), conclusion.lower())]
+    # A skip doesn't count yet: a run an edit started while it was a draft skips everything.
     rows = [
         {**row, "bucket": "pending"}
-        if not counted
-        or row["bucket"] == "skipping"
-        or (row["bucket"] in FAILED and row["completed_at"] < rerun_from)
+        if row["bucket"] == "skipping" or (row["bucket"] in FAILED and row["completed_at"] < rerun_from)
         else row
         for row in newest["rows"]
     ]
@@ -325,12 +313,10 @@ def workflow_rows(
     return [*rows, run_row(run, "pending")]
 
 
-def head_checks(pr: Json, required: set[str], attempt_started: Callable[[int], str]) -> dict[str, Json]:
+def head_checks(pr: Json, latest_attempt: Callable[[int], tuple[str, str]]) -> dict[str, Json]:
     commit = ((pr.get("commits") or {}).get("nodes") or [{}])[-1].get("commit") or {}
-    ready_at = ((pr.get("timelineItems") or {}).get("nodes") or [{}])[-1].get("createdAt")
-    if pr.get("isDraft"):
-        # A draft's skipped runs are its checks' final word.
-        ready_at, required = None, set()
+    # A draft's skipped runs are its checks' final word.
+    ready = not pr.get("isDraft")
     rows: list[Json] = []
     workflows: dict[int, list[Json]] = {}
     for suite in (commit.get("checkSuites") or {}).get("nodes") or []:
@@ -347,7 +333,7 @@ def head_checks(pr: Json, required: set[str], attempt_started: Callable[[int], s
             rows += suite_rows
     for suites in workflows.values():
         suites.sort(key=lambda suite: (suite["workflowRun"]["createdAt"], suite["workflowRun"]["databaseId"]))
-        rows += workflow_rows(suites, ready_at, required, attempt_started)
+        rows += workflow_rows(suites, ready, latest_attempt)
     for status in (commit.get("status") or {}).get("contexts") or []:
         rows.append({
             "name": status["context"],
@@ -500,9 +486,12 @@ class Watcher:
         pr["viewer"] = data["viewer"]["login"]
         return pr
 
-    def attempt_started(self, run: int) -> str:
-        """When the run's latest attempt started: each rerun starts a new attempt."""
-        return gh(["api", f"repos/{self.repo}/actions/runs/{run}", "--jq", ".run_started_at"]).stdout.strip()
+    def latest_attempt(self, run: int) -> tuple[str, str]:
+        """The status of the run's latest attempt and when it started: each rerun starts a new one."""
+        jq = '.status + " " + (.run_started_at // "")'
+        answer = gh(["api", f"repos/{self.repo}/actions/runs/{run}", "--jq", jq]).stdout.strip()
+        status, _, started = answer.partition(" ")
+        return status, started
 
     def base_overlap(self, head: str, old: str, new: str) -> list[str]:
         """Files this PR touches that the new base commits also touch."""
@@ -540,7 +529,7 @@ class Watcher:
             gate = ", ".join(sorted(self.required)) or "none set, so every CI check gates"
             log(f"watching {self.repo}#{self.pr} until {self.until}; required checks: {gate}")
         try:
-            checks = head_checks(pr, self.required, self.attempt_started)
+            checks = head_checks(pr, self.latest_attempt)
         except Unreadable as error:
             self.finish(1, [f"pr-wait stopped: {error}"])
         head = pr["headRefOid"]

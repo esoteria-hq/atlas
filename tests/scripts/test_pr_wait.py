@@ -173,7 +173,6 @@ def pull_request(
         "mergeStateStatus": "CLEAN",
         "author": {"login": "rowanvholland"},
         "baseRef": {"target": {"oid": "40bd41c71c4bfcbde1da691cfad7fb0a020a75d2"}},
-        "timelineItems": {"nodes": [{"createdAt": "2026-12-07T16:38:13Z"}]},
         "comments": {"nodes": []},
         "reviews": {"nodes": []},
         "reviewThreads": {"nodes": []},
@@ -356,7 +355,6 @@ def test_a_pr_just_marked_ready_waits_for_its_ready_runs(
 
 # PR 249's head 2bd24a7 during GitHub's Actions outage: marked ready at 19:42:16, it got its draft
 # runs (every job skipped) two minutes later, and its ready runs at 19:49:43.
-OUTAGE_READY_AT = "2026-12-07T19:42:16Z"
 OUTAGE_DRAFT_RUNS: list[Run] = [
     (
         "evidence",
@@ -421,13 +419,8 @@ OUTAGE_READY_RUNS: list[Run] = [
 def test_draft_runs_created_after_the_pr_was_marked_ready_wait_for_the_ready_runs(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def at(runs: list[Run]) -> dict[str, Any]:
-        pr = pull_request(runs)
-        pr["timelineItems"] = {"nodes": [{"createdAt": OUTAGE_READY_AT}]}
-        return pr
-
-    before = at(OUTAGE_DRAFT_RUNS)
-    after = at(OUTAGE_DRAFT_RUNS + OUTAGE_READY_RUNS)
+    before = pull_request(OUTAGE_DRAFT_RUNS)
+    after = pull_request(OUTAGE_DRAFT_RUNS + OUTAGE_READY_RUNS)
 
     assert watch_polls([before] * 3, "green", monkeypatch, tmp_path) is None
     assert capsys.readouterr().out == ""
@@ -499,7 +492,6 @@ def test_a_draft_run_registered_after_the_ready_run_does_not_hide_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     pr = pull_request(LATE_DRAFT_RUNS)
-    pr["timelineItems"] = {"nodes": [{"createdAt": "2026-12-07T20:00:31Z"}]}
 
     assert watch_pr(pr, "green", monkeypatch, tmp_path) == 1
     assert capsys.readouterr().out.splitlines() == [
@@ -603,9 +595,7 @@ def test_a_draft_run_registered_after_the_ready_run_waits_for_its_rerun(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def at(going: bool) -> dict[str, Any]:
-        pr = concluded(pull_request(late_draft_reruns(going)), 47900439155, "STARTUP_FAILURE")
-        pr["timelineItems"] = {"nodes": [{"createdAt": "2026-12-07T19:54:33Z"}]}
-        return pr
+        return concluded(pull_request(late_draft_reruns(going)), 47900439155, "STARTUP_FAILURE")
 
     assert watch_polls([at(going=True)] * 3, "green", monkeypatch, tmp_path) is None
     assert capsys.readouterr().out == ""
