@@ -138,6 +138,7 @@ READS = frozenset(
         "vault.list",
         "voice_memo.audio",
         "voice_memo.segments",
+        "web_search.get",
         "webhook.history",
         "webhook.list",
         "worth.tally",

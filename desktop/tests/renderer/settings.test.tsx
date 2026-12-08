@@ -5,7 +5,7 @@ import { FakeKeys } from "./fake-keys";
 import { defaultKeys } from "../../src/shared/keys";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import { DONE_BEFORE, EngineError, UNSURE } from "../../src/shared/engine-client";
-import { TABS } from "../../src/renderer/app/settings/settings-parts";
+import { shownTabs, TABS } from "../../src/renderer/app/settings/settings-parts";
 import { FakeSettings, FakeUpdates, NO_UPDATER } from "./fake-settings";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
@@ -94,7 +94,7 @@ describe("Settings", () => {
 
   it("shows one section at a time under its own title, level with Settings, with no intro sentence", async () => {
     const { user } = await openSettings();
-    for (const [, label] of TABS) {
+    for (const [, label] of shownTabs(false)) {
       await toTab(user, label);
       const section = await screen.findByRole("region", { name: label });
       const heading = within(section).getByRole("heading", { level: 2 });
@@ -541,7 +541,7 @@ describe("Settings", () => {
   it("has no Alerts tab and no row only saying Atlas notifies you", async () => {
     const { user } = await openSettings();
     expect(within(tabs()).queryByRole("button", { name: "Alerts" })).toBeNull();
-    for (const [, label] of TABS) {
+    for (const [, label] of shownTabs(false)) {
       await toTab(user, label);
       await screen.findByRole("region", { name: label });
       expect(screen.queryByText("When Atlas needs you")).toBeNull();

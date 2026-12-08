@@ -26,6 +26,7 @@ def _surfaces() -> dict[str, JsonObject]:
         surface["id"]: surface
         for surface in _mapped()
         if not (self_hosted and surface.get("hosted_only"))
+        and not (not self_hosted and surface.get("self_hosted_only"))
     }
 
 
@@ -36,6 +37,7 @@ _CHECKED_ONLY = frozenset(
         "inside_an_item",
         "is_the_page",
         "hosted_only",
+        "self_hosted_only",
         "self_hosted_about",
         "self_hosted_label",
         "self_hosted_path",
@@ -54,8 +56,14 @@ def _about(entry: JsonObject) -> str:
 
 
 def _rows(surface: JsonObject) -> list[JsonObject]:
+    self_hosted = config.self_hosted()
     rows = cast(list[JsonObject], surface["rows"])
-    return [_shown(row) for row in rows if not (config.self_hosted() and row.get("hosted_only"))]
+    return [
+        _shown(row)
+        for row in rows
+        if not (self_hosted and row.get("hosted_only"))
+        and not (not self_hosted and row.get("self_hosted_only"))
+    ]
 
 
 def _shown(row: JsonObject) -> JsonObject:

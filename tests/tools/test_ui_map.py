@@ -95,6 +95,8 @@ def test_a_hosted_atlas_keeps_its_plan_and_invite() -> None:
     assert ask(surface="settings/account", item="sign-out")["row"]["label"] == "Sign out of Atlas"
     assert "Billing, Invite" in ask(surface="sidebar", item="settings")["row"]["about"]
     assert "included in the plan" in ask(surface="settings/model")["about"]
+    assert "settings/search" not in ask(surface="nowhere")["surfaces"]
+    assert ask(surface="settings/search")["surfaces"] == ask(surface="nowhere")["surfaces"]
 
 
 def test_a_self_hosted_atlas_names_the_side_panes_browser_for_where_it_browses() -> None:
@@ -114,3 +116,12 @@ def test_a_hosted_atlas_names_the_side_panes_screen_for_the_cloud_computer() -> 
 
     assert row["label"] == "Screen"
     assert row["path"] == "A chat › Cloud computer › the side pane"
+
+
+def test_a_self_hosted_atlas_maps_settings_search() -> None:
+    search = ask(surface="settings/search")
+
+    assert search["title"] == "Settings › Search"
+    assert [row["label"] for row in search["rows"]] == ["Web search"]
+    assert search["rows"][0]["link"] == "#atlas/settings/search"
+    assert "Search" in ask(surface="sidebar", item="settings")["row"]["about"]

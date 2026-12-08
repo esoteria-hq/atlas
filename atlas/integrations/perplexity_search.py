@@ -131,6 +131,7 @@ def _answer(response: httpx.Response) -> dict[str, Any]:
         raise WebError(
             _refusal(response.status_code),
             retryable=response.status_code == 429 or response.status_code >= 500,
+            status=response.status_code,
         )
     try:
         answer: object = response.json()

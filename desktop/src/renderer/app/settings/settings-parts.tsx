@@ -21,6 +21,7 @@ export type SettingsTab =
   | "billing"
   | "invite"
   | "model"
+  | "search"
   | "coding"
   | "skills"
   | "vault"
@@ -30,7 +31,10 @@ export type SettingsTab =
   | "updates";
 
 export const shownTabs = (selfHosted: boolean): typeof TABS => {
-  const hosted = selfHosted ? TABS.filter(([tab]) => tab !== "billing" && tab !== "invite") : TABS;
+  // A hosted Atlas searches on its server's keys; Search is a self-hosted Atlas's own choice.
+  const hosted = selfHosted
+    ? TABS.filter(([tab]) => tab !== "billing" && tab !== "invite")
+    : TABS.filter(([tab]) => tab !== "search");
   if (window.atlas.platform === "web")
     return hosted.filter(
       ([tab]) => tab !== "keys" && tab !== "updates" && tab !== "permissions" && tab !== "where",
@@ -52,6 +56,7 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["billing", "Billing", "card"],
   ["invite", "Invite", "link"],
   ["model", "Language", "bolt"],
+  ["search", "Search", "search"],
   ["coding", "Coding", "term"],
   ["skills", "Skills", "layers"],
   ["vault", "Vault", "lock"],

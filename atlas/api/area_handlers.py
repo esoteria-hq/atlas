@@ -78,6 +78,7 @@ from atlas.api.trail_handlers import TRAIL_ANSWERS
 from atlas.api.transcript_handlers import TRANSCRIPT_ANSWERS
 from atlas.api.vault_handlers import VAULT_ANSWERS
 from atlas.api.voice_memos import VOICE_MEMO_ANSWERS
+from atlas.api.web_search_handlers import WEB_SEARCH_ANSWERS
 from atlas.api.webhook_handlers import WEBHOOK_ANSWERS
 from atlas.api.write_up_handlers import WRITE_UP_ANSWERS
 
@@ -99,6 +100,7 @@ AREA_ANSWERS = (
     *CLOUD_SECRET_ANSWERS,
     *CODING_HARNESS_ANSWERS,
     *MODEL_KEY_ANSWERS,
+    *WEB_SEARCH_ANSWERS,
     *COMPOSE_ANSWERS,
     *CONNECT_CARD_ANSWERS,
     *COST_ANSWERS,
