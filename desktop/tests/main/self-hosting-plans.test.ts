@@ -14,14 +14,20 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, win32 } from "node:path";
-import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { PlanName } from "../../src/shared/self-hosting";
-import { findProgram, planPrograms, signInPage } from "../../src/main/self-hosting/plan-programs";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { PlanName, PlanStep } from "../../src/shared/self-hosting";
+import {
+  findProgram,
+  planPrograms,
+  type PlanPrograms,
+  signInPage,
+} from "../../src/main/self-hosting/plan-programs";
 import { installPlanProgram, PINS } from "../../src/main/self-hosting/plan-installs";
 import { standIn, standInsReady } from "./windows-stand-in";
 
@@ -37,10 +43,12 @@ case "$1 $2" in
     printf '{"loggedIn": false, "authMethod": "none", "apiProvider": "firstParty"}\\n'
     exit 1 ;;
   "auth login")
+    printf '%s\\n' "$$" > "$here/sign-in.pid"
     printf '%s' "$CLAUDE_CONFIG_DIR" > "$here/signed-in-folder"
     printf '%s' "$CLAUDE_SECURESTORAGE_CONFIG_DIR" > "$here/signed-in-keychain"
     printf 'Opening browser to sign in…\\nIf the browser didn'"'"'t open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > '
-    while [ ! -f "$here/browser-done" ]; do sleep 0.05; done
+    while [ -d "$here" ] && [ ! -f "$here/browser-done" ]; do sleep 0.05; done
+    [ -d "$here" ] || exit 1
     printf 'claude.ai' > "$here/claude-signed-in"
     exit 0 ;;
 esac
@@ -55,12 +63,14 @@ case "$1 $2" in
     echo "Not logged in" >&2
     exit 1 ;;
   "login ")
+    printf '%s\\n' "$$" > "$here/sign-in.pid"
     printf '%s' "$CODEX_HOME" > "$here/signed-in-folder"
     echo "Starting local login server on http://localhost:1455."
     echo "If your browser did not open, navigate to this URL to authenticate:"
     echo ""
     echo "https://auth.openai.com/oauth/authorize?response_type=code&state=s2"
-    while [ ! -f "$here/browser-done" ]; do sleep 0.05; done
+    while [ -d "$here" ] && [ ! -f "$here/browser-done" ]; do sleep 0.05; done
+    [ -d "$here" ] || exit 1
     echo "Logged in using ChatGPT" > "$here/codex-signed-in"
     exit 0 ;;
 esac
@@ -84,10 +94,15 @@ if (\`\${verb} \${noun}\` === "auth status") {
   console.log(JSON.stringify({ loggedIn, authMethod, apiProvider: "firstParty" }));
   process.exitCode = loggedIn ? 0 : 1;
 } else if (\`\${verb} \${noun}\` === "auth login") {
+  writeFileSync(join(here, "sign-in.pid"), \`\${process.pid}\\n\`);
   writeFileSync(join(here, "signed-in-folder"), process.env.CLAUDE_CONFIG_DIR ?? "");
   writeFileSync(join(here, "signed-in-keychain"), process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? "");
   process.stdout.write("Opening browser to sign in…\\nIf the browser didn't open, visit:\\nhttps://claude.ai/oauth/authorize?code=true&state=s1\\nPaste code here if prompted > ");
   const waiting = setInterval(() => {
+    if (!existsSync(here)) {
+      clearInterval(waiting);
+      return;
+    }
     if (!existsSync(join(here, "browser-done"))) return;
     clearInterval(waiting);
     writeFileSync(join(here, "claude-signed-in"), "claude.ai");
@@ -105,12 +120,17 @@ if (verb === "login" && noun === "status") {
   else console.error("Not logged in");
   process.exitCode = existsSync(signedIn) ? 0 : 1;
 } else if (verb === "login" && noun === undefined) {
+  writeFileSync(join(here, "sign-in.pid"), \`\${process.pid}\\n\`);
   writeFileSync(join(here, "signed-in-folder"), process.env.CODEX_HOME ?? "");
   console.log("Starting local login server on http://localhost:1455.");
   console.log("If your browser did not open, navigate to this URL to authenticate:");
   console.log("");
   console.log("https://auth.openai.com/oauth/authorize?response_type=code&state=s2");
   const waiting = setInterval(() => {
+    if (!existsSync(here)) {
+      clearInterval(waiting);
+      return;
+    }
     if (!existsSync(join(here, "browser-done"))) return;
     clearInterval(waiting);
     writeFileSync(join(here, "codex-signed-in"), "Logged in using ChatGPT\\n");
@@ -120,8 +140,62 @@ if (verb === "login" && noun === "status") {
 
 const STAND_INS: Record<string, string> = { claude: CLAUDE_JS, codex: CODEX_JS };
 
+const folders: string[] = [];
+const activePlans: PlanPrograms[] = [];
+const activeSignIns: Promise<PlanStep>[] = [];
+
+async function removeFolder(folder: string): Promise<void> {
+  await vi.waitFor(() => rmSync(folder, { recursive: true, force: true }), {
+    timeout: 5_000,
+    interval: 100,
+  });
+}
+
+async function removeFolders(paths: string[]): Promise<void> {
+  let firstError: unknown;
+  for (const folder of paths) {
+    try {
+      await removeFolder(folder);
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  if (firstError !== undefined) throw firstError;
+}
+
+async function settleRuns(runs: Promise<unknown>[], timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(runs),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
+afterEach(async () => {
+  const plans = activePlans.splice(0);
+  const signIns = activeSignIns.splice(0);
+  if (signIns.length > 0) {
+    for (const plan of plans) plan.stopAll();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const plan of plans) plan.stopAll();
+    await settleRuns(signIns, WINDOWS ? 5_000 : 2_000);
+  } else {
+    for (const plan of plans) plan.stopAll();
+  }
+  await removeFolders(folders.splice(0));
+});
+
+function tempFolder(prefix: string): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  folders.push(folder);
+  return folder;
+}
+
 function home(): { home: string; bin: string } {
-  const folder = mkdtempSync(join(tmpdir(), "atlas-plans-"));
+  const folder = tempFolder("atlas-plans-");
   const bin = join(folder, ".local", "bin");
   mkdirSync(bin, { recursive: true });
   return { home: folder, bin };
@@ -138,8 +212,8 @@ function placeProgram(bin: string, command: "claude" | "codex"): void {
   else place(bin, command, command === "claude" ? CLAUDE : CODEX);
 }
 
-function programs(at: string, opened: string[] = []) {
-  return planPrograms({
+function programs(at: string, opened: string[] = []): PlanPrograms {
+  const created = planPrograms({
     home: at,
     root: at,
     atlasHome: join(at, ".atlas"),
@@ -153,6 +227,16 @@ function programs(at: string, opened: string[] = []) {
     open: async (url) => void opened.push(url),
     log: () => undefined,
   });
+  const tracked: PlanPrograms = {
+    ...created,
+    signIn: (...args) => {
+      const pending = created.signIn(...args);
+      activeSignIns.push(pending);
+      return pending;
+    },
+  };
+  activePlans.push(tracked);
+  return tracked;
 }
 
 describe("checking the user's own programs", () => {
@@ -414,7 +498,7 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
 
   it("puts Codex's program at ~/.local/bin/codex, from its release's archive", async () => {
     const { home: at } = home();
-    const packing = mkdtempSync(join(tmpdir(), "atlas-codex-archive-"));
+    const packing = tempFolder("atlas-codex-archive-");
     writeFileSync(join(packing, "codex-aarch64-apple-darwin"), CODEX);
     chmodSync(join(packing, "codex-aarch64-apple-darwin"), 0o755);
     const archive = join(packing, "codex.tar.gz");
@@ -546,7 +630,7 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
   it("on a PC puts Codex's program at ~/.local/bin/codex.exe, unpacked by Windows's own tar", async () => {
     const { home: at } = home();
     const systemRoot = process.env["SystemRoot"];
-    const packing = mkdtempSync(join(tmpdir(), "atlas-codex-archive-"));
+    const packing = tempFolder("atlas-codex-archive-");
     writeFileSync(join(packing, "codex-x86_64-pc-windows-msvc.exe"), "MZ codex");
     const archive = join(packing, "codex.tar.gz");
     expect(
@@ -592,5 +676,62 @@ ln -sf "$HOME/.local/share/claude/versions/$2" "$HOME/.local/bin/claude"
     expect(findProgram("chatgpt", { Path: "C:\\Windows" }, at, at, "win32")).toBe(
       join(at, ".local", "bin", "codex.exe"),
     );
+  });
+});
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe("cleaning up after each test", () => {
+  let left: { folders: string[]; pids: number[] } | null = null;
+
+  it("stops unfinished fake Claude and Codex sign-ins and deletes temp folders when a test ends", async () => {
+    const claude = home();
+    placeProgram(claude.bin, "claude");
+    const codex = home();
+    placeProgram(codex.bin, "codex");
+    const archive = tempFolder("atlas-codex-archive-");
+
+    void programs(claude.home).signIn("claude");
+    void programs(codex.home).signIn("chatgpt");
+
+    const pidOf = (bin: string) =>
+      vi.waitFor(
+        () => {
+          const line = /^(\d+)\n$/.exec(readFileSync(join(bin, "sign-in.pid"), "utf8"));
+          if (!line) throw new Error("Sign-in stand-in has not written its PID yet");
+          return Number(line[1]);
+        },
+        { timeout: WINDOWS ? 15_000 : 5_000 },
+      );
+    const pids = await Promise.all([pidOf(claude.bin), pidOf(codex.bin)]);
+    left = { folders: [claude.home, codex.home, archive], pids };
+    for (const pid of pids) expect(isAlive(pid)).toBe(true);
+  });
+
+  afterAll(async () => {
+    if (!left) return;
+    const { folders: leftFolders, pids } = left;
+    left = null;
+    try {
+      for (const pid of pids) expect(isAlive(pid)).toBe(false);
+      for (const folder of leftFolders) expect(existsSync(folder)).toBe(false);
+    } finally {
+      for (const pid of pids) {
+        if (!isAlive(pid)) continue;
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          continue;
+        }
+      }
+      await removeFolders(leftFolders).catch(() => undefined);
+    }
   });
 });

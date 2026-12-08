@@ -1,8 +1,8 @@
 """What Save's latest try of each provider's model found: whether the model ran a chat's call with
 a tool, or the provider said the model itself can't. Only those two outcomes are kept; a refusal of
-the key, the account, the free tier or the moment says nothing about the model. Settings › Model's
-list reads them before its name rules, so a model refused once isn't offered again and one a name
-rule would leave out that ran is
+the key, the account, the free tier or the moment says nothing about the model. Settings ›
+Language's list reads them before its name rules, so a model refused once isn't offered again and
+one a name rule would leave out that ran is
 (docs/adr/2026-12-05-the-model-choice-lists-what-the-users-key-can-run.md)."""
 
 import sqlite3

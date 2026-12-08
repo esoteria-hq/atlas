@@ -259,6 +259,10 @@ class OpenAITransport:
         """Whether the key file holds Atlas's key for this model (`model_keys.atlas_stands_in`)."""
         return self._client is not None
 
+    def unseen(self) -> str | None:
+        """Why a call showing a picture has nowhere to go (`subscription_choice.unseen`)."""
+        return subscription_choice.unseen(self._database, self._own, atlas_key=self.atlas_key)
+
     def relayed(self) -> RelayModel | str:
         """The model a coding job's calls through the model relay go to: the user's own key while a
         run's call would go out on it and its provider speaks the Responses API, else Atlas's key

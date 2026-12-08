@@ -1,4 +1,4 @@
-"""Settings › Model's model choice through the engine: for each provider a key is brought to, the
+"""Settings › Language's model choice through the engine: for each provider a key is brought to, the
 models its own list serves to the key that are chat models calling tools, newest first, with
 Atlas's recommended one marked, read with the key typed or the one saved and never kept; Atlas's
 suggestions when there is no key or the list can't be read. Save tries the model with one small

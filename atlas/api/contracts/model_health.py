@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 # Who fixes the problem: Esoteria, on the server (a key missing or refused, an account out of
-# credit), or the user, in Settings › Model, where Atlas's key can't stand in (their own key
+# credit), or the user, in Settings › Language, where Atlas's key can't stand in (their own key
 # missing or refused on the Own-key plan; no key at all on a self-hosted Atlas).
 type ModelFix = Literal["ours", "yours"]
 

@@ -57,8 +57,8 @@ export const QUESTIONS_MS = 5 * 60_000;
 
 /** Why Compose won't listen now, said in the capsule with the key that fixes it. */
 export const OPEN_ATLAS: NoticeAct = { label: "Open Atlas", does: "open-atlas" };
-/** A press held on the user's own AI: Settings › Model, which carries it on. */
-export const OPEN_MODEL: NoticeAct = { label: "Open Settings › Model", does: "model-settings" };
+/** A press held on the user's own AI: Settings › Language, which carries it on. */
+export const OPEN_MODEL: NoticeAct = { label: "Open Settings › Language", does: "model-settings" };
 export const NOT_SET_UP = { text: "Finish setting up Atlas.", act: OPEN_ATLAS };
 export const SIGNED_OUT = { text: "Atlas is signed out.", act: OPEN_ATLAS };
 export const UNREACHABLE = { text: OUT_OF_REACH };

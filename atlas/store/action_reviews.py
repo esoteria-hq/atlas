@@ -7,7 +7,7 @@ from collections.abc import Collection
 from typing import Literal, cast
 
 from atlas.authority import AuthorityChanged
-from atlas.card_kinds import CardKind, kinds_where
+from atlas.card_kinds import AUTO_REVIEW_CARD, CardKind, facts, kinds_where
 from atlas.store import (
     action_permissions,
     auto_review_blocks,
@@ -50,9 +50,81 @@ def task_for(database: sqlite3.Connection, card_id: str) -> tasks.Task | None:
     return tasks.find(database, row[0]) if row else None
 
 
+def keep_own_cards(database: sqlite3.Connection, task_id: str) -> None:
+    """Keep a chat reply's own pending standalone cards approvable when the user presses Stop
+    mid-reply (`session.interrupt`). Cards that carry the stopped run on or rely on a revoked cloud
+    browser page stay excluded."""
+    task = tasks.find(database, task_id)
+    if task is None or not answers_in_chat(task):
+        return
+    rows = database.execute(
+        "SELECT a.id,a.kind,a.payload FROM action_reviews r JOIN approvals a ON a.id=r.card_id "
+        "WHERE r.task_id=? AND a.status='pending'",
+        (task.id,),
+    ).fetchall()
+    kept = [
+        (str(card_id),)
+        for card_id, kind, payload in rows
+        if _can_keep_on_stop(database, cast(CardKind, kind), json.loads(payload))
+    ]
+    if not kept:
+        return
+    with transaction(database):
+        database.executemany("INSERT OR IGNORE INTO kept_on_stop_cards VALUES (?)", kept)
+
+
+def drop_kept(database: sqlite3.Connection, task_ids: Collection[str]) -> None:
+    if not task_ids:
+        return
+    marks = ",".join("?" * len(task_ids))
+    with transaction(database):
+        database.execute(
+            "DELETE FROM kept_on_stop_cards WHERE card_id IN "
+            f"(SELECT card_id FROM action_reviews WHERE task_id IN ({marks}))",
+            tuple(task_ids),
+        )
+
+
+def _can_keep_on_stop(database: sqlite3.Connection, kind: CardKind, payload: object) -> bool:
+    if kind == "browser.send" or facts(kind).carries_on:
+        return False
+    if kind != AUTO_REVIEW_CARD or not isinstance(payload, dict):
+        return True
+    named = cast(dict[str, object], payload)
+    holds = named.get("holds")
+    if holds is None:
+        return (
+            named.get("tool") not in auto_review_blocks.RETRIED_IN_ITS_RUN
+            and named.get(auto_review_blocks.RETRIED_IN_ITS_RUN_KEY) is not True
+        )
+    if not isinstance(holds, str):
+        return False
+    inner = database.execute(
+        "SELECT kind,payload FROM approvals WHERE id=? AND status='pending'", (holds,)
+    ).fetchone()
+    return inner is not None and _can_keep_on_stop(
+        database, cast(CardKind, inner[0]), json.loads(inner[1])
+    )
+
+
+def _kept_on_stop(
+    database: sqlite3.Connection, card_id: str, task: tasks.Task, root: tasks.Task
+) -> bool:
+    return (
+        task.id == root.id
+        and answers_in_chat(task)
+        and database.execute(
+            "SELECT 1 FROM kept_on_stop_cards WHERE card_id=?", (card_id,)
+        ).fetchone()
+        is not None
+    )
+
+
 def check(database: sqlite3.Connection, card_id: str, *, now: float | None = None) -> None:
     """Rejects stopped or superseded work, or work whose directions were taken back, including
-    between provider retries; directions given after the card don't reject it."""
+    between provider retries; directions given after the card don't reject it. A chat reply's own
+    pending standalone card kept on mid-reply Stop (`keep_own_cards`) stays approvable unless the
+    work is later superseded, its directions taken back, or stopped explicitly."""
     action_permissions.check_card(database, card_id)
     campaign_cards.check(database, card_id, now=now)
     review_sources.check(database, card_id)
@@ -66,13 +138,16 @@ def check(database: sqlite3.Connection, card_id: str, *, now: float | None = Non
         raise AuthorityChanged("The task that prepared this card no longer exists.")
     root = tasks.root(database, task)
     given: list[str] = json.loads(row[1])
-    if (
+    stopped = (
         task.stop_requested
         or root.stop_requested
-        or task.superseded
-        or root.superseded
         or task.status == "stopped"
         or root.status == "stopped"
+    )
+    if (
+        (stopped and not _kept_on_stop(database, card_id, task, root))
+        or task.superseded
+        or root.superseded
         or task_directions.rep_instructions(database, root)[: len(given)] != given
     ):
         raise AuthorityChanged("This card's task was stopped or changed. Ask for a fresh card.")

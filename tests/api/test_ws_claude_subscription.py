@@ -1,4 +1,4 @@
-"""Settings › Model's "Use my Claude subscription"
+"""Settings › Language's "Use my Claude subscription"
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
 import base64

@@ -65,6 +65,54 @@ export interface ScreenState {
 
 export const UNSAID: BrowserPlace = "cloud_computer";
 
+interface EngineBrowserPlace {
+  $place: ReturnType<typeof atom<BrowserPlace | null>>;
+  set: (place: BrowserPlace) => void;
+}
+
+const BROWSER_PLACES = new WeakMap<EngineClient, EngineBrowserPlace>();
+
+/** The profile's browser place for `engine`, shared across every Screen on it: seeded eagerly via
+ * `browser.health` on open, refreshed when `pages.changed` names `"browser"`, and updated whenever
+ * a Screen read or `computer.update` reports a place. */
+export function browserPlaceOf(engine: EngineClient): EngineBrowserPlace {
+  const existing = BROWSER_PLACES.get(engine);
+  if (existing) return existing;
+  const $place = atom<BrowserPlace | null>(null);
+  let reads = 0;
+  const readHealth = () => {
+    const attempt = ++reads;
+    engine.request("browser.health", {}).then(
+      (result) => {
+        if (attempt !== reads) return;
+        if (!result || typeof result !== "object" || !("why" in result)) return;
+        $place.set(result.browser ?? UNSAID);
+      },
+      () => undefined,
+    );
+  };
+  engine.onState((state) => {
+    if (state === "open") readHealth();
+    else if (state === "closed") {
+      reads++;
+      $place.set(null);
+    }
+  });
+  engine.onProfileEvent?.("pages.changed", ({ payload: { pages } }) => {
+    if (pages.includes("browser")) readHealth();
+  });
+  if (engine.state === "open") readHealth();
+  const shared: EngineBrowserPlace = {
+    $place,
+    set: (place) => {
+      reads++;
+      $place.set(place);
+    },
+  };
+  BROWSER_PLACES.set(engine, shared);
+  return shared;
+}
+
 const EMPTY: ScreenState = {
   sessionId: null,
   taskId: null,
@@ -143,13 +191,15 @@ export interface Screen {
 }
 
 export function createScreen(engine: EngineClient, pane: SidePane): Screen {
-  const $screen = atom<ScreenState>(EMPTY);
+  const place = browserPlaceOf(engine);
+  const $screen = atom<ScreenState>({ ...EMPTY, browser: place.$place.get() });
   const $endings = atom<Readonly<Record<string, HandBackEnding>>>({});
   const shown = (sessionId: string | null) =>
     pane.of(pane.$pane.get(), sessionId).showing?.kind === "screen";
   const core: ScreenCore = {
     engine,
     pane,
+    place,
     $screen,
     $endings,
     shown,
@@ -179,6 +229,10 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
   };
   const listen = () => [
     pane.$pane.listen(onPane),
+    place.$place.listen((browser) => {
+      const now = $screen.get();
+      if (browser !== null && now.browser !== browser) $screen.set({ ...now, browser });
+    }),
     readWhileWatching(core),
     engine.onState((state) => {
       if (state !== "open") return;
@@ -232,7 +286,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
         core.revision++;
         $screen.set({
           ...EMPTY,
-          browser: now.browser,
+          browser: now.browser ?? place.$place.get(),
           sessionId,
           paneSessionId: sessionId,
           showing: shown(sessionId),
@@ -259,7 +313,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       if (now.sessionId !== sessionId) {
         $screen.set({
           ...EMPTY,
-          browser: now.browser,
+          browser: now.browser ?? place.$place.get(),
           sessionId,
           paneSessionId,
           showing: shown(paneSessionId),
@@ -274,7 +328,12 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
     handBack: (ending = "done", step) => handBack(core, ending, step),
     start: () => {
       stops ??= listen();
-      $screen.set({ ...$screen.get(), showing: shown($screen.get().paneSessionId) });
+      const now = $screen.get();
+      $screen.set({
+        ...now,
+        showing: shown(now.paneSessionId),
+        browser: place.$place.get() ?? now.browser,
+      });
     },
     stop: () => {
       for (const stop of stops ?? []) stop();
@@ -287,6 +346,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
 interface ScreenCore {
   engine: EngineClient;
   pane: SidePane;
+  place: EngineBrowserPlace;
   $screen: ReturnType<typeof atom<ScreenState>>;
   $endings: ReturnType<typeof atom<Readonly<Record<string, HandBackEnding>>>>;
   shown: (sessionId: string | null) => boolean;
@@ -316,6 +376,7 @@ function computerUpdated(
   if (changedTask) core.revision++;
   const browsing = state === "ready" && page_url !== null;
   const place = browser ?? UNSAID;
+  core.place.set(place);
   const givenBackToAtlas = now.holder === "user" && held_by === "atlas";
   $screen.set({
     ...now,
@@ -377,7 +438,9 @@ function readPlace(core: ScreenCore, sessionId: string | null) {
   if (!sessionId) return;
   core.engine.request("screen.state", { session_id: sessionId }).then(
     ({ browser }) => {
-      core.$screen.set({ ...core.$screen.get(), browser: browser ?? UNSAID });
+      const resolved = browser ?? UNSAID;
+      core.place.set(resolved);
+      core.$screen.set({ ...core.$screen.get(), browser: resolved });
     },
     () => undefined,
   );
@@ -391,10 +454,12 @@ function readBack(
   if (computer) computerUpdated(core, sessionId, computer);
   const now = core.$screen.get();
   const held = holder === "rep";
+  const resolved = browser ?? UNSAID;
+  core.place.set(resolved);
   core.$screen.set({
     ...now,
     available: now.available || held,
-    browser: browser ?? UNSAID,
+    browser: resolved,
     watching: !held && !!shown,
     inWindow: held && !!shown,
     taskId: task_id ?? now.taskId,

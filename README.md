@@ -121,7 +121,7 @@ Installer flags, Atlas on another computer, Docker, updates and backups:
 
 ### Choose your AI
 
-Open **Settings → Model** and pick one:
+Open **Settings → Language** and pick one:
 
 - **Your Claude or ChatGPT plan.** Atlas runs on the subscription you already pay for.
 - **An API key** from OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini. On Gemini's free

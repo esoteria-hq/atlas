@@ -84,7 +84,7 @@ One history format and three transports (the Responses API's, the Messages API's
   request, a problem on its side (retried)
   (docs/adr/2026-12-03-a-user-can-run-atlas-on-their-own-model-server.md).
 
-- **A profile on the user's Claude subscription** (chosen in Settings › Model, kept in the
+- **A profile on the user's Claude subscription** (chosen in Settings › Language, kept in the
   profile by `store.model_keys.choose_subscription`, or `model: claude-subscription` in its
   `config.yaml`; `claude_subscription.chosen(database)` reads both, at each run and each call;
   docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md). Every
@@ -123,7 +123,7 @@ One history format and three transports (the Responses API's, the Messages API's
   (`subscription_choice.needs_a_key`). Tests play Claude with `tests/fakes/fake_claude.py`
   (`claude_turns.use_client`), its turns and its calls beside a run.
 
-- **The user's ChatGPT subscription** (Settings › Model, the same row with its name `chatgpt`, or
+- **The user's ChatGPT subscription** (Settings › Language, the same row with its name `chatgpt`, or
   `model: chatgpt-subscription`; `subscription_choice.chosen` reads which, config.yaml first, at
   each run and call; docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md).
   Every run kind's turn takes `codex_subscription.turns` at `loop.run_turns` (`on_subscription`:
@@ -237,7 +237,7 @@ One history format and three transports (the Responses API's, the Messages API's
   (`docs/adr/2026-11-25-the-builder-enforces-a-free-weeks-model-allowance.md`). On the own-key
   Plan, a key missing, refused or that won't open holds the run the same way (`YourKeyNeeded`,
   reason `your_key`): the health line's `fix` is `yours`, and a held chat reply says to add the
-  key in Settings › Model. So does a call with no key at all where no gateway names a Plan and the
+  key in Settings › Language. So does a call with no key at all where no gateway names a Plan and the
   key file has none (a self-hosted Atlas, `responses_errors.no_key`): its words say to add a key
   or choose a Claude or ChatGPT subscription there, and the held chat reply names the same
   choices when `model_key.get` has no plan and no working key or subscription (`needs-key` or
@@ -245,11 +245,11 @@ One history format and three transports (the Responses API's, the Messages API's
   in, or the engine's `claude` extra missing) is theirs to fix too: a run's turn ends `error`
   with reason `your_key`, and a call beside a run raises `YourKeyNeeded`, so it holds the same
   way; its words name the subscription and what fixes it ("Atlas can't use your Claude
-  subscription: Claude Code isn't signed in. …, or choose another in Settings › Model."). The
+  subscription: Claude Code isn't signed in. …, or choose another in Settings › Language."). The
   desktop decides each line by one rule over `model_key.get` (`shared/no-ai.ts`, `heldOn`): the
   choices with nothing chosen, the engine's words on a subscription, the key on a plan; the chat's
   ending line (`app/session/HeldOnYourKey.tsx`), the health line and a Compose press's notice
-  each carry a button that opens Settings › Model.
+  each carry a button that opens Settings › Language.
 
 - **A failed run says why.** A model error ends a run `error` with its reason
   (`ModelError.failure`, the one place; the wire's `MessageCompletePayload.reason`):

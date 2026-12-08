@@ -29,6 +29,7 @@ export interface ProcessRunOptions {
   env: Record<string, string>;
   seconds: number;
   keepBytes: number;
+  signal?: AbortSignal;
 }
 
 export interface ProcessRan {
@@ -59,7 +60,10 @@ export interface CommandPorts {
 
 export function macCommands(ports: CommandPorts): Pick<DeviceHandlers, "commands.run"> {
   return {
-    "commands.run": async ({ command, seconds }) => {
+    "commands.run": async ({ command, seconds }, signal) => {
+      if (signal?.aborted) {
+        return { output: "", exit_code: null, timed_out: false, cut: false };
+      }
       if (!ports.hasSandboxExec()) {
         throw new DeviceRefused(
           "failed",
@@ -93,6 +97,7 @@ export function macCommands(ports: CommandPorts): Pick<DeviceHandlers, "commands
             },
             seconds,
             keepBytes: KEEP_BYTES,
+            signal,
           },
         );
         if (ran.code === NO_BOX && ran.output.startsWith("sandbox-exec:")) {
@@ -116,8 +121,12 @@ export function hasSandboxExec(): boolean {
 /** Runs a process in its own process group, answered once it exits (its last output given
  * `DRAIN_MS`, as what it left running may hold the pipes open) or at its time limit; everything it
  * started is stopped either way. */
-export const runProcess: ProcessRun = (program, args, { cwd, env, seconds, keepBytes }) =>
+export const runProcess: ProcessRun = (program, args, { cwd, env, seconds, keepBytes, signal }) =>
   new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      resolve({ output: "", code: null, timedOut: false, cut: false });
+      return;
+    }
     const child = spawn(program, args, {
       cwd,
       env,
@@ -129,18 +138,25 @@ export const runProcess: ProcessRun = (program, args, { cwd, env, seconds, keepB
     child.stdout.on("data", output.add);
     child.stderr.on("data", output.add);
     let timedOut = false;
+    let aborted = false;
     let code: number | null = null;
     let done = false;
+    const onAbort = () => {
+      aborted = true;
+      void finish();
+    };
     const finish = async () => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       if (child.pid !== undefined) await stopFamily(child.pid);
       child.stdout.destroy();
       child.stderr.destroy();
       const { text, cut } = output.text();
-      resolve({ output: text, code: timedOut ? null : code, timedOut, cut });
+      resolve({ output: text, code: timedOut || aborted ? null : code, timedOut, cut });
     };
+    signal?.addEventListener("abort", onAbort, { once: true });
     const timer = setTimeout(() => {
       timedOut = true;
       void finish();
@@ -148,6 +164,7 @@ export const runProcess: ProcessRun = (program, args, { cwd, env, seconds, keepB
     child.on("error", (error) => {
       done = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       reject(error);
     });
     child.on("exit", (exitCode) => {

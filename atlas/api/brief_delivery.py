@@ -18,7 +18,11 @@ from atlas.api.contracts.meetings import CalendarListParams, Meeting
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.connections.reach import Reach, Using
 from atlas.harness.agent import Agent, Clock
-from atlas.integrations.errors import ProviderError
+from atlas.integrations.errors import (
+    TRANSIENT_NETWORK_ERRORS,
+    ProviderError,
+    brief_network_error,
+)
 from atlas.integrations.providers import Providers
 from atlas.store import (
     brief_notes,
@@ -481,9 +485,19 @@ class _Notes:
                 answer = await meeting_notes.listed(
                     database, using.providers, app, now.timestamp(), first, last
                 )
-            except (ProviderError, httpx.HTTPError, OSError, ValueError) as error:
+            except (
+                *TRANSIENT_NETWORK_ERRORS,
+                ProviderError,
+                httpx.HTTPError,
+                OSError,
+                ValueError,
+            ) as error:
                 all_answered = False
-                logger.warning("%s failed while checking meeting notes: %s", app.name, error)
+                logger.warning(
+                    "couldn't check %s for meeting notes (%s); trying again later",
+                    app.name,
+                    brief_network_error(error),
+                )
                 continue
             entries = meeting_notes.entries(answer)
             logger.info("%s lists %d meetings; %d wait on notes", app.name, len(entries), len(due))

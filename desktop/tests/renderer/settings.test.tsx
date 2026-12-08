@@ -52,7 +52,7 @@ describe("Settings", () => {
       "Voice and keys",
       "Billing",
       "Invite",
-      "Model",
+      "Language",
       "Coding",
       "Skills",
       "Vault",
@@ -84,7 +84,7 @@ describe("Settings", () => {
       "What Atlas brings you",
       "Billing",
       "Invite",
-      "Model",
+      "Language",
       "Coding",
       "Skills",
       "Vault",
@@ -481,8 +481,8 @@ describe("Settings", () => {
       );
     }
     await user.clear(box);
-    await user.type(box, "model");
-    expect(await screen.findByRole("option", { name: /Model/ })).toBeInTheDocument();
+    await user.type(box, "language");
+    expect(await screen.findByRole("option", { name: /Language/ })).toBeInTheDocument();
   });
 
   it("Account leaves out Atlas mailboxes on a Self-hosted Atlas", async () => {

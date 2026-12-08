@@ -27,7 +27,7 @@ this skill says otherwise:
 
 - The user runs it on their own computer. Esoteria can't see anything it keeps: memory, the
   Rolodex, chats and files stay on that computer. Each request still goes to the AI model the
-  user chose in Settings › Model, with what that answer needs.
+  user chose in Settings › Language, with what that answer needs.
 - There's no Atlas plan, Billing, Invite or website. The model's cost is between the user and
   the provider they chose.
 - Its browser is Atlas's Chrome on that computer, or a cloud computer the user runs in Docker

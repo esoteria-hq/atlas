@@ -66,11 +66,11 @@ function Show-NextSteps {
     Say-Next "Your data is in $($script:AtlasHome), so start the app with ATLAS_HOME=$($script:AtlasHome) for it to find this engine."
   }
   if (Test-ClaudeCode) {
-    Say-Next "Choose a model: in Atlas, Settings $Arrow Model $Arrow Use my Claude subscription (Claude Code is installed; run claude once to sign in if you haven't)."
+    Say-Next "Choose a model: in Atlas, Settings $Arrow Language $Arrow Claude $Arrow Use (Claude Code is installed; run claude once to sign in if you haven't)."
   } else {
-    Say-Next "Choose a model: install Claude Code (in PowerShell: irm https://claude.ai/install.ps1 | iex), run claude once to sign in, then in Atlas choose Settings $Arrow Model $Arrow Use my Claude subscription."
+    Say-Next "Choose a model: install Claude Code (in PowerShell: irm https://claude.ai/install.ps1 | iex), run claude once to sign in, then in Atlas choose Settings $Arrow Language $Arrow Claude $Arrow Use."
   }
-  Say-Next "Or your ChatGPT plan: install Codex $CodexVersion, run codex login, then Settings $Arrow Model $Arrow Use my ChatGPT subscription."
+  Say-Next "Or your ChatGPT plan: install Codex $CodexVersion, run codex login, then Settings $Arrow Language $Arrow ChatGPT $Arrow Use."
   Say-Next "Run this command again any time to update Atlas; your data stays."
 }
 

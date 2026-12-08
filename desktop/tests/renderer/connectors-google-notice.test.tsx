@@ -74,7 +74,7 @@ describe("Connect Google's notice", () => {
     expect(await whoGetsIt(drawer)).toEqual([
       "DeepSeek, the AI Atlas runs on: everything Atlas reads, to do the work.",
     ]);
-    expect(drawer).toHaveTextContent("Change the AI in Settings › Model.");
+    expect(drawer).toHaveTextContent("Change the AI in Settings › Language.");
     expect(drawer).toHaveTextContent(
       "You can disconnect any time, and choose then whether Atlas deletes what it read.",
     );
@@ -143,7 +143,7 @@ describe("Connect Google's notice", () => {
 
     expect(
       await within(drawer).findByText(
-        "No AI yet. The one you choose in Settings › Model gets it all, to do the work.",
+        "No AI yet. The one you choose in Settings › Language gets it all, to do the work.",
       ),
     ).toBeVisible();
     expect(within(drawer).queryByRole("list", { name: "Who gets it" })).toBeNull();

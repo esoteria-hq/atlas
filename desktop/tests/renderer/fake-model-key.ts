@@ -1,8 +1,9 @@
-// The fake engine's Settings › Model, as atlas/api/model_key_handlers.py carries it out: a key in
-// `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused in
+// The fake engine's Settings › Language, as atlas/api/model_key_handlers.py carries it out: a key
+// in `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused
 // the provider's name; a save with no key keeps the one saved for the same provider (a model
 // server's only at the same address), or is refused; Remove goes back to Atlas's key, or to waiting
-// for one on the own-key plan.
+// for one on the own-key plan. Test answers for the key typed, else the one saved, as the provider
+// would, keeping nothing.
 // The Claude subscription is chosen once the user's Claude Code (`claude`) is found signed in, or a
 // token in `takesTokens` is pasted (kept only in `token`); the ChatGPT subscription once their
 // Codex (`codex`) is found signed in with ChatGPT, named when it isn't the version Atlas was
@@ -34,6 +35,7 @@ type Method =
   | "model_key.get"
   | "model_key.models"
   | "model_key.save"
+  | "model_key.test"
   | "model_key.remove"
   | "model_key.save_background"
   | "model_key.remove_background"
@@ -62,9 +64,9 @@ const CODEX_WORDS: Record<Exclude<Codex, "signed-in">, string> = {
 
 const ATLAS_SIGNED_OUT: Record<SubscriptionName, string> = {
   claude:
-    "The Claude account you signed in to for Atlas alone is signed out. In Settings › Model, choose Use a different account and sign in again.",
+    "The Claude account you signed in to for Atlas alone is signed out. In Settings › Language, choose Use a different account and sign in again.",
   chatgpt:
-    "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings › Model, choose Use a different account and sign in again.",
+    "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings › Language, choose Use a different account and sign in again.",
 };
 
 const NOW = 1_791_550_000;
@@ -344,6 +346,26 @@ export class FakeModelKey {
     "model_key.remove_background": (_, { answer }) => {
       this.view = { ...this.view, background: null };
       answer(structuredClone(this.view));
+    },
+    "model_key.test": ({ provider, key }, { answer }) => {
+      if (provider === "model-server")
+        return answer(
+          this.view.provider === "model-server"
+            ? { works: true, said: `Your model server answered with ${this.view.model}.` }
+            : { works: false, said: "Set up your model server first: its address and a model." },
+        );
+      const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
+      const sent = key ?? (this.view.provider === provider ? this.saved : null);
+      if (sent === null)
+        return answer({ works: false, said: `Paste your ${shown} key to test it.` });
+      answer(
+        this.takes.has(sent)
+          ? { works: true, said: `${shown} took your key.` }
+          : {
+              works: false,
+              said: `${shown} refused that key. Check you copied all of it, or make a new one.`,
+            },
+      );
     },
     "model_key.remove": (_params, { answer }) => {
       this.saved = null;

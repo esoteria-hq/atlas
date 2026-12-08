@@ -37,7 +37,9 @@ def _message(fields: dict[str, Any]) -> frames.ToViewer | frames.FromViewer:
         case "copied":
             return frames.Copied(fields["text"])
         case "page":
-            return frames.PageShown(fields["url"], fields["title"])
+            return frames.PageShown(
+                fields["url"], fields["title"], fields["back"], fields["forward"]
+            )
         case "go_refused":
             return frames.GoRefused(fields["url"])
         case "view":
@@ -109,6 +111,11 @@ def test_example_bytes_decode_to_their_message_on_their_way(example: dict[str, A
     fields = example["message"]
     way = "to_viewer" if fields["type"] in _TO_VIEWER else "from_viewer"
     assert _decoder(way)(_bytes(example["hex"])) == _message(fields), _TWINS
+
+
+@pytest.mark.parametrize("example", _named("decoded"))
+def test_older_bytes_decode_to_their_message_on_their_way(example: dict[str, Any]) -> None:
+    assert _decoder(example["way"])(_bytes(example["hex"])) == _message(example["message"]), _TWINS
 
 
 @pytest.mark.parametrize("example", _named("skipped"))

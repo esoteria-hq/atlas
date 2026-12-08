@@ -55,54 +55,42 @@ The Settings page and its sections, the Vault's contact details and the Account'
   at login (`OpenAtLoginGroup.tsx`), its one place in Settings. Each group whose rows the computer
   can't offer doesn't show. Billing: Your plan, then Atlas balance (Available, big) and History,
   then Payment method, Invoices and Cancel. Invite (`InviteTab.tsx` through `api/invite.ts`, `window.atlas.account.invite`, the gateway's `GET /account/invite`, which no profile can answer), three groups: Your invite link, its places left beside the heading (`10 places left`), and in its box the user's own invite link as a QR code drawn in the window from the link (uqr, dark on white in any look), `Scan to get Atlas free for a week`, the link itself and Copy link (`Invite link copied.`); with every place taken, the note `Every place on your invite is taken: everyone it had room for has joined.` in place of the box, and no On your phone, as the phone page drops its code too. On your phone, one row with Put it on my phone, which shows a second, smaller code of the invite's phone page (`QR code to open your invite on your phone`) with `Scan this with your phone's camera, then Add to Home Screen.`, a line that it isn't for guests, and Email it to me (`window.atlas.account.emailInvite`, the gateway's `POST /account/invite/email`, which only records the ask for the builder's next sweep: `Atlas emails it to you within a minute. Open it on your phone.` or the gateway's reason). Who joined, each guest a row by name or email, when they joined, and `Week not started` or `Free week started <day>`, read again every minute while it shows. Where no gateway answers (development) or the server has no invites (a 404): `Invites aren't open on this server.` under Your invite link; a read that fails any other way (out of reach, a server error) is `Atlas couldn't read your invite link.` with Try again, and a minute's read that fails keeps what it showed.
-  Model (`ModelTab.tsx`, `api/model-key.ts`), four groups: Runs on,
-  one row (Atlas's AI, "Included in your plan.", or where no gateway names a Plan "On the AI key
-  this Atlas was set up with."; Your own key with its provider, model and day saved; Your own model
-  with its model, its server's address and day saved, then each of the engine's notes on what Atlas
-  can't do on it, with Remove; No key yet on the
-  Own-key plan, and where no gateway names a Plan and the key file has none, saying to add a key or
-  choose a subscription; Your key was refused, in the engine's words; Your Claude
-  subscription or Your ChatGPT subscription, saying the chats and Atlas's work run on the plan,
-  named with the account its program says it is signed in to ("Claude Max 20x on
-  dana@example.com", `model_key.programs`; the one for Atlas alone when that is chosen; ", signed
-  in with your token" for a pasted one, which names none), and what only a key does (looking at pictures, coding jobs, reruns) and, for ChatGPT, a
-  Codex version Atlas wasn't checked with, with Stop using unless config.yaml chose it,
-  `model_key.leave_subscription`), with Remove
-  key at its right end once a key is saved (`model_key.remove`); then Claude subscription, shown
-  where no gateway names a Plan (the engine is the user's own) or once it is chosen: Use my Claude
-  subscription with Use it (Check again once chosen, "Checking Claude Code…" while it checks,
-  `model_key.use_subscription`), saying the account Claude Code on the engine's computer is
-  signed in to when it names one; An account for Atlas alone (`PlanAccount.tsx`), only where the
-  engine runs on this computer: the account signed in for Atlas alone when there is one, with Use
-  it while the chats run elsewhere, and Use a different account, which runs Claude Code's own
-  sign-in into Atlas's own folder (`window.atlas.selfHosting.signInPlan` with `atlas`, the
-  profile's `plans/claude/`), "Finish in the browser window that opened." with Open again and Stop
-  while it goes, then runs the chats on it (`sign_in: atlas`); it says Claude Code in the user's
-  terminal stays signed in as it is, and a sign-in that didn't finish says to try again
-  (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md); and Sign-in token, a masked box for a token from `claude
-  setup-token` on a server, emptied as it goes; what's missing shows under the box in the engine's
-  words, each command in backticks set as code; a note says its chats count toward the plan's
-  limits; then ChatGPT subscription, shown the same way: Use my ChatGPT subscription with Use it
-  ("Checking Codex…", `model_key.use_subscription` named `chatgpt`), An account for Atlas alone
-  as for Claude (Codex's sign-in into `plans/chatgpt/`), no token box, what's missing in the
-  engine's words (install Codex, run `codex login`, signed in with an API key; signed out of the
-  account for Atlas alone, or signed in there with an API key, sign in again with Use a different
-  account). Forget everything drops a plan chosen on an account for Atlas alone: the chats then
-  run on the user's own key or Atlas's AI, and with neither Runs on asks which AI to use. Choosing one
-  subscription leaves the other. Saving a key switches the chats back from a subscription. Then
-  Your own key (Change your
-  key once one is saved), a row each for Provider,
-  Model (the provider's suggestions, any other typed) and the key in a masked box emptied as it
-  goes; on the saved provider an empty box ("Leave empty to keep your saved key") keeps the saved
-  key, so changing the model alone sends no key and the engine checks the saved one again (a
-  server's only at its saved address), Save under the box checking it with the provider ("Checking with Anthropic…") through
-  `model_key.save`, a refusal shown beside it in the engine's words, each command in backticks set
-  as code. My own model, last of the providers, is the user's own model server: an Address row,
-  the Model and a Key only if the server asks for one, Save once there is an address and a model
-  ("Checking your model server…", with a line that a model without a graphics card can take
-  minutes; the window waits for the answer however long, `ANSWERED_WHEN_DONE`), and only its save
-  sends an address; a note under it says the key
-  is checked, billed by the provider, kept sealed and never shown again. Vault: three groups, Logins, Addresses, phones and
+  Language (`LanguageTab.tsx`, `LanguageSheets.tsx`, `PlanAccount.tsx`, `api/model-key.ts`), the
+  language model Atlas thinks with, on the shared provider cards (`provider-card.tsx`,
+  `key-sheet.tsx`) as Speech lists what hears the user. Runs on, one row: Atlas's AI ("Included in
+  your plan.", or where no gateway names a Plan "On the AI key this Atlas was set up with."); Your
+  own key with its provider, model and day saved; Your own model with its model, address, day saved
+  and the engine's notes on what Atlas can't do on it, with Remove; No key yet on the Own-key plan
+  (or where no gateway names a Plan and the key file has none, saying to add a key or choose a
+  plan); Your key was refused, in the engine's words; or Your Claude or ChatGPT subscription,
+  named with the account its program says it is signed in to ("Claude Max 20x on dana@example.com",
+  `model_key.programs`; the one for Atlas alone when that is chosen; ", signed in with your token"
+  for a pasted one, which names none), what only a key does (looking at pictures, coding jobs,
+  reruns), for ChatGPT a Codex version Atlas wasn't checked with, and Stop using unless config.yaml
+  chose it (`model_key.leave_subscription`), with Remove key once a key is saved
+  (`model_key.remove`). Then three groups of cards, each saying what it costs the user and where
+  what Atlas sends goes. Your plan, shown where no gateway names a Plan or once one is chosen:
+  Claude and ChatGPT, each naming the account its program is signed in to, Use checking Claude Code
+  or Codex is signed in (`model_key.use_subscription`), Test asking the program without a turn
+  (`model_key.programs`), and Change opening the plan's sheet (`PlanSheet`, for Claude always and
+  for ChatGPT on this computer): Use my plan, An account for Atlas alone (`PlanAccount.tsx`, on
+  this computer only, running Claude Code's or Codex's own sign-in into `plans/claude/` or
+  `plans/chatgpt/` via `window.atlas.selfHosting.signInPlan`, keeping the terminal's own sign-in as
+  it is, docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md), and for Claude a
+  Sign-in token from `claude setup-token` on a server; what's missing shows under the card or in
+  the sheet in the engine's words with each command set as code, and a note says the work counts
+  toward the plan's limits. Forget everything drops a plan chosen on an account for Atlas alone:
+  the chats then run on the user's own key or Atlas's AI, and with neither Runs on asks which AI to
+  use. Choosing one plan leaves the other. Your key: a card per provider, Set up or Change opening
+  its sheet with the model to choose (the models it serves the key, Atlas's recommended one marked,
+  any other typed under Another model…), the key in a masked box (empty keeps the saved key for
+  that provider), Test before or after saving (`model_key.test`), and Save checking with the
+  provider (`model_key.save`), a refusal kept in the sheet in the engine's words; saving a key or
+  Use on a saved one switches the chats back from a plan. My own model: the user's own model
+  server, its sheet taking an address, the model and a key only if the server asks for one (a saved
+  key kept only at its saved address; a model without a graphics card can take minutes, and the
+  window waits for the answer, `ANSWERED_WHEN_DONE`). A note says a key is checked, billed by the
+  provider, kept sealed and never shown again. Vault: three groups, Logins, Addresses, phones and
   people, and Secrets, each with its Add by its heading and its saved items in its box ("None
   yet" while there are none). Privacy: Your data (What Atlas knows and What
   Atlas did, each with Open, then Export everything to Downloads and Forget everything on one

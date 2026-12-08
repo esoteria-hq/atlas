@@ -53,7 +53,7 @@ This Mac.
   its places left, On your phone (Put it on my phone shows a code that opens the invite's phone
   page, its QR filling the phone's screen with no sign-in; Email it to me emails that page), who
   joined and whether their free week started. Not on a self-hosted Atlas.
-- `settings/model`: Settings › Model: whose AI Atlas runs on: Atlas's or the user's own key, and
+- `settings/model`: Settings › Language: whose AI Atlas runs on: Atlas's or the user's own key, and
   on a self-hosted Atlas the user's Claude or ChatGPT plan.
 - `settings/coding`: Settings › Coding: default coding harness (Atlas's OpenCode, Pi, or custom
   open-source ACP harnesses) and ACP harness configuration.

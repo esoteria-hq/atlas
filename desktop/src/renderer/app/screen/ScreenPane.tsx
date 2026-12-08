@@ -167,7 +167,14 @@ function PageBody({
   const show = showOffered(state, words);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <BrowserBar url={page?.url ?? state.pageUrl} held={held} refusal={refusal} onNav={nav} />
+      <BrowserBar
+        url={page?.url ?? state.pageUrl}
+        held={held}
+        canGoBack={page?.back ?? false}
+        canGoForward={page?.forward ?? false}
+        refusal={refusal}
+        onNav={nav}
+      />
       <div className="relative min-h-0 flex-1 overflow-hidden bg-paper-2">
         <div
           ref={target}

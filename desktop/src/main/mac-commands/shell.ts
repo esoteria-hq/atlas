@@ -162,8 +162,22 @@ export function macShell(ports: ShellPorts): MacShell {
     return job;
   };
 
-  const waitOn = ({ job, seconds, until }: { job: Job; seconds: number; until: Until }) =>
+  const waitOn = ({
+    job,
+    seconds,
+    until,
+    signal,
+  }: {
+    job: Job;
+    seconds: number;
+    until: Until;
+    signal?: AbortSignal;
+  }) =>
     new Promise<void>((resolve) => {
+      if (signal?.aborted) {
+        resolve();
+        return;
+      }
       const check = () => {
         const { text } = job.output.text();
         if (
@@ -173,12 +187,15 @@ export function macShell(ports: ShellPorts): MacShell {
         )
           finish();
       };
+      const onAbort = () => finish();
       const timer = setTimeout(() => finish(), seconds * 1000);
       const finish = () => {
         clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
         job.changed.delete(check);
         resolve();
       };
+      signal?.addEventListener("abort", onAbort, { once: true });
       job.changed.add(check);
       check();
     });
@@ -210,9 +227,31 @@ export function macShell(ports: ShellPorts): MacShell {
 
   return {
     handlers: {
-      "commands.shell": async ({ command, seconds, background, cwd }) => {
+      "commands.shell": async ({ command, seconds, background, cwd }, signal) => {
+        if (signal?.aborted) {
+          return {
+            output: "",
+            cut: false,
+            exit_code: null,
+            timed_out: false,
+            job_id: null,
+            running: false,
+          };
+        }
         const job = start(command, folderOf(cwd, ports.home));
-        await waitOn({ job, seconds, until: background ? "first output" : "end" });
+        await waitOn({ job, seconds, until: background ? "first output" : "end", signal });
+        if (signal?.aborted) {
+          if (job.running) await stopJob(job);
+          const { output, cut } = report(job);
+          return {
+            output,
+            cut,
+            exit_code: null,
+            timed_out: false,
+            job_id: null,
+            running: false,
+          };
+        }
         if (background && job.running) {
           return { ...report(job), timed_out: false, job_id: keep(job) };
         }
@@ -228,9 +267,9 @@ export function macShell(ports: ShellPorts): MacShell {
           running: false,
         };
       },
-      "commands.check": async ({ job_id, seconds, pattern }) => {
+      "commands.check": async ({ job_id, seconds, pattern }, signal) => {
         const job = found(job_id);
-        await waitOn({ job, seconds, until: patternOf(pattern) ?? "end" });
+        await waitOn({ job, seconds, until: patternOf(pattern) ?? "end", signal });
         return report(job);
       },
       "commands.stop": async ({ job_id }) => {

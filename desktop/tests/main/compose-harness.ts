@@ -136,7 +136,7 @@ export class FakeComposeEngine implements ComposeEngine {
   /** Set to refuse reading in-window words with this error. */
   readingRefusal: Error | undefined;
 
-  /** What Settings › Model says Atlas runs on (model_key.get). */
+  /** What Settings › Language says Atlas runs on (model_key.get). */
   modelUse: Pick<ModelKeyView, "use" | "plan"> = { use: "atlas-key", plan: "atlas-key" };
   modelKey = async (): Promise<Pick<ModelKeyView, "use" | "plan">> => this.modelUse;
 

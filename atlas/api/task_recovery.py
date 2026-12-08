@@ -13,6 +13,7 @@ from atlas.api import (
     event_choices,
     event_context,
     mac_coding_jobs,
+    mac_shell_stops,
     routine_monitoring,
 )
 from atlas.api.background_loops import part_of_pass
@@ -315,6 +316,7 @@ async def _upkeep(
             logger.exception("following coding jobs on the Mac failed; the next pass tries again")
     whole = whole_cloud_computer(computer)
     await coding_job_stops.send(database, computer, devices, clock().timestamp())
+    await mac_shell_stops.send(database, devices)
     if computer:
         running = [*agent.running_task_ids, *preparing]
         browsing = [

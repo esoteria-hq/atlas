@@ -36,7 +36,7 @@ describe("a press whose run failed", () => {
     [
       "no AI chosen on a self-hosted Atlas",
       { use: "needs-key", plan: null },
-      "Atlas has no AI to run on yet. Choose a subscription or add a key in Settings › Model.",
+      "Atlas has no AI to run on yet. Choose a subscription or add a key in Settings › Language.",
     ],
     [
       "a subscription that can't run",
@@ -46,10 +46,10 @@ describe("a press whose run failed", () => {
     [
       "the Own-key plan",
       { use: "needs-key", plan: "own-key" },
-      "Atlas needs your AI key. Add it in Settings › Model.",
+      "Atlas needs your AI key. Add it in Settings › Language.",
     ],
   ] as const)(
-    "a run held on the user's AI with %s says what Settings › Model offers, and opens it",
+    "a run held on the user's AI with %s says what Settings › Language offers, and opens it",
     async (_, use, text) => {
       const compose = composeHarness();
       compose.engine.modelUse = use;
@@ -57,7 +57,7 @@ describe("a press whose run failed", () => {
       compose.engine.answer("", "error", {
         reason: "your_key",
         error:
-          "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.",
+          "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Language.",
       });
       await settle();
 

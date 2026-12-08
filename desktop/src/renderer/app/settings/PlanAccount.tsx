@@ -55,6 +55,13 @@ export function chosenAccount(
   return accountWords(chosen.name, chosen.sign_in === "atlas" ? program?.atlas : program?.account);
 }
 
+/** Whether An account for Atlas alone can be offered: the engine runs on this computer, where main
+ * can start the program's sign-in. */
+export function useForAtlas(): boolean {
+  const here = useEngineHere();
+  return here === true && Boolean(window.atlas.selfHosting);
+}
+
 /** An account for Atlas alone: the one it is, Use it when the chats run elsewhere, and Use a
  * different account, which signs the program in to another in Atlas's own folder. The user
  * finishes in the browser; Stop ends the sign-in and keeps the chats where they were. */
@@ -72,11 +79,11 @@ export function ForAtlasRow({
   onProblem: (words: string | null) => void;
 }) {
   const engine = useEngine();
-  const here = useEngineHere();
+  const offered = useForAtlas();
   const offline = useOffline();
   const programs = useQuery(programsQuery(engine)).data;
   const [signing, setSigning] = useState(false);
-  if (here !== true || !window.atlas.selfHosting) return null;
+  if (!offered) return null;
   const { plan, program } = PLAN_PROGRAM[name];
   const words = accountWords(name, programs?.[name].atlas);
   const chosen = shown.subscription?.name === name && shown.subscription.sign_in === "atlas";

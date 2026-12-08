@@ -347,7 +347,7 @@ async def test_the_free_tiers_allowance_used_up_today_is_said_and_waited_until_i
     assert str(error) == (
         "Your free Gemini allowance for gemini-3.8-flash is used up for today. It renews at"
         f" midnight Pacific time, in about {hours} hours. Until then, choose another Gemini"
-        " model in Settings › Model."
+        " model in Settings › Language."
     )
     saved = model_keys.saved(database)
     assert saved is not None and saved.refused_at is None
@@ -366,7 +366,7 @@ async def test_a_model_the_free_tier_doesnt_include_is_said_so_not_used_up_for_t
     assert not error.retryable
     assert str(error) == (
         "Gemini's free tier doesn't include gemini-3.8-flash. Choose another Gemini model in"
-        " Settings › Model, or turn on billing for your key in Google AI Studio."
+        " Settings › Language, or turn on billing for your key in Google AI Studio."
     )
     saved = model_keys.saved(database)
     assert saved is not None and saved.refused_at is None
@@ -391,7 +391,7 @@ async def test_a_model_google_says_is_too_busy_is_said_so_and_tried_again(
     assert error.retryable and error.status == 503
     assert str(error) == (
         "Gemini's gemini-3.8-flash is too busy to answer right now. Try again in a moment, or"
-        " choose another Gemini model in Settings › Model."
+        " choose another Gemini model in Settings › Language."
     )
 
 

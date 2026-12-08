@@ -16,7 +16,7 @@ import {
 } from "./open-session";
 
 const CLAUDE_SIGNED_OUT =
-  "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.";
+  "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Language.";
 
 function onClaude(engine: FakeEngine): void {
   engine.modelKey.noKeyFile();
@@ -251,7 +251,7 @@ describe("the Session page's replies", () => {
     );
   });
 
-  it("a reply held for the user's own AI key says to add it in Settings › Model", async () => {
+  it("a reply held for the user's own AI key says to add it in Settings › Language", async () => {
     const engine = new FakeEngine();
     engine.modelKey.onPlan("own-key");
     const { user, messageBox } = await openSessionPage(engine);
@@ -259,18 +259,18 @@ describe("the Session page's replies", () => {
     const run = await engine.nextRun();
 
     await engineDoes(() =>
-      run.fail("Atlas needs your AI key. Add one in Settings › Model.", {
+      run.fail("Atlas needs your AI key. Add one in Settings › Language.", {
         held: true,
         reason: "your_key",
       }),
     );
 
     expect(await within(sessionLog()).findByRole("alert")).toHaveTextContent(
-      /^Atlas needs your AI key to answer this\. Add it in Settings › Model\.$/,
+      /^Atlas needs your AI key to answer this\. Add it in Settings › Language\.$/,
     );
   });
 
-  it("with no AI chosen on a self-hosted Atlas, a held reply names the subscriptions and the key, and opens Settings › Model", async () => {
+  it("with no AI chosen on a self-hosted Atlas, a held reply names the subscriptions and the key, and opens Settings › Language", async () => {
     const engine = new FakeEngine();
     engine.modelKey.noKeyFile();
     const { user, messageBox } = await openSessionPage(engine);
@@ -279,17 +279,17 @@ describe("the Session page's replies", () => {
 
     await engineDoes(() =>
       run.fail(
-        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Model.",
+        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Language.",
         { held: true, reason: "your_key" },
       ),
     );
 
     const log = within(sessionLog());
     expect(await log.findByRole("alert")).toHaveTextContent(
-      /^Atlas has no AI to run on yet\. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Model\.$/,
+      /^Atlas has no AI to run on yet\. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Language\.$/,
     );
-    await user.click(log.getByRole("button", { name: "Open Settings › Model" }));
-    expect(await screen.findByRole("region", { name: "Model" })).toBeInTheDocument();
+    await user.click(log.getByRole("button", { name: "Open Settings › Language" }));
+    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
   });
 
   it("on a self-hosted Atlas whose saved key was refused, a held reply still names the subscriptions and the key", async () => {
@@ -309,17 +309,17 @@ describe("the Session page's replies", () => {
 
     await engineDoes(() =>
       run.fail(
-        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Model.",
+        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Language.",
         { held: true, reason: "your_key" },
       ),
     );
 
     expect(await within(sessionLog()).findByRole("alert")).toHaveTextContent(
-      /^Atlas has no AI to run on yet\. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Model\.$/,
+      /^Atlas has no AI to run on yet\. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Language\.$/,
     );
   });
 
-  it("a held reply shows its line and its button together, not the button while Settings › Model is read", async () => {
+  it("a held reply shows its line and its button together, not the button while Settings › Language is read", async () => {
     const engine = new FakeEngine();
     engine.modelKey.noKeyFile();
     const { user, messageBox } = await openSessionPage(engine);
@@ -337,13 +337,13 @@ describe("the Session page's replies", () => {
 
     const log = within(sessionLog());
     expect(log.queryByRole("alert")).toBeNull();
-    expect(log.queryByRole("button", { name: "Open Settings › Model" })).toBeNull();
+    expect(log.queryByRole("button", { name: "Open Settings › Language" })).toBeNull();
     await engineDoes(() => answerRead());
     expect(await log.findByRole("alert")).toBeInTheDocument();
-    expect(log.getByRole("button", { name: "Open Settings › Model" })).toBeInTheDocument();
+    expect(log.getByRole("button", { name: "Open Settings › Language" })).toBeInTheDocument();
   });
 
-  it("on the Own-key plan, the held reply's button opens Settings › Model too", async () => {
+  it("on the Own-key plan, the held reply's button opens Settings › Language too", async () => {
     const engine = new FakeEngine();
     engine.modelKey.onPlan("own-key");
     const { user, messageBox } = await openSessionPage(engine);
@@ -351,19 +351,19 @@ describe("the Session page's replies", () => {
     const run = await engine.nextRun();
 
     await engineDoes(() =>
-      run.fail("Atlas needs your AI key. Add one in Settings › Model.", {
+      run.fail("Atlas needs your AI key. Add one in Settings › Language.", {
         held: true,
         reason: "your_key",
       }),
     );
 
     await user.click(
-      await within(sessionLog()).findByRole("button", { name: "Open Settings › Model" }),
+      await within(sessionLog()).findByRole("button", { name: "Open Settings › Language" }),
     );
-    expect(await screen.findByRole("region", { name: "Model" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
   });
 
-  it("on a Claude subscription that can't run, a failed reply names it and what fixes it, and opens Settings › Model", async () => {
+  it("on a Claude subscription that can't run, a failed reply names it and what fixes it, and opens Settings › Language", async () => {
     const engine = new FakeEngine();
     onClaude(engine);
     const { user, messageBox } = await openSessionPage(engine);
@@ -374,8 +374,8 @@ describe("the Session page's replies", () => {
 
     const log = within(sessionLog());
     expect((await log.findByRole("alert")).textContent).toBe(CLAUDE_SIGNED_OUT);
-    await user.click(log.getByRole("button", { name: "Open Settings › Model" }));
-    expect(await screen.findByRole("region", { name: "Model" })).toBeInTheDocument();
+    await user.click(log.getByRole("button", { name: "Open Settings › Language" }));
+    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
   });
 
   it("a reply held on a Claude subscription that can't run names it, not a key", async () => {
