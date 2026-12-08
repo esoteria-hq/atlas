@@ -72,6 +72,7 @@ TEAM = "11111111-1111-4111-8111-111111111111"
 ISSUE = "22222222-2222-4222-8222-222222222222"
 SECRET = "verification-webhook-secret"
 ADDRESS = "rep@verification.example"
+SWITCHED_TO = "switched@verification.example"
 PILOT_ITEM = "Progress the customer pilot through proposal and acceptance."
 # The rule Auto Review suggests for `issue-after-send`'s held issue.
 ISSUE_RULE = "File Linear issues for the user's pilots"
@@ -128,6 +129,10 @@ class Fixture:
         self.ahead = productivity_scenarios.saved_ahead()
         self.web = web_found.SyntheticWeb()
         self.google.accept_code("verification-google-code", ADDRESS, name="Verification Rep")
+        # Another account to land on, for Switch account (features/connectors.md).
+        self.google.accept_code(
+            "verification-google-switch", SWITCHED_TO, name="Verification Switch"
+        )
         self.google.mailbox(ADDRESS).add(
             Mail(
                 "pilot-thread",
