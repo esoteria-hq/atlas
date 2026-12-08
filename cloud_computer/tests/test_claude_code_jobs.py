@@ -449,12 +449,12 @@ def _status(service: TestClient, job_id: str) -> dict[str, Any]:
 def _working(service: TestClient, job_id: str) -> None:
     deadline = time.monotonic() + 10
     while True:
-        status = service.post("/coding/status", json={**OWNER, "job_id": job_id}).json()
-        transcript = service.post("/coding/transcript", json={**OWNER, "job_id": job_id}).json()
-        if status["state"] == "working" and any(
-            entry["role"] == "assistant" for entry in transcript["entries"]
-        ):
-            return
+        status = _status(service, job_id)
+        transcript = None
+        if status["state"] == "working":
+            transcript = service.post("/coding/transcript", json={**OWNER, "job_id": job_id}).json()
+            if any(entry["role"] == "assistant" for entry in transcript["entries"]):
+                return
         assert time.monotonic() < deadline, (status, transcript)
         time.sleep(0.05)
 
