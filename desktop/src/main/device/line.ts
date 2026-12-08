@@ -81,14 +81,18 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     if (socket && open) socket.send(JSON.stringify(frame));
   };
 
-  const answer = (ask: DeviceAsk) => {
+  const sendOn = (mine: LineSocket, frame: DeviceFrame) => {
+    if (socket === mine && open) mine.send(JSON.stringify(frame));
+  };
+
+  const answer = (mine: LineSocket, ask: DeviceAsk) => {
     ports.answer(ask).then(
-      (result) => send({ type: "answer", id: ask.id, result }),
-      (error: unknown) => send(refusal(ask.id, error)),
+      (result) => sendOn(mine, { type: "answer", id: ask.id, result }),
+      (error: unknown) => sendOn(mine, refusal(ask.id, error)),
     );
   };
 
-  const heard = (text: string) => {
+  const heard = (mine: LineSocket, text: string) => {
     alive();
     const frame = readJson(text);
     if (!isRecord(frame)) return;
@@ -106,12 +110,12 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     if (typeof params !== "object" || params === null || Array.isArray(params)) return;
     if (!isDeviceMethod(method)) {
       const refused = new DeviceRefused("bad_request", `This computer can't do ${String(method)}.`);
-      send(refusal(id, refused));
+      sendOn(mine, refusal(id, refused));
       return;
     }
     const ask = { type, id, method, params };
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the engine checks the params against the method's own contract before it asks (atlas/api/device_ws.py), and no guard is generated for engine frames
-    answer(ask as DeviceAsk);
+    answer(mine, ask as DeviceAsk);
   };
 
   const alive = () => {
@@ -169,7 +173,7 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
           },
           message: (text) => {
             if (socket !== mine) return;
-            heard(text);
+            heard(mine, text);
           },
           closed: () => {
             if (socket !== mine) return;

@@ -14,6 +14,7 @@ internal static class Recorder
     private const int MicSilentCheckMs = 60_000;
     private sealed class Leg
     {
+        private static readonly Guid SubtypeIeeeFloat = new("00000003-0000-0010-8000-00aa00389b71");
         private WaveFormat _fmt;
         private readonly object _lock = new();
         private readonly List<float> _pending = new();
@@ -21,30 +22,42 @@ internal static class Recorder
         private float _last;
         public Leg(WaveFormat fmt) { _fmt = fmt; }
         public void Reformat(WaveFormat fmt) { _fmt = fmt; _phase = 0; _last = 0; }
+        private static bool IsFloat(WaveFormat fmt) =>
+            fmt.Encoding == WaveFormatEncoding.IeeeFloat
+            || (fmt is WaveFormatExtensible ext && ext.SubFormat == SubtypeIeeeFloat);
+        private static float ReadSample(byte[] buf, int offset, int bytesPerSample, bool isFloat)
+        {
+            if (isFloat)
+            {
+                if (bytesPerSample == 4) return BitConverter.ToSingle(buf, offset);
+                if (bytesPerSample == 8) return (float)BitConverter.ToDouble(buf, offset);
+                return 0f;
+            }
+            return bytesPerSample switch
+            {
+                2 => BitConverter.ToInt16(buf, offset) / 32768f,
+                3 => (buf[offset] | (buf[offset + 1] << 8) | ((sbyte)buf[offset + 2] << 16)) / 8388608f,
+                4 => BitConverter.ToInt32(buf, offset) / 2147483648f,
+                1 => (buf[offset] - 128) / 128f,
+                _ => 0f,
+            };
+        }
         public void Push(byte[] buf, int bytes)
         {
             var ch = _fmt.Channels;
-            var frames = _fmt.Encoding == WaveFormatEncoding.IeeeFloat
-                ? bytes / (4 * ch)
-                : bytes / (2 * ch);
+            var bytesPerSample = _fmt.BitsPerSample / 8;
+            var frameBytes = _fmt.BlockAlign > 0 ? _fmt.BlockAlign : bytesPerSample * ch;
+            if (ch <= 0 || bytesPerSample <= 0 || frameBytes <= 0 || bytes < frameBytes) return;
+            var frames = bytes / frameBytes;
             var mono = new float[frames];
-            if (_fmt.Encoding == WaveFormatEncoding.IeeeFloat)
+            var isFloat = IsFloat(_fmt);
+            for (var f = 0; f < frames; f++)
             {
-                for (var f = 0; f < frames; f++)
-                {
-                    float sum = 0;
-                    for (var c = 0; c < ch; c++) sum += BitConverter.ToSingle(buf, (f * ch + c) * 4);
-                    mono[f] = sum / ch;
-                }
-            }
-            else
-            {
-                for (var f = 0; f < frames; f++)
-                {
-                    float sum = 0;
-                    for (var c = 0; c < ch; c++) sum += BitConverter.ToInt16(buf, (f * ch + c) * 2) / 32768f;
-                    mono[f] = sum / ch;
-                }
+                var frameOffset = f * frameBytes;
+                float sum = 0;
+                for (var c = 0; c < ch; c++)
+                    sum += ReadSample(buf, frameOffset + c * bytesPerSample, bytesPerSample, isFloat);
+                mono[f] = sum / ch;
             }
             var step = (double)_fmt.SampleRate / TargetRate;
             var outList = new List<float>((int)(frames / step) + 2);
@@ -177,9 +190,10 @@ internal static class Recorder
     private sealed class Take : IDisposable
     {
         private readonly string?[] microphones;
+        private readonly uint? atlasPid;
         private IWaveIn? sys;
         private InputCapture? mic;
-        private readonly bool followsDevices;
+        private bool followsDevices;
         private readonly Leg sysLeg;
         private readonly Leg micLeg = new(WaveFormat.CreateIeeeFloatWaveFormat(TargetRate, 1));
         private string? microphoneCandidates;
@@ -198,7 +212,8 @@ internal static class Recorder
         public Take(string outputPath, string?[] microphones)
         {
             this.microphones = microphones;
-            if (AtlasPid() is uint pid)
+            atlasPid = AtlasPid();
+            if (atlasPid is uint pid)
             {
                 try
                 {
@@ -223,8 +238,8 @@ internal static class Recorder
 
         private void WireSystem(IWaveIn source)
         {
-            source.DataAvailable += (_, e) => sysLeg.Push(e.Buffer, e.BytesRecorded);
-            source.RecordingStopped += (_, e) => { if (e.Exception is not null) sysDied = true; };
+            source.DataAvailable += (_, e) => { if (ReferenceEquals(source, sys)) sysLeg.Push(e.Buffer, e.BytesRecorded); };
+            source.RecordingStopped += (_, e) => { if (ReferenceEquals(source, sys) && e.Exception is not null) sysDied = true; };
         }
         private void WireMic(IWaveIn source)
         {
@@ -329,9 +344,53 @@ internal static class Recorder
         }
         private void FollowOutput()
         {
-            if (followsDevices) return;
+            if (followsDevices)
+            {
+                if (!sysDied) return;
+                MeetingOutput.Emit("warning capture_stalled");
+                try
+                {
+                    sys?.StopRecording();
+                    sys?.Dispose();
+                    sys = null;
+                    IWaveIn fresh;
+                    if (atlasPid is uint pid)
+                    {
+                        try
+                        {
+                            fresh = Task.Run(() => new ProcessLoopbackCapture(pid)).GetAwaiter().GetResult();
+                        }
+                        catch (Exception ex)
+                        {
+                            MeetingOutput.EmitErr($"record: process loopback recovery failed ({ex.Message}); falling back to all system audio");
+                            followsDevices = false;
+                            fresh = new WasapiLoopbackCapture();
+                            sysId = DefaultId(DataFlow.Render);
+                        }
+                    }
+                    else
+                    {
+                        followsDevices = false;
+                        fresh = new WasapiLoopbackCapture();
+                        sysId = DefaultId(DataFlow.Render);
+                    }
+                    sys = fresh;
+                    sysLeg.Reformat(fresh.WaveFormat);
+                    sysDied = false;
+                    WireSystem(fresh);
+                    fresh.StartRecording();
+                    MeetingOutput.EmitErr("record: system audio capture recovered");
+                }
+                catch (Exception ex)
+                {
+                    sysDied = true;
+                    MeetingOutput.EmitErr($"record: could not recover system audio capture: {ex.Message}");
+                }
+                return;
+            }
             var now = DefaultId(DataFlow.Render);
             if (now is null || (now == sysId && !sysDied)) return;
+            if (sysDied) MeetingOutput.Emit("warning capture_stalled");
             try
             {
                 sys?.StopRecording();
