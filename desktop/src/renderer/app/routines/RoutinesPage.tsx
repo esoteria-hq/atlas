@@ -73,7 +73,11 @@ export function RoutinesPage() {
   const queries = useQueryClient();
   const fromEngine =
     !!read.data && read.isSuccess && queries.getQueryState(ROUTINES_KEY)?.isInvalidated === false;
-  const page = useRoutinesPage(read.data, fromEngine, upcoming.data);
+  const page = useRoutinesPage({
+    data: read.data,
+    readAfterMount: fromEngine,
+    upcoming: upcoming.data,
+  });
   const { mine } = page;
   const nav = useStore(useNavigator().$nav);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
@@ -236,14 +240,20 @@ function Summary({
   );
 }
 
-function useRoutinesPage(
-  data: RoutinesRead | undefined,
-  readAfterMount: boolean,
-  upcoming: Upcoming | null | undefined,
-) {
+function useRoutinesPage({
+  data,
+  readAfterMount,
+  upcoming,
+}: {
+  data: RoutinesRead | undefined;
+  readAfterMount: boolean;
+  upcoming: Upcoming | null | undefined;
+}) {
   const now = new Date(useNow(CLOCK_MS));
   const zone = upcoming?.timezone;
-  const morningAt = upcoming ? firstUpcomingAt(upcoming, MORNING_BRIEF) : undefined;
+  const morningAt = upcoming
+    ? firstUpcomingAt({ upcoming, routineId: MORNING_BRIEF, now })
+    : undefined;
   const switches = useRoutineSwitches();
   const rows = data ? switches.shown(data.routines) : null;
   const mine = rows?.filter((r) => !r.builtIn) ?? null;

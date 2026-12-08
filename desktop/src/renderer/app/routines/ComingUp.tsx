@@ -1,6 +1,6 @@
 // Coming up on Routines: what Atlas says runs in the user's next seven days, by their day.
 import { useId } from "react";
-import type { Upcoming } from "../../api/routines";
+import { type Upcoming, upcomingAtOrAfter } from "../../api/routines";
 import { clockIn, dayKeyIn } from "../../lib/time";
 import { PAGE_WORDS, dayHeading, runsCounted } from "./routine-words";
 
@@ -19,8 +19,9 @@ export function ComingUp({
   const heading = useId();
   const zone = upcoming?.timezone;
   const today = dayKeyIn(now, zone);
+  const isUpcoming = upcomingAtOrAfter(now);
   const days = (upcoming?.days ?? [])
-    .map((day) => ({ ...day, runs: day.runs.filter((run) => new Date(run.at) >= now) }))
+    .map((day) => ({ ...day, runs: day.runs.filter(isUpcoming) }))
     .filter((day) => day.runs.length > 0);
   const count = days.reduce((n, day) => n + day.runs.length, 0);
   const note = upcoming?.calendarUnread ? CALENDAR_UNREAD : !upcoming && failed ? UNREAD : null;

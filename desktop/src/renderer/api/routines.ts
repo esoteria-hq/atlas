@@ -197,10 +197,23 @@ export function upcomingRunKey({
   return `${upcomingRunPrefix(routineId)}${at} ${meetingId ?? ""}`;
 }
 
-export function firstUpcomingAt(upcoming: Upcoming, routineId: string): string | undefined {
+export function upcomingAtOrAfter(now: Date): (run: UpcomingRun) => boolean {
+  return (run) => new Date(run.at) >= now;
+}
+
+export function firstUpcomingAt({
+  upcoming,
+  routineId,
+  now,
+}: {
+  upcoming: Upcoming;
+  routineId: string;
+  now: Date;
+}): string | undefined {
   const prefix = upcomingRunPrefix(routineId);
+  const isUpcoming = upcomingAtOrAfter(now);
   for (const day of upcoming.days) {
-    const run = day.runs.find(({ key }) => key.startsWith(prefix));
+    const run = day.runs.find((run) => run.key.startsWith(prefix) && isUpcoming(run));
     if (run) return run.at;
   }
   return undefined;
