@@ -30,9 +30,15 @@ async def perform(
     answering: Callable[[ReadySession], Awaitable[str | None]],
     read: Callable[[ReadySession, Edit | None], Awaitable[Page]],
     signals: Signals | None = None,
+    *,
+    opens_a_page: bool = False,
 ) -> Page:
     """Run once inside the original budget, wait for the page to settle, then return protected
     page or modal evidence with what the action changed (`browser_settle`).
+
+    An action on the page in front first refuses filled private fields there. Opening a web
+    address (`opens_a_page`) leaves that page untouched, so only the page it opens is checked; a
+    `javascript:` address runs in the page in front and is checked like any other action.
 
     Uncertain effects propagate for observation, never automatic replay.
     """
@@ -49,9 +55,10 @@ async def perform(
             notice = await answering(session)
             if action is not None:
                 current = await session.must_get_current_page()
-                await refuse_filled_credentials(
-                    current, give_up_after=seconds, admit_own_fills=True
-                )
+                if not opens_a_page:
+                    await refuse_filled_credentials(
+                        current, give_up_after=seconds, admit_own_fills=True
+                    )
                 proof = Page(
                     url=await current.get_url(), title=await current.get_title(), snapshot=""
                 )

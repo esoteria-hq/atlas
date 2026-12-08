@@ -18,6 +18,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from browser_use.browser.events import (
     CloseTabEvent,
@@ -368,7 +369,7 @@ class Browser:
                 reason = self._proxy.explain(url, reason) if self._proxy else reason
                 raise PageNotOpened(f"Couldn't open {url}: {reason}") from None
 
-        return await self._act(go)
+        return await self._act(go, opens_a_page=urlsplit(url).scheme in {"http", "https"})
 
     async def snapshot(self) -> Page:
         """Observe the current page with references bound to its captured nodes and target."""
@@ -692,6 +693,7 @@ class Browser:
         edits: Sequence[Edit] = (),
         attempt: Attempt = None,
         seconds: float | None = None,
+        opens_a_page: bool = False,
     ) -> Page:
         before = self._control_epoch()
         if attempt == "pointer":
@@ -708,6 +710,7 @@ class Browser:
                 self._answering_tab,
                 self._read,
                 Signals(self.diagnostics.traffic, lambda: self.transfers.arriving(known)),
+                opens_a_page=opens_a_page,
             )
         except BrowserRefusal as refused:
             if self._control_epoch() != before and not isinstance(refused, RepTookOver):
