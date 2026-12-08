@@ -225,11 +225,11 @@ describe("a phrase said on Routines", () => {
 
     await say("Turn off the morning brief");
     expect(screen.getByText(pending).closest('[role="status"]')).toBeInTheDocument();
-    const undo = own.getByRole("button", { name: "Undo", exact: true });
+    const undo = own.getByRole("button", { name: "Undo" });
     expect(undo).toBeEnabled();
     await user.click(undo);
 
-    expect(own.queryByRole("button", { name: "Undo", exact: true })).not.toBeInTheDocument();
+    expect(own.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
     expect(screen.queryByText(pending)).not.toBeInTheDocument();
     await undoRunsOut();
     expect(screen.queryByText(pending)).not.toBeInTheDocument();
