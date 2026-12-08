@@ -429,6 +429,36 @@ describe("a sentence begun about 4 s after the tone with a pause in its first se
   );
 });
 
+describe("a sentence with no dip for its first 3.5 s, begun 4.3 s after the tone", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it.each([1_000, 1_500])(
+    "is kept by a slow engine on this computer looking %i ms late",
+    async (lookMs) => {
+      const take = harness();
+      take.controller.handle({ kind: "prepare" });
+      await settle();
+      take.controller.handle({ kind: "begin", latched: true });
+      take.micLive();
+      take.voice.handlers?.onHeard?.(0);
+      for (let t = 0; t < 11_000; t += 50) {
+        take.sound(50, t >= 4_300 && t < 7_800 ? 3_000 : t % 100 ? 250 : 160);
+        const now = t + 50;
+        if (now > lookMs && (now - lookMs) % 1_000 === 0) {
+          const heard = now - lookMs;
+          if (heard >= 7_000) take.voice.handlers?.onPartial("Send the signed contract to Daniel.");
+          else take.voice.handlers?.onHeard?.(heard);
+        }
+        await vi.advanceTimersByTimeAsync(50);
+      }
+
+      expect(take.voice.cancelled).toBe(false);
+      expect(take.takesEnded()).toBe(0);
+    },
+  );
+});
+
 describe("the start tone heard back in a Dictate take", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
