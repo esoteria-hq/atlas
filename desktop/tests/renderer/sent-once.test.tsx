@@ -1,5 +1,5 @@
 // A message whose connection dropped before Atlas answered.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
@@ -270,4 +270,176 @@ it("a first message whose new chat Atlas didn't answer in time goes through once
   expect(keys.length).toBeGreaterThanOrEqual(3);
   expect(new Set(keys).size).toBe(1);
   expect(within(sessionLog()).queryByText(/Waiting to confirm/)).not.toBeInTheDocument();
+});
+
+function holdsNewChats(engine: FakeEngine) {
+  const create = engine.handlers["session.create"];
+  const held: (() => void)[] = [];
+  engine.handlers["session.create"] = (params, exchange) =>
+    void held.push(() => create(params, exchange));
+  return held;
+}
+
+const submittedTo = (engine: FakeEngine) =>
+  engine.requests.flatMap(({ method, params }) =>
+    method === "prompt.submit"
+      ? [(params as RpcMethods["prompt.submit"]["params"]).session_id]
+      : [],
+  );
+
+it("files and a spoken message sent while a new chat opens go into that one chat", async () => {
+  const engine = new FakeEngine();
+  const { user, compose } = await openSessionPage(engine);
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+      name: "Start a new chat",
+    }),
+  );
+  const held = holdsNewChats(engine);
+  await user.upload(
+    await screen.findByLabelText("Files to attach"),
+    new File(["x".repeat(1024)], "report.pdf", { type: "application/pdf" }),
+  );
+  await user.type(screen.getByRole("textbox", { name: "Message Atlas" }), "Summarise this{Enter}");
+  await waitFor(() => expect(held).toHaveLength(1));
+
+  await act(async () => void (await compose.say("And the appendix", {})));
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+
+  await waitFor(() => expect(submittedTo(engine)).toHaveLength(2));
+  const filedIn = [...engine.messageFiles.sent.values()].map((file) => file.session_id);
+  expect(new Set([...filedIn, ...submittedTo(engine)]).size).toBe(1);
+  expect(chatKeys(engine)).toHaveLength(1);
+});
+
+it("Stop gives up a first message whose new chat Atlas hasn't opened yet", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  const { user, messageBox } = await openSessionPage(engine);
+  const held = holdsNewChats(engine);
+  await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
+  await waitFor(() => expect(held).toHaveLength(1));
+
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+
+  expect(await within(sessionLog()).findByText("Stopped before it answered.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  await wait(31_000);
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+  expect(chatKeys(engine)).toHaveLength(1);
+  expect(submittedTo(engine)).toEqual([]);
+});
+
+async function filesWaitOnANewChat(engine: FakeEngine) {
+  const opened = await openSessionPage(engine);
+  await opened.user.click(
+    within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+      name: "Start a new chat",
+    }),
+  );
+  const held = holdsNewChats(engine);
+  await opened.user.upload(
+    await screen.findByLabelText("Files to attach"),
+    new File(["x".repeat(1024)], "report.pdf", { type: "application/pdf" }),
+  );
+  await opened.user.type(
+    screen.getByRole("textbox", { name: "Message Atlas" }),
+    "Summarise this{Enter}",
+  );
+  await waitFor(() => expect(held).toHaveLength(1));
+  return { ...opened, held };
+}
+
+it("Stop gives up a first message with files whose new chat Atlas hasn't opened yet", async () => {
+  const engine = new FakeEngine();
+  const { user, held } = await filesWaitOnANewChat(engine);
+
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+  await engineDoes(() => undefined);
+  expect(submittedTo(engine)).toEqual([]);
+  expect(engine.messageFiles.sent.size).toBe(0);
+  expect(chatKeys(engine)).toHaveLength(1);
+});
+
+it("Stop never sends the box it turns back into Send", async () => {
+  const engine = new FakeEngine();
+  await filesWaitOnANewChat(engine);
+
+  const pressed = fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+
+  expect(pressed).toBe(false);
+});
+
+it("a Stop that gives up files going to a new chat keeps them and the words, with no error", async () => {
+  const engine = new FakeEngine();
+  const { user } = await filesWaitOnANewChat(engine);
+
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveValue("Summarise this");
+  expect(screen.getByText("report.pdf")).toBeVisible();
+  expect(screen.queryByText(/Atlas couldn't take those files/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/You stopped it/)).not.toBeInTheDocument();
+});
+
+it("starting another new chat while files wait on the last one ends the wait, keeping them and the words", async () => {
+  const engine = new FakeEngine();
+  const { user, held } = await filesWaitOnANewChat(engine);
+
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Atlas" })).getByRole("button", {
+      name: "Start a new chat",
+    }),
+  );
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  await engineDoes(() => held.splice(0).forEach((answer) => answer()));
+  await engineDoes(() => undefined);
+  expect(screen.getByRole("textbox", { name: "Message Atlas" })).toHaveValue("Summarise this");
+  expect(screen.getByText("report.pdf")).toBeVisible();
+  expect(screen.queryByText(/Atlas couldn't take those files/)).not.toBeInTheDocument();
+  expect(submittedTo(engine)).toEqual([]);
+  expect(engine.messageFiles.sent.size).toBe(0);
+});
+
+it("a stopped new chat never takes another chat's running work as its own", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  engine.tasks.set("elsewhere", {
+    steps: [],
+    id: "elsewhere",
+    session_id: "acme",
+    instruction: "Draft the renewal",
+    parent_id: null,
+    status: "running",
+    wait_reason: null,
+    result: "",
+    stop_requested: false,
+    iterations: 1,
+    spent_usd: 0,
+    reserved_usd: 0,
+    created_at: 1,
+    updated_at: 2,
+  });
+  const { user, messageBox } = await openSessionPage(engine);
+  const held = holdsNewChats(engine);
+  await user.type(messageBox(), "Compare SQLite and Postgres{Enter}");
+  await waitFor(() => expect(held).toHaveLength(1));
+
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+
+  expect(await within(sessionLog()).findByText("Stopped before it answered.")).toBeVisible();
+  await wait(1_500);
+  expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  const sessionless = engine.requests.filter(({ method, params }) => {
+    const read = params as RpcMethods["task.list"]["params"];
+    return method === "task.list" && !read.session_id && !read.task_id;
+  });
+  expect(sessionless).toEqual([]);
 });
