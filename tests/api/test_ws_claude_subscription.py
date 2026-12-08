@@ -107,6 +107,7 @@ def test_choosing_it_with_claude_code_signed_in_runs_the_chats_on_it(
     assert check.options.max_turns == 1 and check.options.setting_sources == []
     assert "one word" in check.instructions.lower()
     assert rpc.call("model_key.get", {})["use"] == "claude-subscription"
+    assert shown["recipient"] == {"provider": "anthropic", "shown": "Anthropic"}
 
     answered = _chat(rpc, fake_claude)
 

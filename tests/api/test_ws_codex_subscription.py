@@ -97,6 +97,7 @@ def test_choosing_it_with_codex_signed_in_with_chatgpt_runs_the_chats_on_it(
     [check] = fake_codex.started
     assert check.thread is None and check.prompt == "" and check.closed
     assert rpc.call("model_key.get", {})["use"] == "chatgpt-subscription"
+    assert shown["recipient"] == {"provider": "openai", "shown": "OpenAI"}
 
     answered = _chat(rpc, fake_codex)
 

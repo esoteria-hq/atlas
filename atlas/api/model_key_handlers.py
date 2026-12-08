@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
+from atlas import config
 from atlas.api.contracts.model_key import (
     ModelChoiceView,
     ModelKeyGetParams,
@@ -24,6 +25,7 @@ from atlas.api.contracts.model_key import (
     ModelKeyView,
     ModelListView,
     ModelProviderView,
+    ModelRecipient,
     ModelUse,
     PlanAccountView,
     SubscriptionProgramView,
@@ -58,6 +60,7 @@ from atlas.harness.subscription_choice import Found, PlanAccount
 from atlas.model_providers import (
     PROVIDERS,
     AddressRefused,
+    ProviderName,
     ServerAddress,
     ServerModel,
     provider,
@@ -332,8 +335,9 @@ def view(connection: RpcConnection) -> ModelKeyView:
     own, plan = model_keys.saved(database), model_keys.plan(database)
     chosen = provider(own.provider) if own else None
     on = subscription_choice.chosen(database)
+    use = _ON[on] if on else model_keys.use(plan, own, atlas_key=connection.agent.atlas_key)
     return ModelKeyView(
-        use=_ON[on] if on else model_keys.use(plan, own, atlas_key=connection.agent.atlas_key),
+        use=use,
         plan=plan,
         provider=own.provider if own else None,
         model=own.model if own else None,
@@ -353,7 +357,24 @@ def view(connection: RpcConnection) -> ModelKeyView:
             if model_keys.takes(each)
         ],
         subscription=_subscription(database),
+        recipient=_recipient(use, own.provider if own else None),
     )
+
+
+def _recipient(use: ModelUse, own: ProviderName | None) -> ModelRecipient | None:
+    match use:
+        case "claude-subscription":
+            name: str | None = "anthropic"
+        case "chatgpt-subscription":
+            name = "openai"
+        case "own-key" | "key-refused":
+            name = own
+        case "atlas-key":
+            name = config.model_api(config.language_model().model)
+        case "needs-key":
+            name = None
+    found = PROVIDERS.get(name) if name else None
+    return ModelRecipient(provider=found.name, shown=found.shown) if found else None
 
 
 _ON: dict[SubscriptionName, ModelUse] = {

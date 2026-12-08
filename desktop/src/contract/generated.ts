@@ -8464,6 +8464,16 @@ export interface SubscriptionView {
 }
 
 /**
+ * The company Atlas sends what it reads to right now, to do the work: the provider of the
+ * user's own key or subscription, else of the model this Atlas runs on. Connect's notice names
+ * it before a sign-in opens.
+ */
+export interface ModelRecipient {
+  provider: ModelProviderName;
+  shown: string;
+}
+
+/**
  * Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
  * refused it, in the user's words; for the user's own model server, the address its check
@@ -8481,6 +8491,8 @@ export interface ModelKeyView {
   notes: string[];
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
+  /** Who gets what Atlas reads; None while Atlas has no AI to run on. */
+  recipient: ModelRecipient | null;
 }
 
 export type ModelKeyGetParams = Record<string, never>;

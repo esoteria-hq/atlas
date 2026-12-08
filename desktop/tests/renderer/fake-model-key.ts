@@ -169,6 +169,7 @@ export class FakeModelKey {
       notes: [],
       providers: PROVIDERS,
       subscription: null,
+      recipient: waits ? null : { provider: "deepseek", shown: "DeepSeek" },
     };
   }
 
@@ -272,6 +273,7 @@ export class FakeModelKey {
         ...kept,
         providers: PROVIDERS,
         subscription: null,
+        recipient: recipientOf(provider),
       };
       this.token = null;
       this.signIn = "program";
@@ -328,7 +330,12 @@ export class FakeModelKey {
       this.signIn = "program";
       this.view =
         this.saved !== null
-          ? { ...this.view, use: "own-key", subscription: null }
+          ? {
+              ...this.view,
+              use: "own-key",
+              subscription: null,
+              recipient: this.view.provider && recipientOf(this.view.provider),
+            }
           : this.atlasKey();
       answer(structuredClone(this.view));
     },
@@ -344,9 +351,12 @@ export class FakeModelKey {
     return this.codex === "signed-in" ? null : CODEX_WORDS[this.codex];
   }
 
-  private onSubscription(name: SubscriptionName): Pick<ModelKeyView, "use" | "subscription"> {
+  private onSubscription(
+    name: SubscriptionName,
+  ): Pick<ModelKeyView, "use" | "subscription" | "recipient"> {
     return {
       use: name === "claude" ? "claude-subscription" : "chatgpt-subscription",
+      recipient: recipientOf(name === "claude" ? "anthropic" : "openai"),
       subscription: {
         name,
         since: NOW,
@@ -356,4 +366,9 @@ export class FakeModelKey {
       },
     };
   }
+}
+
+function recipientOf(provider: ModelProviderName): ModelKeyView["recipient"] {
+  const shown = PROVIDERS.find((each) => each.name === provider)?.shown;
+  return shown ? { provider, shown } : null;
 }
