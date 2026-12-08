@@ -1,4 +1,4 @@
-"""The check of the user's own model server before Atlas keeps it, in Settings › Model
+"""The check of the user's own model server before Atlas keeps it, in Settings › Language
 (docs/adr/2026-12-03-a-user-can-run-atlas-on-their-own-model-server.md)."""
 
 import asyncio

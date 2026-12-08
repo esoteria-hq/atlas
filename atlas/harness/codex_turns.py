@@ -53,12 +53,12 @@ NOT_ATLAS = "Only Atlas's tools work here: use the tools you were given."
 
 NOT_SIGNED_IN = (
     "Atlas can't use your ChatGPT subscription: Codex isn't signed in. Run `codex login` once and"
-    " sign in with ChatGPT, or choose another in Settings › Model."
+    " sign in with ChatGPT, or choose another in Settings › Language."
 )
 ON_AN_API_KEY = (
     "Atlas can't use your ChatGPT subscription: Codex here is signed in with an API key. Run"
     " `codex logout`, then `codex login` and sign in with ChatGPT, or choose another in"
-    " Settings › Model."
+    " Settings › Language."
 )
 AT_ITS_LIMIT = (
     "Your ChatGPT plan has reached its Codex usage limit for now. Send this again once it resets."
@@ -66,7 +66,7 @@ AT_ITS_LIMIT = (
 NOT_FINISHED = "Codex stopped before it finished this turn. Send it again."
 OWN_TOOL = (
     "Codex started a tool of its own, which Atlas doesn't allow, so Atlas stopped this turn. Send"
-    " it again, or switch back to a key in Settings › Model."
+    " it again, or switch back to a key in Settings › Language."
 )
 FAILURES: dict[str, tuple[str, RunFailure]] = {
     "unauthorized": (NOT_SIGNED_IN, "your_key"),

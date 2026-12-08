@@ -139,7 +139,7 @@ reaches>` and connect the app there.
 The engine reads every key from its environment; the installed service loads them from the
 profile's `keys.env` (one `NAME=value` a line, readable only by you). Put yours there:
 
-- **The model.** Either your own plan, chosen in the app's Settings › Model (Claude: run
+- **The model.** Either your own plan, chosen in the app's Settings › Language (Claude: run
   `uv sync --extra claude`, install Claude Code and sign in once with `claude`; ChatGPT: install
   Codex with `npm install -g @openai/codex` and run `codex login`), or an API key for the model
   `config/models.yaml` names: `DEEPSEEK_API_KEY` for the default, `OPENAI_API_KEY` or

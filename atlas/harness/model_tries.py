@@ -1,4 +1,4 @@
-"""The small call that tries the model the user chose before Settings › Model keeps it: a chat's
+"""The small call that tries the model the user chose before Settings › Language keeps it: a chat's
 call with one tool and one short question, written by the code that writes a chat's call on that
 provider (`own_model.sent`), with the chat's reasoning effort, thinking and answer length, so a
 model that passes Save takes a chat's calls too. A model the provider doesn't have, one that can't
@@ -58,8 +58,8 @@ class ModelUnfit(ValueError):
 class ModelCantRun(ModelUnfit):
     """The provider said the model itself can't run a chat's call: it takes no tools, or a setting
     every chat's call sends, or the API Atlas calls on that provider doesn't serve it. Unlike any
-    other refusal, this holds for every key, so Settings › Model's list leaves the model out after
-    (`store.tried_models`)."""
+    other refusal, this holds for every key, so Settings › Language's list leaves the model out
+    after (`store.tried_models`)."""
 
 
 class ModelUnreached(ValueError):

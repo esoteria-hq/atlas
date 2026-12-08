@@ -53,7 +53,7 @@ def test_a_first_install_sets_up_a_self_hosted_profile_and_starts_its_engine(
     assert client["self_hosted"] is True
     assert "systemctl --user enable atlas.service" in linux.log()
     assert "systemctl --user restart atlas.service" in linux.log()
-    assert any("Settings › Model" in line for line in installed.stdout.splitlines())
+    assert any("Settings › Language" in line for line in installed.stdout.splitlines())
 
 
 UV_SAYS = [

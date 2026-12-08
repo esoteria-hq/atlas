@@ -1,4 +1,4 @@
-// How a reply that failed or waits on the user's own AI ends: what Settings › Model offers.
+// How a reply that failed or waits on the user's own AI ends: what Settings › Language offers.
 import { useQuery } from "@tanstack/react-query";
 import { heldOn } from "../../../shared/no-ai";
 import { useEngine } from "../../api/engine-context";
@@ -21,7 +21,7 @@ export function HeldOnYourKey({ error }: { error: string }) {
         {line}
       </p>
       <Button size="sm" variant="quiet" onClick={() => navigator.go("settings", { tab: "model" })}>
-        Open Settings › Model
+        Open Settings › Language
       </Button>
     </div>
   );

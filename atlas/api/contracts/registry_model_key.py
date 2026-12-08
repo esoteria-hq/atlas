@@ -1,5 +1,5 @@
-"""Settings › Model: the RPC descriptors that read, save and remove the user's own model key, list
-the models it can run, and choose or leave a subscription of the user's (Claude or ChatGPT) for
+"""Settings › Language: the RPC descriptors that read, save and remove the user's own model key,
+list the models it can run, and choose or leave a subscription of the user's (Claude or ChatGPT) for
 their chats."""
 
 from atlas.api.contracts.model_key import (

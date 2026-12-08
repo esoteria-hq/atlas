@@ -1,4 +1,4 @@
-"""The user's own model key on the wire: Settings › Model's methods (model_key.get, .models,
+"""The user's own model key on the wire: Settings › Language's methods (model_key.get, .models,
 .save, .test, .remove), and the user's choice to run their chats on their own Claude or ChatGPT
 subscription instead (.use_subscription, .leave_subscription), and whether the program each
 subscription runs through is on the engine's computer and which account it is signed in to
@@ -140,7 +140,7 @@ class DataRecipient(BaseModel):
 
 
 class ModelKeyView(BaseModel):
-    """Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
+    """Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
     gateway), the saved key's provider and model, when it was saved, and when the provider
     refused it, in the user's words; for the user's own model server, the address its check
     kept and what Atlas can't do on the model or should warn of, in the user's words. Never the

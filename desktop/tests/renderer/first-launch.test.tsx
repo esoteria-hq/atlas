@@ -468,7 +468,7 @@ describe("Which AI should Atlas use?", () => {
         "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this Mac or another on your network. Free, but slow without a graphics card.",
       ),
     ).toBeVisible();
-    expect(screen.getByText("You can switch any time in Settings › Model.")).toBeVisible();
+    expect(screen.getByText("You can switch any time in Settings › Language.")).toBeVisible();
   });
 
   it("on a PC offers both plans, and Set it up installs the plan's program on this PC", async () => {
@@ -572,7 +572,7 @@ describe("Which AI should Atlas use?", () => {
     expect(screen.getByRole("heading", { name: "Which AI should Atlas use?" })).toBeVisible();
   });
 
-  it("Add a key opens Settings › Model's key form, and a saved key goes on", async () => {
+  it("Add a key opens Settings › Language's key form, and a saved key goes on", async () => {
     const { user, engine } = await openedOnThisMac();
     engine.modelKey.takes.add("sk-the-users-own-key-1234");
 

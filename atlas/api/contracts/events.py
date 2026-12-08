@@ -314,7 +314,7 @@ class MessageCompletePayload(BaseModel):
             "Why it failed, set only when status is error, so the Compose pill and a held "
             "chat reply can say so: Atlas's model off (its key missing or refused, out of "
             "credit), a free week's Model allowance used up, the user's own key wanted "
-            '(Settings › Model), busy, too slow, or "other".'
+            '(Settings › Language), busy, too slow, or "other".'
         ),
     )
     held: bool = Field(

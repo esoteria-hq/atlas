@@ -93,11 +93,11 @@ next_steps() {
     say_next "Your data is in $atlas_home, so start the app with ATLAS_HOME=$atlas_home for it to find this engine."
   fi
   if claude_code_found; then
-    say_next "Choose a model: in Atlas, Settings › Model › Use my Claude subscription (Claude Code is installed; run claude once to sign in if you haven't)."
+    say_next "Choose a model: in Atlas, Settings › Language › Claude › Use (Claude Code is installed; run claude once to sign in if you haven't)."
   else
-    say_next "Choose a model: install Claude Code (curl -fsSL https://claude.ai/install.sh | bash), run claude once to sign in, then in Atlas choose Settings › Model › Use my Claude subscription."
+    say_next "Choose a model: install Claude Code (curl -fsSL https://claude.ai/install.sh | bash), run claude once to sign in, then in Atlas choose Settings › Language › Claude › Use."
   fi
-  say_next "Or your ChatGPT plan: install Codex (curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release $CODEX_VERSION), run codex login, then Settings › Model › Use my ChatGPT subscription."
+  say_next "Or your ChatGPT plan: install Codex (curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release $CODEX_VERSION), run codex login, then Settings › Language › ChatGPT › Use."
   if [ "$supervisor" = systemd ] && [ ! -e "/var/lib/systemd/linger/$(id -un)" ]; then
     say_next "To keep Atlas running while you're logged out, run: loginctl enable-linger $(id -un)"
   elif [ "$supervisor" = processes ]; then

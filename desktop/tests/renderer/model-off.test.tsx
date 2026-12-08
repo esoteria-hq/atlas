@@ -76,12 +76,12 @@ describe("one flag", () => {
     expect(await screen.findByText("Atlas needs your AI key.")).toBeInTheDocument();
   });
 
-  it("on a self-hosted Atlas with no AI chosen, the line names the subscriptions and the key, and opens Settings › Model", async () => {
+  it("on a self-hosted Atlas with no AI chosen, the line names the subscriptions and the key, and opens Settings › Language", async () => {
     const engine = new FakeEngine();
     engine.modelKey.noKeyFile();
     engine.modelProblem = {
       problem:
-        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Model.",
+        "Atlas has no AI to run on yet. Add your own AI key, or choose your Claude or ChatGPT subscription, in Settings › Language.",
       since: 1,
       fix: "yours",
     };
@@ -89,9 +89,9 @@ describe("one flag", () => {
 
     expect(await screen.findByText("Atlas has no AI to run on yet.")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(
-      "Atlas has no AI to run on yet. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Model.",
+      "Atlas has no AI to run on yet. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Language.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Open Settings › Model" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings › Language" }));
     expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
   });
 
@@ -105,7 +105,7 @@ describe("one flag", () => {
     };
     engine.modelProblem = {
       problem:
-        "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.",
+        "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Language.",
       since: 1,
       fix: "yours",
     };
@@ -115,10 +115,10 @@ describe("one flag", () => {
       await screen.findByText("Atlas can't use your Claude subscription."),
     ).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(
-      "Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Model.",
+      "Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Language.",
     );
     expect(screen.queryByText(/AI key/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Open Settings › Model" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Settings › Language" })).toBeInTheDocument();
   });
 });
 

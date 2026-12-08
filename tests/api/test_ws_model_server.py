@@ -1,4 +1,4 @@
-"""Settings › Model's own model server through the engine."""
+"""Settings › Language's own model server through the engine."""
 
 import base64
 import json

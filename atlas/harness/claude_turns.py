@@ -82,7 +82,7 @@ _NOT_ANSWERED = "Not run: the turn ended."
 
 NOT_SIGNED_IN = (
     "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to"
-    " sign in, or choose another in Settings › Model."
+    " sign in, or choose another in Settings › Language."
 )
 AT_ITS_LIMIT = (
     "Your Claude plan has reached its usage limit for now. Send this again once it resets."

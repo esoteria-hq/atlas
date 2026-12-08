@@ -68,7 +68,7 @@ export function LanguageTab() {
             </ul>
           </Group>
           {(shown.plan === null || shown.subscription) && (
-            <Group title="Your plan">
+            <Group title="Your plan" anchor="plan">
               <ProviderList label="Your plan">
                 <PlanCard
                   shown={shown}
@@ -102,7 +102,7 @@ export function LanguageTab() {
             </ProviderList>
           </Group>
           {shown.providers.some(isModelServer) && (
-            <Group title="My own model">
+            <Group title="My own model" anchor="own-model">
               <ProviderList label="My own model">
                 <ServerCard shown={shown} onOpen={() => setSheet({ kind: "server" })} />
               </ProviderList>

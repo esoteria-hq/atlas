@@ -100,12 +100,12 @@ IN_CONFIG: dict[str, SubscriptionName] = {
 # goes through Settings, never the program's own sign-in, which would sign in the user's terminal.
 ATLAS_SIGNED_OUT: dict[SubscriptionName, str] = {
     "claude": (
-        "The Claude account you signed in to for Atlas alone is signed out. In Settings › Model,"
+        "The Claude account you signed in to for Atlas alone is signed out. In Settings › Language,"
         " choose Use a different account and sign in again."
     ),
     "chatgpt": (
-        "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings › Model,"
-        " choose Use a different account and sign in again."
+        "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings ›"
+        " Language, choose Use a different account and sign in again."
     ),
 }
 
@@ -114,11 +114,11 @@ ATLAS_SIGNED_OUT: dict[SubscriptionName, str] = {
 ATLAS_ON_AN_API_KEY: dict[SubscriptionName, str] = {
     "claude": (
         "The account you signed in to for Atlas alone is an API key's, not a Claude plan's. In"
-        " Settings › Model, choose Use a different account and sign in with your Claude plan."
+        " Settings › Language, choose Use a different account and sign in with your Claude plan."
     ),
     "chatgpt": (
         "The account you signed in to for Atlas alone is an API key's, not a ChatGPT plan's. In"
-        " Settings › Model, choose Use a different account and sign in with ChatGPT."
+        " Settings › Language, choose Use a different account and sign in with ChatGPT."
     ),
 }
 
@@ -160,11 +160,11 @@ def failure(
 NEEDS_A_KEY: dict[SubscriptionName, str] = {
     "claude": (
         "On your Claude subscription Atlas does most of its work, and this still needs an AI key."
-        " Add one in Settings › Model."
+        " Add one in Settings › Language."
     ),
     "chatgpt": (
         "On your ChatGPT subscription Atlas does most of its work, and this still needs an AI key."
-        " Add one in Settings › Model."
+        " Add one in Settings › Language."
     ),
 }
 
@@ -173,12 +173,12 @@ CODING_NEEDS_A_KEY: dict[SubscriptionName, str] = {
     "claude": (
         "On your Claude subscription Atlas does most of its work, but a coding job still needs an"
         " AI key: Atlas's coding agent calls the model itself, which your subscription can't"
-        " serve. Add one in Settings › Model."
+        " serve. Add one in Settings › Language."
     ),
     "chatgpt": (
         "On your ChatGPT subscription Atlas does most of its work, but a coding job still needs an"
         " AI key: Atlas's coding agent calls the model itself, which your subscription can't"
-        " serve. Add one in Settings › Model."
+        " serve. Add one in Settings › Language."
     ),
 }
 

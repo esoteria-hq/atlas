@@ -1,5 +1,5 @@
 """The model providers a user can bring their own key to, one row each: how Atlas reaches the
-provider's API with that key, the call that checks a key, and the models Settings › Model offers
+provider's API with that key, the call that checks a key, and the models Settings › Language offers
 (docs/adr/2026-11-25-a-user-can-run-atlas-on-their-own-model-key.md)."""
 
 from dataclasses import dataclass

@@ -98,7 +98,7 @@ class YourKeyNeeded(ModelNotSetUp):
     """Where Atlas's key can't stand in (the Own-key plan; a self-hosted Atlas whose key file has no
     key), the user's own model key is missing, refused or won't open, or the subscription they chose
     can't run (its program missing or signed out): the run waits as for a model nobody can call,
-    until the user fixes it or chooses another in Settings › Model (`own_model`,
+    until the user fixes it or chooses another in Settings › Language (`own_model`,
     `responses_errors.no_key`, `claude_once`, `codex_once`)."""
 
     @property

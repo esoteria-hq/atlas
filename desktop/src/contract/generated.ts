@@ -5717,7 +5717,7 @@ export interface MessageCompletePayload {
   /**
    * Why it failed, set only when status is error, so the Compose pill and a held chat reply can say
    * so: Atlas's model off (its key missing or refused, out of credit), a free week's Model
-   * allowance used up, the user's own key wanted (Settings › Model), busy, too slow, or "other".
+   * allowance used up, the user's own key wanted (Settings › Language), busy, too slow, or "other".
    */
   reason?: RunFailure | null;
   /**
@@ -8649,9 +8649,9 @@ export interface ModelHealthResult {
   fix: ModelFix;
 }
 
-// atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Model's methods
-// (model_key.get, .models, .save, .test, .remove), and the user's choice to run their chats on
-// their own Claude or ChatGPT subscription instead (.use_subscription, .leave_subscription), and
+// atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Language's
+// methods (model_key.get, .models, .save, .test, .remove), and the user's choice to run their chats
+// on their own Claude or ChatGPT subscription instead (.use_subscription, .leave_subscription), and
 // whether the program each subscription runs through is on the engine's computer and which account
 // it is signed in to (.programs). The key, and a sign-in token from `claude setup-token`, cross the
 // wire only into the engine, on the user's own save; no answer ever holds either
@@ -8771,7 +8771,7 @@ export interface DataRecipient {
 }
 
 /**
- * Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
+ * Settings › Language: whose key calls go out on, the Plan the gateway named (None with no
  * gateway), the saved key's provider and model, when it was saved, and when the provider
  * refused it, in the user's words; for the user's own model server, the address its check
  * kept and what Atlas can't do on the model or should warn of, in the user's words. Never the

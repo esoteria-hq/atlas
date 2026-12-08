@@ -1,5 +1,5 @@
-// The fake engine's Settings › Language, as atlas/api/model_key_handlers.py carries it out: a key in
-// `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused in
+// The fake engine's Settings › Language, as atlas/api/model_key_handlers.py carries it out: a key
+// in `takes` is kept (the key itself only in `saved`, as the engine seals it), any other is refused
 // the provider's name; a save with no key keeps the one saved for the same provider (a model
 // server's only at the same address), or is refused; Remove goes back to Atlas's key, or to waiting
 // for one on the own-key plan. Test answers for the key typed, else the one saved, as the provider
@@ -64,9 +64,9 @@ const CODEX_WORDS: Record<Exclude<Codex, "signed-in">, string> = {
 
 const ATLAS_SIGNED_OUT: Record<SubscriptionName, string> = {
   claude:
-    "The Claude account you signed in to for Atlas alone is signed out. In Settings › Model, choose Use a different account and sign in again.",
+    "The Claude account you signed in to for Atlas alone is signed out. In Settings › Language, choose Use a different account and sign in again.",
   chatgpt:
-    "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings › Model, choose Use a different account and sign in again.",
+    "The ChatGPT account you signed in to for Atlas alone is signed out. In Settings › Language, choose Use a different account and sign in again.",
 };
 
 const NOW = 1_791_550_000;

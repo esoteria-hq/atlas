@@ -247,7 +247,7 @@ export type MainWindowPage =
   | { section: "approvals"; card: string }
   /** A meeting's page on its brief, from a meeting offer's Open brief. */
   | { section: "meeting"; id: string; tab: "brief" }
-  /** Settings' Billing, at the website back from Stripe's page (`/#billing`); Settings › Model,
+  /** Settings' Billing, at the website back from Stripe's page (`/#billing`); Settings › Language,
    * from a Compose press held on the user's own AI. */
   | { section: "settings"; tab: "billing" | "model" };
 

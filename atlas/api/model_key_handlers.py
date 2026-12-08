@@ -1,5 +1,5 @@
-"""Settings › Model over /ws (ws.HANDLERS takes them from MODEL_KEY_ANSWERS): the user's own model
-key, read, checked with its provider and kept, or removed (`store.model_keys`,
+"""Settings › Language over /ws (ws.HANDLERS takes them from MODEL_KEY_ANSWERS): the user's own
+model key, read, checked with its provider and kept, or removed (`store.model_keys`,
 `harness.own_model`); and a subscription of the user's for their chats, chosen once their own
 Claude Code is checked signed in to a Claude plan (`harness.claude_subscription`) or their own
 Codex signed in with ChatGPT (`harness.codex_subscription`), or left; and whether each program is

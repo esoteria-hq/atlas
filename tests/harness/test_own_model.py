@@ -375,7 +375,7 @@ async def test_on_the_own_key_plan_a_key_that_wont_open_waits_for_a_new_one(
     model_keys.remember_plan(database, "own-key")
     _unsealable(database)
 
-    with pytest.raises(ModelNotSetUp, match="Save it again in Settings › Model"):
+    with pytest.raises(ModelNotSetUp, match="Save it again in Settings › Language"):
         await _parts(_atlas(fake_openai, database), _request())
 
     assert fake_openai.requests == [] and providers.requests == []

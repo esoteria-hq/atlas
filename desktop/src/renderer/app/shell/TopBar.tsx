@@ -128,7 +128,7 @@ export function BarLine() {
             ? { label: "Start a plan", run: () => void window.atlas.account.startPlan() }
             : alert.opensModel
               ? {
-                  label: "Open Settings › Model",
+                  label: "Open Settings › Language",
                   run: () => navigator.go("settings", { tab: "model" }),
                 }
               : undefined
