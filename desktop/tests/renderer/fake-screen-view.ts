@@ -1,9 +1,11 @@
 // The Screen's drawing stood in for in every renderer test, since jsdom can't draw a remote screen.
 import type {
   Clipped,
+  DownloadItem,
   NavAction,
   ScreenView,
   ShownDialog,
+  ShownFileChooser,
   ShownPage,
   TabItem,
   TabOp,
@@ -22,11 +24,15 @@ export interface Drawn {
   goRefused: (url: string) => void;
   tabs: (tabs: TabItem[]) => void;
   dialog: (dialog: ShownDialog) => void;
+  fileChooser: (chooser: ShownFileChooser) => void;
+  downloads: (downloads: DownloadItem[]) => void;
   navs: { action: NavAction; url: string }[];
   tabActions: { action: TabOp; tabId: string; url: string }[];
   dialogAnswers: { accept: boolean; text: string }[];
   finds: { query: string; forward: boolean }[];
   zooms: number[];
+  uploads: { name: string; data: Uint8Array }[];
+  savedDownloads: string[];
   disconnected: boolean;
   viewOnly: boolean;
 }
@@ -47,11 +53,15 @@ function drawing(picture: Drawn["picture"]) {
       goRefused: () => undefined,
       tabs: () => undefined,
       dialog: () => undefined,
+      fileChooser: () => undefined,
+      downloads: () => undefined,
       navs: [],
       tabActions: [],
       dialogAnswers: [],
       finds: [],
       zooms: [],
+      uploads: [],
+      savedDownloads: [],
       disconnected: false,
       viewOnly: true,
     };
@@ -99,6 +109,18 @@ function drawing(picture: Drawn["picture"]) {
       },
       zoom: (level) => {
         if (!view.viewOnly) view.zooms.push(level);
+      },
+      onFileChooser: (listener) => {
+        view.fileChooser = listener;
+      },
+      onDownloads: (listener) => {
+        view.downloads = listener;
+      },
+      uploadFile: (name, data) => {
+        if (!view.viewOnly) view.uploads.push({ name, data });
+      },
+      saveDownload: (id) => {
+        view.savedDownloads.push(id);
       },
     };
   };

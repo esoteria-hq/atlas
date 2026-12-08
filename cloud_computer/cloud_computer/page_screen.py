@@ -28,6 +28,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browsers import Browsers
+from cloud_computer.page_screen_files import PaneDownloads, PaneUploads
 from cloud_computer.page_screen_frames import (
     MAX_PNG,
     MAX_TABS,
@@ -42,6 +43,11 @@ from cloud_computer.page_screen_frames import (
     DialogAnswer,
     DialogKind,
     DialogShown,
+    DownloadData,
+    DownloadRequest,
+    DownloadsShown,
+    FileChooserShown,
+    FileUpload,
     FindInPage,
     FrameRefused,
     GoRefused,
@@ -75,7 +81,19 @@ _SETTLE_DELAY = 0.35
 _CURSOR_INTERVAL = 0.08
 _VALID_CURSORS: frozenset[str] = frozenset(get_args(CursorName))
 
-type Input = Pointer | Key | Text | Copy | Nav | TabAction | DialogAnswer | FindInPage | ZoomPage
+type Input = (
+    Pointer
+    | Key
+    | Text
+    | Copy
+    | Nav
+    | TabAction
+    | DialogAnswer
+    | FindInPage
+    | ZoomPage
+    | FileUpload
+    | DownloadRequest
+)
 
 _RESTORE_WAITS_AT_MOST = 60.0
 
@@ -111,6 +129,10 @@ class PageScreens:
 
     def watched(self, task_id: str | None) -> bool:
         return task_id in self._screens
+
+    def taken_over(self, task_id: str | None) -> None:
+        if (screen := self._screens.get(task_id)) is not None:
+            screen.nudge()
 
     async def serve(
         self, task_id: str | None, viewer: WebSocket, *, on_input: Callable[[], None]
@@ -154,7 +176,9 @@ class PageScreens:
                 if isinstance(said, View):
                     watcher.keys = said.keys
                     screen.viewed(said)
-                elif said is not None and self._browsers.control(task_id).may_input:
+                elif said is not None and (
+                    isinstance(said, DownloadRequest) or self._browsers.control(task_id).may_input
+                ):
                     on_input()
                     screen.put(said, watcher)
         except WebSocketDisconnect:
@@ -260,6 +284,10 @@ class _PageScreen:
         self._page: PageShown | None = None
         self._tabs: TabsShown | None = None
         self._dialog: DialogShown | None = None
+        self._file_chooser: FileChooserShown | None = None
+        self._downloads: DownloadsShown | None = None
+        self._pane_downloads = PaneDownloads()
+        self._uploads = PaneUploads()
         self._opens_chrome = True
         self._last: bytes | None = None
         self._seq = 0
@@ -298,6 +326,10 @@ class _PageScreen:
             viewer.say(encode(self._tabs))
         if self._dialog is not None and self._dialog.open:
             viewer.say(encode(self._dialog))
+        if self._file_chooser is not None and self._file_chooser.open:
+            viewer.say(encode(self._file_chooser))
+        if self._downloads is not None and self._downloads.downloads:
+            viewer.say(encode(self._downloads))
         self._opens_chrome = True
         if self._last is not None:
             viewer.show(self._last)
@@ -309,6 +341,9 @@ class _PageScreen:
 
     def viewed(self, view: View) -> None:
         self._view = view
+        self._nudged.set()
+
+    def nudge(self) -> None:
         self._nudged.set()
 
     def put(self, said: Input, viewer: _Viewer) -> None:
@@ -341,6 +376,8 @@ class _PageScreen:
         async with self._aiming:
             if self._lens is not None:
                 await self._once_between_steps(self._close_lens)
+        self._uploads.close()
+        self._pane_downloads.close()
 
     def _cancel_settle(self) -> None:
         task, self._settle_task = self._settle_task, None
@@ -450,6 +487,10 @@ class _PageScreen:
                 self._closed,
                 on_detached=self._nudged.set,
                 on_dialog=self._on_dialog,
+                on_file_chooser=self._on_file_chooser,
+                on_download_begin=self._on_download_begin,
+                on_download_progress=self._on_download_progress,
+                pane_download_dir=self._pane_downloads.folder,
             )
             await self._browsers.viewer_arrived(self._task_id)
         self._tell(Status("live" if self._lens else "closed", self._browsers.shown(self._task_id)))
@@ -484,6 +525,7 @@ class _PageScreen:
         if (shown := await lens.shown()) is not None:
             self._tell_page(shown)
         self._tell_tabs(lens)
+        self._tell_downloads(chrome.transfers)
 
     def _tell_tabs(self, lens: PageLens) -> None:
         items = [
@@ -514,6 +556,32 @@ class _PageScreen:
             self._dialog = dialog
             for viewer in self._viewers:
                 viewer.say(encode(dialog))
+
+    def _on_file_chooser(self, multiple: bool, is_open: bool) -> None:
+        shown = FileChooserShown(multiple, is_open)
+        if shown != self._file_chooser:
+            self._file_chooser = shown
+            for viewer in self._viewers:
+                viewer.say(encode(shown))
+
+    def _on_download_begin(self, guid: str, suggested: str) -> None:
+        self._pane_downloads.started(guid, suggested)
+        self._nudged.set()
+
+    def _on_download_progress(self, guid: str, state: str, received: int, total: int) -> None:
+        self._pane_downloads.progressed(guid, state, received, total)
+        self._nudged.set()
+
+    def _tell_downloads(self, transfers: object) -> None:
+        from cloud_computer.browser_downloads import Transfers
+
+        if not isinstance(transfers, Transfers):
+            return
+        shown = DownloadsShown(self._pane_downloads.items(transfers))
+        if shown != self._downloads:
+            self._downloads = shown
+            for viewer in self._viewers:
+                viewer.say(encode(shown))
 
     def _tell_page(self, shown: PageShown) -> None:
         page = PageShown(
@@ -600,7 +668,10 @@ class _PageScreen:
             self._has_input.clear()
             while self._input:
                 said, viewer = self._input.popleft()
-                if not self._browsers.control(self._task_id).may_input:
+                if (
+                    not isinstance(said, DownloadRequest)
+                    and not self._browsers.control(self._task_id).may_input
+                ):
                     continue
                 try:
                     await self._do(said, viewer)
@@ -668,6 +739,19 @@ class _PageScreen:
                 await lens.find(query, forward=forward)
             case ZoomPage(level=level):
                 await lens.set_zoom(level)
+            case FileUpload(name=name, data=data):
+                staged = await asyncio.to_thread(self._uploads.stage, name, data)
+                await lens.attach_files([staged])
+            case DownloadRequest(id=download_id):
+                browser = self._browsers.browser_of(self._task_id)
+                if browser is None:
+                    return
+                found = await asyncio.to_thread(
+                    self._pane_downloads.read, browser.transfers, download_id
+                )
+                if found is not None:
+                    filename, payload = found
+                    viewer.say(encode(DownloadData(download_id, filename, payload)))
 
     async def _carried(self, url: str) -> bool:
         proxy = self._browsers.proxy

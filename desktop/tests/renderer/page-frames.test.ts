@@ -38,6 +38,9 @@ const TO_VIEWER = new Set([
   "dialog",
   "crisp_frame",
   "cursor",
+  "file_chooser",
+  "downloads",
+  "download_data",
 ]);
 const theViewers = (example: { message: Fields }) => !TO_VIEWER.has(example.message.type);
 const theServices = (example: { message: Fields }) => TO_VIEWER.has(example.message.type);
@@ -60,7 +63,17 @@ function written(message: ToViewer): Fields {
   if (message.type === "crisp_frame") {
     return { ...message, png: Buffer.from(message.png).toString("hex") };
   }
+  if (message.type === "download_data") {
+    return { ...message, data: Buffer.from(message.data).toString("hex") };
+  }
   return message;
+}
+
+function fromViewerMessage(message: Fields): FromViewer {
+  if (message.type === "file_upload" && typeof message.data === "string") {
+    return { type: "file_upload", name: String(message.name), data: bytesOf(message.data) };
+  }
+  return message as FromViewer;
 }
 
 test("the examples cover every kind", () => {
@@ -81,17 +94,22 @@ test("the examples cover every kind", () => {
       "dialog",
       "crisp_frame",
       "cursor",
+      "file_chooser",
+      "downloads",
+      "download_data",
       "tab",
       "dialog_answer",
       "find",
       "zoom",
+      "file_upload",
+      "download_get",
     ]),
   );
 });
 
 describe.each(EXAMPLES.messages.filter(theViewers))("$name", ({ message, hex }) => {
   test("encodes to its example bytes", () => {
-    expect(Buffer.from(encode(message as FromViewer)).toString("hex")).toBe(hexOf(hex));
+    expect(Buffer.from(encode(fromViewerMessage(message))).toString("hex")).toBe(hexOf(hex));
   });
 });
 

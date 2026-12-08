@@ -565,3 +565,58 @@ def test_page_screen_sends_crisp_png_on_settle_and_updates_cursor_on_hover(
             viewer.send(Pointer(crisp.seq, 0.1, 0.5, "move", "none", 0, 0, 0, 0))
             assert viewer.until(CursorShown, lambda c: c.cursor == "text")
             hand_back(service)
+
+
+def test_pane_file_upload_attaches_to_input_and_downloads_stream_back(
+    data_dir: Path, pages: str
+) -> None:
+    from cloud_computer.page_screen_frames import (
+        DownloadData,
+        DownloadRequest,
+        DownloadsShown,
+        FileUpload,
+    )
+
+    with on_this_computer(data_dir, proxy=local_proxy()) as service:
+        assert navigate(service, f"{pages}/painted.html").status_code == 200
+        in_the_page(
+            data_dir,
+            "here",
+            """
+            document.body.innerHTML =
+              '<input id="up" type="file" />' +
+              '<a id="dl" download="hello.txt" ' +
+              'href="data:text/plain;base64,aGVsbG8td29ybGQ=">DL</a>';
+            """,
+        )
+        with watching(service) as viewer:
+            viewer.until(Status, lambda status: status.chrome == "live")
+            take_over(service)
+
+            viewer.send(FileUpload("notes.txt", b"uploaded-from-pane"))
+            deadline = time.monotonic() + 5.0
+            attached: object = []
+            while time.monotonic() < deadline:
+                found = in_the_page(
+                    data_dir,
+                    "here",
+                    "(() => { const f = document.getElementById('up').files[0]; "
+                    "return f ? [f.name, f.size] : []; })()",
+                )
+                if found == ["notes.txt", 18]:
+                    attached = found
+                    break
+                time.sleep(0.05)
+            assert attached == ["notes.txt", 18]
+
+            in_the_page(data_dir, "here", "document.getElementById('dl').click()")
+            shown = viewer.until(
+                DownloadsShown,
+                lambda d: any(row.state == "completed" for row in d.downloads),
+            )
+            completed = next(row for row in shown.downloads if row.state == "completed")
+            viewer.send(DownloadRequest(completed.id))
+            payload = viewer.until(DownloadData, lambda d: d.id == completed.id)
+            assert payload.name.startswith("hello")
+            assert payload.data == b"hello-world"
+            hand_back(service)

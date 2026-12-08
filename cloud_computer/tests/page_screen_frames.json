@@ -293,6 +293,58 @@
         "cursor": "pointer"
       },
       "hex": "09000000147b22637572736f72223a22706f696e746572227d"
+    },
+    {
+      "name": "file chooser opened",
+      "message": {
+        "type": "file_chooser",
+        "multiple": false,
+        "open": true
+      },
+      "hex": "0a0000001e7b226d756c7469706c65223a66616c73652c226f70656e223a747275657d"
+    },
+    {
+      "name": "downloads list",
+      "message": {
+        "type": "downloads",
+        "downloads": [
+          {
+            "id": "d1",
+            "name": "report.pdf",
+            "state": "completed",
+            "received": 12,
+            "total": 12
+          }
+        ]
+      },
+      "hex": "0b0000005c7b22646f776e6c6f616473223a5b7b226964223a226431222c226e616d65223a227265706f72742e706466222c227374617465223a22636f6d706c65746564222c227265636569766564223a31322c22746f74616c223a31327d5d7d"
+    },
+    {
+      "name": "download bytes",
+      "message": {
+        "type": "download_data",
+        "id": "d1",
+        "name": "report.txt",
+        "data": "68656c6c6f2c61746c61730a"
+      },
+      "hex": "0c0000001f7b226964223a226431222c226e616d65223a227265706f72742e747874227d68656c6c6f2c61746c61730a"
+    },
+    {
+      "name": "file upload",
+      "message": {
+        "type": "file_upload",
+        "name": "notes.txt",
+        "data": "68656c6c6f2c61746c61730a"
+      },
+      "hex": "4b000000147b226e616d65223a226e6f7465732e747874227d68656c6c6f2c61746c61730a"
+    },
+    {
+      "name": "download request",
+      "message": {
+        "type": "download_get",
+        "id": "d1"
+      },
+      "hex": "4c0000000b7b226964223a226431227d"
     }
   ],
   "decoded": [

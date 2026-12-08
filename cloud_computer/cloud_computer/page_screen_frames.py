@@ -30,6 +30,8 @@ MAX_TEXT = 256 * 1024
 """The most UTF-16 code units (a JavaScript string's length) a `text` or `copied` carries."""
 MAX_JPEG = 8 * 1024 * 1024
 MAX_PNG = 16 * 1024 * 1024
+MAX_FILE_BYTES = 16 * 1024 * 1024
+MAX_DOWNLOADS = 32
 MAX_SIDE = 16_384
 MAX_SCALE = 16
 MAX_URL = 8192
@@ -48,6 +50,7 @@ KeyAction = Literal["down", "up"]
 NavAction = Literal["back", "forward", "reload", "go"]
 TabOp = Literal["switch", "new", "close"]
 DialogKind = Literal["alert", "confirm", "prompt", "beforeunload"]
+DownloadState = Literal["progressing", "completed", "failed", "unknown"]
 CursorName = Literal[
     "default",
     "pointer",
@@ -167,6 +170,39 @@ class CursorShown:
 
 
 @dataclass(frozen=True, slots=True)
+class FileChooserShown:
+    """A page triggered a native file picker while the user held the browser in the pane."""
+
+    multiple: bool
+    open: bool
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadItem:
+    id: str
+    name: str
+    state: DownloadState
+    received: int
+    total: int
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadsShown:
+    """Current downloads for this task's Chrome."""
+
+    downloads: list[DownloadItem]
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadData:
+    """Bytes of one completed download sent to the user's desktop on request."""
+
+    id: str
+    name: str
+    data: bytes
+
+
+@dataclass(frozen=True, slots=True)
 class View:
     """The viewer's drawing area in CSS pixels, its display's pixel ratio, and the user's
     shortcut keys. Sent first, and again on every resize."""
@@ -259,6 +295,21 @@ class ZoomPage:
     level: float
 
 
+@dataclass(frozen=True, slots=True)
+class FileUpload:
+    """A file chosen or dropped by the user to attach to the active file input."""
+
+    name: str
+    data: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadRequest:
+    """Ask the service to stream back the bytes of completed download `id`."""
+
+    id: str
+
+
 type ToViewer = (
     PageFrame
     | Status
@@ -269,9 +320,23 @@ type ToViewer = (
     | DialogShown
     | CrispFrame
     | CursorShown
+    | FileChooserShown
+    | DownloadsShown
+    | DownloadData
 )
 type FromViewer = (
-    View | Pointer | Key | Text | Copy | Nav | TabAction | DialogAnswer | FindInPage | ZoomPage
+    View
+    | Pointer
+    | Key
+    | Text
+    | Copy
+    | Nav
+    | TabAction
+    | DialogAnswer
+    | FindInPage
+    | ZoomPage
+    | FileUpload
+    | DownloadRequest
 )
 
 _HEAD = struct.Struct(">BI")
@@ -286,6 +351,14 @@ def _wire_value(value: Any) -> Any:
         return [_wire_value(each) for each in cast(list[Any], value)]
     if isinstance(value, TabItem):
         return {"id": value.id, "url": value.url, "title": value.title, "active": value.active}
+    if isinstance(value, DownloadItem):
+        return {
+            "id": value.id,
+            "name": value.name,
+            "state": value.state,
+            "received": value.received,
+            "total": value.total,
+        }
     return value
 
 
@@ -296,12 +369,14 @@ def encode(message: ToViewer | FromViewer) -> bytes:
         body = message.jpeg
     elif isinstance(message, CrispFrame):
         body = message.png
+    elif isinstance(message, (DownloadData, FileUpload)):
+        body = message.data
     else:
         body = b""
     header = {
         _WIRE_NAMES.get(field.name, field.name): _wire_value(getattr(message, field.name))
         for field in fields(message)
-        if field.name not in ("jpeg", "png")
+        if field.name not in ("jpeg", "png", "data")
     }
     _PARSERS[kind](header, body)
     raw = _json(header).encode("utf-8")
@@ -491,6 +566,39 @@ def _cursor(header: dict[str, Any], body: bytes) -> CursorShown:
     return CursorShown(_one_of(header, "cursor", get_args(CursorName)))
 
 
+def _file_chooser(header: dict[str, Any], body: bytes) -> FileChooserShown:
+    _no_body(body)
+    return FileChooserShown(_bool(header, "multiple"), _bool(header, "open"))
+
+
+def _downloads(header: dict[str, Any], body: bytes) -> DownloadsShown:
+    _no_body(body)
+    raw = _field(header, "downloads")
+    if not isinstance(raw, list) or len(cast(list[Any], raw)) > MAX_DOWNLOADS:
+        raise FrameRefused(f"downloads is a list of at most {MAX_DOWNLOADS} items")
+    items: list[DownloadItem] = []
+    for each in cast(list[Any], raw):
+        if not isinstance(each, dict):
+            raise FrameRefused("each download is a JSON object")
+        entry = cast(dict[str, Any], each)
+        items.append(
+            DownloadItem(
+                _string(entry, "id", 128),
+                _string(entry, "name", 255),
+                _one_of(entry, "state", get_args(DownloadState)),
+                _int(entry, "received", 0, MAX_SEQ),
+                _int(entry, "total", 0, MAX_SEQ),
+            )
+        )
+    return DownloadsShown(items)
+
+
+def _download_data(header: dict[str, Any], body: bytes) -> DownloadData:
+    if len(body) > MAX_FILE_BYTES:
+        raise FrameRefused(f"a download carries at most {MAX_FILE_BYTES} bytes")
+    return DownloadData(_string(header, "id", 128), _string(header, "name", 255), bytes(body))
+
+
 def _view(header: dict[str, Any], body: bytes) -> View:
     _no_body(body)
     scale = _number(header, "scale", 0, MAX_SCALE)
@@ -571,6 +679,23 @@ def _zoom(header: dict[str, Any], body: bytes) -> ZoomPage:
     return ZoomPage(_number(header, "level", 0.5, 2.0))
 
 
+def _file_upload(header: dict[str, Any], body: bytes) -> FileUpload:
+    if len(body) > MAX_FILE_BYTES:
+        raise FrameRefused(f"an upload carries at most {MAX_FILE_BYTES} bytes")
+    name = _string(header, "name", 255)
+    if not name:
+        raise FrameRefused("upload name is not empty")
+    return FileUpload(name, bytes(body))
+
+
+def _download_get(header: dict[str, Any], body: bytes) -> DownloadRequest:
+    _no_body(body)
+    download_id = _string(header, "id", 128)
+    if not download_id:
+        raise FrameRefused("download id is not empty")
+    return DownloadRequest(download_id)
+
+
 _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x01: _frame,
     0x02: _status,
@@ -581,6 +706,9 @@ _TO_VIEWER: dict[int, Callable[[dict[str, Any], bytes], ToViewer]] = {
     0x07: _dialog,
     0x08: _crisp_frame,
     0x09: _cursor,
+    0x0A: _file_chooser,
+    0x0B: _downloads,
+    0x0C: _download_data,
 }
 _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x41: _view,
@@ -593,6 +721,8 @@ _FROM_VIEWER: dict[int, Callable[[dict[str, Any], bytes], FromViewer]] = {
     0x48: _dialog_answer,
     0x49: _find,
     0x4A: _zoom,
+    0x4B: _file_upload,
+    0x4C: _download_get,
 }
 _PARSERS: dict[int, Callable[[dict[str, Any], bytes], ToViewer | FromViewer]] = {
     **_TO_VIEWER,
@@ -608,6 +738,9 @@ _KIND_OF: dict[type, int] = {
     DialogShown: 0x07,
     CrispFrame: 0x08,
     CursorShown: 0x09,
+    FileChooserShown: 0x0A,
+    DownloadsShown: 0x0B,
+    DownloadData: 0x0C,
     View: 0x41,
     Pointer: 0x42,
     Key: 0x43,
@@ -618,4 +751,6 @@ _KIND_OF: dict[type, int] = {
     DialogAnswer: 0x48,
     FindInPage: 0x49,
     ZoomPage: 0x4A,
+    FileUpload: 0x4B,
+    DownloadRequest: 0x4C,
 }

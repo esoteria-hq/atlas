@@ -26,6 +26,9 @@ _TO_VIEWER = {
     "dialog",
     "crisp_frame",
     "cursor",
+    "file_chooser",
+    "downloads",
+    "download_data",
 }
 
 
@@ -97,6 +100,23 @@ def _message(fields: dict[str, Any]) -> frames.ToViewer | frames.FromViewer:
             return frames.CrispFrame(fields["seq"], _bytes(fields["png"]))
         case "cursor":
             return frames.CursorShown(fields["cursor"])
+        case "file_chooser":
+            return frames.FileChooserShown(fields["multiple"], fields["open"])
+        case "downloads":
+            return frames.DownloadsShown(
+                [
+                    frames.DownloadItem(
+                        each["id"], each["name"], each["state"], each["received"], each["total"]
+                    )
+                    for each in fields["downloads"]
+                ]
+            )
+        case "download_data":
+            return frames.DownloadData(fields["id"], fields["name"], _bytes(fields["data"]))
+        case "file_upload":
+            return frames.FileUpload(fields["name"], _bytes(fields["data"]))
+        case "download_get":
+            return frames.DownloadRequest(fields["id"])
         case "tab":
             return frames.TabAction(fields["action"], fields["tabId"], fields["url"])
         case "dialog_answer":
@@ -135,10 +155,15 @@ def test_the_examples_cover_every_kind() -> None:
         "dialog",
         "crisp_frame",
         "cursor",
+        "file_chooser",
+        "downloads",
+        "download_data",
         "tab",
         "dialog_answer",
         "find",
         "zoom",
+        "file_upload",
+        "download_get",
     }, _TWINS
 
 

@@ -10,8 +10,10 @@ import { decode, encode, type FromViewer, MAX_TEXT, type ToViewer } from "./page
 import { keyOf, mouseNavAction, onPicture, pointerOf, wheelOf } from "./page-input";
 import type {
   Clipped,
+  DownloadItem,
   ScreenView,
   ShownDialog,
+  ShownFileChooser,
   ShownPage,
   TabItem,
   ViewStatus,
@@ -42,6 +44,8 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   const goRefused: ((url: string) => void)[] = [];
   const tabsListeners: ((tabs: TabItem[]) => void)[] = [];
   const dialogListeners: ((dialog: ShownDialog) => void)[] = [];
+  const chooserListeners: ((chooser: ShownFileChooser) => void)[] = [];
+  const downloadsListeners: ((downloads: DownloadItem[]) => void)[] = [];
   let viewOnly = true;
   let leaving = false;
   const listening = new AbortController();
@@ -147,6 +151,14 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
           open: message.open,
         }),
       );
+    } else if (message.type === "file_chooser") {
+      chooserListeners.forEach((listener) =>
+        listener({ multiple: message.multiple, open: message.open }),
+      );
+    } else if (message.type === "downloads") {
+      downloadsListeners.forEach((listener) => listener(message.downloads));
+    } else if (message.type === "download_data") {
+      saveBytes(message.name, message.data);
     } else copiedOut(message.text);
   };
 
@@ -342,5 +354,26 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     zoom: (level) => {
       if (!viewOnly) send({ type: "zoom", level });
     },
+    onFileChooser: (listener) => chooserListeners.push(listener),
+    onDownloads: (listener) => downloadsListeners.push(listener),
+    uploadFile: (name, data) => {
+      if (!viewOnly) send({ type: "file_upload", name, data });
+    },
+    saveDownload: (id) => {
+      send({ type: "download_get", id });
+    },
   };
+}
+
+function saveBytes(name: string, data: Uint8Array) {
+  if (typeof URL.createObjectURL !== "function") return;
+  const href = URL.createObjectURL(new Blob([data.slice()]));
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name || "download";
+  link.style.display = "none";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(href);
 }

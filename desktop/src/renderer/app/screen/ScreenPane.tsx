@@ -1,6 +1,14 @@
 // The Screen: the user's cloud computer live, while Atlas works in it.
 import { useStore } from "@nanostores/react";
-import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  type DragEvent,
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type { EngineClient } from "../../api";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -8,8 +16,19 @@ import type { Screen, ScreenState } from "../../store/screen";
 import { useTasks } from "../session/use-tasks";
 import { TeachingButton } from "../teaching/TeachingPanel";
 import { BrowserBar, type GoRefusal, TabStrip } from "./BrowserBar";
+import { MAX_FILE_BYTES } from "./page-frames";
+import { DownloadsStrip, FileChooserModal } from "./PageFilesBar";
 import { useScreenStream } from "./screen-stream";
-import type { NavAction, ScreenView, ShownDialog, ShownPage, TabItem, TabOp } from "./screen-view";
+import type {
+  DownloadItem,
+  NavAction,
+  ScreenView,
+  ShownDialog,
+  ShownFileChooser,
+  ShownPage,
+  TabItem,
+  TabOp,
+} from "./screen-view";
 import {
   clipWords,
   isCloudComputer,
@@ -63,11 +82,16 @@ interface Drawing {
   page: ShownPage | null;
   tabs: TabItem[];
   dialog: ShownDialog | null;
+  fileChooser: ShownFileChooser | null;
+  downloads: DownloadItem[];
   nav: (action: NavAction, url?: string) => void;
   tabAction: (action: TabOp, tabId?: string, url?: string) => void;
   answerDialog: (accept: boolean, text?: string) => void;
   find: (query: string, forward?: boolean) => void;
   zoom: (level: number) => void;
+  uploadFile: (name: string, data: Uint8Array) => void;
+  dismissChooser: () => void;
+  saveDownload: (id: string) => void;
   refusal: GoRefusal | null;
   closed: boolean;
   opening: string | null;
@@ -88,6 +112,8 @@ function useScreenDrawing(
   const [page, setPage] = useState<ShownPage | null>(null);
   const [tabs, setTabs] = useState<TabItem[]>([]);
   const [dialog, setDialog] = useState<ShownDialog | null>(null);
+  const [fileChooser, setFileChooser] = useState<ShownFileChooser | null>(null);
+  const [downloads, setDownloads] = useState<DownloadItem[]>([]);
   const [refusal, setRefusal] = useState<GoRefusal | null>(null);
   const [pressedWhileBusy, setPressedWhileBusy] = useState(false);
   const busy = (useTasks({ sessionId: state.sessionId }).data?.tasks ?? []).some(
@@ -100,6 +126,8 @@ function useScreenDrawing(
     view.onPage(setPage);
     view.onTabs(setTabs);
     view.onDialog((shown) => setDialog(shown.open ? shown : null));
+    view.onFileChooser((shown) => setFileChooser(shown.open ? shown : null));
+    view.onDownloads(setDownloads);
     view.onGoRefused((url) => setRefusal({ url }));
   };
   const { problem, view } = useScreenStream(engine, screen, state, target, picture, {
@@ -134,6 +162,8 @@ function useScreenDrawing(
     page,
     tabs,
     dialog,
+    fileChooser,
+    downloads,
     nav: (action, url) => view.current?.nav(action, url),
     tabAction: (action, tabId, url) => view.current?.tabAction(action, tabId, url),
     answerDialog: (accept, text) => {
@@ -142,6 +172,12 @@ function useScreenDrawing(
     },
     find: (query, forward) => view.current?.find(query, forward),
     zoom: (level) => view.current?.zoom(level),
+    uploadFile: (name, data) => {
+      setFileChooser(null);
+      view.current?.uploadFile(name, data);
+    },
+    dismissChooser: () => setFileChooser(null),
+    saveDownload: (id) => view.current?.saveDownload(id),
     refusal,
     closed,
     opening: state.opening || opening ? words.opening : null,
@@ -328,6 +364,7 @@ function PageBody({
   const frame = useRef<HTMLDivElement>(null);
   const whyId = useId();
   const [menu, setMenu] = useState<MenuPoint | null>(null);
+  const [draggingFile, setDraggingFile] = useState(false);
   const {
     trouble,
     note,
@@ -335,18 +372,35 @@ function PageBody({
     page,
     tabs,
     dialog,
+    fileChooser,
+    downloads,
     nav,
     tabAction,
     answerDialog,
     find,
     zoom,
+    uploadFile,
+    dismissChooser,
+    saveDownload,
     refusal,
     closed,
     opening,
   } = useScreenDrawing(engine, screen, target, "page", asked, browsingNow);
   const words = placeWords(state.browser);
   const held = state.holder === "user";
-  if (!held && menu) setMenu(null);
+  if (!held && (menu || draggingFile)) {
+    setMenu(null);
+    setDraggingFile(false);
+  }
+  const dropFile = async (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDraggingFile(false);
+    if (!held) return;
+    const dropped = event.dataTransfer.files[0];
+    if (!dropped || dropped.size > MAX_FILE_BYTES) return;
+    const bytes = new Uint8Array(await dropped.arrayBuffer());
+    uploadFile(dropped.name, bytes);
+  };
   const currentUrl = page?.url ?? state.pageUrl;
   const foot =
     trouble ?? note ?? watchLine(state, words) ?? (closed || opening ? null : words.footWatching);
@@ -376,6 +430,13 @@ function PageBody({
       <div
         ref={frame}
         onContextMenu={openMenu}
+        onDragOver={(event) => {
+          if (!held || !event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          setDraggingFile(true);
+        }}
+        onDragLeave={() => setDraggingFile(false)}
+        onDrop={(event) => void dropFile(event)}
         className="relative min-h-0 flex-1 overflow-hidden bg-paper-2"
       >
         <div
@@ -386,7 +447,15 @@ function PageBody({
           className={cn("absolute inset-0", held && "outline-2 -outline-offset-2 outline-grow")}
         />
         <OpeningCover opening={opening} />
+        {draggingFile && held && (
+          <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/35 text-meta font-medium text-white">
+            Drop file to upload
+          </div>
+        )}
         {dialog && <PageDialogModal dialog={dialog} held={held} onAnswer={answerDialog} />}
+        {fileChooser && held && (
+          <FileChooserModal chooser={fileChooser} onUpload={uploadFile} onCancel={dismissChooser} />
+        )}
         {menu && (
           <PageContextMenu
             point={menu}
@@ -398,6 +467,7 @@ function PageBody({
           />
         )}
       </div>
+      <DownloadsStrip downloads={downloads} onSave={saveDownload} />
       <div className="flex flex-none items-baseline gap-3 border-t border-hair-2 px-3.5 py-2 text-faint text-ink-3">
         {foot && (
           <p role="status" className="m-0 min-w-0 flex-1">
