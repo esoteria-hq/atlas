@@ -283,6 +283,7 @@ async def stop(
     )
     connection.agent.stop_descendants(params.task_id)
     for task_id in ids:
+        connection.accounts.desk.stop_task(task_id)
         connection.accounts.desk.withdraw_task(task_id)
         task = tasks.find(connection.database, task_id)
         if task:

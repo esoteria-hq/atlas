@@ -347,6 +347,7 @@ async def _session_interrupt(
     if session is None:
         observable_session(connection, params.session_id)
     interrupted = session.interrupt() if session else False
+    actions_stopped = connection.accounts.desk.stop_session(params.session_id)
     jobs_stopped = coding_job_cards.stop_the_chats(connection, params.session_id)
     shell_stopped = mac_shell_jobs.drop_session(connection.database, params.session_id)
     task = tasks.current(connection.database, params.session_id)
@@ -374,7 +375,7 @@ async def _session_interrupt(
     connection.sessions.tell_turn(params.session_id, fresh=not interrupted)
     return SessionInterruptResult(
         status="interrupted"
-        if interrupted or stopping or jobs_stopped or shell_stopped
+        if interrupted or actions_stopped or stopping or jobs_stopped or shell_stopped
         else "not_running"
     )
 
