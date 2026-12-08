@@ -2,12 +2,13 @@
 // (esoteria-apps.json, main/self-hosting/esoteria-apps.ts), each only when the build has it, so it
 // keeps them in the profile's key file. A stand-in installer (a shell script on a Mac or Linux, a
 // PowerShell script on a PC) writes down what it was given.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SetUp } from "../../src/shared/self-hosting";
 import { readEsoteriaApps } from "../../src/main/self-hosting/esoteria-apps";
-import { installer } from "../../src/main/self-hosting/installer";
+import { installer, type Installer } from "../../src/main/self-hosting/installer";
 
 const NAMES = [
   "GOOGLE_DESKTOP_CLIENT_ID",
@@ -20,8 +21,57 @@ const NAMES = [
 const NOT_GIVEN = "(not given)";
 const ON_A_PC = process.platform === "win32";
 
+const folders: string[] = [];
+const activeInstallers: Installer[] = [];
+const activeRuns: Promise<SetUp>[] = [];
+
+async function removeFolder(folder: string): Promise<void> {
+  await vi.waitFor(() => rmSync(folder, { recursive: true, force: true }), {
+    timeout: 5_000,
+    interval: 100,
+  });
+}
+
+async function removeFolders(paths: string[]): Promise<void> {
+  let firstError: unknown;
+  for (const folder of paths) {
+    try {
+      await removeFolder(folder);
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  if (firstError !== undefined) throw firstError;
+}
+
+async function settleRuns(runs: Promise<unknown>[], timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(runs),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
+afterEach(async () => {
+  const installers = activeInstallers.splice(0);
+  const runs = activeRuns.splice(0);
+  if (runs.length > 0) {
+    for (const each of installers) each.stopAll();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const each of installers) each.stopAll();
+    await settleRuns(runs, ON_A_PC ? 5_000 : 2_000);
+  } else {
+    for (const each of installers) each.stopAll();
+  }
+  await removeFolders(folders.splice(0));
+});
+
 async function installerGiven(resource: string | null) {
   const folder = mkdtempSync(join(tmpdir(), "atlas-esoteria-apps-"));
+  folders.push(folder);
   const file = join(folder, "esoteria-apps.json");
   if (resource !== null) writeFileSync(file, resource);
   const said = join(folder, "said");
@@ -46,7 +96,10 @@ async function installerGiven(resource: string | null) {
     apps: readEsoteriaApps(file),
     log: (line) => logged.push(line),
   });
-  expect(await setUp.run()).toEqual({ phase: "done" });
+  activeInstallers.push(setUp);
+  const running = setUp.run();
+  activeRuns.push(running);
+  expect(await running).toEqual({ phase: "done" });
   const lines = readFileSync(said, "utf8").trimEnd().split("\n");
   return {
     given: Object.fromEntries(NAMES.map((name, at) => [name, lines[at]])),

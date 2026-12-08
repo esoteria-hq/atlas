@@ -2,20 +2,94 @@
 // --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
 // done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
 // the real one's lines: a shell script on a Mac or Linux, a PowerShell script on a PC.
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
-import { installer, installerCommand, installerPath } from "../../src/main/self-hosting/installer";
+import {
+  installer as createInstaller,
+  type Installer,
+  installerCommand,
+  installerPath,
+  type InstallerPorts,
+} from "../../src/main/self-hosting/installer";
 
 const ON_A_PC = process.platform === "win32";
+const folders: string[] = [];
+const activeInstallers: Installer[] = [];
+const activeRuns: Promise<SetUp>[] = [];
+
+async function removeFolder(folder: string): Promise<void> {
+  await vi.waitFor(() => rmSync(folder, { recursive: true, force: true }), {
+    timeout: 5_000,
+    interval: 100,
+  });
+}
+
+async function removeFolders(paths: string[]): Promise<void> {
+  let firstError: unknown;
+  for (const folder of paths) {
+    try {
+      await removeFolder(folder);
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  if (firstError !== undefined) throw firstError;
+}
+
+async function settleRuns(runs: Promise<unknown>[], timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(runs),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
+afterEach(async () => {
+  const installers = activeInstallers.splice(0);
+  const runs = activeRuns.splice(0);
+  if (runs.length > 0) {
+    for (const each of installers) each.stopAll();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const each of installers) each.stopAll();
+    await settleRuns(runs, ON_A_PC ? 5_000 : 2_000);
+  } else {
+    for (const each of installers) each.stopAll();
+  }
+  await removeFolders(folders.splice(0));
+});
+
+function installer(ports: InstallerPorts): Installer {
+  const created = createInstaller(ports);
+  const tracked: Installer = {
+    ...created,
+    run: () => {
+      const running = created.run();
+      activeRuns.push(running);
+      return running;
+    },
+  };
+  activeInstallers.push(tracked);
+  return tracked;
+}
+
+function tempFolder(prefix: string): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  folders.push(folder);
+  return folder;
+}
 
 /** A stand-in for this computer's installer (install.sh, or install.ps1 on a PC): it notes its
  * arguments and environment, prints `lines` (each after a beat, as the real one's steps take time),
  * waits `hold` seconds, then exits with `code`. */
 function standIn({ lines, code, hold = 0 }: { lines: string[]; code: number; hold?: number }) {
-  const folder = mkdtempSync(join(tmpdir(), "atlas-installer-"));
+  const folder = tempFolder("atlas-installer-");
+  const pidFile = join(folder, "installer.pid");
   const said = join(folder, "said");
   const printed = join(folder, "lines");
   writeFileSync(printed, lines.map((line) => `${line}\n`).join(""));
@@ -24,12 +98,14 @@ function standIn({ lines, code, hold = 0 }: { lines: string[]; code: number; hol
     script,
     (ON_A_PC
       ? [
+          `[IO.File]::WriteAllText('${pidFile}', "$PID\`n")`,
           `[IO.File]::WriteAllText('${said}', (@("$args", "PATH=$env:PATH", "ATLAS_HOME=$env:ATLAS_HOME", "ATLAS_INSTALL_PARTS=$(if (Test-Path env:ATLAS_INSTALL_PARTS) { $env:ATLAS_INSTALL_PARTS } else { 'unset' })") -join "\`n") + "\`n")`,
           `foreach ($line in [IO.File]::ReadAllLines('${printed}')) { [Console]::Out.WriteLine($line); Start-Sleep -Milliseconds 20 }`,
           `Start-Sleep -Milliseconds ${hold * 1000}`,
           `exit ${code}`,
         ]
       : [
+          `printf '%s\\n' "$$" > '${pidFile}'`,
           `printf '%s\\n' "$*" > '${said}'`,
           `printf 'PATH=%s\\nATLAS_HOME=%s\\n' "$PATH" "$ATLAS_HOME" >> '${said}'`,
           `printf 'ATLAS_INSTALL_PARTS=%s\\n' "\${ATLAS_INSTALL_PARTS-unset}" >> '${said}'`,
@@ -39,7 +115,7 @@ function standIn({ lines, code, hold = 0 }: { lines: string[]; code: number; hol
         ]
     ).join("\n"),
   );
-  return { script, said: () => readFileSync(said, "utf8").split("\n") };
+  return { folder, pidFile, script, said: () => readFileSync(said, "utf8").split("\n") };
 }
 
 /** What the app gives the installer: on a PC its own whole environment, which Windows PowerShell
@@ -296,7 +372,7 @@ describe("setting Atlas up on this computer", () => {
   // The installer has exited 0 when the stop comes, while a program it started still holds its
   // output, so the run hasn't ended for the app yet.
   it("a run that finished as Atlas stopped it ends done", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "atlas-installer-"));
+    const folder = tempFolder("atlas-installer-");
     const finished = join(folder, "finished");
     const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
     writeFileSync(
@@ -435,7 +511,7 @@ describe.skipIf(ON_A_PC)("the real install.sh in a packaged Mac or Linux app's r
       readFileSync(packaging, "utf8"),
     );
     const names: string[] = only ? [only] : JSON.parse(listed?.[1] ?? "[]");
-    const folder = mkdtempSync(join(tmpdir(), "atlas-resources-"));
+    const folder = tempFolder("atlas-resources-");
     for (const name of names) cpSync(join(scripts, name), join(folder, name), { recursive: true });
     return folder;
   }
@@ -443,7 +519,7 @@ describe.skipIf(ON_A_PC)("the real install.sh in a packaged Mac or Linux app's r
   /** Runs the app's copy where `uname` names no system it installs on, so it stops at its first
    * check, before it changes anything; what it said. */
   async function runOn(folder: string, platform: "darwin" | "linux") {
-    const bin = mkdtempSync(join(tmpdir(), "atlas-uname-"));
+    const bin = tempFolder("atlas-uname-");
     writeFileSync(join(bin, "uname"), "#!/bin/sh\necho Plan9\n", { mode: 0o755 });
     const said: string[] = [];
     const setUp = installer({
@@ -475,5 +551,57 @@ describe.skipIf(ON_A_PC)("the real install.sh in a packaged Mac or Linux app's r
 
     expect(ended).toEqual({ phase: "failed", code: 6 });
     expect(said).toContain(`couldn't read its own steps from ${folder}/install-unix (common.sh)`);
+  });
+});
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe("cleaning up after each test", () => {
+  let left: { folder: string; pid: number } | null = null;
+
+  it("stops an unfinished stand-in installer and deletes its temp folder when a test ends", async () => {
+    const fake = standIn({ lines: ["step\tpackages\tInstalling"], code: 0, hold: 30 });
+    const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
+    void setUp.run();
+
+    const pid = await vi.waitFor(
+      () => {
+        const line = /^(\d+)\n$/.exec(readFileSync(fake.pidFile, "utf8"));
+        if (!line) throw new Error("Installer stand-in has not written its PID yet");
+        return Number(line[1]);
+      },
+      { timeout: ON_A_PC ? 15_000 : 5_000 },
+    );
+    left = { folder: fake.folder, pid };
+    expect(isAlive(pid)).toBe(true);
+  });
+
+  afterAll(async () => {
+    if (!left) return;
+    const { folder, pid } = left;
+    left = null;
+    try {
+      expect(isAlive(pid)).toBe(false);
+      expect(existsSync(folder)).toBe(false);
+    } finally {
+      if (isAlive(pid)) {
+        for (const target of ON_A_PC ? [pid] : [-pid, pid]) {
+          try {
+            process.kill(target, "SIGKILL");
+            break;
+          } catch {
+            continue;
+          }
+        }
+      }
+      await removeFolder(folder).catch(() => undefined);
+    }
   });
 });
