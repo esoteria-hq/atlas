@@ -126,7 +126,10 @@ describe("Obsidian's Manage panel", () => {
     );
     await user.click(within(card).getByRole("button", { name: "Manage Obsidian" }));
     const panel = () => screen.getByRole("dialog", { name: "Obsidian" });
-    expect(within(head(panel())).getByText("/notes/Sales")).toBeInTheDocument();
+    expect(within(head(panel())).getByText("Connected · Sales")).toHaveAttribute(
+      "title",
+      "/notes/Sales",
+    );
     expect(group(panel(), "What Atlas can do")).toHaveTextContent("looks up and edits notes");
     const folder = group(panel(), "Vault");
     expect(folder).toHaveTextContent("/notes/Sales");
