@@ -3,10 +3,11 @@
 import json
 import logging
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TextIO
 
-QUIET_HTTP_CLIENTS = ("httpx", "httpx2", "httpcore", "httpcore2")
+INFO_LOGGERS = ("cloud_computer", "uvicorn.error")
 
 
 class _JsonLines(logging.Formatter):
@@ -24,14 +25,23 @@ class _JsonLines(logging.Formatter):
         return json.dumps(line, ensure_ascii=False)
 
 
-def configure(stream: TextIO | None = None) -> logging.Handler:
-    """Send INFO and above to `stream` (stderr by default) as one JSON object per line, keeping
-    HTTP clients at WARNING; returns the handler so a caller may remove it."""
+def configure(stream: TextIO | None = None) -> Callable[[], None]:
+    """Send WARNING and above from root and INFO and above from `INFO_LOGGERS` to `stream`
+    (stderr by default) as one JSON object per line; returns a callback that removes the handler
+    and restores every touched logger's level."""
     handler = logging.StreamHandler(sys.stderr if stream is None else stream)
     handler.setFormatter(_JsonLines())
     root = logging.getLogger()
+    opted_in = tuple(logging.getLogger(name) for name in INFO_LOGGERS)
+    previous_levels = [(root, root.level), *((logger, logger.level) for logger in opted_in)]
     root.addHandler(handler)
-    root.setLevel(logging.INFO)
-    for name in QUIET_HTTP_CLIENTS:
-        logging.getLogger(name).setLevel(logging.WARNING)
-    return handler
+    root.setLevel(logging.WARNING)
+    for logger in opted_in:
+        logger.setLevel(logging.INFO)
+
+    def restore() -> None:
+        root.removeHandler(handler)
+        for logger, level in previous_levels:
+            logger.setLevel(level)
+
+    return restore

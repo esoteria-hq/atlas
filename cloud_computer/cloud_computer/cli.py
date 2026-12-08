@@ -111,8 +111,6 @@ def main(argv: list[str] | None = None) -> None:
 
 def _serve(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> None:
     here = _this_computer(parser, arguments)
-    import logging
-
     import uvicorn
 
     from cloud_computer import log_lines
@@ -120,7 +118,7 @@ def _serve(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> No
     from cloud_computer.browsing_place import CloudExit
     from cloud_computer.web_bot_auth import Signer
 
-    handler = log_lines.configure()
+    restore_logging = log_lines.configure()
     try:
         app = create_app(
             data_dir=arguments.data_dir,
@@ -146,7 +144,7 @@ def _serve(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> No
             log_config=None,
         )
     finally:
-        logging.getLogger().removeHandler(handler)
+        restore_logging()
 
 
 def _this_computer(

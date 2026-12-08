@@ -58,20 +58,12 @@ def _parse_lines(raw: str) -> list[dict[str, object]]:
 
 @pytest.fixture
 def written() -> Iterator[io.StringIO]:
-    root = logging.getLogger()
-    previous_root_level = root.level
-    previous_http_levels = {
-        name: logging.getLogger(name).level for name in log_lines.QUIET_HTTP_CLIENTS
-    }
     lines = io.StringIO()
-    handler = log_lines.configure(lines)
+    restore = log_lines.configure(lines)
     try:
         yield lines
     finally:
-        root.removeHandler(handler)
-        root.setLevel(previous_root_level)
-        for name, level in previous_http_levels.items():
-            logging.getLogger(name).setLevel(level)
+        restore()
 
 
 def test_serve_emits_timestamped_json_lines_for_uvicorn_and_app_logs(tmp_path: Path) -> None:
@@ -277,6 +269,43 @@ def test_serve_restores_logger_levels_and_removes_handler_on_exit(
         assert root.level == logging.ERROR
         assert cloud_computer_logger.level == logging.DEBUG
         assert uvicorn_error.level == logging.CRITICAL
+    finally:
+        for logger, level in original_levels.items():
+            logger.setLevel(level)
+
+
+def test_configure_restore_resets_logger_levels_and_removes_handler() -> None:
+    root = logging.getLogger()
+    cloud_computer_logger = logging.getLogger("cloud_computer")
+    uvicorn_error = logging.getLogger("uvicorn.error")
+    original_levels = {
+        root: root.level,
+        cloud_computer_logger: cloud_computer_logger.level,
+        uvicorn_error: uvicorn_error.level,
+    }
+    lines = io.StringIO()
+
+    try:
+        root.setLevel(logging.ERROR)
+        cloud_computer_logger.setLevel(logging.WARNING)
+        uvicorn_error.setLevel(logging.CRITICAL)
+        handlers_before = list(root.handlers)
+
+        restore = log_lines.configure(lines)
+        try:
+            assert root.level == logging.WARNING
+            assert cloud_computer_logger.level == logging.INFO
+            assert uvicorn_error.level == logging.INFO
+            assert len(root.handlers) == len(handlers_before) + 1
+        finally:
+            restore()
+
+        assert root.handlers == handlers_before
+        assert root.level == logging.ERROR
+        assert cloud_computer_logger.level == logging.WARNING
+        assert uvicorn_error.level == logging.CRITICAL
+        logging.getLogger("cloud_computer.browsers").error("after restore")
+        assert lines.getvalue() == ""
     finally:
         for logger, level in original_levels.items():
             logger.setLevel(level)
