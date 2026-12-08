@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 
-from atlas import config
 from atlas.api import event_choices, routine_needs
 from atlas.api.brief_cadence import built_in_cadence
 from atlas.api.brief_execution import SKILLS, stop_automatic
@@ -659,7 +658,7 @@ def at_its_moment(written: JsonObject) -> JsonObject:
     time that can't be read."""
     named, local, ends = written.get("timezone"), written.get("at"), written.get("ends_at")
     zone = clock_zone(named if isinstance(named, str) else None)
-    pinned = isinstance(named, str) and (config.rep_timezone() is None or zone != clock_zone(None))
+    pinned = isinstance(named, str) and zone != clock_zone(None)
     return {
         **written,
         **({"timezone": zone if pinned else None} if "timezone" in written else {}),
