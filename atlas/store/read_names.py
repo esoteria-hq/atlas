@@ -2,11 +2,23 @@
 
 import json
 import sqlite3
+from dataclasses import dataclass
 from typing import Any, cast
 
 _ID_KEYS = ("id", "uuid")
 NAME_KEYS = ("identifier", "title", "name", "displayName", "display_name", "subject", "label")
 _MOST_STEPS = 200
+
+
+@dataclass(frozen=True)
+class CompletedStep:
+    tool: str
+    arguments_json: str
+    answer: object
+
+    @property
+    def arguments(self) -> object:
+        return _parsed(self.arguments_json)
 
 
 def ids_in(arguments: object) -> set[str]:
@@ -29,17 +41,30 @@ def steps_read(
 ) -> list[tuple[str, object]]:
     """Each finished step of the work rooted where `task_id` is: its tool and its answer as data,
     at most `most` of them."""
+    return [
+        (step.tool, step.answer)
+        for step in completed_steps(database, task_id, newest_first=newest_first, most=most)
+    ]
+
+
+def completed_steps(
+    database: sqlite3.Connection, task_id: str, *, newest_first: bool, most: int
+) -> list[CompletedStep]:
+    """The recorded call and answer of each completed step in the same work."""
     rows = database.execute(
         "WITH RECURSIVE up(id,parent_id) AS (SELECT id,parent_id FROM tasks WHERE id=? UNION ALL "
         "SELECT t.id,t.parent_id FROM tasks t JOIN up ON t.id=up.parent_id), "
         "family(id) AS (SELECT id FROM up WHERE parent_id IS NULL UNION ALL "
         "SELECT t.id FROM tasks t JOIN family f ON t.parent_id=f.id) "
-        "SELECT name, output FROM task_steps WHERE task_id IN (SELECT id FROM family) "
+        "SELECT name, arguments, output FROM task_steps WHERE task_id IN (SELECT id FROM family) "
         "AND status='completed' AND output IS NOT NULL "
         f"ORDER BY rowid {'DESC' if newest_first else 'ASC'} LIMIT ?",
         (task_id, most),
     ).fetchall()
-    return [(str(tool), _parsed(output)) for tool, output in rows]
+    return [
+        CompletedStep(str(tool), str(arguments), _parsed(output))
+        for tool, arguments, output in rows
+    ]
 
 
 def names_read(database: sqlite3.Connection, task_id: str, ids: set[str]) -> dict[str, str]:

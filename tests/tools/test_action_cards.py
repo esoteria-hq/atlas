@@ -4,6 +4,7 @@ drawn from the exact stored call."""
 import ast
 import sqlite3
 from contextlib import closing
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -265,7 +266,7 @@ def _hubspot(action: str, described: str | None) -> ApprovalCard:
                 "app": "hubspot",
                 "action": action,
                 "connection": "conn-1",
-                "arguments": {"properties": {"email": "sam@acme.com"}},
+                "arguments": {"properties": {"email": "buyer@paper-kite.example"}},
             },
             kept,
         )
@@ -275,11 +276,16 @@ def _hubspot(action: str, described: str | None) -> ApprovalCard:
 @pytest.mark.parametrize(
     ("action", "described", "heading"),
     [
-        (_CREATE_CONTACT, "Create a contact", "Allow Atlas to create a contact in HubSpot?"),
+        (
+            _CREATE_CONTACT,
+            "Create a contact",
+            "Allow Atlas to add buyer@paper-kite.example to HubSpot?",
+        ),
         (_LINK_CONTACT, "Create Association", "Allow Atlas to create an association in HubSpot?"),
         (_CREATE_DEAL, "Create", "Allow Atlas to create a deal in HubSpot?"),
         (_CREATE_DEAL, "GDPR Delete", "Allow Atlas to GDPR delete in HubSpot?"),
-        (_CREATE_CONTACT, None, "Allow Atlas to make changes in HubSpot?"),
+        (_CREATE_CONTACT, None, "Allow Atlas to add buyer@paper-kite.example to HubSpot?"),
+        (_CREATE_DEAL, None, "Allow Atlas to make changes in HubSpot?"),
     ],
 )
 def test_an_app_action_named_by_its_api_path_reads_from_its_own_description(
@@ -294,7 +300,69 @@ def test_an_app_action_named_by_its_api_path_reads_from_its_own_description(
 
 
 def test_an_app_action_named_by_its_api_path_titles_its_row_by_its_description() -> None:
-    assert _hubspot(_CREATE_CONTACT, "Create a contact").row_title == "Create a contact in HubSpot"
+    assert _hubspot(_CREATE_DEAL, "Create").row_title == "Create a deal in HubSpot"
+    assert (
+        _hubspot(_CREATE_CONTACT, "Create a contact").row_title
+        == "Add buyer@paper-kite.example to HubSpot"
+    )
+
+
+def test_a_hubspot_contact_card_can_still_read_flat_stored_arguments() -> None:
+    card = _card(
+        "RunAppAction",
+        {
+            "app": "hubspot",
+            "action": _CREATE_CONTACT,
+            "connection": "conn-1",
+            "arguments": {
+                "properties": {
+                    "firstname": "Avery",
+                    "lastname": "Quill",
+                    "email": "avery.quill@paper-kite.example",
+                    "jobtitle": "Test systems lead",
+                },
+                "associations": [
+                    {
+                        "to": {"id": "210001"},
+                        "types": [
+                            {"associationCategory": "HUBSPOT_DEFINED", "associationTypeId": 279}
+                        ],
+                    },
+                    {
+                        "to": {"id": "210002"},
+                        "types": [
+                            {"associationCategory": "HUBSPOT_DEFINED", "associationTypeId": 4}
+                        ],
+                    },
+                ],
+            },
+        },
+        {
+            "app_tool": {
+                "server": "HubSpot",
+                "name": _CREATE_CONTACT,
+                "description": "Create a contact",
+            }
+        },
+    )
+    original = deepcopy(card.payload)
+
+    view = card_view(card)
+
+    assert (
+        view.heading
+        == "Allow Atlas to add Avery Quill (avery.quill@paper-kite.example) to HubSpot?"
+    )
+    assert view.row_title.startswith("Add Avery Quill")
+    assert _lines(view) == [
+        ("First name", "Avery", None),
+        ("Last name", "Quill", None),
+        ("Email", "avery.quill@paper-kite.example", None),
+        ("Job title", "Test systems lead", None),
+        ("Linked to", "2 unnamed records", None),
+    ]
+    assert (view.status, view.yes_word, view.no_word) == ("pending", "Allow", "Deny")
+    assert card.payload == original
 
 
 def _custom_action(database: sqlite3.Connection, connection_id: str) -> Card:
