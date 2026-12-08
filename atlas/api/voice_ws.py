@@ -121,7 +121,7 @@ async def _heard(
             await socket.send_text(TranscriptPartial(text=text).model_dump_json(exclude_none=True))
 
     async def relay_checked(heard_ms: int) -> None:
-        partial = TranscriptPartial(text="", heard_ms=heard_ms)
+        partial = TranscriptPartial(text="", heard_ms=heard_ms, voice_checked=True)
         with suppress(WebSocketDisconnect):
             await socket.send_text(partial.model_dump_json(exclude_none=True))
 

@@ -8,12 +8,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import local_models, paths, speech_models
+from atlas import local_models, paths
 from atlas.api import own_work
 from atlas.api.app import create_app
 from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.local_models import LocalModels
-from atlas.speech_models import PARAKEET_V3, SPEAKER_LABELS, LocalModel
+from atlas.speech_models import PARAKEET_V3, SPEAKER_LABELS, VOICE_DETECTOR, LocalModel
 from atlas.voice import local_stt
 from tests.api.fake_mac import mac_on_the_line
 from tests.api.rep_client import rep_client
@@ -65,8 +65,8 @@ def test_the_engines_own_device_alone_starts_no_download_and_an_app_does(
         until(lambda: len(looked) >= attached + 3)
         assert fetched == []
         with mac_on_the_line(client, device_id="mac-1"):
-            detector = speech_models.VOICE_DETECTOR
-            until(lambda: set(fetched) == {PARAKEET_V3.id, detector.id, SPEAKER_LABELS.id})
+            expected = {PARAKEET_V3.id, VOICE_DETECTOR.id, SPEAKER_LABELS.id}
+            until(lambda: set(fetched) == expected)
 
 
 def test_a_press_on_another_engine_starts_no_download_here(
@@ -96,11 +96,11 @@ def test_the_engine_hears_its_model_once_before_the_first_press(
     monkeypatch.setattr(local_stt, "warm_up", warm_up)
     monkeypatch.setattr(local_models, "on_disk", on_disk)
 
-    # The loop may have looked before the stand-ins went in, and warms after a look's two
+    # The loop may have looked before the stand-ins went in, and warms after a look's three
     # keep_ready calls: wait for the warm-up, then for two more whole looks.
     until(lambda: bool(warmed))
     after = len(looked)
-    until(lambda: len(looked) >= after + 4)
+    until(lambda: len(looked) >= after + 6)
     assert warmed == [PARAKEET_V3.id]
 
 

@@ -623,7 +623,7 @@ describe("the start tone heard back in a Dictate take", () => {
     hear(take, heard);
 
     expect(sent(take)).toHaveLength(heard.length);
-    expect(energy(sent(take))).toBeLessThan(energy(heard) / 100);
+    expect(energy(sent(take))).toBeLessThan(energy(heard) / 20);
   });
 
   it("with no echo cancelling, the whole tone doesn't reach the engine either", async () => {

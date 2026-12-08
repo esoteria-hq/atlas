@@ -67,6 +67,11 @@ export interface ToneEchoOptions {
   /** Whether the browser turned echo cancelling on for this press's mic. Without it the whole tone
    * comes back, and its notes are notched out first, at some cost to vowels near them. */
   echoCancelling?: boolean;
+  /** Whether to fade out what is left of the tone by its loudness. An engine whose voice detector
+   * hands its model only a voice needs no fade, which cost a soft word said with the tone its
+   * start: it hears the moment as the mic gave it, but for the notes notched out without echo
+   * cancelling. */
+  fade?: boolean;
   /** The press ended inside the moment: no audio follows it, so its end needs no way back, and a
    * sound reaching that end is judged like any other. */
   endsTake?: boolean;
@@ -76,20 +81,27 @@ export interface ToneEchoOptions {
 
 /** `pcm`, the mic's first `TONE_ECHO_MS` after the tone (16 kHz PCM16), with what in its first
  * 0.4 s is quieter than `FLOOR`, or a sound starting there whose loud part lasts under 80 ms (gaps
- * of 30 ms bridged), faded out, unless that sound is still going at the end of a press that goes
- * on. Everything after is kept as the mic gave it. */
+ * of 30 ms bridged), faded out (unless `fade` is off), unless that sound is still going at the end
+ * of a press that goes on. Everything after is kept as the mic gave it. */
 export function withoutToneEcho(
   pcm: Int16Array,
-  { echoCancelling = true, endsTake = false, heard }: ToneEchoOptions = {},
+  { echoCancelling = true, fade: fading = true, endsTake = false, heard }: ToneEchoOptions = {},
 ): Int16Array<ArrayBuffer> {
   const raw = Float64Array.from(pcm);
-  const notched = withoutNotes(raw, TONE_HZ);
   const source = echoCancelling
     ? raw
     : notchedEarly(raw, withoutNotes(raw, START_TONE_HZ, HEARD_NOTCH_Q));
-  const { keep, early } = kept(levels(source), levels(notched), raw.length, endsTake);
-  heard?.(early);
-  const gain = fade(keep);
+  let gain: Float64Array = new Float64Array(raw.length).fill(1);
+  if (fading) {
+    const { keep, early } = kept(
+      levels(source),
+      levels(withoutNotes(raw, TONE_HZ)),
+      raw.length,
+      endsTake,
+    );
+    heard?.(early);
+    gain = fade(keep);
+  }
   const last = endsTake ? Infinity : raw.length - 1;
   return Int16Array.from(raw, (v, i) => {
     const edge = Math.max(0, 1 - i / EDGE, 1 - (last - i) / EDGE);

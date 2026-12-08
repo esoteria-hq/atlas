@@ -538,6 +538,19 @@ https://github.com/microsoft/vscode-edge-devtools (commit 3dd9d562).
 
 MIT License — Copyright (c) Microsoft Corporation. All rights reserved.
 
+## snakers4/silero-vad (Dictate and Compose's voice detector)
+
+Atlas downloads Silero VAD v6.2's ONNX model (`src/silero_vad/data/silero_vad.onnx` at commit
+`5cd7945`, tag v6.2.3) into the profile's `models/` folder, checked against the size and SHA-256
+pinned as `VOICE_DETECTOR` in `atlas/speech_models.py`; it is not in this repository or the app.
+`atlas/voice/voice_detector.py` runs it as Silero's own `OnnxWrapper` does (each 512-sample window
+with the 64 samples before it). Source: https://github.com/snakers4/silero-vad.
+
+MIT License — Copyright (c) 2020-present Silero Team
+
+The engine runs it with ONNX Runtime (https://github.com/microsoft/onnxruntime), a dependency in
+`pyproject.toml` used as installed, MIT License, Copyright (c) Microsoft Corporation.
+
 ---
 
 ### MIT License (applies to every entry above)

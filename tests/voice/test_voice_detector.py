@@ -2,6 +2,7 @@
 samples before it and the state the last window left, as Silero's own wrapper runs its model."""
 
 import numpy as np
+
 from atlas.voice.voice_detector import VoiceDetector
 
 
