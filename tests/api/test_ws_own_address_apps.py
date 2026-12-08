@@ -43,7 +43,10 @@ def test_n8n_sits_on_the_automation_shelf_asking_its_address_before_the_sign_in(
         "before_sign_in",
     )
     assert address["label"] == "Your n8n address"
-    assert "https://acme.app.n8n.cloud" in address["help"]
+    assert address["help"] == (
+        "The address you open n8n at, on n8n's cloud or your company's own, such as"
+        " https://acme.app.n8n.cloud. Atlas signs in there."
+    )
     assert n8n["reads"].endswith(
         "(an n8n admin must switch on MCP access, then make each workflow available in MCP)"
     )

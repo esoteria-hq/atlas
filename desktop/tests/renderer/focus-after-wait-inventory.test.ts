@@ -253,6 +253,7 @@ const AUTO_FOCUS: readonly (readonly [string, string])[] = [
   ["app/approvals/card-revision.tsx", "What should change?, on Change it in words"],
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
   ["app/cards/ResultCard.tsx", "Ask Atlas about this result, on the user's press"],
+  ["app/rolodex/AddPageSheet.tsx", "Name field, as Add person or company opens"],
   ["app/meeting/MeetingIdentity.tsx", "Meeting name, on the user's press"],
   ["app/meeting/TranscriptTab.tsx", "a speaker's name, on the user's press"],
   ["app/memory/FileSections.tsx", "the fix field, on the user's Fix"],
@@ -349,5 +350,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(12);
+  expect(found).toHaveLength(13);
 });

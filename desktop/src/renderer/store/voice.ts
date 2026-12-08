@@ -255,8 +255,9 @@ const UNDO_SEND_KINDS = new Set(["email.send", "slack.send", "imessage.send", "b
  * misclick can be pulled back before the message goes out; other approval decisions act at once. */
 export const undoFor = (heard: Heard) => {
   if (heard.reviewedCard) {
-    const isSend = heard.verb === "approve" && UNDO_SEND_KINDS.has(heard.reviewedCard.kind);
-    return isSend ? (heard.pressed ? pressedUndoMs : UNDO_MS) : 0;
+    const isSend =
+      heard.pressed && heard.verb === "approve" && UNDO_SEND_KINDS.has(heard.reviewedCard.kind);
+    return isSend ? pressedUndoMs : 0;
   }
   return heard.pressed ? pressedUndoMs : UNDO_MS;
 };

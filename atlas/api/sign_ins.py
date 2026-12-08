@@ -628,8 +628,10 @@ def return_address(
             return SignInReturn(sign_in_return.loopback_return(back, host))
         case "built_in", ReturnThrough(address):
             return sign_in_return.through(back, address)
-        case _:
+        case None, _:
             return SignInReturn(sign_in_return.own_app_return(public_url))
+        case _:
+            return SignInReturn(public_url + CALLBACK_PATH)
 
 
 def add_sign_in_routes(app: FastAPI, sign_ins: SignIns) -> None:

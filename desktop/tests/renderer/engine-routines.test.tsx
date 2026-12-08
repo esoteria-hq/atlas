@@ -531,7 +531,7 @@ it("a routine's sheet shows its name, what it does in the user's words, when it 
 
   const sheet = await screen.findByRole("dialog", { name: "Acme pricing" });
   expect(sheet).toHaveTextContent("Tells you when Acme's pricing changes, and by how much.");
-  expect(sheet).not.toHaveTextContent("Tell Rowan");
+  expect(sheet).toHaveTextContent("Instruction");
   expect(sheet).toHaveTextContent(/Every day at 9 am, watching acme\.com\/pricing/);
   expect(sheet).toHaveTextContent("Mar 17, 2030");
 });
@@ -744,7 +744,7 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
   await user.click(card);
 
   const sheet = await screen.findByRole("dialog", { name: "Weekday unread mail digest" });
-  expect(sheet).not.toHaveTextContent("Rowan's Gmail inbox");
+  expect(sheet).toHaveTextContent("Instruction");
   const runs = within(sheet).getByRole("list", { name: "Recent runs" });
   expect(runs).toHaveTextContent("· Nothing new");
   expect(runs).toHaveTextContent("· 3 emails worth a look");

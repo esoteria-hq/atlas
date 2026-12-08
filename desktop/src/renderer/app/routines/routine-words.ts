@@ -165,9 +165,10 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
   }
   const rows: RunRow[] = groups.slice(0, RUN_ROWS).map(({ first, last, n }) => {
     const [from, to] = [runWhen(last.at, now, zone), runWhen(first.at, now, zone)];
+    const cut = first.status === "failed" ? undefined : first.cut;
     return {
-      taskId: first.taskId,
-      documentId: first.documentId,
+      ...(first.taskId !== undefined ? { taskId: first.taskId } : {}),
+      ...(first.documentId !== undefined ? { documentId: first.documentId } : {}),
       at:
         n === 1
           ? runAt(first.at, now, zone)
@@ -176,9 +177,9 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
             : `${cap(from)} to ${to}, ${n} runs`,
       outcome: runOutcome(first),
       text: runText(first),
-      cut: first.status === "failed" ? undefined : first.cut,
+      ...(cut !== undefined ? { cut } : {}),
       found: first.status === "ran" && !first.quiet && !!(first.heading || first.said),
-      skipped: first.status === "skipped",
+      ...(first.status === "skipped" ? { skipped: true } : {}),
     };
   });
   const rest = groups.slice(RUN_ROWS);

@@ -23,7 +23,11 @@ describe("P2-1 Chat UX", () => {
     await user.click(screen.getByRole("button", { name: "All chats (18)" }));
     expect(await within(chatsGroup).findByRole("button", { name: "Chat 1" })).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Pin Chat 1" }));
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: within(chatsGroup).getByRole("button", { name: "Chat 1" }),
+    });
+    await user.click(await screen.findByRole("menuitem", { name: "Pin" }));
     const labels = within(chatsGroup)
       .getAllByRole("button")
       .map((b) => b.getAttribute("aria-label") ?? "")

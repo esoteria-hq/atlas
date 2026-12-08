@@ -14,6 +14,7 @@ from atlas.integrations import (
     linear_events,
     slack_events,
 )
+from atlas.integrations.providers import products as granted_products
 from atlas.proactive import round_other_work
 from atlas.proactive.capabilities import gone_over, looked_over
 from atlas.store import (
@@ -115,13 +116,19 @@ def round_products(database: sqlite3.Connection, connection: Connection) -> tupl
     if gone_over(provider):
         return looked_over(provider)
     if provider == "google":
+        granted = set(granted_products(provider, connection.scopes, connection.settings))
         told = {
             _GOOGLE_ROUND_PRODUCTS[bound.product]
             for _route, bound in google_event_bindings.for_connection(connection.id)
             if bound.callback_url and bound.product in _GOOGLE_ROUND_PRODUCTS
         }
-        return tuple(product for product in ("Calendar", "Drive") if product not in told)
+        return tuple(
+            product
+            for product in ("Calendar", "Drive")
+            if product in granted and product not in told
+        )
     if provider == "microsoft":
+        granted = set(granted_products(provider, connection.scopes, connection.settings))
         told = {
             product
             for _route, bound in graph_event_bindings.for_connection(connection.id)
@@ -130,7 +137,7 @@ def round_products(database: sqlite3.Connection, connection: Connection) -> tupl
         return tuple(
             product
             for product in ("Calendar", "OneDrive", "SharePoint", "Teams")
-            if product not in told
+            if product in granted and product not in told
         )
     if provider == "slack":
         return () if slack_events.for_connection(connection.id) else ("Messages",)

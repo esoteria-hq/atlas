@@ -25,12 +25,16 @@ import { sessionName } from "./session-name";
 export function SessionMenu({
   session,
   current,
+  pinned = false,
+  onTogglePin,
   onRename,
   open,
   onOpenChange,
 }: {
   session: SessionListEntry;
   current: boolean;
+  pinned?: boolean;
+  onTogglePin?: () => void;
   onRename: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -66,6 +70,12 @@ export function SessionMenu({
           // Focus goes back to the row the user pressed, not to the hidden trigger.
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
+          {onTogglePin && (
+            <DropdownMenuItem onSelect={onTogglePin}>
+              <Icon name="pin" size="s" />
+              {pinned ? "Unpin" : "Pin"}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={onRename}>
             <Icon name="pen" size="s" />
             Rename

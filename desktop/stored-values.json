@@ -40,7 +40,7 @@
       "key": "atlas.sessions.pinned",
       "in": "localStorage",
       "owner": "src/renderer/store/pinned-chats.ts",
-      "signOut": "keep",
+      "signOut": "forget",
       "what": "Chat session ids pinned to the top of the sidebar: a JSON list of session ids."
     },
     {

@@ -53,7 +53,13 @@ def test_only_the_users_own_runs_and_the_reading_change_pages() -> None:
     assert writers == {"chat", "compose", "discussion", "brief_discussion", "rolodex_reading"}
     assert partly == writers | {"rolodex_check"}
     readers = {name for name, tools in TOOLSETS.items() if set(tools) & set(ROLODEX_READS)}
-    for toolset in readers - {"rolodex_reading", "rolodex_check", "financial", "coordinator"}:
+    for toolset in readers - {
+        "rolodex_reading",
+        "rolodex_check",
+        "financial",
+        "coordinator",
+        "routine_dry_run",
+    }:
         assert "LeaveRolodexNote" in tools_in(toolset), toolset
     assert "LeaveRolodexNote" not in tools_in("rolodex_reading")
     assert "LeaveRolodexNote" not in tools_in("sign_in")

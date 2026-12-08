@@ -191,15 +191,10 @@ WRITE_ONLY_SCHEMA = _update_schema(forget=False)
 
 RECALL_SCHEMA: JsonObject = {
     "description": (
-        "Search your durable memory for facts that are not in the memory section of your prompt: "
-        "what you learned on earlier days, kept in memory or not, and lines moved to Archived "
-        "memory to make room. Read-only. Returns each fact with its date and section, "
-        "where you learned it, the words it was learned from, and `session_id`/`message_id` when "
-        "known so you can call ReadTranscript for verbatim context; when the user asks why you "
-        "think something, answer with those. A fact marked removed was forgotten or corrected "
-        "since: it is history, not what memory holds. To add or drop a fact use UpdateMemory. "
-        "Memory is not files on the cloud computer: search it here, never there. Not for past "
-        "conversations themselves (SearchPastChats)."
+        "Search durable memory for facts outside your prompt: earlier days and Archived memory. "
+        "Read-only. Returns each fact with its date, section, source, evidence, and "
+        "`session_id`/`message_id` (for ReadTranscript). Marked-removed facts are history. "
+        "Use UpdateMemory to add or forget; use SearchPastChats for past chats."
     ),
     "parameters": {
         "type": "object",
@@ -208,10 +203,8 @@ RECALL_SCHEMA: JsonObject = {
                 "type": "string",
                 "minLength": 1,
                 "description": (
-                    "Required. What to look for. Ranked by FTS5 full-text relevance and word "
-                    "overlap (stemming included); when nothing overlaps (short identifiers like "
-                    "a ticket id or an acronym) a literal case-insensitive substring match is "
-                    "used instead."
+                    "Required. Ranked by FTS5 relevance and word overlap (with stemming), "
+                    "falling back to case-insensitive substring match for short ids."
                 ),
             },
             "since": {

@@ -2,7 +2,7 @@
 // (stored-values.json), synced to :root[data-theme] and reactive via nanostores.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
-import { keep, readKept } from "./kept";
+import { holdKept, keep, readKept } from "./kept";
 
 export type ThemeChoice = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -65,6 +65,9 @@ export function setTheme(choice: ThemeChoice): void {
   $themeChoice.set(choice);
   syncFromCurrent();
 }
+
+/** Hold the computer's appearance theme across Sign out's storage clear. */
+export const holdTheme = () => holdKept([THEME_KEY]);
 
 export function useTheme(): {
   choice: ThemeChoice;

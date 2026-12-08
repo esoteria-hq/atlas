@@ -97,7 +97,7 @@ function SkillsCatalog({ skills, offline }: { skills: readonly SkillView[]; offl
               type="search"
               data-raw="field"
               aria-label="Filter skills"
-              placeholder="Search skills..."
+              placeholder="Search skills…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               className={cn(FIELD, "w-[220px]")}
@@ -363,7 +363,7 @@ function ImportSkillDrawer({
           <textarea
             data-raw="field"
             rows={8}
-            placeholder="Steps Atlas should follow when this skill applies..."
+            placeholder="Steps Atlas should follow when this skill applies…"
             value={body}
             onChange={(event) => setBody(event.target.value)}
             className={cn(FIELD, "w-full resize-y font-mono")}
