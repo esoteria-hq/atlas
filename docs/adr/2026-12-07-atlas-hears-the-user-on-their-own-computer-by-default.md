@@ -89,9 +89,11 @@ NeMo-Speech.cpp runtime, downloaded on the first recording.
   before the check); the 12 s cap still ends it. A voice is over not at its first pause but once an
   engine on this computer has heard past it with no words, or, on the clock, after a second of
   quiet: a sentence begun about 4 s after the tone with a 400 ms pause in its first second ended at
-  that pause, a quarter second before the engine's look that heard its words. The tone sounds with
-  the microphone's first samples and the counts start there, not at the key: in the Linux container
-  the first press after launch got its first samples 1.3 to 2.0 s after the key.
+  that pause, a quarter second before the engine's look that heard its words. Only a voice
+  loud for 200 ms of 300 counts so; a click lasts 150 ms at most, and loud clicks every second or
+  so otherwise held a press to the 12 s cap behind a lagging engine. The tone sounds with the
+  microphone's first samples and the counts start there, not at the key: in the Linux container the
+  first press after launch got its first samples 1.3 to 2.0 s after the key.
 - **The start tone heard back is taken out before any engine hears it, and any word counts.**
   The microphone can hear the tone through the speakers, and in the container the model heard
   it as a word ("Full.", "Sure.", "Four.") in about half of all presses: a tapped press that heard
