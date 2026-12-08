@@ -70,7 +70,9 @@ back in Atlas's browser pane.
   front, and Atlas keeps it. A Take over of that window keeps it, and Hand back pressed while it is
   open starts the Chrome headless again at once, so the pane stays live. The user closing a window
   they took over instead hands back with no Chrome left, and the pane says it is closed until Atlas
-  browses again; closing a watched window only hides it (#258). Both restarts, Show's and that Hand
+  browses again; closing a watched window only hides it (#258), and with the pane open its Chrome
+  starts again hidden on the same page and form, as it does when the idle check closes a watched
+  window once its run lets go, so the pane stays live. Both restarts, Show's and that Hand
   back's, carry the tab's form and scroll across in memory, read before Chrome closes and put back
   through each field's own setter with `input` and `change`; a password, file or hidden field, and
   a value a private fill typed, stay behind. Show is still refused while the page holds a private

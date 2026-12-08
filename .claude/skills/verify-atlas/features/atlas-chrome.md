@@ -27,7 +27,8 @@ key, WebSearch and WebFetch go through it.
   while a send waits on its card is refused (`Atlas's browser can't be shown yet: …`) and the
   send still goes once approved; another chat's steps go on while Show waits for a step under
   way. Closing a watched window only hides it, with no hand-over, and the pane's watching line
-  goes within a few seconds. A watched window closes within about a minute of its run ending.
+  goes within a few seconds. A watched window closes within about a minute of its run ending;
+  with the pane open, the pane stays live on a hidden Chrome.
 - `chrome-take-over`: `Take over` (the pane's, a press on the picture, or the main key of Atlas's
   sign-in card) gives the user the page in the pane with no restart and no window, the pane says
   `You have Atlas's browser. Atlas waits until you press Hand back.`, and a web step meanwhile is

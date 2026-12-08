@@ -340,23 +340,25 @@ class Browsers:
 
     async def hide(self, task_id: str | None) -> None:
         """On the user's own computer, as the user hands the task back or closes the window they
-        watched: its window closes. Handed back with the window still open, its Chrome starts again
-        headless at once on the same page and form, so the Screen stays live; one that won't start,
-        a window the user closed and a Chrome that quit are left closed, for the task's next
-        browser request to start."""
+        watched: its window closes. Handed back with it still open, or closed while the pane shows
+        it, its Chrome starts again headless on the same page and form, so the Screen stays live;
+        otherwise one the user closed, one that quit or won't start is left for the next request."""
         async with self._between_steps(task_id) as entry:
-            if entry is None or not entry.shown:
-                return
-            entry.used = self._clock()
-            try:
-                if entry.closed_by_the_user or not entry.browser.running:
-                    await self._close_on_its_page(entry, task_id)
-                else:
-                    await self._reopen(entry, task_id, shown=False)
-            except Exception:  # noqa: BLE001 - the user's hand back stands; the next request retries
-                _LOG.warning("Atlas's Chrome didn't start again after hand back", exc_info=True)
-            finally:
-                entry.shown = entry.shown_with_no_run = False
+            if entry is not None and entry.shown:
+                await self._hide(entry)
+
+    async def _hide(self, entry: OwnedBrowser) -> None:
+        entry.used = self._clock()
+        pane_keeps_it = self.watched(entry.task_id) and entry.control.holder == "atlas"
+        try:
+            if (entry.closed_by_the_user or not entry.browser.running) and not pane_keeps_it:
+                await self._close_on_its_page(entry, entry.task_id)
+            else:
+                await self._reopen(entry, entry.task_id, shown=False)
+        except Exception:  # noqa: BLE001 - the window is gone all the same; the next request retries
+            _LOG.warning("Atlas's Chrome didn't start again hidden", exc_info=True)
+        finally:
+            entry.shown = entry.shown_with_no_run = False
 
     async def _close_on_its_page(self, entry: OwnedBrowser, task_id: str | None) -> None:
         in_front = entry.browser.live_url
@@ -410,10 +412,10 @@ class Browsers:
 
     async def close_idle(self) -> None:
         """Close each task browser idle past `IdleClosing`'s time, or whose run let go of it when
-        `when_its_run_ends` and the pane alone doesn't `watched` it (a window shown closes even
-        while watched; one shown once its run had ended waits for a later run's end or the idle
-        time), oldest-idle first and at most `at_most` a check;
-        its next request reopens it on its last page, with the form its tab in front held."""
+        `when_its_run_ends` and the pane alone doesn't `watched` it (a window shown goes even while
+        watched, its Chrome starting again hidden for the pane; one shown once its run had ended
+        waits for a later run's end or the idle time), oldest-idle first and at most `at_most` a
+        check; its next request reopens it on its last page, with the form its tab in front held."""
         rule = self._idle_closing
         low = rule.memory_low()
         after = rule.after_when_low if low else rule.after
@@ -437,6 +439,10 @@ class Browsers:
                 if self._owned.get(entry.task_id) is not entry or not await self._closable(
                     entry, used_before(entry)
                 ):
+                    continue
+                if entry.shown and self.watched(entry.task_id):
+                    async with entry.mutex:
+                        await self._hide(entry)
                     continue
                 await self._close_idle(entry)
             closed += 1
