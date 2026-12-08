@@ -1356,6 +1356,11 @@ export interface AutoReviewBlock {
   /** The reviewer gave no verdict (an error or a timeout): the user reviews it themselves. */
   review_failed: boolean;
   /**
+   * Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null when it
+   * gave one, or for a card kept before Atlas recorded why.
+   */
+  why_failed: string | null;
+  /**
    * Where the action acts, as the card's kind line names it: HubSpot, Linear, the cloud computer;
    * the engine always names it.
    */

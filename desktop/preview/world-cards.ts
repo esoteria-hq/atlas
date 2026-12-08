@@ -529,6 +529,7 @@ export const WAITING: ApprovalCard[] = [
         "This marks the Acme pilot as lost in HubSpot. Nobody asked for that change in this chat.",
       rule: "Update deal stages in HubSpot when the user asks",
       review_failed: false,
+      why_failed: null,
       app: "CRM",
       lines: [
         { label: "Record", value: "companies/acme.md#Acme pilot" },

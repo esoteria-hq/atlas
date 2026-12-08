@@ -13,6 +13,7 @@ const BLOCK: AutoReviewBlock = {
   reason: "This moves the Acme pilot to Contract sent. Nobody asked for that change.",
   rule: RULE,
   review_failed: false,
+  why_failed: null,
   app: "CRM",
   lines: [
     { label: "Record", value: "companies/acme.md#Acme pilot" },
@@ -157,7 +158,7 @@ describe("an Auto Review card", () => {
 
   it("offers no Always allow when the reviewer suggested no rule, says Allow, and says a failed review", async () => {
     const { engine, user } = await proposed(
-      { ...BLOCK, rule: null, review_failed: true },
+      { ...BLOCK, rule: null, review_failed: true, why_failed: null },
       { yes_word: "Allow" },
     );
 

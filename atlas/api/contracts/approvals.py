@@ -148,6 +148,12 @@ class AutoReviewBlock(BaseModel):
             "The reviewer gave no verdict (an error or a timeout): the user reviews it themselves."
         )
     )
+    why_failed: str | None = Field(
+        description=(
+            "Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null "
+            "when it gave one, or for a card kept before Atlas recorded why."
+        )
+    )
     app: str = Field(
         min_length=1,
         description=(

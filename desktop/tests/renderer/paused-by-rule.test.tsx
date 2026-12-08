@@ -149,6 +149,7 @@ const REVIEWED: ApprovalCard = {
     reason: `Your Ask first rule “${ASK}” asks you first.`,
     rule: null,
     review_failed: false,
+    why_failed: null,
     app: "Salesforce",
     lines: [{ label: "Changes", value: '{"stage": "Closed won"}' }],
   },

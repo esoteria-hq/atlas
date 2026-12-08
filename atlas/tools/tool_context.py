@@ -1,8 +1,8 @@
 """What a tool call may use of the run it belongs to (`ToolContext`), and the run's callbacks it
 carries: looking at a picture, showing a step waiting, and the checks, reviews and delegation a call
 goes through, and the run the call's decision reads (`run`). Auto Review's port takes the call it
-checks (`ReviewedCall`) and answers `ReviewAnswer`, a failed review's (`review_failed`) whatever
-failed: the model, or no reviewer in the run."""
+checks (`ReviewedCall`) and answers `ReviewAnswer`, a failed review's (`review_failed`) naming
+what failed (`ReviewFailure`): the model, or no reviewer in the run."""
 
 import asyncio
 import sqlite3
@@ -39,6 +39,13 @@ type MemoryWrites = Literal["full", "heard"]
 
 REVIEW_FAILED = "An error occurred while reviewing this action. Please review it manually."
 
+# What kept a review from a verdict: its time ran out or the model was too slow, the model was
+# busy, can't be called until its key or account is fixed, or failed otherwise, its answer wasn't
+# a verdict, or the run has no reviewer.
+type ReviewFailure = Literal[
+    "timed_out", "model_busy", "model_unavailable", "model_error", "unreadable", "no_reviewer"
+]
+
 
 @dataclass(frozen=True)
 class ReviewedCall:
@@ -73,16 +80,16 @@ class ReviewAnswer:
     applied_rules: tuple[str, ...] = ()
 
 
-def review_failed(why: str = REVIEW_FAILED, *, review_id: str | None = None) -> ReviewAnswer:
-    """The answer of a review that gave no verdict (`why`, the user's words): neither blocked nor
+def review_failed(failure: ReviewFailure, *, review_id: str | None = None) -> ReviewAnswer:
+    """The answer of a review that gave no verdict because of `failure`: neither blocked nor
     allowed, so the call comes to the user's card."""
     running = runs.current.get()
     return ReviewAnswer(
         blocked=False,
         failed=True,
-        reason=why,
+        reason=REVIEW_FAILED,
         proposed_allow_rule=None,
-        verdict={"decision": "REVIEW_FAILED", "reason": why},
+        verdict={"decision": "REVIEW_FAILED", "reason": REVIEW_FAILED, "failure": failure},
         review_id=review_id or uuid.uuid4().hex,
         run_id=running.id if running else None,
     )
@@ -247,4 +254,4 @@ class ToolContext:
 
 async def no_reviewer(call: ReviewedCall, context: ToolContext) -> ReviewAnswer:
     """The reviewer of a run that has none (`AutoReviewer`): every review fails."""
-    return review_failed()
+    return review_failed("no_reviewer")

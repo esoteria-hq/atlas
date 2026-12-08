@@ -25,6 +25,7 @@ const BLOCK: AutoReviewBlock = {
   reason: "This moves the Acme pilot to Contract sent. Nobody asked for that change.",
   rule: "Update deal stages in HubSpot when the user asks",
   review_failed: false,
+  why_failed: null,
   app: "CRM",
   lines: [{ label: "Changes", value: '{"stage": "Contract sent"}' }],
 };

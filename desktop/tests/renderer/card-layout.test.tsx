@@ -332,6 +332,7 @@ const REVIEWED: ApprovalCard = {
     reason: "Nobody asked to move this deal.",
     rule: RULE,
     review_failed: false,
+    why_failed: null,
     app: "Salesforce",
     lines: [{ label: "Stage", value: "Negotiation" }],
   },

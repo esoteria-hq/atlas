@@ -114,7 +114,9 @@ export function AutoReviewShown({
         />
       </section>
       {!pausedBy && block.review_failed && (
-        <p className="m-0 text-meta text-ink-3">Auto Review couldn't check this one.</p>
+        <p className="m-0 text-meta text-ink-3">
+          {["Auto Review couldn't check this one.", block.why_failed].filter(Boolean).join(" ")}
+        </p>
       )}
       {!pausedBy && block.rule && ruleBox && (
         <CardRuleBox label={ruleBox}>{block.rule}</CardRuleBox>

@@ -134,6 +134,7 @@ from atlas.tools.tool_context import LookFailed as LookFailed
 from atlas.tools.tool_context import MemoryWrites as MemoryWrites
 from atlas.tools.tool_context import ReviewAnswer as ReviewAnswer
 from atlas.tools.tool_context import ReviewedCall as ReviewedCall
+from atlas.tools.tool_context import ReviewFailure as ReviewFailure
 from atlas.tools.tool_context import StepWaiting as StepWaiting
 from atlas.tools.tool_context import Targeted as Targeted
 from atlas.tools.tool_context import ToolContext as ToolContext
