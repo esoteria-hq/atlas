@@ -20,6 +20,8 @@ from atlas.authority import check_research
 _SIX_TO_FOUR_RELAYS = ipaddress.IPv4Network("192.88.99.0/24")
 # IPv6 documentation (RFC 9637, 2024): only Python releases after it count it as not global.
 _IPV6_DOCUMENTATION = ipaddress.IPv6Network("3fff::/20")
+# NAT64's well-known prefix (RFC 6052): an IPv4 address in its last 32 bits.
+_NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
 
 # How a name is looked up: its addresses, as words. Raises OSError when it isn't found.
 type LookUp = Callable[[str, int], Awaitable[list[str]]]
@@ -66,12 +68,15 @@ def host_refusal(host: str) -> str | None:
 
 def is_public(address: str) -> bool:
     """Whether the IP address `address` is reachable on the public internet: global unicast, and
-    not an IPv4 address wrapped in IPv6 (mapped, compatible or NAT64, refused whatever they carry,
-    as a socket or the network's NAT64 gateway reaches them as that IPv4 address), nor a 6to4 or
-    Teredo address carrying one that isn't public. The browser service and the desktop's Mac route
-    judge alike (`cloud_computer/tests/public_addresses.json`)."""
+    not an IPv4 address wrapped in IPv6 (mapped, compatible or local-use NAT64, refused whatever
+    they carry), nor a 6to4 or Teredo address carrying one that isn't public. Well-known NAT64,
+    which an IPv6-only network's DNS64 answers for an IPv4-only site, is judged by the IPv4 address
+    its gateway reaches. The browser service and the desktop's Mac route judge alike
+    (`cloud_computer/tests/public_addresses.json`)."""
     ip = ipaddress.ip_address(address)
     if isinstance(ip, ipaddress.IPv6Address):
+        if ip in _NAT64:
+            return is_public(str(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)))
         carried = ip.sixtofour or (ip.teredo[1] if ip.teredo else None)
         if carried is not None and not is_public(str(carried)):
             return False
@@ -79,7 +84,8 @@ def is_public(address: str) -> bool:
             return False
     elif ip in _SIX_TO_FOUR_RELAYS:
         return False
-    # IPv6's reserved blocks are all outside 2000::/3: ::/8 holds IPv4-compatible and NAT64.
+    # IPv6's reserved blocks are all outside 2000::/3: ::/8 holds IPv4-compatible and local-use
+    # NAT64.
     return ip.is_global and not ip.is_multicast and not ip.is_reserved
 
 
