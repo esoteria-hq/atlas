@@ -117,7 +117,7 @@ async def test_label_creation_conflict_relists_and_applies_atlas_label() -> None
             nonlocal calls
             if request.url.path.endswith("/labels") and request.method == "POST":
                 calls += 1
-                mailbox.labels["Label_race"] = "Atlas"
+                mailbox.label_names_by_id["Label_race"] = "Atlas"
                 return httpx.Response(
                     409,
                     json={

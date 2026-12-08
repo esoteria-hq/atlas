@@ -87,6 +87,14 @@ class Sent:
         return part.get_content().replace("\r\n", "\n") if part is not None else ""
 
 
+@dataclass
+class Draft:
+    id: str
+    message_id: str
+    sent: Sent
+    label_ids: list[str]
+
+
 class Mailbox:
     """One account's Gmail: its threads, newest added last, what Atlas sent from it, the other
     addresses it sends as (its own is always one), its latest history id and its history: each
@@ -95,13 +103,8 @@ class Mailbox:
     def __init__(self) -> None:
         self.mail: list[Mail] = []
         self.sent: list[Sent] = []
-        self.drafts: list[Sent] = []
-        # Each draft's id, the id of the message it holds now, and its label ids, in `drafts` order.
-        self.draft_ids: list[str] = []
-        self.draft_messages: list[str] = []
-        self.draft_labels: list[list[str]] = []
-        # User-created labels on this mailbox: label_id -> label_name.
-        self.labels: dict[str, str] = {}
+        self.drafts: list[Draft] = []
+        self.label_names_by_id: dict[str, str] = {}
         self.send_as: list[str] = []
         # The signature Gmail adds to mail from each address (HTML), when it has one.
         self.signatures: dict[str, str] = {}
@@ -115,6 +118,10 @@ class Mailbox:
         self.deleted: set[str] = set()
         # Set (ms since the epoch), search lists nothing received after it: it hasn't caught up.
         self.searched_until: int | None = None
+
+    @property
+    def draft_ids(self) -> list[str]:
+        return [draft.id for draft in self.drafts]
 
     def add(self, *mail: Mail) -> None:
         for each in mail:

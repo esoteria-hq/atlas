@@ -339,7 +339,6 @@ async def ensure_label(http: httpx.AsyncClient, access_token: str, name: str = A
 async def add_label(
     http: httpx.AsyncClient, access_token: str, message_id: str, label_id: str
 ) -> None:
-    """Apply `label_id` to `message_id`."""
     await _post(
         http,
         access_token,

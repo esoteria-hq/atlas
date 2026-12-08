@@ -6,7 +6,7 @@ from email.message import EmailMessage
 
 import httpx
 
-from tests.fakes.google_data import Json, Mailbox, Sent, parsed_sent
+from tests.fakes.google_data import Draft, Json, Mailbox, Sent, parsed_sent
 
 
 def draft_answer(
@@ -15,86 +15,97 @@ def draft_answer(
     """Gmail's answer to a request for the mailbox's drafts, labels, or draft message modify; None
     for any other path."""
     if path == "/labels" and method == "GET":
-        labels = [{"id": lid, "name": name} for lid, name in mailbox.labels.items()]
+        labels = [{"id": lid, "name": name} for lid, name in mailbox.label_names_by_id.items()]
         return httpx.Response(200, json={"labels": labels})
     if path == "/labels" and method == "POST":
         name = str(body.get("name", ""))
-        if any(existing.lower() == name.lower() for existing in mailbox.labels.values()):
+        if any(existing.lower() == name.lower() for existing in mailbox.label_names_by_id.values()):
             error = {"code": 409, "message": "Label name exists or conflicts."}
             return httpx.Response(
                 409, json={"error": {**error, "errors": [{"reason": "conflict"}]}}
             )
         lid = f"Label_{serial}"
-        mailbox.labels[lid] = name
+        mailbox.label_names_by_id[lid] = name
         return httpx.Response(200, json={"id": lid, "name": name})
     if path.startswith("/messages/") and path.endswith("/modify") and method == "POST":
         message_id = path.removeprefix("/messages/").removesuffix("/modify")
-        if message_id not in mailbox.draft_messages:
+        draft = _by_message_id(mailbox, message_id)
+        if draft is None:
             return _not_found()
-        at = mailbox.draft_messages.index(message_id)
         added = [str(lid) for lid in body.get("addLabelIds", [])]
         for lid in added:
-            if lid not in mailbox.labels:
+            if lid not in mailbox.label_names_by_id:
                 error = {"code": 400, "message": f"Invalid label: {lid}"}
                 return httpx.Response(
                     400, json={"error": {**error, "errors": [{"reason": "invalidArgument"}]}}
                 )
         for lid in added:
-            if lid not in mailbox.draft_labels[at]:
-                mailbox.draft_labels[at].append(lid)
+            if lid not in draft.label_ids:
+                draft.label_ids.append(lid)
         return httpx.Response(
             200,
             json={
                 "id": message_id,
-                "threadId": mailbox.drafts[at].thread_id,
-                "labelIds": list(mailbox.draft_labels[at]),
+                "threadId": draft.sent.thread_id,
+                "labelIds": list(draft.label_ids),
             },
         )
     if path == "/drafts" and method == "POST":
-        draft = parsed_sent(body.get("message", {}))
+        draft = Draft(
+            id=f"draft-{serial}",
+            message_id=f"draft-message-{serial}",
+            sent=parsed_sent(body.get("message", {})),
+            label_ids=["DRAFT"],
+        )
         mailbox.drafts.append(draft)
-        mailbox.draft_ids.append(f"draft-{serial}")
-        mailbox.draft_messages.append(f"draft-message-{serial}")
-        mailbox.draft_labels.append(["DRAFT"])
-        return _draft_json(mailbox, f"draft-{serial}")
+        return _draft_json(draft)
     if not path.startswith("/drafts/"):
         return None
     draft_id = path.removeprefix("/drafts/")
-    if draft_id not in mailbox.draft_ids:
+    draft = _by_id(mailbox, draft_id)
+    if draft is None:
         return _not_found()
     if method == "GET":
-        return _draft_json(mailbox, draft_id)
+        return _draft_json(draft)
     if method == "PUT":
         # drafts.update replaces the draft's whole message, keeping its id.
-        at = mailbox.draft_ids.index(draft_id)
-        mailbox.drafts[at] = parsed_sent(body.get("message", {}))
-        mailbox.draft_messages[at] = f"draft-message-{serial}"
-        mailbox.draft_labels[at] = ["DRAFT"]
-        return _draft_json(mailbox, draft_id)
+        draft.sent = parsed_sent(body.get("message", {}))
+        draft.message_id = f"draft-message-{serial}"
+        draft.label_ids = ["DRAFT"]
+        return _draft_json(draft)
     return None
 
 
 def reword(mailbox: Mailbox, draft_id: str, text: str) -> None:
     """The user rewrote the draft's words in Gmail, which saves it as a new message."""
-    at = mailbox.draft_ids.index(draft_id)
-    was = mailbox.drafts[at]
+    draft = _by_id(mailbox, draft_id)
+    if draft is None:
+        raise ValueError(f"Unknown draft: {draft_id}")
+    was = draft.sent
     message = EmailMessage()
     for name, value in was.message.items():
         if name.lower() not in {"content-type", "content-transfer-encoding", "mime-version"}:
             message[name] = value
     message.set_content(text)
-    mailbox.drafts[at] = Sent(message, was.thread_id)
-    mailbox.draft_messages[at] = f"{mailbox.draft_messages[at]}-reworded"
+    draft.sent = Sent(message, was.thread_id)
+    draft.message_id = f"{draft.message_id}-reworded"
 
 
-def _draft_json(mailbox: Mailbox, draft_id: str) -> httpx.Response:
-    at = mailbox.draft_ids.index(draft_id)
+def _by_id(mailbox: Mailbox, draft_id: str) -> Draft | None:
+    return next((draft for draft in mailbox.drafts if draft.id == draft_id), None)
+
+
+def _by_message_id(mailbox: Mailbox, message_id: str) -> Draft | None:
+    return next((draft for draft in mailbox.drafts if draft.message_id == message_id), None)
+
+
+def _draft_json(draft: Draft) -> httpx.Response:
     message = {
-        "id": mailbox.draft_messages[at],
-        "threadId": mailbox.drafts[at].thread_id,
-        "labelIds": list(mailbox.draft_labels[at]),
+        "id": draft.message_id,
+        "threadId": draft.sent.thread_id,
+        "labelIds": list(draft.label_ids),
     }
-    return httpx.Response(200, json={"id": draft_id, "message": message})
+    return httpx.Response(200, json={"id": draft.id, "message": message})
 
 
 def _not_found() -> httpx.Response:
@@ -103,13 +114,11 @@ def _not_found() -> httpx.Response:
 
 
 def clear(mailbox: Mailbox) -> None:
-    """Clear every saved draft from `mailbox`."""
     mailbox.drafts.clear()
-    mailbox.draft_ids.clear()
-    mailbox.draft_messages.clear()
-    mailbox.draft_labels.clear()
 
 
 def label_names(mailbox: Mailbox) -> list[set[str]]:
-    """Each saved draft's label names on `mailbox`, in order."""
-    return [{mailbox.labels.get(lid, lid) for lid in labels} for labels in mailbox.draft_labels]
+    return [
+        {mailbox.label_names_by_id.get(lid, lid) for lid in draft.label_ids}
+        for draft in mailbox.drafts
+    ]

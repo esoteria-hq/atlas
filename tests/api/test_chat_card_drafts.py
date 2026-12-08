@@ -238,7 +238,7 @@ def test_gmail_drafts_reuse_existing_atlas_label_cache_it_and_recover_if_deleted
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
     mailbox = fake_google.mailbox(ACCOUNT)
-    mailbox.labels["Label_existing"] = "atlas"
+    mailbox.label_names_by_id["Label_existing"] = "atlas"
 
     def save_via_tool(subject: str, call_id: str) -> None:
         fake_openai.reply(
@@ -250,7 +250,7 @@ def test_gmail_drafts_reuse_existing_atlas_label_cache_it_and_recover_if_deleted
 
     save_via_tool("First note", "call-1")
     assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "atlas"}]
-    assert list(mailbox.labels.items()) == [("Label_existing", "atlas")]
+    assert list(mailbox.label_names_by_id.items()) == [("Label_existing", "atlas")]
     label_calls_after_first = [r for r in fake_google.requests if r.url.path.endswith("/labels")]
     assert [r.method for r in label_calls_after_first] == ["GET"]
 
@@ -260,10 +260,10 @@ def test_gmail_drafts_reuse_existing_atlas_label_cache_it_and_recover_if_deleted
         label_calls_after_first
     )
 
-    del mailbox.labels["Label_existing"]
+    del mailbox.label_names_by_id["Label_existing"]
     save_via_tool("Third note", "call-3")
     assert "Atlas" in fake_google.draft_label_names(ACCOUNT)[2]
-    assert any(name == "Atlas" for name in mailbox.labels.values())
+    assert any(name == "Atlas" for name in mailbox.label_names_by_id.values())
 
 
 def test_bringing_back_a_saved_card_and_saving_again_updates_the_same_draft(

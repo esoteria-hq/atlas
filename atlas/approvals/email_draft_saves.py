@@ -27,7 +27,6 @@ _MAILBOXES = {"google": "Gmail", "microsoft": "Outlook"}
 
 
 def mailbox_name(provider: str) -> str | None:
-    """The mailbox name shown to the user for `provider` ("Gmail", "Outlook"), or None."""
     return _MAILBOXES.get(provider)
 
 

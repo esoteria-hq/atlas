@@ -350,7 +350,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
 
     def drafts(self, address: str) -> list[Sent]:
         """What the engine saved to `address`'s drafts, in order."""
-        return self.mailbox(address).drafts
+        return [draft.sent for draft in self.mailbox(address).drafts]
 
     def draft_label_names(self, address: str) -> list[set[str]]:
         return draft_labels_of(self.mailbox(address))
