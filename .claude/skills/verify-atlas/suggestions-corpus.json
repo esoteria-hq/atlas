@@ -862,9 +862,16 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "What Atlas did"
      ],
-     "in": "navigation:Atlas",
+     "in": "menu:Account and settings",
      "exact": true
     }
    ],
@@ -886,9 +893,16 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "Connectors"
      ],
-     "in": "navigation:Atlas",
+     "in": "menu:Account and settings",
      "exact": true
     }
    ],
@@ -950,9 +964,16 @@
     {
      "click": [
       "button",
+      "account and settings"
+     ],
+     "in": "navigation:Atlas"
+    },
+    {
+     "click": [
+      "menuitem",
       "Settings"
      ],
-     "in": "navigation:Atlas",
+     "in": "menu:Account and settings",
      "exact": true
     }
    ],

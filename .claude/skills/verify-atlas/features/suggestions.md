@@ -15,6 +15,12 @@ Each corpus page is reached as a user does, from Home: the rail's buttons, Calen
 
 ## Driving it with atlas-verify
 
+**Navigation only, no live model.** Start `$V up --fixture productivity` and run `$V doctor`.
+From Home, use the expanded Work areas in the rail for the area pages. For What Atlas did,
+Connectors, and Settings, click `button "account and settings"` in `navigation:Atlas`, then the
+named `menuitem` in `menu:Account and settings`. Verify the destination's heading. This checks the
+route, not what suggestions a model would write.
+
 Preconditions:
 
 - The configured model's key (`DEEPSEEK_API_KEY` for the default): the fixture calls the model live. Each user is a run of its own: `up --fixture live-suggestions` ([suggestions-engine.py](../suggestions-engine.py)), live model over a synthetic Google holding that user's calendar and mail, with none of Atlas's own work (no rounds, readings, mail discovery or brief delivery: every brief is the seed's), and every model request kept whole at `/verification/evidence`. Label its proof **live model; synthetic Google**.
