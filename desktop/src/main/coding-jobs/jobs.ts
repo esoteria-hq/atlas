@@ -720,9 +720,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
         const transcript = join(folder, "transcript.jsonl");
         const events = join(folder, "events.jsonl");
         const served = live.get(job_id)?.served;
-        if (served) {
+        if (served)
           keepMessages(job_id, await served.server.messages(served.session).catch(() => []));
-        }
         if (existsSync(events)) copyFileSync(events, transcript);
         else writeFileSync(transcript, "");
         return { path: shown(transcript), bytes: statSync(transcript).size };
@@ -791,11 +790,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     },
     clearAway: () => {
       const working = (jobId: string) => live.has(jobId);
-      const ports = { jobs: root, read, keep, working, run, temp: tempOf };
-      clearing ??= clearDoneSideCopies(ports).finally(() => {
-        clearing = null;
-      });
-      return clearing;
+      const cp = { jobs: root, read, keep, working, run, temp: tempOf };
+      return (clearing ??= clearDoneSideCopies(cp).finally(() => void (clearing = null)));
     },
   };
 }
