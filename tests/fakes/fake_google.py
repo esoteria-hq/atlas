@@ -745,8 +745,7 @@ class FakeGoogle(httpx.AsyncBaseTransport):
             size = request.url.params.get("pageSize")
             return httpx.Response(200, json={"files": found[: int(size)] if size else found})
         file_id, _, rest = path.removeprefix("/files/").partition("/")
-        found = drive.find(file_id, scopes)
-        if found is None:
+        if (found := drive.find(file_id, scopes)) is None:
             return _error(404, "notFound", f"File not found: {file_id}.")
         if rest == "comments":
             return comments_answer(found.comments, request, failing=found.comments_failing)
