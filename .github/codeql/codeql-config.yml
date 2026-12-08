@@ -1,0 +1,11 @@
+name: "Atlas CodeQL config"
+
+# Keep default security queries on all shipped code while skipping tests, evals,
+# and local developer skill harnesses that doubled extraction time and DB size.
+paths-ignore:
+  - tests
+  - cloud_computer/tests
+  - desktop/tests
+  - desktop/native/conformance
+  - evals
+  - .claude
