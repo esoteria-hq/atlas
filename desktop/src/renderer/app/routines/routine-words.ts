@@ -188,7 +188,7 @@ export function runRows(r: Routine, now: Date, zone?: string | null): RunRow[] {
   if (oldest) {
     rows.push({
       at: `Back to ${runWhen(oldest.at, now, zone)}`,
-      outcome: `${n} earlier ${n === 1 ? "run" : "runs"} this week`,
+      outcome: `${n} earlier ${n === 1 ? "run" : "runs"}`,
       text: "",
       found: false,
     });
