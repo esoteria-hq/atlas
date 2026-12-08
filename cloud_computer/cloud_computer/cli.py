@@ -106,30 +106,47 @@ def main(argv: list[str] | None = None) -> None:
 
         run_runner(arguments.socket, arguments.work, sandbox=arguments.sandbox)
         return
+    _serve(parser, arguments)
+
+
+def _serve(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> None:
     here = _this_computer(parser, arguments)
+    import logging
+
     import uvicorn
 
+    from cloud_computer import log_lines
     from cloud_computer.app import create_app
     from cloud_computer.browsing_place import CloudExit
     from cloud_computer.web_bot_auth import Signer
 
-    app = create_app(
-        data_dir=arguments.data_dir,
-        key_hash=arguments.key_hash_file.read_text().strip(),
-        headless=arguments.headless,
-        chrome=arguments.chrome,
-        terminal_socket=arguments.terminal_socket,
-        screen_socket=arguments.screen_socket,
-        browser_limit=arguments.browser_limit,
-        release=_release(arguments.release_file),
-        desktop=arguments.desktop if arguments.desktop.is_dir() and not here else None,
-        signer=Signer.from_file(arguments.web_bot_auth_file)
-        if arguments.web_bot_auth_file
-        else None,
-        cloud_exit=None if here else CloudExit(),
-        this_computer=here,
-    )
-    uvicorn.run(app, host=arguments.host, port=arguments.port, access_log=False)
+    handler = log_lines.configure()
+    try:
+        app = create_app(
+            data_dir=arguments.data_dir,
+            key_hash=arguments.key_hash_file.read_text().strip(),
+            headless=arguments.headless,
+            chrome=arguments.chrome,
+            terminal_socket=arguments.terminal_socket,
+            screen_socket=arguments.screen_socket,
+            browser_limit=arguments.browser_limit,
+            release=_release(arguments.release_file),
+            desktop=arguments.desktop if arguments.desktop.is_dir() and not here else None,
+            signer=Signer.from_file(arguments.web_bot_auth_file)
+            if arguments.web_bot_auth_file
+            else None,
+            cloud_exit=None if here else CloudExit(),
+            this_computer=here,
+        )
+        uvicorn.run(
+            app,
+            host=arguments.host,
+            port=arguments.port,
+            access_log=False,
+            log_config=None,
+        )
+    finally:
+        logging.getLogger().removeHandler(handler)
 
 
 def _this_computer(
