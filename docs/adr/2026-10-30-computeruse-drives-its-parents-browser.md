@@ -26,5 +26,5 @@ drive it anyway (`docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-r
 Subagent's requests claim the parent's current execution, so a parent woken while it works doesn't
 fence it out. Its commands run in the parent's task folder, so files move between them without a
 share. A computerUse Subagent of another task still gets that task's browser, so two chats still
-take two browsers; two messages of one chat take one on Atlas's Chrome, and two on a cloud
-computer.
+take two browsers; two messages of one chat share one browser on both Atlas's Chrome and a cloud
+computer (`docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md`).
