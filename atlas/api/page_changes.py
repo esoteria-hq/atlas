@@ -309,7 +309,7 @@ class PageChanges:
         self._unread: set[ChangedPage] = set()
         self._looked: set[ChangedPage] = set()
         self._reader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="page-changes")
-        self._versions: sqlite3.Connection | None = None
+        self._reader_db: sqlite3.Connection | None = None
         self._last_data_version: int | None = None
         self._read_at: dict[ChangedPage, _LastRead] = {}
         self._served_at: dict[ChangedPage, _LastRead] = {}
@@ -324,8 +324,8 @@ class PageChanges:
     async def close(self) -> None:
         """Ends the loop's thread once any look still reading ends."""
         await asyncio.to_thread(self._reader.shutdown)
-        if self._versions is not None:
-            self._versions.close()
+        if self._reader_db is not None:
+            self._reader_db.close()
 
     def _first_word(self) -> PagesChangedPayload | None:
         return PagesChangedPayload(pages=_FOLLOWED) if self._looked >= _AT_START else None
@@ -455,15 +455,15 @@ class PageChanges:
         )
 
     def _reader_database(self) -> sqlite3.Connection:
-        if self._versions is None:
-            self._versions = _read_only()
-        return self._versions
+        if self._reader_db is None:
+            self._reader_db = _read_only()
+        return self._reader_db
 
     def _drop_reader_database(self) -> None:
-        if self._versions is not None:
+        if self._reader_db is not None:
             with suppress(sqlite3.Error):
-                self._versions.close()
-            self._versions = None
+                self._reader_db.close()
+            self._reader_db = None
 
     def _tried_read[T](self, doing: str, attempt: Callable[[], T]) -> T | _Unread:
         try:
@@ -477,8 +477,6 @@ class PageChanges:
             return _UNREAD
 
     def _stamp(self) -> _Stamp | None:
-        """SQLite's `data_version` moves only for another connection's commit, so it is read through
-        a connection kept for this alone; None when it can't be read."""
         try:
             (version,) = self._reader_database().execute("PRAGMA data_version").fetchone()
             data_version = int(version)
