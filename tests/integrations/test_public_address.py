@@ -29,26 +29,39 @@ def test_a_private_reserved_or_wrapped_address_is_refused(address: str) -> None:
     assert not is_public(address), _TWINS
 
 
-@pytest.mark.parametrize(
-    "address", ["64:ff9b::a00:5", "64:ff9b::7f00:1", "64:ff9b::808:808", "64:ff9b:1::a00:5"]
-)
-def test_a_nat64_address_is_refused_whatever_it_carries(address: str) -> None:
+@pytest.mark.parametrize("address", ["64:ff9b::a00:5", "64:ff9b::7f00:1", "64:ff9b:1::5db8:d822"])
+def test_nat64_of_a_private_address_or_a_local_use_prefix_is_refused(address: str) -> None:
     assert not is_public(address)
     assert host_refusal(f"[{address}]") is not None
 
 
 @pytest.mark.parametrize("answer", ["64:ff9b::a00:5", "64:ff9b:1::7f00:1"])
-def test_a_name_answering_a_nat64_address_is_refused_before_anything_is_sent(answer: str) -> None:
-    sent: list[httpx.Request] = []
+def test_a_name_answering_nat64_of_a_private_address_is_refused_before_anything_is_sent(
+    answer: str,
+) -> None:
+    sent: list[str] = []
 
+    with pytest.raises(NotPublic):
+        asyncio.run(_fetch(answer, sent))
+    assert sent == []
+
+
+def test_a_site_an_ipv6_only_networks_dns64_answers_for_is_reached() -> None:
+    sent: list[str] = []
+
+    asyncio.run(_fetch("64:ff9b::5db8:d822", sent))
+
+    assert sent == ["https://ipv4-only.example/"]
+
+
+async def _fetch(answer: str, sent: list[str]) -> None:
     async def look_up(host: str, port: int) -> list[str]:
         return [answer]
 
-    async def fetch() -> None:
-        reached = httpx.MockTransport(lambda request: sent.append(request) or httpx.Response(200))
-        async with httpx.AsyncClient(transport=PublicOnly(reached, look_up=look_up)) as client:
-            await client.get("https://nat64.example/")
+    def reached(request: httpx.Request) -> httpx.Response:
+        sent.append(str(request.url))
+        return httpx.Response(200)
 
-    with pytest.raises(NotPublic):
-        asyncio.run(fetch())
-    assert sent == []
+    transport = PublicOnly(httpx.MockTransport(reached), look_up=look_up)
+    async with httpx.AsyncClient(transport=transport) as client:
+        await client.get("https://ipv4-only.example/")

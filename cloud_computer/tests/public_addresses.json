@@ -1,5 +1,5 @@
 {
-  "about": "Example addresses for the Mac route, the Cloud route and the engine's guard: the cloud computer's public_address.py, the desktop's mac-route/public-address.ts and the engine's atlas/integrations/public_address.py must each take every `public` address and refuse every `refused` one (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md). Where an IPv6 form carries an IPv4 address (mapped, NAT64, 6to4), it is refused whatever it carries.",
+  "about": "Example addresses for the Mac route, the Cloud route and the engine's guard: the cloud computer's public_address.py, the desktop's mac-route/public-address.ts and the engine's atlas/integrations/public_address.py must each take every `public` address and refuse every `refused` one (docs/adr/2026-10-24-a-mac-may-carry-its-cloud-computers-browsing.md). Where an IPv6 form carries an IPv4 address (mapped, 6to4, local-use NAT64), it is refused whatever it carries; in NAT64's well-known 64:ff9b::/96, which an IPv6-only network's DNS64 answers for an IPv4-only site, it is judged by the IPv4 address it carries.",
   "public": [
     {
       "address": "93.184.216.34",
@@ -32,6 +32,14 @@
     {
       "address": "2001:4860:4860::8888",
       "kind": "IPv6 public in 2001::/16"
+    },
+    {
+      "address": "64:ff9b::5db8:d822",
+      "kind": "NAT64 of a public address, as DNS64 answers"
+    },
+    {
+      "address": "64:ff9b::8.8.8.8",
+      "kind": "NAT64 of a public address, dotted"
     }
   ],
   "refused": [
@@ -184,8 +192,32 @@
       "kind": "NAT64 of loopback"
     },
     {
-      "address": "64:ff9b::5db8:d822",
-      "kind": "NAT64 of a public address"
+      "address": "64:ff9b::192.168.1.1",
+      "kind": "NAT64 of a private address, dotted"
+    },
+    {
+      "address": "64:ff9b::a9fe:a9fe",
+      "kind": "NAT64 of link-local (cloud metadata)"
+    },
+    {
+      "address": "64:ff9b::6440:1",
+      "kind": "NAT64 of CGNAT"
+    },
+    {
+      "address": "64:ff9b::c000:201",
+      "kind": "NAT64 of documentation"
+    },
+    {
+      "address": "64:ff9b::c058:6301",
+      "kind": "NAT64 of a 6to4 relay"
+    },
+    {
+      "address": "64:ff9b::f000:1",
+      "kind": "NAT64 of reserved"
+    },
+    {
+      "address": "64:ff9b::1:5db8:d822",
+      "kind": "inside 64:ff9b::/32 but not the /96"
     },
     {
       "address": "64:ff9b:1::5db8:d822",
