@@ -205,18 +205,27 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
       .map((name) => ({ at: join(home, name), show: "write" as const })),
   ];
   const binds = new Map<string, Mount>();
+  const covered = new Set<string>();
   const covers: Mount[] = [];
   for (const { at, show } of wanted) {
     const found = look.found(at);
-    if (!found || !bindable(found.real) || binds.has(at)) continue;
+    if (!found || !bindable(found.real)) continue;
     for (const place of new Set([found.real, at])) {
-      binds.set(place, { at: place, show, from: found.real });
+      const existing = binds.get(place);
+      if (!existing || (existing.show === "read" && show === "write")) {
+        binds.set(place, { at: place, show, from: found.real });
+      }
     }
     if (!found.folder) continue;
     for (const secret of SECRETS) {
-      const place = join(found.real, secret);
-      const inside = look.found(place);
-      if (inside) covers.push(inside.folder ? empty(place) : nothing(place));
+      const inside = look.found(join(found.real, secret));
+      if (!inside) continue;
+      for (const root of new Set([found.real, at])) {
+        const place = join(root, secret);
+        if (covered.has(place)) continue;
+        covered.add(place);
+        covers.push(inside.folder ? empty(place) : nothing(place));
+      }
     }
   }
   const sorted = [...binds.values()].sort((one, other) => (one.at < other.at ? -1 : 1));

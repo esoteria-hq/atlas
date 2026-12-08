@@ -174,7 +174,10 @@ export async function startDeviceLine({
           now: () => Date.now(),
         })
       : undefined;
-  const jobsSaved = process.platform === "linux" ? savedFiles(home, openOnScreen) : undefined;
+  const jobsSaved =
+    process.platform === "darwin" || process.platform === "linux"
+      ? savedFiles(home, openOnScreen)
+      : undefined;
   const handlers = localApps(() => device, home, anywhere, commands, helper, {
     ...commandsShell.handlers,
     ...codingJobs?.handlers,

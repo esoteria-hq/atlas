@@ -180,6 +180,7 @@ const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
 export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   const root = join(ports.home, CODING_JOBS_FOLDER);
   const live = new Map<string, Live>();
+  const starting = new Map<string, Promise<CodingJobOnTheMac>>();
   const queue: { state: Live; go: () => void }[] = [];
   const runningOf = (agent: MacCodingAgent) =>
     [...live.values()].filter((each) => each.kept.agent === agent && !each.waiting).length;
@@ -589,49 +590,59 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
   return {
     handlers: {
       "coding.start": async (params: CodingStartParams) => {
+        const inFlight = starting.get(params.job_id);
+        if (inFlight) return inFlight;
         const already = live.get(params.job_id)?.kept ?? read(params.job_id);
         if (already) return report(already);
-        const boxed = ports.box?.around(boxedJob(params.job_id, params.agent, null));
-        if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
-        if (params.agent !== "atlas" && !(await binaryOf(params.agent))) {
-          const name = nameOf(params.agent);
-          throw new DeviceRefused(
-            "not_found",
-            `${name} isn't installed on this ${COMPUTER}: Atlas runs the user's own ${name} there and never installs it.`,
+        const pending = (async (): Promise<CodingJobOnTheMac> => {
+          const boxed = ports.box?.around(boxedJob(params.job_id, params.agent, null));
+          if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
+          if (params.agent !== "atlas" && !(await binaryOf(params.agent))) {
+            const name = nameOf(params.agent);
+            throw new DeviceRefused(
+              "not_found",
+              `${name} isn't installed on this ${COMPUTER}: Atlas runs the user's own ${name} there and never installs it.`,
+            );
+          }
+          await refuseWithoutGit(run, ports.home);
+          const side = await chooseSideCopy(
+            { home: ports.home, run, offLimits: ports.offLimits, jobs: root },
+            params,
           );
+          const noGh = await withoutGh(run, ports.home, params.repo ?? null, side);
+          mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
+          const kept: Kept = {
+            job_id: params.job_id,
+            agent: params.agent,
+            repo: params.repo ?? null,
+            work_branch: params.work_branch,
+            title: params.title,
+            draft: params.draft ?? false,
+            brief: params.brief,
+            relay_url: relayed(params.job_id, params.relay) ?? null,
+            ...(params.relay?.wire && { relay_wire: params.relay.wire }),
+            session: null,
+            model: params.model ?? null,
+            start: side?.base ?? null,
+            starting_ref: params.starting_ref ?? null,
+            ...(side && { project: side }),
+            turns: 1,
+            pr_url: null,
+            end: null,
+            told: false,
+          };
+          keep(kept);
+          named(params.job_id, params.secrets);
+          begin(kept, { prompt: params.prompt, attachments: params.attachments ?? [] });
+          const started = await report(kept);
+          return noGh ? { ...started, not_pushed: noGh } : started;
+        })();
+        starting.set(params.job_id, pending);
+        try {
+          return await pending;
+        } finally {
+          starting.delete(params.job_id);
         }
-        await refuseWithoutGit(run, ports.home);
-        const side = await chooseSideCopy(
-          { home: ports.home, run, offLimits: ports.offLimits, jobs: root },
-          params,
-        );
-        const noGh = await withoutGh(run, ports.home, params.repo ?? null, side);
-        mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
-        const kept: Kept = {
-          job_id: params.job_id,
-          agent: params.agent,
-          repo: params.repo ?? null,
-          work_branch: params.work_branch,
-          title: params.title,
-          draft: params.draft ?? false,
-          brief: params.brief,
-          relay_url: relayed(params.job_id, params.relay) ?? null,
-          ...(params.relay?.wire && { relay_wire: params.relay.wire }),
-          session: null,
-          model: params.model ?? null,
-          start: side?.base ?? null,
-          starting_ref: params.starting_ref ?? null,
-          ...(side && { project: side }),
-          turns: 1,
-          pr_url: null,
-          end: null,
-          told: false,
-        };
-        keep(kept);
-        named(params.job_id, params.secrets);
-        begin(kept, { prompt: params.prompt, attachments: params.attachments ?? [] });
-        const started = await report(kept);
-        return noGh ? { ...started, not_pushed: noGh } : started;
       },
       "coding.reply": async ({
         job_id,

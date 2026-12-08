@@ -97,11 +97,12 @@ export interface ProjectGit {
   held: string[];
 }
 
-const OWN_STATE = [
-  ".claude",
-  ".codex",
-  ".local/state/claude",
-  ".local/share/claude",
+const AGENTS_STATE: Record<MacCodingAgent, readonly string[]> = {
+  atlas: [],
+  claude_code: [".claude", ".local/state/claude", ".local/share/claude"],
+  codex: [".codex"],
+};
+const CACHES = [
   ".cache",
   ".npm",
   ".bun/install/cache",
@@ -152,9 +153,10 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "/private/tmp",
     "/private/var/tmp",
     "/dev",
-    ...OWN_STATE.map((place) => join(home, place)),
+    ...[...CACHES, ...AGENTS_STATE[agent]].map((place) => join(home, place)),
   ];
-  const ownFiles = `^${escapeRegex(home)}/${OWN_FILES.source.slice(1)}`;
+  const ownFiles =
+    agent === "claude_code" ? ` (regex #"^${escapeRegex(home)}/${OWN_FILES.source.slice(1)}")` : "";
   const readable = [
     folder,
     places.ownTemp,
@@ -167,6 +169,16 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     .map((place) => `(subpath ${quotedPath(place)})`)
     .join(" ");
   const homes = [...new Set([home, places.accountHome])];
+  const otherAgentFolders = Object.entries(AGENTS_STATE)
+    .filter(([each]) => each !== agent)
+    .flatMap(([, folders]) => homes.flatMap((each) => folders.map((place) => join(each, place))));
+  const otherClaudeFiles =
+    agent === "claude_code"
+      ? []
+      : homes.map(
+          (each) =>
+            `(deny file-read* (regex #"^(/System/Volumes/Data)?${escapeRegex(each)}/${OWN_FILES.source.slice(1)}"))`,
+        );
   const browserFolders = homes
     .map((each) => `(regex #"^${escapeRegex(join(each, BROWSER_FOLDERS))}/[^/]+(/[^/]+)?$")`)
     .join(" ");
@@ -175,14 +187,18 @@ export function jobBoxProfile(places: JobBoxPlaces): string {
     "(version 1)",
     "(allow default)",
     "(deny file-write*)",
-    `(allow file-write* ${writable.map((place) => `(subpath ${quotedPath(place)})`).join(" ")} (regex #"${ownFiles}"))`,
+    `(allow file-write* ${writable.map((place) => `(subpath ${quotedPath(place)})`).join(" ")}${ownFiles})`,
     `(allow file-write-create (require-all (vnode-type DIRECTORY) (require-any ${browserFolders})${atlasOwn ? ` (require-not (require-any ${atlasOwn}))` : ""}))`,
     "(deny user-preference-write)",
     ...secretNameRules(),
     `(allow file-read* ${CERTIFICATES.map((regex) => `(regex #"${regex}")`).join(" ")})`,
     ...secretPlaceRules(),
     ...(agent === "claude_code" ? readableRules(homes.map((each) => join(each, KEYCHAINS))) : []),
-    ...offLimitsRules(offLimitsRoots(home, places.accountHome, places.atlasFolders)),
+    ...offLimitsRules([
+      ...offLimitsRoots(home, places.accountHome, places.atlasFolders),
+      ...otherAgentFolders,
+    ]),
+    ...otherClaudeFiles,
     // The last rule that matches wins; a link is read where it leads, and a hard link to a file the
     // box
     // can't read is refused.

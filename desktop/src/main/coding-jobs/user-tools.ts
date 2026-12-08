@@ -9,7 +9,15 @@ import { onGitHub, type SideCopy } from "./side-copy";
 /** Where the user's shell finds `command`; null where it finds none. */
 export async function foundBy(run: Run, home: string, command: string): Promise<string | null> {
   const said = await run(`command -v ${command}`, home);
-  return (said.code === 0 && said.output.trim().split("\n")[0]) || null;
+  if (said.code !== 0) return null;
+  return (
+    said.output
+      .trim()
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .at(-1) ?? null
+  );
 }
 
 /** Refuses a start (`DeviceRefused`) where git isn't installed. */
