@@ -59,6 +59,7 @@ from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
 from atlas.harness import openai_transport, run_record
 from atlas.harness.agent import Agent, Clock, utc_now
+from atlas.integrations import webhook_config
 from atlas.integrations.blitz import Blitz, blitz_from_config
 from atlas.integrations.cloud_computer import (
     CloudComputer,
@@ -384,6 +385,8 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
         engine.teaching,
         instant,
         hosted,
+        relay_broker=engine.relay_broker,
+        startup_webhooks=webhook_config.load(),
     )
 
 

@@ -14,17 +14,23 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from atlas import bringing, config
+from atlas import bringing, config, paths
 from atlas.api.contracts.bringing import (
     BringingCheckParams,
     BringingCorrectLessonParams,
+    BringingDecision,
     BringingLesson,
     BringingPage,
     BringingReadParams,
     BringingRemoveLessonParams,
+    BringingSetDecisionParams,
     BringingSetLevelParams,
+    BringingSetWebhooksParams,
     BringingSetWritingFirstParams,
     BringingUndoParams,
+    BringingWebhooks,
+    EffectiveDecisionProvider,
+    EffectiveWebhookMode,
     LessonChange,
     StandingCheck,
     WeekNumbers,
@@ -36,13 +42,16 @@ from atlas.api.contracts.registry_bringing import (
     BRINGING_READ,
     BRINGING_REMOVE_CHECK,
     BRINGING_REMOVE_LESSON,
+    BRINGING_SET_DECISION,
     BRINGING_SET_LEVEL,
+    BRINGING_SET_WEBHOOKS,
     BRINGING_SET_WRITING_FIRST,
     BRINGING_UNDO,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
+from atlas.integrations import tokens, webhook_config
 from atlas.memory import lessons
 from atlas.memory.addressing import as_you, in_its_voice
 from atlas.memory.lessons import Correct, Lessons, LessonsRefused, Refusal, Remove
@@ -159,6 +168,73 @@ def _change_lessons(
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _SAID[refused.reason]) from None
 
 
+async def set_decision(
+    connection: RpcConnection, params: BringingSetDecisionParams
+) -> BringingPage:
+    try:
+        bringing.save_decision_provider(params.provider)
+    except ValueError as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    return _page(connection)
+
+
+async def set_webhooks(
+    connection: RpcConnection, params: BringingSetWebhooksParams
+) -> BringingPage:
+    try:
+        webhook_config.save_settings(
+            mode=params.mode,
+            public_url=params.public_url,
+            relay_url=params.relay_url,
+            relay_token=params.relay_token.get_secret_value() if params.relay_token else None,
+            clear_relay_token=params.clear_relay_token,
+        )
+    except (ValueError, tokens.CredentialsShut) as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    return _page(connection)
+
+
+def _decision(connection: RpcConnection) -> BringingDecision:
+    setting = config.decision_model()
+    has_typesafe = bool(config.secret("TYPESAFE_API_KEY"))
+    has_side = connection.accounts.side_model is not None
+    effective: EffectiveDecisionProvider
+    if setting.provider == "off":
+        effective = "off"
+    elif setting.provider == "typesafe":
+        effective = "typesafe" if has_typesafe else "off"
+    elif setting.provider == "llm":
+        effective = "llm" if has_side else "off"
+    elif has_typesafe:
+        effective = "typesafe"
+    else:
+        effective = "llm" if has_side else "off"
+    return BringingDecision(
+        provider=setting.provider,
+        effective=effective,
+        typesafe_configured=has_typesafe,
+    )
+
+
+def _webhooks(connection: RpcConnection) -> BringingWebhooks:
+    hosted = paths.ROUTE_BROKER_SOCKET.exists()
+    saved = webhook_config.load()
+    effective: EffectiveWebhookMode = "hosted" if hosted else webhook_config.effective_mode(saved)
+    startup = connection.accounts.startup_webhooks
+    restart_needed = not hosted and startup is not None and saved != startup
+    relay = connection.accounts.relay_broker
+    return BringingWebhooks(
+        hosted=hosted,
+        mode=saved.mode,
+        effective=effective,
+        public_url=saved.public_url,
+        relay_url=saved.relay_url,
+        relay_token_set=bool(saved.relay_token),
+        relay_connected=bool(relay is not None and relay.connected),
+        restart_needed=restart_needed,
+    )
+
+
 def _page(connection: RpcConnection) -> BringingPage:
     now = connection.accounts.clock()
     saved = config.writing_first()
@@ -177,6 +253,8 @@ def _page(connection: RpcConnection) -> BringingPage:
         lessons=_lessons(now.date()),
         week=_week(connection, now),
         changes=_changes(now - _WEEK),
+        decision=_decision(connection),
+        webhooks=_webhooks(connection),
     )
 
 
@@ -253,4 +331,6 @@ BRINGING_ANSWERS = (
     answered_by(BRINGING_REMOVE_LESSON, remove_lesson),
     answered_by(BRINGING_CORRECT_LESSON, correct_lesson),
     answered_by(BRINGING_UNDO, undo),
+    answered_by(BRINGING_SET_DECISION, set_decision),
+    answered_by(BRINGING_SET_WEBHOOKS, set_webhooks),
 )

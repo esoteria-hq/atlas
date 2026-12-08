@@ -91,7 +91,7 @@ async def watch(
     *,
     loops: BackgroundLoops,
     side: SideModel | None = None,
-    decider: Decider | None = None,
+    decider: Decider | Callable[[], Decider | None] | None = None,
 ) -> None:
     """Production and admission run independently; one unavailable source cannot stop delivery. Each
     loop runs under `loops`' supervision for as long as this runs."""
@@ -227,7 +227,7 @@ async def _admit(
     using: Using,
     devices: Devices | None,
     side: SideModel | None,
-    decider: Decider | None = None,
+    decider: Decider | Callable[[], Decider | None] | None = None,
 ) -> None:
     forget_at = 0.0
     while True:
@@ -251,7 +251,8 @@ async def _admit(
                 _waiting_for_accounts(using, accounts, eligible)
                 batch = observations.pending(using.database, eligible)
                 await routine_filters.check(using, side, batch)
-                await ambient_decision.check(using, decider, batch)
+                active_decider = decider() if callable(decider) else decider
+                await ambient_decision.check(using, active_decider, batch)
                 for observation in batch:
                     _admit_one(agent, using, devices, observation)
         except Exception:

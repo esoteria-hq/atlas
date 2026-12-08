@@ -9,6 +9,8 @@ export const BRINGING_KEY = ["bringing"] as const;
 
 export type BringingLevel = BringingPage["level"];
 export type WritingHours = NonNullable<BringingPage["hours"]>;
+export type DecisionProvider = BringingPage["decision"]["provider"];
+export type WebhookMode = BringingPage["webhooks"]["mode"];
 
 const bringingQuery = (engine: EngineClient) =>
   queryOptions({
@@ -28,7 +30,9 @@ type Change =
   | "bringing.remove_check"
   | "bringing.remove_lesson"
   | "bringing.correct_lesson"
-  | "bringing.undo";
+  | "bringing.undo"
+  | "bringing.set_decision"
+  | "bringing.set_webhooks";
 
 /** Makes one change and keeps the page as the engine answers (read again when it was made before
  * and its answer is gone); throws when it wasn't made. */

@@ -61,6 +61,8 @@ describe("Settings › What Atlas brings you", () => {
       "What you told Atlas",
       "What Atlas noticed",
       "This week",
+      "Event filter",
+      "Real-time webhooks",
     ]);
     expect(
       within(part(section, "This week")).getByText(
@@ -302,5 +304,67 @@ describe("Settings › What Atlas brings you", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "What Atlas knows" })).toBeVisible();
+  });
+
+  it("changes the ambient event filter under a request key", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+
+    const filter = part(section, "Event filter");
+    const offRadio = within(filter).getByRole("radio", { name: /^Off/ });
+    await user.click(offRadio);
+
+    await waitFor(() => expect(offRadio).toHaveAttribute("aria-checked", "true"));
+    expect(engine.bringing.changes).toEqual([
+      { method: "bringing.set_decision", params: { provider: "off" } },
+    ]);
+    expect(keysOf(engine, "bringing.set_decision")).toHaveLength(1);
+  });
+
+  it("saves and clears self-hosted relay webhooks, and hides the section when hosted", async () => {
+    const engine = seeded();
+    const { user, section } = await openBringing(engine);
+
+    const webhooks = part(section, "Real-time webhooks");
+    await user.selectOptions(within(webhooks).getByLabelText("Webhook delivery mode"), "relay");
+    await user.type(
+      within(webhooks).getByLabelText("Relay address"),
+      "wss://relay.example.com/ws/relay",
+    );
+    await user.type(within(webhooks).getByLabelText("Relay token"), "tok-secret-1");
+    await user.click(within(webhooks).getByRole("button", { name: "Save webhooks" }));
+
+    await waitFor(() =>
+      expect(within(webhooks).getByRole("button", { name: "Clear token" })).toBeVisible(),
+    );
+    expect(engine.bringing.changes).toEqual([
+      {
+        method: "bringing.set_webhooks",
+        params: {
+          mode: "relay",
+          public_url: null,
+          relay_url: "wss://relay.example.com/ws/relay",
+          relay_token: "tok-secret-1",
+          clear_relay_token: false,
+        },
+      },
+    ]);
+    expect(
+      within(webhooks).getByText("Restart Atlas for webhook routing changes to take effect."),
+    ).toBeVisible();
+
+    await user.click(within(webhooks).getByRole("button", { name: "Clear token" }));
+    await waitFor(() =>
+      expect(within(webhooks).queryByRole("button", { name: "Clear token" })).toBeNull(),
+    );
+  });
+
+  it("hides self-hosted real-time webhooks on hosted Atlas", async () => {
+    const engine = seeded();
+    engine.bringing.page.webhooks.hosted = true;
+    engine.bringing.page.webhooks.effective = "hosted";
+    const { section } = await openBringing(engine);
+
+    expect(within(section).queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
   });
 });

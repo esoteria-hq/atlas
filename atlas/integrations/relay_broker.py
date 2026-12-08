@@ -103,6 +103,10 @@ class RelayBroker(RouteBroker):
     def present(self) -> bool:
         return bool(self._relay_url and self._token)
 
+    @property
+    def connected(self) -> bool:
+        return self._ws is not None and self._ready.is_set()
+
     def set_forwarder(self, forward: ForwardHttp) -> None:
         self._forward = forward
 

@@ -20,6 +20,7 @@ import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { areaLabel } from "../work";
+import { EventFilterGroup, WebhooksGroup } from "./BringingRouting";
 import { SettingsFrame } from "./SettingsPage";
 import {
   Group,
@@ -122,6 +123,8 @@ function BringingGroups({ page }: { page: BringingPage }) {
       <Group anchor="bringing-week" title="This week">
         <ThisWeek page={page} locked={locked} run={run} />
       </Group>
+      <EventFilterGroup decision={page.decision} locked={locked} run={run} />
+      <WebhooksGroup webhooks={page.webhooks} locked={locked} run={run} />
     </>
   );
 }

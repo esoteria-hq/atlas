@@ -2,11 +2,16 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from atlas.api.contracts.request_keys import Keyed
 from atlas.config_proactivity import Bringing
 from atlas.work_areas import WorkArea
+
+type DecisionProvider = Literal["auto", "typesafe", "llm", "off"]
+type EffectiveDecisionProvider = Literal["typesafe", "llm", "off"]
+type WebhookMode = Literal["auto", "direct", "relay", "off"]
+type EffectiveWebhookMode = Literal["hosted", "direct", "relay", "off"]
 
 # A lesson's section in what Atlas noticed (`memory.lessons.SECTIONS`).
 type LessonSection = Literal["bring_less", "keep_bringing", "how_to_bring"]
@@ -87,6 +92,31 @@ class StandingCheck(BaseModel):
     area: WorkArea | None
 
 
+class BringingDecision(BaseModel):
+    """Which classifier filters noisy app changes before waking Atlas."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: DecisionProvider
+    effective: EffectiveDecisionProvider
+    typesafe_configured: bool
+
+
+class BringingWebhooks(BaseModel):
+    """Self-hosted real-time webhook routing status and saved settings; never returns tokens."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hosted: bool
+    mode: WebhookMode
+    effective: EffectiveWebhookMode
+    public_url: str | None
+    relay_url: str | None
+    relay_token_set: bool
+    relay_connected: bool
+    restart_needed: bool
+
+
 class BringingPage(BaseModel):
     """The whole page. A part that can't be read is None, never empty."""
 
@@ -110,6 +140,8 @@ class BringingPage(BaseModel):
     )
     week: WeekNumbers
     changes: list[LessonChange]
+    decision: BringingDecision
+    webhooks: BringingWebhooks
 
 
 class BringingReadParams(BaseModel):
@@ -161,3 +193,19 @@ class BringingUndoParams(Keyed):
     model_config = ConfigDict(extra="forbid")
 
     change_id: str = Field(min_length=1)
+
+
+class BringingSetDecisionParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    provider: DecisionProvider
+
+
+class BringingSetWebhooksParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: WebhookMode
+    public_url: str | None = None
+    relay_url: str | None = None
+    relay_token: SecretStr | None = None
+    clear_relay_token: bool = False

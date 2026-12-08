@@ -358,7 +358,8 @@ def _loops(engine: Engine) -> list[Concern]:
                     database,
                     providers,
                     clock,
-                    engine.decider or llm_decider.decider_from_config(database, clock, side),
+                    engine.decider
+                    or (lambda: llm_decider.decider_from_config(database, clock, side)),
                 )
             ),
         ),
@@ -389,7 +390,7 @@ def _loops(engine: Engine) -> list[Concern]:
                             loops=engine.loops,
                             side=side,
                             decider=engine.decider
-                            or llm_decider.decider_from_config(database, clock, side),
+                            or (lambda: llm_decider.decider_from_config(database, clock, side)),
                         ),
                         passes=False,
                     ),

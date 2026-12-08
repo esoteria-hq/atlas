@@ -140,12 +140,32 @@ def accepted(routine: routines.Routine | None, binding: Binding) -> bool:
     )
 
 
+async def _admit_change(
+    agent: Agent,
+    database: sqlite3.Connection,
+    providers: Providers,
+    clock: Callable[[], datetime],
+    decider: Decider | Callable[[], Decider | None] | None,
+    receipt: str,
+    change: observations.Observation,
+) -> None:
+    # Its Wake-up waits at pickup for any run on its Open item or thread
+    # (docs/adr/2026-11-15-one-run-per-open-item.md).
+    active = decider() if callable(decider) else decider
+    await ambient_decision.check(Using(database, providers, clock), active, [change])
+    with transaction(database):
+        if event_dispatch.enqueue(agent, database, change, clock().timestamp()):
+            linear_events.handled(database, receipt)
+        else:
+            linear_events.defer(database, receipt, clock().timestamp())
+
+
 async def recover(
     agent: Agent,
     database: sqlite3.Connection,
     providers: Providers,
     clock: Callable[[], datetime],
-    decider: Decider | None = None,
+    decider: Decider | Callable[[], Decider | None] | None = None,
 ) -> None:
     linear_events.due_on_start(database, clock().timestamp())
     while True:
@@ -214,15 +234,7 @@ async def recover(
                 else:
                     change = None
             if change is not None:
-                # Its Wake-up waits at pickup for any run on its Open item or thread
-                # (docs/adr/2026-11-15-one-run-per-open-item.md).
-                await ambient_decision.check(Using(database, providers, clock), decider, [change])
-                with transaction(database):
-                    admitted = event_dispatch.enqueue(agent, database, change, clock().timestamp())
-                    if admitted:
-                        linear_events.handled(database, receipt)
-                    else:
-                        linear_events.defer(database, receipt, clock().timestamp())
+                await _admit_change(agent, database, providers, clock, decider, receipt, change)
                 continue
             with transaction(database):
                 assert routine is not None

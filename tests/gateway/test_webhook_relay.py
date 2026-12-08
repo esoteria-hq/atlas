@@ -9,7 +9,7 @@ import json
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -33,7 +33,7 @@ def _free_port() -> int:
 
 
 @contextmanager
-def _running_relay(cfg: relay.RelayConfig) -> Iterator[tuple[str, str]]:
+def _running_relay(cfg: relay.RelayConfig) -> Generator[tuple[str, str]]:
     """Run the real FastAPI relay server on an ephemeral loopback port."""
     port = _free_port()
     app = relay.create_app(cfg)
@@ -107,61 +107,31 @@ def test_relay_auth_health_and_tenant_isolation() -> None:
                 "id": "bad-1",
                 "op": "register",
                 "provider": "linear",
-                "route": "not-32-hex",
-                "connection_id": "conn-a",
+                "route": "bad",
+                "connection_id": "c",
             }
         )
         assert wsa.receive_json()["ok"] is False
 
         # Alice claims route; Bob is rejected with held_elsewhere=True.
-        wsa.send_json(
-            {
-                "type": "rpc",
-                "id": "reg-1",
-                "op": "register",
-                "provider": "linear",
-                "route": route,
-                "connection_id": "conn-a",
-            }
-        )
-        res_a = wsa.receive_json()
-        assert res_a == {
+        reg = {"type": "rpc", "op": "register", "provider": "linear", "route": route}
+        wsa.send_json({**reg, "id": "reg-1", "connection_id": "conn-a"})
+        assert wsa.receive_json() == {
             "type": "rpc_result",
             "id": "reg-1",
             "ok": True,
             "callback_url": f"https://hooks.example.com/events/linear/{route}",
         }
 
-        wsb.send_json(
-            {
-                "type": "rpc",
-                "id": "reg-2",
-                "op": "register",
-                "provider": "linear",
-                "route": route,
-                "connection_id": "conn-b",
-            }
-        )
+        wsb.send_json({**reg, "id": "reg-2", "connection_id": "conn-b"})
         res_b = wsb.receive_json()
-        assert res_b["ok"] is False
-        assert res_b["held_elsewhere"] is True
-
+        assert res_b["ok"] is False and res_b["held_elsewhere"] is True
         assert client.get("/health").json() == {"ok": True, "connected_tenants": 2, "routes": 1}
 
         # Alice forgets the connection; Bob can now claim the route.
         wsa.send_json({"type": "rpc", "id": "f-1", "op": "forget", "connection_id": "conn-a"})
         assert wsa.receive_json()["ok"] is True
-
-        wsb.send_json(
-            {
-                "type": "rpc",
-                "id": "reg-3",
-                "op": "register",
-                "provider": "linear",
-                "route": route,
-                "connection_id": "conn-b",
-            }
-        )
+        wsb.send_json({**reg, "id": "reg-3", "connection_id": "conn-b"})
         assert wsb.receive_json()["ok"] is True
 
 
