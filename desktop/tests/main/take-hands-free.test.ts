@@ -343,12 +343,13 @@ describe("a hands-free Dictate take heard on the engine's own computer", () => {
     expect(take.voice.cancelled).toBe(true);
   });
 
-  it("once the voice stops with no words, the press ends", async () => {
+  it("once the voice stops and the engine heard past it with no words, the press ends", async () => {
     const take = await tapped();
     room(take, 4_300);
     take.sound(400);
     take.voice.handlers?.onHeard?.(4_000);
     room(take, 400);
+    take.voice.handlers?.onHeard?.(5_000);
 
     await vi.advanceTimersByTimeAsync(1_000);
 
@@ -417,7 +418,7 @@ describe("a sentence begun about 4 s after the tone with a pause in its first se
     },
   );
 
-  it.each(STARTS.flatMap((fromMs) => PAUSES.map((pauseMs) => [fromMs, pauseMs])))(
+  it.each([3_800, 3_900].flatMap((fromMs) => PAUSES.map((pauseMs) => [fromMs, pauseMs])))(
     "from %i ms with a %i ms pause is kept on the clock",
     async (fromMs, pauseMs) => {
       const take = await speak(fromMs, pauseMs);

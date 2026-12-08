@@ -213,6 +213,7 @@ const VOICE_OVER_QUIET = 4;
 const QUIET_PERCENTILE = 0.1;
 const VOICE_LEVEL = 10 ** (-50 / 20);
 const VOICE_UNBROKEN_MS = 3_000;
+const QUIET_AFTER_VOICE_MS = 1_000;
 /** However far the engine has heard, a tapped press with no words ends this long after its tone. */
 const NO_SPEECH_CAP_MS = 12_000;
 const STILL_HEARING_MS = 3_000;
@@ -501,13 +502,13 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
 
   /** A tapped press with no words yet ends, unless a voice is arriving: someone who paused to
    * think and has just begun speaking, whose first words the engine hasn't made out yet. It looks
-   * again shortly, until the words come, the voice stops, or the 12 s cap. */
+   * again shortly, until the words come, the voice is over, or the 12 s cap. */
   private noSpeechYet(press: Press<Voice>): void {
     clearTimeout(press.noSpeechAgainTimer);
     if (this.press !== press || !press.awaitingSpeech) return;
     const voice = voiceLately(press.sinceTone);
-    if (voice !== "none") {
-      const again = voice === "arriving" ? LATELY_MS : VOICE_MS;
+    if (voice !== "none" || voiceNotOver(press)) {
+      const again = voice === "begun" ? VOICE_MS : LATELY_MS;
       press.noSpeechAgainTimer = setTimeout(() => this.noSpeechYet(press), again);
       return;
     }
@@ -645,17 +646,64 @@ function spoken(text: string): boolean {
   return text.split(/[^\p{L}\p{N}']+/u).some((word) => word && !FILLER_WORD.test(word));
 }
 
-/** Whether `chunks` end in a voice arriving (`VOICE_MS` of the last `LATELY_MS` loud enough), one
- * just begun (only the last chunk loud), or none. */
-function voiceLately(
-  chunks: readonly { loudness: number; ms: number }[],
-): "arriving" | "begun" | "none" {
+/** A voice seen arriving isn't over at its first pause: an engine on this computer has to have
+ * heard past it with no words, and on the clock (Deepgram) the mic has to be quiet for a second.
+ * A sentence begun about 4 s after the tone with a pause in its first second lost its words when
+ * the press ended at that pause, a quarter second before the engine's look that heard them. */
+function voiceNotOver(press: {
+  sinceTone: readonly { loudness: number; ms: number }[];
+  toneAtMs: number;
+  engineHeardMs?: number;
+  audioMs: number;
+}): boolean {
+  const voiceTo = lastVoice(press.sinceTone);
+  if (voiceTo === undefined) return false;
+  if (press.engineHeardMs !== undefined) return press.engineHeardMs < press.toneAtMs + voiceTo;
+  return press.audioMs - press.toneAtMs - voiceTo < QUIET_AFTER_VOICE_MS;
+}
+
+/** Where, in ms since the tone, the last voice in `chunks` ended: a loud chunk with `VOICE_MS` of
+ * the `LATELY_MS` up to it loud, in no stretch loud for over `VOICE_UNBROKEN_MS` (the room). */
+function lastVoice(chunks: readonly { loudness: number; ms: number }[]): number | undefined {
+  const voiceLevel = voiceLevelOf(chunks);
+  const ends: number[] = [];
+  let at = 0;
+  for (const chunk of chunks) ends.push((at += chunk.ms));
+  for (let n = chunks.length - 1; n >= 0; n--) {
+    if ((chunks[n]?.loudness ?? 0) < voiceLevel) continue;
+    let voiced = 0;
+    let heard = 0;
+    for (let k = n; k >= 0 && heard < LATELY_MS; k--) {
+      const ms = Math.min(chunks[k]?.ms ?? 0, LATELY_MS - heard);
+      heard += ms;
+      if ((chunks[k]?.loudness ?? 0) >= voiceLevel) voiced += ms;
+    }
+    let unbroken = 0;
+    for (let k = n; k >= 0 && (chunks[k]?.loudness ?? 0) >= voiceLevel; k--)
+      unbroken += chunks[k]?.ms ?? 0;
+    for (let k = n + 1; k < chunks.length && (chunks[k]?.loudness ?? 0) >= voiceLevel; k++)
+      unbroken += chunks[k]?.ms ?? 0;
+    if (voiced >= VOICE_MS && unbroken <= VOICE_UNBROKEN_MS) return ends[n];
+  }
+  return undefined;
+}
+
+/** How loud a chunk is to count as voice: 12 dB over the press's quiet, and -50 dBFS. */
+function voiceLevelOf(chunks: readonly { loudness: number; ms: number }[]): number {
   const sorted = [...chunks].sort((a, b) => a.loudness - b.loudness);
   const total = chunks.reduce((sum, chunk) => sum + chunk.ms, 0);
   let below = 0;
   const quiet =
     sorted.find((chunk) => (below += chunk.ms) > total * QUIET_PERCENTILE)?.loudness ?? 0;
-  const voiceLevel = Math.max(VOICE_LEVEL, quiet * VOICE_OVER_QUIET);
+  return Math.max(VOICE_LEVEL, quiet * VOICE_OVER_QUIET);
+}
+
+/** Whether `chunks` end in a voice arriving (`VOICE_MS` of the last `LATELY_MS` loud enough), one
+ * just begun (only the last chunk loud), or none. */
+function voiceLately(
+  chunks: readonly { loudness: number; ms: number }[],
+): "arriving" | "begun" | "none" {
+  const voiceLevel = voiceLevelOf(chunks);
   let heard = 0;
   let voiced = 0;
   for (let n = chunks.length - 1; n >= 0 && heard < LATELY_MS; n--) {
