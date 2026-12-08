@@ -205,7 +205,7 @@ export function TrailEmpty({ title, children }: { title: string; children?: Reac
   );
 }
 
-function ShowEarlier({
+export function ShowEarlier({
   state,
   offline,
   onShow,
@@ -214,7 +214,7 @@ function ShowEarlier({
   state: "idle" | "reading" | "failed";
   offline: boolean;
   onShow: () => void;
-  buttonRef: React.Ref<HTMLButtonElement>;
+  buttonRef?: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <FoldRow

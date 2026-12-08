@@ -141,7 +141,7 @@ export function FoldRow({
   description?: string;
   disabled?: boolean;
   mark?: "arrow" | "chevron" | "down";
-  manualFocus?: { ref: React.Ref<HTMLButtonElement>; busy: boolean };
+  manualFocus?: { ref?: React.Ref<HTMLButtonElement>; busy: boolean };
 }) {
   const described = useId();
   const shownMark = mark ?? (expanded !== undefined ? "chevron" : "arrow");

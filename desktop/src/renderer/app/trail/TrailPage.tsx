@@ -60,6 +60,7 @@ export function TrailPage() {
   const offline = useStore(useReach().$reach) === "offline";
   const [find, setFind] = useState("");
   const { trail, records, said } = useTrailRead(find, offline);
+  const lastPage = trail.data?.pageParams.at(-1);
   const previous = useTally();
   const financial = useFinancial();
   const basis = financial ? moneyBasis(financial) : null;
@@ -139,7 +140,7 @@ export function TrailPage() {
               inView={asked}
               paging={{
                 next: trail.hasNextPage ? (trail.data.pages.at(-1)?.next ?? null) : null,
-                last: trail.data.pageParams.at(-1) ?? null,
+                last: typeof lastPage === "string" ? lastPage : null,
                 view: `${tab}:${find}`,
                 state: trail.isFetchingNextPage
                   ? "reading"
