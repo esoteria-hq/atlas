@@ -110,17 +110,17 @@ class Leases:
                 browser_released=False,
             )
         else:
-            keep_browser = previous is not None and previous.browser_epoch > epoch
+            kept = previous if previous is not None and previous.browser_epoch > epoch else None
             updated = _Lease(
                 epoch=epoch,
                 stopped=False,
                 deleted=False,
                 lease_until=until,
                 released=False,
-                browser_epoch=previous.browser_epoch if keep_browser else epoch,
-                browser_stopped=previous.browser_stopped if keep_browser else False,
-                browser_lease_until=previous.browser_lease_until if keep_browser else until,
-                browser_released=previous.browser_released if keep_browser else False,
+                browser_epoch=kept.browser_epoch if kept else epoch,
+                browser_stopped=kept.browser_stopped if kept else False,
+                browser_lease_until=kept.browser_lease_until if kept else until,
+                browser_released=kept.browser_released if kept else False,
             )
         self._save(task_id, updated)
 
@@ -145,7 +145,7 @@ class Leases:
                 return True
             return False
         if previous is None or epoch >= previous.epoch:
-            keep_browser = previous is not None and previous.browser_epoch > epoch
+            kept = previous if previous is not None and previous.browser_epoch > epoch else None
             self._save(
                 task_id,
                 _Lease(
@@ -154,10 +154,10 @@ class Leases:
                     deleted=previous.deleted if previous else False,
                     lease_until=0,
                     released=False,
-                    browser_epoch=previous.browser_epoch if keep_browser else epoch,
-                    browser_stopped=previous.browser_stopped if keep_browser else True,
-                    browser_lease_until=previous.browser_lease_until if keep_browser else 0,
-                    browser_released=previous.browser_released if keep_browser else False,
+                    browser_epoch=kept.browser_epoch if kept else epoch,
+                    browser_stopped=kept.browser_stopped if kept else True,
+                    browser_lease_until=kept.browser_lease_until if kept else 0,
+                    browser_released=kept.browser_released if kept else False,
                 ),
             )
             return True
@@ -268,7 +268,7 @@ class Leases:
         ):
             return False
         until = time.time() + 90 if active else 0
-        keep_browser = previous is not None and previous.browser_epoch > epoch
+        kept = previous if previous is not None and previous.browser_epoch > epoch else None
         self._save(
             task_id,
             _Lease(
@@ -277,10 +277,10 @@ class Leases:
                 deleted=False,
                 lease_until=until,
                 released=not active,
-                browser_epoch=previous.browser_epoch if keep_browser else epoch,
-                browser_stopped=previous.browser_stopped if keep_browser else False,
-                browser_lease_until=previous.browser_lease_until if keep_browser else until,
-                browser_released=previous.browser_released if keep_browser else not active,
+                browser_epoch=kept.browser_epoch if kept else epoch,
+                browser_stopped=kept.browser_stopped if kept else False,
+                browser_lease_until=kept.browser_lease_until if kept else until,
+                browser_released=kept.browser_released if kept else not active,
             ),
         )
         return True

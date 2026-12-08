@@ -1,6 +1,7 @@
 """KeptForms preserves forms across snapshot races, quick window closes, and reopen failures."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -8,16 +9,24 @@ import pytest
 
 from cloud_computer.browser_screen import FormField, TabForm
 from cloud_computer.browsers import Browsers
+from cloud_computer.idle_closing import IdleClosing
 from cloud_computer.kept_forms import KeptForms
 from cloud_computer.owned_browser import OwnedBrowser
 from cloud_computer.screen import Control
+from cloud_computer.this_computer import ThisComputer
 from cloud_computer.turns import Turns
 
 FORM = TabForm(
     url="https://acme.example/form",
     fields=[
         FormField(
-            tag="input", type="text", id="name", name="name", nth_named=0, nth_kind=0, value="Dana"
+            tag="input",
+            type="text",
+            id="name",
+            name="name",
+            nth_named=0,
+            nth_kind=0,
+            value="Dana",
         )
     ],
     scroll_x=0,
@@ -27,7 +36,9 @@ EMPTY_FORM = TabForm(url="https://acme.example/form", fields=[], scroll_x=0, scr
 
 
 class _StubScreen:
-    def __init__(self, form: TabForm | None, on_read: Any = None) -> None:
+    def __init__(
+        self, form: TabForm | None, on_read: Callable[[], Awaitable[None]] | None = None
+    ) -> None:
         self._form = form
         self._on_read = on_read
         self.filled: list[TabForm] = []
@@ -46,7 +57,7 @@ class _StubBrowser:
         self,
         *,
         form: TabForm | None = None,
-        on_read: Any = None,
+        on_read: Callable[[], Awaitable[None]] | None = None,
         start_error: Exception | None = None,
     ) -> None:
         self.running = True
@@ -54,6 +65,7 @@ class _StubBrowser:
         self.page_url = "https://acme.example/form"
         self.screen = _StubScreen(form, on_read=on_read)
         self._start_error = start_error
+        self.held_fills: dict[str, str] | None = None
 
     async def start(self) -> None:
         if self._start_error is not None:
@@ -65,8 +77,23 @@ class _StubBrowser:
     async def close(self) -> None:
         self.running = False
 
-    def watch_exit(self, _callback: Any) -> None:
+    def watch_exit(self, _callback: object) -> None:
         pass
+
+    def checkpoint(self) -> None:
+        pass
+
+    async def save_sign_ins(self) -> None:
+        pass
+
+    def set_downloads(self, _downloads: object) -> None:
+        pass
+
+    def has_parked(self) -> bool:
+        return False
+
+    def has_private_fills(self) -> bool:
+        return False
 
 
 def _entry(browser: _StubBrowser, *, shown: bool = True) -> OwnedBrowser:
@@ -79,6 +106,25 @@ def _entry(browser: _StubBrowser, *, shown: bool = True) -> OwnedBrowser:
         used=0.0,
         shown=shown,
     )
+
+
+def _browsers(tmp_path: Path) -> Browsers:
+    fake_chrome = tmp_path / "fake-chrome"
+    fake_chrome.write_text("#!/bin/sh\necho 'Chromium 130.0.0.0'\n")
+    fake_chrome.chmod(0o755)
+    browsers = Browsers(
+        tmp_path,
+        headless=True,
+        this_computer=ThisComputer(),
+        chrome=fake_chrome,
+        give_up_after=25.0,
+        wait_for_turn=20.0,
+        holder_quiet_after=120.0,
+        parked_for=7200.0,
+        idle_closing=IdleClosing(after=0.0, when_its_run_ends=True),
+    )
+    (browsers.root("t1") / "browser-profile").mkdir(parents=True)
+    return browsers
 
 
 def test_snapshot_shown_does_not_discard_kept_form_after_window_closes() -> None:
@@ -97,46 +143,72 @@ def test_snapshot_shown_does_not_discard_kept_form_after_window_closes() -> None
     assert forms.take("t1", set()) == FORM
 
 
-def _browsers(tmp_path: Path) -> Browsers:
-    return Browsers(
-        tmp_path,
-        headless=True,
-        chrome=None,
-        give_up_after=25.0,
-        wait_for_turn=20.0,
-        holder_quiet_after=120.0,
-        parked_for=7200.0,
-    )
-
-
 def test_new_shown_browser_keeps_the_filled_form_for_an_immediate_close(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     browsers = _browsers(tmp_path)
-    browsers._kept_forms.keep("t1", FORM)
-    stub = _StubBrowser()
-    monkeypatch.setattr(browsers, "_browser", lambda *_args, **_kwargs: stub)
-    monkeypatch.setattr(browsers, "_hand_back_when_closed", lambda *_args, **_kwargs: None)
+    queue = iter([_StubBrowser(form=FORM), _StubBrowser(form=None), _StubBrowser(form=None)])
+    made: list[_StubBrowser] = []
 
-    asyncio.run(browsers._new("t1", shown=True))
+    def next_browser(*_args: object, **_kwargs: object) -> _StubBrowser:
+        stub = next(queue)
+        made.append(stub)
+        return stub
 
-    assert stub.screen.filled == [FORM]
-    assert browsers._kept_forms.take("t1", set()) == FORM
+    def ignore_exit(*_args: object, **_kwargs: object) -> None:
+        pass
+
+    monkeypatch.setattr(browsers, "_browser", next_browser)
+    monkeypatch.setattr(browsers, "_hand_back_when_closed", ignore_exit)
+
+    async def scenario() -> None:
+        async with browsers.select("t1"):
+            pass
+        await browsers.close_idle()
+        await browsers.show("t1")
+        made[1].running = False
+        await browsers.hide("t1")
+        await browsers.close_idle()
+        async with browsers.select("t1"):
+            pass
+
+    asyncio.run(scenario())
+
+    assert made[1].screen.filled == [FORM]
+    assert made[2].screen.filled == [FORM]
 
 
 def test_reopen_restores_the_kept_form_when_starting_chrome_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     browsers = _browsers(tmp_path)
-    (browsers.root("t1") / "browser-profile").mkdir(parents=True)
-    browsers._kept_forms.keep("t1", FORM)
-    current = _StubBrowser(form=None)
-    current.running = False
-    entry = _entry(current, shown=True)
-    failing = _StubBrowser(start_error=RuntimeError("chrome failed"))
-    monkeypatch.setattr(browsers, "_browser", lambda *_args, **_kwargs: failing)
+    queue = iter(
+        [
+            _StubBrowser(form=FORM),
+            _StubBrowser(start_error=RuntimeError("chrome failed")),
+            _StubBrowser(form=None),
+        ]
+    )
+    made: list[_StubBrowser] = []
 
-    with pytest.raises(RuntimeError, match="chrome failed"):
-        asyncio.run(browsers._reopen(entry, "t1", shown=False))
+    def next_browser(*_args: object, **_kwargs: object) -> _StubBrowser:
+        stub = next(queue)
+        made.append(stub)
+        return stub
 
-    assert browsers._kept_forms.take("t1", set()) == FORM
+    def ignore_exit(*_args: object, **_kwargs: object) -> None:
+        pass
+
+    monkeypatch.setattr(browsers, "_browser", next_browser)
+    monkeypatch.setattr(browsers, "_hand_back_when_closed", ignore_exit)
+
+    async def scenario() -> None:
+        async with browsers.select("t1"):
+            pass
+        with pytest.raises(RuntimeError, match="chrome failed"):
+            await browsers.show("t1")
+        await browsers.show("t1")
+
+    asyncio.run(scenario())
+
+    assert made[2].screen.filled == [FORM]
