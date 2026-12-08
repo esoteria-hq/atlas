@@ -16,8 +16,9 @@ app: in Applications on a Mac, and on Linux as `~/Applications/Atlas.AppImage`
 with an entry in your apps menu. Open Atlas and it connects with no sign-in.
 Running it again updates Atlas; `--uninstall` removes it.
 
-Atlas compiles the Canvases it writes with Node.js, so install Node.js 24 on the computer Atlas
-runs on to have them; the installer adds the TypeScript they compile with.
+Atlas compiles the Canvases it writes and runs its browser scripts with Node.js, so install
+Node.js 24 on the computer Atlas runs on to have them; the installer adds the TypeScript they
+compile with and the Playwright the scripts run with.
 
 Where Linux has no systemd user session, such as a Docker container or WSL
 without systemd, the installer starts Atlas itself. After a restart, start it

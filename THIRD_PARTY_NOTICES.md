@@ -51,6 +51,18 @@ folder.
   Corporation, MIT License.
 - [csstype](https://github.com/frenic/csstype), copyright Fredrik Nicol, MIT License.
 
+## Playwright for Atlas's browser scripts
+
+Atlas's repository doesn't carry it. On a Mac or Linux, the installer
+(`scripts/install-unix/code.sh`) has the computer download `playwright-core` from npm's registry
+(<https://registry.npmjs.org>) into the installed code's `cloud_computer/run_code/node_modules`,
+at the version and SHA-512 integrity `cloud_computer/run_code/package-lock.json` pins, for the
+scripts Atlas runs on its browser's page; a cloud computer gets the same package when it is
+provisioned. It keeps its license and notices in its folder.
+
+- [Playwright](https://github.com/microsoft/playwright), copyright Microsoft Corporation, Apache
+  License 2.0.
+
 ## T3 Code's render counter
 
 `desktop/tests/renders/render-counter.ts`, which counts React's commits and component renders
