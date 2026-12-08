@@ -224,8 +224,8 @@
         "type": "page",
         "url": "https://httpbin.org/forms/post",
         "title": "Pizza order",
-        "back": false,
-        "forward": false
+        "back": true,
+        "forward": true
       },
       "hex": "04 0000003e 7b2275726c223a2268747470733a2f2f6874747062696e2e6f72672f666f726d732f706f7374222c227469746c65223a2250697a7a61206f72646572227d"
     }
