@@ -272,7 +272,7 @@ def link_crm(path: str, crm: Mapping[str, str], *, why: str, today: datetime.dat
     def linked(fields: dict[str, Any]) -> None:
         fields["crm"] = dict(crm)
 
-    return _rewrite(path, linked, why=why, today=today)
+    return _rewrite(path, linked, why=why, today=today) is not None
 
 
 def crm_person(
@@ -311,11 +311,11 @@ def crm_person(
 
 def update_deal(
     key: str, *, why: str, today: datetime.date, by: str = "atlas", **fields: object
-) -> bool:
+) -> str | None:
     """Set these fields of the deal `key` names (None removes one), keeping the rest, as one History
-    change by `by` written `today`; whether the page changed. A new amount is said again in the
-    words of its pages and the index in the same change, unless another deal shares the old amount.
-    Raises Refused when the page has no such deal."""
+    change by `by` written `today`; that change's id, or None when the page didn't change. A new
+    amount is said again in the words of its pages and the index in the same change, unless another
+    deal shares the old amount. Raises Refused when the page has no such deal."""
     path, _, name = key.partition("#")
     replaced: list[tuple[object, object, str | None]] = []
     people: list[str] = []
@@ -499,7 +499,7 @@ def _rewrite(
     again: bool = True,
     reword: Callable[[str], str] | None = None,
     more: Callable[[], list[Change]] | None = None,
-) -> bool:
+) -> str | None:
     page = pages.read(path)
     if page is None:
         raise Refused(f"{path} is gone")
@@ -508,19 +508,19 @@ def _rewrite(
     before = copy.deepcopy(fields)
     edit(fields)
     if fields == before:
-        return False
+        return None
     fields["updated"] = today
     body = reword(body) if reword else body
     try:
         written = Change(path, with_top_block(fields, body), page.version)
-        pages.write([written, *(more() if more else [])], by=by, why=why)
+        commit = pages.write([written, *(more() if more else [])], by=by, why=why)
     except Refused as refused:
         if not (again and _stale(refused)):
             raise
         return _rewrite(
             path, edit, why=why, today=today, by=by, again=False, reword=reword, more=more
         )
-    return True
+    return commit.id
 
 
 def _stale(refused: Refused) -> bool:

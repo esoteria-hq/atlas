@@ -156,7 +156,8 @@ export function useCardVoice(
   const sayFigure = own.say;
   useSpokenAfterUndo(spoken, (verb: SpokenVerb, by: DecisionBy, heard: Heard) => {
     if (verb === "value") {
-      if (heard.figure)
+      if (heard.figure === null) sayFigure({ amount_cents: null });
+      else if (heard.figure)
         sayFigure({
           amount_cents: Math.round(heard.figure.amount * 100),
           ...(heard.figure.currency ? { currency: heard.figure.currency } : {}),

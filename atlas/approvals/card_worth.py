@@ -7,7 +7,13 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from atlas import config
-from atlas.store import card_worth, financial_corrections, payment_tags, rolodex_people
+from atlas.store import (
+    card_worth,
+    financial_corrections,
+    payment_tags,
+    rolodex_history,
+    rolodex_people,
+)
 from atlas.store.approvals import Card, find_card
 from atlas.store.card_recipients import recipients
 from atlas.store.db import transaction
@@ -25,6 +31,7 @@ from atlas.store.worth import (
 logger = logging.getLogger(__name__)
 
 _YOU_SAID_ON = "You said on "
+_FORGOT_ON_A_CARD = "Forget my figure, on a card"
 
 
 class FigureRefused(Exception):
@@ -78,18 +85,19 @@ def say(
     return figure
 
 
-def onto_the_deal(figure: Worth, *, now: float) -> None:
-    """Put the user's figure on its deal's Rolodex page, one change Undo there puts back. A figure
-    on no deal, or a page or deal gone since, changes nothing."""
+def onto_the_deal(database: sqlite3.Connection, figure: Worth, *, now: float) -> None:
+    """Put the user's figure on its deal's Rolodex page, one change Undo there puts back, and keep
+    that change with the deal for `forget`. A figure on no deal, one the page already says, or a
+    page or deal gone since, changes nothing."""
     if figure.deal_id is None:
         return
-    said = amount_words(figure.amount_cents, figure.currency)
     whole, cents = divmod(figure.amount_cents, 100)
     day = datetime.fromtimestamp(now, config.rep_timezone() or UTC).date()
+    said = _worth_words(figure)
     try:
-        rolodex_people.update_deal(
+        change = rolodex_people.update_deal(
             figure.deal_id,
-            why=f"The user said the {figure.deal_id.partition('#')[2]} is worth {said}",
+            why=f"The user said {said}",
             today=edit_day(now),
             by="user",
             amount=figure.amount_cents / 100 if cents else whole,
@@ -98,30 +106,112 @@ def onto_the_deal(figure: Worth, *, now: float) -> None:
         )
     except Refused as refused:
         logger.warning("The user's figure stays off %s: %s", figure.deal_id, refused)
+        return
+    if change is not None:
+        card_worth.keep_deal_change(database, figure.deal_id, change, said)
+
+
+def forget(database: sqlite3.Connection, card: Card, *, now: float) -> list[Card]:
+    """Forget the user's figure for the card and its financial correction. Its deal's page and
+    money then say the figure of the newest waiting card that still carries one the user gave for
+    that deal; once none does, each change `onto_the_deal` made for it is put back, newest first
+    as Undo in History does, but one Undo refuses (the page changed after it some other way).
+    Returns the other card whose figure the deal took again, if one did. Raises FigureRefused for
+    a payment."""
+    figure = card_worth.users_figure(database, card.id)
+    _off_the_card(database, card, now=now)
+    if figure is None or figure.deal_id is None:
+        return []
+    remaining = card_worth.users_figures(database, figure.deal_id, waiting=True)
+    if remaining:
+        return _the_deal_says(database, figure, *remaining[0], now=now)
+    for change, said in card_worth.deal_changes(database, figure.deal_id):
+        try:
+            rolodex_history.undo(
+                change,
+                by="user",
+                why=f"The user took back saying {said}",
+                users_word=_FORGOT_ON_A_CARD,
+            )
+        except Refused as refused:
+            logger.warning("The user's figure stays on its deal at %s: %s", change[:7], refused)
+    card_worth.drop_deals_changes(database, figure.deal_id)
+    decided = card_worth.users_figures(database, figure.deal_id, waiting=False)
+    return _money_says(database, *decided[0], now=now) if decided else []
+
+
+def _the_deal_says(
+    database: sqlite3.Connection, forgotten: Worth, card_id: str, figure: Worth, *, now: float
+) -> list[Card]:
+    """The deal's page takes `figure` in place of the `forgotten` one it still says; a page saying
+    anything else (the user's own edit) is left as it is."""
+    if figure.deal_id is None:
+        return []
+    deal = rolodex_people.deal_by_key(figure.deal_id)
+    said = (round(deal.amount * 100), deal.currency) if deal and deal.amount is not None else None
+    if (
+        said
+        == (forgotten.amount_cents, forgotten.currency)
+        != (figure.amount_cents, figure.currency)
+    ):
+        onto_the_deal(database, figure, now=now)
+    return _money_says(database, card_id, figure, now=now)
+
+
+def _money_says(
+    database: sqlite3.Connection, card_id: str, figure: Worth, *, now: float
+) -> list[Card]:
+    """The money the card shares with other cards says its figure again."""
+    card = find_card(database, card_id)
+    if card is None:
+        return []
+    financial_corrections.say(
+        database, "approval:" + card.id, figure.amount_cents, figure.currency, figure.book, now
+    )
+    return [card]
+
+
+def undone_in_history(database: sqlite3.Connection, change: str) -> None:
+    """History undid `change`: forgetting a card's figure never tries it again."""
+    card_worth.drop_deal_changes(database, rolodex_history.undone_with(change))
+
+
+def _worth_words(figure: Worth) -> str:
+    deal = (figure.deal_id or "").partition("#")[2]
+    return f"the {deal} is worth {amount_words(figure.amount_cents, figure.currency)}"
 
 
 def off_the_cards(
     database: sqlite3.Connection, before: Sequence[Deal], *, now: float
 ) -> list[Card]:
-    """Undoing `onto_the_deal`'s change takes the figure off every card that carries it; returns
-    those cards. `before`: every deal as it was before the undo."""
+    """Undoing `onto_the_deal`'s change takes the figure off every card that carries it, unless the
+    deal still says it as the user's word (an earlier saying of it); returns those cards. `before`:
+    every deal as it was before the undo."""
     after = {deal.key: deal for deal in rolodex_people.deals()}
     taken: list[Card] = []
     for deal in before:
         if deal.amount is None or not (deal.source or "").startswith(_YOU_SAID_ON):
             continue
         still = after.get(deal.key)
-        if still is not None and (still.amount, still.source) == (deal.amount, deal.source):
+        if (
+            still is not None
+            and still.amount == deal.amount
+            and (still.source or "").startswith(_YOU_SAID_ON)
+        ):
             continue
         for card_id in card_worth.said_on(database, deal.key, round(deal.amount * 100)):
             card = find_card(database, card_id)
             if card is None:
                 continue
-            with transaction(database):
-                say(database, card, None, currency=None, book=None, now=now)
-                financial_corrections.say(database, "approval:" + card.id, None, None, None, now)
+            _off_the_card(database, card, now=now)
             taken.append(card)
     return taken
+
+
+def _off_the_card(database: sqlite3.Connection, card: Card, *, now: float) -> None:
+    with transaction(database):
+        say(database, card, None, currency=None, book=None, now=now)
+        financial_corrections.say(database, "approval:" + card.id, None, None, None, now)
 
 
 def worth_of(card: Card, *, reaching: Sequence[str] = ()) -> Worth | None:

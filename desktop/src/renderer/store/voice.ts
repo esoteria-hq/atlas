@@ -30,8 +30,8 @@ export interface Heard {
   /** A revision: the change asked for, in the user's words ("make it shorter"). */
   change?: string;
   /** The user's own figure for a draft: the amount, its currency only when their words named one,
-   * and the book when they said one. */
-  figure?: { amount: number; currency: string | null; book: Book | null };
+   * and the book when they said one; null forgets the figure they gave. */
+  figure?: { amount: number; currency: string | null; book: Book | null } | null;
   /** When it was heard (ms), for the undo's countdown. */
   at: number;
   /**

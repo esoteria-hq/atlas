@@ -7,7 +7,7 @@ from collections.abc import Awaitable
 from typing import cast
 
 from atlas import config
-from atlas.approvals.card_worth import off_the_cards
+from atlas.approvals.card_worth import off_the_cards, undone_in_history
 from atlas.store import rolodex_forgotten, rolodex_history, rolodex_log, rolodex_readings
 from atlas.store import rolodex_page_checks as page_checks
 from atlas.store import rolodex_pages as pages
@@ -165,6 +165,7 @@ async def _undo(args: JsonObject, context: ToolContext) -> str:
         )
     except Refused as refused:
         return tool_error(str(refused))
+    undone_in_history(context.database, change)
     taken = [
         card.id for card in off_the_cards(context.database, before, now=context.clock().timestamp())
     ]

@@ -33,6 +33,9 @@ def _routed(body: Json) -> bool:
         ("Show me the next one", "next"),
         ("next", "next"),
         ("Skip this one", "next"),
+        ("Forget my figure.", "forget_figure"),
+        ("Use Atlas's figure", "forget_figure"),
+        ("go back to Atlas’s figure", "forget_figure"),
     ],
 )
 def test_the_obvious_phrases_are_read_without_asking_the_model(
@@ -224,6 +227,45 @@ def test_a_figure_whose_words_name_its_currency_keeps_it(
     fake_openai.reply(_value(200, currency), when=_routed)
 
     assert rpc.call("compose.app_act", {"words": words})["currency"] == currency
+
+
+def test_taking_back_the_users_own_figure_is_forgetting_it(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    fake_openai.reply(_value(None, None) | {"verb": "forget_figure"}, when=_routed)
+
+    read = rpc.call("compose.app_act", {"words": "scrap the number I gave it"})
+
+    assert read == {
+        "verb": "forget_figure",
+        "phrase_ids": [],
+        "words": None,
+        "amount": None,
+        "currency": None,
+        "book": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "words", ["use Atlas's estimate instead", "drop the value I said", "forget that amount"]
+)
+def test_words_naming_the_figure_may_forget_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, words: str
+) -> None:
+    fake_openai.reply(_value(None, None) | {"verb": "forget_figure"}, when=_routed)
+
+    assert rpc.call("compose.app_act", {"words": words})["verb"] == "forget_figure"
+
+
+@pytest.mark.parametrize(
+    "words", ["forget it", "never mind", "forget the meeting", "forget about it"]
+)
+def test_words_that_dont_name_the_figure_never_forget_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, words: str
+) -> None:
+    fake_openai.reply(_value(None, None) | {"verb": "forget_figure"}, when=_routed)
+
+    assert rpc.call("compose.app_act", {"words": words})["verb"] == "none"
 
 
 def test_setting_a_card_aside_and_dismissing_it_are_offered_apart(
@@ -486,7 +528,9 @@ def test_when_the_model_fails_loose_words_choose_no_phrase(
     assert _read(rpc, "merge those two", MERGE, CHECK_IN)["verb"] == "none"
 
 
-@pytest.mark.parametrize("verb", ["approve", "not_now", "dismiss", "next", "revise"])
+@pytest.mark.parametrize(
+    "verb", ["approve", "not_now", "dismiss", "next", "revise", "forget_figure"]
+)
 def test_with_no_card_lit_a_card_verb_from_the_model_is_none(
     fake_openai: FakeOpenAI, rpc: Rpc, verb: str
 ) -> None:

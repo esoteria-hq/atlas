@@ -1,9 +1,21 @@
 // The card a Compose press drafted, decided in the capsule.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RPC_ERROR_CODES } from "../../src/contract/generated";
+import {
+  type ComposeAppActResult,
+  RPC_ERROR_CODES,
+  type Worth,
+} from "../../src/contract/generated";
 import { setAsideWords } from "../../src/shared/card-outcome";
 import { draftedCard, SET_ASIDE_UNTIL } from "./compose-harness";
 import { settle, say, drafted, shownCard } from "./compose-card-press";
+
+const NO_FIELDS: Omit<ComposeAppActResult, "verb"> = {
+  phrase_ids: [],
+  words: null,
+  amount: null,
+  currency: null,
+  book: null,
+};
 
 const LOOKED_AT_CHROME = {
   mark: "eye",
@@ -294,6 +306,62 @@ describe("the card a Compose press drafted", () => {
 
     await settle();
     expect(compose.engine.figures).toEqual([{ card: "card-1", amount_cents: 20_000 }]);
+  });
+
+  it("“forget my figure” takes the user's figure back at once, and the card still waits", async () => {
+    const yours: Worth = {
+      deal_id: "companies/acme.md#Acme pilot",
+      amount_cents: 3_000_000,
+      currency: "USD",
+      book: "grow",
+      basis: "Acme pilot",
+      how: "You said it's worth $30,000",
+      source: "You said",
+      by: "rep",
+    };
+    const compose = await drafted([draftedCard({ kind: "email.send", value: yours })]);
+    compose.engine.reading = { ...NO_FIELDS, verb: "forget_figure" };
+
+    await say(compose, "Forget my figure.");
+    await settle();
+
+    expect(compose.engine.figures).toEqual([{ card: "card-1", amount_cents: null }]);
+    expect(shownCard(compose)).toMatchObject({
+      outcome: "Forgot your figure. It waits for your yes.",
+      waiting: true,
+    });
+    expect(compose.capsule.cues.at(-1)).toBe("success");
+  });
+
+  it("“forget my figure” on a card with no figure of the user's is refused, and nothing is sent", async () => {
+    const compose = await drafted([draftedCard({ kind: "email.send" })]);
+    compose.engine.reading = { ...NO_FIELDS, verb: "forget_figure" };
+
+    await say(compose, "Forget my figure.");
+    await settle();
+
+    expect(compose.engine.figures).toEqual([]);
+    expect(shownCard(compose)).toMatchObject({
+      outcome: "No figure of yours on this card.",
+      waiting: true,
+    });
+    expect(compose.capsule.cues.at(-1)).toBe("error");
+    expect(compose.engine.presses).toHaveLength(1);
+  });
+
+  it("“forget my figure” on a payment says a payment has no worth, and nothing is sent", async () => {
+    const charge = { shop: "SaaStr", amount: "$399.00", method: "Visa ending 4242" };
+    const compose = await drafted([draftedCard({ kind: "finance.buy", charge })]);
+    compose.engine.reading = { ...NO_FIELDS, verb: "forget_figure" };
+
+    await say(compose, "Forget my figure.");
+    await settle();
+
+    expect(compose.engine.figures).toEqual([]);
+    expect(shownCard(compose)).toMatchObject({
+      outcome: "A payment has no worth to set.",
+      waiting: true,
+    });
   });
 
   it("a figure the engine refuses says why, and the card still waits", async () => {

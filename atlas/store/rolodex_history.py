@@ -267,6 +267,14 @@ def _said(path: str, *texts: str | None) -> str:
     return _FILES_SAID.get(path, "A page it changed" if is_page_path(path) else "A source note")
 
 
+def undone_with(commit_id: str) -> list[str]:
+    """The changes undoing `commit_id` put back: it and the rest of its ask, by full id."""
+    folder = paths.rolodex_dir()
+    return _same_ask(
+        folder, git(folder, "rev-parse", "--verify", f"{commit_id}^{{commit}}").strip()
+    )
+
+
 def ask_of(commit_id: str) -> str | None:
     """The user's ask (its task) a change in History belongs to; None when no ask made it, or no
     such change."""

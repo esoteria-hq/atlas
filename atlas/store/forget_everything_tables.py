@@ -186,6 +186,7 @@ TABLES: dict[str, Fate] = {
         "the user's words beside Atlas's work",
         keeps="Atlas's figure on a card that stays (each card's worth)",
     ),
+    "card_deal_changes": Forgotten("the user's words beside Atlas's work"),
     "passed_over": Forgotten("passed over"),
     "answered_requests": Scrubbed(
         "answered requests",
