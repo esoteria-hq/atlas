@@ -57,3 +57,37 @@ it("puts focus on the opened card, then back on its row after Escape, on a short
   );
   expect(document.activeElement).not.toBe(document.body);
 });
+
+it("keeps the rows above and below Home's stopping card the same rows as it opens and closes", async () => {
+  windowOf(560);
+  const engine = new FakeEngine();
+  for (let i = 0; i < 3; i++) {
+    const card = {
+      ...structuredClone(EMAIL),
+      id: `card-${i}`,
+      proposed_at: Date.now() / 1000 - 600 - i * 60,
+      status: "failed" as const,
+      problem: "Gmail said the address bounced.",
+      stuck: true,
+      summary: `Email to sam${i}@globex.com: Pricing ${i}`,
+    };
+    engine.cards.set(card.id, card);
+  }
+  const { user } = await openMainWindow({ engine });
+  const held = await screen.findByRole("region", { name: "Stopping Atlas" });
+  const rowFor = (i: number) =>
+    within(held).getByRole("button", { name: new RegExp(`^Email to sam${i}@`) });
+  await waitFor(() => expect(rowFor(2)).toBeInTheDocument());
+  const above = rowFor(0);
+  const below = rowFor(2);
+
+  await user.click(rowFor(1));
+  const card = await within(held).findByRole("region", { name: /^Email to sam1@globex.com/ });
+  expect(rowFor(0)).toBe(above);
+  expect(rowFor(2)).toBe(below);
+
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(card).not.toBeInTheDocument());
+  expect(rowFor(0)).toBe(above);
+  expect(rowFor(2)).toBe(below);
+});

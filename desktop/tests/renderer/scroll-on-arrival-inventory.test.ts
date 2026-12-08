@@ -70,11 +70,7 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     ARRIVAL,
   ],
   ["app/needs/NeedsList.tsx", "bringOpenedIntoView(find);", WITHIN],
-  [
-    "app/needs/NeedsList.tsx",
-    "pane.scrollTop += here.getBoundingClientRect().top - want.wasAt;",
-    WITHIN,
-  ],
+  ["app/needs/NeedsList.tsx", "if (Math.abs(off) >= 1) pane.scrollTop += off;", WITHIN],
   ["app/page-ask/PageAsk.tsx", 'newest.scrollIntoView({ block: "end" });', ARRIVAL],
   [
     "app/session/FullBox.tsx",

@@ -70,7 +70,7 @@ type FocusWanted = {
   key: string;
   to: "card" | "row";
   wasAt: number | null;
-  kept?: boolean;
+  scrolledTo?: number;
   placed?: boolean;
   press: PressNote;
 } | null;
@@ -81,6 +81,20 @@ function focusTarget(want: NonNullable<FocusWanted>): HTMLElement | null {
         .querySelector<HTMLElement>(`[data-need="${CSS.escape(want.key)}"]`)
         ?.querySelector<HTMLElement>("section") ?? null)
     : document.querySelector<HTMLElement>(`[data-need-row="${CSS.escape(want.key)}"]`);
+}
+
+/** Holds the row where the closed card's top was for the whole focus wait, not one frame: the card
+ * that rests at the top opens again and settles a frame later. Lets go once the user scrolls. */
+function keepWhereCardWas(want: NonNullable<FocusWanted>, row: HTMLElement): void {
+  const pane = row.closest("main");
+  if (want.to !== "row" || want.wasAt === null || !pane) return;
+  if (want.scrolledTo !== undefined && Math.abs(pane.scrollTop - want.scrolledTo) > 1) {
+    want.wasAt = null;
+    return;
+  }
+  const off = row.getBoundingClientRect().top - want.wasAt;
+  if (Math.abs(off) >= 1) pane.scrollTop += off;
+  want.scrolledTo = pane.scrollTop;
 }
 
 function stillOn(want: NonNullable<FocusWanted>): boolean {
@@ -188,19 +202,17 @@ export function NeedsList({
   const placeFocus = (want: FocusWanted) => {
     if (!want || focusNext.current !== want) return;
     const here = focusTarget(want);
-    if (!here || here.contains(document.activeElement)) return;
-    if (!want.placed && !focusFree(here.closest("main"), want.press)) {
-      focusNext.current = null;
-      return;
+    if (!here) return;
+    if (!here.contains(document.activeElement)) {
+      if (!want.placed && !focusFree(here.closest("main"), want.press)) {
+        focusNext.current = null;
+        return;
+      }
+      if (want.placed && !focusLost() && !stillOn(want)) return;
+      want.placed = true;
+      here.focus({ preventScroll: true });
     }
-    if (want.placed && !focusLost() && !stillOn(want)) return;
-    want.placed = true;
-    here.focus({ preventScroll: true });
-    const pane = here.closest("main");
-    if (want.to === "row" && pane && want.wasAt !== null && !want.kept) {
-      pane.scrollTop += here.getBoundingClientRect().top - want.wasAt;
-      want.kept = true;
-    }
+    keepWhereCardWas(want, here);
   };
   const watchFocus = (want: Omit<NonNullable<FocusWanted>, "press">, press = notePress()) => {
     const wanted = { ...want, press };
@@ -354,20 +366,17 @@ export function NeedsList({
   if (!grouped) {
     const rest = items.filter(aside);
     const shown = first === undefined ? rest : rest.slice(0, open ? first - 1 : first);
-    const at = open ? items.indexOf(open) : -1;
-    const before = shown.filter((need) => items.indexOf(need) < at);
-    const below = shown.filter((need) => items.indexOf(need) > at);
+    const drawn = items.filter((need) => need === open || shown.includes(need));
+    const hidden = rest.length - shown.length;
     return (
       <DecideContext.Provider value={approvals.decide}>
-        {before.length > 0 && <HomeRows>{before.map(rowOf)}</HomeRows>}
-        {open && opened(open)}
-        {(below.length > 0 || (more && shown.length < rest.length)) && (
+        {(drawn.length > 0 || (more && hidden > 0)) && (
           <HomeRows>
-            {below.map(rowOf)}
-            {more && shown.length < rest.length && (
+            {oneListWithOpenCard(drawn, open, rowOf, opened)}
+            {more && hidden > 0 && (
               <HomeMore
-                words={`${rest.length - shown.length} more ${rest.length - shown.length === 1 ? "needs" : "need"} you`}
-                onOpen={() => more(rest.length - shown.length)}
+                words={`${hidden} more ${hidden === 1 ? "needs" : "need"} you`}
+                onOpen={() => more(hidden)}
               />
             )}
           </HomeRows>
@@ -387,6 +396,26 @@ export function NeedsList({
         )}
       </KeepsPlace>
     </DecideContext.Provider>
+  );
+}
+
+const OPEN_CARD_GAP = "not-first:mt-3 not-last:mb-3";
+const NO_LINE_ON_NEXT_ROW = "[&+li>button>div]:border-t-0";
+
+function oneListWithOpenCard(
+  needs: readonly Need[],
+  open: Need | undefined,
+  rowOf: (need: Need) => ReactNode,
+  opened: (need: Need) => ReactNode,
+): ReactNode[] {
+  return needs.map((need) =>
+    need === open ? (
+      <li key={`open:${need.key}`} className={cn(OPEN_CARD_GAP, NO_LINE_ON_NEXT_ROW)}>
+        {opened(need)}
+      </li>
+    ) : (
+      rowOf(need)
+    ),
   );
 }
 
@@ -428,15 +457,10 @@ function NeedGroups({
         const group = items.filter((need) => need.when === when);
         if (!group.length) return null;
         if (folded && when !== "now") return null;
-        const at = open ? group.indexOf(open) : -1;
-        const above = group.slice(0, Math.max(at, 0));
-        const below = group.slice(at + 1);
         return (
           <section key={when} aria-label={WHEN_WORDS[when].label} className="flex flex-col gap-3">
             <GroupHead when={when} count={needCounts(group).all} taste={t1 === "d" ? "a" : t1} />
-            {above.length > 0 && <HomeRows>{above.map(rowOf)}</HomeRows>}
-            {open && at >= 0 && opened(open)}
-            {below.length > 0 && <HomeRows>{below.map(rowOf)}</HomeRows>}
+            <HomeRows>{oneListWithOpenCard(group, open, rowOf, opened)}</HomeRows>
           </section>
         );
       })}

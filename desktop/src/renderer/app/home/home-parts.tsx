@@ -89,10 +89,10 @@ const ROW_BUTTON = cn(
 export const ROW_TIME =
   "tabular-nums opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
 
-const ROW_ITEM = "[&:has(:focus-visible)+li_div]:border-transparent";
+const ROW_ITEM = "[&:has(:focus-visible)+li>button>div]:border-transparent";
 
 const OPEN_ITEM = cn(
-  "relative my-5 rounded-[14px] [&+li_div]:border-transparent",
+  "relative my-5 rounded-[14px] [&+li>button>div]:border-transparent",
   "[&>button]:relative [&>button]:z-[1] [&>button]:bg-transparent! [&>button]:shadow-none! [&>button>div]:border-transparent",
 );
 const OPEN_SURFACE = "raise pointer-events-none absolute! inset-0 z-0! rounded-[14px]";
@@ -262,7 +262,7 @@ export function HomeRow({
         !marked && "-mx-3",
         after !== undefined && "relative",
         className,
-        unread && "[&+li_div]:border-transparent",
+        unread && "[&+li>button>div]:border-transparent",
         open && OPEN_ITEM,
         open && lit && !plain && "dotlight",
       )}
