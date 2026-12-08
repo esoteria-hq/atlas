@@ -563,7 +563,7 @@ class Browser:
         """Deliberately go back, forward or refresh; never replay a page action for recovery."""
         return await self._act(
             history_move(action, self._dispatched, (self.pixels, self.references)),
-            opens_a_page=True,
+            opens_a_page=action in {"back", "forward"},
         )
 
     async def landing_url(self, action: str) -> str:
