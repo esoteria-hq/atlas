@@ -2,6 +2,7 @@
 made with the user's own sign-in, for each to a route of the profile's own."""
 
 import secrets
+from dataclasses import replace
 from functools import partial
 from typing import Any, cast
 
@@ -44,8 +45,14 @@ async def _missing(
         if bound.resource == resource
     ]
     if existing:
-        for route, _bound in existing:
-            await broker.route("graph", route, reach.connection.id)
+        for route, bound in existing:
+            callback = await broker.route("graph", route, reach.connection.id)
+            if callback != bound.notification_url:
+                await configure(
+                    reach,
+                    route,
+                    replace(bound, notification_url=callback, revision=bound.revision + 1),
+                )
         return
     await _subscribe(reach, broker, product=product, resource=resource)
 

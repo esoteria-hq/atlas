@@ -1,5 +1,5 @@
 {
-  "sync": "1587e47a8d04795e9358ed8947e7b02a29f55dbc",
+  "sync": "ad22d70d35f186487fb4f2d47ffecdd420a27302",
   "skill": "formal-money",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -36,7 +36,7 @@
       "settle_interrupted": "6c1a43f39ce9dc16"
     },
     "atlas/store/failed_cards.py": {
-      "*": "d65e519aabe60294"
+      "*": "4684877f62edc53b"
     },
     "atlas/store/action_reviews.py": {
       "resolve": "b5688dba1ebab987"
@@ -55,8 +55,8 @@
       "*": "413ea5eefb2afeb2"
     },
     "atlas/approvals/checkouts.py": {
-      "pay": "089f46a4fff8a3d5",
-      "_settled": "ca17caa294db341b"
+      "pay": "400d33b7a1b3cf6e",
+      "_settled": "73001da2395eb076"
     },
     "atlas/integrations/cloud_computer.py": {
       "CloudComputer.fill_and_pay": "bb2b449bde744eac"

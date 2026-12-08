@@ -90,18 +90,18 @@ def test_p1_6_retry_auto_review_card_holding_failed_inner_card_succeeds(
     assert inner_failed is not None
 
     using = Using(database, Providers(), MovableClock(datetime.fromtimestamp(NOW + 10, tz=UTC)))
-    desk = cast(ApprovalDesk, object.__new__(ApprovalDesk))
+    desk = ApprovalDesk.__new__(ApprovalDesk)
     desk._using = using  # pyright: ignore[reportPrivateUsage] - minimal harness for _carry_out_held
 
-    async def fake_carry_out(approved: Card) -> Card:
-        done = approvals.cards.finish(database, approved.id, "sent", result_id="msg-1")
+    async def fake_carry_out(card: Card) -> Card:
+        done = approvals.cards.finish(database, card.id, "sent", result_id="msg-1")
         assert done is not None
         return done
 
     desk._carry_out = fake_carry_out  # pyright: ignore[reportPrivateUsage] - isolates _carry_out_held
 
     done = asyncio.run(
-        desk._carry_out_held(retried_outer, inner_failed)  # pyright: ignore[reportPrivateUsage]
+        desk._carry_out_held(retried_outer, inner_failed)  # pyright: ignore[reportPrivateUsage] - tests held retry path
     )
     assert done.status == "sent", f"Expected retry of held inner card to succeed, got {done}"
 
@@ -194,7 +194,7 @@ def test_p1_9_link_failed_and_ramp_take_over_cards_are_not_retryable_stuck(
         summary="Buy with Ramp",
         now=NOW,
     )
-    approvals.approve(database, ramp_card.id, {}, now=NOW, by="pressed")
+    approvals.cards.start_sending(database, ramp_card.id, ramp_card.payload, now=NOW)
 
     class _TakeOverComputer:
         async def fill_and_pay(self, *_args: Any, **_kwargs: Any) -> CheckoutResult:
@@ -204,7 +204,13 @@ def test_p1_9_link_failed_and_ramp_take_over_cards_are_not_retryable_stuck(
         checkouts.pay(
             ramp_card,
             cast(CloudComputer, _TakeOverComputer()),
-            OneTimeCard("4242424242421984", "12", "2028", "123", "Dana"),
+            OneTimeCard(
+                number="4242424242421984",
+                expiry_month=12,
+                expiry_year=2028,
+                cvc="123",
+                name="Dana",
+            ),
             valid_until="2026-10-10T03:00:00Z",
             database=database,
         )
@@ -258,7 +264,7 @@ def test_p1_10_device_flow_follow_catches_credentials_shut_and_rolls_back_db(
 
     provider = providers_from_config().get("github")
     assert provider is not None
-    asyncio.run(sign_ins._follow(flow, provider))  # pyright: ignore[reportPrivateUsage]
+    asyncio.run(sign_ins._follow(flow, provider))  # pyright: ignore[reportPrivateUsage] - tests device poller
 
     assert flow.state == "refused"
     assert sign_ins.problem is not None
@@ -281,9 +287,10 @@ def test_p1_11_instant_microsoft_reconfigures_when_callback_origin_changes(
     )
     reconfigured: list[tuple[str, graph_event_bindings.Binding]] = []
 
-    monkeypatch.setattr(
-        instant_microsoft, "for_connection", lambda _cid: [("route-1", old_binding)]
-    )
+    def fake_for_connection(_cid: str) -> list[tuple[str, graph_event_bindings.Binding]]:
+        return [("route-1", old_binding)]
+
+    monkeypatch.setattr(instant_microsoft, "for_connection", fake_for_connection)
 
     async def fake_configure(
         _reach: Reach, route: str, bound: graph_event_bindings.Binding
@@ -304,7 +311,7 @@ def test_p1_11_instant_microsoft_reconfigures_when_callback_origin_changes(
         connection = _Conn()
 
     asyncio.run(
-        instant_microsoft._missing(  # pyright: ignore[reportPrivateUsage]
+        instant_microsoft._missing(  # pyright: ignore[reportPrivateUsage] - tests callback update
             cast(Reach, _Reach()),
             cast(Any, _Broker()),
             product="mail",

@@ -72,6 +72,8 @@ async def exchange_code(
 
 
 async def refresh(app: OAuthApp, http: httpx.AsyncClient, tokens: Tokens, *, now: float) -> Tokens:
+    if not tokens.refresh_token:
+        raise SignedOut("no_refresh_token")
     response = await http.post(
         app.token_url,
         headers={"Accept": "application/json"},

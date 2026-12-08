@@ -59,7 +59,11 @@ async def pay(
         return Paid("unknown", problem=purchases.unknown(payload))
     except CloudComputerError as error:
         take_over = purchases.take_over(payload, last4, valid_until)
-        return Paid("failed", problem=f"Atlas couldn't pay on the site: {error} {take_over}")
+        return Paid(
+            "failed",
+            problem=f"Atlas couldn't pay on the site: {error} {take_over}",
+            outcome={"take_over": True},
+        )
     return _settled(card, database, paid, last4=last4, valid_until=valid_until)
 
 
@@ -89,4 +93,4 @@ def _settled(
             return Paid("unknown", problem=purchases.unknown(payload))
         case "take_over":
             problem = f"{paid.detail} {purchases.take_over(payload, last4, valid_until)}"
-            return Paid("failed", problem=problem)
+            return Paid("failed", problem=problem, outcome={"take_over": True})
