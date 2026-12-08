@@ -5,12 +5,19 @@ import sqlite3
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-from atlas.config import rep_timezone
+from atlas.config import FINANCE_SWITCHES, rep_timezone
 from atlas.devices.devices import Devices
 from atlas.harness.rep_time import on_rep_clock_at
+from atlas.integrations import (
+    google_event_bindings,
+    graph_event_bindings,
+    linear_events,
+    slack_events,
+)
 from atlas.proactive import round_other_work
 from atlas.proactive.capabilities import gone_over, looked_over
 from atlas.store import (
+    github_events,
     heartbeat_file,
     last_looked,
     open_item_cards,
@@ -90,12 +97,61 @@ def _said(check: heartbeat_file.Check) -> str:
     return f'{check.words} (their {name} area\'s check: area "{check.area}")'
 
 
+_GOOGLE_ROUND_PRODUCTS = {"calendar": "Calendar", "drive": "Drive"}
+_GRAPH_ROUND_PRODUCTS = {
+    "calendar": ("Calendar",),
+    "drive": ("OneDrive", "SharePoint"),
+    "teams": ("Teams",),
+}
+
+
+def round_products(database: sqlite3.Connection, connection: Connection) -> tuple[str, ...]:
+    """Products of a connection a round should cover. Money apps and custom MCP stay out;
+    apps that can push changes are covered for products with no active push binding, leaving
+    untold Gmail and Outlook to their 3-minute incremental mail reader."""
+    provider = connection.provider
+    if provider in FINANCE_SWITCHES or provider == "custom_mcp":
+        return ()
+    if gone_over(provider):
+        return looked_over(provider)
+    if provider == "google":
+        told = {
+            _GOOGLE_ROUND_PRODUCTS[bound.product]
+            for _route, bound in google_event_bindings.for_connection(connection.id)
+            if bound.callback_url and bound.product in _GOOGLE_ROUND_PRODUCTS
+        }
+        return tuple(product for product in ("Calendar", "Drive") if product not in told)
+    if provider == "microsoft":
+        told = {
+            product
+            for _route, bound in graph_event_bindings.for_connection(connection.id)
+            for product in _GRAPH_ROUND_PRODUCTS.get(bound.product, ())
+        }
+        return tuple(
+            product
+            for product in ("Calendar", "OneDrive", "SharePoint", "Teams")
+            if product not in told
+        )
+    if provider == "slack":
+        return () if slack_events.for_connection(connection.id) else ("Messages",)
+    if provider == "linear":
+        told = any(
+            bound.ambient and bound.member_id
+            for bound in linear_events.for_connection(connection.id)
+        )
+        return () if told else ("Issues",)
+    if provider == "github":
+        route = github_events.route_of(database, connection.id)
+        return () if route is not None and route.installations else ("Repositories",)
+    return ()
+
+
 def has_anything(database: sqlite3.Connection) -> bool:
     """Whether a round has anything to go over: an app it goes over, a standing check, or an Open
     item Atlas follows that no Next check will look at. With none, the round makes no model call."""
     return (
         bool(heartbeat_file.checks())
-        or any(gone_over(each.provider) for each in list_connections(database))
+        or any(round_products(database, each) for each in list_connections(database))
         or database.execute(
             "SELECT 1 FROM open_items WHERE status='open' AND monitoring='active' "
             "AND check_at IS NULL LIMIT 1"
@@ -115,9 +171,9 @@ def _connections(
     database: sqlite3.Connection, devices: Devices | None, zone: ZoneInfo | None
 ) -> tuple[str, list[App]]:
     owners = [
-        (_connection(each), each.id, list(looked_over(each.provider)))
+        (_connection(each), each.id, list(products))
         for each in list_connections(database)
-        if gone_over(each.provider)
+        if (products := round_products(database, each))
     ]
     if not owners:
         return "", []

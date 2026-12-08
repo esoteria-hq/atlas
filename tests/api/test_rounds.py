@@ -255,8 +255,26 @@ def test_a_round_sees_every_open_item_and_its_standing_checks_but_not_apps_with_
     fake_openai: FakeOpenAI,
     clock: MovableClock,
 ) -> None:
+    from atlas.integrations import google_event_bindings
+
     config.save_rep_timezone("UTC")
     account = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    google_event_bindings.save(
+        "a" * 32,
+        google_event_bindings.Binding(
+            account, "calendar", ("primary",), 1, callback_url="https://atlas.example/cal"
+        ),
+    )
+    google_event_bindings.save(
+        "b" * 32,
+        google_event_bindings.Binding(
+            account,
+            "drive",
+            (google_event_bindings.WHOLE_DRIVE,),
+            1,
+            callback_url="https://atlas.example/drv",
+        ),
+    )
     items = [
         an_open_item(f"follow-{number}", f"Follow up customer number {number}.")
         for number in range(25)
@@ -278,6 +296,71 @@ def test_a_round_sees_every_open_item_and_its_standing_checks_but_not_apps_with_
     assert "Watch for any charge over $100" in first
     assert "StartWakeUp" in first and "Next check now" not in first
     assert "This is the first round" in first
+
+
+def test_a_round_goes_over_untold_apps_when_push_is_not_set_up(
+    rpc: Rpc,
+    browser: TestClient,
+    fake_google: FakeGoogle,
+    fake_openai: FakeOpenAI,
+    clock: MovableClock,
+) -> None:
+    from atlas.integrations import slack_events
+    from atlas.store import connections, heartbeat_file
+
+    heartbeat_file.forget()
+    config.save_rep_timezone("UTC")
+    google_id = connect_google(rpc, browser, fake_google, "rep@acme.com")
+    with closing(connect()) as database:
+        slack_id = connections.save_connection(
+            database,
+            provider="slack",
+            address="acme-slack",
+            name="Acme Slack",
+            scopes=(),
+            now=clock().timestamp(),
+        ).id
+        linear_id = connections.save_connection(
+            database,
+            provider="linear",
+            address="acme-linear",
+            name="Acme Linear",
+            scopes=(),
+            now=clock().timestamp(),
+        ).id
+        github_id = connections.save_connection(
+            database,
+            provider="github",
+            address="acme-gh",
+            name="Acme GitHub",
+            scopes=(),
+            now=clock().timestamp(),
+        ).id
+
+    fake_openai.reply("Nothing needs the user.")
+    fake_openai.reply("Nothing needs the user.")
+
+    clock.now = at(9)
+    [first] = wait_rounds(fake_openai, 1)
+
+    assert google_id in first
+    assert "  - Calendar:" in first
+    assert "  - Drive:" in first
+    assert "  - Gmail:" not in first
+    assert slack_id in first and "  - Messages:" in first
+    assert linear_id in first and "  - Issues:" in first
+    assert github_id in first and "  - Repositories:" in first
+
+    slack_events.save(
+        "c" * 32,
+        slack_events.Binding(slack_id, "T01234567", ("C01234567",), 1, "s" * 20, "U01234567"),
+    )
+    clock.now = at(10)
+    second = wait_rounds(fake_openai, 2)[1]
+
+    assert slack_id not in second
+    assert linear_id in second
+    assert github_id in second
 
 
 def test_the_last_rounds_note_reaches_the_next_round(
