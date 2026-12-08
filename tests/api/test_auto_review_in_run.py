@@ -1,14 +1,18 @@
 """Allow once on the Auto Review card of a tool that runs only inside Atlas's run (a routine
-saved, a skill saved): what runs on Allow is Atlas's next turn."""
+saved, a skill saved, a Subagent's start on a card kept from before starts went unreviewed): what
+runs on Allow is Atlas's next turn."""
 
 import json
 from contextlib import closing
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from atlas.store import auto_review_blocks
 from atlas.store.db import connect
+from atlas.tools import declarations
+from atlas.tools.registry import AsItRuns, Effects
 from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.routine_tool_calls import READ_THE_SKILL
 from tests.api.rpc import Rpc
@@ -186,6 +190,45 @@ def test_deny_carries_the_turn_on_with_the_call_refused(fake_openai: FakeOpenAI,
     assert _output(fake_openai, "call-3")["category"] == "denied"
     assert not _done("UpdateRoutine")
     assert len(reviewed(fake_openai)) == 1
+
+
+def test_allow_on_a_start_card_kept_from_before_starts_went_unreviewed_starts_the_subagent(
+    fake_openai: FakeOpenAI, rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task = declarations.declared_now("Task")
+    assert task is not None
+    with monkeypatch.context() as before:
+        reviewed_start = replace(task, effects=Effects(auto_review=AsItRuns("launches a Subagent")))
+        before.setitem(declarations._TOOLS, "Task", reviewed_start)  # pyright: ignore[reportPrivateUsage] - the card a start made before starts went unreviewed
+        review(fake_openai, blocked(REASON, None))
+        fake_openai.reply(ToolCall("Task", HELPER, call_id="call-1"), when=_parent)
+        retry = {**HELPER, "request_approval": True, "block_reason": REASON}
+        fake_openai.reply(ToolCall("Task", retry, call_id="call-2"), when=_parent)
+        fake_openai.reply("It waits for your Allow.", when=_parent)
+        fake_openai.fallback_reply("Done.", when=lambda body: not is_side_call(body))
+        session_id = rpc.call("session.create")["session_id"]
+        events = rpc.submit(session_id, "Find Acme's pricing page")
+    [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
+    assert card["kind"] == "auto_review.action"
+    assert not _started()
+    fake_openai.reply(ToolCall("Task", HELPER, call_id="call-3"), when=_parent)
+    fake_openai.reply("Started on it.", when=_parent)
+
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
+    rpc.events_until_complete(session_id=session_id)
+
+    assert "error" not in _output(fake_openai, "call-3")
+    assert _started()
+    assert len(reviewed(fake_openai)) == 1
+    with closing(connect()) as database:
+        block = auto_review_blocks.of_card(database, card["id"])
+    assert block is not None and (block.tool, block.decision) == ("Task", "allowed_once")
+
+
+def _started() -> bool:
+    with closing(connect()) as database:
+        query = "SELECT COUNT(*) FROM tasks WHERE parent_id IS NOT NULL"
+        return database.execute(query).fetchone()[0] > 0
 
 
 def _proposed(body: Json) -> Json:

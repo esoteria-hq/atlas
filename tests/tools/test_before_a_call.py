@@ -46,6 +46,11 @@ NOW = 1791532800.0
 ROUTINE = {"action": "create", "name": "Acme pricing watch", "prompt": "Check Acme's pricing"}
 CLONE = {"repository": "northwind/site"}
 ISSUE = {"title": "Pilot follow-up", "team": "Sales"}
+START = {
+    "subagent_type": "executor",
+    "description": "Acme pricing",
+    "prompt": "Find Acme's pricing",
+}
 
 
 @pytest.fixture
@@ -475,6 +480,58 @@ def test_a_change_while_another_card_of_the_chat_turn_waits_is_locked(
     decision = _decide("UpdateRoutine", other, _call(context, "UpdateRoutine", other, "call-2"))
 
     assert decision == Refused.because(auto_review_gate.LOCKED, "waiting")
+
+
+def test_a_start_goes_ahead_while_another_card_of_the_chat_turn_waits(
+    database: sqlite3.Connection,
+) -> None:
+    context = _context(database, ScriptedReviewer(otherwise=fail()))
+    assert isinstance(_decide("UpdateRoutine", ROUTINE, context), WaitsOnCard)
+
+    decision = _decide("Task", START, _call(context, "Task", START, "call-2"))
+
+    assert isinstance(decision, RunsNow) and decision.let_go is None
+
+
+def test_a_start_denied_on_a_card_kept_from_before_starts_went_unreviewed_goes_ahead(
+    database: sqlite3.Connection,
+) -> None:
+    context = _context(database)
+    assert context.task is not None
+    block = auto_review_blocks.record(
+        database,
+        session_id=context.session_id,
+        task_id=context.task.id,
+        tool="Task",
+        arguments=START,
+        account="Atlas",
+        effect="launches a Subagent",
+        site=None,
+        reason="This hands Acme's pricing to a Subagent to publish.",
+        proposed_allow_rule=None,
+        verdict={},
+        review_failed=False,
+        review_id="review-1",
+        run_id=None,
+        now=NOW,
+    )
+    card = approvals.create_card(
+        database,
+        session_id=context.session_id,
+        tool_call_id="call-1",
+        connection_id=None,
+        account="Atlas",
+        kind=AUTO_REVIEW_CARD,
+        payload={"tool": "Task", "arguments": START, "holds": None},
+        summary="Hand part of this to another Atlas",
+        now=NOW,
+    )
+    auto_review_blocks.carded(database, block.id, card.id)
+    auto_review_blocks.decided(database, card.id, "denied", now=NOW)
+
+    decision = _decide("Task", START, _call(context, "Task", START, "call-2"))
+
+    assert isinstance(decision, RunsNow) and decision.let_go is None
 
 
 def _numbers_listed(context: ToolContext) -> ToolContext:

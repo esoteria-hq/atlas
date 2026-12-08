@@ -30,6 +30,24 @@ _ROUTINE_STARTED = {
     "routine_manage:resume": "Resumed",
     "routine_manage:run_now": "Ran",
 }
+_ON_YOUR_COMPUTER = "users_computer"
+_DID: dict[str, tuple[str, str]] = {
+    "ClickInComputerApp": ("Clicked in an app on your Mac", _ON_YOUR_COMPUTER),
+    "DragInComputerApp": ("Dragged in an app on your Mac", _ON_YOUR_COMPUTER),
+    "PerformComputerAppAction": ("Worked in an app on your Mac", _ON_YOUR_COMPUTER),
+    "PressKeyInComputerApp": ("Pressed a key in an app on your Mac", _ON_YOUR_COMPUTER),
+    "SetComputerAppValue": ("Filled in a field in an app on your Mac", _ON_YOUR_COMPUTER),
+    "TypeInComputerApp": ("Typed in an app on your Mac", _ON_YOUR_COMPUTER),
+    "RunComputerCommand": ("Ran a command on your computer", _ON_YOUR_COMPUTER),
+    "WebFetch": ("Read a web page", "web"),
+    "WebSearch": ("Searched the web", "web"),
+    "EnterSignInCode": ("Used a sign-in code from your inbox", "sign_in"),
+    "UsePasswordManager": ("Used your password manager", "sign_in"),
+    "SaveVaultEntry": ("Saved details to your Vault", "vault"),
+    "EditVaultEntry": ("Updated an entry in your Vault", "vault"),
+    "UpdateStandingChecks": ("Added a standing check", "standing_check"),
+}
+_ANY_CALL = ("Worked on your ask", "reviewed")
 
 
 def receipts(database: sqlite3.Connection) -> list[Entry]:
@@ -98,9 +116,12 @@ def receipts(database: sqlite3.Connection) -> list[Entry]:
                 else "Gave new direction on part of the work"
             )
             entry = _entry(call, text=text, origin="subagent", link=link, result=False)
-        else:
+        elif current_name(call.tool) == "Task":
             text = f"Started on “{call.about}”" if call.about else "Started on part of the work"
             entry = _entry(call, text=text, origin="subagent", link=link, result=False)
+        else:
+            text, origin = _DID.get(current_name(call.tool), _ANY_CALL)
+            entry = _entry(call, text=text, origin=origin, link=link, result=False)
         entries.append(entry)
     asked = {REVIEWED + call.id for call in calls if sources.get(call.session_id) in _ASKED_IN}
     return [

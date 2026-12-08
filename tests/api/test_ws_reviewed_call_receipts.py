@@ -2,10 +2,17 @@
 scripted reviewer."""
 
 import json
+from contextlib import closing
 from typing import Any
 
 import pytest
 
+import atlas.tools
+from atlas.store import reviewed_calls, sessions
+from atlas.store.db import connect
+from atlas.store.reviewed_calls import LetGo, on_the_cloud_computer
+from atlas.tools import declarations
+from atlas.tools.registry import AsItRuns
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.routine_tool_calls import READ_THE_SKILL
 from tests.api.rpc import Rpc
@@ -19,8 +26,11 @@ from tests.fakes.side_calls import is_side_call
 from tests.tools import crm_cards
 from tests.tools.crm_cards import PILOT, updates_until_settled
 
+assert atlas.tools
+
 type Json = dict[str, Any]
 
+NOW = 1791532800.0
 LEADS = "https://crm.test/leads/priya"
 RULE = "Save my own routines and skills without asking"
 REASON = "This sets up work the user never asked for."
@@ -154,6 +164,77 @@ def test_a_subagent_start_leaves_no_receipt_as_it_changes_nothing(
     _chat(fake_openai, rpc, ToolCall("Task", job), text="Find Acme's pricing page")
 
     assert _receipts(rpc) == []
+
+
+def _kept(rpc: Rpc, tool: str, about: str | None = None) -> Json:
+    session_id = "chat-1"
+    with closing(connect()) as database:
+        sessions.create_session(database, session_id, source="chat", model="gpt-6-luna", now=NOW)
+        reviewed_calls.record(
+            database,
+            session_id=session_id,
+            task_id="task-1",
+            tool=tool,
+            about=about,
+            url=None,
+            let_go=LetGo("auto_review"),
+            now=NOW,
+        )
+    [receipt] = _receipts(rpc)
+    return receipt
+
+
+def test_a_start_kept_before_starts_went_unreviewed_still_reads_started_on(rpc: Rpc) -> None:
+    receipt = _kept(rpc, "Task", "Find Acme's pricing page")
+
+    assert receipt["text"] == "Started on “Find Acme's pricing page”"
+    assert receipt["origin"] == "subagent"
+
+
+def test_new_direction_kept_before_it_went_unreviewed_still_reads_gave_new_direction(
+    rpc: Rpc,
+) -> None:
+    receipt = _kept(rpc, "MessageSubagent", "Use the 2026 price list")
+
+    assert receipt["text"] == "Gave new direction on “Use the 2026 price list”"
+    assert receipt["origin"] == "subagent"
+
+
+@pytest.mark.parametrize(
+    ("tool", "words"),
+    [
+        ("ClickInComputerApp", "Clicked in an app on your Mac"),
+        ("TypeInComputerApp", "Typed in an app on your Mac"),
+        ("RunComputerCommand", "Ran a command on your computer"),
+        ("WebFetch", "Read a web page"),
+        ("EnterSignInCode", "Used a sign-in code from your inbox"),
+        ("UsePasswordManager", "Used your password manager"),
+    ],
+)
+def test_a_reviewed_call_reads_as_what_it_did(rpc: Rpc, tool: str, words: str) -> None:
+    receipt = _kept(rpc, tool)
+
+    assert receipt["text"] == words
+    assert receipt["origin"] != "subagent"
+
+
+def _reviewed_off_the_cloud_computer() -> list[str]:
+    return sorted(
+        name
+        for name in declarations.registered_names()
+        if isinstance(declarations.effects(name).auto_review, AsItRuns)
+        and not on_the_cloud_computer(name)
+        and name not in {"CodingAgent", "UpdateRoutine"}
+    )
+
+
+@pytest.mark.parametrize("tool", _reviewed_off_the_cloud_computer())
+def test_no_reviewed_call_reads_as_a_start(rpc: Rpc, tool: str) -> None:
+    receipt = _kept(rpc, tool)
+
+    assert not receipt["text"].startswith("Started on")
+    assert receipt["text"] != "Worked on your ask"
+    assert receipt["origin"] != "subagent"
 
 
 def test_a_routine_the_user_allowed_on_its_card_is_one_receipt_on_their_yes(
