@@ -47,6 +47,9 @@ THREAD_UNITS = 10  # threads.list, threads.get
 MESSAGE_UNITS = 5  # messages.list, messages.get, messages.attachments.get
 SEND_UNITS = 100  # messages.send
 DRAFT_UNITS = 15  # drafts.update, the dearest of a draft's requests
+LABEL_CREATE_UNITS = 5  # labels.create (labels.list costs 1)
+MODIFY_UNITS = 5  # messages.modify
+ATLAS_LABEL = "Atlas"
 HISTORY_UNITS = 2  # history.list
 SETTINGS_UNITS = 1  # getProfile, settings.sendAs.list
 # The headers a metadata read asks for, all reading takes: who, when, subject, the thread's
@@ -297,6 +300,52 @@ async def save_draft(
 
 def _saved(draft: Json) -> DraftInMail:
     return DraftInMail(str(draft["id"]), str(draft.get("message", {}).get("id") or "") or None)
+
+
+async def find_label(
+    http: httpx.AsyncClient, access_token: str, name: str = ATLAS_LABEL
+) -> str | None:
+    """The id of the mailbox's label named `name` (case-insensitive), or None."""
+    found = await _get(http, access_token, "/labels", {})
+    target = name.lower()
+    for label in found.get("labels", []):
+        if str(label.get("name", "")).lower() == target:
+            return str(label["id"])
+    return None
+
+
+async def ensure_label(http: httpx.AsyncClient, access_token: str, name: str = ATLAS_LABEL) -> str:
+    """The id of `name`, creating it when absent (re-listing on a 409 conflict)."""
+    if existing := await find_label(http, access_token, name):
+        return existing
+    try:
+        created = await _post(
+            http,
+            access_token,
+            "/labels",
+            {
+                "name": name,
+                "labelListVisibility": "labelShow",
+                "messageListVisibility": "show",
+            },
+        )
+    except ProviderError as error:
+        if error.status == 409 and (existing := await find_label(http, access_token, name)):
+            return existing
+        raise
+    return str(created["id"])
+
+
+async def add_label(
+    http: httpx.AsyncClient, access_token: str, message_id: str, label_id: str
+) -> None:
+    """Apply `label_id` to `message_id`."""
+    await _post(
+        http,
+        access_token,
+        f"/messages/{segment(message_id)}/modify",
+        {"addLabelIds": [label_id]},
+    )
 
 
 async def message_ids(
