@@ -115,7 +115,7 @@ def test_byok_search_caches_repeated_queries_and_bypasses_when_fresh(
         )
 
     monkeypatch.setattr(search_providers, "transport", lambda: httpx.MockTransport(serve))
-    search_providers._SEARCH_CACHE.clear()
+    search_providers.clear_caches()
     first = asyncio.run(
         search_providers.search(PROVIDERS["exa"], KEY, "atlas", limit=3, time_range=None, now=NOW)
     )
@@ -140,7 +140,7 @@ def test_exa_read_matches_trailing_slash_differences(monkeypatch: pytest.MonkeyP
         )
 
     monkeypatch.setattr(search_providers, "transport", lambda: httpx.MockTransport(serve))
-    search_providers._PAGE_CACHE.clear()
+    search_providers.clear_caches()
     [page] = asyncio.run(
         search_providers.read(PROVIDERS["exa"], KEY, ["https://example.com"], now=NOW)
     )

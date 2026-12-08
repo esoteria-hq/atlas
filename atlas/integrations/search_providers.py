@@ -33,6 +33,14 @@ _CACHE_TTL = 20 * 60
 _CACHE_MAX = 256
 _SEARCH_CACHE: dict[tuple[object, ...], tuple[float, SearchEvidence]] = {}
 _PAGE_CACHE: dict[tuple[str, str, str], tuple[float, Page]] = {}
+
+
+def clear_caches() -> None:
+    """Clear in-process BYOK search and page-read caches."""
+    _SEARCH_CACHE.clear()
+    _PAGE_CACHE.clear()
+
+
 _DAYS: dict[TimeRange, int] = {"day": 1, "week": 7, "month": 31, "year": 365}
 _BRAVE_FRESHNESS: dict[TimeRange, str] = {"day": "pd", "week": "pw", "month": "pm", "year": "py"}
 _TAG = re.compile(r"<[^>]+>")

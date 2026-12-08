@@ -459,13 +459,13 @@ class Agent:
             and not speaks
             and "PublishFile" in offered,
         )
-        browsing = (
-            tasks.browser_owner(self._connection, task).session_id
-            if task.parent_id is None
-            else task.session_id
-        )
-        quiet = speaks or trigger == "compose"
-        return Run(message_id, self._then_after_run(browsing, visible), control, quiet)
+        after = self._then_after_run(self._browsing_session(task), visible)
+        return Run(message_id, after, control, speaks or trigger == "compose")
+
+    def _browsing_session(self, task: tasks.Task) -> str:
+        if task.parent_id is None:
+            return tasks.browser_owner(self._connection, task).session_id
+        return task.session_id
 
     def _turns(
         self,
