@@ -31,6 +31,11 @@ LOOK_BACK = A_SECOND
 PART = 20 * A_SECOND
 PAUSE_WITHIN = 4 * A_SECOND
 _FRAME = A_SECOND // 20
+# Quieter than -60 dBFS for over a second holds no word. Handed such quiet after words in one run,
+# the model makes words up ("Please, you can see that we'll see."), so it hears it as a pause.
+_QUIET = 32
+_LONGEST_QUIET = A_SECOND
+_PAUSE = A_SECOND // 2
 
 
 class LocalStt:
@@ -201,7 +206,7 @@ class LocalStream:
 
     async def _hear(self, pcm: bytes) -> str:
         self._runs += 1
-        return await _transcribe(self._installed, self._model, pcm)
+        return await _transcribe(self._installed, self._model, _with_short_pauses(pcm))
 
     def _ended(self, closed: str) -> None:
         if self._logged:
@@ -249,6 +254,25 @@ async def _transcribe(installed: Installed, model: LocalModel, pcm: bytes) -> st
             str(text),
         )
         return text.read_text().strip()
+
+
+def _with_short_pauses(pcm: bytes) -> bytes:
+    """`pcm` with each stretch of quiet longer than `_LONGEST_QUIET` cut to `_PAUSE`."""
+    samples = np.frombuffer(pcm, dtype=np.int16)
+    frame = _FRAME // 2
+    frames = len(samples) // frame
+    whole = samples[: frames * frame].reshape(-1, frame).astype(np.float32)
+    loud = np.sqrt((whole**2).mean(axis=1)) >= _QUIET
+    keep = np.ones(len(samples), dtype=bool)
+    quiet_from: int | None = None
+    for at in range(frames + 1):
+        if at < frames and not loud[at]:
+            quiet_from = at if quiet_from is None else quiet_from
+            continue
+        if quiet_from is not None and (at - quiet_from) * _FRAME > _LONGEST_QUIET:
+            keep[quiet_from * frame + _PAUSE // 4 : at * frame - _PAUSE // 4] = False
+        quiet_from = None
+    return samples[keep].tobytes()
 
 
 def _pause(audio: bytearray, start: int, end: int) -> int:
