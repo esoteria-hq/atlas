@@ -33,6 +33,7 @@ import { FakeMessageFiles } from "./fake-message-files";
 import { FakeSentMessages } from "./fake-sent-messages";
 import { FakeRequestKeys } from "./fake-request-keys";
 import { FakeAutoReview } from "./fake-auto-review";
+import { FakeCodingHarnesses } from "./fake-coding-harnesses";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
 import { marksOf } from "./fake-task-reads";
@@ -456,131 +457,12 @@ export class FakeEngine extends FakeWorkEngine {
    * whether words past them are left out; and a refusal `voice_memo.audio` answers instead. */
   voiceMemos: { [callId: string]: { segments: string[]; truncated: boolean } } = {};
   voiceMemoRefusal: string | null = null;
-  codingHarnesses = {
-    defaultAgent: "atlas",
-    defaultPlace: "mac" as "mac" | "cloud_computer",
-    hasCloudComputer: false,
-    computerConnected: true,
-    computerName: "This computer",
-    custom: [] as {
-      id: string;
-      name: string;
-      command: string;
-      args: string[];
-      stateDirs: string[];
-      model: string | null;
-      installed: boolean | null;
-    }[],
-    view() {
-      return {
-        default_agent: this.defaultAgent,
-        default_place: this.defaultPlace,
-        has_cloud_computer: this.hasCloudComputer,
-        computer_connected: this.computerConnected,
-        computer_name: this.computerName,
-        harnesses: [
-          {
-            id: "atlas",
-            slug: null,
-            kind: "atlas" as const,
-            name: "Atlas's coding agent",
-            summary: "Built-in OpenCode harness routed through Atlas's configured AI model.",
-            command: "opencode",
-            args: [],
-            state_dirs: [],
-            model: null,
-            place: this.hasCloudComputer ? ("cloud_computer" as const) : ("mac" as const),
-            installed: true,
-            builtin: true,
-            removable: false,
-          },
-          {
-            id: "pi",
-            slug: null,
-            kind: "pi" as const,
-            name: "Pi",
-            summary: "Open-source Pi coding harness (`pi --mode rpc`) with isolated ~/.pi state.",
-            command: "pi",
-            args: ["--mode", "rpc"],
-            state_dirs: [".pi"],
-            model: null,
-            place: null,
-            installed: false,
-            builtin: true,
-            removable: false,
-          },
-          ...this.custom.map((each) => ({
-            id: `acp:${each.id}`,
-            slug: each.id,
-            kind: "acp" as const,
-            name: each.name,
-            summary: `Custom open-source ACP harness (\`${[each.command, ...each.args].join(" ")}\`).`,
-            command: each.command,
-            args: each.args,
-            state_dirs: each.stateDirs,
-            model: each.model,
-            place: null,
-            installed: each.installed,
-            builtin: false,
-            removable: true,
-          })),
-        ],
-        presets: [
-          {
-            id: "goose",
-            name: "Goose",
-            command: "goose",
-            args: ["acp"],
-            state_dirs: [".config/goose"],
-            description:
-              "Open-source Rust coding agent by Block speaking native ACP (`goose acp`).",
-          },
-          {
-            id: "cline",
-            name: "Cline",
-            command: "cline",
-            args: ["--acp"],
-            state_dirs: [".cline"],
-            description: "Open-source autonomous coding agent speaking ACP (`cline --acp`).",
-          },
-        ],
-      };
-    },
-  };
+  readonly codingHarnesses = new FakeCodingHarnesses();
 
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
     ...MCP_HANDLERS,
-    "coding_harness.read": (_params, { answer }) => answer(this.codingHarnesses.view()),
-    "coding_harness.set_default": (params, { answer }) => {
-      this.codingHarnesses.defaultAgent = params.agent;
-      if (params.place) this.codingHarnesses.defaultPlace = params.place;
-      answer(this.codingHarnesses.view());
-    },
-    "coding_harness.save": (params, { answer }) => {
-      const slug = params.id.replace(/^acp:/, "");
-      const entry = {
-        id: slug,
-        name: params.name,
-        command: params.command,
-        args: params.args ?? [],
-        stateDirs: params.state_dirs ?? [],
-        model: params.model ?? null,
-        installed: true,
-      };
-      const idx = this.codingHarnesses.custom.findIndex((each) => each.id === slug);
-      if (idx >= 0) this.codingHarnesses.custom[idx] = entry;
-      else this.codingHarnesses.custom.push(entry);
-      answer(this.codingHarnesses.view());
-    },
-    "coding_harness.remove": (params, { answer }) => {
-      const slug = params.id.replace(/^acp:/, "");
-      this.codingHarnesses.custom = this.codingHarnesses.custom.filter((each) => each.id !== slug);
-      if (this.codingHarnesses.defaultAgent === `acp:${slug}`) {
-        this.codingHarnesses.defaultAgent = "atlas";
-      }
-      answer(this.codingHarnesses.view());
-    },
+    ...this.codingHarnesses.handlers,
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),

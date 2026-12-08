@@ -1,9 +1,10 @@
 // The user's own programs a coding job uses outside its box, found by their login shell: their
 // coding agent, git, which every job works with, and gh, which opens its pull request at its end
 // (`push.ts`).
+import type { CodingHarnessSpec, MacCodingAgent } from "../../contract/generated";
 import { COMPUTER } from "../computer-word";
 import { DeviceRefused } from "../device/asks";
-import { quoted } from "./programs";
+import { PROGRAMS, quoted } from "./programs";
 import type { Run } from "./push";
 import { onGitHub, type SideCopy } from "./side-copy";
 
@@ -22,6 +23,47 @@ export async function foundBy(run: Run, home: string, command: string): Promise<
       .filter(Boolean)
       .at(-1) ?? null
   );
+}
+
+const ATLAS_NAME = "Atlas's coding agent";
+
+/** Display name for a local coding job's agent. */
+export function agentNameOf(agent: MacCodingAgent, harness?: CodingHarnessSpec | null): string {
+  if (agent === "atlas") return ATLAS_NAME;
+  if (agent === "acp" && harness) return harness.name;
+  return PROGRAMS[agent].name;
+}
+
+/** Resolves the coding agent executable for `agent` (OpenCode or user-installed harness). */
+export async function resolveAgentBinary(
+  run: Run,
+  home: string,
+  openCode: () => Promise<string>,
+  agent: MacCodingAgent,
+  harness?: CodingHarnessSpec | null,
+): Promise<string | null> {
+  if (agent === "atlas") return openCode();
+  const cmd = agent === "acp" ? harness?.command : PROGRAMS[agent].command;
+  if (!cmd) return null;
+  return foundBy(run, home, cmd);
+}
+
+/** Probes a bounded list of coding harness executables on PATH or by absolute path. */
+export async function checkCommands(
+  run: Run,
+  home: string,
+  commands: readonly string[],
+): Promise<Record<string, boolean>> {
+  const installed: Record<string, boolean> = {};
+  const valid = /^[A-Za-z0-9._/@+:-]{1,200}$/;
+  for (const cmd of commands) {
+    if (!valid.test(cmd) || cmd.split("/").includes("..")) {
+      installed[cmd] = false;
+      continue;
+    }
+    installed[cmd] = (await foundBy(run, home, cmd)) !== null;
+  }
+  return installed;
 }
 
 /** Refuses a start (`DeviceRefused`) where git isn't installed. */

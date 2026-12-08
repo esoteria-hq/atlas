@@ -93,19 +93,13 @@ async def _probe_installed(
     return True, target.name, {}
 
 
-async def _view(connection: RpcConnection) -> CodingHarnessesView:
-    choices = coding_agent_choices.read(connection.database)
-    has_cloud = config.has_cloud_computer()
-    enabled_closed = users_coding_agents_on()
-    acp_list = configured_acp_harnesses()
-    offered = set(offered_coding_agents())
-    default_agent = choices.default if choices.default in offered else ATLAS
-
-    commands_to_check = [PI, *(each.command for each in acp_list)]
-    for closed in enabled_closed:
-        commands_to_check.append("claude" if closed == "claude_code" else "codex")
-    connected, computer_name, installed_map = await _probe_installed(connection, commands_to_check)
-
+def _builtin_items(
+    choices: coding_agent_choices.Choices,
+    has_cloud: bool,
+    enabled_closed: tuple[str, ...],
+    connected: bool,
+    installed_map: dict[str, bool],
+) -> list[CodingHarnessItem]:
     items: list[CodingHarnessItem] = [
         CodingHarnessItem(
             id=ATLAS,
@@ -140,12 +134,13 @@ async def _view(connection: RpcConnection) -> CodingHarnessesView:
     ]
     for closed in enabled_closed:
         cmd = "claude" if closed == "claude_code" else "codex"
+        kind = "claude_code" if closed == "claude_code" else "codex"
         items.append(
             CodingHarnessItem(
                 id=closed,
                 slug=None,
-                kind=closed,
-                name=KINDS[closed].name,
+                kind=kind,
+                name=KINDS[kind].name,
                 summary=f"Enabled via config.yaml (`coding_agents.{closed}: on`).",
                 command=cmd,
                 args=[],
@@ -157,33 +152,39 @@ async def _view(connection: RpcConnection) -> CodingHarnessesView:
                 removable=False,
             )
         )
-    for harness in acp_list:
-        agent_id = harness.agent_id
-        cmd_line = " ".join([harness.command, *harness.args])
-        items.append(
-            CodingHarnessItem(
-                id=agent_id,
-                slug=harness.id,
-                kind="acp",
-                name=harness.name,
-                summary=f"Custom open-source ACP harness (`{cmd_line}`).",
-                command=harness.command,
-                args=list(harness.args),
-                state_dirs=list(harness.state_dirs),
-                model=harness.model,
-                place=choices.place(agent_id),
-                installed=installed_map.get(harness.command) if connected else None,
-                builtin=False,
-                removable=True,
-            )
-        )
+    return items
 
-    default_place = (
-        choices.place(default_agent)
-        if default_agent != ATLAS and choices.place(default_agent) is not None
-        else (CLOUD_COMPUTER if has_cloud else MAC)
-    )
-    presets = [
+
+def _acp_items(
+    choices: coding_agent_choices.Choices,
+    acp_list: tuple[AcpHarness, ...],
+    connected: bool,
+    installed_map: dict[str, bool],
+) -> list[CodingHarnessItem]:
+    return [
+        CodingHarnessItem(
+            id=harness.agent_id,
+            slug=harness.id,
+            kind="acp",
+            name=harness.name,
+            summary=(
+                f"Custom open-source ACP harness (`{' '.join([harness.command, *harness.args])}`)."
+            ),
+            command=harness.command,
+            args=list(harness.args),
+            state_dirs=list(harness.state_dirs),
+            model=harness.model,
+            place=choices.place(harness.agent_id),
+            installed=installed_map.get(harness.command) if connected else None,
+            builtin=False,
+            removable=True,
+        )
+        for harness in acp_list
+    ]
+
+
+def _presets() -> list[CodingHarnessPreset]:
+    return [
         CodingHarnessPreset(
             id=preset.id,
             name=preset.name,
@@ -196,6 +197,31 @@ async def _view(connection: RpcConnection) -> CodingHarnessesView:
         )
         for preset in OPEN_SOURCE_ACP_PRESETS
     ]
+
+
+async def _view(connection: RpcConnection) -> CodingHarnessesView:
+    choices = coding_agent_choices.read(connection.database)
+    has_cloud = config.has_cloud_computer()
+    enabled_closed = users_coding_agents_on()
+    acp_list = configured_acp_harnesses()
+    offered = set(offered_coding_agents())
+    default_agent = choices.default if choices.default in offered else ATLAS
+
+    commands_to_check = [
+        PI,
+        *(each.command for each in acp_list),
+        *("claude" if closed == "claude_code" else "codex" for closed in enabled_closed),
+    ]
+    connected, computer_name, installed_map = await _probe_installed(connection, commands_to_check)
+    items = [
+        *_builtin_items(choices, has_cloud, enabled_closed, connected, installed_map),
+        *_acp_items(choices, acp_list, connected, installed_map),
+    ]
+    default_place = (
+        choices.place(default_agent)
+        if default_agent != ATLAS and choices.place(default_agent) is not None
+        else (CLOUD_COMPUTER if has_cloud else MAC)
+    )
     return CodingHarnessesView(
         default_agent=default_agent,
         default_place=default_place or MAC,
@@ -203,7 +229,7 @@ async def _view(connection: RpcConnection) -> CodingHarnessesView:
         computer_connected=connected,
         computer_name=computer_name,
         harnesses=items,
-        presets=presets,
+        presets=_presets(),
     )
 
 

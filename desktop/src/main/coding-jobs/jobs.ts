@@ -90,6 +90,7 @@ import {
 import { fromRepository, newest, openCodeEntries } from "./transcript";
 import {
   type Ask,
+  initialKept,
   type Kept,
   keptFrom,
   type Live,
@@ -102,7 +103,13 @@ import {
   pushedOf,
 } from "./turn";
 import { deliver, IMAGE_TYPES, NotHanded, told } from "./uploads";
-import { foundBy, refuseWithoutGit, withoutGh } from "./user-tools";
+import {
+  agentNameOf,
+  checkCommands,
+  refuseWithoutGit,
+  resolveAgentBinary,
+  withoutGh,
+} from "./user-tools";
 import { COMPUTER } from "../computer-word";
 
 export const CODING_JOBS_FOLDER = "Atlas/coding-jobs";
@@ -168,7 +175,6 @@ export interface LocalCodingJobs {
 
 const QUIT = `Atlas on this ${COMPUTER} quit while the job worked; what it did so far is in its folder.`;
 const BROKE = `The job stopped on this ${COMPUTER} because of a fault in Atlas; what it did so far is in its folder.`;
-const ATLAS_NAME = "Atlas's coding agent";
 const HALTS: Record<Halt, Pick<CodingJobOnTheMac, "state" | "error">> = {
   stopped: { state: "stopped", error: null },
   quit: { state: "failed", error: QUIT },
@@ -237,16 +243,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     writeFileSync(`${file}.new`, JSON.stringify(kept, null, 2), { mode: 0o600 });
     renameSync(`${file}.new`, file);
   };
-  const nameOf = (agent: MacCodingAgent, harness?: CodingHarnessSpec | null) =>
-    agent === "atlas"
-      ? ATLAS_NAME
-      : agent === "acp" && harness
-        ? harness.name
-        : PROGRAMS[agent].name;
-
   const run = (command: string, cwd: string) => collected(ports.shell(command), cwd, env);
-
-  /** What the job's box is made for (`job-box.ts`). */
   const boxedJob = (
     id: string,
     agent: MacCodingAgent,
@@ -262,7 +259,6 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       path,
       stateDirs,
     }) satisfies BoxedJob;
-  /** A command line in the box's shell inside the job's box, as the job's coding agent runs. */
   const boxedCommand = async (kept: Kept, command: string) => {
     const path = (await boxEnvOf(kept)).PATH;
     const job = boxedJob(
@@ -380,15 +376,8 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
     return null;
   };
 
-  const binaryOf = async (
-    agent: MacCodingAgent,
-    harness?: CodingHarnessSpec | null,
-  ): Promise<string | null> => {
-    if (agent === "atlas") return ports.openCode();
-    const cmd = agent === "acp" ? harness?.command : PROGRAMS[agent].command;
-    if (!cmd) return null;
-    return foundBy(run, ports.home, cmd);
-  };
+  const binaryOf = (agent: MacCodingAgent, harness?: CodingHarnessSpec | null) =>
+    resolveAgentBinary(run, ports.home, ports.openCode, agent, harness);
 
   const spawnBoxed = async ({ kept, command, added, told = false, output, log }: Spawned) => {
     const environment = await boxEnvOf(kept, added);
@@ -506,7 +495,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       return finish(kept, {
         state: "failed",
         trouble: "not_installed",
-        error: `${nameOf(kept.agent)} isn't installed on this ${COMPUTER}.`,
+        error: `${agentNameOf(kept.agent, kept.harness)} isn't installed on this ${COMPUTER}.`,
       });
     }
     for (let ask = first; ;) {
@@ -633,7 +622,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
           );
           if (boxed && "refused" in boxed) throw new DeviceRefused("failed", boxed.refused);
           if (params.agent !== "atlas" && !(await binaryOf(params.agent, params.harness))) {
-            const name = nameOf(params.agent, params.harness);
+            const name = agentNameOf(params.agent, params.harness);
             throw new DeviceRefused(
               "not_found",
               `${name} isn't installed on this ${COMPUTER}: Atlas runs ${name} from your computer and never installs it.`,
@@ -646,27 +635,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
           );
           const noGh = await withoutGh(run, ports.home, params.repo ?? null, side);
           mkdirSync(folderOf(params.job_id), { recursive: true, mode: 0o700 });
-          const kept: Kept = {
-            job_id: params.job_id,
-            agent: params.agent,
-            repo: params.repo ?? null,
-            work_branch: params.work_branch,
-            title: params.title,
-            draft: params.draft ?? false,
-            brief: params.brief,
-            relay_url: relayed(params.job_id, params.relay) ?? null,
-            ...(params.relay?.wire && { relay_wire: params.relay.wire }),
-            session: null,
-            model: params.model ?? null,
-            ...(params.harness && { harness: params.harness }),
-            start: side?.base ?? null,
-            starting_ref: params.starting_ref ?? null,
-            ...(side && { project: side }),
-            turns: 1,
-            pr_url: null,
-            end: null,
-            told: false,
-          };
+          const kept = initialKept(params, relayed(params.job_id, params.relay) ?? null, side);
           keep(kept);
           named(params.job_id, params.secrets);
           begin(kept, { prompt: params.prompt, attachments: params.attachments ?? [] });
@@ -780,18 +749,9 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       },
       "coding.pull_request": async ({ job_id }) =>
         readPullRequest(run, job_id, found(job_id).pr_url, pushes),
-      "coding.check": async ({ commands }) => {
-        const installed: Record<string, boolean> = {};
-        const valid = /^[A-Za-z0-9._/@+:-]{1,200}$/;
-        for (const cmd of commands ?? []) {
-          if (!valid.test(cmd) || cmd.split("/").includes("..")) {
-            installed[cmd] = false;
-            continue;
-          }
-          installed[cmd] = (await foundBy(run, ports.home, cmd)) !== null;
-        }
-        return { installed };
-      },
+      "coding.check": async ({ commands }) => ({
+        installed: await checkCommands(run, ports.home, commands ?? []),
+      }),
     },
     tellAgain: () => {
       if (!existsSync(root)) return;

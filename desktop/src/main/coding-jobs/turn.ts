@@ -6,6 +6,7 @@ import type {
   CodingHarnessSpec,
   CodingJobOnTheMac,
   CodingRelay,
+  CodingStartParams,
   CodingWire,
   MacCodingAgent,
   MacReplyMode,
@@ -75,6 +76,35 @@ export interface Kept {
   named?: string[];
   end: CodingJobOnTheMac | null;
   told: boolean;
+}
+
+/** Builds the initial `job.json` record for a newly started local coding job. */
+export function initialKept(
+  params: CodingStartParams,
+  relayUrl: string | null,
+  side: SideCopy | null,
+): Kept {
+  return {
+    job_id: params.job_id,
+    agent: params.agent,
+    repo: params.repo ?? null,
+    work_branch: params.work_branch,
+    title: params.title,
+    draft: params.draft ?? false,
+    brief: params.brief,
+    relay_url: relayUrl,
+    ...(params.relay?.wire && { relay_wire: params.relay.wire }),
+    session: null,
+    model: params.model ?? null,
+    ...(params.harness && { harness: params.harness }),
+    start: side?.base ?? null,
+    starting_ref: params.starting_ref ?? null,
+    ...(side && { project: side }),
+    turns: 1,
+    pr_url: null,
+    end: null,
+    told: false,
+  };
 }
 
 /** The job record a `job.json` holds, given its text; null when it holds none. */
