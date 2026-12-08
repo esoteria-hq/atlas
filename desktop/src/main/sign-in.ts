@@ -303,6 +303,20 @@ export function answerSignIn(signIn: SignInState): void {
   answer(signInRelayEdge, { signInRelay: () => relay.port() });
 }
 
+/** This computer's own key, set aside while the app uses Atlas on another computer, ended with this
+ * computer's own Atlas too, then forgotten. One that doesn't answer still loses the key here: the
+ * key was only in that file, and signing in here again makes a new one. */
+async function signOutOwnAtlas(): Promise<void> {
+  const own = readConnection(CLIENT_HERE_FILE);
+  if (own?.token)
+    await signOutHere(own).catch((error: unknown) =>
+      console.warn(
+        `[sign-out] this computer's own Atlas didn't take the sign-out: ${String(error)}`,
+      ),
+    );
+  forgetToken(CLIENT_HERE_FILE);
+}
+
 /** window.atlas.signIn's signing out and reopening, once what they stop is running: `deviceLine`
  * stops on a sign-out; `updates` installs a ready update on a reopen. */
 export function answerSignOut({
@@ -321,7 +335,7 @@ export function answerSignOut({
       await signOutHere(readConnection());
       (await deviceLine).stop();
       forgetToken();
-      forgetToken(CLIENT_HERE_FILE);
+      await signOutOwnAtlas();
     },
     forget: () => forget(),
     reopen: async () => {

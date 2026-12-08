@@ -22,9 +22,9 @@ declare module "../bridge" {
        * trade failed. */
       start(provider?: SignInProvider): Promise<BrowserSignIn>;
       cancel(): Promise<void>;
-      /** Signs this computer out: its device line stops and its token is forgotten here, with this
-       * computer's own token set aside while the app uses another computer's Atlas, so nothing of
-       * this computer's tells the engine of it again. The user's other computers stay signed in. */
+      /** Signs this computer out: its device line stops and its token is forgotten here. While the
+       * app uses another computer's Atlas, this computer's own token set aside is ended with this
+       * computer's own Atlas too, and forgotten. */
       signOut(): Promise<void>;
       /** Deletes what the user signing out left on this computer outside the window's owners: the
        * Glances waiting to be sent, every page's browser storage and cache, the desktop's log and

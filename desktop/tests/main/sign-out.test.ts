@@ -5,6 +5,7 @@ import { fromAtlas } from "./from-atlas";
 const main = vi.hoisted(() => ({
   handlers: new Map<string, (event: { sender: unknown }, ...args: unknown[]) => unknown>(),
   done: [] as string[],
+  ownAnswers: true,
 }));
 vi.mock("electron", () => ({
   app: { relaunch() {}, quit() {} },
@@ -16,10 +17,18 @@ vi.mock("electron", () => ({
   },
 }));
 vi.mock("../../src/main/account", () => ({
-  signOutHere: async () => void main.done.push("gateway"),
+  signOutHere: async (server: { serverUrl: string } | null) => {
+    if (server?.serverUrl === "https://dana.atlas.example.com")
+      return void main.done.push("gateway");
+    if (!main.ownAnswers) throw new TypeError("fetch failed");
+    main.done.push(`this computer's own Atlas at ${server?.serverUrl}`);
+  },
 }));
 vi.mock("../../src/main/connection", () => ({
-  readConnection: () => ({ serverUrl: "https://dana.atlas.example.com", token: "dana-key" }),
+  readConnection: (path?: string) =>
+    path === "/nonexistent/client-here.json"
+      ? { serverUrl: "http://127.0.0.1:8700", token: "own-key", selfHosted: true }
+      : { serverUrl: "https://dana.atlas.example.com", token: "dana-key" },
   forgetToken: (path?: string) =>
     void main.done.push(
       path === "/nonexistent/client-here.json" ? "this computer's own key" : "key",
@@ -41,10 +50,25 @@ beforeAll(async () => {
 
 beforeEach(() => {
   main.done = [];
+  main.ownAnswers = true;
 });
 
 describe("signing this computer out", () => {
-  it("ends the key with the server, then forgets it and this computer's own key set aside", async () => {
+  it("ends the key with the server, then this computer's own key set aside with its own Atlas, and forgets both", async () => {
+    await main.handlers.get("atlas:sign-out")?.(fromAtlas({}));
+
+    expect(main.done).toEqual([
+      "gateway",
+      "device line",
+      "key",
+      "this computer's own Atlas at http://127.0.0.1:8700",
+      "this computer's own key",
+    ]);
+  });
+
+  it("forgets this computer's own key even when its own Atlas doesn't answer", async () => {
+    main.ownAnswers = false;
+
     await main.handlers.get("atlas:sign-out")?.(fromAtlas({}));
 
     expect(main.done).toEqual(["gateway", "device line", "key", "this computer's own key"]);
