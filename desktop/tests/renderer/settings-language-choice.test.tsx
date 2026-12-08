@@ -1,7 +1,8 @@
 // Settings › Language's model choice, in a provider's sheet (model_key.models, model_key.save): the
 // models the provider serves the user's key, newest first, Atlas's recommended one marked, or one
-// typed under Another model…; Atlas's suggestions until there is a key. A key typed for one provider
-// never goes to another's list, and a refused model can be tried again with the key still typed.
+// typed under Another model…; Atlas's suggestions until there is a key. A key typed for one
+// provider never goes to another's list, and a refused model can be tried again with the key still
+// typed.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { RpcMethods } from "../../src/contract/generated";
 import { describe, expect, it } from "vitest";

@@ -1,9 +1,9 @@
 // Settings › Language: which language model Atlas thinks with, as Speech lists what hears the user,
-// on the shared provider cards. Runs on says whose AI it is now: Atlas's own, included in the Plan or
-// the key this Atlas was set up with, the user's key, their own model, or their plan, and what that
-// leaves to a key. Then the cards, each saying what it costs the user and where what Atlas sends
-// goes, with Test: the user's Claude and ChatGPT plans, offered where no gateway names a Plan (the
-// engine is the user's own), Use checking their own Claude Code or Codex is signed in
+// on the shared provider cards. Runs on says whose AI it is now: Atlas's own, included in the Plan
+// or the key this Atlas was set up with, the user's key, their own model, or their plan, and what
+// that leaves to a key. Then the cards, each saying what it costs the user and where what Atlas
+// sends goes, with Test: the user's Claude and ChatGPT plans, offered where no gateway names a Plan
+// (the engine is the user's own), Use checking their own Claude Code or Codex is signed in
 // (`model_key.use_subscription`) and Test asking each program without a turn
 // (`model_key.programs`), each naming the account its program is signed in to, and Change opening
 // the plan's sheet: that account, An account for Atlas alone, and Claude's token from

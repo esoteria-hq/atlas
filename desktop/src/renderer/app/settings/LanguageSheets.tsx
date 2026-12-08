@@ -1,7 +1,7 @@
 // Settings › Language's sheets. A provider's and the user's own model server's are the shared key
-// sheet with the page's own fields: a provider's, with the model to choose from those it serves the key typed or saved (`ModelChoice`), its free
-// tier said beside the key, and Test for a key before it is saved; the user's own model server's,
-// its address first and a key only if it asks for one, the key kept for another model only at the
+// sheet with the page's own fields: a provider's, with the model to choose from those it serves
+// the key typed or saved (`ModelChoice`), its free tier said beside the key, and Test for a key
+// before it is saved; the user's own model server's, its address first and a key only if it asks
 // same address; and a plan's, the account its program is signed in to, An account for Atlas alone
 // (`PlanAccount`), and Claude's sign-in token from `claude setup-token`, for a server where nobody
 // can run `claude`. Save and Use it check with the engine before anything is kept

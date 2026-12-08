@@ -1,7 +1,6 @@
 """An engine whose key file holds no model key, as a Self-hosted Atlas is before the user chooses
 an AI: no fake model behind it, so a run meets the missing key for real."""
 
-import time
 from collections.abc import Generator
 from contextlib import contextmanager
 
@@ -9,7 +8,7 @@ import pytest
 
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 
 @contextmanager
@@ -26,11 +25,10 @@ def keyless_engine(monkeypatch: pytest.MonkeyPatch, plan: str | None = None) -> 
 
 
 def went_on(rpc: Rpc, task_id: str) -> str:
-    """The task's status once it no longer waits, is ready or runs; "waiting" if it never did."""
-    deadline = time.monotonic() + HANG_GUARD
-    while time.monotonic() < deadline:
-        status = rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"]
-        if status not in {"waiting", "ready", "running"}:
-            return status
-        time.sleep(0.02)
-    return "waiting"
+    """The task's status once it no longer waits, is ready or runs."""
+
+    def settled() -> str | None:
+        status: str = rpc.call("task.list", {"task_id": task_id})["tasks"][0]["status"]
+        return None if status in {"waiting", "ready", "running"} else status
+
+    return str(until(settled))
