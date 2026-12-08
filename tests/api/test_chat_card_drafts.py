@@ -418,3 +418,77 @@ def test_a_restart_during_a_send_of_a_brought_back_saved_card_does_not_claim_not
             assert unknown["outcome"]["reason"] is None
     finally:
         hold.release()
+
+
+def test_bringing_back_a_thread_card_after_save_email_draft_updated_it_saves_without_conflict(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    from tests.fakes.google_data import Mail
+
+    fake_google.mailbox(ACCOUNT).add(
+        Mail("t11", "Priya <priya@northwind.io>", "Q1 pricing", text="Can we meet?")
+    )
+    fake_openai.reply(
+        ToolCall("email_send", {"thread_id": "t11", "body": "Tuesday?"}, call_id="call-1")
+    )
+    fake_openai.reply("Drafted.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft a reply to Priya.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    [draft_id] = fake_google.mailbox(ACCOUNT).draft_ids
+
+    fake_openai.reply(
+        ToolCall("SaveEmailDraft", {"thread_id": "t11", "body": "Wednesday?"}, call_id="call-2")
+    )
+    fake_openai.reply("Updated.")
+    rpc.submit(session, "Update the draft to Wednesday.")
+    assert fake_google.mailbox(ACCOUNT).draft_ids == [draft_id]
+
+    rpc.call("trail.bring_back", {"card": "approval", "id": card["id"]})
+    resaved = rpc.call(
+        "approval.decide",
+        {"approval_id": card["id"], "decision": "save_draft", "edits": {"body": "Thursday?"}},
+    )
+
+    assert resaved["card"]["status"] == "dismissed"
+    assert fake_google.mailbox(ACCOUNT).draft_ids == [draft_id]
+    [draft] = fake_google.drafts(ACCOUNT)
+    assert "Thursday?" in draft.body()
+
+
+def test_bringing_back_a_new_email_card_after_save_email_draft_updated_it_saves_without_conflict(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
+) -> None:
+    fake_openai.reply(ToolCall("email_send", TO_PRIYA, call_id="call-1"))
+    fake_openai.reply("Drafted.")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Draft Priya the Q1 pricing.")
+    card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
+
+    rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
+    [draft_id] = fake_google.mailbox(ACCOUNT).draft_ids
+
+    fake_openai.reply(
+        ToolCall("SaveEmailDraft", {**TO_PRIYA, "body": "Wednesday?"}, call_id="call-2")
+    )
+    fake_openai.reply("Updated.")
+    rpc.submit(session, "Update the draft to Wednesday.")
+    assert fake_google.mailbox(ACCOUNT).draft_ids == [draft_id]
+
+    rpc.call("trail.bring_back", {"card": "approval", "id": card["id"]})
+    resaved = rpc.call(
+        "approval.decide",
+        {
+            "approval_id": card["id"],
+            "decision": "save_draft",
+            "edits": {"subject": "Updated pricing", "body": "Friday?"},
+        },
+    )
+
+    assert resaved["card"]["status"] == "dismissed"
+    assert fake_google.mailbox(ACCOUNT).draft_ids == [draft_id]
+    [draft] = fake_google.drafts(ACCOUNT)
+    assert draft.message["Subject"] == "Updated pricing"
+    assert "Friday?" in draft.body()
