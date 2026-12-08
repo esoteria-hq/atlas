@@ -47,7 +47,10 @@ the card "what needs me?" brings up; it is drawn unlit, P-R197: no light, no mai
 invitation, its yes the window's quiet key in the same place, `.sheet-act[data-quiet]`), which stays as it was, decided by a click or a spoken "not
 now" (a change or a figure said still reaches it, deciding nothing); a change said, "make it shorter", calls `approval.revise` and the card waits
 again as rewritten, "Changed. It waits for your yes.", never a second card; a figure, "it's worth
-30k", calls `approval.value` at once, "Set to $30,000. It waits for your yes."; the engine's
+30k", calls `approval.value` at once, "Set to $30,000. It waits for your yes.", and "forget my
+figure" takes the user's figure back the same way, "Forgot your figure. It waits for your yes.",
+or says "No figure of yours on this card." when it carries none ("A payment has no worth to set."
+on a payment); the engine's
 refusal is said on the card; "show me the next one" and anything else run as an ordinary press),
 go at once, with no Undo (docs/adr/2026-10-29-auto-review-checks-actions-under-a-code-floor.md):
 `approval.decide` on main's connection with `by` pressed or spoken, and the sheet then says what
@@ -250,6 +253,7 @@ notice the capsule window shows, in its live region's words (`shared/notice-word
 tap in Hold mode that hears nothing ends saying `Hold ⌥ Space and speak`; `success` when text is typed, an answer arrives or words over Atlas's window acted; `clipboard`;
 `cancel` for a begun press dropped, nothing heard, or words over Atlas's window that did nothing;
 `error` with every refusal at the press. To try it locally: `swift build` in `native/mac`; run
-`echo dev | uv run atlas token set` once, then `uv run atlas serve` with `DEEPGRAM_API_KEY` set;
+`echo dev | uv run atlas token set` once, then `uv run atlas serve` (it downloads its local
+speech model once a desktop connects; no key needed);
 point `~/.atlas/client.json` at it (`{"server_url": "http://127.0.0.1:8700", "token": "dev"}`);
 then `bun run dev`.

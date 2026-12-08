@@ -162,7 +162,7 @@ It is downloaded separately, not included in this repository or application. The
 revision and each artifact's checksum are in `desktop/src/main/meetings/diarizer.ts`.
 Model source: https://huggingface.co/FluidInference/nemotron-3-diarization-coreml.
 
-## NVIDIA meeting transcription
+## NVIDIA speech models (Dictate, Compose and meeting transcription)
 
 Atlas downloads NVIDIA NeMo-Speech.cpp v0.3.1 under the Apache License 2.0. Its release archives
 carry the license and notices for the bundled components.
@@ -170,7 +170,7 @@ Runtime source: https://github.com/NVIDIA/NeMo-Speech.cpp/releases/tag/v0.3.1.
 
 Atlas downloads NVIDIA's Parakeet TDT 0.6B v3 Q8 weights under CC BY 4.0 and NVIDIA's Nemotron 3
 Diarization Q8 weights under the NVIDIA Open Model, Data and Weights License 1.1. NVIDIA
-published both GGUF conversions. The pins are in `atlas/voice/meeting_model.py`.
+published both GGUF conversions. The pins are in `atlas/speech_models.py`.
 Model sources: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3 and
 https://huggingface.co/nvidia/Nemotron-3-Diarization.
 
@@ -521,6 +521,36 @@ from ayghri/i-have-adhd (https://github.com/ayghri/i-have-adhd).
 
 MIT License — Copyright (c) 2026 Ayoub Ghriss
 
+## remorses/playwriter
+
+`desktop/src/renderer/app/screen/page-view.ts` (painting only the newest frame of Atlas's
+Chrome's page) and `page-input.ts` (where a press lands on a letterboxed picture, and a wheel's
+turn in CSS pixels) adapt `website/src/components/cdp-screencast.tsx` from
+https://github.com/remorses/playwriter (commit 00ccfe36), with no Chrome protocol in the renderer.
+
+MIT License — Copyright (c) 2026 Tommy D. Rossi
+
+## microsoft/vscode-edge-devtools
+
+`desktop/src/renderer/app/screen/page-input.ts` (the modifier bits, mouse buttons and click
+counts, and which keys go to the page) adapts `src/screencast/input.ts` from
+https://github.com/microsoft/vscode-edge-devtools (commit 3dd9d562).
+
+MIT License — Copyright (c) Microsoft Corporation. All rights reserved.
+
+## snakers4/silero-vad (Dictate and Compose's voice detector)
+
+Atlas downloads Silero VAD v6.2's ONNX model (`src/silero_vad/data/silero_vad.onnx` at commit
+`5cd7945`, tag v6.2.3) into the profile's `models/` folder, checked against the size and SHA-256
+pinned as `VOICE_DETECTOR` in `atlas/speech_models.py`; it is not in this repository or the app.
+`atlas/voice/voice_detector.py` runs it as Silero's own `OnnxWrapper` does (each 512-sample window
+with the 64 samples before it). Source: https://github.com/snakers4/silero-vad.
+
+MIT License — Copyright (c) 2020-present Silero Team
+
+The engine runs it with ONNX Runtime (https://github.com/microsoft/onnxruntime), a dependency in
+`pyproject.toml` used as installed, MIT License, Copyright (c) Microsoft Corporation.
+
 ---
 
 ### MIT License (applies to every entry above)
@@ -835,3 +865,14 @@ reporting address, which names support@esoteria.ai.
 - Source: [Contributor Covenant](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html),
   copyright Coraline Ada Ehmke and contributors.
 - License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+
+## FIRST's CVSS v4.0 calculator
+
+`scripts/cvss_scores.py`, which scores the CVSS v4.0 vectors of the advisories the dependency
+check reads (`scripts/check_advisories.py`), ports FIRST's reference calculator's scoring
+(`cvss_score.js`) to Python and carries its data: the MacroVector scores (`cvss_lookup.js`), the
+highest vectors of each EQ level (`max_composed.js`) and their depths (`max_severity.js`).
+
+- Source: [FIRSTdotorg/cvss-v4-calculator](https://github.com/FIRSTdotorg/cvss-v4-calculator),
+  copyright 2023 FIRST.ORG, Inc., Red Hat, and contributors.
+- License: BSD 2-Clause License, the full text in `scripts/cvss_scores.py`.

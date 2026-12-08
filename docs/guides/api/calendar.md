@@ -51,11 +51,13 @@ suppress redundant notifications.
 96 kbps both desktops record), streams it to an atomic file under `paths.recordings_dir`,
 verifies its SHA-256, then acknowledges storage before asynchronous processing.
 `create_app(meeting_transcriber=)` takes the fake in tests. The default is
-`voice.local_meeting_stt.ParakeetMeetings`. It cancels speaker bleed, runs Parakeet locally in
+`voice.local_meeting_stt.ParakeetMeetings`, with the speech model `voice: speech_model:` chooses
+for all listening (Parakeet v3 unless the user chose another). It cancels speaker bleed, runs it locally in
 overlapping windows on each channel, and uses the desktop speaker timeline when present or local
 Nemotron to label the system channel. The recording processor retains the audio for retry if the
-first model download or transcription fails. `meeting_transcription: deepgram` under `voice:` selects
-`voice.meeting_stt.DeepgramMeetings`, which sends the cleaned stereo FLAC or original recording
+first model download or transcription fails. `speech_model: deepgram-nova-3` under `voice:` selects
+`voice.meeting_stt.DeepgramMeetings` (as does the older `meeting_transcription: deepgram` while
+`speech_model` is unset), which sends the cleaned stereo FLAC or original recording
 to Deepgram. Both build whole lines for each speaker in the order they began. A transcriber
 answers a `MeetingTranscript`: the turns, and whether the mic heard the
 speakers, which the recording keeps in its `speaker_bleed` column (not its capture metadata, which
@@ -68,7 +70,7 @@ touch first, since a name said that isn't listed can be heard as one that is. At
 (`meeting_stt.MOST_MEETING_KEYTERMS`): on a 34-minute call Nova-3 dropped minutes of speech with
 26 or more. Names that can't be read (an unreadable Rolodex or config.yaml) leave the
 recording heard without them. Each recording's request to Deepgram leaves one engine log line as
-it ends, however it ends (`integrations.deepgram.log_listened`, INFO, or WARNING when it failed or
+it ends, however it ends (`listened.log_listened`, INFO, or WARNING when it failed or
 was cancelled): `Deepgram meeting <recording id>`, the seconds Deepgram measured, the bytes sent,
 how long it was open, the HTTP status with Deepgram's `err_msg` or the error, and the words
 returned, never the audio or the words. Deepgram listening has no price in the engine, so no cost

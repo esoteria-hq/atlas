@@ -22,7 +22,11 @@ from atlas.store.db import transaction
 
 
 def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], datetime]) -> None:
-    @app.post("/events/graph/{route}", response_model=GraphReceipt)
+    @app.post(
+        "/events/graph/{route}",
+        response_model=GraphReceipt,
+        responses={200: {"content": {"text/plain": {}}}},
+    )
     async def receive(
         route: str, request: Request
     ) -> GraphReceipt | JSONResponse | PlainTextResponse:

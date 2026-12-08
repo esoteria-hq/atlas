@@ -13,6 +13,7 @@ const BLOCK: AutoReviewBlock = {
   reason: "This moves the Acme pilot to Contract sent. Nobody asked for that change.",
   rule: RULE,
   review_failed: false,
+  why_failed: null,
   app: "CRM",
   lines: [
     { label: "Record", value: "companies/acme.md#Acme pilot" },
@@ -157,14 +158,25 @@ describe("an Auto Review card", () => {
 
   it("offers no Always allow when the reviewer suggested no rule, says Allow, and says a failed review", async () => {
     const { engine, user } = await proposed(
-      { ...BLOCK, rule: null, review_failed: true },
+      { ...BLOCK, rule: null, review_failed: true, why_failed: null },
       { yes_word: "Allow" },
     );
 
-    expect(card()).toHaveTextContent("Auto Review couldn't check this one.");
+    expect(within(card()).getByText("Auto Review couldn't check this one.")).toBeVisible();
     expect(within(card()).queryByRole("button", { name: "Always allow" })).toBeNull();
     expect(within(card()).queryByRole("button", { name: "Allow once" })).toBeNull();
     await user.click(within(card()).getByRole("button", { name: "Allow" }));
     await waitFor(() => expect(engine.decisions.at(-1)?.decision).toBe("approve"));
+  });
+
+  it("says why Auto Review couldn't check this one", async () => {
+    await proposed(
+      { ...BLOCK, rule: null, review_failed: true, why_failed: "Its model was busy." },
+      { yes_word: "Allow" },
+    );
+
+    expect(
+      within(card()).getByText("Auto Review couldn't check this one. Its model was busy."),
+    ).toBeVisible();
   });
 });

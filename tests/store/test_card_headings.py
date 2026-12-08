@@ -2,6 +2,7 @@
 Atlas as its subject, or a dollar figure written nowhere in what the card came from."""
 
 import json
+import time
 
 import pytest
 
@@ -85,6 +86,12 @@ def test_a_comma_after_a_number_never_groups_it() -> None:
     assert checked("Close the $1,200 add-on", "It costs 1,200, billed yearly.") == (
         "Close the $1,200 add-on"
     )
+
+
+def test_a_grouped_figure_that_starts_the_source_vouches_whatever_ends_it() -> None:
+    source = "48,000 is what Globex signed for, paid upfront,"
+
+    assert unwritten_dollars("Globex signed for $48k", source) == []
 
 
 @pytest.mark.parametrize(
@@ -221,6 +228,18 @@ def test_a_space_after_the_dollar_sign_still_vouches() -> None:
     assert unwritten_dollars("Renewal worth $3,000", "Renewal at $ 2000") == ["$3,000"]
 
 
+def test_a_figure_in_millions_or_billions_is_read_at_its_scale() -> None:
+    assert unwritten_dollars("A $48 million deal", "Widgets are $48 each.") == ["$48 million"]
+    assert unwritten_dollars("A $1.2 billion fund", "Fund size: $1.2B") == []
+    assert unwritten_dollars("A $48 thousand deal", "Deal size: 48k") == []
+
+
+def test_a_scale_on_the_next_line_never_scales_a_figure() -> None:
+    assert unwritten_dollars("The fee is $480\nM&A review is next", "Fee: $480 flat") == []
+    assert unwritten_dollars("A $480M deal", "Fee: $480\nM&A review is next") == ["$480M"]
+    assert unwritten_dollars("A $480M deal", "Fee: 480\nM&A review is next") == ["$480M"]
+
+
 @pytest.mark.parametrize(
     "source",
     [
@@ -303,6 +322,337 @@ def test_a_range_and_a_plain_amount_still_vouch() -> None:
 
 
 @pytest.mark.parametrize(
+    ("source", "invented"),
+    [
+        ("Call Sam at +1 415 555 2000", "$2k"),
+        ("Acme Inc, 500 Howard St, San Francisco, CA 94105", "$94k"),
+        ("Ship to 4821 Main St", "$4.8k"),
+        ("Standup moved to 1430", "$1.4k"),
+        ("Upgrade to version 3000", "$3k"),
+        ("Order 48213 shipped", "$48k"),
+        ("Budget: 2025-2026", "$2k"),
+        (json.dumps({"body": "Orders:\n48213\n48214"}), "$48k"),
+        (json.dumps({"body": "Acme Inc\nSan Francisco, CA\n94105"}), "$94k"),
+        (json.dumps({"body": "Total:\n2026 was a good year"}), "$2k"),
+        (json.dumps({"body": "Total:\n2026"}), "$2k"),
+        (json.dumps({"body": "Budget -\n2026\nPlanning notes"}), "$2k"),
+        ("{'url': 'https://acme.com/o/48213', 'name': 'Acme'}", "$48k"),
+    ],
+)
+def test_a_number_with_no_money_mark_or_label_is_not_money(source: str, invented: str) -> None:
+    assert unwritten_dollars(f"Close the {invented} deal", source) == [invented]
+
+
+@pytest.mark.parametrize(
+    ("source", "invented"),
+    [
+        (r"D:\backups\n48213.zip", "$48k"),
+        (r"C:\Revenue\t2026\q4.xlsx", "$2k"),
+        (r"print('Total:\n2026')", "$2k"),
+        (json.dumps({"path": r"D:\backups\n48213.zip"}), "$48k"),
+        (json.dumps({"path": r"C:\Revenue\t2026\q4.xlsx"}), "$2k"),
+    ],
+)
+def test_a_backslash_that_isnt_a_line_break_never_starts_a_line(source: str, invented: str) -> None:
+    assert unwritten_dollars(f"Close the {invented} deal", source) == [invented]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "see https://acme.com/a,b/48213",
+        "see https://acme.com/a,b?ids=1,48213",
+        '{"url":"https:\\/\\/acme.com\\/orders\\/48213"}',
+    ],
+)
+def test_a_number_anywhere_in_a_web_address_is_not_money(source: str) -> None:
+    assert unwritten_dollars("Ship the order worth $48k", source) == ["$48k"]
+
+
+@pytest.mark.parametrize(
+    ("sheet", "figure"),
+    [
+        ("Deal,Link,Amount\nAcme,https://crm.acme.com/d?id=1,12500", "$12,500"),
+        ("Link,Amount\nhttps://crm.acme.com/d/1,2000", "$2,000"),
+        ("| Item | Amount |\n|---|---|\n| Seats | 2000 |", "$2,000"),
+        ("Item\tValue\nSeats\t40\nTotal\t1999", "$1,999"),
+    ],
+)
+def test_an_amount_under_its_column_header_still_vouches(sheet: str, figure: str) -> None:
+    for source in (sheet, json.dumps({"name": "Pipeline.xlsx", "text": sheet})):
+        assert unwritten_dollars(f"Renewal worth {figure} is due", source) == []
+        assert unwritten_dollars("Renewal worth $3k is due", source) == ["$3k"]
+
+
+def test_a_row_of_cells_from_a_sheet_reads_under_its_header() -> None:
+    rows = {"values": [["Deal", "Amount"], ["Acme", "12500"], ["Globex", 2000]]}
+
+    assert unwritten_dollars("Renewals worth $12,500 and $2k", json.dumps(rows)) == []
+
+
+@pytest.mark.parametrize(
+    ("sheet", "figure"),
+    [
+        (json.dumps({"values": [["Deal", "Amount", "Notes"], ["Acme", "12500"]]}), "$12,500"),
+        ("Deal,Amount,\nAcme,12500,", "$12,500"),
+        ("Deal,Amount\n\nAcme,12500", "$12,500"),
+        ("Deal,Stage,Amount\nAcme,Won,\nGlobex,Open,12500", "$12,500"),
+        ("Item,Unit Price\nLaptop,1200", "$1,200"),
+        ("Plan\tSeat Price\nTeam\t1200", "$1,200"),
+        ("Part,Unit Cost\nPanel,1200", "$1,200"),
+        ("Month,Sales\nJan,48000", "$48k"),
+        ("Category,Expenses\nTravel,4800", "$4,800"),
+        ("Date,Description,Debit,Credit\n2026-11-03,AWS,4800,", "$4,800"),
+        ("Account,Bookings\nGlobex,48000", "$48k"),
+        ("Account,Net Revenue\nGlobex,48000", "$48k"),
+        ("Account,Contract\nGlobex,48000", "$48k"),
+        ("Account,Quote\nGlobex,18000", "$18k"),
+        ("Deal | Amount\n--- | ---\nAcme | 12500", "$12,500"),
+        ("Metric,Jan,Feb\nRevenue,12000,15000", "$15k"),
+    ],
+)
+def test_an_amount_in_a_sheet_as_people_and_apis_write_it_vouches(sheet: str, figure: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {figure} is due", sheet) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "invented"),
+    [
+        ("Sam Lee\nHead of Revenue, Globex\n2450 Mission St, San Francisco", "$2,450"),
+        ("Region,Q1,Q2\nWest,48,213", "$48,213"),
+        ("Account,Contract ID\nGlobex,48213", "$48k"),
+        ("Deal,Amount\nAcme,12500\nThanks,\nSam\n4821 Commerce Dr", "$4,821"),
+    ],
+)
+def test_a_line_that_only_looks_like_a_sheet_never_vouches(source: str, invented: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {invented} is due", source) == [invented]
+
+
+def test_a_wide_sheet_reads_in_a_straight_line() -> None:
+    header = ",".join(f"Region {cell}" for cell in range(24_000)) + ",Amount"
+    sheet = header + "\n" + "1,2\n" * 24_000
+
+    start = time.perf_counter()
+    unwritten_dollars("Renewal worth $48k is due", sheet)
+    # Reading the header's money columns again for every row took 37 s for a 16,000-cell header
+    # over 16,000 rows; read once, these take well under a second. The bound leaves room for a
+    # busy machine.
+    assert time.perf_counter() - start < 20
+
+
+@pytest.mark.parametrize(
+    "sheet",
+    ["Deal,Year,Amount\nAcme,2026,1200", "Account\tClose year\nAcme\t2026", "Deal year\t2026"],
+)
+def test_a_year_in_a_sheet_is_not_money(sheet: str) -> None:
+    assert unwritten_dollars("Renewal worth $2k is due", sheet) == ["$2k"]
+
+
+@pytest.mark.parametrize(
+    ("source", "figure"),
+    [
+        ("Budget for 2026: 2000", "$2,000"),
+        ("Total (2026): 1999", "$1,999"),
+        ("Amount 2 (USD): 2000", "$2,000"),
+        ("amount: 2000 per year", "$2,000"),
+        ("Price: 2000 a seat", "$2,000"),
+        ("It costs 1999 per seat", "$1,999"),
+        ("The renewal is priced at 2000", "$2,000"),
+        ("budget 15000 for the pilot", "$15k"),
+        ("They're at 48000 ARR", "$48k"),
+        ("Total due:\u00a02000", "$2,000"),
+        ('{"amount":2000}', "$2,000"),
+        ('{"dealAmount": "12500"}', "$12,500"),
+        ('{"UnitPrice": 1200.5}', "$1,200.50"),
+        ('{"price_per_seat": 1200}', "$1,200"),
+        ('{"deal_size": 48000}', "$48k"),
+        ("discount: 2000", "$2,000"),
+        ("Item,USD\nLaptop,12000", "$12k"),
+        ("{'url': 'https://acme.com/o?ids=1,2', 'amount': 12500}", "$12,500"),
+        ('{"amount_usd": 2000}', "$2,000"),
+        ("Revenue YTD: 2000", "$2,000"),
+        ("Signed at 2,000 ARR", "$2,000"),
+    ],
+)
+def test_a_labelled_or_priced_amount_vouches(source: str, figure: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {figure} is due", source) == []
+    assert unwritten_dollars("Renewal worth $3k is due", source) == ["$3k"]
+
+
+@pytest.mark.parametrize(
+    ("source", "figure"),
+    [
+        ("**Budget:** 50000\n**Timeline:** Q1", "$50k"),
+        ("*Deal size:* 40000", "$40k"),
+        ("Budget: **50000**", "$50k"),
+        ("Budget: ~50000", "$50k"),
+        ("Budget: about 50000", "$50k"),
+        ("Budget — 50000", "$50k"),
+        ("They're currently paying 36000 annually for the old tool.", "$36k"),
+        ("They pay 36000 a year.", "$36k"),
+        ("The quote is 18000 for the year.", "$18k"),
+        ("We'll send an invoice for 12450 tomorrow.", "$12,450"),
+        ("Hi Sam, the renewal is 48000 for next year.", "$48k"),
+        ("Gross profit: 48000", "$48k"),
+        ("Net income: 48000", "$48k"),
+        ("Sales: 48000\nExpenses: 12000", "$12k"),
+        ("Bookings this week: 48000", "$48k"),
+        ("Amount due 12450.00 by Jan 15", "$12,450"),
+        ("Pro plan: 9999/yr", "$9,999"),
+        ("The team plan is 1500 per month.", "$1,500"),
+        ("MRR now 15400 after the Globex upgrade", "$15,400"),
+        ("the Globex deal is 48000, can you chase legal?", "$48k"),
+        ("Their budget was 50000 last year.", "$50k"),
+        ("They raised $48 million in October.", "$48M"),
+        ("They raised $48 million in October.", "$48 million"),
+    ],
+)
+def test_an_amount_as_mail_and_chat_write_it_vouches(source: str, figure: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {figure} is due", source) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "invented"),
+    [
+        ("Globex has 1,200 seats on the old plan.", "$1,200"),
+        ("Globex has 48k followers on LinkedIn.", "$48k"),
+        ("Total: 1500 emails sent this week", "$1,500"),
+        ("Invoice 1042 is attached.", "$1,042"),
+        ("Expense report\nCost center: 4100\nApprover: Lee", "$4,100"),
+        ("Remit payment to:\n4821 Commerce Dr, Dallas TX", "$4,821"),
+        ("Budget: 1600 Amphitheatre Parkway", "$1,600"),
+    ],
+)
+def test_a_count_or_a_document_number_is_not_money(source: str, invented: str) -> None:
+    assert unwritten_dollars(f"Renewal worth {invented} is due", source) == [invented]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "Price: 2026 edition",
+        "Deal ID: 2000",
+        "Amount of seats: 2000",
+        '{"deal_id": 48213}',
+        '{"year":2026}',
+        '{"amount_minor": 48000}',
+    ],
+)
+def test_a_label_for_something_else_is_not_money(source: str) -> None:
+    figure = "$48k" if "48" in source else "$2k"
+
+    assert unwritten_dollars(f"Renewal worth {figure} is due", source) == [figure]
+
+
+@pytest.mark.parametrize(
+    ("source", "invented", "figure"),
+    [
+        ("Active users: 12,000 as of this week. Budget: $9,000.", "$12k", "$9,000"),
+        ("Globex seats: 48,000 across all regions. Price: 96,000.", "$48k", "$96k"),
+        ("Employees: 4,800\nRevenue: 1,200,000", "$4,800", "$1.2M"),
+        ("Followers: 48k\nDeal size: 30k", "$48k", "$30k"),
+        ('Name,Employees,Revenue\nGlobex,"4,800","$1,200,000"', "$4,800", "$1.2M"),
+        ("Name\tEmployees\tRevenue\nGlobex\t4,800\t1,200,000", "$4,800", "$1.2M"),
+        ("| Name | Seats | Price |\n|---|---|---|\n| Globex | 4,800 | 12,000 |", "$4,800", "$12k"),
+    ],
+)
+def test_a_counts_grouped_number_is_not_money(source: str, invented: str, figure: str) -> None:
+    assert unwritten_dollars(f"Globex is worth {invented}", source) == [invented]
+    assert unwritten_dollars(f"Globex is worth {figure}", source) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "figure"),
+    [
+        ("Price for 10 users: 12,000", "$12k"),
+        ("Cost for 50 seats: 12,000", "$12k"),
+        ("Revenue this year: 480,000", "$480k"),
+        ("Revenue last 30 days: 48,000 (up 12%)", "$48k"),
+        ("Sales from existing customers: 48,000", "$48k"),
+        ("Total contract value over 3 years: 144,000", "$144k"),
+        (json.dumps({"text": "Revenue from new customers: 48,000"}), "$48k"),
+        ("Dana: Revenue last 30 days: 48,000", "$48k"),
+        ("Revenue last 30 days: 84000", "$84k"),
+        ("Price for 10 users: 12000", "$12k"),
+        ("Spend this quarter across users: 22000", "$22k"),
+        (json.dumps({"revenue_last_30_days": 84000}), "$84k"),
+    ],
+)
+def test_a_money_label_that_names_a_count_after_it_still_vouches(source: str, figure: str) -> None:
+    assert unwritten_dollars(f"Globex is worth {figure}", source) == []
+
+
+@pytest.mark.parametrize(
+    "source", ["Total users: 48,000", "Total users: 48000", "Amount of seats: 48,000"]
+)
+def test_a_count_after_a_money_word_is_still_a_count(source: str) -> None:
+    assert unwritten_dollars("Globex is worth $48k", source) == ["$48k"]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "We can renew at €48,000 per year.",
+        "We can renew at € 48k per year.",
+        "We can renew at 48,000 EUR per year.",
+        "Renewal: EUR 48000",
+        "Renewal at £48k.",
+        "Renewal at 48,000 pounds.",
+        "Renewal at CA$48,000.",
+        "Renewal at A$ 48,000.",
+        "Renewal at NZ$48,000.",
+        "Renewal at HK$48,000.",
+        "Renewal at S$48,000.",
+        "Renewal at NT$48,000.",
+        "Renewal at MX$48,000.",
+        "Renewal at R$48,000.",
+        "Price: ¥48,000",
+        json.dumps({"deal": {"amount": 48000, "currency": "EUR"}}),
+        json.dumps({"deal": {"amount": "48000", "currency": "EUR"}}),
+        json.dumps({"Amount": 48000, "CurrencyIsoCode": "GBP"}, indent=1),
+        "Invoice total: 48,000.00 CZK",
+        "Total due 48,000.00 TWD",
+        "Renewal: CZK 48,000",
+        "Amount (EUR): 48,000",
+        "Revenue (eur): 48000",
+        "Sheet: EU\nAccount,Revenue (EUR)\nGlobex,48000",
+        json.dumps({"deal": "Globex", "amount_eur": 48000}),
+        json.dumps({"properties": {"amount": "48000", "deal_currency_code": "EUR"}}),
+        json.dumps({"Invoices": [{"CurrencyCode": "EUR", "Total": 48000.0}]}),
+        json.dumps({"Invoice": {"CurrencyRef": {"value": "TWD"}, "TotalAmt": 48000.0}}),
+        "Total 48,000€",
+        "Amount EUR: 48000",
+        json.dumps({"revenue_eur": 48000}),
+        "Account,Amount EUR,Stage\nAcme,48000,Won",
+        "| Account | Value (EUR) |\n|---|---|\n| Acme | 48,000 |",
+    ],
+)
+def test_an_amount_in_another_currency_never_vouches_for_dollars(source: str) -> None:
+    assert unwritten_dollars("A $48k renewal", source) == ["$48k"]
+    assert unwritten_dollars("A $48k renewal", f"{source}\nGlobex: US$48,000") == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "TOP DEAL: $48,000",
+        "AMD renewal: $48,000",
+        "ALL ACCOUNTS: $48,000",
+        "PHP rebuild quote: $48,000",
+        "Acme (all in): $48,000",
+        "Globex renewal, ALL-IN total: $48,000",
+        "EUR 44,000 = $48,000",
+        "Amount: $48,000 (EUR 44,000)",
+        json.dumps({"all_time_revenue": 48000}),
+        json.dumps({"top_deal_amount": 48000}),
+        json.dumps({"svc_fee": 48000}),
+    ],
+)
+def test_a_currency_code_away_from_the_figure_never_blocks_it(source: str) -> None:
+    assert unwritten_dollars("A $48k renewal", source) == []
+
+
+@pytest.mark.parametrize(
     ("heading", "source"),
     [
         ("Close the $48k add-on", "amount 48000usd"),
@@ -310,6 +660,9 @@ def test_a_range_and_a_plain_amount_still_vouch() -> None:
         ("Pay $9 now", "amount 9usd"),
         ("Pay $9 now", "amount 9 Dollars"),
         ("Pay $1,299 now", "total $1,299.00"),
+        ("Globex owes $48,000", "INVOICE\nAMOUNT DUE$48,000.00\nDUE DATE Dec 31, 2026"),
+        ("Globex owes $48,000", "NET$48,000.00"),
+        ("Globex owes $48,000", "AMT$48,000.00"),
     ],
 )
 def test_a_figure_named_in_dollars_vouches_in_any_case(heading: str, source: str) -> None:
@@ -381,3 +734,29 @@ def test_a_dollar_figure_on_money_in_another_currency_is_refused() -> None:
     assert other_money(payload)
     assert checked("Buy the $1,299 pass", source, other_currency=True) is None
     assert checked("Buy the SaaStr pass", source, other_currency=True) == "Buy the SaaStr pass"
+
+
+def test_a_card_full_of_dollar_figures_reads_a_large_source_in_a_straight_line() -> None:
+    amounts = range(1_001, 1_000_000, 769)
+    text = " ".join(f"${amount:,}" for amount in amounts)
+    source = " ".join(f"{amount:,}" for amount in range(1_000, 126_000))
+
+    start = time.perf_counter()
+    unwritten = unwritten_dollars(text, source)
+    # Each of the card's 1,300 figures against each of the source's 125,000 took 10 s; sorted
+    # once, they take well under one. The bound leaves room for a busy machine.
+    assert time.perf_counter() - start < 5
+    assert unwritten == [f"${amount:,}" for amount in amounts if amount >= 126_000]
+
+
+@pytest.mark.parametrize("figure", ["1", "1,000"])
+def test_a_source_of_one_small_number_over_and_over_reads_in_a_straight_line(figure: str) -> None:
+    source = f"{figure} " * 150_000
+
+    start = time.perf_counter()
+    unwritten = unwritten_dollars(f"Pay ${figure} now", source)
+    # Every copy of a number the card names ran the label and currency checks: 300 KB took 7 s.
+    # A number that can't be money, or one already found, skips them. The bound leaves room for a
+    # busy machine.
+    assert time.perf_counter() - start < 5
+    assert unwritten == ([] if "," in figure else [f"${figure}"])

@@ -59,6 +59,11 @@ def redact(text: str, values: set[str]) -> str:
     return text
 
 
+def holds_any(text: str, values: set[str]) -> bool:
+    """Whether `text` is one of `values`, or holds one in a form `redact` hides."""
+    return text in values or redact(text, values) != text
+
+
 def _longest_first(values: Iterable[str]) -> list[str]:
     """Longest first, so a value inside another (a username in its password) hides it whole."""
     return sorted(values, key=len, reverse=True)

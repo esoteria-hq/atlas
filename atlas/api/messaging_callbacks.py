@@ -30,7 +30,11 @@ MOST_BYTES = 256 * 1024
 def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], datetime]) -> None:
     """Add independently authenticated provider routes; callback receipt never starts a send."""
 
-    @app.post("/events/twilio/{route}")
+    @app.post(
+        "/events/twilio/{route}",
+        response_class=Response,
+        responses={200: {"content": {"application/xml": {}}, "description": "TwiML"}},
+    )
     async def twilio(route: str, request: Request) -> Response:
         return await _receive("twilio", route, request, database, clock)
 
@@ -38,7 +42,7 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
     async def whatsapp(route: str, request: Request) -> Response:
         return await _receive("whatsapp_business", route, request, database, clock)
 
-    @app.get("/events/whatsapp_business/{route}")
+    @app.get("/events/whatsapp_business/{route}", response_class=PlainTextResponse)
     async def challenge(route: str, request: Request) -> Response:
         refused = refuser(database, "whatsapp_business", route, clock)
         bound = _current(database, "whatsapp_business", route)

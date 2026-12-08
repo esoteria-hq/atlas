@@ -9,7 +9,13 @@ from typing import Any
 import httpx
 
 from atlas.connections import contacts
-from atlas.connections.reach import NotConnected, Reach, not_allowed
+from atlas.connections.reach import (
+    NotConnected,
+    Reach,
+    not_allowed,
+    products_on_connecting,
+    providers_doing,
+)
 from atlas.integrations.contact_types import Contact, PeopleFound
 from atlas.integrations.errors import ProviderError
 from atlas.store.connections import PROVIDER_NAMES
@@ -19,9 +25,14 @@ from atlas.tools.connected import reach_from, reachable_from
 from atlas.tools.mac_contacts import mac_people
 from atlas.tools.registry import Account, JsonObject, Step, ToolContext, register, tool_error
 
-_NO_CONTACTS = (
-    "No contacts are connected. Ask the user to connect Google or Microsoft on the Connectors page."
-)
+
+def _no_contacts() -> str:
+    names = " or ".join(
+        PROVIDER_NAMES[provider]
+        for provider in providers_doing("contacts")
+        if "contacts" in products_on_connecting(provider)
+    )
+    return f"No contacts are connected. Ask the user to connect {names} on the Connectors page."
 
 
 async def contacts_find(args: JsonObject, context: ToolContext) -> str:
@@ -38,7 +49,7 @@ async def contacts_find(args: JsonObject, context: ToolContext) -> str:
     except NotConnected as error:
         return tool_error(str(error))
     if not reaches:
-        return tool_error(_NO_CONTACTS)
+        return tool_error(_no_contacts())
     allowed = [reach for reach in reaches if reach.allows("contacts")]
     if not allowed:
         return tool_error(not_allowed(reaches, "contacts"))

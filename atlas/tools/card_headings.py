@@ -8,8 +8,8 @@ if TYPE_CHECKING:
 
 
 def give_heading(context: "ToolContext", heading: object) -> None:
-    """The heading the model wrote for the cards this call made, each checked against what it came
-    from: its own fields and the chat. None: the call gave none."""
+    """The heading the model wrote for the cards this call made, checked against what they came
+    from: their fields and the chat. None: the call gave none."""
     from atlas.store import approvals, card_headings, sessions
 
     if heading is None:

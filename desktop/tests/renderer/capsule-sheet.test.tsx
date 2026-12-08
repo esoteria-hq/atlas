@@ -212,6 +212,9 @@ describe("the user's words", () => {
 
 describe("the wave", () => {
   function stubMic() {
+    const worklet: { port: { onmessage: ((event: { data: unknown }) => void) | null } } = {
+      port: { onmessage: null },
+    };
     vi.stubGlobal(
       "AudioContext",
       class {
@@ -225,24 +228,36 @@ describe("the wave", () => {
       "AudioWorkletNode",
       class {
         port = { onmessage: null, postMessage: () => undefined };
+        constructor() {
+          worklet.port = this.port;
+        }
       },
     );
     vi.stubGlobal("navigator", {
       ...navigator,
       mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
     });
+    return (takeId: string) =>
+      act(() =>
+        worklet.port.onmessage?.({
+          data: { kind: "audio", takeId, pcm: new Float32Array([0.25]) },
+        }),
+      );
   }
 
-  it("breathes down until the mic is live, then follows the voice", async () => {
-    stubMic();
+  it("breathes down until the mic gives its first samples, then follows the voice", async () => {
+    const samples = stubMic();
     const capsule = openCapsule();
     capsule.view({ kind: "listening" });
     const capsuleGlass = () => document.querySelector(".capsule");
     const beforeTheMic = capsuleGlass()?.getAttribute("data-mic");
 
     await capsule.mic({ kind: "open", takeId: "take-1" });
+    const connected = capsuleGlass()?.getAttribute("data-mic");
+    samples("take-1");
 
     expect(beforeTheMic).toBe("opening");
+    expect(connected).toBe("opening");
     expect(capsuleGlass()).not.toHaveAttribute("data-mic");
   });
 

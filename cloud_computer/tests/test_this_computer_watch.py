@@ -27,6 +27,7 @@ from tests.test_this_computer_window import (
     close_the_window_as_the_user_does,
     holder,
     quit_chrome_as_its_last_window_closes,
+    take_over_in_a_window,
     until,
 )
 
@@ -158,7 +159,7 @@ def test_a_window_the_user_closed_keeps_what_they_did_in_their_password_manager(
     monkeypatch.setattr(BrowserManagers, "save", recorded)
     with on_this_computer(data_dir, proxy=local_proxy(), chrome=recording_chrome) as service:
         assert navigate(service, f"{pages}/pricing.html").status_code == 200
-        assert service.post("/screen/take-over", json={"task_id": "here"}).status_code == 200
+        assert take_over_in_a_window(service).status_code == 200
         saved.clear()
 
         close_the_window_as_the_user_does(data_dir, "here")

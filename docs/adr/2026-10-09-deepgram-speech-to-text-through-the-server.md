@@ -1,5 +1,9 @@
 # Speech-to-text is Deepgram Nova-3, streamed through the server
 
+Status: amended (2026-12-07) by
+`2026-12-07-atlas-hears-the-user-on-their-own-computer-by-default.md`: Dictate, Compose and
+meetings are heard by a local model unless the user chooses Deepgram.
+
 Dictate, Compose and orb voice transcribe with Deepgram Nova-3 on its streaming v1 Listen
 endpoint, replacing the OpenAI transcription the repo structure spec first named, because we hold
 a Deepgram subscription and old Atlas shipped and tuned exactly this path. Audio goes desktop →

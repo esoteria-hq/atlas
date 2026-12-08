@@ -1,9 +1,10 @@
-// A card's live look at a cloud computer, 16:10 and view-only.
+// A card's live look at a cloud computer or Atlas's Chrome, 16:10 and view-only.
 import { useStore } from "@nanostores/react";
 import { useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
 import { useScreenStore } from "../../store/screen";
 import { useScreenStream } from "./screen-stream";
+import { isCloudComputer, pictureOf, placeWords } from "./screen-words";
 
 const PILL =
   "pointer-events-none rounded-full bg-black/85 px-3 py-1.5 text-meta font-bold text-white";
@@ -22,9 +23,17 @@ export function ScreenPreview({
   const engine = useEngine();
   const screen = useScreenStore();
   const drawing = useStore(screen.$drawing);
+  const place = useStore(screen.$screen);
   const mirrored = drawing !== null && drawing.sessionId === sessionId;
   const target = useRef<HTMLDivElement>(null);
-  useScreenStream(engine, screen, { sessionId, taskId }, target, !mirrored, { shared: false });
+  useScreenStream(
+    engine,
+    screen,
+    { sessionId, taskId },
+    target,
+    mirrored ? null : pictureOf(place),
+    { shared: false },
+  );
   return (
     <div className="group relative aspect-[16/10] w-full overflow-hidden rounded-inset bg-[#15141a]">
       {mirrored ? (
@@ -39,7 +48,11 @@ export function ScreenPreview({
       ) : (
         <button
           type="button"
-          aria-label="Take over the cloud computer"
+          aria-label={
+            isCloudComputer(place)
+              ? "Take over the cloud computer"
+              : `Take over ${placeWords(place.browser).name}`
+          }
           onClick={onTakeOver}
           className="absolute inset-0 grid cursor-pointer place-items-center outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-ink)]"
         >

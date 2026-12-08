@@ -1,20 +1,31 @@
-"""Transcribe a retained recording with local Parakeet and Nemotron models."""
+"""Transcribe a recording with local Parakeet and Nemotron models: a meeting's, or one the user
+sent in chat."""
 
 import asyncio
 import logging
 import string
 import tempfile
+import time
 import wave
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterable, Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from atlas import paths
+from atlas.integrations.deepgram import UNREADABLE, ListenFailed, Transcript, transcript_of
+from atlas.listened import Listened, log_listened
+from atlas.local_models import (
+    Installed,
+    LocalModels,
+    LocalModelsUnavailable,
+    ModelState,
+    on_disk,
+)
+from atlas.speech_models import SPEAKER_LABELS, LocalModel
 from atlas.voice.bleed import RATE, cancel_bleed, stereo_samples
-from atlas.voice.meeting_model import MeetingModel, meeting_model
 from atlas.voice.meeting_stt import (
     Json,
     MeetingTranscript,
@@ -60,8 +71,9 @@ class _Diarized(BaseModel):
 
 
 class ParakeetMeetings:
-    def __init__(self, model: Callable[[], Awaitable[MeetingModel]] = meeting_model) -> None:
+    def __init__(self, model: LocalModel, installed: Callable[[], Awaitable[Installed]]) -> None:
         self._model = model
+        self._installed = installed
         self._slot = asyncio.Lock()
 
     async def transcribe(
@@ -73,13 +85,206 @@ class ParakeetMeetings:
         keyterms: Sequence[str] = (),
     ) -> MeetingTranscript:
         async with self._slot:
-            model = await self._model()
+            installed = await self._installed()
             with tempfile.TemporaryDirectory(prefix="atlas-meeting-") as temporary:
-                return await _hear(model, Path(temporary), audio, speakers, asides)
+                return await _hear(installed, self._model, Path(temporary), audio, speakers, asides)
+
+
+class _NoSound(Exception):
+    """The file has no sound track: a silent video."""
+
+
+class _Unreadable(Exception):
+    """av couldn't read the file as a recording or a video."""
+
+
+@dataclass
+class _Going:
+    closed: str = "not ready"
+    seconds: float | None = None
+    bytes: int = 0
+    words: int = 0
+    failed: bool = True
+
+
+class ParakeetFiles:
+    """A recording or video the user sent in chat, heard by `model` once it is on disk, one file
+    at a time. Each file leaves one line (`log_listened`)."""
+
+    def __init__(self, model: LocalModel, models: LocalModels) -> None:
+        self._model = model
+        self._models = models
+        self._slot = asyncio.Lock()
+
+    async def transcribe(
+        self, audio: AsyncIterable[bytes], media_type: str, *, about: str | None = None
+    ) -> Transcript:
+        """Its turns, each voice "Speaker 1", "Speaker 2" in the order they first speak, and how
+        long it runs. Any kind av reads, so `media_type` is only the caller's. Raises
+        ListenFailed with why, in words for the model."""
+        began = time.monotonic()  # real clock: measures how long the listening took
+        going = _Going()
+        try:
+            async with self._slot:
+                installed = await self._ready(going)
+                with tempfile.TemporaryDirectory(prefix="atlas-file-") as folder:
+                    transcript = await self._hear(installed, audio, Path(folder), going)
+            going.failed = False
+            return transcript
+        except _NoSound:
+            going.closed = "no sound"
+            raise ListenFailed(_NO_SOUND) from None
+        except _Unreadable as unreadable:
+            going.closed = f"unreadable ({unreadable})"
+            raise ListenFailed(UNREADABLE) from None
+        except (OSError, RuntimeError, ValueError) as error:
+            going.closed = f"error {type(error).__name__} while {going.closed}"
+            raise ListenFailed(_NOT_READY["installed"]) from None
+        except asyncio.CancelledError:
+            going.closed = f"cancelled while {going.closed}"
+            raise
+        finally:
+            log_listened(
+                Listened(
+                    "Parakeet",
+                    "file",
+                    about,
+                    going.seconds,
+                    going.bytes,
+                    time.monotonic() - began,  # real clock: measures how long the listening took
+                    going.closed,
+                    going.failed,
+                    going.words,
+                )
+            )
+
+    async def _ready(self, going: _Going) -> Installed:
+        installed = on_disk(self._model)
+        if installed is None:
+            state = self._models.state(self._model)
+            if state in ("missing", "failed"):
+                self._models.want(self._model)
+            going.closed = f"not ready: model {state}"
+            raise ListenFailed(_NOT_READY[state])
+        going.closed = "downloading the speaker labels"
+        with suppress(LocalModelsUnavailable):
+            return await self._models.fetch(self._model, SPEAKER_LABELS)
+        return installed
+
+    async def _hear(
+        self, installed: Installed, audio: AsyncIterable[bytes], folder: Path, going: _Going
+    ) -> Transcript:
+        sent, sound, inputs, output = (folder / name for name in ("sent", "sound.wav", "in", "out"))
+        going.closed = "receiving"
+        going.bytes = await _kept(audio, sent)
+        going.closed = "decoding"
+        going.seconds = await _in_thread(lambda: _mono(sent, sound))
+        inputs.mkdir()
+        windows = await _in_thread(lambda: _windows(sound, 0, inputs))
+        words: list[Json] = []
+        if windows:
+            going.closed = "hearing"
+            output.mkdir()
+            await installed.run(
+                "transcribe",
+                str(inputs),
+                "--model",
+                str(installed.weights(self._model)),
+                "--device",
+                "cpu",
+                "--word-times",
+                "--format",
+                "json",
+                "--output-dir",
+                str(output),
+                "--concurrency",
+                "1",
+            )
+            words, _ = await asyncio.to_thread(_words, output, windows)
+        if words and on_disk(SPEAKER_LABELS) is not None:
+            going.closed = "telling voices apart"
+            assign_speakers(words, await _diarize(installed, sound))
+        _fill_speakers(words)
+        going.closed = f"finished after {len(windows)} window{'' if len(windows) == 1 else 's'}"
+        going.words = len(words)
+        return await asyncio.to_thread(transcript_of, words, going.seconds)
+
+
+_NO_SOUND = "This file has no sound, so there is nothing to listen to."
+_TRY_LATER = (
+    "Atlas is still downloading its speech model, so it can't listen to this recording yet."
+    " Tell the user, and read it again in a minute or two."
+)
+_NOT_READY: dict[ModelState, str] = {
+    "missing": _TRY_LATER,
+    "downloading": _TRY_LATER,
+    "failed": (
+        "Atlas's speech model didn't download, so it can't listen to this recording yet. It is"
+        " trying again: read it again in a few minutes."
+    ),
+    "unsupported": (
+        "Atlas can't listen to audio on this engine's computer: its speech model runs on a Mac or"
+        " a Linux engine."
+    ),
+    "installed": "Atlas's speech model couldn't hear this recording. Try again soon.",
+}
+
+
+async def _kept(audio: AsyncIterable[bytes], path: Path) -> int:
+    size = 0
+    with path.open("wb") as file:
+        async for chunk in audio:
+            await asyncio.to_thread(file.write, chunk)
+            size += len(chunk)
+    return size
+
+
+def _mono(source: Path, target: Path) -> float:
+    # Only once a file is heard: loading av's FFmpeg libraries slows the engine's start.
+    import av
+    import av.error
+
+    try:
+        with av.open(str(source)) as recording:
+            if not recording.streams.audio:
+                raise _NoSound
+            resampler = av.AudioResampler(format="s16", layout="mono", rate=RATE)
+            frames = 0
+            with wave.open(str(target), "wb") as written:
+                written.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+                for frame in chain(recording.decode(recording.streams.audio[0]), [None]):
+                    for part in resampler.resample(frame):
+                        written.writeframesraw(bytes(part.planes[0])[: part.samples * 2])
+                        frames += part.samples
+    except av.error.FFmpegError as error:
+        raise _Unreadable(type(error).__name__) from error
+    return frames / RATE
+
+
+def _fill_speakers(words: list[Json]) -> None:
+    labelled = [word["speaker"] for word in words if "speaker" in word]
+    last = labelled[0] if labelled else 0
+    for word in words:
+        last = word.setdefault("speaker", last)
+
+
+async def _in_thread[T](work: Callable[[], T]) -> T:
+    running = asyncio.get_running_loop().run_in_executor(None, work)
+    try:
+        return await asyncio.shield(running)
+    except asyncio.CancelledError:
+        with suppress(Exception):
+            await running
+        raise
 
 
 async def _hear(
-    model: MeetingModel, folder: Path, audio: Path, speakers: list[Json], asides: list[Json]
+    installed: Installed,
+    model: LocalModel,
+    folder: Path,
+    audio: Path,
+    speakers: list[Json],
+    asides: list[Json],
 ) -> MeetingTranscript:
     remote, mic = folder / "remote.wav", folder / "mic.wav"
     inputs = folder / "windows"
@@ -89,12 +294,11 @@ async def _hear(
         return MeetingTranscript([], speaker_bleed=late is not None)
     output = folder / "words"
     output.mkdir()
-    await _run(
-        model.executable,
+    await installed.run(
         "transcribe",
         str(inputs),
         "--model",
-        str(model.parakeet),
+        str(installed.weights(model)),
         "--device",
         "cpu",
         "--word-times",
@@ -107,9 +311,9 @@ async def _hear(
     )
     far_words, mic_words = await asyncio.to_thread(_words, output, windows)
     if far_words and not speakers:
-        speakers = await _diarize(model, remote)
+        speakers = await _diarize(installed, remote)
     if len(mic_words) >= 40 and room_audio(len(far_words), len(mic_words)):
-        assign_speakers(mic_words, await _diarize(model, mic))
+        assign_speakers(mic_words, await _diarize(installed, mic))
     turns = await asyncio.to_thread(turns_from_words, far_words + mic_words, speakers, asides)
     return MeetingTranscript(turns, speaker_bleed=late is not None)
 
@@ -117,13 +321,7 @@ async def _hear(
 async def _prepare(
     audio: Path, remote: Path, mic: Path, inputs: Path
 ) -> tuple[float | None, list[_Window]]:
-    work = asyncio.get_running_loop().run_in_executor(None, _channels, audio, remote, mic, inputs)
-    try:
-        return await asyncio.shield(work)
-    except asyncio.CancelledError:
-        with suppress(Exception):
-            await work
-        raise
+    return await _in_thread(lambda: _channels(audio, remote, mic, inputs))
 
 
 def _channels(
@@ -179,15 +377,14 @@ def _words(output: Path, windows: list[_Window]) -> tuple[list[Json], list[Json]
     return channels
 
 
-async def _diarize(model: MeetingModel, track: Path) -> list[Json]:
+async def _diarize(installed: Installed, track: Path) -> list[Json]:
     output = track.with_suffix(".json")
     try:
-        await _run(
-            model.executable,
+        await installed.run(
             "diarize",
             str(track),
             "--model",
-            str(model.diarizer),
+            str(installed.weights(SPEAKER_LABELS)),
             "--device",
             "cpu",
             "--preset",
@@ -206,22 +403,3 @@ async def _diarize(model: MeetingModel, track: Path) -> list[Json]:
         for part in heard.segments
         if part.end > part.start
     ]
-
-
-async def _run(executable: Path, *args: str) -> None:
-    process = await asyncio.create_subprocess_exec(
-        str(executable),
-        *args,
-        env=paths.program_environment(),
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.DEVNULL,
-    )
-    try:
-        status = await process.wait()
-    except asyncio.CancelledError:
-        with suppress(ProcessLookupError):
-            process.kill()
-        await process.wait()
-        raise
-    if status:
-        raise RuntimeError(f"Local meeting {args[0]} exited with status {status}")

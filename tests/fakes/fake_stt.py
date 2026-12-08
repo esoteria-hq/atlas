@@ -2,8 +2,14 @@
 
 from dataclasses import dataclass, field
 
-from atlas.integrations.deepgram import Listening
-from atlas.voice.stt import OnPartial, SpeechToTextUnavailable
+from atlas.listened import Listening
+from atlas.voice.stt import (
+    OnChecked,
+    OnPartial,
+    SpeechToTextBroken,
+    SpeechToTextDownloadFailed,
+    SpeechToTextUnavailable,
+)
 
 
 @dataclass
@@ -35,6 +41,8 @@ class ScriptedSpeechToText:
     text: str = ""
     partials: list[str] = field(default_factory=list[str])
     unavailable: bool = False
+    broken: bool = False
+    download_failed: bool = False
     streams: list[ScriptedStream] = field(default_factory=list[ScriptedStream])
     # Each take's kind and id, as it was opened.
     opened: list[tuple[Listening, str | None]] = field(
@@ -45,12 +53,17 @@ class ScriptedSpeechToText:
         self,
         on_partial: OnPartial | None = None,
         *,
+        on_checked: OnChecked | None = None,
         kind: Listening = "dictation",
         take_id: str | None = None,
     ) -> ScriptedStream:
         self.opened.append((kind, take_id))
         if self.unavailable:
             raise SpeechToTextUnavailable("scripted outage")
+        if self.broken:
+            raise SpeechToTextBroken("scripted wrong copy")
+        if self.download_failed:
+            raise SpeechToTextDownloadFailed("scripted download cut")
         stream = ScriptedStream(self.text, self.partials, on_partial)
         self.streams.append(stream)
         return stream

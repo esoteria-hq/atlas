@@ -201,8 +201,9 @@ def category(args: JsonObject, context: ToolContext) -> str:
     )
     if card_headings.unwritten_dollars("\n".join([reason, str(headline or "")]), source):
         return tool_error(
-            "The reason or headline names a dollar figure nothing the brief read writes; state "
-            "only figures its sources show."
+            "The reason or headline names a dollar figure nothing the brief read writes as "
+            "money; state only figures its sources write as an amount (with $, USD, a money "
+            "label such as Amount or Budget, or under a money column)."
         )
     execution_cards.categorize(context.database, task.id, str(chosen), reason.strip())
     if isinstance(headline, str):

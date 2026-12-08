@@ -20,7 +20,7 @@ export function CapsuleLine({
 }) {
   const shown = words.replace(/…$/, "");
   const { box, mirror } = useMeasuredWidth<HTMLSpanElement>(shown, fitLine);
-  const cap = useEscCap(going) || (going && escNow);
+  const cap = useEscCap(going) || escNow;
   return (
     <>
       <span className="capsule-line" aria-label="What Atlas is doing" ref={box}>

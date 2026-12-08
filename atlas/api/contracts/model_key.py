@@ -93,6 +93,38 @@ class SubscriptionView(BaseModel):
     note: str | None
 
 
+# Each company that can get some of what Atlas reads: a model provider, or a service the engine
+# holds a key for.
+type RecipientName = Literal[
+    "openai",
+    "anthropic",
+    "openrouter",
+    "deepseek",
+    "kimi",
+    "gemini",
+    "model-server",
+    "typesafe",
+    "deepgram",
+    "tavily",
+    "perplexity",
+    "blitz",
+    "langfuse",
+]
+
+
+class DataRecipient(BaseModel):
+    """A company that can get some of what Atlas reads from a connected app under the settings
+    and keys Atlas has now, and what it gets, in the user's words. Connect's notice names each
+    before a sign-in opens."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: RecipientName
+    shown: str
+    gets: str
+    runs_atlas: bool = Field(description="The AI Atlas runs on, which gets everything it reads.")
+
+
 class ModelKeyView(BaseModel):
     """Settings › Model: whose key calls go out on, the Plan the gateway named (None with no
     gateway), the saved key's provider and model, when it was saved, and when the provider
@@ -112,6 +144,10 @@ class ModelKeyView(BaseModel):
     notes: list[str]
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
+    recipients: list[DataRecipient] = Field(
+        description="Every company that can get what Atlas reads, the AI it runs on first; none"
+        " runs Atlas while it has no AI."
+    )
 
 
 class ModelKeyGetParams(BaseModel):

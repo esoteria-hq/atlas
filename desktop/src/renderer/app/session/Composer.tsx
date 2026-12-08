@@ -10,7 +10,7 @@ import { PromptField } from "../../components/ui/prompt-field";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { READ_COLUMN } from "../../components/page";
-import type { MessageFile, SentFiles, SentWith } from "../../store/chat";
+import { type MessageFile, type SentFiles, type SentWith, StoppedOpening } from "../../store/chat";
 import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
@@ -62,6 +62,7 @@ export function Composer({
   const key = stopKey(turn);
   useEscapeStops(key, inTheBox, onStop);
   const handOver = useHandOver(sessionId, onSendFiles);
+  const waitsOnNewChat = handOver.busy && sessionId === null;
   const [from, setFrom] = useState<string | null>(null);
   if (from !== null && !text.trim()) setFrom(null);
   const shownFrom = from;
@@ -97,6 +98,7 @@ export function Composer({
     let sent: MessageFile[] = [];
     if (files.files.length > 0) {
       const went = await handOver.files(files.files);
+      if (went.kind === "stopped") return;
       if (went.kind === "refused") {
         files.keep(went.why);
         return;
@@ -157,8 +159,8 @@ export function Composer({
           />
           {!inTheBox && key === null && !quiet && <VoiceKeysHint said={started} />}
           <SendKey
-            stopKey={key !== null && !inTheBox}
-            stopping={key === "stopping"}
+            stopKey={(key !== null && !inTheBox) || waitsOnNewChat}
+            stopping={key === "stopping" && !waitsOnNewChat}
             disabled={!canSend || handOver.busy}
             ready={!!text.trim()}
             onStop={onStop}
@@ -220,7 +222,12 @@ function SendKey({
       aria-label={stopping ? "Stopping" : "Stop"}
       title={stopping ? "Stopping" : "Stop"}
       disabled={stopping}
-      onClick={onStop}
+      onClick={(event) => {
+        // A Stop that ends at once turns this key into Send before the click is done, which
+        // would send the box.
+        event.preventDefault();
+        onStop();
+      }}
     >
       <Icon name="stop" size="s" />
     </Button>
@@ -281,7 +288,11 @@ function useEscapeStops(
 }
 
 type HandOver =
-  { kind: "here"; sent: MessageFile[] } | { kind: "elsewhere" } | { kind: "refused"; why: string };
+  | { kind: "here"; sent: MessageFile[] }
+  | { kind: "elsewhere" }
+  | { kind: "refused"; why: string }
+  /** The user stopped the new chat they were going to, or left it: the box stays as it was. */
+  | { kind: "stopped" };
 
 function useHandOver(
   sessionId: string | null,
@@ -300,6 +311,7 @@ function useHandOver(
     const sent = await attempt(sendFiles(going));
     const stayed = sent.ok && here.current === sent.value.sessionId;
     setBusy(false);
+    if (!sent.ok && sent.error instanceof StoppedOpening) return { kind: "stopped" };
     if (!sent.ok)
       return { kind: "refused", why: `Atlas couldn't take those files: ${reason(sent.error)}` };
     return stayed ? { kind: "here", sent: sent.value.files } : { kind: "elsewhere" };

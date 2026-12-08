@@ -16,9 +16,9 @@ from fastapi import FastAPI, HTTPException, Request
 
 from atlas import paths
 from atlas.api.contracts.meetings import RecordingUploadResult, TranscriptTurn
+from atlas.local_models import LocalModelsUnavailable
 from atlas.one_off_tasks import OneOffTasks
 from atlas.store import meetings
-from atlas.voice.meeting_model import MeetingModelUnavailable
 from atlas.voice.meeting_stt import MeetingTranscriber
 from atlas.voice.vocabulary import meeting_words
 
@@ -94,7 +94,7 @@ class RecordingProcessor:
             logger.exception("Meeting transcription failed for %s", recording_id)
             problem = (
                 f"{error} The audio is kept."
-                if isinstance(error, MeetingModelUnavailable)
+                if isinstance(error, LocalModelsUnavailable)
                 else "Atlas couldn't transcribe this recording. The audio is kept; try again."
             )
             meetings.set_recording(

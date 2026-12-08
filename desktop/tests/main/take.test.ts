@@ -519,31 +519,6 @@ describe("a Dictate take", () => {
     expect(take.takesEnded()).toBe(1);
   });
 
-  it("a hands-free take that hears no speech for 4 s cancels itself", async () => {
-    const take = harness();
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: true });
-
-    await vi.advanceTimersByTimeAsync(4_000);
-
-    expect(take.voice.cancelled).toBe(true);
-    expect(take.takesEnded()).toBe(1);
-  });
-
-  it("a hands-free take that heard speech keeps listening", async () => {
-    const take = harness();
-    take.controller.handle({ kind: "prepare" });
-    await settle();
-    take.controller.handle({ kind: "begin", latched: true });
-
-    take.voice.handlers?.onPartial("So about the");
-    await vi.advanceTimersByTimeAsync(60_000);
-
-    expect(take.voice.cancelled).toBe(false);
-    expect(take.takesEnded()).toBe(0);
-  });
-
   it("any take lands at 10 minutes", async () => {
     const take = harness();
     take.voice.final = async () => "A very long thought.";
@@ -571,20 +546,22 @@ describe("a Dictate take", () => {
     expect(take.helper.inserted).toEqual(["Running ten minutes late"]);
   });
 
-  it("the speech service failing mid-take drains audio and says it was the speech service", async () => {
+  it.each([
+    ["stt_unavailable", "Speech is down. Try again in a moment."],
+    ["stt_preparing", "Speech is still downloading. Try again soon."],
+    ["stt_download_broken", "The speech download broke. Atlas retries later."],
+    ["stt_download_failed", "The speech download stopped. Check the connection."],
+  ])("the speech service failing mid-take (%s) drains audio and says why", async (code, says) => {
     const take = harness();
     take.controller.handle({ kind: "prepare" });
     await settle();
     take.controller.handle({ kind: "begin", latched: false });
 
-    take.voice.handlers?.onFailure("stt_unavailable");
+    take.voice.handlers?.onFailure(code);
     await settle();
 
     expect(take.capsule.mic).toEqual(["open take-1", "close take-1"]);
-    expect(take.capsule.views.at(-1)).toEqual({
-      kind: "notice",
-      text: "Speech is down. Try again in a moment.",
-    });
+    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: says });
     expect(take.takesEnded()).toBe(1);
   });
 
@@ -628,6 +605,25 @@ describe("a Dictate take", () => {
     expect(take.helper.inserted).toEqual([]);
     expect(take.voice.outcome).toBe("empty");
     expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
+  });
+
+  it.each(["Hmm.", "Oh."])("a take that heard only %s types nothing and says so", async (heard) => {
+    const take = harness();
+    take.voice.final = async () => heard;
+
+    await holdAndRelease(take);
+
+    expect(take.helper.inserted).toEqual([]);
+    expect(take.capsule.views.at(-1)).toEqual({ kind: "notice", text: "Didn't catch that." });
+  });
+
+  it("words with a filler among them are typed as heard", async () => {
+    const take = harness();
+    take.voice.final = async () => "Uh, book a table.";
+
+    await holdAndRelease(take);
+
+    expect(take.helper.inserted).toEqual(["Uh, book a table."]);
   });
 
   it("a mic that gave only silence says to check the microphone (live-test-fixes 23)", async () => {

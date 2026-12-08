@@ -1,5 +1,5 @@
 {
-  "sync": "27c9be8a17319562d02ef8440d5b11d6f4550c2c",
+  "sync": "3becb300898c0359db81843815d61c704f60e24c",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -54,7 +54,7 @@
       "resume_with_message": "0b7d3e618d407348"
     },
     "atlas/api/task_methods.py": {
-      "stop": "9a17862449fd8943"
+      "stop": "4490456c78a83641"
     },
     "atlas/api/ws.py": {
       "_start_run": "4115fc1e67a71ca0"

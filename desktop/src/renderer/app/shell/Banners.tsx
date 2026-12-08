@@ -13,7 +13,7 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { useOutOfReach, useOutOfReachSince, useReach } from "../../store/reach";
-import { forgetOnSignOut } from "../../store/sign-out";
+import { forgetTyped } from "../../store/sign-out";
 import { useMacAppLineDismissed } from "../../store/dismissed-lines";
 import { landingPlace } from "../onboarding/landing";
 import { isPlanVerdict } from "../../../shared/sign-in-verdict";
@@ -156,7 +156,7 @@ export function useReachChanges() {
   useEffect(() => {
     if (reach === "signed-out" || reach === "not-set-up") {
       wasOut.current = reach === "signed-out";
-      void forgetOnSignOut();
+      void forgetTyped();
       navigator.go("signedOut");
     } else if (reach === "setting-up" && !onTheWeb()) {
       let live = true;

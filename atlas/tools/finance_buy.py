@@ -28,6 +28,7 @@ from atlas.tools.cloud_computer_asks import (
     Stopped,
     ask_cloud_computer,
     computer_client,
+    run_asker,
 )
 from atlas.tools.finance import Refused, account_name, connected, described_accounts, named
 from atlas.tools.proposed_cards import ProposedCard, proposes
@@ -276,15 +277,15 @@ async def _checkout(context: ToolContext, pay_button: int) -> JsonObject:
     )
     seen = evidence.get("context")
     page = cast(JsonObject, seen) if isinstance(seen, dict) else {}
-    task = context.task
+    browsing = run_asker(context)
     return {
         "url": str(page.get("url") or ""),
         "title": str(page.get("title") or ""),
         "button": str(page.get("label") or ""),
         "pay_button": pay_button,
         "evidence": str(evidence["digest"]),
-        "task_id": task.id if task else None,
-        "epoch": task.epoch if task else None,
+        "task_id": browsing.task_id,
+        "epoch": browsing.epoch,
     }
 
 

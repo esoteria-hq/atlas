@@ -123,11 +123,11 @@ class Fixture:
         self.address = ADDRESS
         self.connection = ""
         self.sequence = 0
-        # How far the engine's clock runs ahead (`clock`): a chat card's 30 minutes, at once; as
-        # far as the engine before a restart left it.
+        # How far the clock runs ahead (`clock`), as a restart left it: a chat card's 30 minutes.
         self.ahead = productivity_scenarios.saved_ahead()
         self.web = web_found.SyntheticWeb()
         self.google.accept_code("verification-google-code", ADDRESS, name="Verification Rep")
+        self.google.accept_code("verification-google-switch", "switched@verification.example")
         self.google.mailbox(ADDRESS).add(
             Mail(
                 "pilot-thread",

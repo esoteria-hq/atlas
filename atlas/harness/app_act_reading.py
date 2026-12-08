@@ -22,12 +22,13 @@ type AppVerb = Literal[
     "revise",
     "next",
     "value",
+    "forget_figure",
     "phrase",
     "none",
 ]
 
 _VERBS: tuple[AppVerb, ...] = (
-    "approve", "not_now", "dismiss", "revise", "next", "value", "phrase", "none"
+    "approve", "not_now", "dismiss", "revise", "next", "value", "forget_figure", "phrase", "none"
 )  # fmt: skip
 
 _PLAIN: dict[str, AppVerb] = {
@@ -58,6 +59,14 @@ _PLAIN: dict[str, AppVerb] = {
         ),
         "next",
     ),
+    **dict.fromkeys(
+        (
+            "forget my figure", "forget my figure for it", "forget the figure i gave",
+            "use atlass figure", "use atlass figure instead", "go back to atlass figure",
+            "back to atlass figure", "put atlass figure back",
+        ),
+        "forget_figure",
+    ),
 }  # fmt: skip
 
 _CANCEL_CONFIRM = frozenset({
@@ -68,6 +77,9 @@ SEND_WORDS = frozenset({"send", "approve", "approved", "yes"})
 GO_AHEAD = "go ahead"
 TAKEN_BACK = frozenset({"no", "not", "dont", "never"})
 _NOT_YET = frozenset({"wait", "hold", "until", "if", "unless", "once", "when", "after", "but"})
+_FIGURE_WORDS = frozenset({
+    "figure", "figures", "number", "numbers", "worth", "value", "amount", "estimate",
+})  # fmt: skip
 
 _DOLLARS: dict[str, frozenset[str]] = {
     "USD": frozenset({"us", "american"}),
@@ -123,6 +135,10 @@ INSTRUCTIONS = (
     '("euros", "£", "US dollars", "USD"); "dollars" or "$" alone doesn\'t say which dollar, so '
     "currency is null, as it is when they named none. Never assume one. book is grow for new "
     "business, save for keeping or growing an existing customer, or null when they didn't say.\n"
+    "- forget_figure: the person takes back their own figure for the lit card, so Atlas's "
+    'figure is the card\'s again ("forget my figure", "use Atlas\'s figure", "go back to '
+    'Atlas\'s number"). The words must name the figure: "forget it", "never mind", "forget '
+    'about it" and "forget the meeting" are none.\n'
     "- none: anything else: a question about the page, an answer to the waiting question, a "
     "request no phrase or card verb fits, or anything you're unsure of.\n\n"
     'These are not approve: a not-yet ("no, wait", "hold on"); a question about sending ("should '
@@ -130,8 +146,8 @@ INSTRUCTIONS = (
     'Choose none for these. Approval joined to a change ("send it but make it shorter") is '
     "revise, with words holding only the change, so the person sees the new draft before "
     "anything is sent.\n\n"
-    "The card verbs (approve, not_now, dismiss, revise, next, value) need card_lit true. When in "
-    "doubt, choose none.\n\n"
+    "The card verbs (approve, not_now, dismiss, revise, next, value, forget_figure) need card_lit "
+    "true. When in doubt, choose none.\n\n"
     "Output: one JSON object with verb, phrase_ids, words, amount, currency, book. phrase_ids is "
     "empty except for phrase; words is null except for revise; amount, currency and book are null "
     "except for value."
@@ -230,6 +246,12 @@ def commits_plainly(words: str, yes_word: str | None) -> bool:
     return bool((SEND_WORDS | yes).intersection(said)) or f" {GO_AHEAD} " in f" {' '.join(said)} "
 
 
+def names_the_figure(words: str) -> bool:
+    """Whether the words name the card's figure, as words that forget it must: "my figure",
+    "Atlas's number", "the estimate"; "forget it" or "never mind" never do."""
+    return bool(_FIGURE_WORDS.intersection(_folded(words)))
+
+
 def currency_named(words: str, code: object) -> str | None:
     """The reader's currency, kept only when the words name it: its code, a dollar with the word
     saying which, or another currency's word or sign; None otherwise, so the figure takes the
@@ -308,6 +330,8 @@ def _act(answer: dict[str, object], said: str, shown: Shown) -> AppAct:
             return AppAct("dismiss")
         case "next":
             return AppAct("next")
+        case "forget_figure" if names_the_figure(said):
+            return AppAct("forget_figure")
         case "revise":
             words = change.strip() if isinstance(change, str) and change.strip() else said
             return AppAct("revise", words=words)

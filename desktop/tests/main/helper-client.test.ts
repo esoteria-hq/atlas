@@ -277,6 +277,39 @@ it("helper retirement cancels an outstanding press before a missing release can 
   }
 });
 
+it("a helper that isn't on this computer leaves the backup key's press going each time it's tried again", () => {
+  vi.useFakeTimers();
+  try {
+    const children: FakeHelperChild[] = [];
+    const actions: GestureAction[] = [];
+    const gesture = new KeyGesture("dictate", (action) => actions.push(action));
+    const client = new HelperClient({
+      spawn: () => {
+        const child = new FakeHelperChild();
+        children.push(child);
+        return child;
+      },
+      onKeyEvent: (event) => gesture.handle(event),
+      onInterrupted: () => gesture.interrupt(),
+    });
+    client.start();
+    children.at(-1)?.fail("ENOENT");
+    gesture.handle({ event: "dictate.down" });
+    gesture.handle({ event: "dictate.up", clean: true });
+
+    for (let tries = 0; tries < 6; tries++) {
+      vi.advanceTimersByTime(30_000);
+      children.at(-1)?.fail("ENOENT");
+    }
+
+    expect(children.length).toBeGreaterThan(1);
+    expect(actions).toEqual([{ kind: "prepare" }, { kind: "begin", latched: true }]);
+    client.stop();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("a restarted helper is suspended before rearming while the picker remains open", async () => {
   vi.useFakeTimers();
   try {

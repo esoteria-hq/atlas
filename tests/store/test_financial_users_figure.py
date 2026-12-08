@@ -115,3 +115,47 @@ def test_clearing_the_users_figure_puts_the_card_back_where_its_research_left_it
         assert (said["category"], said["amount_cents"]) == ("answer", None)
         assert viewed(database, pilot)["amount_cents"] == 75_000
         assert _money(database) == ([dict(book="grow", currency="USD", amount_cents=75_000)], 1)
+
+
+def test_clearing_one_unresearched_cards_figure_leaves_it_on_another_that_joined_it() -> None:
+    with closing(connect()) as database:
+        first = prepare(database, order="order-8")
+        _on_the_pilot(database, first)
+        second = prepare(database, order="order-9")
+        _on_the_pilot(database, second)
+        for key in (first, second):
+            assert financial_corrections.say(database, key, 3_000_000, None, None, NOW)
+
+        assert financial_corrections.say(database, first, None, None, None, NOW)
+
+        assert viewed(database, first)["amount_cents"] is None
+        kept = viewed(database, second)
+        assert (kept["category"], kept["amount_cents"]) == ("grow", 3_000_000)
+        assert _money(database) == ([dict(book="grow", currency="USD", amount_cents=3_000_000)], 1)
+
+
+def test_a_changed_figure_checks_the_cards_money_again() -> None:
+    with closing(connect()) as database:
+        key = prepare(database)
+        revisions: list[int] = []
+        for cents in (3_000_000, 3_500_000):
+            card_worth.keep(
+                database,
+                key.removeprefix("approval:"),
+                Worth(
+                    deal_id=PILOT,
+                    amount_cents=cents,
+                    currency="USD",
+                    book="grow",
+                    basis="Acme pilot",
+                    how="You said it",
+                    source="You said",
+                    by="rep",
+                ),
+                now=NOW,
+            )
+            request = financial.request(database, key)
+            assert request
+            revisions.append(request["revision"])
+
+        assert revisions[1] == revisions[0] + 1

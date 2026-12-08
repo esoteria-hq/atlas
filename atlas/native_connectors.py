@@ -583,8 +583,8 @@ _WORK: tuple[NativeConnector, ...] = (
         own_app=OWN_APPS["google"],
         tile=Tile(
             shelf="mail_and_calendar",
-            line="Gmail, Calendar, Drive, Docs, Sheets, Contacts",
-            reads="Gmail, Calendar, Drive, Contacts, Tasks, Meet and Forms",
+            line="Gmail, Calendar, Drive, Docs, Sheets, Slides",
+            reads="Gmail, Calendar, Drive, Docs, Sheets and Slides",
             may_draft="Emails and invites",
         ),
     ),

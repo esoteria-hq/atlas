@@ -133,6 +133,15 @@ def test_mail_words_find_google_and_microsoft_first_where_both_are_offered(
         assert (found.get("google"), found.get("microsoft")) == ("yes", "yes"), words
 
 
+def test_contacts_words_find_microsoft_but_not_google_whose_sign_in_holds_contacts_back(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    found = _available(_search(fake_openai, rpc, "contacts"))
+
+    assert found.get("microsoft") == "yes"
+    assert "google" not in found
+
+
 def test_a_search_says_to_ask_which_when_several_fit_and_the_user_named_none(
     rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:

@@ -126,12 +126,15 @@ A chat's session on the socket: the turn state, live and stored sessions, messag
   to the stored user message, which `session.history` lists them on (`files`). An edit names them
   again to keep them; `session.delete` deletes them, with the transcripts kept of audio ones.
   `create_app(transcriber=)` hears a recording the user sent when `ReadMessageFile` first reads
-  it (`integrations.deepgram.deepgram_from_config()` when not given, read once as the engine
-  starts, None without the key; tests pass a fake, `tests/api/test_ws_audio_message_files.py`);
-  its one listening line (`integrations.deepgram.log_listened`) names it `Deepgram file <message
-  file id>`, never its name or contents, with the true reason it closed (an HTTP status, the
-  error, an `OSError` reading it, or `cancelled`); it is never a meeting's Recording and shows on
-  no meeting page. `message_file.remove` unbinds a
+  it (when not given, `app._files()` as the engine starts: the speech model
+  `voice.speech_model` chose, `voice.local_meeting_stt.ParakeetFiles` on this computer by
+  default, `integrations.deepgram.deepgram_from_config()` when Deepgram is chosen, None without
+  its key; tests pass a fake, `tests/api/test_ws_audio_message_files.py`, or put a stand-in
+  runtime on disk, `tests/api/test_ws_files_heard_here.py`); its one listening line
+  (`listened.log_listened`) names it `Parakeet file <message file id>` or `Deepgram file
+  <message file id>`, never its name or contents, with the true reason it closed (how many
+  windows it was heard in, the model not ready, no sound, unreadable, an HTTP status, the error,
+  or `cancelled`); it is never a meeting's Recording and shows on no meeting page. `message_file.remove` unbinds a
   file from a card's waiting question before it is answered (`task_inputs.unbind`); refused once
   the question is no longer waiting. The side pane reads one back only in the session it was sent
   in (with a message, or with the answer to its task's question; `message_files.sent_in`): its

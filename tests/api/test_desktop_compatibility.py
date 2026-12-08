@@ -6,17 +6,21 @@ from starlette.testclient import WebSocketDenialResponse
 
 from atlas import paths
 
+BEHIND_THE_FLOOR = "/canvases/none"
+LET_THROUGH = 404  # the route ran and found no such canvas
+
 
 def test_an_old_desktop_cannot_use_the_api_but_can_read_compatibility(client: TestClient) -> None:
     paths.config_file().write_text("desktop:\n  min_version: 0.5.0\n")
     old = {"X-Atlas-Client-Version": "0.4.2"}
-    assert client.get("/openapi.json", headers=old).status_code == 426
+    assert client.get(BEHIND_THE_FLOOR, headers=old).status_code == 426
     response = client.get("/client/compatibility", headers=old)
     assert response.status_code == 200
     assert response.json()["min_version"] == "0.5.0"
     assert client.get("/health", headers=old).status_code == 200
     assert (
-        client.get("/openapi.json", headers={"X-Atlas-Client-Version": "0.5.0"}).status_code == 200
+        client.get(BEHIND_THE_FLOOR, headers={"X-Atlas-Client-Version": "0.5.0"}).status_code
+        == LET_THROUGH
     )
 
 
@@ -24,7 +28,7 @@ def test_a_desktop_from_before_the_first_public_release_is_told_to_update(
     client: TestClient,
 ) -> None:
     internal = {"X-Atlas-Client-Version": "0.1.9"}
-    refused = client.get("/openapi.json", headers=internal)
+    refused = client.get(BEHIND_THE_FLOOR, headers=internal)
     assert refused.status_code == 426
     assert refused.headers["X-Atlas-Min-Client-Version"] == "0.1.10"
     assert client.get("/client/compatibility", headers=internal).json()["min_version"] == "0.1.10"
@@ -34,8 +38,11 @@ def test_a_desktop_from_before_the_first_public_release_is_told_to_update(
     ):
         pass
     assert refusal.value.status_code == 426
-    assert client.get("/openapi.json", headers={"X-Atlas-Client-Version": "0.1.10"}).is_success
-    assert client.get("/openapi.json").is_success
+    assert (
+        client.get(BEHIND_THE_FLOOR, headers={"X-Atlas-Client-Version": "0.1.10"}).status_code
+        == LET_THROUGH
+    )
+    assert client.get(BEHIND_THE_FLOOR).status_code == LET_THROUGH
 
 
 def test_a_floor_set_below_the_first_public_release_keeps_that_release_as_the_floor(
@@ -44,9 +51,9 @@ def test_a_floor_set_below_the_first_public_release_keeps_that_release_as_the_fl
     paths.config_file().write_text("desktop:\n  min_version: 0.1.0\n")
     assert client.get("/client/compatibility").json()["min_version"] == "0.1.10"
     assert (
-        client.get("/openapi.json", headers={"X-Atlas-Client-Version": "0.1.9"}).status_code == 426
+        client.get(BEHIND_THE_FLOOR, headers={"X-Atlas-Client-Version": "0.1.9"}).status_code == 426
     )
-    assert client.get("/openapi.json").status_code == 426
+    assert client.get(BEHIND_THE_FLOOR).status_code == 426
 
 
 def test_the_floor_refuses_old_and_unversioned_sockets(client: TestClient) -> None:
@@ -66,7 +73,7 @@ def test_the_website_the_gateway_names_needs_no_desktop_version(client: TestClie
     paths.config_file().write_text("desktop:\n  min_version: 0.5.0\n")
     website = {"X-Atlas-Device": "dev_0123456789abcdef", "X-Atlas-Device-Kind": "website"}
 
-    assert client.get("/openapi.json", headers=website).status_code == 200
+    assert client.get(BEHIND_THE_FLOOR, headers=website).status_code == LET_THROUGH
     with client.websocket_connect("/ws", headers=website):
         pass
 

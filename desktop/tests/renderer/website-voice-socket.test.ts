@@ -181,6 +181,18 @@ describe("the website's voice socket", () => {
     await expect(take.stop()).resolves.toBe("Draft a note to Acme");
   });
 
+  it.each([
+    ["stt_preparing", "Speech is still downloading. Try again soon."],
+    ["stt_download_broken", "The speech download broke. Atlas retries later."],
+    ["stt_download_failed", "The speech download stopped. Check the connection."],
+  ])("an error %s says what the desktop says", async (code, notice) => {
+    const { take, socket } = await dictating();
+
+    socket.says(JSON.stringify({ type: "error", code }));
+
+    await expect(take.stop()).rejects.toThrow(notice);
+  });
+
   it("an error in a code this app doesn't know fails the take", async () => {
     const { take, socket } = await dictating();
 

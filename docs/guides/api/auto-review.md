@@ -35,7 +35,8 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
 
 - An Auto Review card (`auto_review.action`, `auto_review_cards.py`, `auto_review_views.py`)
   carries `auto_review` on the wire (`AutoReviewBlock`: the reviewer's reason, the rule Always
-  allow saves or null, whether the review failed, where it acts (the app its tool's card names,
+  allow saves or null, whether the review failed and why in the user's words (`why_failed`, null
+  for a run with no reviewer or a card kept before Atlas recorded why), where it acts (the app its tool's card names,
   an `RunAppAction`'s HubSpot or Copper, never "Atlas" for one), the call's arguments as lines);
   its heading a title naming the app and what the action does there (`auto_review_title`:
   "Allow Atlas to make changes in Copper?", "… to act on calendly.com?"); yes word Allow once beside Always allow (a rule to save), else Allow, not click-only, no edits. `approval.decide` `always_allow` saves its rule

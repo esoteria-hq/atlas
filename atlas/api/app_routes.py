@@ -19,6 +19,7 @@ from atlas.api import (
     messaging_callbacks,
     slack_events,
 )
+from atlas.api.answer_headers import AnswerHeaders
 from atlas.api.auth import OpenSockets, RequireProfileToken, add_sign_out_route
 from atlas.api.background_loops import BackgroundLoops
 from atlas.api.compatibility import RequireDesktopVersion, compatibility
@@ -31,13 +32,18 @@ from atlas.api.recordings import RecordingProcessor, add_recording_routes
 from atlas.api.screen_ws import add_screen_routes
 from atlas.api.sign_ins import SignIns, add_sign_in_routes
 from atlas.api.voice_ws import add_voice_routes
+from atlas.config_voice import speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
+from atlas.harness.agent import Clock
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener
+from atlas.local_models import LocalModels
 from atlas.release import release_build
+from atlas.speech_models import LocalModel
 from atlas.voice import deepgram_stt
+from atlas.voice.local_stt import LocalStt
 from atlas.voice.stt import SpeechToText
 
 
@@ -66,12 +72,14 @@ def http_routes(
     heard: Heard,
     sign_ins: SignIns,
     loops: BackgroundLoops,
+    local_models: LocalModels,
 ) -> None:
     app.get("/client/compatibility")(compatibility)
     add_desktop_crash_routes(app, using.clock)
     add_debug_report_routes(app, using.database, using.clock)
     app.get("/health")(_health(loops))
-    add_voice_routes(app, speech_to_text or deepgram_stt.from_config(), using.clock)
+    voice = speech_to_text or _speech_to_text(local_models, using.clock)
+    add_voice_routes(app, voice, using.clock)
     add_recording_routes(app, recordings)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
@@ -80,6 +88,7 @@ def http_routes(
     add_sign_out_route(app, sockets)
     app.add_middleware(RequireDesktopVersion)
     app.add_middleware(RequireProfileToken, sockets=sockets)
+    app.add_middleware(AnswerHeaders)
 
 
 def mac_route(
@@ -100,6 +109,14 @@ def mac_route(
     cloud_computer.wake_recovery.when_woken(relay.woken)
     updates.mac_away = lambda: not relay.carrying and devices.mac_route_on()
     add_mac_route(app, relay)
+
+
+def _speech_to_text(models: LocalModels, clock: Clock) -> SpeechToText:
+    """What hears Dictate and Compose: the chosen speech model, on this computer from `models`."""
+    chosen = speech_model()
+    if isinstance(chosen, LocalModel):
+        return LocalStt(chosen, models, clock)
+    return deepgram_stt.from_config()
 
 
 def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:

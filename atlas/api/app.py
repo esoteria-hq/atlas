@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator, Callable, Collection
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from openai import AsyncOpenAI
 
 from atlas import config, credential_logging
@@ -43,6 +44,7 @@ from atlas.api.paid_tools import account_web
 from atlas.api.plan_named import RemembersPlan
 from atlas.api.proposed_cards import DeskCards
 from atlas.api.recordings import RecordingProcessor
+from atlas.api.refused_input import refused_input
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.shares import add_share_routes
 from atlas.api.sign_in_name import RemembersSignInName
@@ -52,7 +54,7 @@ from atlas.api.write_up_parts import WriteUpReader
 from atlas.api.ws import Accounts, websocket_router
 from atlas.approvals.approvals import settle_interrupted
 from atlas.compose.compose import Composer
-from atlas.config_voice import meeting_transcription
+from atlas.config_voice import meeting_speech_model, speech_model
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices, LineSaid, OnTheLine
@@ -71,9 +73,11 @@ from atlas.integrations.providers import Providers, providers_from_config
 from atlas.integrations.route_broker import RouteBroker
 from atlas.integrations.tavily import Tavily, tavily_from_config
 from atlas.integrations.typesafe import Decider
+from atlas.local_models import LocalModels
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.side_model import SideModel
+from atlas.speech_models import SPEAKER_LABELS, LocalModel
 from atlas.store import (
     allowances,
     computer_costs,
@@ -89,7 +93,7 @@ from atlas.tools.action_evidence import inspect_action
 from atlas.tools.action_review import execute as execute_reviewed
 from atlas.tools.action_review import prepare as prepare_review
 from atlas.tools.registry import Delegator, JsonObject, ToolContext
-from atlas.voice.local_meeting_stt import ParakeetMeetings
+from atlas.voice.local_meeting_stt import ParakeetFiles, ParakeetMeetings
 from atlas.voice.meeting_stt import DeepgramMeetings, MeetingTranscriber
 from atlas.voice.stt import SpeechToText
 from atlas.your_voice.learn import YourVoice
@@ -133,11 +137,10 @@ def create_app(
     providers = providers or providers_from_config()
     cloud_computer = cloud_computer or cloud_computer_from_config()
     paid = (_web(web, connection, clock), blitz or blitz_from_config())
-    sessions = _live_sessions(connection, clock, event_buffers)
-    devices = Devices(connection, clock)
-    loops = BackgroundLoops()
+    sessions, devices = _live_sessions(connection, clock, event_buffers), Devices(connection, clock)
+    loops, local = BackgroundLoops(), LocalModels()
     one_offs = loops.one_offs
-    recordings = RecordingProcessor(connection, meeting_transcriber or _meeting_stt(), one_offs)
+    recordings = RecordingProcessor(connection, meeting_transcriber or _meetings(local), one_offs)
     followers = RolodexFollowers(loops, check_every=rolodex_check_every)
     using = Using(connection, providers, clock, cloud_computer=cloud_computer)
 
@@ -159,7 +162,7 @@ def create_app(
         followers,
         desk,
         paid,
-        transcriber or deepgram_from_config(),
+        transcriber or _files(local),
         routine_control,
         one_offs,
     )
@@ -193,10 +196,11 @@ def create_app(
         paid[1],
         HostedMcp(connection, providers, clock, link_name),
         (sign_ins := _sign_ins(using, link_name, voice, instant, sessions, one_offs)),
+        local,
     )
     app = _app(EngineWork(loops, concerns(engine, own_work, systemd), clock))
     heard = device_bootstrap.listener(using, _not_listening) if observe_sources else _not_listening
-    http_routes(app, using, speech_to_text, recordings, devices, heard, sign_ins, loops)
+    http_routes(app, using, speech_to_text, recordings, devices, heard, sign_ins, loops, local)
     mac_route(app, mac_tunnel or tunnel_from_config(), cloud_computer, devices, mac_route_timing)
     accounts = _accounts(app, sign_ins, side, engine)
     add_model_relay_routes(app, connection, transport, language_model.effort.run, profile, clock)
@@ -206,8 +210,18 @@ def create_app(
     return app
 
 
-def _meeting_stt() -> MeetingTranscriber:
-    return DeepgramMeetings() if meeting_transcription() == "deepgram" else ParakeetMeetings()
+def _meetings(models: LocalModels) -> MeetingTranscriber:
+    chosen = meeting_speech_model()
+    if not isinstance(chosen, LocalModel):
+        return DeepgramMeetings()
+    return ParakeetMeetings(chosen, lambda: models.fetch(chosen, SPEAKER_LABELS))
+
+
+def _files(models: LocalModels) -> Transcriber | None:
+    chosen = speech_model()
+    if isinstance(chosen, LocalModel):
+        return ParakeetFiles(chosen, models)
+    return deepgram_from_config()
 
 
 def _side_work(
@@ -296,7 +310,14 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
 
 
 def _app(work: EngineWork) -> FastAPI:
-    app = FastAPI(title="Atlas", lifespan=_lifetime(work))
+    app = FastAPI(
+        title="Atlas",
+        lifespan=_lifetime(work),
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        exception_handlers={RequestValidationError: refused_input},
+    )
     app.state.engine_work = work
     return app
 

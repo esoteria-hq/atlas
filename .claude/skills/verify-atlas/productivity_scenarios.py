@@ -7,6 +7,7 @@ the engine's `Fixture` and the posted body; a new scenario is a new entry."""
 import base64
 import hashlib
 import json
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -31,13 +32,13 @@ from atlas import config, paths
 from atlas.api import app as engine_app
 from atlas.api.background_loops import NotStopped
 from atlas.document_models import DocumentSpec, Generated, Verification
-from atlas.harness import routine_reading
+from atlas.harness import auto_review, routine_reading
 from atlas.integrations import document_runtime
 from atlas.store import approvals, forget_everything, published_files, sessions
 from atlas.store.db import connect
 from atlas.store.forgetting import Forgetting, Phase, Step
 from tests.fakes.fake_google import FakeGoogle
-from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, prompt_sent
+from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, prompt_sent
 from tests.fakes.google_calendar import Event
 from tests.fakes.google_data import DriveFile, Mail
 from tests.fakes.office_pages import pdf_of
@@ -122,10 +123,20 @@ def _routine_read(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]
 
 
 def _reviews_fail(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
-    times = int(given.get("times", 1))
+    times, how = int(given.get("times", 1)), str(given.get("how", "busy"))
     for _ in range(times):
-        fixture.model.fail(503, when=is_auto_review_call)
-    return {"failing_reviews": times}
+        match how:
+            case "busy":
+                fixture.model.fail(503, when=is_auto_review_call)
+            case "error":
+                fixture.model.fail(500, when=is_auto_review_call)
+            case "timeout":
+                fixture.model.late(auto_review.TIMEOUT_SECONDS + 5, when=is_auto_review_call)
+            case "unreadable":
+                fixture.model.reply("I think it's fine.", when=is_auto_review_call)
+            case _:
+                raise ValueError("Give how as busy, error, timeout or unreadable.")
+    return {"failing_reviews": times, "how": how}
 
 
 def _edit_waiting_email(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
@@ -567,6 +578,110 @@ def _chat_reply(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     return {"answers": asked}
 
 
+def _chat_reads_files(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    asked, files = str(given["asked"]), int(given["files"])
+
+    def asking(body: dict[str, Any]) -> bool:
+        return not is_side_call(body) and asked in json.dumps(body.get("input"))
+
+    def read(index: int) -> Callable[[dict[str, Any]], dict[str, Any]]:
+        return lambda body: {"file_id": _sent_files(body)[index]}
+
+    def said(body: dict[str, Any]) -> dict[str, Any]:
+        reads = [
+            json.loads(item["output"])
+            for item in conversation(body)
+            if item.get("type") == "function_call_output"
+        ]
+        words = [str(read.get("text") or read.get("error") or read) for read in reads]
+        return {"content": "\n\n".join(words), "end_turn": True}
+
+    fixture.model.reply(
+        *(ToolCall("ReadMessageFile", read(index)) for index in range(files)), when=asking
+    )
+    fixture.model.reply(ToolCall("SendToUser", said), when=asking)
+    return {"reads": asked}
+
+
+def _sent_files(body: dict[str, Any]) -> list[str]:
+    return list(dict.fromkeys(re.findall(r"mf_[0-9a-f]{32}", json.dumps(body.get("input")))))
+
+
+def _chat_reads_file(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next chat run whose conversation holds `asked` reads the file sent with that message
+    through ReadMessageFile and says back the text the engine read, so the words on screen are the
+    file's own: `{"asked": "What does this PDF say"}`."""
+    asked = str(given["asked"])
+
+    def in_the_chat(body: dict[str, Any]) -> bool:
+        return not is_side_call(body) and asked in json.dumps(body.get("input"))
+
+    def outputs(body: dict[str, Any]) -> list[str]:
+        items = conversation(body)
+        return [str(i["output"]) for i in items if i.get("type") == "function_call_output"]
+
+    def the_file(body: dict[str, Any]) -> dict[str, object]:
+        named = re.search(r"message_file_id ([^)\s;]+)", json.dumps(body.get("input")))
+        return {"file_id": named.group(1) if named else ""}
+
+    def said_back(body: dict[str, Any]) -> dict[str, object]:
+        read = json.loads(outputs(body)[-1])
+        return {"content": f"It reads: {read.get('text') or read}", "end_turn": True}
+
+    fixture.model.reply(
+        ToolCall("ReadMessageFile", the_file), when=lambda b: in_the_chat(b) and not outputs(b)
+    )
+    fixture.model.reply(
+        ToolCall("SendToUser", said_back), when=lambda b: in_the_chat(b) and bool(outputs(b))
+    )
+    return {"reads": asked}
+
+
+PIPELINE_CANVAS = """import {
+  Bars, Metrics, Page, Section, Segmented, Table, useState,
+} from "atlas/canvas";
+
+const deals = [
+  { account: "Acme", stage: "Proposal", amount: 120000 },
+  { account: "Globex", stage: "Discovery", amount: 48000 },
+];
+
+export default function Pipeline() {
+  const [shown, setShown] = useState<"All" | "Proposal">("All");
+  const rows = deals.filter((d) => shown === "All" || d.stage === shown);
+  return (
+    <Page title="Q4 pipeline" summary="Where the open deals stand this quarter." width="wide">
+      <Metrics metrics={[{ label: "Open pipeline", value: "$168,000" }]} />
+      <Section heading="By account">
+        <Segmented options={["All", "Proposal"]} value={shown} onChange={setShown} />
+        <Bars
+          bars={rows.map((d) => ({ label: d.account, value: d.amount, display: "$" + d.amount }))}
+        />
+        <Table columns={["Account", "Stage"]} rows={rows.map((d) => [d.account, d.stage])} />
+      </Section>
+    </Page>
+  );
+}
+"""
+
+
+def _chat_canvas(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next run whose conversation holds `asked` writes `PIPELINE_CANVAS`, a Canvas whose
+    switch (All, Proposal) filters its table, and says a line: `{"asked": "Q4 pipeline"}`."""
+    asked = str(given["asked"])
+
+    def in_the_chat(body: dict[str, Any]) -> bool:
+        return not is_side_call(body) and asked in json.dumps(body.get("input"))
+
+    fixture.model.reply(
+        card_tour.say("Drawing the pipeline."),
+        ToolCall("WriteCanvas", {"contents": PIPELINE_CANVAS}),
+        when=in_the_chat,
+    )
+    fixture.model.reply(card_tour.say("It's in the chat.", end_turn=True), when=in_the_chat)
+    return {"draws": asked}
+
+
 def _chat_question(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     """The next run whose conversation holds `asked` says `text`, then asks `question` (Yes or
     Change something first), which ends its turn waiting on the user's answer:
@@ -603,6 +718,15 @@ SCENARIOS: dict[str, Scenario] = {
     "reviews-fail": _reviews_fail,
     # The next chat run that holds the words answers with the text: `{"asked": …, "text": …}`.
     "chat-reply": _chat_reply,
+    # The next chat run that holds the words reads its files and says what each read returned:
+    # `{"asked": …, "files": 2}`.
+    "chat-reads-files": _chat_reads_files,
+    # The next chat run that holds the words reads the file sent with them and says its text back:
+    # `{"asked": …}`.
+    "chat-reads-file": _chat_reads_file,
+    # The next chat run that holds the words writes a Canvas with a switch that filters its table:
+    # `{"asked": …}`.
+    "chat-canvas": _chat_canvas,
     # The next chat run that holds the words says the text and asks the question, waiting on the
     # user: `{"asked": …, "text": …, "question": …}`.
     "chat-question": _chat_question,

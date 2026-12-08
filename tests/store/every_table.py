@@ -8,6 +8,9 @@ _SHADOWS = ("_config", "_content", "_data", "_docsize", "_idx")
 
 type Overrides = dict[str, dict[str, object]]
 
+# A forgotten connection's id refuses every row naming it, so it can't be every other row's '{}'.
+_APART: Overrides = {"forgotten_connections": {"id": "a forgotten connection"}}
+
 
 def tables(database: sqlite3.Connection) -> list[str]:
     """Every table, but SQLite's own, the migrations' record and an FTS5 table's shadows."""
@@ -24,6 +27,8 @@ def tables(database: sqlite3.Connection) -> list[str]:
 
 
 def fill(database: sqlite3.Connection, overrides: Overrides) -> None:
+    overrides = {**_APART, **overrides}
+
     @cache
     def columns(table: str) -> list[tuple[str, str, int]]:
         return [

@@ -4,12 +4,13 @@ socket."""
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime
 
 from fastapi import FastAPI, WebSocket
 from pydantic import TypeAdapter, ValidationError
-from starlette.websockets import WebSocketState
+from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from atlas.api.auth import accept_with_bearer
 from atlas.api.contracts.voice import (
@@ -25,10 +26,17 @@ from atlas.api.contracts.voice import (
     VoiceErrorCode,
 )
 from atlas.harness.agent import Clock
-from atlas.integrations.deepgram import Listening
+from atlas.listened import Listening
 from atlas.store import db, takes
 from atlas.voice import dictate
-from atlas.voice.stt import SpeechStream, SpeechToText, SpeechToTextUnavailable
+from atlas.voice.stt import (
+    SpeechStream,
+    SpeechToText,
+    SpeechToTextBroken,
+    SpeechToTextDownloadFailed,
+    SpeechToTextPreparing,
+    SpeechToTextUnavailable,
+)
 
 _frames: TypeAdapter[DictateFrame] = TypeAdapter(DictateFrame)
 PCM16_BYTES_PER_MS = 32  # 16 kHz mono, two bytes a sample
@@ -73,8 +81,8 @@ async def _serve(
         await listen(socket, speech_to_text, clock)
     except _BadFrame:
         await _fail(socket, "bad_request")
-    except _Gone:
-        pass
+    except (_Gone, WebSocketDisconnect):
+        pass  # the desktop left; a send to it found out first
     await _close(socket)
 
 
@@ -109,10 +117,27 @@ async def _heard(
     started_at = clock()
 
     async def relay_partial(text: str) -> None:
-        await socket.send_text(TranscriptPartial(text=text).model_dump_json())
+        with suppress(WebSocketDisconnect):  # the desktop left: the take ends on its own
+            await socket.send_text(TranscriptPartial(text=text).model_dump_json(exclude_none=True))
+
+    async def relay_checked(heard_ms: int, voice_checked: bool) -> None:
+        partial = TranscriptPartial(text="", heard_ms=heard_ms, voice_checked=voice_checked or None)
+        with suppress(WebSocketDisconnect):
+            await socket.send_text(partial.model_dump_json(exclude_none=True))
 
     try:
-        stream = await speech_to_text.open(relay_partial, kind=kind, take_id=start.take_id)
+        stream = await speech_to_text.open(
+            relay_partial, on_checked=relay_checked, kind=kind, take_id=start.take_id
+        )
+    except SpeechToTextPreparing:
+        await _fail(socket, "stt_preparing")
+        return None
+    except SpeechToTextBroken:
+        await _fail(socket, "stt_download_broken")
+        return None
+    except SpeechToTextDownloadFailed:
+        await _fail(socket, "stt_download_failed")
+        return None
     except SpeechToTextUnavailable:
         await _fail(socket, "stt_unavailable")
         return None
@@ -122,7 +147,11 @@ async def _heard(
         await stream.close()
         raise
     stopped = time.monotonic()  # real clock: measures how long the finish took
-    text = dictate.text_to_type(await stream.finish())
+    try:
+        text = dictate.text_to_type(await _finished_unless_cancelled(socket, stream))
+    except SpeechToTextUnavailable:
+        await _fail(socket, "stt_unavailable")
+        return None
     # real clock: measures how long the finish took
     finish_ms = round((time.monotonic() - stopped) * 1000)
     await socket.send_text(TranscriptFinal(take_id=start.take_id, text=text).model_dump_json())
@@ -145,6 +174,32 @@ async def _stream_until_stop(socket: WebSocket, stream: SpeechStream) -> int:
         if isinstance(frame, DictateCancel):
             raise _Gone
         raise _BadFrame
+
+
+async def _finished_unless_cancelled(socket: WebSocket, stream: SpeechStream) -> str:
+    """The take's text; a `cancel` (Esc) or the desktop leaving while it is heard drops it."""
+    finishing = asyncio.ensure_future(stream.finish())
+    leaving = asyncio.ensure_future(_until_cancelled(socket))
+    await asyncio.wait([finishing, leaving], return_when=asyncio.FIRST_COMPLETED)
+    if leaving.done():
+        finishing.cancel()
+        await asyncio.wait([finishing])
+        if not finishing.cancelled():
+            finishing.exception()
+        raise _Gone
+    leaving.cancel()
+    await asyncio.wait([leaving])
+    return finishing.result()
+
+
+async def _until_cancelled(socket: WebSocket) -> None:
+    while True:
+        message = await socket.receive()
+        if message["type"] == "websocket.disconnect":
+            return
+        with suppress(_BadFrame):
+            if isinstance(_parse(message.get("text")), DictateCancel):
+                return
 
 
 async def _receive_frame(socket: WebSocket) -> DictateFrame:
@@ -187,10 +242,13 @@ def _save(take: takes.Take) -> None:
 
 
 async def _fail(socket: WebSocket, code: VoiceErrorCode) -> None:
-    await socket.send_text(VoiceError(code=code).model_dump_json())
+    with suppress(WebSocketDisconnect):
+        await socket.send_text(VoiceError(code=code).model_dump_json())
     await _close(socket)
 
 
 async def _close(socket: WebSocket) -> None:
+    """Closes `socket`; a desktop that already left, which the socket may not know yet, is fine."""
     if WebSocketState.DISCONNECTED not in (socket.client_state, socket.application_state):
-        await socket.close()
+        with suppress(WebSocketDisconnect):
+            await socket.close()

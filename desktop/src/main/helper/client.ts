@@ -18,6 +18,7 @@ export interface HelperClientOptions {
   onKeyEvent: (event: KeyEvent) => void;
   /** The focus events `watch-focus` turns on (Glances). */
   onFocusEvent?: (event: FocusEvent) => void;
+  /** A helper that had spoken went: a key it held down will never come up. */
   onInterrupted?(): void;
 }
 
@@ -157,7 +158,7 @@ export class HelperClient {
     this.child = undefined;
     this.missing = error === "helper_missing";
     this.keysArmedNow = false;
-    this.options.onInterrupted?.();
+    if (this.heard) this.options.onInterrupted?.();
     const owed = this.pending;
     this.pending = [];
     for (const { onReply, timer } of owed) {

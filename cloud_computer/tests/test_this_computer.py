@@ -1,6 +1,7 @@
 """Atlas's Chrome on the user's own computer (`serve --this-computer`): headless, saying no
 "Headless" in its user agent, browsing only public sites (and private ones when allowed), and
-serving only the browser's routes. Its window shown to the user: test_this_computer_window."""
+serving only the browser's routes. Taken over in the Screen as it runs; its window shown to the
+user: test_this_computer_window."""
 
 import asyncio
 from pathlib import Path
@@ -36,6 +37,7 @@ def on_this_computer(
     *,
     proxy: BrowserProxy | None = None,
     chrome: Path | None = None,
+    browser_limit: int = 4,
 ) -> TestClient:
     app = create_app(
         data_dir=data_dir,
@@ -44,6 +46,7 @@ def on_this_computer(
         chrome=chrome,
         give_up_after=PRODUCTION_BUDGET,
         browser_proxy=proxy,
+        browser_limit=browser_limit,
     )
     return TestClient(app, headers={"Authorization": f"Bearer {KEY}"})
 
@@ -326,9 +329,10 @@ def test_the_browser_and_the_screens_control_are_still_served(data_dir: Path) ->
             assert answer.json() != {"error": ONLY_BROWSES}, path
 
 
-def test_there_is_no_screen_stream_on_this_computer(data_dir: Path) -> None:
+def test_a_screen_ticket_on_this_computer_starts_no_chrome(data_dir: Path) -> None:
     with on_this_computer(data_dir) as service:
-        ticket = service.post("/screen/ticket", json={"task_id": "here"})
+        ticket = service.post("/screen/ticket", json={"task_id": "here", "wake": False})
 
-    assert ticket.status_code == 503
-    assert "ticket" not in ticket.json()
+    assert ticket.status_code == 200, ticket.text
+    assert ticket.json()["ticket"]
+    assert not list(data_dir.glob("tasks/*/browser-profile/DevToolsActivePort"))

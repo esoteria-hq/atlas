@@ -56,10 +56,13 @@ whatever it said) is proven by `tests/api/test_ws_compose.py`, not driven.
 In the Linux container, with `up --real-helper` (the stand-in helper arms the keys, and then no
 backup is held):
 
-1. Start the engine with `DEEPGRAM_API_KEY` in its environment: `verify` passes none in, so call
-   `docker exec -e DEEPGRAM_API_KEY -e ATLAS_VERIFY_SHARED=/verify-shared <container> node
-   .claude/skills/verify-atlas/atlas-verify.mjs up --real-helper` with the key exported in your
-   shell only.
+1. `up --real-helper` with no Deepgram key: the engine hears the take on this computer with
+   Parakeet, downloading it (about 700 MB, about a minute) once the app is on the line. A press
+   before it is ready shows `Speech is still downloading. Try again soon.` For the Deepgram case,
+   set `speech_model: deepgram-nova-3` under `voice:` in the run's `config.yaml` and start the
+   engine with the key: `verify` passes none in, so call `docker exec -e DEEPGRAM_API_KEY -e
+   ATLAS_VERIFY_SHARED=/verify-shared <container> node .claude/skills/verify-atlas/atlas-verify.mjs
+   up --real-helper` with the key exported in your shell only.
 2. In the container (`verify exec`, root): `apt-get install pulseaudio pulseaudio-utils espeak-ng
    xdotool xclip zenity`; `pulseaudio --daemonize=yes --exit-idle-time=-1`; a null sink
    `voice_in` and `module-remap-source source_name=virtual_mic master=voice_in.monitor` as the
@@ -69,11 +72,71 @@ backup is held):
    -d voice_in sentence.wav`, `xdotool key alt+shift+space` again. The capsule reads `Speak, then
    tap again` with the wave moving while the sentence plays, then `Copied. Press Ctrl+V.`;
    `xclip -o -selection clipboard` holds the words, and `xdotool key ctrl+v` pastes them into the
-   field. The engine logs `Deepgram dictation take … N words returned` and the profile's `takes`
+   field. The engine logs `Parakeet dictation take … N words returned` (`Deepgram …` on Deepgram) and
+   the profile's `takes`
    row says `left_on_clipboard`. A tap with nothing played says `Tap Alt Shift Space and speak`.
 
 Driven 2026-12-03, runs `2026-12-03-19-23-01-35` and `2026-12-03-19-30-33-7902` (script
 `.verify/linux/dictate-e2e.sh` in that checkout). espeak's "Maria" came back once as "Marie".
+Heard locally 2026-12-06, run `2026-12-06-20-32-32-34` (a WAV made on the Mac with `say`, copied
+into `.verify/linux/<run>/`, which the container sees as `/verify-shared/<run>/`): the words on the
+clipboard 1.2 to 2.1 s after the second tap, and the still-downloading notice
+(`evidence/capsule/still-downloading.png`). The first press after the app starts lost its words
+there: the container's microphone gave its first samples 1.3 to 2.0 s after the key, and the take
+ended with no words 4 s after the press began. Since the start tone sounds with the first samples
+and the 4 s count from it, the first press after each of three app restarts kept its words (run
+`2026-12-06-21-21-25-35`). In the same run twelve presses in a row kept theirs: before, a press
+crossing the desktop's 30 s try at a helper Linux doesn't have was cancelled.
+
+Text that comes late (run `2026-12-07-19-11-49-35`): with the model on disk, the runtime's
+`bin/nemo-speech` moved aside behind a shell script that sleeps 6 s before a `transcribe` while
+`/tmp/slow-final` exists, touch that file just before the second tap, and play the sentence right
+after the first tap (in the loaded container a look for the first words took 2 to 3.6 s, so a
+lead-in of silence let the tapped press end before its first words). The clipboard held the whole
+sentence 9 to 10 s after the tap; with the desktop's old 4 s wait it held the first look's guess
+(`Four people for the first time.`) while the `takes` row kept the whole sentence.
+
+A slow computer, Esc and a hung last part (run `2026-12-07-21-55-33-35`): install the model in the
+container (`uv run python -c "...local_models.install(PARAKEET_V3)"`; the productivity fixture runs
+no download loop), then put the runtime behind a script that sleeps 1.5 s before each `transcribe`
+while `/tmp/slow-all` exists and 35 s more while `/tmp/slow-final` exists. A tapped press with a
+second of silence before a 4 s sentence, every look about 2.5 s, still listened 4.8 s after the tap
+and left the whole sentence on the clipboard. Holding the last part, the capsule said "Still hearing
+you" with the esc keycap at 4 s, and Esc closed it with nothing copied or saved; past 30 s the engine
+gave up (`stalled: no text within 30 s of finishing`) and the capsule kept the first look's guess
+with "Some words may be missing", the clipboard untouched. A desktop change needs
+`bun run --cwd desktop build` in the container before `restart app`. For the Deepgram key, restart
+the engine from inside the container with the key in the driver's environment
+(`verify exec bash -c 'cd /repo && ATLAS_VERIFY_SHARED=/verify-shared DEEPGRAM_API_KEY=… node
+.claude/skills/verify-atlas/atlas-verify.mjs restart engine'`): a stand-in key's press goes to
+Deepgram, which refuses it, and no `models/` folder appears.
+
+Room noise, a long Retry and a key's meetings (run `2026-12-07-22-52-14-35`). Room noise: pink
+noise scaled to 0.006 RMS (a quiet room), played into the virtual mic while a tapped press runs. A
+real soft word in it ("Oh." at 0.008 RMS) counts as speech, so to drive a phantom the runtime script
+answers "Oh." to every run while `/tmp/phantom` says `on`; the press then listened until 12 s after
+the tap and ended with "Tap Alt Shift Space and speak". Poll `verify capsule state` for the view
+over time. A long Retry: a tapped press of 121 s of speech whose last part is held 35 s is kept
+with "Retry dictation"; the script then takes 0.4 s per second of audio it hears (`/tmp/pace`), and
+the button is pressed through the app's DevTools port (`playwright-core`'s `connectOverCDP`, the
+capsule page's `[aria-label="Retry dictation"]`), since an xdotool click doesn't take. Seven parts
+of 15 to 17 s took about 9 s each and the capsule showed the recovered words. A key's meetings:
+with a stand-in Deepgram key and no setting, register a recording and upload a stereo WAV as
+`meeting.md` says; it was heard locally (`transcript_state` `ready`) while a Dictate press went to
+Deepgram and was refused. The engine log keeps only failed takes' lines, so log each run in the
+runtime script.
+
+The start tone heard back (run `2026-12-08-00-24-21-35`). With nothing playing into the virtual
+mic, the app's own start tone loops into it, so a tapped press with no recording is a tone-only
+press: it should end about 5 s after the tap with "Didn't catch that." (the first in a minute says
+"Tap Alt Shift Space and speak") and nothing on the clipboard. A word in the first second: a WAV
+with 0.3 s of silence and then `say -o please.aiff "Please."`, played from the tap; second tap at
+2 s or 12 s, and "Please" (any punctuation) is the clipboard. Under `--fixture productivity` the
+engine downloads no model and logs no `dictation take` lines: install the model with
+`local_models.install(PARAKEET_V3)` in the container, read outcomes from the `takes` table, and
+copy what the engine hands the runtime from `/tmp/atlas-take-*/take.wav` while presses run. X key
+repeat turns a held Alt+Shift+Space into several short presses (`xset r off` doesn't stop it), so
+a held press isn't driven there.
 
 ## Gotchas
 

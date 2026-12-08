@@ -1,5 +1,6 @@
 // One take's voice socket from main.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FINAL_TEXT_WITHIN_MS } from "../../src/contract/generated";
 import { voiceOpener } from "../../src/main/dictate/voice";
 
 class ServerSocket {
@@ -42,13 +43,18 @@ const SERVER = { serverUrl: "https://atlas.esoteria.ai", token: "mac-key" };
 function openTake() {
   const failures: string[] = [];
   const partials: string[] = [];
+  const heard: number[] = [];
   const take = voiceOpener(() => SERVER)(
     { takeId: "take-1", app: null },
-    { onPartial: (text) => partials.push(text), onFailure: (code) => failures.push(code) },
+    {
+      onPartial: (text) => partials.push(text),
+      onHeard: (ms) => heard.push(ms),
+      onFailure: (code) => failures.push(code),
+    },
   );
   const socket = ServerSocket.opened.at(-1);
   if (!socket) throw new Error("no voice socket opened");
-  return { take, socket, failures, partials };
+  return { take, socket, failures, partials, heard };
 }
 
 beforeEach(() => {
@@ -88,6 +94,110 @@ describe("the voice socket's events", () => {
 
     await expect(stopped).resolves.toBe("Draft a note to Acme");
     expect(failures).toEqual([]);
+  });
+
+  it("a final text 5 s after the key is let go is the take's text, not its first words", async () => {
+    vi.useFakeTimers();
+    try {
+      const { take, socket, failures } = openTake();
+      socket.says(JSON.stringify({ type: "transcript.partial", text: "Four." }));
+      const stopped = take.stop();
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      socket.says(
+        JSON.stringify({
+          type: "transcript.final",
+          take_id: "take-1",
+          text: "Four people from Acme join the call on Tuesday.",
+        }),
+      );
+
+      await expect(stopped).resolves.toBe("Four people from Acme join the call on Tuesday.");
+      expect(failures).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("each part heard after the key is let go gives the take another full wait for its text", async () => {
+    vi.useFakeTimers();
+    try {
+      const { take, socket, failures } = openTake();
+      const stopped = take.stop();
+      let settled = false;
+      stopped.then(
+        () => (settled = true),
+        () => (settled = true),
+      );
+
+      for (let part = 1; part <= 4; part += 1) {
+        await vi.advanceTimersByTimeAsync(FINAL_TEXT_WITHIN_MS - 1_000);
+        socket.says(JSON.stringify({ type: "transcript.partial", text: `Part ${part}.` }));
+      }
+      await vi.advanceTimersByTimeAsync(FINAL_TEXT_WITHIN_MS - 1_000);
+      expect(settled).toBe(false);
+      socket.says(JSON.stringify({ type: "transcript.final", text: "Part 1. Part 2." }));
+
+      await expect(stopped).resolves.toBe("Part 1. Part 2.");
+      expect(failures).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("no word from the engine for the whole wait still ends the take", async () => {
+    vi.useFakeTimers();
+    try {
+      const { take } = openTake();
+      const stopped = take.stop();
+      const failed = expect(stopped).rejects.toThrow("no final text in time");
+
+      await vi.advanceTimersByTimeAsync(FINAL_TEXT_WITHIN_MS);
+
+      await failed;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the wait for the final text stops once the text, a failure or a cancel comes", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const end of ["final", "error", "cancel"] as const) {
+        const { take, socket } = openTake();
+        const stopped = take.stop().catch(() => "");
+        if (end === "final") socket.says(JSON.stringify({ type: "transcript.final", text: "Hi" }));
+        if (end === "error")
+          socket.says(JSON.stringify({ type: "error", code: "stt_unavailable" }));
+        if (end === "cancel") take.cancel();
+        await stopped;
+
+        expect(vi.getTimerCount()).toBe(0);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("how far the engine has heard with no words is told apart from the words heard", async () => {
+    const { socket, partials, heard, failures } = openTake();
+
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "", heard_ms: 0 }));
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "", heard_ms: 2000 }));
+    socket.says(JSON.stringify({ type: "transcript.partial", text: "Hi Sarah." }));
+
+    expect(heard).toEqual([0, 2000]);
+    expect(partials).toEqual(["Hi Sarah."]);
+    expect(failures).toEqual([]);
+  });
+
+  it("a take cancelled while its text is awaited stops waiting at once", async () => {
+    const { take } = openTake();
+    const stopped = take.stop();
+
+    take.cancel();
+
+    await expect(stopped).rejects.toThrow("cancelled");
   });
 
   it("a frame that isn't JSON is passed over, and the take goes on", async () => {

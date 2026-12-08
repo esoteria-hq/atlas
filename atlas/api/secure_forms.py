@@ -128,7 +128,8 @@ async def _submitted(connection: RpcConnection, params: SecureFormSubmitParams) 
             remember(params.values[field.id].get_secret_value())
     computer = _computer(connection)
     now = connection.accounts.clock().timestamp()
-    asker = Asker(form.session_id, task.trigger, task.id, task.epoch)
+    browsing = tasks.browser_owner(connection.database, task)
+    asker = Asker(browsing.session_id, task.trigger, browsing.id, browsing.epoch)
     plan = secure_form_saves.planned(form, values, params.saving)
     if not secure_forms.begin_submission(connection.database, form.id, now=now):
         raise RpcError(
@@ -149,7 +150,7 @@ async def _submitted(connection: RpcConnection, params: SecureFormSubmitParams) 
     except CloudComputerError as error:
         secure_forms.submission_refused(connection.database, form.id)
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
-    await computer.release(form.session_id)
+    await computer.release(asker.session_id)
     kept = secure_form_saves.kept(connection.database, form, plan, now=now)
     if not secure_forms.settle(
         connection.database,
@@ -230,10 +231,11 @@ async def on_screen(connection: RpcConnection, params: SecureFormParams) -> Secu
 async def _on_screen(connection: RpcConnection, params: SecureFormParams) -> SecureFormResult:
     form, task = _waiting(connection, params.form_id)
     computer = _computer(connection)
+    screen = tasks.browser_owner(connection.database, task).id
     try:
-        await computer.take_over(form.session_id, task.id)
+        await computer.take_over(form.session_id, screen)
     except NoAnswer as error:
-        if not await computer.user_holds(task.id):
+        if not await computer.user_holds(screen):
             raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     except CloudComputerError as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error

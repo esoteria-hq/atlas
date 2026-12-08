@@ -1,10 +1,15 @@
 // The banners the user dismissed, kept on this computer; the one owner of their stored keys.
 import { useEffect, useState } from "react";
-import { keep, readKept } from "./kept";
+import { holdKept, keep, readKept } from "./kept";
 
 const HEALTH_DISMISSED = "atlas.health-line.put-away";
 const MAC_APP_DISMISSED = "atlas.mac-app-line.put-away";
 const MAIL_OFFER_DISMISSED = "atlas.home.mail-offer.not-now";
+
+/** Holds what this owner keeps across Sign out's emptying of the storage (store/sign-out.ts): the
+ * website's Get the Mac app line. The health line's words and the mail offer's Not now were the
+ * signed-in user's, and go. */
+export const holdMacAppLine = () => holdKept([MAC_APP_DISMISSED]);
 
 /** The health line the user dismissed, by its words, and `dismiss` for the × on the one showing.
  * Once nothing is wrong (`fixed`) what was dismissed is let go, so the same loss later is told

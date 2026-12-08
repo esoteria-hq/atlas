@@ -205,7 +205,10 @@ export function useChatJob({
   const read = useTasks({ sessionId, running });
   const outOfDate = useOutOfDate([read]);
   const { refetch } = read;
-  const refresh = () => void refetch();
+  const refresh = () => {
+    // refetch() runs a disabled query too, and task.list with no session lists every task (#291).
+    if (sessionId) void refetch();
+  };
   const tasks = read.data?.tasks ?? [];
   const task = tasks.find((t) => !t.parent_id) ?? null;
   const working = running || (!read.isError && jobWorks(tasks));

@@ -175,8 +175,9 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
             and execution_cards.owning_card(context.database, context.task.id, discussions=False)
         ):
             return tool_error(
-                "What happened names a dollar figure no evidence in this work writes; state "
-                "only figures the sources show."
+                "What happened names a dollar figure no evidence in this work writes as money; "
+                "state only figures the sources write as an amount (with $, USD, a money label "
+                "such as Amount or Budget, or under a money column)."
             )
         item = _item_of(args, context, card)
         if isinstance(item, Refusal):

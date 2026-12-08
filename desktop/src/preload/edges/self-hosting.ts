@@ -7,6 +7,7 @@ import type {
   PlanStep,
   SetUp,
   SignInFolder,
+  SignInHere,
 } from "../../shared/self-hosting";
 import { edge, event, invoke } from "../edge";
 
@@ -41,6 +42,12 @@ declare module "../bridge" {
       updateEngineAgain(): Promise<void>;
       /** Not now on a failed update: Atlas goes on as it is until the next launch. */
       skipEngineUpdate(): Promise<void>;
+      /** Whether Sign in on this computer is offered: the app's Atlas is the one this computer's
+       * installer set up. */
+      signsInHere(): Promise<boolean>;
+      /** Signed out of that Atlas, makes a new key with its own `atlas setup`
+       * (main/self-hosting/sign-in-here.ts); the window opens Atlas again after. */
+      signInHere(): Promise<SignInHere>;
     };
   }
 }
@@ -59,4 +66,6 @@ export const selfHostingEdge = edge("selfHosting", {
   onEngineUpdate: event("self-hosting:engine-update"),
   updateEngineAgain: invoke("atlas:self-hosting-update-engine-again"),
   skipEngineUpdate: invoke("atlas:self-hosting-skip-engine-update"),
+  signsInHere: invoke("atlas:self-hosting-signs-in-here"),
+  signInHere: invoke("atlas:self-hosting-sign-in-here"),
 });

@@ -82,6 +82,45 @@ def test_atlas_s_own_actions_say_what_they_do(tool: str, title: str) -> None:
     assert auto_review_title(_card(tool, {})) == title
 
 
+@pytest.mark.parametrize(
+    ("failure", "said"),
+    [
+        ("timed_out", "Its model didn't answer in time."),
+        ("model_busy", "Its model was busy."),
+        ("model_unavailable", "Its model isn't set up to take calls."),
+        ("model_error", "The call to its model failed."),
+        ("unreadable", "Its model's answer wasn't a verdict Atlas could read."),
+        ("used_up_today", "Its model's free calls for today are used up."),
+        (
+            "allowance_used_up",
+            "Your free week's AI allowance is used up. Start a plan and Auto Review checks again.",
+        ),
+    ],
+)
+def test_a_failed_review_says_why_in_plain_words(failure: str, said: str) -> None:
+    card = _card("Shell", {"command": "ls"}, review_failed=True, failure=failure)
+
+    block = auto_review_block(card)
+
+    assert block is not None and block.why_failed == said
+
+
+def test_a_run_with_no_reviewer_says_nothing_more() -> None:
+    card = _card("Shell", {"command": "ls"}, review_failed=True, failure="no_reviewer")
+
+    block = auto_review_block(card)
+
+    assert block is not None and block.review_failed and block.why_failed is None
+
+
+def test_a_failed_review_kept_before_atlas_recorded_why_says_nothing_more() -> None:
+    card = _card("Shell", {"command": "ls"}, review_failed=True)
+
+    block = auto_review_block(card)
+
+    assert block is not None and block.review_failed and block.why_failed is None
+
+
 def test_a_send_names_the_account_it_goes_from() -> None:
     card = _card("email_send", {"to": ["sam@acme.com"]}, account="dana@acme.com")
 

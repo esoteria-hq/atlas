@@ -38,7 +38,9 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   on 127.0.0.1 with a key, so every browser tool, the wire contract (`cloud_computer/wire.json`)
   and the action decision are reused with no fork. The service refuses every route that isn't the
   browser's (terminal, files, coding, repositories, the virtual screen), so nothing in the engine
-  can run a command on the user's computer through it.
+  can run a command on the user's computer through it (corrected 7 Dec 2026: its Screen route
+  serves a picture of the task's page:
+  `docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`).
 - **The browsing proxy keeps its pages off the user's network.** Loopback goes through the proxy
   too, so a page can't reach the engine or anything else on the computer. Private and LAN
   addresses are refused unless the service is started with `--allow-private-networks`; cloud
@@ -71,7 +73,15 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   small extension of Atlas's own, so it never passes for the user's own Chrome. The chat names it
   `Atlas's browser`, with no stage, and its updates open no side pane: there is no picture to
   show, and the cloud computer's words (`Cloud computer · Awake`) read as a machine waking for a
-  plain web search.
+  plain web search. (Amended again 2026-12-07, superseding "shows no picture" and "no picture to
+  show" above: the Screen, once the user opens it from the chat's entry, shows the task's page
+  live, and Take over happens in it, restarting nothing; only Show Atlas's browser opens the
+  window, the watch-only window of the 2026-12-08 amendment above, which wins where the two
+  differ. A Take over of that window keeps it. A web step still opens no pane; closing a window the
+  user took over still hands back with no Chrome left, and closing a watched one only hides it; a
+  Hand back pressed while the window is open starts the hidden Chrome again on the same page and
+  form, so the Screen stays live:
+  `docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`.)
 - **Web search without a key goes through the browser.** With a Tavily key, WebSearch and WebFetch
   use Tavily as before. Without one, on Atlas's Chrome, WebSearch reads DuckDuckGo's HTML results
   page and WebFetch opens the page and reads it as Markdown. A cloud computer's profile is
@@ -114,7 +124,10 @@ DuckDuckGo's and Brave's bot walls and their results. Where a cloud computer is 
   (`docs/adr/2026-12-03-a-self-hosted-atlas-runs-without-systemd.md`).
 - **Take over restarts Chrome on the same address**, visible, and Hand back hidden again, so what
   Atlas typed into a form doesn't carry into the window; a website card the user sends themselves
-  starts from an empty form.
+  starts from an empty form (corrected 7 Dec 2026: Take over in the Screen keeps the page as it
+  is, and Show Atlas's browser and a Hand back from its open window restart it with the form
+  carried across, less passwords, files and what a private fill typed:
+  `docs/adr/2026-12-07-the-screen-shows-atlas-chrome-live-and-take-over-happens-in-it.md`).
 - **If only Atlas's Chrome fails to start, the installer exits 10 and a first launch counts it as
   done**, so the user isn't held on the setup screen over the browser: the screen shows the
   installer's words for why (and the command, when one fixes it) with Try again beside Next, and

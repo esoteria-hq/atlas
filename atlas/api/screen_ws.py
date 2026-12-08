@@ -1,5 +1,5 @@
-"""WS /screen: the Screen, the user's cloud computer live, relayed to the cloud computer's own
-Screen socket with the ticket `screen.open` gave."""
+"""WS /screen: the Screen, the user's cloud computer or Atlas's Chrome live, relayed to the
+service's own Screen socket with the ticket `screen.open` gave, message by message as bytes."""
 
 import asyncio
 import contextlib
@@ -14,7 +14,6 @@ from atlas.integrations.cloud_computer import (
     ScreenClosed,
     ScreenLink,
 )
-from atlas.integrations.cloud_computer_config import whole_cloud_computer
 
 # Closed with this when the cloud computer won't open the Screen (no cloud computer, a bad or
 # used ticket, not answering): the desktop asks for a new ticket and tries again.
@@ -27,10 +26,9 @@ def add_screen_routes(app: FastAPI, cloud_computer: CloudComputer | None) -> Non
         await accept_with_bearer(viewer)
         ticket = viewer.query_params.get("ticket", "")
         try:
-            computer = whole_cloud_computer(cloud_computer)
-            if computer is None:
-                raise CloudComputerError("This profile has no cloud computer's Screen.")
-            link = await computer.open_screen(ticket)
+            if cloud_computer is None:
+                raise CloudComputerError("This profile has no browser to show.")
+            link = await cloud_computer.open_screen(ticket)
         except CloudComputerError:
             await viewer.close(code=SCREEN_UNAVAILABLE)
             return

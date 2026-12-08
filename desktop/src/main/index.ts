@@ -49,16 +49,23 @@ import { alertsEdge } from "../preload/edges/alerts";
 import { mainWindowEdge } from "../preload/edges/main-window";
 import { keysEdge } from "../preload/edges/keys";
 import { answerAccount } from "./account";
+import { emptyBrowserStorage } from "./browser-storage";
 import { answerConnection, readConnection, signInServer } from "./connection";
 import { NO_DEVICE_LINE, startDeviceLine } from "./device";
-import { type Glances, type MoveEvent, answerGlanceHolds, startGlances } from "./glances";
+import {
+  type Glances,
+  type MoveEvent,
+  answerGlanceHolds,
+  forgetGlanceOutbox,
+  startGlances,
+} from "./glances";
 import type { AccountsLine } from "./glances/app-accounts";
 import type { GlanceLine } from "./glances/outbox";
 import { answerThisDevice, readThisDevice } from "./device/this-device";
 import { type Dictate, startDictate } from "./dictate";
 import { pasteKeyFor } from "./dictate/deliver";
 import type { MeetingController } from "./meetings/controller";
-import { startMeetings } from "./meetings";
+import { forgetMeetings, sendMeetingsBeforeSignOut, startMeetings } from "./meetings";
 import { answerFiles } from "./downloads";
 import { GlobalKey } from "./global-key";
 import { borrowKeys } from "./menu-quiet";
@@ -253,9 +260,13 @@ function startAtlas(): void {
     answerSignOut({
       deviceLine,
       updates,
-      forget: async () => {
-        clearLogFile();
-        await forgetCrashReports(app.getPath("crashDumps"));
+      sendMeetings: sendMeetingsBeforeSignOut,
+      forget: {
+        glances: forgetGlanceOutbox,
+        meetings: forgetMeetings,
+        "browser storage": () => emptyBrowserStorage(session.defaultSession),
+        log: async () => clearLogFile(),
+        "crash reports": () => forgetCrashReports(app.getPath("crashDumps")),
       },
     });
     keysBusy = keys.busy;

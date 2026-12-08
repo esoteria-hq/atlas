@@ -21,6 +21,9 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   up --real-helper              the voice keys as this Mac has them: the built helper
                                 (desktop/native/mac/.build/debug/atlas-helper), or the key-trouble line when
                                 none is built; without it a stand-in helper arms the keys (key-helper.mjs)
+  up --self-hosted              the run's engine as the Atlas this computer's installer set up: client.json says
+                                self_hosted, and a stand-in install folder lets Signed out's Sign in on this
+                                computer run this checkout's atlas setup (stand-in-install.mjs)
   up --keep <name>              a profile that outlives its runs, for real accounts: .verify/kept/<name>/home,
                                 engine on 127.0.0.1:8700 (the accounts' registered development return
                                 address); sign each account in once by hand, later runs reuse it

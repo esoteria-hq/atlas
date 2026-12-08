@@ -25,6 +25,7 @@ def forget(database: sqlite3.Connection) -> None:
         database.execute("DELETE FROM write_up_verdicts")
         database.execute("DELETE FROM brief_notes")
         database.execute("DELETE FROM card_worth WHERE said_by = 'rep'")
+        database.execute("DELETE FROM card_deal_changes")
         database.execute("DELETE FROM card_worth WHERE card_id NOT IN (SELECT id FROM approvals)")
         database.execute("DELETE FROM trail_seen")
 

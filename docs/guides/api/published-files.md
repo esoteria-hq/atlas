@@ -62,8 +62,9 @@ A Canvas is a published file of kind `canvas` (`*.canvas.tsx`) per version
 takes any of its versions' `file_id` and answers its newest version's compiled module, which the
 desktop draws in a sealed frame; the website frames `GET /canvases/<file id>?theme=` instead
 (`canvas_pages.py`, behind the user's token as every engine path is), the version that file is,
-under `canvas_pages.POLICY`: `sandbox allow-scripts`, `default-src 'none'`, nothing loaded,
-`webrtc 'block'`, `frame-ancestors 'self'`. That policy is the seal; the compiler's refusal of
+under a policy of its own (`canvas_pages.drawn`): `sandbox allow-scripts`, `default-src 'none'`,
+nothing loaded, scripts and styles only by a nonce made for that answer (the page's two scripts
+carry it, and the runtime gives it to the style it adds), `webrtc 'block'`, `frame-ancestors 'self'`. That policy is the seal; the compiler's refusal of
 network names, `location` and `eval` (`desktop/canvas/compile.mjs`) is a lint that catches an
 honest mistake, not a boundary. A message about a picked part of a Canvas carries
 `PromptSubmitParams.canvas_selection`, which `canvas_selections.as_selected` adds to the model's

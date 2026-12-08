@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CuePlayer } from "../../src/renderer/app/capsule/cue-player";
 import { CUE_TONES, renderCue } from "../../src/renderer/app/capsule/cue-spec";
+import { START_TONE_HZ } from "../../src/shared/start-tone";
 
 class FakeAudioContext {
   state: "running" | "suspended" | "closed" = "running";
@@ -47,6 +48,10 @@ function player() {
 }
 
 describe("the capsule's sounds", () => {
+  it("the start tone is the two notes a press takes back out of what the mic hears", () => {
+    expect(CUE_TONES.start.map((note) => note.freq)).toEqual([...START_TONE_HZ]);
+  });
+
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

@@ -1,8 +1,12 @@
 // The side pane beside a session's chat: what it shows, each session's switcher, and its width.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
+import { holdKept } from "./kept";
 
 const WIDTH_KEY = "atlas.sidePane.width";
+
+/** Holds what this owner keeps across Sign out's emptying of the storage (store/sign-out.ts). */
+export const holdSidePaneWidth = () => holdKept([WIDTH_KEY]);
 
 function storedWidth(): number | null {
   try {
@@ -22,7 +26,6 @@ export interface PaneFile {
 export interface PaneScreen {
   kind: "screen";
   id: "screen";
-  name: "Cloud computer";
 }
 export interface PaneCodingJob {
   kind: "coding_job";
@@ -56,7 +59,7 @@ export const codingJobItem = (job: { id: string; title: string }): PaneCodingJob
   jobId: job.id,
 });
 
-export const SCREEN_ITEM: PaneScreen = { kind: "screen", id: "screen", name: "Cloud computer" };
+export const SCREEN_ITEM: PaneScreen = { kind: "screen", id: "screen" };
 
 export interface SessionPane {
   showing: PaneItem | null;

@@ -1,6 +1,11 @@
 // What the user's words, said with the Compose key over Atlas's window, do here
 // (docs/adr/2026-10-14-inside-atlas-compose-works-the-page.md).
-import { CARD_CHANGED, NEEDS_A_CLICK } from "../../../shared/heard-words";
+import {
+  CARD_CHANGED,
+  cantForgetFigure,
+  NEEDS_A_CLICK,
+  NO_FIGURE_HERE,
+} from "../../../shared/heard-words";
 import {
   type ComposeAppActParams,
   type ComposeAppActResult,
@@ -239,6 +244,7 @@ function onLitCard(
       mine &&
       (read.verb === "revise" ||
         read.verb === "value" ||
+        read.verb === "forget_figure" ||
         (read.verb === "not_now" && mine.putsAside && !mine.notNowDismisses) ||
         (counted && (read.verb === "approve" || read.verb === "dismiss")));
     if (!safe) return refused(NEEDS_A_CLICK, arrived);
@@ -315,6 +321,13 @@ function onLitCard(
       const amount = read.amount ?? 0;
       land({ verb: "value", words, figure: { amount, currency: read.currency, book: read.book } });
       return going(`Setting it to ${spokenFigure(amount, read.currency)}`);
+    }
+    case "forget_figure": {
+      const reviewed = card.draft ? card.reviewedCard : undefined;
+      const cant = reviewed ? cantForgetFigure(reviewed) : NO_FIGURE_HERE;
+      if (cant) return refused(cant);
+      land({ verb: "value", words, figure: null });
+      return going("Forgetting your figure");
     }
   }
 }

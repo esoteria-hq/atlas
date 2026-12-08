@@ -233,6 +233,7 @@ const KINDS: Record<string, Kind> = {
         reason: "Nobody asked to move this deal.",
         rule: "Updating opportunity stages in Salesforce",
         review_failed: false,
+        why_failed: null,
         app: "Salesforce",
         lines: [{ label: "Stage", value: "Negotiation" }],
       },
