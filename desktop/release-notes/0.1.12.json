@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "A full right-side browser",
+      "sentence": "Crisp frames, tabs, address bar, find in page, zoom, uploads, downloads and media controls."
+    },
+    {
+      "name": "Vault codes, backups and import",
+      "sentence": "Generate two-factor codes, export encrypted Vault backups, and import saved passwords from CSV."
+    },
+    {
+      "name": "Encrypted sign-ins on every platform",
+      "sentence": "Your Vault key lives in Keychain on Mac, Credential Manager on Windows, and Secret Service on Linux."
+    },
+    {
+      "name": "Speech settings and Gmail drafts",
+      "sentence": "Pick your speech key in Settings and update saved Gmail or Outlook drafts in place."
+    },
+    {
+      "name": "Browser extensions and clean search",
+      "sentence": "Load unpacked extensions in Atlas's Chrome, and web search runs without disrupting your open tabs."
+    }
+  ],
+  "fixed": [
+    "Removing a search provider key in Settings takes effect immediately without restarting Atlas.",
+    "Browser dialogs, idle tabs, and handing control back no longer freeze or lose your open tab.",
+    "Desktop updates no longer re-download staged builds, latch offline errors, or break on retry.",
+    "Re-running the installer follows main again instead of staying pinned to an older app commit.",
+    "Windows boot start tasks pass the right engine service flags on startup."
+  ],
+  "more_fixes": 24
+}
