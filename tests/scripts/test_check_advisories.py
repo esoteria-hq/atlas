@@ -188,19 +188,25 @@ def one_package(monkeypatch: pytest.MonkeyPatch, changed: list[str] | None) -> N
     def nothing(part: str, project: Path) -> list[Package]:
         return []
 
+    def no_desktop(desktop: Path) -> list[Package]:
+        return []
+
     def changed_files(root: Path) -> list[str] | None:
         return changed
 
     monkeypatch.setattr(check_advisories, "python_packages", engine_only)
     monkeypatch.setattr(check_advisories, "npm_packages", nothing)
-    monkeypatch.setattr(check_advisories, "desktop_packages", lambda desktop: list[Package]())
+    monkeypatch.setattr(check_advisories, "desktop_packages", no_desktop)
     monkeypatch.setattr(check_advisories, "changed_dependency_files", changed_files)
+
+
+NO_ADVISORY: dict[str, list[dict[str, list[str]]]] = {"results": [{}]}
 
 
 def test_a_dropped_connection_to_osv_is_tried_again(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    osv = Osv(failures=2, answer={"results": [{}]})
+    osv = Osv(failures=2, answer=NO_ADVISORY)
     reach(monkeypatch, osv)
     one_package(monkeypatch, ["uv.lock"])
 

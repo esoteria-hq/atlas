@@ -2,14 +2,19 @@
 up to date): Google's lab scan of the app finds these, and each one it finds costs a fix-and-recheck
 round of the restricted-scope verification.
 
-python3 scripts/check_advisories.py
+python3 scripts/check_advisories.py           when the change touches a dependency file
+python3 scripts/check_advisories.py --always  every time (.github/workflows/advisories.yml, daily)
+
+A change is measured from its base as scripts/check_changes.py measures it. A PR or merge that
+touches no dependency file looks nothing up, so neither an osv.dev outage nor an advisory published
+that day stops it; the daily run on main fails on those instead.
 
 What ships: the engine's packages from uv.lock with every extra but no dev group (the Mac installs
 `--extra claude`), the cloud computer's from cloud_computer/uv.lock the same way, its npm tools
 (OpenCode, which the Mac runs too, the browser_run_code worker, Claude Code and Codex) from their
 package-lock.json files, and the desktop app's: the tree of its `dependencies` in bun.lock, and
-Electron itself. The build tools
-(`devDependencies` but Electron) never reach a user and are left out. Each package's version is
+Electron itself. The build tools (`devDependencies` but Electron) never reach a user and are left
+out. Each package's version is
 looked up in OSV (osv.dev), and an advisory fails the check when GitHub's advisory database rates
 it high or critical, when any of its CVSS v3 or v4 vectors has a base score of 7.0 or more
 (scripts/cvss_scores.py), or when it reports a malicious package (OSV's MAL- records), unless
@@ -18,6 +23,8 @@ ACCEPTED names it.
 
 from __future__ import annotations
 
+import argparse
+import http.client
 import json
 import re
 import subprocess
@@ -27,8 +34,11 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from time import sleep
 from typing import Any, NotRequired, TypedDict
 
+from check_changed import changed_files
+from check_changes import Repo
 from cvss_scores import base_score
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,6 +55,27 @@ NPM_TOOLS = {
     "claude code": "claude_code",
     "codex": "codex",
 }
+# The files that say what ships, and this check's own: a change to one is looked up before it
+# merges. Any other change merges whatever osv.dev says; the daily run on main catches new ones.
+DEPENDENCY_FILES = frozenset(
+    {
+        "pyproject.toml",
+        "uv.lock",
+        "cloud_computer/pyproject.toml",
+        "cloud_computer/uv.lock",
+        "desktop/package.json",
+        "desktop/bun.lock",
+        *(
+            f"cloud_computer/{folder}/{name}"
+            for folder in NPM_TOOLS.values()
+            for name in ("package.json", "package-lock.json")
+        ),
+        "scripts/check_advisories.py",
+        "scripts/cvss_scores.py",
+    }
+)
+# The waits before each try after the first: a dropped connection or a blip at osv.dev passes.
+RETRY_WAITS = (2.0, 5.0, 10.0)
 
 
 @dataclass(frozen=True, order=True)
@@ -167,17 +198,31 @@ def npm_packages(part: str, project: Path) -> list[Package]:
     ]
 
 
+class Unreachable(Exception):
+    """osv.dev didn't answer, at any try."""
+
+
+def _ask(request: urllib.request.Request | str) -> Any:
+    """osv.dev's answer, tried again after each of RETRY_WAITS."""
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as answer:
+                return json.load(answer)
+        except (OSError, http.client.HTTPException, ValueError) as error:
+            if wait is None:
+                tries = len(RETRY_WAITS) + 1
+                raise Unreachable(f"osv.dev unreachable after {tries} tries: {error}") from error
+            sleep(wait)
+
+
 def _post(url: str, body: object) -> dict[str, list[dict[str, list[dict[str, str]]]]]:
-    request = urllib.request.Request(
-        url, json.dumps(body).encode(), {"Content-Type": "application/json"}
+    return _ask(
+        urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
     )
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        return json.load(answer)
 
 
 def _get(url: str) -> Record:
-    with urllib.request.urlopen(url, timeout=60) as answer:
-        return json.load(answer)
+    return _ask(url)
 
 
 def advisory_ids(packages: list[Package]) -> dict[Package, list[str]]:
@@ -267,7 +312,26 @@ def report(failing: Iterable[tuple[Package, Advisory]]) -> list[str]:
     return lines
 
 
-def main() -> int:
+def changed_dependency_files(root: Path) -> list[str] | None:
+    """The dependency files the change touches, or None when it has no base to compare with."""
+    repo = Repo(root)
+    base = repo.base()
+    if base is None:
+        return None
+    return [path for path in changed_files(repo, base) if path in DEPENDENCY_FILES]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="The advisories in the packages Atlas ships.")
+    parser.add_argument(
+        "--always", action="store_true", help="look up even when no dependency file changed"
+    )
+    if not parser.parse_args(argv).always and changed_dependency_files(ROOT) == []:
+        print(
+            "check_advisories: no dependency file changed, so nothing is looked up; "
+            "the daily run on main looks up every package (.github/workflows/advisories.yml)"
+        )
+        return 0
     packages = sorted(
         {
             *python_packages("engine", ROOT),
@@ -280,9 +344,13 @@ def main() -> int:
             ),
         }
     )
-    lines = report(
-        findings(packages, advisory_ids(packages), lambda id_: _get(f"{OSV}/vulns/{id_}"))
-    )
+    try:
+        lines = report(
+            findings(packages, advisory_ids(packages), lambda id_: _get(f"{OSV}/vulns/{id_}"))
+        )
+    except Unreachable as error:
+        print(f"check_advisories: {error}", file=sys.stderr)
+        return 1
     if lines:
         print("\n".join(lines))
         print(
