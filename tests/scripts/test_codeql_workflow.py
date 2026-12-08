@@ -44,6 +44,7 @@ def test_pr_changes_only_to_docs_or_ignored_tests_run_no_languages() -> None:
     assert _selected_names(["desktop/tests/renderer/app.test.tsx"]) == []
     assert _selected_names(["cloud_computer/tests/test_browser.py"]) == []
     assert _selected_names(["evals/skill_picking/run.py"]) == []
+    assert _selected_names(["infra/cloud-computer/conformance/teaching.py"]) == []
     assert _selected_names([".claude/skills/verify-atlas/atlas-verify.mjs"]) == []
 
 
@@ -90,3 +91,9 @@ def test_mac_helper_package_matches_direct_swiftc_codeql_build() -> None:
     assert ".package(" not in package
     assert 'name: "Nemotron3"' in package
     assert 'name: "atlas-helper"' in package
+
+
+def test_every_workflow_declares_explicit_top_level_permissions() -> None:
+    for workflow in sorted(WORKFLOWS.glob("*.yml")):
+        doc = yaml.safe_load(workflow.read_text())
+        assert isinstance(doc.get("permissions"), dict) and doc["permissions"], workflow.name

@@ -138,18 +138,26 @@ def test_sign_in_rejects_open_redirect_next_url(
     auth.save_token("secret-token-4")
     client = TestClient(create_app())
 
-    ok = client.post(
-        "/sign-in",
-        data={"token": "secret-token-4", "next": "https://evil.example/steal"},
-        follow_redirects=False,
-    )
-    assert ok.status_code == 303
-    assert ok.headers["location"] == "/app"
+    for unsafe in (
+        "https://evil.example/steal",
+        "//evil.example/steal",
+        "/\\evil.example/steal",
+        "/\t/evil.example/steal",
+        "/\r\n/evil.example/steal",
+    ):
+        response = client.post(
+            "/sign-in",
+            data={"token": "secret-token-4", "next": unsafe},
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+        assert response.headers["location"] == "/app"
 
-    ok2 = client.post(
-        "/sign-in",
-        data={"token": "secret-token-4", "next": "//evil.example/steal"},
-        follow_redirects=False,
-    )
-    assert ok2.status_code == 303
-    assert ok2.headers["location"] == "/app"
+    # Already-authenticated GET /sign-in also sanitizes `next` and allows valid local paths.
+    unsafe_get = client.get("/sign-in", params={"next": "/\t/evil.example"}, follow_redirects=False)
+    assert unsafe_get.status_code == 302
+    assert unsafe_get.headers["location"] == "/app"
+
+    safe_get = client.get("/sign-in", params={"next": "/shared/abc?v=1"}, follow_redirects=False)
+    assert safe_get.status_code == 302
+    assert safe_get.headers["location"] == "/shared/abc?v=1"

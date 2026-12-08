@@ -23,6 +23,7 @@ IGNORED_PREFIXES = (
     "cloud_computer/tests/",
     "desktop/tests/",
     "desktop/native/conformance/",
+    "infra/cloud-computer/conformance/",
     "evals/",
     ".claude/",
 )

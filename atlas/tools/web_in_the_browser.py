@@ -136,7 +136,9 @@ def _address(href: str) -> str | None:
     parts = urlsplit(href)
     if parts.path == "/y.js":
         return None
-    if parts.hostname and parts.hostname.endswith("duckduckgo.com"):
+    if parts.hostname and (
+        parts.hostname == "duckduckgo.com" or parts.hostname.endswith(".duckduckgo.com")
+    ):
         href = parse_qs(parts.query).get("uddg", [""])[0]
         parts = urlsplit(href)
     return href if parts.scheme in ("http", "https") and parts.hostname else None

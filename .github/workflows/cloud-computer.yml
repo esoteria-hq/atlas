@@ -28,6 +28,9 @@ on:
       ["cloud_computer/**", "infra/cloud-computer/**", "scripts/check", ".github/workflows/cloud-computer.yml"]
 
 # A PR's newer push replaces its older run. Merge candidates run to the end through ci.yml.
+permissions:
+  contents: read
+
 concurrency:
   group: cloud-computer-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

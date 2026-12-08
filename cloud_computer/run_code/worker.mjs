@@ -400,11 +400,13 @@ const KEYBOARD = {
   },
 };
 
+const atPoint = new Function(`return (point) => (${call.at_point})(point)`)();
+const pressesAtPoint = new Function(
+  `return (point) => { const el = (${call.at_point})(point); if (!el || el.tagName === "FRAME") return null; return (${call.presses}).call(el, ""); }`,
+)();
 async function pointAt(x, y) {
-  const point = JSON.stringify(JSON.stringify({ x: Number(x), y: Number(y) }));
-  const found = await page.evaluate(
-    `(() => { const el = (${call.at_point})(${point}); if (!el || el.tagName === "FRAME") return null; return (${call.presses}).call(el, ""); })()`,
-  );
+  const point = JSON.stringify({ x: Number(x), y: Number(y) });
+  const found = await page.evaluate(pressesAtPoint, point);
   if (found === null)
     throw new Refused("Clicking there lands in a frame or on nothing: click it by its locator instead.");
   await mayPress(found, "Clicking there");
@@ -415,7 +417,7 @@ const stillAt = new Function(
 async function clickAt(x, y, press) {
   await pointAt(x, y);
   const point = JSON.stringify({ x: Number(x), y: Number(y) });
-  const there = await page.evaluateHandle(`(${call.at_point})(${JSON.stringify(point)})`);
+  const there = await page.evaluateHandle(atPoint, point);
   try {
     await glideTo(Number(x), Number(y));
     if (!(await page.evaluate(stillAt, [there, point])))

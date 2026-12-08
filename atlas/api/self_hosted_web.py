@@ -12,7 +12,7 @@ import mimetypes
 import os
 from pathlib import Path
 from typing import cast
-from urllib.parse import parse_qs, quote
+from urllib.parse import parse_qs, quote, urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -63,9 +63,17 @@ def _safe_next(target: str | None) -> str:
     if not target:
         return APP_PATH
     cleaned = target.strip()
-    if not cleaned.startswith("/") or cleaned.startswith("//") or "\\" in cleaned:
+    if (
+        not cleaned.startswith("/")
+        or cleaned.startswith("//")
+        or "\\" in cleaned
+        or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in cleaned)
+    ):
         return APP_PATH
-    return cleaned
+    parsed = urlparse(cleaned)
+    if not parsed.scheme and not parsed.netloc:
+        return cleaned
+    return APP_PATH
 
 
 def _extract_token(raw: str) -> str:

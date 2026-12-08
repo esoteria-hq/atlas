@@ -20,6 +20,9 @@ on:
     - cron: "17 5 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: main-caches
   cancel-in-progress: false
