@@ -66,6 +66,8 @@ export function nativeUpdateDriver(platform: string, failed: (error: Error) => v
   updater.logger = console;
   updater.on("error", failed);
   let checked: DesktopTarget | null = null;
+  let prepared: { version: string; commit: string } | null = null;
+  let installAttempted = false;
   return {
     check: async () => {
       const result = await updater.checkForUpdates();
@@ -84,6 +86,8 @@ export function nativeUpdateDriver(platform: string, failed: (error: Error) => v
     download: async (target, progress) => {
       if (checked?.version !== target.version || checked.commit !== target.commit)
         throw new Error("The release changed. Check again before downloading.");
+      prepared = null;
+      installAttempted = false;
       const heard = (value: { percent: number }) => progress(Math.round(value.percent));
       updater.on("download-progress", heard);
       try {
@@ -96,13 +100,19 @@ export function nativeUpdateDriver(platform: string, failed: (error: Error) => v
     },
     prepare: async () => {
       if (platform !== "darwin") return;
+      if (checked && prepared?.version === checked.version && prepared.commit === checked.commit)
+        return;
+      const target = checked;
       await new Promise<void>((resolve, reject) => {
         const finish = (error?: Error) => {
           clearTimeout(timeout);
           nativeUpdater.off("error", refused);
           nativeUpdater.off("update-downloaded", ready);
           if (error) reject(error);
-          else resolve();
+          else {
+            if (target) prepared = { version: target.version, commit: target.commit };
+            resolve();
+          }
         };
         const refused = (error: Error) => finish(error);
         const ready = () => finish();
@@ -120,6 +130,11 @@ export function nativeUpdateDriver(platform: string, failed: (error: Error) => v
       });
     },
     install: (relaunch) => {
+      if (installAttempted && "quitAndInstallCalled" in updater) {
+        // BaseUpdater latches quitAndInstallCalled so a retry after a stalled quit would no-op.
+        Reflect.set(updater, "quitAndInstallCalled", false);
+      }
+      installAttempted = true;
       updater.autoRunAppAfterInstall = relaunch;
       let error: Error | null = null;
       const refused = (value: Error) => {

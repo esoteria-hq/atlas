@@ -332,6 +332,10 @@ read_settings() {
 }
 
 write_settings() {
-  printf 'source=%s\nref=%s\nport=%s\nbrowser=%s\nlisten=%s\n' "$source" "$ref" "$port" "$browser" "$listen" >"$install_dir/settings"
+  # App-driven runs (--machine) pin the app's own commit with --ref; keep the saved ref untouched so
+  # a later manual installer run still follows the user's chosen branch (or main).
+  kept_ref=$ref
+  [ -n "$machine" ] && kept_ref=$saved_ref
+  printf 'source=%s\nref=%s\nport=%s\nbrowser=%s\nlisten=%s\n' "$source" "$kept_ref" "$port" "$browser" "$listen" >"$install_dir/settings"
   [ -z "$chrome_port" ] || printf 'chrome_port=%s\n' "$chrome_port" >>"$install_dir/settings"
 }

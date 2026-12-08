@@ -115,8 +115,52 @@ describe("desktop updates", () => {
     await updater.check();
     failCheck();
     await updater.check();
+    expect(updater.state()).toMatchObject({ phase: "ready", error: null, progress: 100 });
     expect(await updater.install()).toBeNull();
     expect(installs).toEqual([true]);
+  });
+  it("does not download again or publish a failed state while the same build is already ready", async () => {
+    let downloads = 0;
+    let offline = false;
+    const phases: string[] = [];
+    const updater = createUpdater({
+      current: "0.4.2",
+      build: "b".repeat(40),
+      builtAt: NOW,
+      now: () => NOW,
+      driver: {
+        check: async () => {
+          if (offline) throw new Error("The release feed is offline.");
+          return { version: "0.5.0", commit: COMMIT, available: true };
+        },
+        download: async (_target, progress) => {
+          downloads += 1;
+          progress(100);
+        },
+        prepare: async () => undefined,
+        install: () => undefined,
+      },
+      compatibility: async () => ({ min_version: "0.0.0" }),
+      busy: () => false,
+      prepare: async () => undefined,
+      receipt: { read: () => null, write: () => undefined },
+      publish: (state) => {
+        phases.push(state.phase);
+      },
+    });
+    await updater.check();
+    expect(downloads).toBe(1);
+    phases.length = 0;
+
+    await updater.check();
+    expect(downloads).toBe(1);
+    expect(phases).not.toContain("downloading");
+    expect(phases).not.toContain("failed");
+
+    offline = true;
+    await updater.check();
+    expect(updater.state()).toMatchObject({ phase: "ready", error: null, progress: 100 });
+    expect(phases).not.toContain("failed");
   });
   it("a check or download the updater fails says so in plain words, never the updater's own", async () => {
     for (const fail of ["failCheck", "failDownload"] as const) {

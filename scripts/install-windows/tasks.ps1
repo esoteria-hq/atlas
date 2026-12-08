@@ -91,10 +91,15 @@ function Get-BootStartTaskXml([string]$Service, [string]$Words, [string]$Directo
 "@
 }
 
+function Get-EngineRunnerArgs {
+  $home_ = $script:AtlasHome
+  return @("--log", "$($script:InstallDir)\logs\engine.log", "--cwd", $home_, "--keys", "$home_\keys.env",
+    "--atlas-home", $home_, "--path", (Get-GitFolder), "--", $script:Atlas, "serve", "--host", (Get-EngineHost), "--port", [string]$script:Port)
+}
+
 function Get-BootStartCommand {
   $file = Get-TaskFile "engine-boot"
-  $runner = @("engine", $script:AtlasHome, $script:Code, (Get-EngineHost), [string]$script:Port, $script:ChromePort)
-  $xml = Get-BootStartTaskXml "engine" "Atlas engine (at boot)" $script:AtlasHome $runner
+  $xml = Get-BootStartTaskXml "engine" "Atlas engine (at boot)" $script:AtlasHome (Get-EngineRunnerArgs)
   New-Folder (Split-Path $file)
   [IO.File]::WriteAllText($file, $xml, [Text.Encoding]::Unicode)
   $name = Get-TaskName "engine"
@@ -153,10 +158,7 @@ function Get-EngineHost {
 
 function Start-Engine {
   Say-Step service "Starting the engine and keeping it running"
-  $home_ = $script:AtlasHome
-  $runner = @("--log", "$($script:InstallDir)\logs\engine.log", "--cwd", $home_, "--keys", "$home_\keys.env",
-    "--atlas-home", $home_, "--path", (Get-GitFolder), "--", $script:Atlas, "serve", "--host", (Get-EngineHost), "--port", [string]$script:Port)
-  if (-not (Register-Task "engine" "Atlas's engine, started when you sign in and kept running (scripts/install.ps1)" $home_ $runner)) {
+  if (-not (Register-Task "engine" "Atlas's engine, started when you sign in and kept running (scripts/install.ps1)" $script:AtlasHome (Get-EngineRunnerArgs))) {
     Fail 8 "Task Scheduler wouldn't start the engine ($(Get-TaskName "engine"))."
   }
 }

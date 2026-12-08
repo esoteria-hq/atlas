@@ -91,7 +91,9 @@ export function installerLink({
       ? `Atlas-${build.version}-${build.commit.slice(0, 12)}-darwin-universal.dmg`
       : platform === "win32"
         ? `Atlas-${build.version}-win32-${arch}.exe`
-        : null;
+        : platform === "linux"
+          ? `Atlas-${build.version}-linux-${arch}.AppImage`
+          : null;
   if (!name) return null;
   return new URL(encodeURIComponent(name), feed).href;
 }

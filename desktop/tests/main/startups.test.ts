@@ -66,7 +66,15 @@ describe("where an installer is published", () => {
       installerLink({ build: build("0.1.3"), feed: null, platform: "darwin", arch: "arm64" }),
     ).toBeNull();
     expect(
-      installerLink({ build: build("0.1.3"), feed, platform: "linux", arch: "x64" }),
+      installerLink({
+        build: build("0.1.3"),
+        feed: "https://x.example/a/stable/linux/x64/",
+        platform: "linux",
+        arch: "x64",
+      }),
+    ).toBe("https://x.example/a/stable/linux/x64/Atlas-0.1.3-linux-x64.AppImage");
+    expect(
+      installerLink({ build: build("0.1.3"), feed, platform: "freebsd", arch: "x64" }),
     ).toBeNull();
   });
 });

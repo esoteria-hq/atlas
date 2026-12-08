@@ -114,8 +114,26 @@ describe("the package updater boundary", () => {
     expect(boundary.native.checkForUpdates).toHaveBeenCalledOnce();
     boundary.native.emit("update-downloaded");
     await preparing;
+    // Retrying prepare for the same already-prepared release resolves without hanging.
+    await driver.prepare();
+    expect(boundary.native.checkForUpdates).toHaveBeenCalledOnce();
     driver.install(true);
     expect(boundary.package.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
+  it("resets quitAndInstallCalled when retrying an install", () => {
+    const driver = nativeUpdateDriver("win32", () => undefined);
+    boundary.package.quitAndInstall.mockImplementation(() => {
+      Reflect.set(boundary.package, "quitAndInstallCalled", true);
+    });
+    driver.install(true);
+    expect(Reflect.get(boundary.package, "quitAndInstallCalled")).toBe(true);
+    let sawReset = false;
+    boundary.package.quitAndInstall.mockImplementation(() => {
+      sawReset = Reflect.get(boundary.package, "quitAndInstallCalled") === false;
+      Reflect.set(boundary.package, "quitAndInstallCalled", true);
+    });
+    driver.install(true);
+    expect(sawReset).toBe(true);
   });
   it("an NSIS installer launch error remains a refusal", () => {
     const driver = nativeUpdateDriver("win32", () => undefined);

@@ -205,6 +205,25 @@ def test_a_ref_that_is_a_commit_installs_that_commit_whatever_the_branch_moved_t
     assert git(linux.install_dir / "code", "rev-parse", "HEAD") == pinned
 
 
+def test_a_machine_run_with_a_pinned_ref_does_not_pin_a_later_manual_update(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+    pinned = git(linux.source, "rev-parse", "HEAD")
+    newer = commit(linux.source, "second")
+
+    installed = linux.install("--from", str(linux.source), "--machine", "--no-app", "--ref", pinned)
+
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert git(linux.install_dir / "code", "rev-parse", "HEAD") == pinned
+    assert "ref=\n" in (linux.install_dir / "settings").read_text()
+
+    updated = linux.install("--no-app")
+
+    assert updated.returncode == 0, updated.stdout + updated.stderr
+    assert git(linux.install_dir / "code", "rev-parse", "HEAD") == newer
+
+
 def test_running_it_again_on_a_mac_while_the_engine_runs_starts_it_again(tmp_path: Path) -> None:
     mac = computer(tmp_path, "Darwin")
     assert mac.install("--from", str(mac.source), "--no-app").returncode == 0

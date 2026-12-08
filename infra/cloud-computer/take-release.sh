@@ -38,9 +38,12 @@ fi
 
 release="$(jq -r .release <<<"$answer")"
 [[ "$release" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || { echo "invalid required release" >&2; exit 1; }
+work=""
+plan=""
+trap 'rm -rf "$work" "$plan"' EXIT
+
 if [ "$release" != "$here" ]; then
   work="$(mktemp -d)"
-  trap 'rm -rf "$work"' EXIT
   curl -fsS --max-time 120 "$endpoint/bundle.tar.gz" | tar -xzf - -C "$work"
   "$work/cloud-computer/infra/verify-hibernation.sh"
   "$work/cloud-computer/infra/provision.sh" update "$work/cloud-computer/cloud_computer"
@@ -50,8 +53,8 @@ fi
 
 if jq -e '.restore_plan != null' <<<"$answer" >/dev/null; then
   plan="$(mktemp)"
-  trap 'rm -f "$plan"' EXIT
   jq '.restore_plan' <<<"$answer" >"$plan"
   /opt/cloud-computer/current/.venv/bin/python -m cloud_computer.restore_data "$plan"
   rm -f "$plan"
+  plan=""
 fi

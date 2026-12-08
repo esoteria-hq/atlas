@@ -119,10 +119,17 @@ def test_windows_installer_supports_at_boot_s4u_admin_helper() -> None:
     main = (PARTS_DIR / "main.ps1").read_text(encoding="ascii")
     profile = (PARTS_DIR / "profile.ps1").read_text(encoding="ascii")
 
+    assert "function Get-EngineRunnerArgs" in tasks
     assert "function Get-BootStartCommand" in tasks
     assert "function Get-BootStartRemoval" in tasks
+    expected_boot = (
+        'Get-BootStartTaskXml "engine" "Atlas engine (at boot)" '
+        "$script:AtlasHome (Get-EngineRunnerArgs)"
+    )
+    assert expected_boot in tasks
     assert "<BootTrigger>" in tasks
     assert "<LogonType>S4U</LogonType>" in tasks
     assert '"atboot"' in main
     assert '"noatboot"' in main
     assert "at_boot" in profile
+    assert "if ($script:Machine) { $script:SavedRef }" in profile
