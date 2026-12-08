@@ -34,7 +34,8 @@ export function OtherWaysIn() {
   const [howTo, setHowTo] = useState(false);
   const howId = useId();
   if (!ways || (!ways.csv && !ways.linkedIn)) return null;
-  const lastSaid = handed.find((h) => !/linkedin/i.test(h.name))?.said ?? null;
+  const csvSaid = handed.find((h) => h.kind === "csv")?.said;
+  const linkedInSaid = handed.find((h) => h.kind === "linkedIn")?.said;
   const { linkedIn } = ways;
   const box = (kind: DropKind) => ({
     over: over === kind,
@@ -48,7 +49,7 @@ export function OtherWaysIn() {
           <DropRow
             title="Drop a contacts CSV"
             accept=".csv,text/csv,.tsv,text/tab-separated-values"
-            line={lastSaid ?? "From any CRM export, with an email or name column."}
+            line={csvSaid ?? "From any CRM export, with an email or name column."}
             said="From any CRM export, with an email or name column. Atlas checks it against your Rolodex and adds who's new, with their companies and deals."
             {...box("csv")}
           />
@@ -57,7 +58,12 @@ export function OtherWaysIn() {
           <DropRow
             title="Drop your LinkedIn connections"
             accept=".zip,application/zip,.csv,text/csv"
-            line={linkedInStatus(linkedIn) || "The file LinkedIn lets you download."}
+            line={
+              <>
+                <span className="block truncate">{linkedInStatus(linkedIn)}</span>
+                {linkedInSaid && <span className="block whitespace-normal">{linkedInSaid}</span>}
+              </>
+            }
             said="The file LinkedIn lets you download. Atlas adds who you know to your Rolodex and, from a fresh one, notices who changed jobs."
             after={
               <button
@@ -129,7 +135,7 @@ function useTake(log: (handed: Handed) => void) {
       if (kind === "linkedIn") {
         const r = await sources.addLinkedInConnections(f);
         if ("refused" in r) return toast(`${f.name}: ${r.refused}`);
-        log({ name: f.name, at, said: linkedInLine(r) });
+        log({ kind, name: f.name, at, said: linkedInLine(r) });
         void queries.invalidateQueries({ queryKey: WAYS_IN_KEY });
         if (!linkedInLanded(r)) return toast(`${f.name}: ${linkedInLine(r)}`);
         toast(`Your LinkedIn connections are handed in. ${linkedInLine(r)}`, { action: toRolodex });
@@ -138,7 +144,7 @@ function useTake(log: (handed: Handed) => void) {
       }
       const r = await sources.addFromCsv(f);
       if ("refused" in r) return toast(`${f.name}: ${r.refused}`);
-      log({ name: f.name, at, said: csvLine(r) });
+      log({ kind, name: f.name, at, said: csvLine(r) });
       if (!csvLanded(r)) return toast(`${f.name}: ${csvLine(r)}`);
       toast(`${f.name}: ${csvLine(r)}`, { action: toRolodex });
       void queries.invalidateQueries({ queryKey: PEOPLE_KEY });
@@ -160,7 +166,7 @@ function DropRow({
 }: {
   title: string;
   accept: string;
-  line: string;
+  line: ReactNode;
   said: string;
   after?: ReactNode;
   over: boolean;

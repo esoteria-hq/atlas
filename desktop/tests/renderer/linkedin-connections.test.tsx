@@ -32,6 +32,32 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Connectors: LinkedIn connections", () => {
+  it("shows reading feedback only on the tile that took the file", async () => {
+    const engine = new FakeEngine();
+    engine.linkedIn.read = { connections: 1 };
+    engine.rolodex.csvRead = { rows: 1 };
+    const { user, ways, box } = await openOtherWaysIn(engine);
+    const tiles = within(ways);
+    const csv = "Drop a contacts CSV";
+    const contacts = tiles.getByRole("button", { name: csv });
+    const linkedIn = tiles.getByRole("button", { name: "Drop your LinkedIn connections" });
+
+    await user.upload(box(), new File([CONNECTIONS], "Connections.csv", { type: "text/csv" }));
+    await within(linkedIn).findByText("Last file: 9 Oct 2026 · 1 connection.");
+    expect(contacts).toHaveTextContent("From any CRM export, with an email or name column.");
+    expect(linkedIn).toHaveTextContent("Atlas is reading 1 connection into your Rolodex");
+
+    await user.upload(
+      tiles.getByLabelText(csv, { selector: "input" }),
+      new File(["Email\ncontact@example.test\n"], "linkedin-leads.csv", { type: "text/csv" }),
+    );
+    await waitFor(() =>
+      expect(contacts).toHaveTextContent("Atlas is reading 1 row into your Rolodex"),
+    );
+    expect(linkedIn).not.toHaveTextContent("Atlas is reading 1 row into your Rolodex");
+    expect(linkedIn).toHaveTextContent("Last file: 9 Oct 2026 · 1 connection.");
+  });
+
   it("LinkedIn's zip goes to Atlas as its Connections.csv and says who is in, leading to the Rolodex", async () => {
     const engine = new FakeEngine();
     engine.linkedIn.read = { connections: 1240 };
