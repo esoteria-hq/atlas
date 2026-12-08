@@ -493,6 +493,40 @@ old Atlas's keys; the dialog and menu restyled in old Atlas's paper look) and th
 
 MIT License — Copyright (c) 2023 shadcn
 
+## Rolodex overview Markdown parser
+
+The desktop uses these packages to read source citation labels in the Rolodex overview:
+
+- [remark-parse](https://github.com/remarkjs/remark/tree/main/packages/remark-parse):
+  Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>.
+- [mdast-util-to-string](https://github.com/syntax-tree/mdast-util-to-string),
+  [unified](https://github.com/unifiedjs/unified), and
+  [unist-util-visit](https://github.com/syntax-tree/unist-util-visit):
+  Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>.
+- [remark-gfm](https://github.com/remarkjs/remark-gfm) and
+  [mdast-util-from-markdown](https://github.com/syntax-tree/mdast-util-from-markdown):
+  Copyright (c) Titus Wormer <tituswormer@gmail.com>.
+
+The MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
 ## Mozilla pdf.js
 
 The `.pdf-text-layer` rules in `desktop/src/renderer/app/files/pdf-preview.css` (the text layer's
