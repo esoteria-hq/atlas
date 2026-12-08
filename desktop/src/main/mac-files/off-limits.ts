@@ -63,6 +63,7 @@ export function offLimitsRoots(
   const homes = [...new Set([home, accountHome])];
   return [
     ...homes.flatMap((folder) => AT_HOME.map((place) => join(folder, place))),
+    ...linkedFrom(homes),
     ...SYSTEM,
     ...atlasFolders,
   ];
@@ -78,10 +79,7 @@ export function offLimitsOn(
   atlasFolders: readonly string[],
   accountHome: string,
 ): (real: string) => boolean {
-  const roots = [
-    ...offLimitsRoots(home, accountHome, atlasFolders),
-    ...linkedFrom([...new Set([home, accountHome])]),
-  ].map((root) => root.toLowerCase());
+  const roots = offLimitsRoots(home, accountHome, atlasFolders).map((root) => root.toLowerCase());
   const standIn = home.toLowerCase() === accountHome.toLowerCase() ? null : home.toLowerCase();
   const within = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
   return (real) => {

@@ -256,6 +256,9 @@ class _Turn:
                             asked.answer.set_result(_NOT_ANSWERED)
         except CLINotFoundError:
             ending = self._failed(claude_subscription.not_installed(self._sign_in), "your_key")
+        except TimeoutError:
+            logger.warning("the Claude session timed out waiting for output")
+            ending = self._failed(NOT_FINISHED, "other")
         except ClaudeSDKError as error:
             logger.warning("the Claude session failed: %s", type(error).__name__)
             ending = self._failed(NOT_FINISHED, "other")
@@ -279,8 +282,15 @@ class _Turn:
                 yield event
 
     async def _items(self) -> AsyncGenerator[Message | _Asked | _Over]:
+        from atlas import config
+        from atlas.harness.model_call_limits import Limits
+
+        limits = Limits.of(config.execution_policy(), quiet_thinking=True)
+        wait = limits.first_token
         while True:
-            item = await self._queue.get()
+            async with asyncio.timeout(wait):
+                item = await self._queue.get()
+            wait = limits.longest
             yield item
             if isinstance(item, _Over):
                 return

@@ -2,7 +2,7 @@
 
 import asyncio
 import sqlite3
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncGenerator, AsyncIterator, Iterator
 from contextlib import asynccontextmanager, closing
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -153,7 +153,7 @@ def test_p1_23_claude_and_codex_once_enforce_first_token_timeout(
             yield None
 
     @asynccontextmanager
-    async def fake_open_claude(_opts: Any) -> AsyncIterator[_HangingClaude]:
+    async def fake_open_claude(_opts: Any) -> AsyncGenerator[_HangingClaude]:
         yield _HangingClaude()
 
     monkeypatch.setattr(claude_turns, "open_session", fake_open_claude)
@@ -182,7 +182,7 @@ def test_p1_23_claude_and_codex_once_enforce_first_token_timeout(
         connection = _HangingCodexConn()
 
     @asynccontextmanager
-    async def fake_open_codex(*_args: Any, **_kwargs: Any) -> AsyncIterator[_OpenedCodex]:
+    async def fake_open_codex(*_args: Any, **_kwargs: Any) -> AsyncGenerator[_OpenedCodex]:
         yield _OpenedCodex()
 
     async def fake_start_thread(*_args: Any, **_kwargs: Any) -> tuple[str, str]:
@@ -243,7 +243,7 @@ def test_p1_24_compaction_prune_uses_effective_capacity_and_avoids_unmatched_com
         input_tokens=180_000,
     )
     assert hasattr(plan, "limit"), "CompressionPlan must carry effective limit"
-    limited_plan = replace(plan, limit=100_000)  # pyright: ignore[reportCallIssue] - tested field added by fix
+    limited_plan = replace(plan, limit=100_000)
     assert (
         compressor._pruned_instead("sess-1", limited_plan) is False  # pyright: ignore[reportPrivateUsage] - tests prune threshold bug
     )

@@ -621,6 +621,8 @@ async def _model_call(
 async def _compress(
     run: RunContext, plan: CompressionPlan
 ) -> AsyncIterator[Compacting | Compacted]:
+    if run.compressor.try_prune(run.session_id, plan):
+        return
     yield Compacting()
     compaction = await run.compressor.compress(run.session_id, plan)
     if compaction is not None:

@@ -205,22 +205,28 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
       .map((name) => ({ at: join(home, name), show: "write" as const })),
   ];
   const binds = new Map<string, Mount>();
-  const covers: Mount[] = [];
+  const covers = new Map<string, Mount>();
   for (const { at, show } of wanted) {
     const found = look.found(at);
     if (!found || !bindable(found.real) || binds.has(at)) continue;
-    for (const place of new Set([found.real, at])) {
+    const mountedPlaces = new Set([found.real, at]);
+    for (const place of mountedPlaces) {
       binds.set(place, { at: place, show, from: found.real });
     }
     if (!found.folder) continue;
     for (const secret of SECRETS) {
       const place = join(found.real, secret);
       const inside = look.found(place);
-      if (inside) covers.push(inside.folder ? empty(place) : nothing(place));
+      if (!inside) continue;
+      for (const mounted of mountedPlaces) {
+        const covered = join(mounted, secret);
+        if (!covers.has(covered))
+          covers.set(covered, inside.folder ? empty(covered) : nothing(covered));
+      }
     }
   }
   const sorted = [...binds.values()].sort((one, other) => (one.at < other.at ? -1 : 1));
-  return [...sorted, ...covers];
+  return [...sorted, ...covers.values()];
 }
 
 /** What a job in a side copy of a Project folder sees of the project's git folder (C), whose

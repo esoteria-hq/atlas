@@ -286,7 +286,14 @@ class MessagesTransport:
                             case _:
                                 pass
                         yield part
-                final = await events.get_final_message()
+                try:
+                    final = await events.get_final_message()
+                except RuntimeError as error:
+                    failure = (None, "incomplete", f"{self._name} ended before answering")
+                    raise ModelError(plainly(None), retryable=True) from error
+            if final.stop_reason is None:
+                failure = (None, "incomplete", f"{self._name} ended before finishing")
+                raise ModelError(plainly(None), retryable=True)
             if final.stop_reason in _OUTPUT_LIMITS:
                 failure = (None, "incomplete:max_output_tokens", f"{self._name} stopped it")
                 raise OutputLimitReached(_CUT_OFF)

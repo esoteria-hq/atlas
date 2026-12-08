@@ -1,6 +1,7 @@
 """A model call beside a run made on the user's own Claude subscription
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
+import asyncio
 import json
 import logging
 import tempfile
@@ -17,11 +18,12 @@ from claude_agent_sdk import (
     SystemMessage,
 )
 
-from atlas import paths
+from atlas import config, paths
 from atlas.harness import claude_subscription, claude_turns
 from atlas.harness.claude_history import one_shot
 from atlas.harness.claude_subscription import ClaudeSignIn
-from atlas.harness.model_errors import ModelError, YourKeyNeeded
+from atlas.harness.model_call_limits import Limits
+from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.store.sessions import JsonObject, ToolCall
 
@@ -44,12 +46,21 @@ async def reply(
     instructions = Path(folder.name) / "instructions.md"
     instructions.write_text(str(body["instructions"]), encoding="utf-8")
     model, error, result = "claude", None, None
+    limits = Limits.of(config.execution_policy(), quiet_thinking=True)
     try:
         async with claude_turns.open_session(
             _options(instructions, schema, claude, sign_in)
         ) as client:
             await client.query(one_shot(cast(list[JsonObject], body["input"])))
-            async for message in client.receive_response():
+            stream = client.receive_response().__aiter__()
+            wait = limits.first_token
+            while True:
+                try:
+                    async with asyncio.timeout(wait):
+                        message = await anext(stream)
+                except StopAsyncIteration:
+                    break
+                wait = limits.longest
                 match message:
                     case SystemMessage(subtype="init"):
                         model = str(message.data.get("model") or model)
@@ -60,6 +71,9 @@ async def reply(
                         result = message
                     case _:
                         pass
+    except TimeoutError as stalled:
+        logger.warning("a call on Claude timed out waiting for output")
+        raise ModelTooSlow() from stalled
     except CLINotFoundError as gone:
         said = claude_subscription.not_installed(sign_in)
         raise YourKeyNeeded(said, cause="Claude Code is not installed") from gone

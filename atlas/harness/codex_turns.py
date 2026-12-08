@@ -1,6 +1,7 @@
 """A run's turn on the user's own ChatGPT subscription, whatever its kind
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-chatgpt-subscription.md)."""
 
+import asyncio
 import json
 import logging
 import uuid
@@ -192,6 +193,9 @@ class _Turn:
                         await self._connection.ask(
                             "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
                         )
+        except TimeoutError:
+            logger.warning("the Codex thread timed out waiting for output")
+            ending = self._failed(NOT_FINISHED, "other")
         except OSError:
             said = codex_subscription.not_installed(sign_in)
             ending = self._failed(said, "your_key")
@@ -255,8 +259,17 @@ class _Turn:
                 yield event
 
     async def _messages(self) -> AsyncGenerator[JsonObject | _Ended]:
+        from atlas.harness.model_call_limits import Limits
+
         assert self._connection is not None
-        while (message := await self._connection.next()) is not None:
+        limits = Limits.of(execution_policy(), quiet_thinking=True)
+        wait = limits.first_token
+        while True:
+            async with asyncio.timeout(wait):
+                message = await self._connection.next()
+            if message is None:
+                break
+            wait = limits.longest
             yield message
             if message.get("method") == "turn/completed":
                 return
