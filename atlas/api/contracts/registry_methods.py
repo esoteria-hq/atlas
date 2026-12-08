@@ -21,6 +21,7 @@ from atlas.api.contracts.registry_desktop import DESKTOP_METHODS
 from atlas.api.contracts.registry_feedback import FEEDBACK_METHODS
 from atlas.api.contracts.registry_files import FILE_METHODS
 from atlas.api.contracts.registry_finance import FINANCE_METHODS
+from atlas.api.contracts.registry_image import IMAGE_METHODS
 from atlas.api.contracts.registry_linkedin import LINKEDIN_METHODS
 from atlas.api.contracts.registry_mac_app_grants import MAC_APP_GRANT_METHODS
 from atlas.api.contracts.registry_mac_execution import MAC_EXECUTION_METHODS
@@ -69,6 +70,7 @@ METHODS = by_name(
     *CODING_HARNESS_METHODS,
     *MODEL_KEY_METHODS,
     *WEB_SEARCH_METHODS,
+    *IMAGE_METHODS,
     *COMPOSE_METHODS,
     *CONNECTION_METHODS,
     *MCP_METHODS,

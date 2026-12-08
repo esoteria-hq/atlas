@@ -6273,6 +6273,95 @@ export interface Health {
   computer?: string | null;
 }
 
+// atlas.api.contracts.image: Settings › Image on the wire: the providers Atlas can make pictures
+// with, each with its model, the model in use, and each provider's key (image.get, .choose,
+// .save_key, .test_key, .remove_key). A key crosses the wire only into the engine, on the user's
+// own save or test; no answer ever holds one.
+
+export type ImageProviderId = "openai" | "gemini" | "xai" | "bfl" | "openrouter";
+
+export type ImageKeyFrom = "key_file" | "environment";
+
+/**
+ * A company that makes pictures on its own servers with the user's key: where they make one,
+ * and where the key Atlas has is read from (None: no key).
+ */
+export interface ImageProviderView {
+  id: ImageProviderId;
+  name: string;
+  keys_at: string;
+  key_from: ImageKeyFrom | null;
+}
+
+/**
+ * One provider's model Atlas makes pictures with once its key is there, and what it can't do
+ * or asks first, in the user's words ("" when nothing).
+ */
+export interface ImageModelView {
+  id: string;
+  name: string;
+  provider: ImageProviderView;
+  cannot: string;
+}
+
+/**
+ * Every model Atlas can make pictures with, in the order Settings lists them, and the id of
+ * the one it makes them with now (None: nobody is set up, and a picture asked for says to pick
+ * one here).
+ */
+export interface ImageView {
+  chosen: string | null;
+  models: ImageModelView[];
+}
+
+export type ImageGetParams = Record<string, never>;
+
+/** The model to make pictures with, by its id. */
+export interface ImageModelParams {
+  request_key?: string | null;
+  model: string;
+}
+
+/** The key the user pasted for `provider`, checked with it before it is kept. */
+export interface ImageSaveKeyParams {
+  request_key?: string | null;
+  provider: ImageProviderId;
+  key: string;
+}
+
+/**
+ * The provider whose key to ask about: the key the user typed, used for this one read and
+ * never kept, else the one saved for it.
+ */
+export interface ImageTestKeyParams {
+  provider: ImageProviderId;
+  key?: string | null;
+}
+
+export interface ImageProviderParams {
+  request_key?: string | null;
+  provider: ImageProviderId;
+}
+
+/**
+ * What the provider said of the key: whether it works, in a sentence for the user. Never the
+ * key.
+ */
+export interface ImageKeyCheckView {
+  works: boolean;
+  said: string;
+}
+
+/**
+ * Whether the provider took the key, said plainly ("Your xAI key works." or why not), and the
+ * models as they are after it.
+ */
+export interface ImageKeyResult {
+  works: boolean;
+  said: string;
+  image: ImageView;
+}
+
 // atlas.api.contracts.imessage: iMessage on the user's Mac over the device line: searching,
 // reading, staging and sending texts (`desktop/src/main/imessage/`).
 
@@ -8756,6 +8845,8 @@ export type RecipientName =
   | "deepseek"
   | "kimi"
   | "gemini"
+  | "xai"
+  | "bfl"
   | "model-server"
   | "typesafe"
   | "deepgram"
@@ -13917,6 +14008,32 @@ export interface RpcMethods {
   /** Select GitHub repository access explicitly. */
   "github.select": { params: GitHubSelectParams; result: GitHubSelectResult };
   /**
+   * Make pictures with this model from the next one on, no restart. Refused (invalid params) for a
+   * model Atlas doesn't know or one whose provider has no key.
+   */
+  "image.choose": { params: ImageModelParams; result: ImageView };
+  /**
+   * Every model Atlas can make pictures with, each with whether its provider's key is there and
+   * where from, and the one in use (none: nobody is set up). Never a key.
+   */
+  "image.get": { params: ImageGetParams; result: ImageView };
+  /**
+   * Forget the provider's key from the key file. When its model made the pictures, nobody is chosen
+   * any more: OpenAI's key the engine was given makes them, else nobody does.
+   */
+  "image.remove_key": { params: ImageProviderParams; result: ImageView };
+  /**
+   * Ask the provider about the user's key in its free read and keep it in the key file only if the
+   * provider takes it; with nobody set up before, its model then makes the pictures. Refused
+   * (invalid params) when the text can't be a key; nothing is kept unless it works.
+   */
+  "image.save_key": { params: ImageSaveKeyParams; result: ImageKeyResult };
+  /**
+   * Ask the provider about the key typed, or the one saved for it, in the same free read Save
+   * makes, and say in a sentence whether it works. Keeps and changes nothing.
+   */
+  "image.test_key": { params: ImageTestKeyParams; result: ImageKeyCheckView };
+  /**
    * The apps on the user's Mac they pressed Always allow for, by name: Atlas uses each without
    * asking.
    */
@@ -15821,8 +15938,8 @@ export const HOME_FOLDER = {
 export const WHOLE_ENDINGS = [".doc.md", ".canvas.tsx"] as const;
 
 /**
- * The pictures one image request takes as references (atlas.integrations.openai_images): their
- * types, how many, and the most bytes each.
+ * The pictures one image request takes as references (atlas.integrations.image_providers,
+ * atlas.image_models): their types, how many, and the most bytes each.
  */
 export const REFERENCE_PICTURES = {
   types: ["image/png", "image/jpeg", "image/webp"],

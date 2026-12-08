@@ -185,3 +185,20 @@ def test_blitz_is_not_named_until_this_profile_has_its_share(
     monkeypatch.setenv("BLITZ_API_KEY", "blitz")
 
     assert _recipients(rpc) == [(ATLAS_S_COMPANY, EVERYTHING, True)]
+
+
+def test_the_chosen_image_provider_is_named_as_a_data_recipient(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config.save_line("image_model", "xai-grok-imagine-image-2.0")
+    monkeypatch.setenv("XAI_API_KEY", "xai-key")
+
+    assert _recipients(rpc) == [
+        (ATLAS_S_COMPANY, EVERYTHING, True),
+        (
+            "xAI",
+            "Descriptions of pictures you ask it to make, and any pictures you give it to work"
+            " from",
+            False,
+        ),
+    ]

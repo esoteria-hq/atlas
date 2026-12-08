@@ -25,7 +25,7 @@ class NotRerunnable(Exception):
     was a paid call that isn't a model's reply (a picture, speech; `store.paid_calls`)."""
 
 
-_NOT_MODEL_CALLS = {"image": "a picture OpenAI made", "speech": "speech Deepgram made"}
+_NOT_MODEL_CALLS = {"image": "a picture an image provider made", "speech": "speech Deepgram made"}
 
 
 @dataclass(frozen=True)

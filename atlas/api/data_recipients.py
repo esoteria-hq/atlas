@@ -8,10 +8,10 @@ import sqlite3
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
-from atlas import config
+from atlas import config, image_models
 from atlas.api.contracts.model_key import DataRecipient, RecipientName, SubscriptionName
 from atlas.harness.model_apis import GEMINI, api_of
-from atlas.integrations import blitz, openai_images, perplexity_monitors, tavily, typesafe
+from atlas.integrations import blitz, perplexity_monitors, tavily, typesafe
 from atlas.langfuse_config import langfuse_settings
 from atlas.model_providers import PROVIDERS, ProviderName
 from atlas.store import model_keys
@@ -63,12 +63,9 @@ _SERVICES: tuple[tuple[RecipientName, str, str, Callable[[], bool]], ...] = (
         ),
     ),
     ("blitz", "Blitz", "The people and companies it looks up", blitz.lookups_configured),
-    (
-        "openai",
-        "OpenAI",
-        "Descriptions of pictures you ask it to make, and any pictures you give it to work from",
-        openai_images.images_configured,
-    ),
+)
+_PICTURES_MADE = (
+    "Descriptions of pictures you ask it to make, and any pictures you give it to work from"
 )
 _TRACES = "A copy of each AI call, to trace Atlas's work"
 
@@ -115,6 +112,8 @@ def recipients(
     for name, shown, gets, live in _SERVICES:
         if live():
             _join(found, name, shown, gets)
+    if (image := image_models.in_use()) is not None:
+        _join(found, image.provider.id, image.provider.name, _PICTURES_MADE)
     if traces := langfuse_settings():
         _join(found, "langfuse", f"Langfuse at {urlsplit(traces.address).hostname}", _TRACES)
     return list(found.values())

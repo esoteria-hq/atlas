@@ -58,6 +58,8 @@ This Mac.
 - `settings/search`: Settings › Search (a self-hosted Atlas): where Atlas searches the web and
   reads pages: DuckDuckGo in Atlas's own browser for free, or the user's own key for Tavily,
   Perplexity, Exa, Brave Search or Firecrawl.
+- `settings/image`: Settings › Image: who makes Atlas's pictures, each provider on the user's own
+  key; with nobody set up, Atlas makes none.
 - `settings/coding`: Settings › Coding: default coding harness (Atlas's OpenCode, Pi, or custom
   open-source ACP harnesses) and ACP harness configuration.
 - `settings/skills`: Settings › Skills: installed bundled and personal skills, enable/disable,
