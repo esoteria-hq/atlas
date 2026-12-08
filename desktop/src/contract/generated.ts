@@ -3556,15 +3556,11 @@ export interface ScreenOpenResult {
   ticket: string;
 }
 
-/**
- * The user takes the cloud computer's mouse and keyboard on the Screen, in `session_id`.
- * `window`: Atlas's Chrome opens in a window of its own too (Show Atlas's browser).
- */
+/** The user takes the cloud computer's mouse and keyboard on the Screen, in `session_id`. */
 export interface ScreenTakeOverParams {
   request_key?: string | null;
   session_id?: string | null;
   task_id?: string | null;
-  window?: boolean;
 }
 
 /** The user asks to see Atlas's browser on their own computer, in `session_id`, to watch. */

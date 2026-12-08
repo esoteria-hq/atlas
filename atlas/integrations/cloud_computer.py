@@ -602,13 +602,10 @@ class CloudComputer:
         """Atlas's Chrome shows `task_id`'s browser for the user to watch; its holder stays."""
         return await self._control("/screen/show", task_id, session_id)
 
-    async def take_over(
-        self, session_id: str | None, task_id: str | None = None, *, window: bool = False
-    ) -> Holder:
-        """The user takes the cloud computer's mouse and keyboard; `session_id` hears it.
-        `window`: Atlas's Chrome opens in a window of its own too."""
+    async def take_over(self, session_id: str | None, task_id: str | None = None) -> Holder:
+        """The user takes the cloud computer's mouse and keyboard; `session_id` hears it."""
         async with self._presses.pressing(session_id):
-            return await self._control("/screen/take-over", task_id, session_id, window=window)
+            return await self._control("/screen/take-over", task_id, session_id)
 
     async def hand_back(
         self, session_id: str | None, task_id: str | None = None, *, declined: bool = False

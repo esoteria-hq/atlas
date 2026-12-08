@@ -21,7 +21,6 @@ from cloud_computer.contracts import (
     ScreenControl,
     ScreenTicket,
     ScreenTicketRequest,
-    TakeOver,
     TaskSelection,
 )
 from cloud_computer.page_screen import PageScreens
@@ -135,23 +134,20 @@ def _add_control_routes(app: FastAPI, service: ScreenService, pages: PageScreens
             )
 
     @app.post("/screen/take-over")
-    async def take_over(request: TakeOver | None = None) -> ControlState:
+    async def take_over(request: TaskSelection | None = None) -> ControlState:
         """The user takes the mouse and keyboard: their input reaches the screen, Atlas waits.
-        On the user's own computer it reaches the page the Screen shows, and with `window` the
-        task's Chrome opens in a window of its own too."""
+        On the user's own computer it reaches the page the Screen shows, or the window Show
+        opened."""
         task_id = request.task_id if request else None
-        window = request is not None and request.window
         async with one_move_at_a_time[task_id]:
             control = service.browsers.control(task_id)
-            if service.this_computer and window:
-                service.this_computer.check_screen()
             hold = await service.site_holds.take_over(
                 task_id, service.browsers.page_url(task_id), once_held=control.interrupt
             )
             try:
                 await service.teaching.stop_task(task_id, "Private Take over stopped teaching.")
                 await control.take_over_safely()
-                await _held_by_the_user(service, task_id, control, window=window)
+                await _held_by_the_user(service, task_id, control)
             except BaseException:
                 service.site_holds.release(hold)
                 raise
@@ -231,11 +227,9 @@ async def _bridged(service: ScreenService, task_id: str | None, viewer: WebSocke
         await viewer.close(code=4404)
 
 
-async def _held_by_the_user(
-    service: ScreenService, task_id: str | None, control: Control, *, window: bool
-) -> None:
+async def _held_by_the_user(service: ScreenService, task_id: str | None, control: Control) -> None:
     try:
-        await service.browsers.hold(task_id, window=window)
+        await service.browsers.hold(task_id)
     except BaseException:
         await control.hand_back_safely()
         raise

@@ -315,15 +315,12 @@ class Browsers:
             entry.used, entry.shown_with_no_run = self._clock(), not entry.turns.run_going()
             self._hand_back_when_closed(entry.browser, task_id)
 
-    async def hold(self, task_id: str | None, *, window: bool) -> None:
+    async def hold(self, task_id: str | None) -> None:
         """On the user's own computer, once the user took the task over: its Chrome runs, started
-        on its last page if it had closed or died, and thawed, so the Screen shows it and takes the
-        user's input. A running Chrome is left as it is, so a form keeps what Atlas typed, and so
-        is a window shown to watch. With `window`, it is shown as `show` shows it."""
+        headless on its last page and form if it had closed or died, and thawed, so the Screen
+        shows it and takes the user's input. A running Chrome is left as it is, so a form keeps
+        what Atlas typed, and so is a window Show opened."""
         if self._this_computer is None:
-            return
-        if window:
-            await self.show(task_id)
             return
         async with self._between_steps(task_id) as entry:
             if task_id and self.leases.deleted(task_id):
@@ -393,7 +390,7 @@ class Browsers:
             except Exception:  # noqa: BLE001 - the user's hand back stands; the next request retries
                 _LOG.warning("Atlas's Chrome didn't start again after hand back", exc_info=True)
             finally:
-                entry.shown = False
+                entry.shown = entry.shown_with_no_run = False
 
     async def _close_on_its_page(self, entry: OwnedBrowser, task_id: str | None) -> None:
         in_front = entry.browser.live_url

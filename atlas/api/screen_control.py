@@ -162,7 +162,7 @@ async def take_over(connection: RpcConnection, params: ScreenTakeOverParams) -> 
     heard_in = _heard_in(connection, params.session_id, task)
     screen = _screen_of(connection, task)
     try:
-        await computer.take_over(heard_in, screen, window=params.window)
+        await computer.take_over(heard_in, screen)
     except NoAnswer as error:
         if not await computer.user_holds(screen):
             raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
