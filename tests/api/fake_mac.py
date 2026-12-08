@@ -28,7 +28,6 @@ class FakeMac:
         self.strays: list[Json] = []
         """The asks `asks_nothing_for` caught, for a test to answer so its run can end."""
         self.cancelled: list[str] = []
-        """Ask ids the engine cancelled with a `cancel` frame."""
 
     def next_ask(self) -> Json:
         """The next ask frame the engine sent (recording any `cancel` frames that arrived first);
@@ -42,7 +41,6 @@ class FakeMac:
             return frame
 
     def next_cancel(self) -> str:
-        """The next ask id the engine cancelled with a `cancel` frame."""
         if self.cancelled:
             return self.cancelled.pop(0)
         frame = self._next_frame()

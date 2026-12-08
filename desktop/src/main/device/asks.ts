@@ -109,13 +109,10 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "apps.wait": "mac_apps",
 };
 
-/** The asks answered whatever their app's switch says: stopping a coding job or a background
- * command changes nothing on this computer but ending what the user already let start, so Stop
- * still reaches it after Commands is switched off. */
-const ANY_TIME = new Set<DeviceMethod>(["coding.stop", "commands.stop"]);
+const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>(["coding.stop", "commands.stop"]);
 
 /** Answers asks with `handlers`, refusing any for an app not in `switchedOn()` at that moment
- * (`ANY_TIME` aside). */
+ * (`ALLOWED_WHEN_SWITCHED_OFF` aside). */
 export function answerer(
   switchedOn: () => readonly DeviceConnector[],
   handlers: Partial<DeviceHandlers>,
@@ -126,7 +123,7 @@ export function answerer(
     if (!connector || !handled) {
       throw new DeviceRefused("bad_request", `This computer can't do ${ask.method}.`);
     }
-    if (!switchedOn().includes(connector) && !ANY_TIME.has(ask.method)) {
+    if (!switchedOn().includes(connector) && !ALLOWED_WHEN_SWITCHED_OFF.has(ask.method)) {
       throw new DeviceRefused(
         "switched_off",
         `${CONNECTOR_NAMES[connector]} is switched off on this computer.`,

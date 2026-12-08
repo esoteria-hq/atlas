@@ -1,6 +1,3 @@
--- Background commands a task started on the user's computer (`RunComputerCommand` with
--- `background=True`), kept until the command ends or Stop (`session.interrupt`, `task.stop`)
--- sends `commands.stop` to that computer.
 CREATE TABLE mac_shell_jobs (
     job_id TEXT PRIMARY KEY,
     task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,

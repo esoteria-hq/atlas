@@ -74,7 +74,6 @@ def keep_own_cards(database: sqlite3.Connection, task_id: str) -> None:
 
 
 def drop_kept(database: sqlite3.Connection, task_ids: Collection[str]) -> None:
-    """Clear kept-on-stop marks for `task_ids` (explicit `task.stop` or card withdrawal)."""
     if not task_ids:
         return
     marks = ",".join("?" * len(task_ids))

@@ -70,6 +70,5 @@ def stops_due(database: sqlite3.Connection) -> list[Job]:
 
 
 def stop_sent(database: sqlite3.Connection, job_id: str) -> None:
-    """Record that `commands.stop` landed on the computer (or the job was already gone)."""
     with transaction(database):
         database.execute("UPDATE mac_shell_jobs SET stop_sent=1 WHERE job_id=?", (job_id,))
