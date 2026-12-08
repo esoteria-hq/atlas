@@ -70,6 +70,10 @@ class Turns:
         self._let_go_of_quiet_holder()
         return self._holder is not None
 
+    def holds(self, session_id: str) -> bool:
+        """Whether `session_id` holds the browser now (one gone quiet doesn't)."""
+        return self.held() and self._holder == session_id
+
     def starts_run(self, session_id: str | None) -> bool:
         """Whether a request of `session_id` begins a run on the browser: it isn't the run that
         last took it and hasn't let go, however long that run has been quiet (thinking for

@@ -171,6 +171,8 @@ class Using:
     before_request: Callable[[], None] | None = None
     connection_ids: frozenset[str] | None = None
     user_said: tuple[str, ...] = ()
+    # Carried out at once by the run that proposed the card, in its own step.
+    in_its_run: bool = False
 
     def __post_init__(self) -> None:
         bind_recovery(self.cloud_computer, self.database, self.clock)
