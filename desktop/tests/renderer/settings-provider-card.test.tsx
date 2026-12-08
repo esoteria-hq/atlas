@@ -195,7 +195,7 @@ describe("a provider's card", () => {
       onTest: () => Promise.resolve({ works: true, said: "Claude Code is signed in." }),
     });
     expect(card.getByText("Your plan")).toBeVisible();
-    expect(keys(card)).toEqual(["Use Claude", "Test Claude key"]);
+    expect(keys(card)).toEqual(["Use Claude", "Test Claude"]);
     await user.click(card.getByRole("button", { name: "Use Claude" }));
     expect(onUse).toHaveBeenCalledOnce();
   });

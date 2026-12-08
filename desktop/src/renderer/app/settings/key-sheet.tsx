@@ -203,7 +203,7 @@ export function KeySheet({
             .{" "}
           </>
         )}
-        {note ?? "Atlas keeps it in the key file on its computer and never shows it again."}
+        {note ?? "Atlas keeps it on its own computer and never shows it again."}
       </p>
       {heard &&
         (heard.works ? (

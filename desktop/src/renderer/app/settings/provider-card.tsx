@@ -139,7 +139,11 @@ export function ProviderCard(props: ProviderCardProps) {
             <Commands words={props.problem} />
           </span>
         )}
-        {tested && <output className="text-faint text-ink-2">{tested}</output>}
+        {tested && (
+          <output className="text-faint text-ink-2">
+            <Commands words={tested} />
+          </output>
+        )}
       </span>
       <span className="flex flex-wrap items-center gap-2">
         <Keys {...props} busy={waits} test={() => void test()} testing={testing} />
@@ -151,6 +155,7 @@ export function ProviderCard(props: ProviderCardProps) {
 /** The keys the card's state calls for, at its right end. */
 function Keys({
   name,
+  cost,
   where,
   state,
   busy,
@@ -176,11 +181,11 @@ function Keys({
       Change
     </Button>
   );
-  const testKey = cloud && onTest && (
+  const testKey = onTest && (
     <Button
       size="sm"
       variant="quiet"
-      aria-label={`Test ${name} key`}
+      aria-label={cost === "your-key" ? `Test ${name} key` : `Test ${name}`}
       disabled={busy}
       onClick={test}
     >
