@@ -400,12 +400,12 @@ export const CONNECTORS: ConnectorEntry[] = [
   {
     id: "google",
     name: "Google",
-    what: "Gmail, Calendar, Drive, Docs, Sheets, Contacts",
+    what: "Gmail, Calendar, Drive, Docs, Sheets",
     shelf: "mail_and_calendar",
     connects_by: "sign_in",
     key_help: null,
     settings: [],
-    reads: "Gmail, Calendar, Drive, Contacts, Tasks, Meet and Forms",
+    reads: "Gmail, Calendar, Drive, Docs, Sheets and Slides",
     may_draft: "Emails and invites",
   },
   {

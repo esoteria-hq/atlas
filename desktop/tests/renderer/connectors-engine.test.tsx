@@ -59,7 +59,7 @@ describe("Connectors from the engine", () => {
     expect(screen.queryByRole("article", { name: "Microsoft 365" })).toBeNull();
     expect(
       within(within(addMore()).getByRole("article", { name: "Google" })).getByText(
-        "Gmail, Calendar, Drive, Docs, Sheets, Contacts",
+        "Gmail, Calendar, Drive, Docs, Sheets",
       ),
     ).toBeInTheDocument();
 
