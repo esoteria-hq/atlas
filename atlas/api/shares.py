@@ -54,7 +54,10 @@ class Connection(Protocol):
 UNREACHABLE = "Links need Atlas to be reachable from the internet."
 
 
-_POLICY = "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+_POLICY = (
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none';"
+    " frame-ancestors 'none'"
+)
 
 
 def _now(connection: Connection) -> float:
@@ -225,6 +228,7 @@ def _canvas(database: sqlite3.Connection, canvas_id: str, link: str, *, drawn: b
             "Content-Security-Policy": f"{_POLICY}; frame-src 'self'",
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -249,6 +253,7 @@ def _page(title: str, said: str, status: int, *, link: tuple[str, str] | None = 
             "Content-Security-Policy": _POLICY,
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 

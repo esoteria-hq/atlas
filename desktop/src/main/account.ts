@@ -29,19 +29,17 @@ import { answer } from "./answer";
 
 const TIMEOUT_MS = 10_000;
 
-/** The Account, or null where none answers: no server set up, a server with no gateway in front
- * (development), or one out of reach. */
+/** The Account; null with no server set up or a server with no gateway in front (the engine's
+ * 404). A gateway out of reach, or any other answer, rejects. */
 export async function readAccount(server: Connection | null): Promise<AccountView | null> {
   if (!server) return null;
-  try {
-    const response = await fetch(`${server.serverUrl}/account`, {
-      headers: clientHeaders(server.token),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    return response.ok ? await contractAnswer(response, isAccountView) : null;
-  } catch {
-    return null;
-  }
+  const response = await fetch(`${server.serverUrl}/account`, {
+    headers: clientHeaders(server.token),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`The Account read failed with ${response.status}.`);
+  return contractAnswer(response, isAccountView);
 }
 
 export async function readPlan(server: Connection | null): Promise<PlanView | null> {
@@ -176,9 +174,9 @@ export function signOutDevice(server: Connection | null, deviceId: string): Prom
   return post(server, `/account/devices/${encodeURIComponent(deviceId)}/sign-out`);
 }
 
-/** This computer's own Device, ended at the gateway as it signs out. A desktop key never
- * expires, so a gateway out of reach fails the sign-out, nothing changed; a key the gateway no
- * longer takes, or a server with no gateway (development), has nothing left to end. */
+/** This computer's own Device, ended at the gateway as it signs out, or, on an engine no gateway
+ * fronts, the engine's token. A server out of reach fails the sign-out, nothing changed, and so
+ * does one with no sign-out to answer (404). A key the server no longer takes (401) resolves. */
 export async function signOutHere(server: Connection | null): Promise<void> {
   if (!server) return;
   const response = await fetch(`${server.serverUrl}/account/sign-out`, {
@@ -186,7 +184,7 @@ export async function signOutHere(server: Connection | null): Promise<void> {
     headers: clientHeaders(server.token),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!response.ok && response.status !== 401 && response.status !== 404)
+  if (!response.ok && response.status !== 401)
     throw new Error(`The server answered ${response.status}.`);
 }
 

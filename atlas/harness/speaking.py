@@ -28,6 +28,7 @@ from contextlib import aclosing
 from dataclasses import replace
 from typing import Any, Literal
 
+from atlas.browsing_place import where_atlas_browses
 from atlas.harness.events import (
     CorrectionTaken,
     MessageComplete,
@@ -405,6 +406,8 @@ class _Status:
         if on_the_cloud_computer(name, arguments):
             self.on_computer.add(call_id)
         kind = status_kind(name, arguments) or "working"
+        if kind == "on_its_cloud_computer" and where_atlas_browses() == "atlas_chrome":
+            kind = "in_its_browser"
         phrases = STATUS_PHRASES[kind]
         if self.set_by_atlas or not phrases or kind == self.kind:
             return self._to(self.line)

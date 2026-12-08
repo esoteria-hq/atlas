@@ -25,7 +25,8 @@ const CHROME_DIDNT_START = 10;
 const CANT_RUN_HERE = 4;
 const NO_BROWSER_WORDS = "Atlas's Chrome didn't start, so Atlas can't browse the web yet.";
 
-/** Where the installer gets Atlas's code: a developer's source, or a packaged app's release tag. */
+/** Where the installer gets Atlas's code: a developer's source, or the commit a packaged app was
+ * built from. */
 export interface InstallerFlags {
   readonly from?: string;
   readonly ref?: string;
@@ -80,7 +81,10 @@ export interface InstallerPorts {
    * plans' programs'), for it to keep in the profile's key file. */
   readonly apps?: EsoteriaApps;
   readonly from?: string;
-  readonly releaseVersion?: string;
+  /** A packaged app's build commit: fetched by commit, never by its release tag, which can be
+   * moved to other code. Null for a packaged app whose build stamp is missing or another
+   * version's: a run fails rather than fetch whatever code the installer would pick. */
+  readonly releaseCommit?: string | null;
   /** The desktop's log: what the installer said, which the user never reads. */
   log(line: string): void;
   /** This computer, which picks the installer's program and how a run is stopped; the one the
@@ -113,6 +117,13 @@ export function installer(ports: InstallerPorts): Installer {
   };
 
   const start = async (): Promise<SetUp> => {
+    if (ports.releaseCommit === null) {
+      ports.log(
+        "[self-hosting] this app doesn't say which commit it was built from (no build stamp for its version), so the installer didn't run",
+      );
+      move({ phase: "failed", code: null, unstamped: true });
+      return state;
+    }
     move({ phase: "running", step: null });
     let script: string;
     try {
@@ -124,7 +135,7 @@ export function installer(ports: InstallerPorts): Installer {
     }
     const { program, args } = installerCommand(platform, script, {
       from: ports.from,
-      ref: ports.releaseVersion && `refs/tags/desktop-v${ports.releaseVersion}`,
+      ref: ports.releaseCommit ?? undefined,
     });
     // ATLAS_INSTALL_PARTS would have the installer run steps from elsewhere than the ones the app
     // carries beside it (install-unix/, install-windows/); Windows reads a name in any case.

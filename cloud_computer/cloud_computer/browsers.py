@@ -15,7 +15,13 @@ from cloud_computer.browser_checkpoint import checkpoint, page_note
 from cloud_computer.browser_proxy import BrowserProxy
 from cloud_computer.browsing_place import CloudExit, Place, where
 from cloud_computer.challenges import ChallengeLog, add_counts
-from cloud_computer.chrome import ChromeError, drop_caches, find_chrome, reduced_user_agent
+from cloud_computer.chrome import (
+    ChromeError,
+    close_left_over,
+    drop_caches,
+    find_chrome,
+    reduced_user_agent,
+)
 from cloud_computer.contracts import BrowsingRoute, ChallengeCounts
 from cloud_computer.contracts_base import task_digest
 from cloud_computer.display import Display
@@ -57,6 +63,7 @@ class OwnedBrowser:
     frozen: bool = False
     freeze_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     shown: bool = False
+    shown_with_no_run: bool = False
     closed_by_the_user: bool = False
     form_waits_until: float = 0.0
 
@@ -100,7 +107,7 @@ class Browsers:
         this_computer: ThisComputer | None = None,
     ) -> None:
         """On the user's own computer (`this_computer`), every Chrome calls itself plain Chrome
-        and runs headless, except in a window while the user holds its task (`show`, `hide`)."""
+        and runs headless, except in a window the user asked to see (`show`, `hide`)."""
         self._data, self._chrome = data, chrome
         self._headless = headless or this_computer is not None
         self._shows_held = this_computer is not None
@@ -207,6 +214,7 @@ class Browsers:
             entry.used = self._clock()
             if create and entry.turns.starts_run(session_id):
                 entry.form_waits_until = 0.0
+                entry.shown_with_no_run = False
         if create:
             try:
                 await entry.wait_unfrozen()
@@ -256,34 +264,62 @@ class Browsers:
                 raise
             return entry
 
+    @asynccontextmanager
+    async def _between_steps(self, task_id: str | None) -> AsyncGenerator[OwnedBrowser | None]:
+        while True:
+            if (stepping := self._owned.get(task_id)) is not None:
+                async with stepping.mutex:
+                    pass
+            async with self._lock:
+                entry = self._owned.get(task_id)
+                if entry is None:
+                    yield None
+                    return
+                if entry.mutex.locked():
+                    continue
+                async with entry.mutex:
+                    yield entry
+                    return
+
+    def keeps_what_atlas_typed(self, task_id: str | None) -> bool:
+        """Whether the task's page holds what a restart would lose: a send waiting for the
+        user's yes, values a Secure Form typed, or a form the user is asked to fill."""
+        entry = self._owned.get(task_id)
+        return entry is not None and (
+            entry.browser.has_parked()
+            or bool((held := entry.browser.held_fills) and held.values())
+            or entry.form_waits_until > self._clock()
+        )
+
     async def show(self, task_id: str | None) -> None:
-        """On the user's own computer, once the user took the task over: its Chrome starts again in
-        a window, on the same profile and page."""
+        """On the user's own computer, for the user to watch or once they took the task over: its
+        Chrome starts again in a window, on the same profile and the page in front, once Atlas's
+        step under way ends. One already shown stays as it is."""
         if not self._shows_held:
             return
-        async with self._lock:
+        async with self._between_steps(task_id) as entry:
             if task_id and self.leases.deleted(task_id):
                 raise BrowserRefusal("This task was deleted; its display cannot be recreated.")
-            entry = self._owned.get(task_id)
             if entry is None:
                 await self._room()
-                self._owned[task_id] = await self._new(task_id)
+                entry = self._owned[task_id] = await self._new(task_id, shown=True)
+                entry.shown_with_no_run = True
                 return
             if entry.shown and entry.browser.running and not entry.closed_by_the_user:
                 return
             await entry.thawed_for_closing()
-            async with entry.mutex:
-                await self._close_on_its_page(entry, task_id)
-                entry.browser = self._browser(task_id, entry.display, self._place(), shown=True)
-                entry.shown, entry.frozen, entry.closed_by_the_user = True, False, False
-                try:
-                    await self._start(entry.browser)
-                    entry.browser.invalidate()
-                except BaseException:
-                    await finish_cleanup(entry.browser.close())
-                    entry.shown = False
-                    raise
-                self._hand_back_when_closed(entry.browser, task_id)
+            await self._close_on_its_page(entry, task_id)
+            entry.browser = self._browser(task_id, entry.display, self._place(), shown=True)
+            entry.shown, entry.frozen, entry.closed_by_the_user = True, False, False
+            entry.used, entry.shown_with_no_run = self._clock(), not entry.turns.run_going()
+            try:
+                await self._start(entry.browser)
+                entry.browser.invalidate()
+            except BaseException:
+                await finish_cleanup(entry.browser.close())
+                entry.shown = False
+                raise
+            self._hand_back_when_closed(entry.browser, task_id)
 
     def _hand_back_when_closed(self, browser: Browser, task_id: str | None) -> None:
         handing_back = self.hand_back_on_close
@@ -306,12 +342,12 @@ class Browsers:
         browser.when_window_closed(closed)
 
     async def hide(self, task_id: str | None) -> None:
-        """On the user's own computer, as the user hands the task back: its window closes, and the
-        task's next browser request starts its Chrome headless."""
-        entry = self._owned.get(task_id)
-        if entry is None or not entry.shown:
-            return
-        async with self._lock, entry.mutex:
+        """On the user's own computer, as the user hands the task back or closes the window they
+        watched: its window closes, and the task's next browser request starts its Chrome
+        headless."""
+        async with self._between_steps(task_id) as entry:
+            if entry is None or not entry.shown:
+                return
             try:
                 await self._close_on_its_page(entry, task_id)
             finally:
@@ -319,6 +355,8 @@ class Browsers:
 
     async def _close_on_its_page(self, entry: OwnedBrowser, task_id: str | None) -> None:
         in_front = entry.browser.live_url
+        if not in_front.startswith(("http://", "https://")):
+            in_front = entry.browser.page_url
         await finish_cleanup(entry.browser.close())
         if in_front.startswith(("http://", "https://")):
             checkpoint(page_note(self.root(task_id)), in_front)
@@ -346,15 +384,17 @@ class Browsers:
 
     async def close_idle(self) -> None:
         """Close each task browser idle past `IdleClosing`'s time, or whose run let go of it when
-        `when_its_run_ends`, oldest-idle first and at most `at_most` a check; its next request
-        reopens it on its last page."""
+        `when_its_run_ends` (a window shown once its run had ended waits for a later run's end or
+        the idle time), oldest-idle first and at most `at_most` a check; its next request reopens
+        it on its last page."""
         rule = self._idle_closing
         low = rule.memory_low()
         after = rule.after_when_low if low else rule.after
         now = self._clock()
 
         def used_before(entry: OwnedBrowser) -> float:
-            return now if rule.when_its_run_ends and not entry.turns.run_going() else now - after
+            ended = not entry.turns.run_going() and not entry.shown_with_no_run
+            return now if rule.when_its_run_ends and ended else now - after
 
         oldest_first = sorted(
             (e for e in self._owned.values() if e.task_id and e.used <= used_before(e)),
@@ -446,6 +486,7 @@ class Browsers:
             not entry.requests
             and not entry.turns.held()
             and entry.control.holder != "rep"
+            and not entry.shown
             and now - entry.used >= self._freeze_after
         )
 
@@ -456,7 +497,7 @@ class Browsers:
             e
             for e in self._owned.values()
             if not e.requests
-            and not e.shown
+            and not (e.shown and e.control.holder == "rep")
             and e.form_waits_until <= self._clock()
             and (
                 e.control.holder == "rep"
@@ -483,6 +524,34 @@ class Browsers:
         another in its place."""
         entry = self._owned.get(task_id)
         return entry is not None and entry.shown and entry.browser is browser
+
+    def window_open(self, task_id: str | None) -> bool:
+        entry = self._owned.get(task_id)
+        return (
+            entry is not None
+            and entry.shown
+            and entry.browser.running
+            and not entry.closed_by_the_user
+        )
+
+    def browser_of(self, task_id: str | None) -> Browser | None:
+        """The task's Chrome, running or not, if it has one; never starts one."""
+        entry = self._owned.get(task_id)
+        return entry.browser if entry else None
+
+    async def close_left_over(self) -> None:
+        profiles = [self._data / "browser-profile", *self._data.glob("tasks/*/browser-profile")]
+        await asyncio.gather(*(close_left_over(profile) for profile in profiles))
+
+    def held_by_the_user_on_disk(self) -> list[str | None]:
+        roots: list[tuple[str | None, Path]] = [(None, self._data)]
+        for named in (self._data / "tasks").glob("*/task-id"):
+            roots.append((named.read_text(), named.parent))
+        return [
+            task_id
+            for task_id, root in roots
+            if (root / "control.json").is_file() and self.control(task_id).holder == "rep"
+        ]
 
     def window_closed(self, task_id: str | None) -> bool:
         """Whether the task has no shown window the user left open: its Chrome quit or never
@@ -524,7 +593,7 @@ class Browsers:
             add_counts(merged, ChallengeLog(path).counts())
         return merged
 
-    async def _new(self, task_id: str | None) -> OwnedBrowser:
+    async def _new(self, task_id: str | None, *, shown: bool = False) -> OwnedBrowser:
         root = self.root(task_id)
         if task_id is not None:
             root.mkdir(parents=True, exist_ok=True)
@@ -545,7 +614,7 @@ class Browsers:
                 desktop=self._desktop,
                 launch=lambda app: self._launch(owner, app),
             )
-        shown = self._shows_held and control.holder == "rep"
+        shown = self._shows_held and (shown or control.holder == "rep")
         browser = self._browser(task_id, display, self._place(), shown=shown)
         try:
             if display:
@@ -595,7 +664,7 @@ class Browsers:
         return Browser(
             self.root(task_id),
             headless=self._headless and not shown,
-            groups_tabs_as_atlas=shown,
+            shown=shown,
             user_agent=self._user_agent,
             chrome=self._chrome,
             task_id=task_id,

@@ -47,6 +47,7 @@ ALLOWED = {
     ("api/ws.py", "websocket_router.<locals>.websocket"),
     ("api/ws.py", "_write"),
     ("api/ws.py", "_answer_into"),
+    ("api/auth.py", "OpenSockets.carry.<locals>.close_once_ended"),
 }
 
 

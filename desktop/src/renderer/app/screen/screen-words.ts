@@ -137,8 +137,15 @@ export const stageDetail = (screen: ScreenState): string | null =>
 
 export interface PlaceWords {
   name: string;
+  /** The key that shows the browser for the user to watch, Atlas keeping it; null where the
+   * Screen draws it. */
+  show: string | null;
   takeOver: string;
   atlasHolds: string | null;
+  watching: string | null;
+  /** While Show or Take over waits for the browser's window to open; null where the Screen draws
+   * it. */
+  opening: string | null;
   userHolds: string;
   signIn: string;
   signInHint: string;
@@ -147,8 +154,11 @@ export interface PlaceWords {
 const PLACES: Record<BrowserPlace, PlaceWords> = {
   cloud_computer: {
     name: "Cloud computer",
+    show: null,
     takeOver: "Take over",
     atlasHolds: null,
+    watching: null,
+    opening: null,
     userHolds: "You're in control. Atlas waits until you hand back.",
     signIn:
       "Atlas needs you to sign in on the cloud computer. Take over, sign in, then hand it back and Atlas carries on.",
@@ -156,12 +166,17 @@ const PLACES: Record<BrowserPlace, PlaceWords> = {
   },
   atlas_chrome: {
     name: "Atlas's browser",
-    takeOver: "Show Atlas's browser",
+    show: "Show Atlas's browser",
+    takeOver: "Take over",
     atlasHolds: "Atlas's browser runs hidden on this computer.",
-    userHolds: "Atlas's browser is open in its own window. Atlas waits until you hand back.",
+    watching:
+      "Atlas's browser is open in its own window for you to watch, and Atlas keeps working in it. To click or type there yourself, press Take over first. The window closes once Atlas is done with it.",
+    opening: "Opening Atlas's browser…",
+    userHolds:
+      "You have Atlas's browser, in its own window. Atlas waits until you press Hand back.",
     signIn:
-      "Atlas needs you to sign in. Show Atlas's browser, sign in, then hand it back and Atlas carries on.",
-    signInHint: "Show Atlas's browser to sign in, then explicitly Hand back.",
+      "Atlas needs you to sign in. Press Take over, sign in in the window that opens, then press Hand back so Atlas goes on.",
+    signInHint: "Press Take over to open Atlas's browser and sign in, then press Hand back.",
   },
 };
 

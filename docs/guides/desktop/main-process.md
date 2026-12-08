@@ -47,10 +47,13 @@ only in the timeline and is deleted after 90 days.
 Help, Save a debug report… (Mac menu bar; off a Mac, which has no menu bar, the tray's menu,
 `tray.ts`) saves one zip the user attaches to a GitHub issue (`main/debug-report.ts`,
 `docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md`). With a chat open
-in the main window (`chatOf`), a message box asks Include this chat, Logs only or Cancel; a save
+in the main window (`chatOf`), a message box asks Include this chat (what Atlas did in it,
+without its words), Include its words too (its messages and what Atlas read for it), Logs only or
+Cancel; a save
 dialog suggests `atlas-debug-report-<day>.zip` in Downloads; the desktop posts its log files
 (`desktop.log` and its rotated ones, oldest first, gzipped, at most 10 MiB) to `POST
-/client/debug-report`, naming the chat's session when the user included it, and writes the zip
+/client/debug-report`, naming the chat's session when the user included it (and `words=1` for
+its words), and writes the zip
 the engine answers. A message box then says what the report holds and that GitHub issues are
 public, so read it first and remove anything private, with Show in Finder, Open a GitHub issue
 (the repository's bug report form) and Done. When there is no report a box says why in one

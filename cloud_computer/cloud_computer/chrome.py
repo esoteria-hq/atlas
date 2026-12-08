@@ -58,6 +58,11 @@ _FLAGS = (
     # HTTPS-first fails through the browsing proxy; Chrome keeps only the last --disable-features.
     "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
 )
+_KEEPS_RENDERING = (
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
+)
 EXTENSIONS = Path("/opt/cloud-computer/extensions")
 ATLAS_TABS = Path(__file__).parent / "atlas_tabs"
 # The slowest seen to load was Bitwarden, about 9 s on a developer's Mac.
@@ -220,12 +225,13 @@ class Chrome:
         signer: Signer | None = None,
         languages: Sequence[str] = (),
         user_agent: str | None = None,
-        groups_tabs_as_atlas: bool = False,
+        shown: bool = False,
     ) -> None:
         """`signer` signs its page loads and API calls (Web Bot Auth); with none, nothing is.
         `languages` are those its pages read and its requests name, and `user_agent` what it
-        calls itself, Chrome's own unless given."""
-        self._groups_tabs_as_atlas = groups_tabs_as_atlas
+        calls itself, Chrome's own unless given. `shown`: a window on the user's own computer,
+        its tabs grouped as Atlas's, its pages drawn on while it is minimised or covered."""
+        self._shown = shown
         self._environment = environment or {}
         self._group = task_digest(task_id) if task_id else None
         self._profile_dir = profile_dir
@@ -302,7 +308,7 @@ class Chrome:
         left_out = self._leave_out()
         self.extensions = await self._load_extensions(
             [each for each in extension_folders(EXTENSIONS) if extension_id(each) not in left_out]
-            + ([ATLAS_TABS] if self._groups_tabs_as_atlas else [])
+            + ([ATLAS_TABS] if self._shown else [])
         )
 
     def command(self, platform: str = sys.platform) -> tuple[list[str], dict[str, str]]:
@@ -318,6 +324,7 @@ class Chrome:
             *([f"--accept-lang={self._languages}"] if self._languages else []),
             *([f"--user-agent={self._user_agent}"] if self._user_agent else []),
             *(["--headless=new"] if self._headless else []),
+            *(_KEEPS_RENDERING if self._shown else ()),
             "about:blank",
         ]
         allowed = _RUNTIME_ENVIRONMENT | on.environment
@@ -395,6 +402,31 @@ class Chrome:
             await asyncio.sleep(0.05)
         process.kill()
         raise ChromeError(f"Chrome didn't start listening within {_START_SECONDS:.0f} seconds.")
+
+
+async def close_left_over(profile: Path) -> None:
+    """A Chrome an earlier service left running on `profile` quits, and has once this returns."""
+    lines = await asyncio.to_thread(_lines_of, profile / "DevToolsActivePort")
+    if len(lines) < 2:
+        return
+    try:
+        async with websockets.connect(
+            f"ws://127.0.0.1:{lines[0]}{lines[1]}", open_timeout=2
+        ) as left:
+            await left.send(json.dumps({"id": 1, "method": "Browser.close"}))
+            with contextlib.suppress(websockets.ConnectionClosed, TimeoutError):
+                await asyncio.wait_for(left.wait_closed(), _START_SECONDS)
+    except (OSError, TimeoutError, websockets.InvalidHandshake, websockets.InvalidURI):
+        return
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _START_SECONDS
+    while loop.time() < deadline:
+        try:
+            _, writer = await asyncio.open_connection("127.0.0.1", int(lines[0]))
+        except OSError:
+            return
+        writer.close()
+        await asyncio.sleep(0.1)
 
 
 def _lines_of(path: Path) -> list[str]:

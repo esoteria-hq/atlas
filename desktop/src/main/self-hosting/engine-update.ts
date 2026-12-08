@@ -117,7 +117,8 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
     } else {
       const code = ended.phase === "failed" ? ended.code : null;
       ports.log(`[self-hosting] updating Atlas on this computer failed (${String(code)})`);
-      move({ phase: "failed", to, code });
+      const unstamped = ended.phase === "failed" && ended.unstamped;
+      move({ phase: "failed", to, code, ...(unstamped && { unstamped }) });
     }
     return state;
   };

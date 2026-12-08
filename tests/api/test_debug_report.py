@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from atlas import debug_report, paths
 from atlas.api.debug_reports import MAX_LOGS_BYTES
-from atlas.store import db, run_search, sessions, traces
+from atlas.store import db, run_search, runs, sessions, traces
 from atlas.store.sessions import Session
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
@@ -46,8 +46,9 @@ def test_a_report_with_the_chat_holds_its_trace_and_the_desktops_log_masked(
     rpc.submit(session, f"When does the Acme pilot end? Their key is {PLANTED}")
     rpc.submit(session, "And when does it start?")
 
-    assert browser.post(f"/client/debug-report?session={session}", content=LOG).status_code == 401
-    response = client.post(f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP)
+    asked = f"/client/debug-report?session={session}&words=1"
+    assert browser.post(asked, content=LOG).status_code == 401
+    response = client.post(asked, content=LOG, headers=DESKTOP)
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"
@@ -68,6 +69,67 @@ def test_a_report_with_the_chat_holds_its_trace_and_the_desktops_log_masked(
     assert not paths.desktop_logs_dir().exists(), "the report keeps nothing on the engine"
 
 
+def test_a_report_with_the_chat_holds_what_atlas_did_and_none_of_its_words_unless_asked(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "The Acme pilot ends Friday.", "end_turn": True})
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "When does the Acme pilot end? Dana's email says so.")
+    with closing(db.open_database()) as database:
+        (run,) = run_search.found(
+            database, run_search.Search(session_id=session), limit=1, from_start=False
+        )
+
+    response = client.post(f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP)
+
+    assert response.status_code == 200
+    files = opened(response.content)
+    for name in ("trace.txt", "trace.json"):
+        assert run.id in files[name] and "SendToUser" in files[name], files[name]
+        assert "Acme" not in files[name] and "Dana" not in files[name], files[name]
+    assert "without its words" in files["README.txt"]
+    assert "Acme" not in files["README.txt"]
+
+
+def test_a_report_without_words_leaves_out_how_atlas_said_a_run_ended(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply(ToolCall("SendToUser", {"content": "Noted.", "end_turn": True}))
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Note the pilot")
+    with closing(db.open_database()) as database:
+        (run,) = run_search.found(
+            database, run_search.Search(session_id=session), limit=1, from_start=False
+        )
+        runs.concluded(database, run.id, "quiet", "Told Dana the Acme pilot ends Friday")
+
+    response = client.post(f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP)
+
+    files = opened(response.content)
+    for name in ("trace.txt", "trace.json"):
+        assert run.id in files[name] and "quiet" in files[name], files[name]
+        assert "Acme" not in files[name] and "Dana" not in files[name], files[name]
+
+
+def test_a_report_without_words_keeps_a_provider_errors_status_and_code_but_not_its_text(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.fail(
+        400, "invalid_request_error", "Your message about the Acme pilot was too long."
+    )
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "When does the Acme pilot end?")
+
+    response = client.post(f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP)
+
+    files = opened(response.content)
+    for name in ("trace.txt", "trace.json"):
+        assert "400" in files[name] and "invalid_request_error" in files[name], files[name]
+        assert "Acme" not in files[name] and "too long" not in files[name], files[name]
+
+
 def test_the_app_is_answered_while_a_report_reads_a_long_chats_trace(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -78,15 +140,20 @@ def test_the_app_is_answered_while_a_report_reads_a_long_chats_trace(
     answered_while_reading: list[bool] = []
     read = debug_report.chat_trace
 
-    def held(database: sqlite3.Connection, found: Session, key_file: Path) -> debug_report.Chat:
+    def held(
+        database: sqlite3.Connection, found: Session, key_file: Path, *, words: bool
+    ) -> debug_report.Chat:
         reading.set()
         answered_while_reading.append(answered.wait(HANG_GUARD))
-        return read(database, found, key_file)
+        return read(database, found, key_file, words=words)
 
     monkeypatch.setattr(debug_report, "chat_trace", held)
     with ThreadPoolExecutor(1) as making:
         made = making.submit(
-            client.post, f"/client/debug-report?session={session}", content=LOG, headers=DESKTOP
+            client.post,
+            f"/client/debug-report?session={session}&words=1",
+            content=LOG,
+            headers=DESKTOP,
         )
         assert reading.wait(HANG_GUARD), "the report never read the chat's Trace"
         listed = rpc.call("session.list")["sessions"]
@@ -115,7 +182,9 @@ def report_of(session: str, most_bytes: int) -> dict[str, str]:
     with closing(db.open_database()) as database:
         found = sessions.find_session(database, session)
         assert found is not None
-        chat = debug_report.chat_trace(database, found, paths.key_file(), most_bytes=most_bytes)
+        chat = debug_report.chat_trace(
+            database, found, paths.key_file(), most_bytes=most_bytes, words=True
+        )
     places = debug_report.Places.here()
     return opened(debug_report.built(made=MADE, chat=chat, desktop_log=None, places=places))
 

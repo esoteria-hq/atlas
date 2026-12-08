@@ -16,7 +16,16 @@ to the side pane when one says Atlas is using the browser on a page; the pane ta
 empty and not closed by the user in that session. Atlas's Chrome on the user's computer draws no
 picture, so its updates offer nothing: there the entry and the pane name `Atlas's browser`, the
 entry shows no stage (its Chrome starts for a step and closes after the run), and the user opens
-the pane from the entry. The user closing its shown window ends the hand-over in the engine,
+the pane from the entry. Its pane offers Show Atlas's browser (`screen.show`, `showBrowser`),
+which opens the window for the user to watch while Atlas keeps it, and says clicks there need Take
+over (`PlaceWords.watching`), beside Take over, which gives the user the browser until Hand back.
+While either waits for the window, the pane says "Opening Atlas's browser…" and both keys wait
+(`ScreenState.opening`, `PlaceWords.opening`), and say so again when the user comes back to that
+chat before the window is up; Show's answer then applies to the chat it was for. The watching line follows `screen.state`'s
+`shown`, read every two seconds while the window is shown (`readWhileWatching`) for the pane's
+own task, so it goes once the user closes the window; a read begun before Show answered is
+dropped. A refused Show says why in the pane.
+The user closing a window they took over ends the hand-over in the engine,
 which keeps `closed` for the waiting ask and tells the chat Atlas holds it; the app sends no Hand
 back. Following a chat reads its Screen before its endings, so a chat opened within the second
 before the engine ends it still hears the user holding it, and re-reads the endings on the update

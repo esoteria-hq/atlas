@@ -6,7 +6,6 @@ import asyncio
 import contextlib
 import json
 import re
-import shlex
 import sys
 import threading
 import time
@@ -25,7 +24,7 @@ import cloud_computer.screen_routes as screen_routes
 from cloud_computer.browser import Browser
 from cloud_computer.browser_errors import RepTookOver
 from cloud_computer.browsers import Browsers
-from cloud_computer.chrome import ATLAS_TABS, find_chrome
+from cloud_computer.chrome import ATLAS_TABS
 from cloud_computer.contracts_base import task_digest
 from cloud_computer.screen_routes import UNCHECKED_ON_HAND_BACK
 from cloud_computer.this_computer import (
@@ -34,31 +33,6 @@ from cloud_computer.this_computer import (
 from tests.conftest import local_proxy
 from tests.test_browser_process_recovery import kill_task_chrome
 from tests.test_this_computer import TASK, navigate, on_this_computer, page_seen
-
-
-@pytest.fixture
-def launches(tmp_path: Path) -> Path:
-    return tmp_path / "chrome-launches.txt"
-
-
-@pytest.fixture
-def recording_chrome(tmp_path: Path, launches: Path) -> Path:
-    wrapper = tmp_path / "recording-chrome"
-    chrome = shlex.quote(str(find_chrome()))
-    wrapper.write_text(
-        "#!/bin/sh\n"
-        f'printf "%s\\n" "$*" >> {shlex.quote(str(launches))}\n'
-        'case " $* " in *" --headless=new "*) ;; *) set -- --headless=new "$@" ;; esac\n'
-        "unset DISPLAY\n"
-        f'exec {chrome} "$@"\n'
-    )
-    wrapper.chmod(0o700)
-    return wrapper
-
-
-@pytest.fixture
-def a_screen(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DISPLAY", ":0")
 
 
 def chrome_launches(launches: Path) -> list[str]:

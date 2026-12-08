@@ -27,6 +27,7 @@ internal static class AppText
         }
         else
         {
+            deadline.BeforeActing();
             try { value.SetValue(after); }
             catch (InvalidOperationException) { throw new Refusal("not_insertable"); }
         }

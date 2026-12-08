@@ -1,7 +1,8 @@
 """The debug report: one zip the user saves from Help, Save a debug report…, and attaches to a
 GitHub issue. It holds the desktop's log, the tails of the engine's, Atlas's Chrome's and the
 installer's logs, how many crash reports there were and, when the user chooses, the open
-chat's Trace.
+chat's Trace: without its words (what Atlas did, when, and what failed), unless the user also
+chose to include them.
 Every text part has the key file's values and credential shapes masked again before it goes in
 (docs/adr/2026-12-03-a-debug-report-is-a-file-the-user-attaches-to-an-issue.md)."""
 
@@ -19,6 +20,8 @@ from pathlib import Path
 
 from atlas import __version__, paths, trace_view
 from atlas.release import release_build
+from atlas.sign_in_return import ADMIN_LINK_PREFIX, SHARE_PREFIX
+from atlas.source_event_route import PROVIDERS
 from atlas.store import run_search, traces
 from atlas.store.runs import Run
 from atlas.store.sessions import Session
@@ -37,6 +40,14 @@ TRACE_BYTES = 10 * 1000 * 1000
 MOST_RUNS = 500
 # Room kept for README.txt, written last since it names what the cap left out.
 _README_ROOM = 64 * 1024
+_SECRET_IN_A_PATH = re.compile(
+    f"({re.escape(ADMIN_LINK_PREFIX)}|{re.escape(SHARE_PREFIX)}|/events/(?:{'|'.join(PROVIDERS)})/)"
+    r"(?![^\s/?#\"':]*…)[^\s/?#\"':]+"
+)
+_SECRETS_BY_THEIR_SHAPE = (
+    re.compile(r"(\broute[\s=:]+)[0-9a-f]{32}\b"),
+    re.compile(r"(\b[a-z][a-z0-9-]{0,25}\.)[0-9a-f]{64}\b"),
+)
 # A key file's value shorter than this is no secret worth masking (`export SHORT=1`).
 _SHORTEST_SECRET = 8
 
@@ -94,24 +105,51 @@ class Chat:
     carried: int
     runs: int
     trace: tuple[Part, ...]
+    words: bool
 
 
 def chat_trace(
-    database: sqlite3.Connection, session: Session, key_file: Path, most_bytes: int = TRACE_BYTES
+    database: sqlite3.Connection,
+    session: Session,
+    key_file: Path,
+    most_bytes: int = TRACE_BYTES,
+    *,
+    words: bool = False,
 ) -> Chat:
-    """The newest runs of `session` whose Trace fits in `most_bytes`, at most `MOST_RUNS`, as
-    `trace.txt` and `trace.json`, oldest first; a newest run alone past `most_bytes` goes in as
-    `trace.txt` with its middle cut. Each run is masked as it is read. Reads the database, so call
-    it on the thread that owns `database`."""
+    """The newest runs of `session`, at most `MOST_RUNS`, as `trace.txt` and `trace.json`, oldest
+    first. Without `words`, each run's outline (`trace_view.outline`) and no title: what Atlas did,
+    and none of what was said, read or written. With `words`, the runs whose whole Trace fits in
+    `most_bytes`; a newest run alone past it goes in as `trace.txt` with its middle cut. Each run
+    is masked as it is read. Reads the database, so call it on the thread that owns `database`."""
     search = run_search.Search(session_id=session.id)
     newest = run_search.found(database, search, limit=MOST_RUNS, from_start=False)
-    fitting = _newest_that_fit(database, newest, most_bytes)
     secrets = _key_file_values(key_file)
+    held = run_search.counted(database, search)
     trace: tuple[Part, ...]
     if not newest:
         why = "this chat has no runs yet"
-        trace = (Missing("trace.txt", _TRACE_TEXT, why), Missing("trace.json", _TRACE_JSON, why))
-    elif not fitting:
+        text, data = (_TRACE_TEXT, _TRACE_JSON) if words else (_OUTLINE_TEXT, _OUTLINE_JSON)
+        trace = (Missing("trace.txt", text, why), Missing("trace.json", data, why))
+        return Chat(session.id, session.title if words else None, 0, held, trace, words=words)
+    if not words:
+        oldest_first = newest[::-1]
+        outlines = [_masked(trace_view.outline(database, run), secrets) for run in oldest_first]
+        outlined = [
+            _masked(json.dumps(trace_view.outlined(database, run), indent=2), secrets)
+            for run in oldest_first
+        ]
+        trace = (
+            Included("trace.txt", _OUTLINE_TEXT, b"\n".join(outlines)),
+            Included(
+                "trace.json",
+                _OUTLINE_JSON,
+                b'{"session": %s, "runs": [\n%s\n]}\n'
+                % (_masked(json.dumps(session.id), secrets), b",\n".join(outlined)),
+            ),
+        )
+        return Chat(session.id, None, len(newest), held, trace, words=False)
+    fitting = _newest_that_fit(database, newest, most_bytes)
+    if not fitting:
         fitting = newest[:1]
         text = _cut_in_the_middle(trace_view.shown(database, newest[0]), most_bytes)
         alone = traces.run_size(database, newest[0].id)
@@ -146,8 +184,7 @@ def chat_trace(
                 % (*named, b",\n".join(exported)),
             ),
         )
-    held = run_search.counted(database, search)
-    return Chat(session.id, session.title, len(fitting), held, trace)
+    return Chat(session.id, session.title, len(fitting), held, trace, words=True)
 
 
 def built(
@@ -240,6 +277,10 @@ def _cut_in_the_middle(text: str, most: int) -> str:
 
 _TRACE_TEXT = "the chat's Trace as text: what each model call was sent and answered"
 _TRACE_JSON = "the chat's Trace as JSON, each call's whole request and each tool call"
+_OUTLINE_TEXT = "what Atlas did in the chat as text: each model call and tool, without its words"
+_OUTLINE_JSON = (
+    "what Atlas did in the chat as JSON: each call's timings, usage and error, and each tool"
+)
 _DESKTOP_LOG = "the desktop's log, oldest first"
 
 
@@ -340,6 +381,9 @@ def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
     home = str(Path.home())
     if home != "/":
         text = re.sub(re.escape(home) + r"(?![\w-]|\.[\w-])", "~", text)
+    text = _SECRET_IN_A_PATH.sub(r"\1[REDACTED]", text)
+    for shape in _SECRETS_BY_THEIR_SHAPE:
+        text = shape.sub(r"\1[REDACTED]", text)
     return redact(text).encode()
 
 
@@ -368,7 +412,19 @@ def _readme(made: datetime, chat: Chat | None, parts: list[Part]) -> str:
         "GitHub issues are public. Read this report before you attach it, and remove anything",
         "private. Known secrets were masked in every text file.",
     ]
-    if chat is not None and (held := [p.name for p in chat.trace if isinstance(p, Included)]):
+    held = [p.name for p in chat.trace if isinstance(p, Included)] if chat else []
+    if chat is not None and held and not chat.words:
+        lines += [
+            "",
+            f"{' and '.join(held)} {'hold' if len(held) > 1 else 'holds'} {_runs_held(chat)},"
+            f" oldest first, from the chat in session {chat.session_id}, without its words:"
+            " each model call and tool Atlas ran, when, for how long, what it cost and any"
+            " error, but none of the messages, Atlas's answers, or what Atlas read or wrote."
+            " If a developer needs them, save the report again and include the chat's words.",
+        ]
+        if chat.carried < chat.runs:
+            lines.append(f"Older runs are left out: it carries a chat's newest {MOST_RUNS}.")
+    elif chat is not None and held:
         lines += [
             "",
             f"{' and '.join(held)} {'hold' if len(held) > 1 else 'holds'} {_runs_held(chat)},"

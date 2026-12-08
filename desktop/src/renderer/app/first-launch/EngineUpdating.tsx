@@ -50,7 +50,7 @@ function EngineUpdating({ update }: { update: Holding }) {
         {update.phase === "failed" ? (
           <div className="flex max-w-[52ch] flex-col items-center gap-4">
             <p role="alert" className="m-0 text-body text-ink-2">
-              {updateFailureOf(update.code, computer)}
+              {updateFailureOf(update, computer)}
             </p>
             <div className="flex gap-2">
               <Button

@@ -62,6 +62,7 @@ export function previewBridge(
           now: async () => "offline" as const,
           onChange: () => () => undefined,
           report: () => undefined,
+          cantStart: async () => null,
         },
       }),
       update: updateIn(scene),

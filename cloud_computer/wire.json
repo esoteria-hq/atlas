@@ -7177,6 +7177,35 @@
       "title": "RunRequest",
       "type": "object"
     },
+    "ScreenControl": {
+      "additionalProperties": false,
+      "description": "Who holds the task's mouse and keyboard, and on the user's own computer whether its Chrome\nis shown in a window now: left out once the user closed it, and always on a cloud computer.",
+      "properties": {
+        "epoch": {
+          "title": "Epoch",
+          "type": "integer"
+        },
+        "holder": {
+          "enum": [
+            "atlas",
+            "rep"
+          ],
+          "title": "Holder",
+          "type": "string"
+        },
+        "shown": {
+          "default": false,
+          "title": "Shown",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "holder",
+        "epoch"
+      ],
+      "title": "ScreenControl",
+      "type": "object"
+    },
     "ScreenTicket": {
       "additionalProperties": false,
       "description": "Opens the Screen's socket once, for a short while.",
@@ -10961,7 +10990,7 @@
     },
     "/screen/control": {
       "answers": [
-        "#/$defs/ControlState"
+        "#/$defs/ScreenControl"
       ],
       "method": "GET",
       "properties": {
@@ -11006,6 +11035,30 @@
         "writes_files": false
       },
       "request": "#/$defs/HandBack"
+    },
+    "/screen/show": {
+      "answers": [
+        "#/$defs/ControlState"
+      ],
+      "method": "POST",
+      "properties": {
+        "acts_on_page": false,
+        "asleep": "refused",
+        "checked_first": false,
+        "control": "none",
+        "lands": "page",
+        "lease": "none",
+        "linkedin": "none",
+        "may_have_acted": false,
+        "passive": "never",
+        "restores_browser": false,
+        "saves_sign_ins": false,
+        "screen_on_refusal": false,
+        "surface": "none",
+        "takes_turn": false,
+        "writes_files": false
+      },
+      "request": "#/$defs/TaskSelection"
     },
     "/screen/take-over": {
       "answers": [

@@ -128,7 +128,8 @@ user only walked past.
   main told Atlas answers on its own socket, the window's dials at once, and every read that
   failed reads again when the window's socket opens. While its socket isn't open, the window asks
   main's sign-in check (`api/sign-in.ts` → `main/sign-in.ts`, the server's `/health` with the
-  token), because a refused token looks like a dead socket. 401, 403 or the gateway's wrong-token 429, or no client.json at all ("Sign in to
+  token), because a refused token looks like a dead socket. A 401 (the key refused), or with no
+  socket open a 403 or the gateway's wrong-token 429, or no client.json at all ("Sign in to
   Atlas"), opens the Signed out takeover (`app/access/SignedOut.tsx`): Sign in signs this computer
   in through the user's browser (`window.atlas.signIn.start`, `main/browser-sign-in.ts`: a loopback
   address on 127.0.0.1 while it waits, PKCE, the gateway's `/desktop/authorize` and
@@ -148,8 +149,20 @@ user only walked past.
   minimised (main says which, `window.atlas.mainWindow.onShown`: with background throttling off
   the page's own visibility always says visible) it checks every 10 s, and at once when shown
   again. "Atlas is back." follows offline or Signed out, never a
-  short drop. A 402 is signed in with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads
-  its reason for main and the web bridge alike): no-plan, setting-up, full or locked opens the Plan
+  short drop. Atlas on this computer that stopped as it started (an engine without the Vault key
+  its sealed sign-ins need, or with one that opens none of them) left why in the profile's
+  `engine-cant-start.txt`; while Atlas can't
+  be reached, main reads it (`main/engine-cant-start.ts`, only for an Atlas at this computer's own
+  address, `window.atlas.reach.cantStart`) and the window shows its words in an ink banner named
+  "Atlas didn't start" over every page (`Banners.tsx` `CantStartLine`), asked again each time the
+  reach moves and every 5 s while Atlas can't be reached, so an engine started again while the
+  window stays Offline shows its new words or takes them away. Words older than the moment the
+  window last reached Atlas (the file's modified time against `useOutOfReachSince`) stay hidden:
+  a hand-run engine's, left while the window reached the service's engine. Atlas in Docker leaves
+  its words inside the container's volume, which main doesn't read: there the window shows only
+  that Atlas is out of reach, and `docker logs atlas` says why. A 402 is signed in
+  with a Plan that stops Atlas (`shared/sign-in-verdict.ts` reads its reason for main and the web
+  bridge alike): no-plan, setting-up, full or locked opens the Plan
   takeover (`app/access/PlanScreen.tsx`), checked again every 5 s so paying or the build moves the
   window on by itself. No plan shows Start your Atlas: the orb, the price `/account/plan` reads
   from Stripe and what a Plan gives (each line ticked), and Continue to payment

@@ -365,6 +365,8 @@ const READS_AGAIN = {
     "follows a Doc Atlas changes while it is open, until a read fails",
   "src/renderer/app/files/CanvasFrame.tsx":
     "follows a Canvas a follow-up rewrites while it is open, until a read fails",
+  "src/renderer/app/shell/Banners.tsx":
+    "follows why Atlas on this computer didn't start while it can't be reached",
 };
 
 /** Main tells a window on its edge's event, so renaming the event there can't strand a sender. */

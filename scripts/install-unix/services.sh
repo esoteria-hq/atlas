@@ -106,14 +106,19 @@ write_mac_service() {
   # launchd has no EnvironmentFile, and `launchctl print` shows a job's environment, so the plist
   # holds no key: a shell reads the profile's keys.env, and the Vault's key from the login
   # Keychain when keys.env has none, and then becomes the engine (exec), so launchd still holds
-  # the engine's own process. With no Vault key it stops, and launchd starts it again. The log
+  # the engine's own process. With no Vault key it stops, saying why in its log and in the
+  # profile's engine-cant-start.txt, which the app shows (the engine's own refusal writes the
+  # same, atlas/vault_key_needed.py), and launchd starts it again at most every 10 s. The log
   # writer becomes it too; launchd's own output path is the same log, for a shell or writer that
   # can't start to say why there.
   launcher='set -a && . "$0" && set +a && if [ -z "${ATLAS_VAULT_KEY:-}" ]; then'
   launcher="$launcher ATLAS_VAULT_KEY=\$(security find-generic-password -s $KEYCHAIN_SERVICE"
-  launcher="$launcher -a $(keychain_account) -w) || { echo \"Atlas has no Vault key: none in"
-  launcher="$launcher keys.env or the login Keychain.\" >&2; exit 78; }; export ATLAS_VAULT_KEY;"
-  launcher="$launcher fi; exec \"\$@\""
+  launcher="$launcher -a $(keychain_account) -w) || { said=\"The Vault key is missing. There's"
+  launcher="$launcher none in \$0 or the login Keychain ($KEYCHAIN_SERVICE). Unlock the login"
+  launcher="$launcher Keychain, or add the line ATLAS_VAULT_KEY=<the profile's key> to \$0. Atlas"
+  launcher="$launcher then starts again by itself within 10 seconds.\"; echo \"\$said\" >&2;"
+  launcher="$launcher echo \"\$said\" >\"\$ATLAS_HOME/engine-cant-start.txt\"; exit 78; };"
+  launcher="$launcher export ATLAS_VAULT_KEY; fi; exec \"\$@\""
   cat >"$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -169,6 +174,9 @@ WorkingDirectory=$atlas_home
 ExecStart="$atlas" serve --host $(engine_host) --port $port
 Restart=always
 RestartSec=2
+# An engine without the Vault key its profile's sealed sign-ins need stops with 78 and says why
+# (atlas/vault_key_needed.py): started again every 2 s it would only say it again.
+RestartPreventExitStatus=78
 KillMode=mixed
 TimeoutStopSec=120
 WatchdogSec=5min
@@ -232,7 +240,6 @@ engine_log_tail() {
   fi
 }
 
-# Up once /health answers: 200 with the token engine_client holds, any answer without one.
 wait_for_engine() {
   token=""
   [ -n "$engine_client" ] && token=$(client_field token "$engine_client")
@@ -241,6 +248,10 @@ wait_for_engine() {
     if [ -n "$token" ]; then
       status=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:$port/health" 2>/dev/null)
       [ "$status" = 200 ] && return 0
+      if [ "$status" = 401 ] && [ ! -e "$atlas_home/token.sha256" ]; then
+        say_note "The app on this computer is signed out of this Atlas. To sign it back in, run: ATLAS_HOME=$atlas_home $atlas setup --address http://127.0.0.1:$port"
+        return 0
+      fi
     else
       status=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health" 2>/dev/null)
       case "$status" in "" | 000) ;; *) return 0 ;; esac

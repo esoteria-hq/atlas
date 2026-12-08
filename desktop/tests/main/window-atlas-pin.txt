@@ -205,6 +205,8 @@ passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:
 passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
 platform is "darwin"
 power.onWake(listener): on atlas:wake; main telling it: nothing, heard [["told on atlas:wake"]]; unsubscribing: off atlas:wake
+reach.cantStart(0 arguments): invoke atlas:engine-cant-start [] -> "answer on atlas:engine-cant-start"
+reach.cantStart(3 arguments): invoke atlas:engine-cant-start [] -> "answer on atlas:engine-cant-start"
 reach.now(0 arguments): invoke atlas:reach [] -> "answer on atlas:reach"
 reach.now(3 arguments): invoke atlas:reach [] -> "answer on atlas:reach"
 reach.onChange(listener): on atlas:reach-changed; main telling it: nothing, heard [["told on atlas:reach-changed"]]; unsubscribing: off atlas:reach-changed
@@ -484,6 +486,8 @@ passkey.sign(0 arguments): invoke atlas:passkey-sign [null] -> "answer on atlas:
 passkey.sign(3 arguments): invoke atlas:passkey-sign ["a"] -> "answer on atlas:passkey-sign"
 platform is "darwin"
 power.onWake(listener): on atlas:wake; main telling it: nothing, heard [["told on atlas:wake"]]; unsubscribing: off atlas:wake
+reach.cantStart(0 arguments): invoke atlas:engine-cant-start [] -> "answer on atlas:engine-cant-start"
+reach.cantStart(3 arguments): invoke atlas:engine-cant-start [] -> "answer on atlas:engine-cant-start"
 reach.now(0 arguments): invoke atlas:reach [] -> "answer on atlas:reach"
 reach.now(3 arguments): invoke atlas:reach [] -> "answer on atlas:reach"
 reach.onChange(listener): on atlas:reach-changed; main telling it: nothing, heard [["told on atlas:reach-changed"]]; unsubscribing: off atlas:reach-changed

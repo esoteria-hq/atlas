@@ -209,13 +209,20 @@ internal static class AppWin32
 }
 
 /// One app-* request's time for its waits on the app, as desktop/native/contract.md sets it.
-internal readonly record struct Deadline(long At)
+internal sealed class Deadline(long at)
 {
     private const int RequestMs = 3_000;
+    private const int LateRefusalMs = 250;
 
     public static Deadline Start() => new(Environment.TickCount64 + RequestMs);
 
-    public long Remaining => At - Environment.TickCount64;
+    public readonly AppMemory.Writes Writes = new();
+
+    public long Remaining => at - Environment.TickCount64;
+
+    public TimeSpan WorkerWait => TimeSpan.FromMilliseconds(Math.Max(0, Remaining) + LateRefusalMs);
 
     public uint LeftOrFail() => Remaining is > 0 and var left ? (uint)left : throw new Refusal("automation_failed");
+
+    public void BeforeActing() => LeftOrFail();
 }

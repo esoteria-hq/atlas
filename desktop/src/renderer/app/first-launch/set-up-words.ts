@@ -2,7 +2,7 @@
 // by a step of the installer (scripts/install.sh, its `--machine` step ids, in the order it runs
 // them), and plain words for each way it can fail, by its exit code; the installer's own words go
 // to the log.
-import type { CantRunHere, SetUp } from "../../../shared/self-hosting";
+import type { CantRunHere, EngineUpdate, SetUp } from "../../../shared/self-hosting";
 import type { ComputerWord } from "../../lib/platform";
 
 export const setUpRows = (computer: ComputerWord) =>
@@ -68,9 +68,13 @@ const CANT_RUN_ON_A_PC: Readonly<Record<CantRunHere, string>> = {
 /** The installer's exit codes (scripts/install.sh's head, which install.ps1 keeps) in the user's
  * words, on each computer that sets Atlas up on itself; a PC's exit 4 by its reason. */
 export function failureOf(
-  { code, reason }: Extract<SetUp, { phase: "failed" }>,
+  { code, reason, unstamped }: Extract<SetUp, { phase: "failed" }>,
   computer: ComputerWord,
 ): Failure {
+  if (unstamped)
+    return {
+      says: "This copy of the Atlas app doesn't say which version of Atlas it was built with, so nothing was installed. Download the Atlas app again, then open it.",
+    };
   switch (code) {
     case 3:
       return computer === "Mac"
@@ -104,7 +108,12 @@ export function failureOf(
   }
 }
 
-export function updateFailureOf(code: number | null, computer: ComputerWord): string {
+export function updateFailureOf(
+  { code, unstamped }: Extract<EngineUpdate, { phase: "failed" }>,
+  computer: ComputerWord,
+): string {
+  if (unstamped)
+    return `This copy of the Atlas app doesn't say which version of Atlas it was built with, so Atlas on this ${computer} stays on the version from before. Download the Atlas app again to update it.`;
   switch (code) {
     case 5:
       return `Atlas on this ${computer} is already being updated. Try again in a minute.`;

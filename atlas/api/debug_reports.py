@@ -26,7 +26,9 @@ def add_debug_report_routes(
     app: FastAPI, database: sqlite3.Connection, clock: Callable[[], datetime]
 ) -> None:
     @app.post("/client/debug-report")
-    async def make_debug_report(request: Request, session: str | None = None) -> Response:
+    async def make_debug_report(
+        request: Request, session: str | None = None, words: bool = False
+    ) -> Response:
         body = await _logs(request)
         places = debug_report.Places.here()
         chat = None
@@ -34,7 +36,7 @@ def add_debug_report_routes(
             found = sessions.find_session(database, session)
             if found is None:
                 raise HTTPException(404, "That chat is no longer in Atlas.")
-            chat = await asyncio.to_thread(_chat_trace, found, places.key_file)
+            chat = await asyncio.to_thread(_chat_trace, found, places.key_file, words)
         desktop_log = None
         if body:
             try:
@@ -52,16 +54,18 @@ def add_debug_report_routes(
             "made a debug report for profile %s: %d bytes, %s",
             config.profile_name(),
             len(report),
-            f"with session {session}" if session else "without a chat",
+            f"with session {session}{', its words too' if words else ''}"
+            if session
+            else "without a chat",
         )
         return Response(report, media_type="application/zip")
 
 
 # On a connection of its own that only reads: a connection is used by one thread at a time.
-def _chat_trace(session: sessions.Session, key_file: Path) -> debug_report.Chat:
+def _chat_trace(session: sessions.Session, key_file: Path, words: bool) -> debug_report.Chat:
     with closing(db.open_database()) as database:
         database.execute("PRAGMA query_only=ON")
-        return debug_report.chat_trace(database, session, key_file)
+        return debug_report.chat_trace(database, session, key_file, words=words)
 
 
 async def _logs(request: Request) -> bytes:

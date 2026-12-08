@@ -164,4 +164,13 @@ describe("Devices signed in to the Account", () => {
     expect(screen.queryByRole("article", { name: "Chrome on a Mac" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign out everywhere else" })).toBeNull();
   });
+
+  it("with the gateway out of reach, lists the computers as the engine knows them", async () => {
+    const gateway = new FakeAccount(signedIn());
+    gateway.accountFails = true;
+    await openAccount(priya(), gateway);
+
+    expect(screen.getByRole("article", { name: "ThinkPad" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Chrome on a Mac" })).toBeNull();
+  });
 });

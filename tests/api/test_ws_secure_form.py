@@ -679,6 +679,20 @@ def test_the_wire_names_the_same_field_kinds_the_tool_takes() -> None:
     assert get_args(SecureFormFieldKind.__value__) == get_args(FieldKind.__value__)
 
 
+def test_doing_it_on_the_screen_still_takes_over_when_the_take_overs_answer_was_lost(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session, asked = _asked(fake_openai, rpc)
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    fake_cloud_computer.times_out_next("/screen/take-over")
+    fake_cloud_computer.switches_as_the_engine_waits(waiting["id"], "rep")
+
+    on_screen = rpc.call("secure_form.on_screen", {"form_id": asked["id"]})["form"]
+
+    assert on_screen["state"] == "on_screen"
+    assert rpc.call("screen.state", {"session_id": session})["holder"] == "rep"
+
+
 def test_a_lost_code_fill_response_blocks_replay_and_leaves_screen_recovery(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
 ) -> None:

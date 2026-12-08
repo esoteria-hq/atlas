@@ -313,7 +313,10 @@ _SCREEN = (
         lease="none",
         surface="browser",
     ),
-    Route("/screen/control", None, (c.ControlState,), method="GET", passive="always", lease="none"),
+    Route(
+        "/screen/control", None, (c.ScreenControl,), method="GET", passive="always", lease="none"
+    ),
+    Route("/screen/show", c.TaskSelection, (c.ControlState,), lease="none"),
     Route("/screen/take-over", c.TaskSelection, (c.ControlState,), lease="none"),
     Route("/screen/hand-back", c.HandBack, (c.ControlState,), lease="none"),
     *(

@@ -12,12 +12,13 @@ write_engine_process() {
   cat >"$install_dir/services/engine" <<EOF
 #!/bin/sh
 # Atlas's engine for this user, written by scripts/install.sh where there is no systemd user
-# session: $LINUX_UNIT's \`atlas serve\` on $(engine_host), run again whenever it stops.
+# session: $LINUX_UNIT's \`atlas serve\` on $(engine_host), run again whenever it stops, but
+# for an engine without its Vault key (exit 78), as the unit does.
 set -a && . $(sh_quote "$atlas_home/keys.env") && set +a
 export ATLAS_HOME=$(sh_quote "$atlas_home") PATH=$(sh_quote "$(service_path)")
 cd $(sh_quote "$atlas_home") || exit 1
 umask 077
-while :; do $(sh_quote "$atlas") serve --host $(engine_host) --port $port; sleep 2; done
+while :; do $(sh_quote "$atlas") serve --host $(engine_host) --port $port; [ \$? = 78 ] && exit 78; sleep 2; done
 EOF
   chmod 755 "$install_dir/services/engine"
 }

@@ -701,6 +701,8 @@ def test_a_genuine_gmail_push_is_redelivered_not_refused_when_googles_certificat
     assert google_refusals() == [], "a notice Atlas couldn't check was counted as forged"
     assert "Google's signing certificates" in caplog.text
     assert "ConnectTimeout" in caplog.text
+    assert ROUTE not in caplog.text, "the route is the address anyone can post notices to"
+    assert f"google notice on route {ROUTE[:4]}… left for Pub/Sub" in caplog.text
 
 
 def test_a_gmail_push_is_checked_with_the_last_good_certificates_while_a_download_fails(

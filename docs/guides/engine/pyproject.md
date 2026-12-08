@@ -29,4 +29,8 @@ What `pyproject.toml` holds the engine to: the import layers, the clock rule (ru
   There are no whole-file exemptions: a clock passed as a default (`clock=time.monotonic`) says
   why too.
 
+- TID251 also refuses the standard library's XML parsers in `atlas/` (`xml.etree`'s, minidom's
+  and `xml.sax`'s): the XML the engine reads is someone else's (an Office file, a feed), so it is
+  parsed with `defusedxml`, a direct dependency, which refuses entities and DTDs.
+
 - Dependencies carry upper bounds (`>=floor,<next_major`). Add them with `uv add`, then bound them.

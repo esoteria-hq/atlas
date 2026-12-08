@@ -18,7 +18,7 @@ describe("the sign-in check", () => {
     const fetch = answering(200);
     vi.stubGlobal("fetch", fetch);
 
-    expect(await checkSignIn(SERVER)).toBe("signed-in");
+    expect((await checkSignIn(SERVER)).verdict).toBe("signed-in");
     const [url, init] = fetch.mock.calls[0] ?? [];
     expect(url).toBe("https://dana.atlas.example.com/health");
     expect(init?.headers).toEqual({
@@ -27,16 +27,16 @@ describe("the sign-in check", () => {
     });
   });
 
-  it("a refused token is signed out", async () => {
+  it("a refused token is signed out, and only a 401 is the key itself refused", async () => {
     vi.stubGlobal("fetch", answering(401));
-    expect(await checkSignIn(SERVER)).toBe("signed-out");
+    expect(await checkSignIn(SERVER)).toEqual({ verdict: "signed-out", keyRefused: true });
     vi.stubGlobal("fetch", answering(403));
-    expect(await checkSignIn(SERVER)).toBe("signed-out");
+    expect(await checkSignIn(SERVER)).toEqual({ verdict: "signed-out", keyRefused: false });
   });
 
   it("the gateway throttling this address for wrong tokens is signed out, not offline", async () => {
     vi.stubGlobal("fetch", answering(429));
-    expect(await checkSignIn(SERVER)).toBe("signed-out");
+    expect(await checkSignIn(SERVER)).toEqual({ verdict: "signed-out", keyRefused: false });
   });
 
   it("a key the server takes whose Plan stops Atlas says why, not signed out", async () => {
@@ -45,21 +45,21 @@ describe("the sign-in check", () => {
         "fetch",
         vi.fn(async () => Response.json({ plan, manage: "/plan" }, { status: 402 })),
       );
-      expect(await checkSignIn(SERVER)).toBe(plan);
+      expect((await checkSignIn(SERVER)).verdict).toBe(plan);
     }
     vi.stubGlobal("fetch", answering(402));
-    expect(await checkSignIn(SERVER)).toBe("unreachable");
+    expect((await checkSignIn(SERVER)).verdict).toBe("unreachable");
   });
 
   it("a server that can't be reached, or answers with a fault, is unreachable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
-    expect(await checkSignIn(SERVER)).toBe("unreachable");
+    expect((await checkSignIn(SERVER)).verdict).toBe("unreachable");
     vi.stubGlobal("fetch", answering(502));
-    expect(await checkSignIn(SERVER)).toBe("unreachable");
+    expect((await checkSignIn(SERVER)).verdict).toBe("unreachable");
   });
 
   it("with no server set up on this computer, there is nothing to ask", async () => {
-    expect(await checkSignIn(null)).toBe("not-set-up");
+    expect((await checkSignIn(null)).verdict).toBe("not-set-up");
   });
 });
 
@@ -318,4 +318,37 @@ describe("how far Atlas is out of reach, which the window and the tray both read
     expect(await state.check(SERVER)).toBe("signed-out");
     expect(state.reach).toBe("signed-out");
   });
+
+  it("a key refused after it opened Compose's socket is signed out, though that socket hasn't dropped yet", async () => {
+    vi.stubGlobal("fetch", answering(401));
+    const state = new SignInState();
+    const compose = composeSocket();
+    state.follow(compose, () => SERVER);
+    compose.move("open");
+    state.windowSocket("reconnecting");
+
+    expect(await state.check(SERVER)).toBe("signed-out");
+    expect(state.reach).toBe("signed-out");
+
+    state.windowSocket("open");
+    expect(state.reach).toBe("open");
+  });
+
+  it.each([403, 429])(
+    "a %i while Compose's socket is open leaves the window connected, and signs out once no socket is",
+    async (status) => {
+      vi.stubGlobal("fetch", answering(status));
+      const state = new SignInState();
+      const compose = composeSocket();
+      state.follow(compose, () => SERVER);
+      compose.move("open");
+      state.windowSocket("reconnecting");
+
+      expect(await state.check(SERVER)).toBe("signed-out");
+      expect(state.reach).toBe("open");
+
+      compose.move("reconnecting");
+      await vi.waitFor(() => expect(state.reach).toBe("signed-out"));
+    },
+  );
 });

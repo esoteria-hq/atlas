@@ -1,9 +1,9 @@
 """Drive an app in the background with the Windows helper's app-* commands, as ../contract.md says.
 
 The app is windows-app-fixture/, built here with the .NET SDK: a window behind every other that
-never activates; `window-text` reads it too (`windows_window_text.py`), and apps are launched
-by `windows_app_launch.py`. In CI, `insert-text` then types into a Notepad of its own in front
-(`windows_insert.py`).
+never activates; `window-text` reads it too (`windows_window_text.py`), its second window stops
+answering on cue (`windows_stuck_app.py`), and apps are launched by `windows_app_launch.py`. In
+CI, `insert-text` then types into a Notepad of its own in front (`windows_insert.py`).
 Without the .NET SDK the checks say so and skip the fixture. Posted keys and clicks land after the
 helper answers, so their effects are read back until they show, for up to two seconds.
 """
@@ -11,6 +11,7 @@ helper answers, so their effects are read back until they show, for up to two se
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
 import queue
@@ -20,14 +21,17 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Generator
 from pathlib import Path
 from typing import IO, Any, cast
 
 import windows_app_launch
 import windows_insert
+import windows_stuck_app
 import windows_window_text
 from mac_app_driving import CANVAS, REPLY_SECONDS, Report, find, jpeg_size, middle
 from windows_app_launch import NOTEPAD, eventually
+from windows_stuck_app import REQUEST_SECONDS
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "windows-app-fixture" / "AtlasAppFixture.csproj"
@@ -41,8 +45,6 @@ AX_PRESS = {"ok": True, "via": "ax_press"}
 UNICODE_TEXT = "a\u2014\u00e9\u00fc\u5317\u4eac\U0001f600"
 # subprocess.CREATE_NO_WINDOW, which Python defines on Windows alone.
 CREATE_NO_WINDOW = 0x08000000
-# The time an app-* request's waits on the app share, as ../contract.md sets it.
-REQUEST_SECONDS = 3
 
 
 def lines_of(stream: IO[bytes]) -> queue.Queue[bytes]:
@@ -220,6 +222,22 @@ class fixture:
         found, self.activated = self.activated, []
         return found
 
+    @contextlib.contextmanager
+    def copy(self) -> Generator[int]:
+        process = subprocess.Popen([self.exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        try:
+            lines = lines_of(cast(IO[bytes], process.stdout))
+            give_up = time.monotonic() + STARTS_SECONDS
+            while lines.get(timeout=max(0.0, give_up - time.monotonic())).strip() != b"ready":
+                pass
+            yield process.pid
+        finally:
+            cast(IO[bytes], process.stdin).close()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
     def __exit__(self, *_: object) -> None:
         cast(IO[bytes], self.process.stdin).close()
         try:
@@ -294,6 +312,7 @@ def drive(session: Session, report: Report, pid: int) -> None:
     picture(session, report, target)
     refusals(session, report, pid, target, state)
     windows_window_text.window_text_cap(session, report, pid, target)
+    windows_stuck_app.stuck_window(session, report, cast(fixture, session.watch), pid, target)
     after = session.ask({"cmd": "frontmost"})
     report.check(
         "the app stayed in the background throughout",

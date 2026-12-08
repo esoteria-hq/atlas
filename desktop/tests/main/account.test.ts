@@ -51,12 +51,21 @@ describe("the rep's Account", () => {
     );
   });
 
-  it("is null where there's no gateway to answer, or no server set up", async () => {
+  it("is null where there's no gateway to answer (the engine's 404), or no server set up", async () => {
     vi.stubGlobal("fetch", answering(404));
     expect(await readAccount(SERVER)).toBeNull();
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
-    expect(await readAccount(SERVER)).toBeNull();
     expect(await readAccount(null)).toBeNull();
+  });
+
+  it("fails where the gateway is out of reach or its answer can't be read, so no window takes it for no gateway", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+    await expect(readAccount(SERVER)).rejects.toThrow();
+    for (const status of [401, 500, 502]) {
+      vi.stubGlobal("fetch", answering(status));
+      await expect(readAccount(SERVER)).rejects.toThrow();
+    }
+    vi.stubGlobal("fetch", answering(200, { email: "priya@acme.com" }));
+    await expect(readAccount(SERVER)).rejects.toThrow();
   });
 });
 
@@ -98,11 +107,14 @@ describe("signing Devices out", () => {
     await expect(signOutHere(SERVER)).rejects.toThrow();
   });
 
-  it("a key already refused, or a server with no gateway, has nothing left to end", async () => {
+  it("a key already refused has nothing left to end", async () => {
     vi.stubGlobal("fetch", answering(401));
     await expect(signOutHere(SERVER)).resolves.toBeUndefined();
+  });
+
+  it("a server with no sign-out fails it, since its key would keep working", async () => {
     vi.stubGlobal("fetch", answering(404));
-    await expect(signOutHere(SERVER)).resolves.toBeUndefined();
+    await expect(signOutHere(SERVER)).rejects.toThrow();
   });
 });
 

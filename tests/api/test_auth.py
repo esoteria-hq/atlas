@@ -1,3 +1,4 @@
+import logging
 import re
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -9,12 +10,15 @@ from fastapi.routing import (
     _IncludedRouter,  # pyright: ignore[reportPrivateUsage] - how FastAPI keeps an included router's routes
 )
 from fastapi.testclient import TestClient
+from starlette.applications import Starlette
 from starlette.routing import BaseRoute, Route, WebSocketRoute
 from starlette.testclient import WebSocketDenialResponse
+from starlette.websockets import WebSocketDisconnect
 
-from atlas import source_event_route
+from atlas import config_profile, source_event_route
 from atlas.api import auth
 from atlas.api.app import create_app
+from tests.api.rep_client import REP_TOKEN
 from tests.api.rpc import Rpc
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_stt import ScriptedSpeechToText
@@ -59,6 +63,119 @@ def test_a_new_token_replaces_the_old_one_without_a_restart() -> None:
 
     assert client.get("/health", headers=bearer("old-token")).status_code == 401
     assert client.get("/health", headers=bearer("new-token")).status_code == 200
+
+
+def test_a_refused_request_is_logged_once_with_why_and_never_its_token(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    auth.save_token("user-token")
+    client = TestClient(create_app())
+
+    with caplog.at_level(logging.WARNING, logger="atlas.api.auth"):
+        client.get("/health?code=one-time", headers=bearer("copied-token-9f2c"))
+
+    said = [record.getMessage() for record in caplog.records if record.name == "atlas.api.auth"]
+    assert len(said) == 1, said
+    assert "GET /health from" in said[0] and "testclient" in said[0], said
+    assert "a token that isn't the profile's" in said[0], said
+    assert "copied-token-9f2c" not in caplog.text and "one-time" not in caplog.text
+
+
+def test_a_refused_request_to_a_link_logs_its_first_part_and_never_the_links_secret(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    auth.save_token("user-token")
+    client = TestClient(create_app())
+    admin, share, route = "acme." + "ab" * 32, "acme." + "cd" * 32, "ef" * 20
+
+    with caplog.at_level(logging.WARNING, logger="atlas.api.auth"):
+        client.head(f"/connect/{admin}")
+        client.post(f"/shared/{share}")
+        client.post(f"/events/linear/{route}")
+        client.get("/nowhere/x%0A2026-12-07 10:00:00,000 atlas.api.auth: signed in fine")
+
+    said = [record.getMessage() for record in caplog.records if record.name == "atlas.api.auth"]
+    assert len(said) == 4, said
+    assert "HEAD /connect/… from" in said[0], said
+    assert "POST /shared/… from" in said[1], said
+    assert "POST /events/… from" in said[2], said
+    assert "GET /nowhere/… from" in said[3], said
+    for secret in (admin, share, route, "signed in fine"):
+        assert secret not in caplog.text, secret
+
+
+def test_a_flood_of_refusals_logs_a_few_lines_and_counts_the_rest(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    moment = [0.0]
+    client = TestClient(
+        auth.RequireProfileToken(Starlette(), sockets=auth.OpenSockets(), clock=lambda: moment[0])
+    )
+
+    with caplog.at_level(logging.WARNING, logger="atlas.api.auth"):
+        for _ in range(100):
+            client.get("/health", headers=bearer("guess"))
+        moment[0] = 61.0
+        client.get("/health")
+
+    said = [record.getMessage() for record in caplog.records if record.name == "atlas.api.auth"]
+    assert len(said) == auth.REFUSALS_LOGGED_A_MINUTE + 2, said
+    assert "90 more" in said[-2], said
+    assert "no token" in said[-1], said
+
+
+def test_signing_out_ends_the_token_until_a_new_one_is_set_up() -> None:
+    auth.save_token("user-token")
+    client = TestClient(create_app())
+
+    answer = client.post("/account/sign-out", headers=bearer("user-token"))
+
+    assert (answer.status_code, answer.json()) == (200, {"signed_out": 1})
+    assert client.get("/health", headers=bearer("user-token")).status_code == 401
+    auth.save_token("next-token")
+    assert client.get("/health", headers=bearer("next-token")).status_code == 200
+
+
+@pytest.mark.parametrize("device", [{}, {"x-atlas-device-kind": "desktop", "x-atlas-device": "d1"}])
+def test_a_sign_out_on_a_profile_the_gateway_serves_leaves_the_profiles_token(
+    device: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config_profile, "_served_as", "dana")
+    auth.save_token("user-token")
+    client = TestClient(create_app())
+
+    answer = client.post("/account/sign-out", headers={**bearer("user-token"), **device})
+
+    assert (answer.status_code, answer.json()) == (200, {"signed_out": 0})
+    assert client.get("/health", headers=bearer("user-token")).status_code == 200
+
+
+def test_signing_out_closes_every_socket_the_token_opened_before_it_hears_more(
+    client: TestClient,
+) -> None:
+    with client.websocket_connect("/ws") as chat, client.websocket_connect("/ws") as other:
+        Rpc(chat).call("ping")
+        Rpc(other).call("ping")
+
+        assert client.post("/account/sign-out").json() == {"signed_out": 1}
+        chat.send_json(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "prompt.submit",
+                "params": {"session_id": "after-sign-out", "text": "Still here?"},
+            }
+        )
+
+        for socket in (chat, other):
+            with pytest.raises(WebSocketDisconnect) as closed:
+                socket.receive_json()
+            assert closed.value.code == auth.TOKEN_ENDED
+
+    auth.save_token(REP_TOKEN)
+    with client.websocket_connect("/ws") as again:
+        listed = Rpc(again).call("session.list")["sessions"]
+    assert [s for s in listed if s["id"] == "after-sign-out"] == []
 
 
 def test_the_voice_socket_accepts_the_token_as_a_subprotocol() -> None:

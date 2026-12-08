@@ -29,6 +29,10 @@ def _on_the_cloud_computer(place: BrowserPlace) -> bool:
     return place == "cloud_computer"
 
 
+def _not_shown(shown: bool) -> bool:
+    return not shown
+
+
 type HumanControlPurpose = Literal["sign-in", "verification", "manual"]
 type ScreenContinuation = Literal["not_requested", "not_waiting", "queued", "refused"]
 # Who holds the cloud computer's mouse and keyboard: Atlas, or the user after Take over until
@@ -129,6 +133,15 @@ class ScreenTakeOverParams(Keyed):
     task_id: str | None = None
 
 
+class ScreenShowParams(Keyed):
+    """The user asks to see Atlas's browser on their own computer, in `session_id`, to watch."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str | None = None
+    task_id: str | None = None
+
+
 type ScreenStepEnding = Literal["done", "skipped", "closed"]
 
 
@@ -185,6 +198,11 @@ class ScreenEndingsResult(BaseModel):
 class ScreenStateParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: str
+    task_id: str | None = Field(
+        default=None,
+        description="The task the pane shows, whose window `shown` is read for; the chat's current "
+        "task when left out or no longer the chat's.",
+    )
 
 
 type ScreenHolder = Literal["atlas", "rep"]
@@ -207,6 +225,12 @@ class ScreenStateResult(BaseModel):
     computer: ComputerUpdatePayload | None
     holder: ScreenHolder
     task_id: str | None
+    shown: bool = Field(
+        default=False,
+        exclude_if=_not_shown,
+        description="Atlas's Chrome shows the chat's browser in a window now; false once the "
+        "user closed it, and always on a cloud computer.",
+    )
     card_waiting: bool
     ask: str | None
     browser: BrowserPlace = Field(default="cloud_computer", exclude_if=_on_the_cloud_computer)

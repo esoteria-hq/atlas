@@ -92,6 +92,35 @@ def test_a_first_install_on_a_mac_keeps_the_vault_key_in_the_login_keychain(
     assert arguments == "serve --host 127.0.0.1 --port 8700"
 
 
+def test_a_linux_engine_that_refuses_to_start_without_its_vault_key_isnt_started_again(
+    tmp_path: Path,
+) -> None:
+    linux = computer(tmp_path)
+
+    assert linux.install("--from", str(linux.source)).returncode == 0
+
+    assert unit_lines(linux)["RestartPreventExitStatus"] == ["78"]
+
+
+def test_a_mac_with_no_vault_key_to_read_leaves_the_app_why_atlas_wont_start(
+    tmp_path: Path,
+) -> None:
+    mac = computer(tmp_path, "Darwin")
+    assert mac.install("--from", str(mac.source), "--no-app").returncode == 0
+    mac.keychain_item.unlink()
+
+    started, said = launched_by_launchd(mac)
+
+    assert started.returncode == 78
+    assert not said.exists()
+    assert (mac.atlas_home / "engine-cant-start.txt").read_text() == (
+        f"The Vault key is missing. There's none in {mac.keys} or the login Keychain"
+        " (ai.esoteria.atlas). Unlock the login Keychain, or add the line"
+        f" ATLAS_VAULT_KEY=<the profile's key> to {mac.keys}. Atlas then starts again by"
+        " itself within 10 seconds.\n"
+    )
+
+
 def test_a_key_file_vault_key_moves_to_the_keychain_once_it_reads_back_the_same(
     tmp_path: Path,
 ) -> None:

@@ -8,7 +8,12 @@ import type { FakeEngine } from "./fake-engine";
 
 type ScreenMethod = Extract<
   RpcMethod,
-  "screen.take_over" | "screen.hand_back" | "screen.open" | "computer.presence" | "screen.state"
+  | "screen.take_over"
+  | "screen.show"
+  | "screen.hand_back"
+  | "screen.open"
+  | "computer.presence"
+  | "screen.state"
 >;
 
 export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handler<M> } {
@@ -27,6 +32,12 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
           lifecycle: "ready",
         });
       answer({ holder: "rep", message_id: null, continuation: "not_requested" });
+    },
+    "screen.show": (params, { answer }) => {
+      engine.screenControl.push({ asked: "show", session: params.session_id ?? null });
+      const held = !!params.session_id && engine.screenHeld.has(params.session_id);
+      if (params.session_id && !held) engine.windowsOpen.add(params.session_id);
+      answer({ holder: held ? "rep" : "atlas", message_id: null, continuation: "not_requested" });
     },
     "screen.hand_back": ({ session_id, task_id, continue_session, ending, ask }, { answer }) => {
       engine.screenControl.push({
@@ -85,6 +96,7 @@ export function screenHandlers(engine: FakeEngine): { [M in ScreenMethod]: Handl
         ),
         ask: engine.handOvers.get(session_id) ?? null,
         ...(engine.cloud.browser ? { browser: engine.cloud.browser } : {}),
+        ...(engine.windowsOpen.has(session_id) ? { shown: true } : {}),
       }),
     "screen.open": (_params, { answer, refuse }) => {
       if (engine.screenRefusal) return refuse({ code: 4503, message: engine.screenRefusal });

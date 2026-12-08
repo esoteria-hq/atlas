@@ -57,7 +57,7 @@ def add_routes(app: FastAPI, database: sqlite3.Connection, clock: Callable[[], d
                 "github",
                 route,
                 reason,
-                status=200,
+                status=notices.UNUSED,
                 now=clock().timestamp(),
                 detail=detail,
             )

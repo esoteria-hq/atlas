@@ -15,6 +15,7 @@ from cloud_computer.contracts_base import (
     Contract as _Contract,
 )
 from cloud_computer.contracts_base import ControlState as ControlState
+from cloud_computer.contracts_base import ScreenControl as ScreenControl
 from cloud_computer.contracts_base import (
     SessionRequest as SessionRequest,
 )

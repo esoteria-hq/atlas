@@ -61,7 +61,7 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
                                   with --over-app (no key, no microphone); prints what the words did
   say-undo <words> [--undo <name>]   say, then its exact Undo in the same page attachment
   menu <item id> [<answers>]    chooses the app menu's item by id as a click would (help-debug-report);
-                                the menu bar is out of CDP's reach. Its dialogs take chat=include|logs|cancel,
+                                the menu bar is out of CDP's reach. Its dialogs take chat=include|words|logs|cancel,
                                 save=<evidence name>|cancel, then=done|show|issue. Verify runs only
   capsule show <state>          the capsule window shows a plain view (listening, listening-bead, working,
                                 answer, notice, hidden) as a press would; prints its state. Verify runs only

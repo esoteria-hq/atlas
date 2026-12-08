@@ -1,5 +1,5 @@
 // Signing in, both ways main sees it. The chat socket can't tell a refused token from a network
-// that's down, so main asks the server's health check with the token (`verdictOf`); and a
+// that's down, so main asks the server's health check with the token (`checkAnswerOf`); and a
 // provider's
 // sign-in page opens in the user's own browser, on a known host or the one the engine named
 // (docs/adr/2026-10-12-the-sign-in-page-of-an-app-at-the-reps-address-opens-at-its-host.md;
@@ -9,7 +9,7 @@ import { isIP } from "node:net";
 import { clientHeaders } from "../shared/client-version";
 import type { ConnectionState } from "../shared/chat-socket";
 import { AtlasReach, type Reach } from "../shared/reach";
-import { verdictOf } from "../shared/sign-in-verdict";
+import { checkAnswerOf, type CheckAnswer } from "../shared/sign-in-verdict";
 import { shell } from "electron";
 import type { Provider } from "../contract/generated";
 import type { OwnSignIn, SignInVerdict } from "../preload/bridge";
@@ -29,16 +29,16 @@ import { computerName } from "./device/this-device";
 
 const CHECK_TIMEOUT_MS = 5_000;
 
-export async function checkSignIn(server: Connection | null): Promise<SignInVerdict> {
-  if (!server) return "not-set-up";
+export async function checkSignIn(server: Connection | null): Promise<CheckAnswer> {
+  if (!server) return { verdict: "not-set-up", keyRefused: false };
   try {
     const response = await fetch(`${server.serverUrl}/health`, {
       headers: clientHeaders(server.token),
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
-    return await verdictOf(response);
+    return await checkAnswerOf(response);
   } catch {
-    return "unreachable";
+    return { verdict: "unreachable", keyRefused: false };
   }
 }
 
@@ -88,7 +88,7 @@ export class SignInState {
   }
 
   heard(verdict: SignInVerdict): void {
-    this.atlasReach.hear(verdict);
+    this.atlasReach.hear({ verdict, keyRefused: false });
   }
 
   check(server: Connection | null): Promise<SignInVerdict> {

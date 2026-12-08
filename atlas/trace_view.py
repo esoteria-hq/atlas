@@ -4,7 +4,7 @@ that the run's calls before it weren't, and what it answered."""
 import json
 import sqlite3
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -56,6 +56,71 @@ def exported(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
         ],
         "tool_calls": [asdict(tool) for tool in traces.tool_calls(database, run.id)],
     }
+
+
+def outline(database: sqlite3.Connection, run: runs.Run) -> str:
+    """The run's Trace without its words: its line, then each call's line and the status and code
+    of any error it answered, and each tool it called by name, how long that ran and whether it
+    worked. Never what a call was sent or answered, nor an error's text (a provider's may quote
+    what it was sent), nor what a tool was given or gave back, nor the run's own words for why it
+    waits or how it ended."""
+    lines = [run_line(_wordless(run))]
+    tools_run = {tool.call_id: tool for tool in traces.tool_calls(database, run.id)}
+    for number, call in enumerate(traces.calls(database, run.id), start=1):
+        lines.append(_call_line(number, call, effort=None))
+        if call.error_message:
+            lines.append(f"  failed ({call.error_status} {call.error_code})")
+        if call.output.reasoning_items:
+            lines.append(f"  answered {call.output.reasoning_items} reasoning item(s)")
+        lines.append(f"  answered {len(call.output.text):,} characters of text")
+        for call_id, name, _ in call.output.tool_calls:
+            lines.append(f"  answered call {name} {call_id}")
+            if (tool := tools_run.get(call_id)) is not None:
+                lines.append(f"    ran {tool.ended_at - tool.started_at:.1f}s, {_went(tool)}")
+    return "\n".join(lines) + "\n"
+
+
+def outlined(database: sqlite3.Connection, run: runs.Run) -> dict[str, Any]:
+    return {
+        "run": asdict(_wordless(run)),
+        "calls": [
+            {
+                "id": call.id,
+                "kind": call.kind,
+                "model": call.model,
+                "status": call.status,
+                "started_at": call.started_at,
+                "first_token_at": call.first_token_at,
+                "ended_at": call.ended_at,
+                "usage": asdict(call.usage),
+                "error_status": call.error_status,
+                "error_code": call.error_code,
+                "answered_characters": len(call.output.text),
+                "reasoning_items": call.output.reasoning_items,
+                "called": [
+                    {"call_id": call_id, "name": name}
+                    for call_id, name, _ in call.output.tool_calls
+                ],
+            }
+            for call in traces.calls(database, run.id)
+        ],
+        "tool_calls": [
+            {
+                "call_id": tool.call_id,
+                "name": tool.name,
+                "ok": tool.ok,
+                "failed_in_its_result": tool.failed_in_its_result,
+                "started_at": tool.started_at,
+                "ended_at": tool.ended_at,
+                "ends_run": tool.ends_run,
+            }
+            for tool in traces.tool_calls(database, run.id)
+        ],
+    }
+
+
+def _wordless(run: runs.Run) -> runs.Run:
+    return replace(run, detail=None, outcome_reason=None)
 
 
 def size_line(held: traces.Size, outbox: trace_outbox.Health) -> str:
@@ -165,7 +230,8 @@ def _calls(
     items_seen: set[str] = set()
     for number, call in enumerate(calls, start=1):
         body = traces.sent(database, call.id)
-        lines += ["", _call_line(number, call, body)]
+        effort = str(body.get("reasoning", {}).get("effort", "?"))
+        lines += ["", _call_line(number, call, effort)]
         instructions = body.get("instructions")
         if isinstance(instructions, str):
             if instructions in instructions_seen:
@@ -204,15 +270,15 @@ def _pressed(tools: list[traces.TracedTool]) -> list[str]:
     return lines
 
 
-def _call_line(number: int, call: traces.Call, body: dict[str, Any]) -> str:
+def _call_line(number: int, call: traces.Call, effort: str | None) -> str:
     took = f"{call.ended_at - call.started_at:.1f}s" if call.ended_at else "unfinished"
     if call.first_token_at:
         took += f", first token {call.first_token_at - call.started_at:.1f}s"
-    effort = body.get("reasoning", {}).get("effort", "?")
+    model = call.model if effort is None else f"{call.model} ({effort})"
     usage = call.usage
     sent = usage.input_tokens + usage.cached_tokens + usage.cache_write_tokens
     return (
-        f"call {number}  {call.kind or '?'}  {call.model} ({effort})  {call.status}  {took}"
+        f"call {number}  {call.kind or '?'}  {model}  {call.status}  {took}"
         f"  {sent:,} in ({usage.cached_tokens:,} cached) / {usage.output_tokens:,} out"
         f"  ${usage.cost_usd:.4f}  [{when(call.started_at)}]"
     )
@@ -275,13 +341,16 @@ def _answer(call: traces.Call, tools_run: dict[str, traces.TracedTool]) -> list[
         lines.append(f"  answered call {name} {call_id}: {written}")
         tool = tools_run.get(call_id)
         if tool is not None:
-            worked = "worked" if tool.ok else "failed"
-            if tool.failed_in_its_result:
-                worked = "failed in its result"
             lines.append(
-                f"    ran {tool.ended_at - tool.started_at:.1f}s, {worked}: {tool.summary}"
+                f"    ran {tool.ended_at - tool.started_at:.1f}s, {_went(tool)}: {tool.summary}"
             )
     return lines
+
+
+def _went(tool: traces.TracedTool) -> str:
+    if tool.failed_in_its_result:
+        return "failed in its result"
+    return "worked" if tool.ok else "failed"
 
 
 def _indented(text: str) -> str:

@@ -314,3 +314,28 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
 
     def log_message(self, format: str, *args: object) -> None:
         pass
+
+
+@pytest.fixture
+def launches(tmp_path: Path) -> Path:
+    return tmp_path / "chrome-launches.txt"
+
+
+@pytest.fixture
+def recording_chrome(tmp_path: Path, launches: Path) -> Path:
+    wrapper = tmp_path / "recording-chrome"
+    chrome = shlex.quote(str(find_chrome()))
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        f'printf "%s\\n" "$*" >> {shlex.quote(str(launches))}\n'
+        'case " $* " in *" --headless=new "*) ;; *) set -- --headless=new "$@" ;; esac\n'
+        "unset DISPLAY\n"
+        f'exec {chrome} "$@"\n'
+    )
+    wrapper.chmod(0o700)
+    return wrapper
+
+
+@pytest.fixture
+def a_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DISPLAY", ":0")

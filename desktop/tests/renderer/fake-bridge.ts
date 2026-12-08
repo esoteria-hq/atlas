@@ -123,6 +123,9 @@ export interface FakeBridgeOptions {
   account?: FakeAccount;
   /** Signing in through the browser; the user closes the tab (cancelled) when not given. */
   signInStart?: AtlasBridge["signIn"]["start"];
+  /** Why Atlas on this computer stopped as it started and when, read at each ask; nothing when
+   * not given. */
+  cantStart?: () => { said: string; at: number } | null;
 }
 
 /** The user's Account at the gateway: `view` is what it answers (null: no gateway), and each
@@ -147,6 +150,7 @@ export class FakeAccount {
   inviteFails = false;
   /** The Plan's read fails, likewise. */
   planFails = false;
+  accountFails = false;
   /** How many times the user asked for their invite's phone page by email. */
   invitesEmailed = 0;
   /** Stripe's card box, as the website has it; absent, as in the Mac app, unless a test says. */
@@ -158,7 +162,10 @@ export class FakeAccount {
   ) {}
 
   readonly bridge: AtlasBridge["account"] = {
-    get: async () => this.view,
+    get: async () => {
+      if (this.accountFails) throw new Error("The server answered 502.");
+      return this.view;
+    },
     signOut: async (deviceId) => this.end((d) => d.id === deviceId),
     plan: async () => {
       if (this.planFails) throw new Error("The Plan read failed with 500.");
@@ -265,9 +272,14 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
       now: async () => main.reach,
       onChange: (listener) => main.onChange(listener),
       report: (state) => main.socket("window", state),
+      cantStart: async () => options.cantStart?.() ?? null,
     },
     signIn: {
-      check: () => main.check(async () => options.checked()),
+      check: () =>
+        main.check(async () => {
+          const verdict = options.checked();
+          return { verdict, keyRefused: verdict === "signed-out" };
+        }),
       start: options.signInStart ?? (async () => "cancelled"),
       cancel: async () => undefined,
       signOut: async () => undefined,
