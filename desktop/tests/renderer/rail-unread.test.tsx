@@ -59,7 +59,7 @@ describe("the rail's chats", () => {
       ).toHaveTextContent(new RegExp(`^${name}$`));
   });
 
-  it("draws the pause bars only on a chat stopped on the user, never on one that is only new", async () => {
+  it("says a chat stopped on the user waits on you, with no pause bars", async () => {
     const engine = new FakeEngine();
     engine.seed("globex", [["rep", "And Globex?"]], "Globex");
     engine.seed("initech", [["rep", "And Initech?"]], "Initech");
@@ -91,9 +91,8 @@ describe("the rail's chats", () => {
     );
     const initech = within(rail()).getByRole("button", { name: "Initech" });
     expect(initech).toHaveAccessibleDescription("Something new");
-    const bars = (row: HTMLElement) => row.querySelector("[data-icon='pause']");
-    expect(bars(globex)).not.toBeNull();
-    expect(bars(initech)).toBeNull();
+    for (const row of [globex, initech])
+      expect(row.querySelector("[data-icon='pause']")).toBeNull();
     for (const row of [globex, initech])
       expect(row.querySelector("span[title]")).toHaveClass("font-bold");
   });

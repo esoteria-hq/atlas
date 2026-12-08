@@ -1,7 +1,7 @@
 // The rail's Work row opens the Work page; its chevron shows or hides the work areas under it, each
-// with what needs the user there and the pause mark while Atlas is stopped there. What Atlas did,
-// Connectors and Settings leave the foot for the account row's menu, which opens upward. A lost
-// connector still shows on the account row.
+// with what needs the user there, and words for a screen reader while Atlas is stopped there.
+// What Atlas did, Connectors and Settings leave the foot for the account row's menu, which opens
+// upward. A lost connector still shows on the account row.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { McpConnectionView } from "../../src/contract/generated";
@@ -132,13 +132,13 @@ describe("the Work row", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Work" })).toBeVisible();
   });
 
-  it("counts what needs the user in each area, with the pause mark while Atlas is stopped there", async () => {
+  it("counts what needs the user in each area, and says when Atlas is stopped there with no pause mark", async () => {
     const { user } = await openMainWindow({ engine: stoppedInSales(new FakeEngine()) });
     const sales = await within(rail()).findByRole("button", {
       name: "Sales, 1 needs you",
       description: "Atlas is stopped on something here",
     });
-    expect(sales.querySelector("[data-icon='pause']")).not.toBeNull();
+    expect(sales.querySelector("[data-icon='pause']")).toBeNull();
     expect(sales.querySelector("[data-rail-badge]")).toHaveTextContent(/^1$/);
     const finance = areaRow("Finance");
     expect(finance).toHaveAccessibleName("Finance");
@@ -149,7 +149,7 @@ describe("the Work row", () => {
     await waitFor(() =>
       expect(workRow()).toHaveAccessibleDescription("Atlas is stopped on something here"),
     );
-    expect(workRow().querySelector("[data-icon='pause']")).not.toBeNull();
+    expect(workRow().querySelector("[data-icon='pause']")).toBeNull();
   });
 });
 
