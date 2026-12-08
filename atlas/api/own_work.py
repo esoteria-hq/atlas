@@ -4,10 +4,10 @@ import asyncio
 import logging
 import sqlite3
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal, get_args
 
-from atlas import config
+from atlas import config, local_models
 from atlas.api import (
     brief_delivery,
     brief_notes_moved,
@@ -60,10 +60,11 @@ from atlas.api.teaching_processor import TeachingProcessor
 from atlas.api.tidy_up import TidyUp
 from atlas.api.write_up_parts import WriteUpReader
 from atlas.approvals import secure_form_fills
+from atlas.config_voice import meeting_speech_model, speech_model
 from atlas.connections import campaign_opt_outs
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
-from atlas.devices.devices import Devices
+from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
 from atlas.harness.agent import Agent
 from atlas.harness.memory_upkeep import MemoryUpkeep
 from atlas.harness.openai_transport import OpenAITransport
@@ -71,10 +72,12 @@ from atlas.integrations.blitz import Blitz
 from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchdog_for
 from atlas.integrations.tavily import Tavily
 from atlas.integrations.typesafe import Decider, typesafe_from_config
+from atlas.local_models import LocalModels
 from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
 from atlas.side_model import SideModel
 from atlas.skills import catalog as skill_catalog
+from atlas.speech_models import SPEAKER_LABELS, LocalModel
 from atlas.store import (
     background_commands,
     cloud_secrets,
@@ -94,6 +97,7 @@ from atlas.store import (
     tasks,
 )
 from atlas.store.vault import VaultUnavailable
+from atlas.voice import local_stt
 from atlas.your_voice.learn import YourVoice
 
 # The concerns only `atlas serve` runs.
@@ -110,6 +114,7 @@ type OwnWork = Literal[
     "day_starters",
     "trace_copy",
     "engine_files",
+    "local_models",
 ]
 ALL_OWN_WORK: frozenset[OwnWork] = frozenset(get_args(OwnWork.__value__))
 
@@ -119,13 +124,16 @@ RESTART_YIELD = "restart_yield"
 
 # Seconds between retries of the campaign exclusions a provider hasn't removed yet.
 EXCLUSIONS_EVERY = 5.0
+LOCAL_MODELS_EVERY = 5.0
+LOCAL_MODEL_DOWNLOAD_STALLS = 6 * 3600.0
 
 
 @dataclass(frozen=True)
 class Engine:
     """The engine's services and what its own work uses, built by `create_app`. `write_ups` is
     None unless briefs run; `instant` is None unless apps tell Atlas of changes; `decider` None
-    reads the server's key. Stopping, it waits `restart_within` seconds for its runs' steps."""
+    reads the server's key. Stopping, it waits `restart_within` seconds for its runs' steps.
+    `speech_downloads` is what it knows of its local speech models' downloads."""
 
     loops: BackgroundLoops
     using: Using
@@ -150,6 +158,7 @@ class Engine:
     blitz: Blitz | None
     hosted: HostedMcp
     sign_ins: SignIns
+    speech_downloads: LocalModels = field(default_factory=LocalModels)
 
 
 # The service every piece of the engine's own work needs: its one-off tasks, which need in turn
@@ -522,7 +531,12 @@ def _own_ticks(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
         ticks.append(
             Concern("rolodex_overviews", cadence=Loop(lambda: rolodex_overviews.follow(writer)))
         )
-    return [*ticks, *_upkeep_jobs(engine, work), *_trace_copy(engine, work)]
+    return [
+        *ticks,
+        *_upkeep_jobs(engine, work),
+        *_trace_copy(engine, work),
+        *_local_models(engine, work),
+    ]
 
 
 def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
@@ -546,6 +560,43 @@ def _upkeep_jobs(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
             upkeep_jobs.concern("lessons_review", upkeep_jobs.lessons_review(using, lessons))
         )
     return jobs
+
+
+def _local_models(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
+    if "local_models" not in work:
+        return []
+    chosen = speech_model()
+    heard_here = [
+        model for model in (chosen, meeting_speech_model()) if isinstance(model, LocalModel)
+    ]
+    if heard_here:
+        heard_here.append(SPEAKER_LABELS)
+    local_models.drop_unfinished(*heard_here)
+    if not isinstance(chosen, LocalModel):
+        return []
+    devices, clock, models = engine.devices, engine.using.clock, engine.speech_downloads
+    warmed = False
+
+    async def look() -> None:
+        nonlocal warmed
+        desktop_on_line = bool(devices.on_line() - {ENGINE_DEVICE_ID})
+        for model in (chosen, SPEAKER_LABELS):
+            await models.keep_ready(model, desktop_on_line=desktop_on_line, now=clock().timestamp())
+        if not warmed and local_models.on_disk(chosen) is not None:
+            warmed = True
+            await local_stt.warm_up(chosen)
+
+    return [
+        Concern(
+            "local_models",
+            cadence=Every(
+                lambda: LOCAL_MODELS_EVERY,
+                look,
+                failed="keeping the local speech model ready failed; the next look tries again",
+                stalls_after=LOCAL_MODEL_DOWNLOAD_STALLS,
+            ),
+        )
+    ]
 
 
 def _trace_copy(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:

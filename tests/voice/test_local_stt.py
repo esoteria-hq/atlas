@@ -1,0 +1,336 @@
+"""Dictate and Compose on an engine with no Deepgram key: Atlas hears the press on this computer
+with its local Parakeet, says how far it has heard while no words come, and never answers a take
+it couldn't hear whole as if it had."""
+
+import asyncio
+import sys
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from starlette.testclient import WebSocketTestSession
+from starlette.websockets import WebSocketDisconnect
+
+from atlas import local_models
+from atlas.api.app import create_app
+from atlas.speech_models import PARAKEET_V3, LocalModel
+from atlas.store import db, takes
+from atlas.voice import local_stt
+from atlas.voice.local_stt import LocalStt
+from atlas.voice.stt import (
+    SpeechToTextBroken,
+    SpeechToTextDownloadFailed,
+    SpeechToTextPreparing,
+)
+from tests.api.rep_client import rep_client
+from tests.fakes.clock import MovableClock
+from tests.waits import HANG_GUARD
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="Atlas pins no local speech runtime for Windows"
+)
+
+SPEECH = b"\x00\x10" * 16_000
+SILENCE = b"\x00\x00" * 16_000
+CLICK = b"\x00\x01" * 1_600 + b"\x00\x00" * 14_400
+
+# Hears "Hi Sarah." in any loud sound and "Um." in a soft one alone (a click); writes each run's
+# seconds of audio to `runs` beside it, waits 20 s on a take longer than 3 s while a `slow` file
+# is beside it (a computer too busy to keep up), and takes the seconds a `pace` file beside it
+# says for each second it hears (a slow computer).
+_RUNTIME = f"""#!{sys.executable}
+import asyncio
+import sys
+import time
+import wave
+from pathlib import Path
+
+operation, take, *options = sys.argv[1:]
+assert operation == "transcribe" and Path(options[options.index("--model") + 1]).is_file()
+here = Path(__file__).parent
+with wave.open(take) as audio:
+    frames = audio.readframes(audio.getnframes())
+with (here / "runs").open("a") as runs:
+    runs.write(f"{{len(frames) / 32000:g}}\\n")
+if (here / "slow").exists() and len(frames) > 3 * 32000:
+    time.sleep(20)
+if (here / "pace").exists():
+    time.sleep(float((here / "pace").read_text()) * len(frames) / 32000)
+samples = memoryview(frames).cast("h")
+loudest = max((abs(sample) for sample in samples), default=0)
+words = "Hi Sarah." if loudest >= 4096 else "Um." if loudest else ""
+Path(options[options.index("-o") + 1]).write_text(words)
+"""
+
+
+@pytest.fixture
+def runtime(monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The runtime's folder, with the model beside it."""
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    place = local_models.location()
+    place.executable.parent.mkdir(parents=True)
+    place.executable.write_text(_RUNTIME)
+    place.executable.chmod(0o700)
+    with place.weights(PARAKEET_V3).open("wb") as file:
+        file.truncate(PARAKEET_V3.weights.size)
+    return place.executable.parent
+
+
+def _runs(runtime: Path) -> list[float]:
+    return [float(line) for line in (runtime / "runs").read_text().split()]
+
+
+def _next(socket: WebSocketTestSession, kind: str) -> dict[str, Any]:
+    """The next event of `kind` past how far the engine has heard with no words."""
+    while "heard_ms" in (event := socket.receive_json()):
+        pass
+    assert event["type"] == kind, event
+    return event
+
+
+def test_a_press_with_no_deepgram_key_is_heard_on_this_computer(runtime: Path) -> None:
+    client = rep_client(create_app())
+
+    for route in ("/voice/dictate", "/voice/compose"):
+        with client.websocket_connect(route) as socket:
+            socket.send_json({"type": "start", "take_id": "take-1", "app": "Mail"})
+            socket.send_bytes(SPEECH)
+            socket.send_json({"type": "stop"})
+            final = _next(socket, "transcript.final")
+
+        assert final == {"type": "transcript.final", "take_id": "take-1", "text": "Hi Sarah."}
+
+
+def test_a_tapped_press_hears_its_first_words_before_its_release(runtime: Path) -> None:
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SILENCE)
+        for _ in range(3):
+            socket.send_bytes(SPEECH)
+        partial = _next(socket, "transcript.partial")
+        socket.send_json({"type": "stop"})
+        final = _next(socket, "transcript.final")
+
+    assert partial == {"type": "transcript.partial", "text": "Hi Sarah."}
+    assert final["text"] == "Hi Sarah."
+
+
+def test_while_no_words_come_each_look_hears_only_the_newest_audio_and_says_how_far(
+    runtime: Path,
+) -> None:
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        checked = [socket.receive_json()]
+        for _ in range(6):
+            socket.send_bytes(SILENCE)
+            checked.append(socket.receive_json())
+        socket.send_json({"type": "stop"})
+        _next(socket, "transcript.final")
+
+    assert checked == [
+        {"type": "transcript.partial", "text": "", "heard_ms": second * 1000} for second in range(7)
+    ]
+    assert max(_runs(runtime)[:-1]) <= 2
+
+
+@pytest.mark.parametrize("speech_from", [2.5, 3.9])
+def test_a_sentence_after_a_click_heard_as_filler_is_looked_for_and_heard(
+    runtime: Path, speech_from: float
+) -> None:
+    """A look that hears only filler ("Um." from a click at 1 s) has no words in it: the engine
+    goes on looking and saying how far it has heard, and the sentence after it, with 400 ms
+    pauses, is its first words."""
+    sentence = bytearray(SILENCE + CLICK + SILENCE * 4)
+    for start in range(round(speech_from * 32_000), len(sentence) - 19_200, 32_000):
+        sentence[start : start + 19_200] = SPEECH[:19_200]
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        events = [socket.receive_json()]
+        for second in range(5):
+            socket.send_bytes(bytes(sentence[second * 32_000 : (second + 1) * 32_000]))
+            events.append(socket.receive_json())
+            if events[-1]["text"]:
+                break
+        socket.send_json({"type": "stop"})
+        final = _next(socket, "transcript.final")
+
+    words_at = int(speech_from) + 1
+    assert events == [
+        *(
+            {"type": "transcript.partial", "text": "", "heard_ms": s * 1000}
+            for s in range(words_at)
+        ),
+        {"type": "transcript.partial", "text": "Hi Sarah."},
+    ]
+    assert final["text"] == "Hi Sarah."
+
+
+def test_a_long_quiet_after_the_words_reaches_the_model_as_a_short_pause(runtime: Path) -> None:
+    """The verifier's tapped "Please." followed by 11 s of quiet came back "Please, you can see
+    that we'll see." from the model; with the quiet cut to a pause it came back "Please"."""
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SPEECH)
+        for _ in range(11):
+            socket.send_bytes(SILENCE)
+        socket.send_json({"type": "stop"})
+        final = _next(socket, "transcript.final")
+
+    assert final["text"] == "Hi Sarah."
+    assert _runs(runtime)[-1] <= 1.5
+
+
+def test_a_part_that_hangs_ends_the_take_in_an_error_not_the_words_so_far(
+    runtime: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(local_stt, "FINISH_WITHIN", 1.0)
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SPEECH)
+        _next(socket, "transcript.partial")
+        (runtime / "slow").touch()
+        socket.send_bytes(SPEECH * 29)
+        stopped = time.monotonic()
+        socket.send_json({"type": "stop"})
+        answer = _next(socket, "error")
+
+    assert answer == {"type": "error", "code": "stt_unavailable"}
+    assert time.monotonic() - stopped < 10
+    assert takes.recent(db.connect()) == []
+
+
+def test_a_long_retry_on_a_slow_computer_is_heard_part_by_part_within_the_deadline(
+    runtime: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(local_stt, "FINISH_WITHIN", 2.0)
+    (runtime / "pace").write_text("0.02")
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        for _ in range(120):
+            socket.send_bytes(SPEECH)
+        socket.send_json({"type": "stop"})
+        while (event := socket.receive_json())["type"] == "transcript.partial":
+            pass
+
+    assert event["type"] == "transcript.final", event
+    assert max(_runs(runtime)) <= 20
+
+
+def test_esc_while_the_last_words_are_heard_drops_the_take(runtime: Path) -> None:
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        socket.send_bytes(SPEECH)
+        _next(socket, "transcript.partial")
+        (runtime / "slow").touch()
+        socket.send_bytes(SPEECH * 4)
+        socket.send_json({"type": "stop"})
+        cancelled = time.monotonic()
+        socket.send_json({"type": "cancel"})
+        with pytest.raises(WebSocketDisconnect):
+            while True:
+                assert "heard_ms" in socket.receive_json()
+
+    assert time.monotonic() - cancelled < HANG_GUARD / 12
+    assert takes.recent(db.connect()) == []
+
+
+def test_a_press_while_the_model_downloads_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    client = rep_client(create_app())
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        error = socket.receive_json()
+
+    assert error == {"type": "error", "code": "stt_preparing"}
+
+
+def test_a_press_after_a_failed_download_asks_again_and_says_it_is_still_downloading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = local_models.LocalModels()
+    clock = MovableClock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+    monkeypatch.setattr(
+        local_models,
+        "_network",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(503))),
+    )
+    with pytest.raises(local_models.LocalModelsUnavailable):
+        asyncio.run(models.fetch(PARAKEET_V3))
+    tried: list[float] = []
+
+    async def fetch(*asked: LocalModel) -> None:
+        tried.append(1)
+
+    monkeypatch.setattr(models, "fetch", fetch)
+
+    with pytest.raises(SpeechToTextPreparing):
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=False, now=0.0))
+
+    assert tried == [1]
+
+
+def test_a_press_within_30_s_of_a_failed_try_says_the_download_failed_and_after_starts_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = local_models.LocalModels()
+    clock = MovableClock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+    monkeypatch.setattr(
+        local_models,
+        "_network",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(503))),
+    )
+    tried_at = clock().timestamp()
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=tried_at))
+    clock.now += timedelta(seconds=31)
+    with pytest.raises(SpeechToTextPreparing):
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=clock().timestamp()))
+
+    with pytest.raises(SpeechToTextDownloadFailed):
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
+
+
+def test_a_press_once_a_wrong_copys_extra_try_failed_says_the_download_is_broken(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = local_models.LocalModels()
+    clock = MovableClock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+
+    async def fetch(*asked: LocalModel) -> None:
+        raise local_models.BadCopy("parakeet.gguf did not match")
+
+    monkeypatch.setattr(models, "fetch", fetch)
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=clock().timestamp()))
+    clock.now += timedelta(seconds=31)
+    with pytest.raises(SpeechToTextPreparing):
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=clock().timestamp()))
+    clock.now += timedelta(seconds=31)
+
+    with pytest.raises(SpeechToTextBroken):
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
+
+
+def test_a_warm_up_hears_half_a_second_of_silence_once(runtime: Path) -> None:
+    asyncio.run(local_stt.warm_up(PARAKEET_V3))
+
+    assert _runs(runtime) == [0.5]

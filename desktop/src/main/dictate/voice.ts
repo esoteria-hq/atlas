@@ -1,16 +1,15 @@
 // One take's voice socket (atlas/api/voice_ws.py): frames out, transcript events in.
 import { clientProtocols } from "../../shared/client-version";
-import type {
-  DictateFrame,
-  TakeOutcome,
-  TranscriptFinal,
-  TranscriptPartial,
+import {
+  type DictateFrame,
+  FINAL_TEXT_WITHIN_MS,
+  type TakeOutcome,
+  type TranscriptFinal,
+  type TranscriptPartial,
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { type Connection, socketUrl } from "../connection";
 import type { OpenVoice, VoiceHandlers, VoiceTake } from "./take";
-
-const FINAL_TEXT_MS = 4_000;
 
 type VoiceEvent =
   TranscriptPartial | Pick<TranscriptFinal, "type" | "text"> | { type: "failure"; code: string };
@@ -32,6 +31,8 @@ class SocketVoiceTake implements VoiceTake {
   private awaitingFinal:
     { resolve: (text: string) => void; reject: (error: Error) => void } | undefined;
   private finalText: string | undefined;
+  /** Gives up on the final text: restarted by each word of progress the engine sends meanwhile. */
+  private finalDue: ReturnType<typeof setTimeout> | undefined;
   private done = false;
 
   constructor(
@@ -64,13 +65,15 @@ class SocketVoiceTake implements VoiceTake {
     if (this.finalText !== undefined) return Promise.resolve(this.finalText);
     return new Promise<string>((resolve, reject) => {
       this.awaitingFinal = { resolve, reject };
-      setTimeout(() => reject(new Error("no final text in time")), FINAL_TEXT_MS);
+      this.waitForFinal();
       this.frame({ type: "stop" });
     });
   }
 
   cancel(): void {
     this.done = true;
+    clearTimeout(this.finalDue);
+    this.awaitingFinal?.reject(new Error("cancelled"));
     this.frame({ type: "cancel" });
     this.socket.close();
   }
@@ -80,13 +83,27 @@ class SocketVoiceTake implements VoiceTake {
     this.frame({ type: "outcome", outcome });
   }
 
+  /** The engine says each part it hears, so a long take (a Retry) waits per part, not in all. */
+  private waitForFinal(): void {
+    clearTimeout(this.finalDue);
+    this.finalDue = setTimeout(
+      () => this.awaitingFinal?.reject(new Error("no final text in time")),
+      FINAL_TEXT_WITHIN_MS,
+    );
+  }
+
   private event(event: VoiceEvent): void {
+    if (this.awaitingFinal && event.type === "transcript.partial") this.waitForFinal();
     if (event.type === "transcript.partial") {
-      this.handlers.onPartial(event.text);
+      if (typeof event.heard_ms === "number" && !event.text)
+        this.handlers.onHeard?.(event.heard_ms);
+      else this.handlers.onPartial(event.text);
     } else if (event.type === "transcript.final") {
+      clearTimeout(this.finalDue);
       this.finalText = event.text;
       this.awaitingFinal?.resolve(event.text);
     } else {
+      clearTimeout(this.finalDue);
       this.done = true;
       this.awaitingFinal?.reject(new Error(event.code));
       this.handlers.onFailure(event.code);
@@ -96,6 +113,7 @@ class SocketVoiceTake implements VoiceTake {
   private lost(): void {
     if (this.done || this.finalText !== undefined) return;
     this.done = true;
+    clearTimeout(this.finalDue);
     this.awaitingFinal?.reject(new Error("disconnected"));
     this.handlers.onFailure("disconnected");
   }
@@ -116,8 +134,13 @@ function voiceEventOf(text: string): VoiceEvent | null {
   const fields: Record<string, unknown> = isRecord(event) ? event : {};
   const { type, code } = fields;
   const words = fields["text"];
-  if (type === "transcript.partial")
-    return typeof words === "string" ? { type, text: words } : null;
+  if (type === "transcript.partial") {
+    const heard = fields["heard_ms"];
+    if (typeof words !== "string") return null;
+    return typeof heard === "number"
+      ? { type, text: words, heard_ms: heard }
+      : { type, text: words };
+  }
   if (type === "transcript.final" && typeof words === "string") return { type, text: words };
   return { type: "failure", code: typeof code === "string" ? code : "unreadable" };
 }

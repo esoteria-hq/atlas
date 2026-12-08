@@ -1,5 +1,5 @@
 """SpeechToText on Deepgram Nova-3's streaming v1 Listen socket. Each take, opened or not, leaves
-one line as it ends (`integrations.deepgram.log_listened`)."""
+one line as it ends (`listened.log_listened`)."""
 
 import asyncio
 import contextlib
@@ -18,8 +18,8 @@ from websockets.exceptions import ConnectionClosed, WebSocketException
 from websockets.frames import CloseCode
 
 from atlas import config
-from atlas.integrations.deepgram import Listened, Listening, log_listened
-from atlas.voice.stt import OnPartial, SpeechToTextUnavailable
+from atlas.listened import Listened, Listening, log_listened
+from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
 from atlas.voice.vocabulary import UserVocabulary
 
 LISTEN_URL = "wss://api.deepgram.com/v1/listen"
@@ -73,10 +73,12 @@ class DeepgramStt:
         self,
         on_partial: OnPartial | None = None,
         *,
+        on_checked: OnChecked | None = None,
         kind: Listening = "dictation",
         take_id: str | None = None,
     ) -> "DeepgramStream":
-        """The take, opened. Whatever keeps it from opening leaves its one line: dropped by its
+        """The take, opened; Deepgram hears as fast as the user speaks, so says nothing to
+        `on_checked`. Whatever keeps it from opening leaves its one line: dropped by its
         caller while connecting (INFO), or why it failed (WARNING)."""
         began = time.monotonic()  # real clock: measures how long a take lasted
         try:
@@ -136,8 +138,8 @@ class DeepgramStt:
 def _unopened(
     kind: Listening, take_id: str | None, began: float, why: str, *, failed: bool = True
 ) -> None:
-    # real clock: measures how long a take lasted
-    log_listened(Listened(kind, take_id, 0.0, 0, time.monotonic() - began, why, failed, 0))
+    lasted = time.monotonic() - began  # real clock: measures how long a take lasted
+    log_listened(Listened("Deepgram", kind, take_id, 0.0, 0, lasted, why, failed, 0))
 
 
 def within_limits(terms: Iterable[str], most: int = MOST_KEYTERMS) -> list[str]:
@@ -162,7 +164,7 @@ def within_limits(terms: Iterable[str], most: int = MOST_KEYTERMS) -> list[str]:
 
 class DeepgramStream:
     """One live take. However it ends (finished, dropped by its caller, hung up by Deepgram, or
-    abandoned until Deepgram hangs up), it leaves one line (`deepgram.log_listened`)."""
+    abandoned until Deepgram hangs up), it leaves one line (`listened.log_listened`)."""
 
     def __init__(
         self,
@@ -234,6 +236,7 @@ class DeepgramStream:
             closed = f"{closed}, {self._problem}"
         log_listened(
             Listened(
+                "Deepgram",
                 self._kind,
                 self._take_id,
                 self._audio_bytes / PCM16_BYTES_A_SECOND,

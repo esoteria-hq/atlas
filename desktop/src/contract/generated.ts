@@ -12529,6 +12529,18 @@ export interface VaultUpdateLoginParams {
 // atlas.api.contracts.voice: WS /voice/dictate and /voice/compose: one take's frames, desktop →
 // server and back. A Compose press uses the same frames, its id as `take_id`, and sends no outcome.
 
+/**
+ * How long the desktop waits for TranscriptFinal after `stop`: the engine's own deadline for the
+ * take's text, then 10 s for its answer to arrive.
+ */
+export const FINAL_TEXT_WITHIN_MS = 40000;
+
+/**
+ * A word that is only filler ("Uh", "Um", "Hmm"), as a pattern, any case: alone it is no words, for
+ * the engine's first look and the desktop's tapped press and take alike.
+ */
+export const FILLER = "u+h+|u+m+|h+m+|m+|a+h+|e+r+m?|o+h+";
+
 /** First frame of a take; binary PCM16 mono 16 kHz audio frames follow. */
 export interface DictateStart {
   type: "start";
@@ -12560,6 +12572,12 @@ export type DictateFrame = DictateStart | DictateStop | DictateCancel | DictateO
 export interface TranscriptPartial {
   type: "transcript.partial";
   text: string;
+  /**
+   * Set, with `text` empty, while no words have come from an engine that hears the take on its own
+   * computer: how far into the take it has heard, first 0 as the take opens, then after each look.
+   * The desktop counts a tapped press's silence by it.
+   */
+  heard_ms?: number | null;
 }
 
 /** The text to type. */
@@ -12569,11 +12587,23 @@ export interface TranscriptFinal {
   text: string;
 }
 
-export type VoiceErrorCode = "bad_request" | "stt_unavailable";
+export type VoiceErrorCode =
+  | "bad_request"
+  | "stt_unavailable"
+  | "stt_preparing"
+  | "stt_download_broken"
+  | "stt_download_failed";
 
 /** The take can't go on; the server closes the socket after sending it. */
 export interface VoiceError {
   type: "error";
+  /**
+   * `bad_request`: a frame the server can't read. `stt_unavailable`: speech can't be heard now, or
+   * the take's text couldn't be heard whole. `stt_preparing`: the local model that hears the take
+   * is still downloading. `stt_download_broken`: its download came out wrong twice; it is tried
+   * again later. `stt_download_failed`: its last download try failed (no connection, a host down);
+   * the next comes soon.
+   */
   code: VoiceErrorCode;
 }
 

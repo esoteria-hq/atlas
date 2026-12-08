@@ -149,7 +149,16 @@ export function harness() {
   capsule.onCloseMic = (takeId) => controller.micEvent({ takeId, kind: "closed", drained: true });
   const audio = (...samples: number[]) =>
     controller.micEvent({ takeId: "take-1", kind: "audio", pcm: new Int16Array(samples).buffer });
-  const micLive = () => controller.micEvent({ takeId: "take-1", kind: "live" });
+  /** The mic's first samples; `echoCancelling`, whether the browser turned it on. */
+  const micLive = (echoCancelling = true) =>
+    controller.micEvent({ takeId: "take-1", kind: "live", echoCancelling });
+  /** `ms` of the mic at `level` (0 is a silent mic, 3000 a voice). */
+  const sound = (ms: number, level = 3000) =>
+    controller.micEvent({
+      takeId: "take-1",
+      kind: "audio",
+      pcm: new Int16Array(ms * 16).fill(level).buffer,
+    });
   return {
     controller,
     helper,
@@ -159,6 +168,7 @@ export function harness() {
     escape,
     audio,
     micLive,
+    sound,
     takesEnded: () => takesEnded,
     changeConnection: (next: Connection | null) => {
       connection = next;

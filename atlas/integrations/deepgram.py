@@ -7,12 +7,12 @@ import logging
 import time
 from collections.abc import AsyncIterable, AsyncIterator, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol, cast, runtime_checkable
+from typing import Any, Protocol, cast, runtime_checkable
 
 import httpx
 
 from atlas import config
-from atlas.text_security import redact
+from atlas.listened import Listened, Listening, log_listened
 
 type Json = dict[str, Any]
 
@@ -28,8 +28,9 @@ SENTENCE_ENDS = (".", "?", "!")
 
 
 class ListenFailed(Exception):
-    """Deepgram refused or didn't answer; the message says so in words for the model, which a failed
-    step also shows the user, so it calls Deepgram "Atlas's transcription"."""
+    """A recording couldn't be heard: Deepgram refused or didn't answer, or the local model
+    couldn't hear it. The message says so in words for the model, which a failed step also shows
+    the user, so it calls Deepgram "Atlas's transcription"."""
 
 
 @dataclass(frozen=True)
@@ -55,54 +56,12 @@ class Transcript:
 
 @runtime_checkable
 class Transcriber(Protocol):
-    """Hears one recording the user sent (`Deepgram`, or a test's fake), `about` naming it (the
-    message file's id) in the log, never its contents."""
+    """Hears one recording the user sent, `about` naming it (the message file's id) in the log,
+    never its contents. Raises ListenFailed."""
 
     async def transcribe(
         self, audio: AsyncIterable[bytes], media_type: str, *, about: str | None = None
     ) -> Transcript: ...
-
-
-type Listening = Literal["dictation", "compose", "meeting", "file"]
-
-
-@dataclass(frozen=True)
-class Listened:
-    """How one session of Deepgram listening went, for its one log line (`log_listened`): never
-    its audio or its words. `audio_seconds` is None when no one measured it (a recording Deepgram
-    never answered for); `closed` is how it ended (a socket's close code and reason, an HTTP
-    status and Deepgram's reason, or the error); `failed` says it ended badly."""
-
-    kind: Listening
-    about: str | None
-    audio_seconds: float | None
-    audio_bytes: int
-    open_seconds: float
-    closed: str
-    failed: bool
-    words: int
-
-
-def log_listened(listened: Listened) -> None:
-    """The one line a listening session leaves as it ends: INFO when it ended well, WARNING when
-    it failed or closed abnormally. Deepgram listening has no price here, so the line carries its
-    length in place of a cost."""
-    named = f" {listened.about}" if listened.about else ""
-    if listened.kind in ("dictation", "compose") and listened.about:
-        named = f" take {listened.about}"
-    logger.log(
-        logging.WARNING if listened.failed else logging.INFO,
-        "Deepgram %s%s %s: %s s of audio sent (%d bytes), open %.1f s, closed %s,"
-        " %d words returned",
-        listened.kind,
-        named,
-        "failed" if listened.failed else "ended",
-        "?" if listened.audio_seconds is None else f"{listened.audio_seconds:.1f}",
-        listened.audio_bytes,
-        listened.open_seconds,
-        redact(listened.closed),
-        listened.words,
-    )
 
 
 class _Counted:
@@ -184,6 +143,7 @@ class Deepgram:
             seconds = (body or {}).get("metadata", {}).get("duration")
             log_listened(
                 Listened(
+                    "Deepgram",
                     kind,
                     about,
                     float(seconds) if seconds is not None else None,
@@ -241,11 +201,17 @@ def deepgram_from_config() -> Deepgram | None:
 
 
 def transcript_from(body: Json) -> Transcript:
-    """The turns of a one-channel answer: a new turn when the speaker changes, or after a
-    sentence that ends `TURN_SECONDS` or more into the turn."""
     channels: list[Json] = body.get("results", {}).get("channels", [])
     alternatives: list[Json] = channels[0].get("alternatives", []) if channels else []
     words: list[Json] = alternatives[0].get("words", []) if alternatives else []
+    return transcript_of(words, float(body.get("metadata", {}).get("duration") or 0))
+
+
+def transcript_of(words: Sequence[Json], seconds: float) -> Transcript:
+    """The turns of one channel's words, each with its `start` and `end`, its `speaker` number
+    and its `punctuated_word` or `word`, as Deepgram and the local model give them: a new turn
+    when the speaker changes, or after a sentence that ends `TURN_SECONDS` or more into the
+    turn."""
     numbers: dict[int, str] = {}
     turns: list[Turn] = []
     end = 0.0
@@ -260,7 +226,6 @@ def transcript_from(body: Json) -> Transcript:
         else:
             turns.append(Turn(at, speaker, text))
         end = float(word.get("end", at))
-    seconds = float(body.get("metadata", {}).get("duration") or 0)
     return Transcript(tuple(turns), seconds)
 
 
@@ -269,6 +234,10 @@ def _ended(turn: Turn, end: float) -> bool:
 
 
 # Shown to the model and, on a failed step, to the user: Deepgram is "Atlas's transcription".
+UNREADABLE = (
+    "Atlas couldn't hear this file's audio: it may be damaged, or not a recording it reads. Ask"
+    " the user for an MP3, M4A or WAV of it."
+)
 _NO_ANSWER = (
     "Atlas's transcription didn't answer, so Atlas couldn't listen to the recording. "
     "Try again soon."
@@ -283,10 +252,7 @@ def _refusal(status: int) -> str:
                 " fixed on Atlas's server. Tell the user that's on Atlas's side."
             )
         case 400 | 413 | 415:
-            return (
-                "Atlas couldn't hear this file's audio: it may be damaged, or not a recording"
-                " it reads. Ask the user for an MP3, M4A or WAV of it."
-            )
+            return UNREADABLE
         case 429:
             return "Atlas's transcription is busy listening to other audio. Try again in a minute."
         case _:

@@ -60,6 +60,7 @@ const WORDLESS = {
     compose.controller.handle({ kind: "prepare" });
     await settle();
     compose.controller.handle({ kind: "begin", latched: true });
+    compose.controller.micEvent({ takeId: "press-1", kind: "live" });
     await vi.advanceTimersByTimeAsync(4_000);
   },
   "nothing heard": async (compose: Harness) => {

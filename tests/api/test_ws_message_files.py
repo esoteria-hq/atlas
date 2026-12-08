@@ -5,6 +5,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -122,18 +123,22 @@ def test_atlas_reads_a_notebook_and_an_outlook_email_the_rep_sent(
     )
 
 
-def test_without_deepgram_a_recording_is_refused_plainly_as_audio_atlas_cant_listen_to(
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Atlas pins no local speech runtime for Windows"
+)
+def test_a_recording_read_before_the_speech_model_is_here_says_to_try_again_soon(
     fake_openai: FakeOpenAI, rpc: Rpc
 ) -> None:
     session = rpc.call("session.create")["session_id"]
     call = upload(rpc, session, "call.mp3", b"ID3 audio", "audio/mpeg")
     fake_openai.reply(ToolCall("ReadMessageFile", {"file_id": call}, call_id="read-1"))
-    fake_openai.reply("I can't listen to it here.")
+    fake_openai.reply("Atlas is still getting ready to listen.")
     send(rpc, session, "What did they object to?", [call])
 
     output = result_item(fake_openai, "read-1")
     assert json.loads(output["output"]) == {
-        "error": "Atlas can't listen to audio here, so it can't read call.mp3."
+        "error": "Atlas is still downloading its speech model, so it can't listen to this"
+        " recording yet. Tell the user, and read it again in a minute or two."
     }
 
 

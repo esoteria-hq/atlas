@@ -13,10 +13,11 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 import yaml
 
-from atlas import credential_values, file_locks, files_computer, paths
+from atlas import credential_values, file_locks, files_computer, local_models, paths
 from atlas.api import (
     engine_work,
     first_discovery,
@@ -201,6 +202,19 @@ def files_on_a_mac(monkeypatch: pytest.MonkeyPatch) -> None:
 def no_kept_pictures(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each test starts with no message pictures kept, as a new engine does."""
     monkeypatch.setattr(sent_pictures, "_kept", OrderedDict[str, Any]())
+
+
+@pytest.fixture(autouse=True)
+def no_speech_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test downloads the real speech runtime or models (hundreds of MB): an install with no
+    `http` of the test's own is refused at once, as an engine with no connection is."""
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("tests download no speech model", request=request)
+
+    monkeypatch.setattr(
+        local_models, "_network", lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused))
+    )
 
 
 @pytest.fixture(autouse=True)

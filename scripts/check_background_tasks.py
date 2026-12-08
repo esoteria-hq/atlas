@@ -52,10 +52,17 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     # docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md
     ("atlas/api/auth.py", "OpenSockets.carry"): (1, "the close a socket gets when its token ends"),
     ("atlas/api/screen_ws.py", "_pump"): (2, _SOCKET),
+    # docs/adr/2026-12-07-atlas-hears-the-user-on-their-own-computer-by-default.md
+    ("atlas/api/voice_ws.py", "_finished_unless_cancelled"): (2, _AWAITED),
     ("atlas/api/mac_route_ws.py", "MacRouteRelay.carry"): (4, _SOCKET),
     ("atlas/voice/deepgram_stt.py", "DeepgramStream.__init__"): (
         1,
         "the reader of one speech stream",
+    ),
+    # docs/adr/2026-12-07-atlas-hears-the-user-on-their-own-computer-by-default.md
+    ("atlas/voice/local_stt.py", "LocalStream.__init__"): (
+        1,
+        "the listener of one speech stream, ended with it",
     ),
     # A keyed request's own work, awaited (shielded) by the request and any repeat of its key.
     ("atlas/api/request_keys.py", "RequestsGoing.start"): (1, "a keyed request's work"),

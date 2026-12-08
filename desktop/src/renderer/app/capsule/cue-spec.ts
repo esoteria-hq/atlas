@@ -1,5 +1,6 @@
 // The shape of Atlas's sounds: two notes a fifth apart, rising on a press's open, falling on close.
 import type { CueKind } from "../../../preload/bridge";
+import { START_TONE_HZ } from "../../../shared/start-tone";
 
 export interface CuePartial {
   /** Hz. */
@@ -17,7 +18,8 @@ const ATTACK_S = 0.006;
 /** e^-6.9 ≈ 0.001: each partial is 60 dB down exactly at the end of its duration. */
 const DECAY_K = 6.9;
 const FIFTH = 1.5;
-const ROOT = 528;
+/** The start tone rises from it, so a press can take that tone back out of what the mic hears. */
+const ROOT = START_TONE_HZ[0];
 /** Under ~40 ms two notes read as a chord; much over 70 ms as two events. */
 const SPREAD_S = 0.055;
 

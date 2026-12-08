@@ -250,6 +250,7 @@ notice the capsule window shows, in its live region's words (`shared/notice-word
 tap in Hold mode that hears nothing ends saying `Hold ⌥ Space and speak`; `success` when text is typed, an answer arrives or words over Atlas's window acted; `clipboard`;
 `cancel` for a begun press dropped, nothing heard, or words over Atlas's window that did nothing;
 `error` with every refusal at the press. To try it locally: `swift build` in `native/mac`; run
-`echo dev | uv run atlas token set` once, then `uv run atlas serve` with `DEEPGRAM_API_KEY` set;
+`echo dev | uv run atlas token set` once, then `uv run atlas serve` (it downloads its local
+speech model once a desktop connects; no key needed);
 point `~/.atlas/client.json` at it (`{"server_url": "http://127.0.0.1:8700", "token": "dev"}`);
 then `bun run dev`.

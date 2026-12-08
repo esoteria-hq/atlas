@@ -17,6 +17,9 @@ import type { GestureAction } from "../hotkeys";
 import { DictateRecovery } from "./recovery";
 import { deliver, deliveredView, type PasteKey } from "./deliver";
 
+/** The line once a take's last words take a while to be heard. */
+const STILL_HEARING = "Still hearing you…";
+
 export type { CapsulePort, CapsuleView, EscapePort, MicEvent, VoiceHandlers };
 
 export type InsertResult =
@@ -82,6 +85,8 @@ export class TakeController {
         if (this.recovery.active) ports.escape.arm(() => this.closePressed());
       },
       released: () => ports.capsule.show({ kind: "working", going: false, line: null }),
+      stillHearing: () =>
+        ports.capsule.show({ kind: "working", going: false, line: STILL_HEARING, escNow: true }),
       prepared: () => {
         this.recordingConnection = ports.connection();
       },

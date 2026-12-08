@@ -8,14 +8,20 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   `FROM_OTHERS`; a picture is looked at (`look_at(..., rep_file=True)`, so with words for the
   user's own pictures, never the browser's) with the model's `question`. A recording (Audio) is
   heard by `context.transcriber` (`integrations.deepgram.Transcriber`: one channel, the file's
-  kept media type, streamed from the kept file a chunk at a time) the first time it is read; its
+  kept media type, streamed from the kept file a chunk at a time; a video's sound the same way)
+  the first time it is read, by the speech model the user chose (`voice.speech_model`). On this
+  computer (`voice.local_meeting_stt.ParakeetFiles`, the default) PyAV decodes any audio or video
+  kind chat takes to 16 kHz mono, cut into the meetings' 90 s windows with their 2 s overlap,
+  heard with word times, its voices told apart by the meetings' speaker labels (downloaded on the
+  first file; without them every word is Speaker 1). Its
   transcript, a line a turn ("Speaker 1 (0:01:23): …"), its length and its number of speakers are
   kept with the file (`store.message_files.keep_transcript`, table `message_file_transcripts`,
   deleted with the file and so with the session) and every later read reuses it, a long one
   `kept` like any other read; a file given as a card question's answer (`task_inputs`) is heard
-  and kept the same way. A refusal Deepgram gave (`ListenFailed`) is the error, nothing kept, so
-  the next read hears it again; with no transcriber (no Deepgram key) the read says Atlas can't
-  listen to audio here. It is never a meeting or a Recording. The note a user message carries
+  and kept the same way. A recording that couldn't be heard (`ListenFailed`: Deepgram refused,
+  the local model is still downloading, the file has no sound or isn't one av reads) is the
+  error, nothing kept, so the next read hears it again; with no transcriber (Deepgram chosen,
+  no key) the read says Atlas can't listen to audio here. It is never a meeting or a Recording. The note a user message carries
   (`api.message_files.carried`) names each file's `message_file_id`, says it works anywhere a
   file is taken (the file shape) and that the user's file never changes, and, with a cloud
   computer, that `CopyToCloudComputer` puts it where code runs.
