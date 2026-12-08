@@ -5,6 +5,7 @@ import { useState } from "react";
 import { clearSetupDraft, type SetupSeed, useSetupDraft } from "../../store/routine-setup-drafts";
 import {
   type Routine,
+  type RoutineReading,
   type RoutineSuggestion,
   type RoutineTemplate,
   type RoutineToSave,
@@ -96,7 +97,9 @@ function RoutineForm({
                   ? "Atlas hasn't answered yet. Save it when it's back."
                   : !sheet.typed
                     ? "Say what it does and when it runs."
-                    : (sheet.read.reading?.problem ?? undefined)
+                    : sheet.read.kind === "reading"
+                      ? (sheet.read.reading.problem ?? undefined)
+                      : undefined
               }
               onClick={() => void sheet.save()}
             >
@@ -146,16 +149,29 @@ function useRoutineSheet(
     return suggestion && reading ? { sentence: suggestionSentence(suggestion), reading } : null;
   });
   const [opened] = useState<SetupSeed | undefined>(() =>
-    known && suggestion
-      ? { sentence: known.sentence, name: suggestion.name, slot: `suggestion:${suggestion.id}` }
+    suggestion
+      ? {
+          sentence: suggestionSentence(suggestion),
+          name: suggestion.name,
+          slot: `suggestion:${suggestion.id}`,
+        }
       : seed,
   );
   const { text, setText, name, setName } = useSetupDraft(edit, profile, opened);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const typed = text.trim();
-  const read = useRoutineReading(typed, edit?.id, known);
-  const reading = read.reading;
+  const read = useRoutineReading({
+    sentence: typed,
+    routineId: edit?.id,
+    suggestion: suggestion ? { profile, id: suggestion.id, original: known } : undefined,
+  });
+  const changeWords = (words: string) => {
+    setText(words);
+    if (suggestion && words.trim() !== typed) read.requestRead();
+    setRefusal(null);
+  };
+  const reading = read.kind === "reading" ? read.reading : null;
   const shownName = name ?? reading?.name ?? "";
   const ready =
     !!reading &&
@@ -174,14 +190,12 @@ function useRoutineSheet(
     refusal,
     ready: ready && !out,
     say: (words: string) => {
-      setText(words);
-      if (!known) setName(null);
-      setRefusal(null);
+      changeWords(words);
+      if (!suggestion) setName(null);
     },
     pick: (template: RoutineTemplate) => {
-      setText(template.sentence);
+      changeWords(template.sentence);
       setName(template.name);
-      setRefusal(null);
     },
     save: async () => {
       if (!ready || out || !reading || !reading.scheduleSaid) return;
@@ -251,20 +265,26 @@ function Reading({
   name: string;
   onName: (name: string) => void;
 }) {
-  const reading = read.reading;
+  const reading = read.kind === "reading" ? read.reading : null;
   const zone = useRoutinesZone();
+  if (read.kind === "unread")
+    return (
+      <Button variant="ghost" size="sm" onClick={read.requestRead}>
+        Read it again
+      </Button>
+    );
   return (
     <>
       <span className="label">Atlas read it as</span>
-      {read.loading && (
+      {read.kind === "loading" && (
         <p role="status" className="m-0 text-faint text-ink-3">
           Reading it…
         </p>
       )}
-      {read.error && (
+      {read.kind === "error" && (
         <p role="alert" className="m-0 flex items-center gap-2 text-meta">
           {read.error}
-          <Button variant="ghost" size="sm" onClick={read.retry}>
+          <Button variant="ghost" size="sm" onClick={read.requestRead}>
             Try again
           </Button>
         </p>
@@ -338,11 +358,7 @@ function Templates({ onPick }: { onPick: (template: RoutineTemplate) => void }) 
   );
 }
 
-function toSave(
-  edit: Routine | undefined,
-  name: string,
-  reading: NonNullable<ReturnType<typeof useRoutineReading>["reading"]>,
-): RoutineToSave {
+function toSave(edit: Routine | undefined, name: string, reading: RoutineReading): RoutineToSave {
   const trigger = reading.trigger;
   if (!trigger) throw new Error("Say when this routine should run.");
   return {
