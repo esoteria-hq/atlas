@@ -1,0 +1,238 @@
+"""No package Atlas ships has a known high or critical advisory (CASA's ASVS 6.1, keep components
+up to date): Google's lab scan of the app finds these, and each one it finds costs a fix-and-recheck
+round of the restricted-scope verification.
+
+python3 scripts/check_advisories.py
+
+What ships: the engine's packages from uv.lock with every extra but no dev group (the Mac installs
+`--extra claude`), the cloud computer's from cloud_computer/uv.lock the same way, and the desktop
+app's: the tree of its `dependencies` in bun.lock, and Electron itself. The build tools
+(`devDependencies` but Electron) never reach a user and are left out. Each package's version is
+looked up in OSV (osv.dev), and an advisory fails the check when GitHub's advisory database rates
+it high or critical, unless ACCEPTED names it.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import urllib.request
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, NotRequired, TypedDict
+
+ROOT = Path(__file__).resolve().parent.parent
+OSV = "https://api.osv.dev/v1"
+FAILING = ("HIGH", "CRITICAL")
+# An advisory no release fixes yet, by its GHSA id, with why it can wait until one does.
+ACCEPTED: dict[str, str] = {}
+
+
+@dataclass(frozen=True, order=True)
+class Package:
+    part: str
+    ecosystem: str
+    name: str
+    version: str
+
+
+class Event(TypedDict, total=False):
+    fixed: str
+
+
+class Range(TypedDict, total=False):
+    events: list[Event]
+
+
+class Affected(TypedDict, total=False):
+    package: dict[str, str]
+    ranges: list[Range]
+
+
+class Record(TypedDict):
+    """An OSV advisory, the fields this check reads."""
+
+    id: str
+    aliases: NotRequired[list[str]]
+    summary: NotRequired[str]
+    database_specific: NotRequired[dict[str, Any]]
+    affected: NotRequired[list[Affected]]
+
+
+class Locked(TypedDict, total=False):
+    """A bun.lock package's needs."""
+
+    dependencies: dict[str, str]
+    optionalDependencies: dict[str, str]
+
+
+@dataclass(frozen=True)
+class Advisory:
+    id: str
+    severity: str
+    summary: str
+    fixed: tuple[str, ...]
+
+
+def python_packages(part: str, project: Path) -> list[Package]:
+    exported = subprocess.run(
+        ["uv", "export", "--frozen", "--no-dev", "--all-extras", "--no-emit-project"]
+        + ["--no-hashes", "--no-header", "--no-annotate"],
+        cwd=project,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    pins = re.findall(r"^([A-Za-z0-9._-]+)==([^\s;]+)", exported, re.MULTILINE)
+    return [Package(part, "PyPI", name, version) for name, version in pins]
+
+
+def _names(key: str) -> list[str]:
+    """A bun.lock key's package names: `@electron/get/semver` is `@electron/get` then `semver`."""
+    segments = key.split("/")
+    names: list[str] = []
+    while segments:
+        first = segments.pop(0)
+        names.append(f"{first}/{segments.pop(0)}" if first.startswith("@") else first)
+    return names
+
+
+def desktop_packages(desktop: Path) -> list[Package]:
+    # bun.lock is JSON with trailing commas.
+    lock = json.loads(re.sub(r",(\s*[}\]])", r"\1", (desktop / "bun.lock").read_text()))
+    locked: dict[str, list[Any]] = lock["packages"]
+    workspace: dict[str, dict[str, str]] = lock["workspaces"][""]
+
+    def resolve(parent: list[str], name: str) -> str | None:
+        # Node's lookup: the copy nested under the parent, then under each folder above it.
+        for depth in range(len(parent), -1, -1):
+            key = "/".join([*parent[:depth], name])
+            if key in locked:
+                return key
+        return None
+
+    def version(key: str) -> tuple[str, str]:
+        name, _, at = str(locked[key][0]).rpartition("@")
+        return name, at
+
+    seen: set[str] = set()
+    waiting = [key for key in (resolve([], name) for name in workspace["dependencies"]) if key]
+    while waiting:
+        key = waiting.pop()
+        if key in seen:
+            continue
+        seen.add(key)
+        # A registry package's entry: its name@version, registry, needs and checksum.
+        info: Locked = locked[key][2]
+        needs = {**info.get("dependencies", {}), **info.get("optionalDependencies", {})}
+        waiting += [found for name in needs if (found := resolve(_names(key), name))]
+    # Electron is the app's runtime; its own dependencies only fetch it at install.
+    seen.add("electron")
+    return [Package("desktop", "npm", *version(key)) for key in seen]
+
+
+def _post(url: str, body: object) -> dict[str, list[dict[str, list[dict[str, str]]]]]:
+    request = urllib.request.Request(
+        url, json.dumps(body).encode(), {"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(request, timeout=60) as answer:
+        return json.load(answer)
+
+
+def _get(url: str) -> Record:
+    with urllib.request.urlopen(url, timeout=60) as answer:
+        return json.load(answer)
+
+
+def advisory_ids(packages: list[Package]) -> dict[Package, list[str]]:
+    """Each package's advisory ids, from OSV's batch query, 1000 queries a request."""
+    found: dict[Package, list[str]] = {}
+    for start in range(0, len(packages), 1000):
+        batch = packages[start : start + 1000]
+        queries = [
+            {"package": {"ecosystem": p.ecosystem, "name": p.name}, "version": p.version}
+            for p in batch
+        ]
+        results = _post(f"{OSV}/querybatch", {"queries": queries})["results"]
+        for package, result in zip(batch, results, strict=True):
+            if vulns := result.get("vulns"):
+                found[package] = [vuln["id"] for vuln in vulns]
+    return found
+
+
+def advisory(record: Record, package: Package) -> Advisory:
+    fixed = tuple(
+        event["fixed"]
+        for affected in record.get("affected", [])
+        if affected.get("package", {}).get("name", "").lower() == package.name.lower()
+        for range_ in affected.get("ranges", [])
+        for event in range_.get("events", [])
+        if "fixed" in event
+    )
+    severity = str(record.get("database_specific", {}).get("severity", "UNRATED")).upper()
+    return Advisory(record["id"], severity, record.get("summary", ""), fixed)
+
+
+def findings(
+    packages: list[Package],
+    ids: dict[Package, list[str]],
+    fetch: Callable[[str], Record],
+) -> list[tuple[Package, Advisory]]:
+    """The high and critical advisories ACCEPTED doesn't name. OSV gives an advisory under each
+    database's id; GitHub's (GHSA) carries the severity, so each counts once, by its GHSA id."""
+    wanted = sorted({id_ for package in packages for id_ in ids.get(package, [])})
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        records = dict(zip(wanted, pool.map(fetch, wanted), strict=True))
+    found: list[tuple[Package, Advisory]] = []
+    for package in sorted(packages):
+        ghsa = {
+            next((a for a in [id_, *records[id_].get("aliases", [])] if a.startswith("GHSA-")), id_)
+            for id_ in ids.get(package, [])
+        }
+        for id_ in sorted(ghsa):
+            record = records.get(id_) or fetch(id_)
+            found.append((package, advisory(record, package)))
+    return [
+        (package, adv)
+        for package, adv in found
+        if adv.severity in FAILING and adv.id not in ACCEPTED
+    ]
+
+
+def report(failing: Iterable[tuple[Package, Advisory]]) -> list[str]:
+    return [
+        f"{package.part}: {package.name} {package.version}: {adv.severity.lower()} {adv.id}, "
+        f"fixed in {', '.join(adv.fixed) or 'no release yet'}: {adv.summary}"
+        for package, adv in failing
+    ]
+
+
+def main() -> int:
+    packages = sorted(
+        {
+            *python_packages("engine", ROOT),
+            *python_packages("cloud computer", ROOT / "cloud_computer"),
+            *desktop_packages(ROOT / "desktop"),
+        }
+    )
+    lines = report(
+        findings(packages, advisory_ids(packages), lambda id_: _get(f"{OSV}/vulns/{id_}"))
+    )
+    if lines:
+        print("\n".join(lines))
+        print(
+            f"check_advisories: {len(lines)} high or critical advisories in what Atlas ships. "
+            "Upgrade each to a fixed release; one no release fixes yet goes in ACCEPTED with why.",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"check_advisories: no high or critical advisory in {len(packages)} shipped packages")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

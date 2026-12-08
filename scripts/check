@@ -80,6 +80,8 @@ python_static() {
     uv run python scripts/check_changes.py
   static_check "formal models: the code each describes is what it last described" \
     uv run python scripts/formal.py covers
+  static_check "dependencies: no high or critical advisory in a package Atlas ships" \
+    uv run python scripts/check_advisories.py
   wait "$types_pid" || failed+=("python types")
   if [ ${#failed[@]} -gt 0 ]; then
     printf 'check: failed: %s\n' "${failed[@]}" >&2
