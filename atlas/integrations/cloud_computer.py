@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from typing import Any
 
 import httpx
@@ -433,23 +433,28 @@ class CloudComputer:
             self.updates.tell(asker.session_id, ComputerUpdate("ready", task_id=asker.task_id))
         return self.recordings.holder_answered(asker.session_id, asker.task_id, answer)
 
-    async def renew_tasks(self, active_ids: frozenset[str]) -> None:
+    async def renew_tasks(
+        self, task_ids: Iterable[str], *, borrowed_browser_ids: Iterable[str] = ()
+    ) -> None:
         """Renew already claimed executions without waking an unused computer."""
-        selected = [
-            {"task_id": task_id, "epoch": epoch, **({"browser_only": True} if browser else {})}
-            for (task_id, browser), epoch in self._claims.items()
-            if task_id in active_ids
+        active, borrowed = frozenset(task_ids), frozenset(borrowed_browser_ids)
+        sent = [
+            ((tid, browser), epoch)
+            for (tid, browser), epoch in self._claims.items()
+            if tid in (borrowed if browser else active)
         ]
-        if not selected:
+        if not sent:
             return
+        tasks = [
+            {"task_id": tid, "epoch": epoch, **({"browser_only": True} if browser else {})}
+            for (tid, browser), epoch in sent
+        ]
         try:
-            response = await self._http.post(
-                "/tasks/heartbeat", json={"tasks": selected}, timeout=5
-            )
-            answer = answered(response, response_object(response))
-            for task_id in answer.get("rejected", []):
-                self._claims.pop((task_id, False), None)
-                self._claims.pop((task_id, True), None)
+            response = await self._http.post("/tasks/heartbeat", json={"tasks": tasks}, timeout=5)
+            rejected = set(answered(response, response_object(response)).get("rejected", ()))
+            for key, epoch in sent:
+                if key[0] in rejected and self._claims.get(key) == epoch:
+                    self._claims.pop(key, None)
         except (httpx.HTTPError, CloudComputerError):
             logger.warning("Cloud browser ownership heartbeat did not arrive.")
 
