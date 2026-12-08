@@ -93,9 +93,9 @@ that change (History's Undo or a run's) takes the figure back off every card car
 clearing it on the card does; clearing it on the card (`approval.value` with no amount, the user's
 "forget my figure", `card_worth.forget`, refused on a card no longer waiting) undoes those changes
 too: every change the card's figures made is kept with the card (`card_deal_changes`, a corrected
-figure and one said again on another day each adding one) and undone newest first, up to the first
-one Undo refuses because the page changed after it some other way, which the page keeps while the
-card still forgets; a card whose figure the page already said, from another card or earlier, kept no
+figure and one said again on another day each adding one) and undone newest first; one Undo refuses
+because the page changed after it some other way stays on the page while the card still forgets,
+and one History's Undo already put back leaves the card's list (`card_worth.undone_in_history`); a card whose figure the page already said, from another card or earlier, kept no
 change and leaves the page as it is; a card the deal still names as the user's word after the undo
 (an earlier saying of the same figure) keeps its figure, and a card leaving a benefit only the user's
 figure made, which another card still says, leaves it to that card (`_clear`), so the page, the cards, their tags and Home say what they said

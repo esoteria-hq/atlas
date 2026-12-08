@@ -114,8 +114,8 @@ def onto_the_deal(database: sqlite3.Connection, card_id: str, figure: Worth, *, 
 def forget(database: sqlite3.Connection, card: Card, *, now: float) -> bool:
     """Forget the user's figure for the card everywhere saying it put it: the card, its financial
     correction, and each change `onto_the_deal` made for it, put back newest first as Undo in
-    History does, up to one a later change of the page keeps; whether any was undone. Raises
-    FigureRefused for a payment."""
+    History does; one Undo refuses (the page changed after it some other way) stays. Whether any
+    was undone. Raises FigureRefused for a payment."""
     changes = card_worth.deal_changes(database, card.id)
     _off_the_card(database, card, now=now)
     undone = False
@@ -129,9 +129,14 @@ def forget(database: sqlite3.Connection, card: Card, *, now: float) -> bool:
             )
         except Refused as refused:
             logger.warning("The user's figure stays on its deal at %s: %s", change[:7], refused)
-            break
+            continue
         undone = True
     return undone
+
+
+def undone_in_history(database: sqlite3.Connection, change: str) -> None:
+    """History undid `change`: forgetting a card's figure never tries it again."""
+    card_worth.drop_deal_changes(database, rolodex_history.undone_with(change))
 
 
 def _worth_words(figure: Worth) -> str:

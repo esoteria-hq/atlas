@@ -2,6 +2,7 @@
 proposed, and the user's own figure for it, kept beside it."""
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import UTC
 from typing import cast
 
@@ -58,6 +59,14 @@ def deal_changes(database: sqlite3.Connection, card_id: str) -> list[tuple[str, 
         (card_id,),
     )
     return [(str(change), str(said)) for change, said in rows]
+
+
+def drop_deal_changes(database: sqlite3.Connection, changes: Sequence[str]) -> None:
+    """These changes are undone already: no card's figure undoes them again."""
+    with transaction(database):
+        database.executemany(
+            "DELETE FROM card_deal_changes WHERE change = ?", [(change,) for change in changes]
+        )
 
 
 def forget_deal_changes(database: sqlite3.Connection, card_id: str) -> None:
