@@ -4,6 +4,7 @@ serving only the browser's routes. Taken over in the Screen as it runs; its wind
 user: test_this_computer_window."""
 
 import asyncio
+import sys
 from pathlib import Path
 
 import httpx
@@ -290,20 +291,26 @@ def test_a_chrome_that_cant_start_is_refused_in_words_that_name_atlas_chrome_and
     with on_this_computer(data_dir, chrome=chrome) as service:
         opened = navigate(service, "https://93.184.215.14/")
 
-    assert opened.status_code == 424, opened.text
-    assert opened.json() == {
-        "error": (
+    expected = (
+        "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here."
+        if sys.platform == "darwin"
+        else (
             "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here. "
             "Running Atlas's install command again starts its Chrome once and says what to fix."
         )
-    }
+    )
+    assert opened.status_code == 424, opened.text
+    assert opened.json() == {"error": expected}
 
 
 def test_on_a_mac_the_refusal_promises_nothing_of_the_installer_which_never_starts_chrome() -> None:
     assert chrome_cant_start("darwin") == (
         "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here."
     )
-    assert chrome_cant_start("linux").endswith("starts its Chrome once and says what to fix.")
+    assert chrome_cant_start("linux") == (
+        "Atlas's Chrome can't start on this computer, so Atlas can't browse the web here. "
+        "Running Atlas's install command again starts its Chrome once and says what to fix."
+    )
     assert chrome_cant_start("win32") == chrome_cant_start("linux")
 
 

@@ -318,7 +318,7 @@ def test_a_working_job_says_its_change_counts(service: TestClient) -> None:
     _working(service, "job-16")
     deadline = time.monotonic() + 10
 
-    while (job := _status(service, "job-16"))["changes"] is None:
+    while not ((job := _status(service, "job-16"))["changes"] and job["changes"]["files"]):
         assert time.monotonic() < deadline, job
         time.sleep(0.05)
 
@@ -448,12 +448,15 @@ def _status(service: TestClient, job_id: str) -> dict[str, Any]:
 
 def _working(service: TestClient, job_id: str) -> None:
     deadline = time.monotonic() + 10
-    while service.post("/coding/status", json={**OWNER, "job_id": job_id}).json()["state"] != (
-        "working"
-    ):
-        assert time.monotonic() < deadline
+    while True:
+        status = service.post("/coding/status", json={**OWNER, "job_id": job_id}).json()
+        transcript = service.post("/coding/transcript", json={**OWNER, "job_id": job_id}).json()
+        if status["state"] == "working" and any(
+            entry["role"] == "assistant" for entry in transcript["entries"]
+        ):
+            return
+        assert time.monotonic() < deadline, (status, transcript)
         time.sleep(0.05)
-    time.sleep(0.5)
 
 
 def test_the_release_pins_claude_code() -> None:
