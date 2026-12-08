@@ -21,7 +21,10 @@ export class DeviceRefused extends Error {
 export type DeviceMethod = keyof DeviceMethods;
 
 export type DeviceHandlers = {
-  [M in DeviceMethod]: (params: DeviceMethods[M]["params"]) => Promise<DeviceMethods[M]["result"]>;
+  [M in DeviceMethod]: (
+    params: DeviceMethods[M]["params"],
+    signal?: AbortSignal,
+  ) => Promise<DeviceMethods[M]["result"]>;
 };
 
 export const CONNECTOR_NAMES: Record<DeviceConnector, string> = {
@@ -106,36 +109,35 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "apps.wait": "mac_apps",
 };
 
-/** The asks answered whatever their app's switch says: stopping a coding job changes nothing on
- * this computer but ending what the user already let start, so the card's Stop still reaches a
- * job after Commands is switched off. */
-const ANY_TIME = new Set<DeviceMethod>(["coding.stop"]);
+const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>(["coding.stop", "commands.stop"]);
 
 /** Answers asks with `handlers`, refusing any for an app not in `switchedOn()` at that moment
- * (`ANY_TIME` aside). */
+ * (`ALLOWED_WHEN_SWITCHED_OFF` aside). */
 export function answerer(
   switchedOn: () => readonly DeviceConnector[],
   handlers: Partial<DeviceHandlers>,
-): (ask: DeviceAsk) => Promise<DeviceResult> {
-  return async (ask) => {
+): (ask: DeviceAsk, signal?: AbortSignal) => Promise<DeviceResult> {
+  return async (ask, signal) => {
     const connector = CONNECTOR_OF[ask.method];
     const handled = connector ? handlerFor(handlers, ask.method) : undefined;
     if (!connector || !handled) {
       throw new DeviceRefused("bad_request", `This computer can't do ${ask.method}.`);
     }
-    if (!switchedOn().includes(connector) && !ANY_TIME.has(ask.method)) {
+    if (!switchedOn().includes(connector) && !ALLOWED_WHEN_SWITCHED_OFF.has(ask.method)) {
       throw new DeviceRefused(
         "switched_off",
         `${CONNECTOR_NAMES[connector]} is switched off on this computer.`,
       );
     }
-    return handled(ask.params);
+    return handled(ask.params, signal);
   };
 }
 
 function handlerFor<M extends DeviceMethod>(
   handlers: Partial<DeviceHandlers>,
   method: M,
-): ((params: DeviceMethods[M]["params"]) => Promise<DeviceResult>) | undefined {
+):
+  | ((params: DeviceMethods[M]["params"], signal?: AbortSignal) => Promise<DeviceResult>)
+  | undefined {
   return handlers[method];
 }

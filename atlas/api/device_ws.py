@@ -8,6 +8,7 @@ import itertools
 import json
 import logging
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -19,6 +20,7 @@ from atlas.api.auth import accept_with_bearer
 from atlas.api.contracts.device import (
     DeviceActive,
     DeviceAsk,
+    DeviceCancel,
     DeviceCodingJobEnded,
     DeviceCodingJobHeard,
     DeviceConnectors,
@@ -193,9 +195,17 @@ class _SocketLine:
             raise LineLost(reached=False)
         answered: asyncio.Future[JsonObject] = asyncio.get_running_loop().create_future()
         self._waiting[ask_id] = (method, answered)
+        sent = False
         try:
             await self.send(frame)
+            sent = True
             return await answered
+        except asyncio.CancelledError:
+            if sent and not self._closed and (not answered.done() or answered.cancelled()):
+                with suppress(Exception):
+                    async with asyncio.timeout(1):
+                        await self.send(DeviceCancel(id=ask_id))
+            raise
         finally:
             self._waiting.pop(ask_id, None)
 
@@ -222,7 +232,9 @@ class _SocketLine:
             if not answered.done():
                 answered.set_exception(LineLost())
 
-    async def send(self, frame: DeviceAsk | DeviceReady | DeviceCodingJobHeard) -> None:
+    async def send(
+        self, frame: DeviceAsk | DeviceCancel | DeviceReady | DeviceCodingJobHeard
+    ) -> None:
         try:
             await self._socket.send_text(frame.model_dump_json())
         except (RuntimeError, OSError) as error:

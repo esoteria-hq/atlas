@@ -48,7 +48,10 @@ class FakeSocket implements LineSocket {
 }
 
 function line(
-  answer: (ask: DeviceAsk) => Promise<DeviceResult> = async () => ({ notes: [], more: false }),
+  answer: (ask: DeviceAsk, signal?: AbortSignal) => Promise<DeviceResult> = async () => ({
+    notes: [],
+    more: false,
+  }),
   { timezone, random = () => 0 }: { timezone?: string; random?: () => number } = {},
 ) {
   const sockets: FakeSocket[] = [];
@@ -132,7 +135,7 @@ describe("the device line", () => {
     latest().says(ask);
     await vi.waitFor(() => expect(latest().sent).toHaveLength(2));
 
-    expect(answer).toHaveBeenCalledWith(ask);
+    expect(answer).toHaveBeenCalledWith(ask, expect.any(AbortSignal));
     expect(latest().sent[1]).toEqual({ type: "answer", id: "1", result: found });
   });
 
@@ -451,6 +454,31 @@ describe("the device line", () => {
     expect(readied).toHaveBeenCalledOnce();
     expect(socket.sent.at(-1)).toEqual({ type: "coding_job_ended", job });
     expect(heard).toHaveBeenCalledWith(job.job_id);
+  });
+
+  it("aborts an in-flight ask when the engine sends cancel and drops any late answer", async () => {
+    let seenSignal: AbortSignal | undefined;
+    let finish: ((result: DeviceResult) => void) | undefined;
+    const answer = vi.fn(
+      (_ask: DeviceAsk, signal?: AbortSignal) =>
+        new Promise<DeviceResult>((resolve) => {
+          seenSignal = signal;
+          finish = resolve;
+        }),
+    );
+    const { latest } = line(answer);
+    latest().opens();
+    latest().says({ type: "ready" });
+
+    latest().says(ask);
+    expect(seenSignal?.aborted).toBe(false);
+
+    latest().says({ type: "cancel", id: ask.id });
+    expect(seenSignal?.aborted).toBe(true);
+
+    finish?.({ notes: [], more: false });
+    await Promise.resolve();
+    expect(latest().sent).toHaveLength(1);
   });
 
   it("stops for good when Atlas quits", () => {

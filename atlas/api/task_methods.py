@@ -4,7 +4,7 @@ import json
 import sqlite3
 from typing import Any, Protocol
 
-from atlas.api import chat_wakes, coding_job_stops, event_choices, question_notes
+from atlas.api import chat_wakes, coding_job_stops, event_choices, mac_shell_stops, question_notes
 from atlas.api.approval_cards import ApprovalDesk
 from atlas.api.contracts.compose import AskedQuestion
 from atlas.api.contracts.message_files import MessageFileView
@@ -50,6 +50,7 @@ from atlas.api.task_views import hand_overs, private_card, started_by, todo_page
 from atlas.api.task_views import view as task_view
 from atlas.connections import campaign_controls
 from atlas.connections.reach import Using
+from atlas.devices.devices import Devices
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.store import (
@@ -106,6 +107,8 @@ class TaskConnection(Connection, Protocol):
     def accounts(self) -> TaskAccounts: ...
     @property
     def sessions(self) -> LiveSessions: ...
+    @property
+    def devices(self) -> Devices: ...
 
 
 def cloud_computer(connection: TaskConnection) -> CloudComputer:
@@ -269,6 +272,7 @@ async def stop(
         keeping_hand_overs=True,
     )
     if ids:
+        action_reviews.drop_kept(connection.database, ids)
         if keep_open_items:
             next_checks.dismissed(connection.database, ids, now)
         else:
@@ -279,6 +283,7 @@ async def stop(
     )
     connection.agent.stop_descendants(params.task_id)
     for task_id in ids:
+        connection.accounts.desk.stop_task(task_id)
         connection.accounts.desk.withdraw_task(task_id)
         task = tasks.find(connection.database, task_id)
         if task:
@@ -288,6 +293,7 @@ async def stop(
             if computer := connection.accounts.cloud_computer:
                 await revoke_stopped(computer, connection.database, task)
     await coding_job_stops.send(connection.database, connection.accounts.cloud_computer, None, now)
+    await mac_shell_stops.send(connection.database, connection.devices)
     for campaign_id in campaign_ids:
         await campaign_controls.pause(
             campaign_id,

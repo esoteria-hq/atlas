@@ -27,18 +27,34 @@ class FakeMac:
         self.socket = socket
         self.strays: list[Json] = []
         """The asks `asks_nothing_for` caught, for a test to answer so its run can end."""
+        self.cancelled: list[str] = []
 
     def next_ask(self) -> Json:
-        """The next frame the engine sent, which must be an ask; fails after `HANG_GUARD` rather
-        than waiting for ever when the engine never asks."""
+        """The next ask frame the engine sent (recording any `cancel` frames that arrived first);
+        fails after `HANG_GUARD` rather than waiting for ever when the engine never asks."""
+        while True:
+            frame = self._next_frame()
+            if frame["type"] == "cancel":
+                self.cancelled.append(str(frame["id"]))
+                continue
+            assert frame["type"] == "ask", frame
+            return frame
 
+    def next_cancel(self) -> str:
+        if self.cancelled:
+            return self.cancelled.pop(0)
+        frame = self._next_frame()
+        assert frame["type"] == "cancel", frame
+        return str(frame["id"])
+
+    def _next_frame(self) -> Json:
         async def receive() -> Message:
             with anyio.fail_after(HANG_GUARD):
                 # The test client's receive has no time limit: a run that never asks the Mac would
                 # hang.
                 return await self._sent.receive()
 
-        return _ask(self.socket.portal.call(receive))
+        return _frame(self.socket.portal.call(receive))
 
     def asks_nothing_for(self, seconds: float) -> bool:
         """Whether the engine asked this Mac nothing through `seconds` of real time (`quiet_for`);
@@ -49,7 +65,12 @@ class FakeMac:
                 message = self.socket.portal.call(self._sent.receive_nowait)
             except anyio.WouldBlock:
                 return False
-            self.strays.append(_ask(message))
+            frame = _frame(message)
+            if frame["type"] == "cancel":
+                self.cancelled.append(str(frame["id"]))
+                return False
+            assert frame["type"] == "ask", frame
+            self.strays.append(frame)
             return True
 
         return quiet_for(seconds, asked)
@@ -122,10 +143,9 @@ def _files_open(folders: Sequence[str] | None) -> Json:
     return {} if folders is None else {"files_open": list(folders)}
 
 
-def _ask(message: Message) -> Json:
+def _frame(message: Message) -> Json:
     assert message["type"] == "websocket.send", message
     frame: Json = json.loads(message["text"])
-    assert frame["type"] == "ask", frame
     return frame
 
 

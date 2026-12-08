@@ -14,6 +14,7 @@ from atlas.api import (
     card_attention,
     coding_job_cards,
     coding_job_stops,
+    mac_shell_stops,
     message_files,
     request_keys,
     secure_forms,
@@ -155,9 +156,11 @@ from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.side_model import SideModel
 from atlas.store import (
+    action_reviews,
     chat_areas,
     chat_list,
     comebacks,
+    mac_shell_jobs,
     run_marks,
     sent_messages,
     tasks,
@@ -344,10 +347,13 @@ async def _session_interrupt(
     if session is None:
         observable_session(connection, params.session_id)
     interrupted = session.interrupt() if session else False
+    actions_stopped = connection.accounts.desk.stop_session(params.session_id)
     jobs_stopped = coding_job_cards.stop_the_chats(connection, params.session_id)
+    shell_stopped = mac_shell_jobs.drop_session(connection.database, params.session_id)
     task = tasks.current(connection.database, params.session_id)
     stopping = task is not None and task.status in TASKS.group("unfinished")
     if task and stopping:
+        action_reviews.keep_own_cards(connection.database, task.id)
         tasks.stop(
             connection.database,
             task.id,
@@ -365,9 +371,12 @@ async def _session_interrupt(
         connection.devices,
         connection.accounts.clock().timestamp(),
     )
+    await mac_shell_stops.send(connection.database, connection.devices)
     connection.sessions.tell_turn(params.session_id, fresh=not interrupted)
     return SessionInterruptResult(
-        status="interrupted" if interrupted or stopping or jobs_stopped else "not_running"
+        status="interrupted"
+        if interrupted or actions_stopped or stopping or jobs_stopped or shell_stopped
+        else "not_running"
     )
 
 

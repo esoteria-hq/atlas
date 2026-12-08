@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Coroutine, Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC
 from functools import partial
 from typing import Any
@@ -81,6 +81,13 @@ class CardForgotten(Exception):
     action could begin: nothing carries it out."""
 
 
+@dataclass(frozen=True)
+class _RunningAction:
+    session_id: str
+    task_id: str | None
+    stopped: asyncio.Event
+
+
 class ApprovalDesk:
     """Takes the user's decisions. Every change reaches every client as approval.update, after
     the decision's answer. Legacy cards execute in the background and notify Rolodex readers;
@@ -93,7 +100,7 @@ class ApprovalDesk:
         devices: Devices,
         *,
         rolodex_written: Callable[[], None],
-        execute_action: Callable[[Card], Awaitable[Card]] | None = None,
+        execute_action: Callable[[Card, asyncio.Event], Awaitable[Card]] | None = None,
         wake: Callable[[list[Card]], None] = lambda _cards: None,
         one_offs: OneOffTasks,
     ) -> None:
@@ -103,12 +110,33 @@ class ApprovalDesk:
         self._wake = self.presses.settled
         self._wake_chat = wake
         self._rate_limited: dict[str, CardRateLimited] = {}
+        self._running: dict[str, _RunningAction] = {}
         self._using = using
         self.reads = CardReads(using)
         self._publications = publications
         self._devices = devices
         self._rolodex_written = rolodex_written
         self.editing = editing_holds.EditingHolds(lambda: using.clock().timestamp())
+
+    def stop_session(self, session_id: str) -> bool:
+        """Signal every executing reviewed action card in `session_id` to stop; whether any was
+        running."""
+        stopped = False
+        for running in list(self._running.values()):
+            if running.session_id == session_id:
+                running.stopped.set()
+                stopped = True
+        return stopped
+
+    def stop_task(self, task_id: str) -> bool:
+        """Signal every executing reviewed action card of `task_id` to stop; whether any was
+        running."""
+        stopped = False
+        for running in list(self._running.values()):
+            if running.task_id == task_id:
+                running.stopped.set()
+                stopped = True
+        return stopped
 
     def hold_while_editing(self, card_id: str, editor: str, *, editing: bool) -> int:
         """`editor` has `card_id` open (`editing`, said again to renew) or closed it: how many
@@ -458,6 +486,7 @@ class ApprovalDesk:
 
     def withdraw_task(self, task_id: str) -> None:
         """Explicit Stop or replacement withdraws uncommitted cards and releases parked pages."""
+        action_reviews.drop_kept(self._using.database, [task_id])
         rows = self._using.database.execute(
             "SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id "
             "WHERE r.task_id=? AND a.status='pending'",
@@ -621,16 +650,25 @@ class ApprovalDesk:
             self._devices,
         )
 
-    async def _written(self, card: Card, execute_action: Callable[[Card], Awaitable[Card]]) -> Card:
+    async def _written(
+        self, card: Card, execute_action: Callable[[Card, asyncio.Event], Awaitable[Card]]
+    ) -> Card:
         while True:
             began = False
+            stopped = asyncio.Event()
+            task = action_reviews.task_for(self._using.database, card.id)
+            self._running[card.id] = _RunningAction(
+                card.session_id, task.id if task else None, stopped
+            )
             try:
                 async with self._one_offs.writing():
                     began = True
-                    return await execute_action(card)
+                    return await execute_action(card, stopped)
             except ForgetEverythingRuns:
                 if began:
                     raise
+            finally:
+                self._running.pop(card.id, None)
             await self._one_offs.forget_finished()
             found = find_card(self._using.database, card.id)
             if found is None:

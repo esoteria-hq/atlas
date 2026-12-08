@@ -160,12 +160,14 @@ def test_stop_ends_the_wait_on_the_mac(
 ) -> None:
     with mac_on_the_line(client, "apple_notes") as mac:
         session_id = start_run(fake_openai, rpc, "MacReadNotes", {"query": "Acme"})
-        mac.next_ask()
+        ask = mac.next_ask()
         stop = rpc.send("session.interrupt", {"session_id": session_id})
         frames = [rpc.frame()]
         while frames[-1].get("params", {}).get("type") != "message.complete":
             frames.append(rpc.frame())
+        cancelled = mac.next_cancel()
 
+    assert cancelled == ask["id"]
     assert next(f for f in frames if f.get("id") == stop)["result"] == {"status": "interrupted"}
     events = [f["params"] for f in frames if f.get("method") == "event"]
     step = next(e for e in events if e["type"] == "tool.complete")["payload"]

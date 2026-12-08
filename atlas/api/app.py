@@ -4,6 +4,7 @@ import asyncio
 import sqlite3
 from collections.abc import AsyncGenerator, Callable, Collection
 from contextlib import asynccontextmanager
+from dataclasses import replace
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -440,7 +441,9 @@ def _desk(
         sessions.approvals,
         devices,
         rolodex_written=followers.check,
-        execute_action=lambda card: execute_reviewed(card, review_context),
+        execute_action=lambda card, stopped: execute_reviewed(
+            card, replace(review_context, stopped=stopped)
+        ),
         wake=wake,
         one_offs=one_offs,
     )

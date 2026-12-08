@@ -5356,13 +5356,19 @@ export interface DeviceReady {
   type: "ready";
 }
 
+/** The engine stopped waiting on the ask `id`: cancel any work still running for it. */
+export interface DeviceCancel {
+  type: "cancel";
+  id: string;
+}
+
 /** The engine kept how the coding job `job_id` ended: the Mac stops telling it. */
 export interface DeviceCodingJobHeard {
   type: "coding_job_heard";
   job_id: string;
 }
 
-export type DeviceEngineFrame = DeviceReady | DeviceAsk | DeviceCodingJobHeard;
+export type DeviceEngineFrame = DeviceReady | DeviceAsk | DeviceCancel | DeviceCodingJobHeard;
 
 // atlas.api.contracts.discovery: First-discovery progress and source-backed findings, separate from
 // connection health.

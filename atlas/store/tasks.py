@@ -11,6 +11,7 @@ from atlas.store import execution_cards, routine_memory, routine_states, stuck_c
 from atlas.store.approvals import proposed_by
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS, TaskStatus
+from atlas.store.mac_shell_jobs import drop as drop_mac_shell_jobs
 from atlas.store.notifications import record as record_notice
 from atlas.tool_names import old_names
 
@@ -399,6 +400,7 @@ def stop(
         ids = [row[0] for row in tree if row[0] not in kept]
         background_commands.drop(database, ids)
         coding_jobs.drop(database, ids, now=now)
+        drop_mac_shell_jobs(database, ids)
         for each in ids:
             queue_revocation(database, each)
             if (stopping := find(database, each)) and (
