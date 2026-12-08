@@ -100,7 +100,7 @@ describe("a hands-free Dictate take", () => {
 
     expect(take.voice.cancelled).toBe(true);
     expect(take.takesEnded()).toBe(1);
-    expect(take.clipboard.text).toBe("the rep's own clipboard");
+    expect(take.clipboard.written).toEqual([]);
   });
 
   it("speech from the tone on with no pause keeps the take open", async () => {
