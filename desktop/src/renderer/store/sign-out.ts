@@ -5,6 +5,7 @@
 // computer's own settings, each value stored-values.json marks "signOut": "keep", put theirs back
 // (`forgetOnSignOut`;
 // docs/adr/2026-12-07-ending-the-engines-token-closes-the-sockets-it-opened.md).
+import { atom } from "nanostores";
 import { forgetPageCopy } from "../api/page-copy";
 import { forgetCardDrafts } from "./card-drafts";
 import { forgetFoundToday } from "./found-today";
@@ -16,6 +17,10 @@ import { holdSidePaneWidth } from "./side-pane";
 import { holdTaught } from "./taught";
 import { forgetUnsent } from "./unsent";
 import { holdUpdateCard } from "./update-card";
+
+/** From a Sign out pressed here until Atlas reopens: Signed out holds Sign in on this computer
+ * meanwhile, so a restart can't cut the forgetting short. */
+export const $signingOut = atom(false);
 
 const SETTINGS = [
   holdRailFold,

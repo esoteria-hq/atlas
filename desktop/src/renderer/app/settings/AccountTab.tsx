@@ -11,6 +11,7 @@ import {
   useEngineComputer,
   useEngineHere,
   useSelfHosted,
+  useSignsInHere,
 } from "../../api/self-hosted";
 import { DEVICES_KEY, type Device, useDevices, useSettings } from "../../api/settings";
 import { useSources } from "../../api/sources";
@@ -319,26 +320,31 @@ function SignOutDevice({ device }: { device: Device }) {
 }
 
 /** A Sign out from the user's own Atlas, in three lines: every window on its key stops at once;
- * what this computer deletes; the way back, Sign in on this computer for the Atlas set up here,
- * else a connect code from the computer it runs on (`elsewhere`, its name), whose own Atlas here is
- * signed out too when one is set aside (`alsoHere`). */
+ * what this computer deletes; the way back: Sign in on this computer for the Atlas its installer
+ * set up (`signsInHere`), atlas setup for another one here, else a connect code from the computer
+ * it runs on (`elsewhere`, its name), whose own Atlas here is signed out too when one is set aside
+ * (`alsoHere`). */
 function selfHostedSignOutWords({
   elsewhere,
   alsoHere,
+  signsInHere,
 }: {
   elsewhere: string | null;
   alsoHere: boolean;
+  signsInHere: boolean;
 }): readonly [string, string, string] {
   const here = `this ${deviceWord()}`;
-  const cut = "Every window signed in with this key stops working at once: this one, and any on";
+  const cut = "Every window signed in with this key stops working at once: this one,";
   return [
     elsewhere === null
-      ? `${cut} other computers connected to this Atlas.`
-      : `${cut} other computers connected to the Atlas on ${elsewhere}.${alsoHere ? ` The Atlas set up on ${here} is signed out too.` : ""}`,
-    `On ${here}, Atlas also deletes what it kept for you here: drafts, Glances and meeting recordings not yet sent, saved copies of pages, and its log. Your chats, what Atlas knows and your connections stay in your Atlas.`,
-    elsewhere === null
-      ? `To come back, press Sign in on ${here}.`
-      : `To come back, run atlas connect on ${elsewhere} and paste its code here.`,
+      ? `${cut} and any on other computers connected to this Atlas.`
+      : `${cut} ${elsewhere}'s own, and any on other computers connected to the Atlas on ${elsewhere}.${alsoHere ? ` The Atlas set up on ${here} is signed out too, with any computer connected to it.` : ""}`,
+    `On ${here}, Atlas also deletes what it kept for you here: drafts, Glances and meeting recordings not yet sent (a meeting still recording stops), saved copies of pages, and its log. Your chats, what Atlas knows and your connections stay in your Atlas.`,
+    elsewhere !== null
+      ? `To come back, run atlas connect on ${elsewhere} and paste its code here.`
+      : signsInHere
+        ? `To come back, press Sign in on ${here}.`
+        : `To come back, run atlas setup on ${here}.`,
   ];
 }
 
@@ -352,6 +358,7 @@ function SignOut() {
   const computer = useEngineComputer();
   const place = useQuery({ ...atlasPlaceQuery(), enabled: selfHosted && here === false }).data;
   const elsewhere = place?.on === "another-computer" ? place : null;
+  const signsInHere = useSignsInHere(selfHosted && here === true);
   const everyComputer = account.isSuccess && account.data === null;
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -385,6 +392,7 @@ function SignOut() {
             selfHostedSignOutWords({
               elsewhere: here === false ? (elsewhere?.computer ?? "the other computer") : null,
               alsoHere: elsewhere?.thisComputerToo ?? false,
+              signsInHere: signsInHere === true,
             }).map((line) => (
               <p key={line} className="m-0 text-body">
                 {line}

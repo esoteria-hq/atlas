@@ -136,16 +136,17 @@ you connected with a code. While the app uses Atlas on another computer, the
 Atlas set up on this Mac is signed out too.
 
 On this computer the app also deletes what it kept for you: drafts, Glances and
-meeting recordings not yet sent, saved copies of pages, and its log and crash
-reports. Your chats, what Atlas knows and your connections stay in your Atlas,
+meeting recordings not yet sent (a meeting still recording stops), saved copies
+of pages, and its log and crash reports. Your chats, what Atlas knows and your connections stay in your Atlas,
 and Gmail and your other connections stay connected; remove one in
 **Connectors** to disconnect it.
 
 To come back on the Mac where Atlas runs, press **Sign in on this Mac** on the
 signed-out screen. It makes a new key on this Mac, as setting Atlas up did, so
 you need no Terminal. Computers you had connected need a new code from
-`atlas connect`. For Atlas on another computer, run `atlas connect` there and
-paste the code on the signed-out screen.
+`atlas connect`. If your Atlas still has a key another computer uses, the app
+won't replace it and asks you to run `atlas setup` instead. For Atlas on another
+computer, run `atlas connect` there and paste the code on the signed-out screen.
 
 If the key was ended somewhere else (another computer signed out, or someone ran
 `atlas setup`), this computer only forgets the drafts typed here. It keeps its

@@ -139,7 +139,8 @@ user only walked past.
   Esoteria sign-in. Its Signed out offers Sign in on this Mac when the Atlas is the one this
   computer's installer set up (`window.atlas.selfHosting.signInHere`,
   `main/self-hosting/sign-in-here.ts`: that Atlas's own `atlas setup`, only once it refuses the
-  app's key with a 401, then Atlas reopens); for an Atlas on another computer, the connect code's
+  app's key with a 401 and the profile keeps no key, then Atlas reopens; held while a Sign out
+  here is still forgetting, `$signingOut`; where it can't, it says to run `atlas setup`); for an Atlas on another computer, the connect code's
   box, for a code from `atlas connect` there; otherwise it says to run `atlas setup` where Atlas
   runs. Each offers Check again. Out of reach, the banner says
   "Checking connection…" before any socket has opened, "Reconnecting to Atlas…" once the last

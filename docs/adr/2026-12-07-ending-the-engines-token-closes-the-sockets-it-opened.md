@@ -50,8 +50,8 @@ in `client-here.json`) before deleting it; one that doesn't answer still loses t
 the key lived only in that file.
 
 **Only a Sign out pressed here empties this computer.** That Sign out deletes the Glances and the
-meeting recordings waiting to be sent (a meeting still recording stops first, so quitting can't
-save it after), empties the browser's storage whole, and deletes the desktop's log and crash
+meeting recordings waiting to be sent (a meeting still recording stops first, quietly, so quitting can't
+save it after; the confirm says so), empties the browser's storage whole, and deletes the desktop's log and crash
 reports. A key refused from elsewhere (another computer's Sign out, or `atlas setup` replacing the
 key) forgets only what was typed here, as before: the user here didn't choose to wipe this
 computer, and its log is what explains why it was signed out. Its waiting Glances and recordings
@@ -72,8 +72,11 @@ which makes a new key, keeps its hash and writes client.json; the window reopens
 the same reason the first launch is: the key is made by the user's own account writing files only
 it can write. No engine route makes a key, so no web page and no other computer can ask for one;
 main answers only Atlas's own page (`answer.ts`), and the website has no such bridge. Main makes a
-key only while that Atlas refuses the app's (401), so it can't be used to replace a working key
-and sign other computers out. For an Atlas on another computer the way back stays a connect code
+key only while that Atlas refuses the app's (401) and the profile keeps no key's hash, as after a
+Sign out (the installer's own rule), so it never replaces a key other computers still use; it
+says signed in only once that Atlas takes the new key. Pressed while a Sign out here is still
+forgetting, it waits, so a restart can't cut the forgetting short. Where it can't make a key, the
+screen says to run `atlas setup`. For an Atlas on another computer the way back stays a connect code
 from `atlas connect` there, which Signed out takes in place.
 
 Proved in the Linux container (`verify-atlas up --self-hosted`, a stand-in install folder). Not

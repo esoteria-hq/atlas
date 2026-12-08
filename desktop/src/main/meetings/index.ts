@@ -107,7 +107,8 @@ class MeetingRuntime {
   }
 
   async forget(): Promise<void> {
-    if (this.controller.state.state !== "idle") await this.controller.stop("external");
+    // Stopped as a quit is, saying nothing: no transcript is coming, the recording goes next.
+    if (this.controller.state.state !== "idle") await this.controller.stop("quit");
     await this.outbox.forget();
   }
 

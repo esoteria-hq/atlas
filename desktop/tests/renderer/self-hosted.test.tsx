@@ -4,6 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AtlasBridge, ServerConnection } from "../../src/preload/bridge";
 import { sectionOf } from "../../src/renderer/app/settings/SettingsPage";
 import type { AtlasPlace } from "../../src/shared/where-atlas-runs";
+import { $signingOut } from "../../src/renderer/store/sign-out";
 import { FakeSettings } from "./fake-settings";
 import { FakeEngine } from "./fake-engine";
 import { FakeSelfHosting } from "./fake-self-hosting";
@@ -50,13 +51,12 @@ const sections = () =>
     .getAllByRole("button")
     .map((key) => key.textContent);
 
-async function openSettings(server: ServerConnection = OWN_ENGINE, place?: AtlasPlace) {
+async function openSettings(
+  server: ServerConnection = OWN_ENGINE,
+  bridge: Partial<AtlasBridge> = {},
+) {
   const fake = new FakeSettings();
-  const page = await openMainWindow({
-    server,
-    sources: fake.sources,
-    ...(place && { bridge: { whereAtlasRuns: whereAtlasRuns(place) } }),
-  });
+  const page = await openMainWindow({ server, sources: fake.sources, bridge });
   await railTo(page.user, "Settings");
   await screen.findByRole("heading", { level: 1, name: "Settings" });
   return page;
@@ -78,7 +78,9 @@ describe("a self-hosted Atlas", () => {
   });
 
   it("offers Sign out of Atlas, saying who is cut off, what this Mac deletes and how to come back", async () => {
-    const { user } = await openSettings();
+    const here = new FakeSelfHosting();
+    here.signsInHere = true;
+    const { user } = await openSettings(OWN_ENGINE, { selfHosting: here.bridge });
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
 
@@ -89,20 +91,30 @@ describe("a self-hosted Atlas", () => {
     ).toBeVisible();
     expect(
       within(sure).getByText(
-        "On this Mac, Atlas also deletes what it kept for you here: drafts, Glances and meeting recordings not yet sent, saved copies of pages, and its log. Your chats, what Atlas knows and your connections stay in your Atlas.",
+        "On this Mac, Atlas also deletes what it kept for you here: drafts, Glances and meeting recordings not yet sent (a meeting still recording stops), saved copies of pages, and its log. Your chats, what Atlas knows and your connections stay in your Atlas.",
       ),
     ).toBeVisible();
     expect(within(sure).getByText("To come back, press Sign in on this Mac.")).toBeVisible();
   });
 
+  it("for an Atlas on this Mac the installer didn't set up, the way back is atlas setup", async () => {
+    const { user } = await openSettings();
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+
+    expect(
+      await within(sure).findByText("To come back, run atlas setup on this Mac."),
+    ).toBeVisible();
+  });
+
   it("for an Atlas on another computer, Sign out names it and this Mac's own Atlas, and the way back is a connect code", async () => {
-    const { user } = await openSettings(STUDIO, ON_STUDIO);
+    const { user } = await openSettings(STUDIO, { whereAtlasRuns: whereAtlasRuns(ON_STUDIO) });
     await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
     const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
 
     expect(
       await within(sure).findByText(
-        "Every window signed in with this key stops working at once: this one, and any on other computers connected to the Atlas on Studio. The Atlas set up on this Mac is signed out too.",
+        "Every window signed in with this key stops working at once: this one, Studio's own, and any on other computers connected to the Atlas on Studio. The Atlas set up on this Mac is signed out too, with any computer connected to it.",
       ),
     ).toBeVisible();
     expect(
@@ -161,6 +173,30 @@ describe("a self-hosted Atlas", () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(here.signedInHere).toBe(1);
     expect(reopen).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds Sign in on this Mac while a Sign out pressed here is still forgetting", async () => {
+    const here = new FakeSelfHosting();
+    here.signsInHere = true;
+    $signingOut.set(true);
+    onTestFinished(() => $signingOut.set(false));
+    await openSignedOut(OWN_ENGINE, { selfHosting: here.bridge });
+
+    expect(screen.getByRole("button", { name: "Sign in on this Mac" })).toBeDisabled();
+  });
+
+  it("when this Mac can't make a key, points to atlas setup", async () => {
+    const here = new FakeSelfHosting();
+    here.signsInHere = true;
+    here.signInHereEnds = "failed";
+    const { reopen } = await openSignedOut(OWN_ENGINE, { selfHosting: here.bridge });
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in on this Mac" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(statuses()).toContain(
+      "Atlas couldn't sign this Mac in here. Run atlas setup on this Mac, then Check again.",
+    );
+    expect(reopen).not.toHaveBeenCalled();
   });
 
   it("says so when this Mac's Atlas doesn't answer the sign-in, and opens nothing", async () => {

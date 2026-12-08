@@ -4,6 +4,7 @@
 // (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
 import { execFile, spawn } from "node:child_process";
 import { homedir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, shell } from "electron";
 import type { EngineClient } from "../../shared/engine-client";
@@ -146,6 +147,7 @@ export function answerSelfHosting(): SelfHosting {
     connection: () => readConnection(),
     installDir: async () => installDirOf(await environment(), home, process.platform),
     installedHere: (installDir) => installedHere({ clientFile: CLIENT_FILE, installDir }),
+    profileHasKey: () => existsSync(join(atlasHome(), "token.sha256")),
     check: (connection) => checkSignIn(connection),
     run: async (program, args) => {
       const env = await environment();

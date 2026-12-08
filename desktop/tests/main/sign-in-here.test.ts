@@ -12,8 +12,14 @@ import type { CheckAnswer } from "../../src/shared/sign-in-verdict";
 const OWN: Connection = { serverUrl: "http://127.0.0.1:8700", token: "", selfHosted: true };
 const REFUSED: CheckAnswer = { verdict: "signed-out", keyRefused: true };
 
+const SIGNED_IN: CheckAnswer = { verdict: "signed-in", keyRefused: false };
+
 function ports(changes: Partial<SignInHerePorts> = {}) {
-  const run = vi.fn<SignInHerePorts["run"]>(async () => 0);
+  let made = false;
+  const run = vi.fn<SignInHerePorts["run"]>(async () => {
+    made = true;
+    return 0;
+  });
   return {
     run,
     ports: {
@@ -21,7 +27,8 @@ function ports(changes: Partial<SignInHerePorts> = {}) {
       connection: () => OWN,
       installDir: async () => "/Users/dana/.local/share/atlas",
       installedHere: () => true,
-      check: async () => REFUSED,
+      profileHasKey: () => false,
+      check: async () => (made ? SIGNED_IN : REFUSED),
       run,
       ...changes,
     } satisfies SignInHerePorts,
@@ -68,6 +75,17 @@ describe("signing in on this computer", () => {
     const turnedAway = ports({ check: async () => ({ verdict: "signed-out", keyRefused: false }) });
     expect(await signInHere(turnedAway.ports).signIn()).toBe("failed");
     expect(turnedAway.run).not.toHaveBeenCalled();
+  });
+
+  it("never replaces a key the profile still has, which other computers may use", async () => {
+    const { ports: given, run } = ports({ profileHasKey: () => true });
+    expect(await signInHere(given).signIn()).toBe("failed");
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("fails when that Atlas still refuses the app after setup", async () => {
+    const { ports: given } = ports({ check: async () => REFUSED });
+    expect(await signInHere(given).signIn()).toBe("failed");
   });
 
   it("fails when setup does", async () => {

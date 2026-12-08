@@ -21,6 +21,7 @@ import {
 import { attempt } from "../../lib/attempt";
 import { computerWord, deviceWord, onLinux } from "../../lib/platform";
 import { ConnectByCode } from "../where-atlas-runs";
+import { $signingOut } from "../../store/sign-out";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -28,7 +29,14 @@ import { landingPlace } from "../onboarding";
 import { focusOnShow } from "../shell/keep-place";
 
 type Step =
-  SignInVerdict | "checking" | "waiting" | "signing-in-here" | "here-unreachable" | "failed" | null;
+  | SignInVerdict
+  | "checking"
+  | "waiting"
+  | "signing-in-here"
+  | "here-unreachable"
+  | "here-failed"
+  | "failed"
+  | null;
 
 const PROVIDERS: readonly (readonly [SignInProvider, string])[] = [
   ["google", "Google"],
@@ -131,6 +139,7 @@ export function SignedOut() {
   });
   const elsewhere =
     (place.data?.on === "another-computer" && place.data.computer) || "the other computer";
+  const signingOut = useStore($signingOut);
   const [step, setStep] = useState<Step>(null);
   const [firstKey] = useState(focusOnShow);
 
@@ -139,7 +148,7 @@ export function SignedOut() {
     const signed = await attempt(selfHosting().signInHere());
     const outcome = signed.ok ? signed.value : "failed";
     if (outcome !== "signed-in") {
-      setStep(outcome === "unreachable" ? "here-unreachable" : "failed");
+      setStep(outcome === "unreachable" ? "here-unreachable" : "here-failed");
       return;
     }
     const reopened = await attempt(window.atlas.signIn.reopen());
@@ -254,7 +263,12 @@ export function SignedOut() {
         </>
       ) : shown === "signed-out-here" ? (
         <div className="flex gap-2">
-          <Button variant="primary" ref={firstKey} onClick={() => void signInHere()}>
+          <Button
+            variant="primary"
+            ref={firstKey}
+            disabled={signingOut}
+            onClick={() => void signInHere()}
+          >
             Sign in on this {deviceWord()}
           </Button>
           <Button variant="quiet" onClick={() => void check()}>
@@ -284,6 +298,12 @@ export function SignedOut() {
       )}
       {step === "signed-out" && (
         <output className="text-faint text-ink-3">{stillOutOf(shown)}</output>
+      )}
+      {step === "here-failed" && (
+        <output className="text-faint text-ink-3">
+          Atlas couldn&apos;t sign this {deviceWord()} in here. Run atlas setup on this{" "}
+          {deviceWord()}, then Check again.
+        </output>
       )}
       {step === "here-unreachable" && (
         <output className="text-faint text-ink-3">

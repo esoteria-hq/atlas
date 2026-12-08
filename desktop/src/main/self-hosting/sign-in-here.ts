@@ -18,6 +18,8 @@ export interface SignInHerePorts {
   installDir(): Promise<string>;
   /** Whether the installer at `installDir` set up the Atlas client.json names (`installedHere`). */
   installedHere(installDir: string): boolean;
+  /** Whether the profile still keeps a key's hash (token.sha256): one other computers may use. */
+  profileHasKey(): boolean;
   /** What that Atlas says of the app's key now (`checkSignIn`). */
   check(connection: Connection): Promise<CheckAnswer>;
   /** Runs `program` in the user's environment with the profile's ATLAS_HOME; its exit code, null
@@ -43,21 +45,25 @@ export function signInHere(ports: SignInHerePorts) {
   return {
     /** Whether the Atlas the app connects to is the one set up on this computer. */
     offered: async (): Promise<boolean> => (await ownAtlas()) !== null,
-    /** A new key from that Atlas, only once it refuses the app's own (401): a key it still takes
-     * is never replaced, which would sign out every other computer on it. */
+    /** A new key from that Atlas, only once it refuses the app's own (401) and the profile keeps
+     * no key, as after a Sign out: a key it still has is never replaced, which would sign out
+     * every other computer on it (the installer's own rule). Signed in only once it takes the
+     * new key. */
     signIn: async (): Promise<SignInHere> => {
       const own = await ownAtlas();
       if (!own) return "failed";
       const answer = await ports.check(own.connection);
       if (answer.verdict === "signed-in") return "signed-in";
       if (answer.verdict === "unreachable") return "unreachable";
-      if (!answer.keyRefused) return "failed";
+      if (!answer.keyRefused || ports.profileHasKey()) return "failed";
       const ended = await ports.run(atlasCommand(own.installDir, ports.platform), [
         "setup",
         "--address",
         own.connection.serverUrl,
       ]);
-      return ended === 0 ? "signed-in" : "failed";
+      if (ended !== 0) return "failed";
+      const now = ports.connection();
+      return now && (await ports.check(now)).verdict === "signed-in" ? "signed-in" : "failed";
     },
   };
 }
