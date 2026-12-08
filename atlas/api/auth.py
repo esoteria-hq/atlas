@@ -10,7 +10,7 @@ import re
 import time
 from collections.abc import Callable
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from starlette.websockets import WebSocket
 
@@ -18,7 +18,9 @@ from atlas import config, paths
 from atlas.api.contracts.account import AccountSignOutResult
 from atlas.api.sign_ins import CALLBACK_PATH
 from atlas.bearer import (
+    AUTH_COOKIE,
     BEARER_SUBPROTOCOL,
+    authenticated_by_cookie,
     presented_token,
     refuse,
     token_digest,
@@ -98,9 +100,12 @@ def add_sign_out_route(app: FastAPI, sockets: OpenSockets) -> None:
     own to end (`signed_out: 0`); the gateway answers this path for its own Devices."""
 
     @app.post("/account/sign-out")
-    async def sign_out() -> AccountSignOutResult:
+    async def sign_out(request: Request, response: Response) -> AccountSignOutResult:
         if not config.self_hosted():
             return AccountSignOutResult(signed_out=0)
+        if authenticated_by_cookie(request.scope):
+            response.delete_cookie(key=AUTH_COOKIE, path="/", httponly=True, samesite="strict")
+            return AccountSignOutResult(signed_out=1)
         forget_token()
         sockets.close_all()
         return AccountSignOutResult(signed_out=1)
@@ -200,13 +205,25 @@ class RequireProfileToken:
 def reached_without_the_desktop(scope: Scope) -> bool:
     """A request no desktop makes, so it carries neither the token nor a desktop version: a
     sign-in's return, an admin link, a share, a provider's event delivery, a coding job's model
-    call (its job's token, `atlas.api.model_relay`). Each checks itself."""
+    call (its job's token, `atlas.api.model_relay`), or the self-hosted web entry pages. Each
+    checks itself."""
     return (
         _is_sign_in_return(scope)
         or _is_admin_link(scope)
+        or _is_self_hosted_web_entry(scope)
         or is_share(scope)
         or route_of(scope) is not None
         or model_relay_profile(scope) is not None
+    )
+
+
+def _is_self_hosted_web_entry(scope: Scope) -> bool:
+    if scope["type"] != "http":
+        return False
+    path = scope["path"]
+    method = scope["method"]
+    return (path == "/sign-in" and method in ("GET", "POST")) or (
+        path == "/app" and method == "GET"
     )
 
 

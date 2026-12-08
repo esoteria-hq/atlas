@@ -31,6 +31,7 @@ from atlas.api.device_ws import Heard, add_device_routes
 from atlas.api.mac_route_ws import MacRouteRelay, MacRouteTiming, add_mac_route
 from atlas.api.recordings import RecordingProcessor, add_recording_routes
 from atlas.api.screen_ws import add_screen_routes
+from atlas.api.self_hosted_web import add_self_hosted_web_routes
 from atlas.api.sign_ins import SignIns, add_sign_in_routes
 from atlas.api.voice_ws import add_voice_routes
 from atlas.connections.instant_sources import InstantSources
@@ -84,6 +85,7 @@ def http_routes(
     add_recording_routes(app, recordings)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
     add_sign_in_routes(app, sign_ins)
+    add_self_hosted_web_routes(app)
     add_screen_routes(app, using.cloud_computer)
     sockets = OpenSockets()
     add_sign_out_route(app, sockets)

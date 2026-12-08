@@ -6,7 +6,7 @@ WebSockets, which these don't touch."""
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-_UNUSED_FEATURES = (
+UNUSED_FEATURES = (
     "accelerometer",
     "autoplay",
     "camera",
@@ -29,7 +29,7 @@ _UNUSED_FEATURES = (
 EVERY_ANSWER = {
     "X-Content-Type-Options": "nosniff",
     "Cross-Origin-Resource-Policy": "same-origin",
-    "Permissions-Policy": ", ".join(f"{feature}=()" for feature in _UNUSED_FEATURES),
+    "Permissions-Policy": ", ".join(f"{feature}=()" for feature in UNUSED_FEATURES),
 }
 
 

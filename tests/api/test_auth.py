@@ -281,6 +281,12 @@ def test_the_device_line_takes_the_token_as_a_subprotocol_and_refuses_any_other(
 REACHED_WITHOUT_THE_DESKTOP = {
     ("GET", "/oauth/callback"): "a sign-in's return; its state is checked (`sign_ins`)",
     ("GET", "/"): "a sign-in's return through Esoteria's desktop app; its state is checked",
+    ("GET", "/sign-in"): "self-hosted web sign-in page (`self_hosted_web`)",
+    ("POST", "/sign-in"): "self-hosted web sign-in; checks the profile token before setting cookie",
+    (
+        "GET",
+        "/app",
+    ): "self-hosted web app entry; checks token and redirects unauthenticated browsers",
     ("GET", "/connect/{token}"): "an admin link; the link is checked (`admin_links`)",
     ("GET", "/shared/{link}"): "a share's page; its link is checked (`shares`)",
     **{
