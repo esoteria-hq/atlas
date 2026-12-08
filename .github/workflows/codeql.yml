@@ -66,11 +66,10 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/swift-codeql"
-          mkdir -p "$out/nemotron3" "$out/atlas-helper"
+          mkdir -p "$out"
           repo="$PWD"
           sdk="$(xcrun --show-sdk-path)"
           target="$(uname -m)-apple-macosx13.0"
-          jobs="$(sysctl -n hw.ncpu)"
 
           nemotron_files=()
           while IFS= read -r -d '' file; do
@@ -83,27 +82,38 @@ jobs:
           done < <(find "$repo/desktop/native/mac/Sources/atlas-helper" -name '*.swift' -print0)
 
           echo "::notice::Compiling Nemotron3 (${#nemotron_files[@]} files) at $(date -u +%H:%M:%SZ)"
-          (
-            cd "$out/nemotron3"
-            swiftc -j "$jobs" -Onone -swift-version 5 -parse-as-library \
-              -module-name Nemotron3 \
-              -target "$target" \
-              -sdk "$sdk" \
-              -emit-module -emit-module-path "$out/Nemotron3.swiftmodule" \
-              -c "${nemotron_files[@]}"
-          )
+          swiftc -Onone -whole-module-optimization -swift-version 5 -parse-as-library \
+            -module-name Nemotron3 \
+            -target "$target" \
+            -sdk "$sdk" \
+            -emit-module -emit-module-path "$out/Nemotron3.swiftmodule" \
+            -c "${nemotron_files[@]}" \
+            -o "$out/Nemotron3.o"
 
           echo "::notice::Compiling atlas-helper (${#helper_files[@]} files) at $(date -u +%H:%M:%SZ)"
-          (
-            cd "$out/atlas-helper"
-            swiftc -j "$jobs" -Onone -swift-version 5 \
-              -module-name atlas_helper \
-              -target "$target" \
-              -sdk "$sdk" \
-              -I "$out" \
-              -c "${helper_files[@]}"
-          )
+          swiftc -Onone -whole-module-optimization -swift-version 5 \
+            -module-name atlas_helper \
+            -target "$target" \
+            -sdk "$sdk" \
+            -I "$out" \
+            -c "${helper_files[@]}" \
+            -o "$out/atlas-helper.o"
           echo "::notice::Swift compilation finished at $(date -u +%H:%M:%SZ)"
+          python3 - <<'PY'
+          import glob, os
+          for p in sorted(glob.glob(os.environ.get("CODEQL_EXTRACTOR_SWIFT_LOG_DIR", "") + "/**/*", recursive=True)):
+              if os.path.isfile(p):
+                  lines = open(p, errors="replace").read().splitlines()
+                  print(f"LOG {os.path.basename(p)}: {len(lines)} lines")
+                  for l in lines[:8] + (["..."] if len(lines) > 16 else []) + lines[-8:]:
+                      print("  ", l[:200])
+          tlog = os.environ.get("CODEQL_TRACER_LOG", "")
+          if tlog and os.path.isfile(tlog):
+              lines = open(tlog, errors="replace").read().splitlines()
+              print(f"TRACER {os.path.basename(tlog)}: {len(lines)} lines")
+              for l in lines[:15] + (["..."] if len(lines) > 30 else []) + lines[-15:]:
+                  print("  ", l[:200])
+          PY
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
