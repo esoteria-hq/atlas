@@ -56,7 +56,7 @@ def values(names: Collection[str], path: Path | None = None) -> dict[str, str]:
 def keychain_account(home: Path | None = None) -> str:
     """The macOS login Keychain account name matching `scripts/install-unix/profile.sh`."""
     resolved = (home or paths.atlas_home()).resolve()
-    default = (Path.home() / ".atlas").resolve()
+    default = paths.default_atlas_home().resolve()
     if resolved == default:
         return "ATLAS_VAULT_KEY"
     digest = hashlib.sha256(str(resolved).encode()).hexdigest()[:16]

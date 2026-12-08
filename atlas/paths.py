@@ -84,10 +84,15 @@ def program(name: str) -> str:
     return found
 
 
+def default_atlas_home() -> Path:
+    """The default profile folder when $ATLAS_HOME isn't set."""
+    return Path.home() / ".atlas"
+
+
 def atlas_home() -> Path:
     """The profile's home: $ATLAS_HOME when set, otherwise ~/.atlas."""
     override = os.environ.get("ATLAS_HOME")
-    return Path(override) if override else Path.home() / ".atlas"
+    return Path(override) if override else default_atlas_home()
 
 
 @contextmanager

@@ -17,6 +17,7 @@
 !desktop/bun.lock
 !desktop/package.json
 !desktop/renderer-react.ts
+!desktop/scripts/react-compiler-worker.mjs
 !desktop/tsconfig*.json
 !desktop/canvas/
 !desktop/src/
