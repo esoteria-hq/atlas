@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import config
+from atlas import config, config_profile
 from atlas.api.app import create_app
 from atlas.harness import claude_turns, codex_app_server
 from atlas.harness.agent import Clock, utc_now
@@ -303,6 +303,12 @@ def rpc(client: TestClient) -> Iterator[Rpc]:
 
 
 CADDY = {"x-forwarded-host": "atlas.example", "x-forwarded-proto": "https"}
+
+
+@pytest.fixture
+def served(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A profile the gateway serves, as on Esoteria's server: the only kind that opens shares."""
+    monkeypatch.setattr(config_profile, "_served_as", "dana")
 
 
 @pytest.fixture

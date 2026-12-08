@@ -6,6 +6,7 @@
 // the browser that Atlas's page with its scripts off. An IT admin's return from Microsoft's admin
 // link it answers itself
 // (docs/adr/2026-12-05-the-app-hands-a-sign-ins-return-on-to-atlas-on-another-computer.md).
+import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { clientHeaders } from "../shared/client-version";
 import { onThisComputer } from "../shared/where-atlas-runs";
@@ -24,6 +25,20 @@ const PICKS = 5;
  * signs in through it too. 8700 is the installer's and comes last: the relay keeps its port until
  * the app quits, and an Atlas this computer starts later listens there. */
 export const REGISTERED_PORTS: readonly number[] = [8701, 8702, 8703, 8704, 8705, 8700];
+
+/** The engine's page style (`atlas.sign_in_return`), so the page Atlas on the other computer
+ * writes shows styled here too. */
+const STYLE =
+  "body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;" +
+  "padding:0 1rem;color:#1a1a1a;overflow-wrap:anywhere}";
+/** As the engine's own pages: no script, and no style but the page's own. */
+const POLICY = [
+  "default-src 'none'",
+  `style-src 'sha256-${createHash("sha256").update(STYLE).digest("base64")}'`,
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
 
 const EXPIRED = page(
   "Not connected",
@@ -209,7 +224,8 @@ function send(response: ServerResponse, status: number, body: string): void {
   response
     .writeHead(status, {
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "Content-Security-Policy": POLICY,
+      "X-Content-Type-Options": "nosniff",
     })
     .end(body);
 }
@@ -228,8 +244,7 @@ function page(heading: string, text: string): string {
   return (
     "<!doctype html><html><head><meta charset='utf-8'><title>Atlas</title>" +
     "<meta name='viewport' content='width=device-width, initial-scale=1'>" +
-    "<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;" +
-    "padding:0 1rem;color:#1a1a1a;overflow-wrap:anywhere}</style></head>" +
+    `<style>${STYLE}</style></head>` +
     `<body><h1>${heading}</h1><p>${text}</p></body></html>`
   );
 }

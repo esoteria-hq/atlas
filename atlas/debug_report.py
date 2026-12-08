@@ -25,7 +25,7 @@ from atlas.source_event_route import PROVIDERS
 from atlas.store import run_search, traces
 from atlas.store.runs import Run
 from atlas.store.sessions import Session
-from atlas.text_security import redact
+from atlas.text_security import redact_log
 
 ISSUES = "https://github.com/esoteria-hq/atlas/issues/new?template=bug_report.yml"
 # GitHub takes a file attached to an issue up to 25 MB.
@@ -384,7 +384,7 @@ def _masked(text: str, secrets: tuple[str, ...]) -> bytes:
     text = _SECRET_IN_A_PATH.sub(r"\1[REDACTED]", text)
     for shape in _SECRETS_BY_THEIR_SHAPE:
         text = shape.sub(r"\1[REDACTED]", text)
-    return redact(text).encode()
+    return redact_log(text).encode()
 
 
 def _mb(size: int) -> str:

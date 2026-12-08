@@ -637,6 +637,51 @@ def _chat_reads_file(fixture: Scripted, given: dict[str, Any]) -> dict[str, obje
     return {"reads": asked}
 
 
+PIPELINE_CANVAS = """import {
+  Bars, Metrics, Page, Section, Segmented, Table, useState,
+} from "atlas/canvas";
+
+const deals = [
+  { account: "Acme", stage: "Proposal", amount: 120000 },
+  { account: "Globex", stage: "Discovery", amount: 48000 },
+];
+
+export default function Pipeline() {
+  const [shown, setShown] = useState<"All" | "Proposal">("All");
+  const rows = deals.filter((d) => shown === "All" || d.stage === shown);
+  return (
+    <Page title="Q4 pipeline" summary="Where the open deals stand this quarter." width="wide">
+      <Metrics metrics={[{ label: "Open pipeline", value: "$168,000" }]} />
+      <Section heading="By account">
+        <Segmented options={["All", "Proposal"]} value={shown} onChange={setShown} />
+        <Bars
+          bars={rows.map((d) => ({ label: d.account, value: d.amount, display: "$" + d.amount }))}
+        />
+        <Table columns={["Account", "Stage"]} rows={rows.map((d) => [d.account, d.stage])} />
+      </Section>
+    </Page>
+  );
+}
+"""
+
+
+def _chat_canvas(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
+    """The next run whose conversation holds `asked` writes `PIPELINE_CANVAS`, a Canvas whose
+    switch (All, Proposal) filters its table, and says a line: `{"asked": "Q4 pipeline"}`."""
+    asked = str(given["asked"])
+
+    def in_the_chat(body: dict[str, Any]) -> bool:
+        return not is_side_call(body) and asked in json.dumps(body.get("input"))
+
+    fixture.model.reply(
+        card_tour.say("Drawing the pipeline."),
+        ToolCall("WriteCanvas", {"contents": PIPELINE_CANVAS}),
+        when=in_the_chat,
+    )
+    fixture.model.reply(card_tour.say("It's in the chat.", end_turn=True), when=in_the_chat)
+    return {"draws": asked}
+
+
 def _chat_question(fixture: Scripted, given: dict[str, Any]) -> dict[str, object]:
     """The next run whose conversation holds `asked` says `text`, then asks `question` (Yes or
     Change something first), which ends its turn waiting on the user's answer:
@@ -679,6 +724,9 @@ SCENARIOS: dict[str, Scenario] = {
     # The next chat run that holds the words reads the file sent with them and says its text back:
     # `{"asked": …}`.
     "chat-reads-file": _chat_reads_file,
+    # The next chat run that holds the words writes a Canvas with a switch that filters its table:
+    # `{"asked": …}`.
+    "chat-canvas": _chat_canvas,
     # The next chat run that holds the words says the text and asks the question, waiting on the
     # user: `{"asked": …, "text": …, "question": …}`.
     "chat-question": _chat_question,

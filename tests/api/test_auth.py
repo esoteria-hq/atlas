@@ -37,6 +37,16 @@ def test_a_request_with_the_profiles_token_is_answered() -> None:
     assert response.status_code == 200
 
 
+@pytest.mark.parametrize("path", ["/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"])
+def test_the_engine_serves_no_api_documentation_even_with_the_token(path: str) -> None:
+    auth.save_token("user-token")
+    client = TestClient(create_app())
+
+    response = client.get(path, headers=bearer("user-token"))
+
+    assert response.status_code == 404
+
+
 @pytest.mark.parametrize("headers", [{}, bearer("someone-elses-token"), {"Authorization": "x"}])
 def test_a_request_without_the_profiles_token_is_refused(headers: dict[str, str]) -> None:
     auth.save_token("rep-token")

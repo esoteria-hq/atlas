@@ -116,6 +116,22 @@ def test_every_text_has_the_key_files_values_and_credential_shapes_masked(
         assert token not in files["desktop.log"].decode(), token
 
 
+def test_every_text_has_a_bare_token_and_a_sign_in_code_masked(tmp_path: Path) -> None:
+    desktop = (
+        'read client.json: {"server_url": "http://127.0.0.1:8700", "token": "Zq8mVvK2pN7x"}\n'
+        "returned to https://127.0.0.1:8700/?code=4/0AfJohXkqXYZ123abc&scope=mail\n"
+    )
+
+    files = opened(
+        debug_report.built(made=MADE, chat=None, desktop_log=desktop, places=places(tmp_path))
+    )
+
+    text = files["desktop.log"].decode()
+    assert "Zq8mVvK2pN7x" not in text
+    assert "4/0AfJohXkqXYZ123abc" not in text
+    assert "?code=[REDACTED]&scope=mail" in text
+
+
 def test_every_text_has_the_secret_in_an_admin_link_share_or_event_route_masked(
     tmp_path: Path,
 ) -> None:

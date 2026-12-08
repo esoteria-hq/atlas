@@ -114,7 +114,7 @@ async def invite(connection: Connection, params: ConnectionInviteParams) -> Conn
 
 
 def add_admin_link_routes(app: FastAPI, admin_links: AdminLinks) -> None:
-    @app.get(ADMIN_LINK_PREFIX + "{token}")
+    @app.get(ADMIN_LINK_PREFIX + "{token}", response_class=HTMLResponse)
     async def opened(token: str) -> Response:
         opens = await admin_links.open(token)
         if isinstance(opens, Page):

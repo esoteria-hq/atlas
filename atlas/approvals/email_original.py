@@ -6,6 +6,7 @@ import html
 import re
 from dataclasses import dataclass
 
+import httpcore
 import httpx
 
 from atlas.connections import mail
@@ -14,7 +15,8 @@ from atlas.integrations.errors import ProviderError
 from atlas.integrations.mail_quoted import new_html, new_text, preview
 from atlas.integrations.mail_text import html_to_text
 from atlas.integrations.mail_types import MailMessage, MailThread, sent_by
-from atlas.integrations.public_address import PublicOnly
+from atlas.integrations.public_address import LookUp, PublicOnly, look_up
+from atlas.integrations.public_network import PublicTransport
 
 # Loading a picture from the web can tell the sender the email was opened.
 _PICTURE = re.compile(r"""(<img\b[^>]*?\bsrc\s*=\s*)(["'])(https?://[^"']+)\2""", re.IGNORECASE)
@@ -27,8 +29,12 @@ _MOST_PICTURE_BYTES = 3 * 1024 * 1024
 _PREVIEW_CHARS = 160
 
 
-def picture_transport() -> httpx.AsyncBaseTransport:
-    return PublicOnly(httpx.AsyncHTTPTransport())
+def picture_transport(
+    *, network: httpcore.AsyncNetworkBackend | None = None, look_up: LookUp = look_up
+) -> httpx.AsyncBaseTransport:
+    """Public addresses only, its socket pinned to the address checked, as every guarded fetch."""
+    pinned = PublicTransport(network=network, look_up=look_up, most_bytes=_MOST_PICTURE_BYTES)
+    return PublicOnly(pinned, look_up=look_up)
 
 
 @dataclass(frozen=True)

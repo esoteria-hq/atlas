@@ -36,7 +36,9 @@ _FROM_HEADER = re.compile(r"^\*?From:\*?\s", re.I)
 _SENT_HEADER = re.compile(r"^\*?(?:Sent|Date):\*?\s", re.I)
 
 # What a mail app hides in an email's opening (a preheader's padding) and addresses of any kind.
-_INVISIBLE = re.compile("[­͏؜ᅟᅠ឴឵᠎​-‏⁠-⁤﻿]")
+_INVISIBLE = re.compile(
+    "[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u2060-\u2064\ufeff]"
+)
 _ADDRESS = re.compile(r"[(<\[]?\s*(?:https?://|mailto:|www\.)[^\s)>\]]*\s*[)>\]]?", re.I)
 # A plain-text email's *bold*, as Gmail writes it.
 _STARRED = re.compile(r"(?<![*\w])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?![*\w])")
