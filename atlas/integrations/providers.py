@@ -63,7 +63,7 @@ from atlas.integrations.oauth import Account, OAuthApp
 from atlas.integrations.own_apps import OwnApp
 from atlas.integrations.perplexity_monitors import WebMonitors, web_monitors_from_config
 from atlas.integrations.pipedrive import pipedrive_app
-from atlas.integrations.public_address import PublicOnly
+from atlas.integrations.public_address import LocalOrPublic, PublicOnly
 from atlas.integrations.salesforce import salesforce_app
 from atlas.integrations.sign_in_definitions import (
     Definition,
@@ -577,11 +577,16 @@ class Providers:
 
     @property
     def custom_http(self) -> httpx.AsyncClient:
-        """The public-IP-pinned client for user-supplied MCP and authorization endpoints."""
+        """The client for user-supplied MCP and authorization endpoints: allows localhost and LAN
+        HTTP/HTTPS on self-hosted Atlas (still blocking link-local metadata), and pins public HTTPS
+        only on hosted Atlas."""
         if self._custom_http is None:
             self._custom_http = without_cookies(
                 httpx.AsyncClient(
-                    timeout=15, follow_redirects=False, trust_env=False, transport=PublicOnly()
+                    timeout=15,
+                    follow_redirects=False,
+                    trust_env=False,
+                    transport=_CustomMcpTransport(),
                 )
             )
         return self._custom_http
@@ -595,6 +600,30 @@ class Providers:
             await provider.http.aclose()
         if self.web_monitors is not None:
             await self.web_monitors.aclose()
+
+
+class _CustomMcpTransport(httpx.AsyncBaseTransport):
+    """Routes custom MCP requests to `LocalOrPublic` on self-hosted Atlas and `PublicOnly` on
+    hosted Atlas."""
+
+    def __init__(self) -> None:
+        self._public: PublicOnly | None = None
+        self._local: LocalOrPublic | None = None
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        if config.self_hosted():
+            if self._local is None:
+                self._local = LocalOrPublic()
+            return await self._local.handle_async_request(request)
+        if self._public is None:
+            self._public = PublicOnly()
+        return await self._public.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        if self._local is not None:
+            await self._local.aclose()
+        if self._public is not None:
+            await self._public.aclose()
 
 
 def providers_from_config() -> Providers:

@@ -9,22 +9,27 @@ import httpx
 from jsonschema import Draft202012Validator
 
 from atlas.apps import APPS, McpRoute
-from atlas.config import finance_switched_on
+from atlas.config import finance_switched_on, self_hosted
 from atlas.credential_values import contains
 from atlas.hosted_mcp_catalog import require_url
 from atlas.integrations import mcp
 from atlas.integrations.finance_apps import FINANCE_APPS
 from atlas.integrations.finance_mcp import FinanceMcp
 from atlas.integrations.mcp_sign_in import McpServer
-from atlas.integrations.public_address import address_refusal
+from atlas.integrations.public_address import address_refusal, local_or_public_address_refusal
 from atlas.web_origins import ascii_host
 
 
 def endpoint(url: str) -> str:
-    """A public HTTPS endpoint, preserving noncredential queries and refusing known restrictions."""
+    """An allowed MCP endpoint, preserving noncredential queries and refusing known restrictions.
+    Self-hosted Atlas allows localhost and LAN HTTP/HTTPS servers while still blocking link-local
+    metadata addresses; hosted Atlas requires a public HTTPS endpoint."""
     parts = urlsplit(url.strip())
     plain = urlunsplit(parts._replace(query=""))
-    if address_refusal(plain) or parts.fragment:
+    if self_hosted():
+        if local_or_public_address_refusal(plain) or parts.fragment:
+            raise ValueError("Use an HTTP or HTTPS server URL without credentials or fragments.")
+    elif address_refusal(plain) or parts.fragment:
         raise ValueError("Use a public HTTPS server URL without credentials or fragments.")
     if any(
         k.casefold().replace("-", "_")
@@ -68,7 +73,8 @@ def endpoint(url: str) -> str:
                 raise ValueError(
                     f"Atlas cannot connect {app.name} while its connector is switched off."
                 )
-    return urlunsplit(parts._replace(scheme="https", netloc=parts.netloc.lower()))
+    scheme = parts.scheme.lower() if self_hosted() and parts.scheme.lower() == "http" else "https"
+    return urlunsplit(parts._replace(scheme=scheme, netloc=parts.netloc.lower()))
 
 
 def _local_refs(value: object) -> bool:
@@ -134,7 +140,7 @@ def server(url: str, registration: str, metadata: str | None = None) -> McpServe
         provider="custom_mcp",
         name="Custom MCP",
         resource=url,
-        issuer=f"https://{parts.netloc}",
+        issuer=f"{parts.scheme or 'https'}://{parts.netloc}",
         scopes=(),
         at=registration,
         refresh_optional=True,

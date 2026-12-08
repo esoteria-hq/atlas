@@ -64,9 +64,10 @@ def presets() -> tuple[HostedPreset, ...]:
 
 
 def enabled(preset: HostedPreset) -> bool:
-    """The deployment switch: a preset that starts on is on unless `hosted_mcp: disabled:` lists
-    it; any other only when `hosted_mcp: enabled:` lists it (`disabled:` naming it changes
-    nothing)."""
+    """The deployment switch: on self-hosted Atlas, every catalog preset is on unless
+    `hosted_mcp: disabled:` lists it (or an explicit `hosted_mcp: enabled:` allowlist is set).
+    On hosted Atlas, a preset that starts on is on unless disabled; any other waits for
+    `hosted_mcp: enabled:`."""
     settings = config.setting("hosted_mcp")
     choices = cast(dict[str, object], settings) if isinstance(settings, dict) else {}
 
@@ -75,6 +76,8 @@ def enabled(preset: HostedPreset) -> bool:
         return isinstance(ids, list) and preset.id in ids
 
     if preset.starts_on:
+        return not listed("disabled")
+    if config.self_hosted() and "enabled" not in choices:
         return not listed("disabled")
     return listed("enabled")
 
