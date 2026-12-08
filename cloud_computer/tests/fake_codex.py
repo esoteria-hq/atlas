@@ -115,7 +115,7 @@ class Server:
         given = line["params"]["input"]
         self.item({"type": "userMessage", "id": f"u{turn}", "content": given})
         signed_in = self.signed_in()
-        if signed_in is None or (self.key and "refused" in self.key):
+        if signed_in is None or "refused" in signed_in or (self.key and "refused" in self.key):
             self.refuse(turn, "Missing bearer" if signed_in is None else "Incorrect API key")
             return
         if "CRASH" in words(given):

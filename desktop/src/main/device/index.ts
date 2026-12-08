@@ -154,6 +154,7 @@ export async function startDeviceLine({
           stop: stopTree(process.platform),
           engine: () => readConnection()?.serverUrl ?? null,
           offLimits: offLimitsToJobs,
+          openFolder: async (folder) => (await shell.openPath(folder)) === "",
           ended: (job) => line.codingJobEnded(job),
         })
       : undefined;
@@ -174,7 +175,10 @@ export async function startDeviceLine({
           now: () => Date.now(),
         })
       : undefined;
-  const jobsSaved = process.platform === "linux" ? savedFiles(home, openOnScreen) : undefined;
+  const jobsSaved =
+    process.platform === "darwin" || process.platform === "linux"
+      ? savedFiles(home, openOnScreen)
+      : undefined;
   const handlers = localApps(() => device, home, anywhere, commands, helper, {
     ...commandsShell.handlers,
     ...codingJobs?.handlers,

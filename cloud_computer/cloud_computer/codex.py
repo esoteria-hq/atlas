@@ -77,7 +77,9 @@ class Codex:
         resume: bool,
         brief: str,
         model: str | None = None,
+        harness: dict[str, Any] | None = None,
     ) -> str:
+        del harness
         codex = f'"{self.installed()}/node_modules/.bin/codex"'
         signed_in = shlex.quote(
             json.dumps({"type": "atlas", "subtype": _SIGNED_IN, "by": "sign_in"})

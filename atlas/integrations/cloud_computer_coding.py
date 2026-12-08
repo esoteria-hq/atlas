@@ -39,13 +39,21 @@ class TakenFrom:
     session_id: str
 
 
+type ModelWire = Literal["responses", "messages"]
+
+
 @dataclass(frozen=True)
 class ModelRelay:
-    """The relay's base address the coding agent is given (`atlas.model_relay_route.address`)
-    and the job's token (`store.coding_job_tokens`)."""
+    """The relay's base address the coding agent is given (`atlas.model_relay_route.address`),
+    the job's token (`store.coding_job_tokens`), and the API wire it speaks."""
 
     base_url: str
     token: str
+    wire: ModelWire = "responses"
+
+    def fields(self) -> dict[str, str]:
+        sent = {"base_url": self.base_url, "token": self.token}
+        return {**sent, "wire": self.wire} if self.wire != "responses" else sent
 
 
 @dataclass(frozen=True)
@@ -158,7 +166,7 @@ class CodingJobs:
             "prompt": prompt,
             "brief": brief,
             "work_branch": work_branch,
-            "model_relay": {"base_url": relay.base_url, "token": relay.token},
+            "model_relay": relay.fields(),
             **attachments.fields(),
         }
         if secrets:
@@ -178,11 +186,12 @@ class CodingJobs:
         work_branch: str | None = None,
         attachments: Attachments = NOTHING_ATTACHED,
         model: str | None = None,
+        harness: dict[str, Any] | None = None,
     ) -> CodingJobReceipt:
-        """Start the job with the user's own coding agent `agent` (claude_code, codex), its model
-        calls its provider's under the user's own sign-in or key: a key among `secrets` (their
-        command secrets), which the machine keeps nowhere, on `model` when the user asked for one;
-        as `start` otherwise."""
+        """Start the job with a non-Atlas coding agent (`pi`, `claude_code`, `codex`, or `acp`),
+        its model calls its provider's under the user's own sign-in or key: a key among `secrets`
+        (their command secrets), which the machine keeps nowhere, on `model` when the user asked
+        for one; as `start` otherwise."""
         body: dict[str, Any] = {
             "job_id": job_id,
             "agent": agent,
@@ -195,6 +204,8 @@ class CodingJobs:
         }
         if model:
             body["model"] = model
+        if harness is not None:
+            body["harness"] = harness
         return _receipt(await self._post("/coding/start", asker, body))
 
     async def sign_in(self, agent: str, command_id: str, asker: Asker) -> dict[str, Any]:
@@ -243,6 +254,16 @@ class CodingJobs:
         )
         return action_answer("/coding/transcript", response, response_object(response))
 
+    async def diff(self, job_id: str, asker: Asker) -> dict[str, Any]:
+        """The job's changed files and bounded unified diff (`CodingDiff`), read without claiming
+        its task."""
+        response = await self._send(
+            "/coding/diff",
+            {"job_id": job_id, **asker.identity_fields()},
+            session_id=asker.session_id,
+        )
+        return action_answer("/coding/diff", response, response_object(response))
+
     async def reply(
         self,
         job_id: str,
@@ -268,7 +289,7 @@ class CodingJobs:
             **attachments.fields(),
         }
         if relay is not None:
-            body["model_relay"] = {"base_url": relay.base_url, "token": relay.token}
+            body["model_relay"] = relay.fields()
         if taken_from is not None:
             body["from_task_id"] = taken_from.task_id
             if taken_from.session_id != asker.session_id:

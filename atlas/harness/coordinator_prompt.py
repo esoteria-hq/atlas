@@ -3,7 +3,7 @@
 
 from collections.abc import Collection
 
-from atlas.config_coding_agents import users_coding_agents_on
+from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
 from atlas.harness import chat_sections as v2
 from atlas.harness.prompt_sentences import (
     A_DISMISSAL_HOLDS,
@@ -244,7 +244,12 @@ def build(kind: str, names: Collection[str], *, user: str, time: str) -> list[st
                     _ONLY_THE_USER,
                 ]
             ),
-            code_changes_unwatched(users_coding_agents_on()) if "CodingAgent" in tools else "",
+            code_changes_unwatched(
+                users_coding_agents_on(),
+                tuple((each.agent_id, each.name) for each in configured_acp_harnesses()),
+            )
+            if "CodingAgent" in tools
+            else "",
             _NO_SECRETS_ON_CARDS,
             _untrusted("say so on the card that reports it"),
             _INTERNAL_DETAILS,

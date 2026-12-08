@@ -5,6 +5,7 @@ from fastapi import FastAPI, Response
 from cloud_computer.coding_agents import CodingAgents
 from cloud_computer.contracts import ManagedCommand
 from cloud_computer.contracts_coding import (
+    CodingDiff,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -32,6 +33,10 @@ def add_coding_routes(app: FastAPI, jobs: CodingAgents) -> None:
     @app.post("/coding/dump")
     async def dump(request: CodingJobRequest) -> CodingDump:
         return await jobs.dump(request)
+
+    @app.post("/coding/diff")
+    async def diff(request: CodingJobRequest) -> CodingDiff:
+        return await jobs.diff(request)
 
     @app.post("/coding/file")
     async def file(request: CodingJobFile) -> Response:

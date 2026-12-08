@@ -195,15 +195,27 @@ _NEVER_RUN_IT = (
 )
 
 
-def hand_repository_work_off(own: Sequence[UsersAgent]) -> str:
-    """Hand repository work to a coding job, naming of the user's own coding agents only those
-    config.yaml switches on (`own`); of the rest, the user is told they aren't available yet."""
+def hand_repository_work_off(own: Sequence[UsersAgent], acp: Sequence[tuple[str, str]] = ()) -> str:
+    """Hand repository work to a coding job, naming built-in open-source Pi, any configured
+    open-source ACP harnesses (`acp` as `(agent_id, name)` pairs), and of the user's own
+    closed-source coding agents only those config.yaml switches on (`own`); of the rest, the user
+    is told they aren't available yet."""
     off: list[UsersAgent] = [agent for agent in USERS if agent not in own]
-    their_own = ""
+    acp_note = (
+        " Configured open-source ACP harnesses ("
+        + ", ".join(f"{name} ({agent_id})" for agent_id, name in acp)
+        + ") can also be named with agent."
+        if acp
+        else ""
+    )
+    their_own = (
+        "Name no agent and the user's default does the job (Atlas's coding agent unless they "
+        'chose another in Settings or with action "choose"). Open-source Pi (agent pi) is '
+        f"available when the user asks for it.{acp_note} "
+    )
     if own:
         their_own += (
-            "Name no agent and the user's default does the job (Atlas's coding agent unless they "
-            f"chose their own); when the user names their own {_names(own, 'or')}, launch with "
+            f"When the user names their own {_names(own, 'or')}, launch with "
             'that agent, and keep "always use it" with action "choose". The job sets their coding '
             f"agent up itself: {_NEVER_RUN_IT} "
         )
@@ -296,15 +308,15 @@ NEVER_OPEN_ITS_PULL_REQUEST = (
 )
 
 
-def code_changes_unwatched(own: Sequence[UsersAgent]) -> str:
+def code_changes_unwatched(own: Sequence[UsersAgent], acp: Sequence[tuple[str, str]] = ()) -> str:
     """Code changes for a run nobody watches (a routine's run, a Wake-up and the Coordinator),
-    naming of the user's own coding agents those switched on (`own`), and of the computer a
-    coding job of the user's runs on."""
+    naming of the user's own coding agents those switched on (`own`), any configured ACP harnesses,
+    and of the computer a coding job of the user's runs on."""
     computer = files_computer.coding_computer()
     return "\n".join(
         [
             CODE_CHANGES_HEADING,
-            hand_repository_work_off(own),
+            hand_repository_work_off(own, acp),
             "- Start a job only on repository work the user or their routine asked for, never on "
             "a repository or problem nobody asked about.",
             CHECKOUTS_STAY_OFF,

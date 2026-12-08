@@ -23,6 +23,7 @@ from cloud_computer.coding_receipts import (
 )
 from cloud_computer.contracts import ManagedCommand, ManagedRunRequest
 from cloud_computer.contracts_coding import (
+    CodingDiff,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -77,6 +78,9 @@ class CodingJobs:
         self._interrupting: set[str] = set()
         self._locks = JobLocks()
 
+    def holds(self, job_id: str) -> bool:
+        return self._receipts.read(job_id) is not None
+
     async def start(self, request: CodingJobStart) -> CodingJob:
         """Start the job, or answer its receipt when this very start came before."""
         fields: dict[str, Any] = {
@@ -101,12 +105,15 @@ class CodingJobs:
     async def transcript(self, request: CodingJobRequest) -> CodingTranscript:
         record = self._receipts.owned(request)
         messages = await self._messages(record)
-        diff = await self._receipts.diff(record)
+        diff = await self._receipts.transcript_diff(record)
         return self._receipts.transcript(request, messages, diff=diff)
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         messages = await self._messages(self._receipts.owned(request))
         return self._receipts.dump(request, messages)
+
+    async def diff(self, request: CodingJobRequest) -> CodingDiff:
+        return await self._receipts.diff(request)
 
     async def _messages(self, record: dict[str, Any]) -> list[dict[str, Any]]:
         if record["state"] not in ENDED and record["session"] and (server := _server(record)):
@@ -260,7 +267,7 @@ class CodingJobs:
                 secrets={**named_secrets, TOKEN_VARIABLE: relay.token, PASSWORD_VARIABLE: password},
             ),
             LONGEST_MANAGED_SECONDS,
-            coding_job=True,
+            coding_job="atlas",
         )
         server = OpenCode(port, password, record["directory"])
         deadline = time.monotonic() + self._ready_within

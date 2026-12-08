@@ -229,21 +229,30 @@ describe.runIf(process.platform === "darwin")(
         join(home, ".npm", "_cacache", "index"),
         join(home, "Library", "Caches", "pip", "wheel"),
         join(home, "Library", "Developer", "Xcode", "DerivedData", "App", "build.db"),
-        join(home, ".claude", "projects", "session.jsonl"),
-        join(home, ".codex", "sessions", "rollout.jsonl"),
       ];
-      const wrote = boxed(
-        places
+      const writeAll = (paths: string[]) =>
+        paths
           .map((path) => `mkdir -p ${dirnameOf(path)} && echo x > ${path} && rm ${path}`)
-          .join(" && "),
+          .join(" && ");
+      const wrote = boxed(writeAll(places));
+      const claudeState = boxed(
+        writeAll([join(home, ".claude", "projects", "session.jsonl")]),
+        "claude_code",
       );
       const claude = boxed(
         `echo '{}' > ${join(home, ".claude.json.tmp")} && mv ${join(home, ".claude.json.tmp")} ${join(home, ".claude.json")}`,
+        "claude_code",
+      );
+      const codexState = boxed(
+        writeAll([join(home, ".codex", "sessions", "rollout.jsonl")]),
+        "codex",
       );
       const devNull = boxed("echo gone > /dev/null");
 
       expect(wrote.status, wrote.stderr).toBe(0);
+      expect(claudeState.status, claudeState.stderr).toBe(0);
       expect(claude.status, claude.stderr).toBe(0);
+      expect(codexState.status, codexState.stderr).toBe(0);
       expect(devNull.status, devNull.stderr).toBe(0);
     });
 

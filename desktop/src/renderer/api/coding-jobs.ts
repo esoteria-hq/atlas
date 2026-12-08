@@ -43,10 +43,22 @@ export function useCodingJobWork(jobId: string) {
   });
 }
 
+/** Changed files and bounded unified diff for a coding job, read on demand when the Changes tab
+ * is open. */
+export function useCodingJobDiff(jobId: string, enabled: boolean, revision: string) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: ["coding-job-diff", jobId, revision],
+    enabled,
+    queryFn: () => engine.request("coding_job.diff", { job_id: jobId }),
+    staleTime: 10_000,
+  });
+}
+
 /** Whether `coding_job.list` may be called with no chat id, by the generated contract: when it may,
  * this type turns true and the constant below stops compiling until it is set to match. */
 type ListsAcrossChats = Record<string, never> extends CodingJobListParams ? true : false;
-const LISTS_ACROSS_CHATS: ListsAcrossChats = false;
+const LISTS_ACROSS_CHATS: ListsAcrossChats = true;
 
 let acrossChatsReader: (() => Promise<CodingJobCard[]>) | null = null;
 
@@ -57,19 +69,21 @@ export function readCodingJobsAcrossChatsWith(reader: (() => Promise<CodingJobCa
 
 export const ALL_CODING_JOBS_KEY = ["coding-jobs", "all"] as const;
 
-async function readAcrossChats(): Promise<CodingJobCard[] | null> {
-  if (!acrossChatsReader) return null;
-  const read = await attempt(acrossChatsReader());
-  return read.ok ? read.value : null;
-}
-
-/** Every chat's coding jobs, or `null` while the contract doesn't let the list be read across
- * chats and when the engine refuses or errs; it shows no error and never retries. */
+/** Every chat's coding jobs, or `null` when the engine refuses or errs; it shows no error and
+ * never retries. */
 export function useAllCodingJobs(): CodingJobCard[] | null {
+  const engine = useEngine();
   const read = useQuery({
     queryKey: ALL_CODING_JOBS_KEY,
     enabled: LISTS_ACROSS_CHATS || acrossChatsReader !== null,
-    queryFn: readAcrossChats,
+    queryFn: async (): Promise<CodingJobCard[] | null> => {
+      const result = await attempt(
+        acrossChatsReader
+          ? acrossChatsReader()
+          : engine.request("coding_job.list", {}).then((res) => res.cards),
+      );
+      return result.ok ? result.value : null;
+    },
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 60_000,

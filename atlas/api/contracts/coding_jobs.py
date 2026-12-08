@@ -61,8 +61,8 @@ class CodingJobCard(BaseModel):
     title: str
     agent: str = Field(
         description=(
-            'The coding agent as the user reads it: "Atlas\'s coding agent", "Claude Code" '
-            'or "Codex".'
+            'The coding agent as the user reads it: "Atlas\'s coding agent", "Pi", a configured'
+            ' open-source ACP harness, or "Claude Code" / "Codex".'
         )
     )
     where: CodingJobPlace
@@ -86,6 +86,10 @@ class CodingJobCard(BaseModel):
     changes: CodingJobChanges | None = None
     pull_request: CodingJobPullRequest | None = None
     artifacts: list[CodingJobArtifact] = Field(default_factory=list[CodingJobArtifact])
+    error: str | None = Field(
+        default=None,
+        description="One-line reason the job failed, when state is failed; null otherwise.",
+    )
     started_at: float
 
 
@@ -99,11 +103,13 @@ class CodingJobCardPayload(BaseModel):
 
 class CodingJobListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    session_id: str
+    session_id: str | None = None
+    limit: int = Field(default=60, ge=1, le=200)
 
 
 class CodingJobListResult(BaseModel):
-    """The chat's jobs (launched there or watched from there), oldest first."""
+    """The chat's jobs (oldest first) when `session_id` is given, or recent active and finished
+    jobs across chats (newest first) when `session_id` is omitted."""
 
     model_config = ConfigDict(extra="forbid")
     cards: list[CodingJobCard]
@@ -164,3 +170,58 @@ class CodingJobWorkResult(BaseModel):
     commits: list[str] = Field(default_factory=list[str])
     unavailable: str | None = None
     diff: str | None = None
+
+
+class CodingJobFileChange(BaseModel):
+    """One file changed by the coding job since it started."""
+
+    model_config = ConfigDict(extra="forbid")
+    path: str
+    added: int = 0
+    removed: int = 0
+    binary: bool = False
+
+
+class CodingJobDiffParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_id: str
+
+
+class CodingJobDiffResult(BaseModel):
+    """Changed files and bounded unified diff for a coding job, read where it runs."""
+
+    model_config = ConfigDict(extra="forbid")
+    files: list[CodingJobFileChange] = Field(default_factory=list[CodingJobFileChange])
+    patch: str = ""
+    truncated: bool = False
+    unavailable: str | None = None
+
+
+type CodingJobReplyMode = Literal["queue", "steer", "interrupt"]
+
+
+class CodingJobReplyParams(Keyed):
+    """Direct user follow-up or retry sent from a coding job's card or side pane."""
+
+    job_id: str
+    text: str = Field(min_length=1, max_length=20_000)
+    mode: CodingJobReplyMode = "steer"
+
+
+class CodingJobReplyResult(BaseModel):
+    """The card as the job stands after taking the follow-up."""
+
+    model_config = ConfigDict(extra="forbid")
+    card: CodingJobCard
+
+
+class CodingJobOpenFolderParams(BaseModel):
+    """Ask the user's computer to reveal a local coding job's repository folder."""
+
+    model_config = ConfigDict(extra="forbid")
+    job_id: str
+
+
+class CodingJobOpenFolderResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    opened: bool

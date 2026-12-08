@@ -8,7 +8,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from atlas.config import token_trials
-from atlas.config_coding_agents import users_coding_agents_on
+from atlas.config_coding_agents import coding_harnesses_fingerprint, users_coding_agents_on
 from atlas.harness import (
     background_prompts,
     chat_instructions,
@@ -151,7 +151,10 @@ def prompt_version(size: PromptSize = "full") -> str:
     the slim prompt (`size`), as a session stores the version its prompt was built for: a change
     to the instructions or a switch rebuilds it and pins its tools again at its next run."""
     slim = ["slim"] if size == "slim" else []
-    return "+".join([fingerprint(), *sorted(token_trials()), *users_coding_agents_on(), *slim])
+    harnesses = [fp] if (fp := coding_harnesses_fingerprint()) else []
+    return "+".join(
+        [fingerprint(), *sorted(token_trials()), *users_coding_agents_on(), *harnesses, *slim]
+    )
 
 
 def size_built(version: str | None) -> PromptSize:

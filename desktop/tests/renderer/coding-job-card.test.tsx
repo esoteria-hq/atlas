@@ -605,6 +605,79 @@ describe("the coding job card", () => {
     expect(within(card).getByRole("link", { name: "View PR" })).toBeInTheDocument();
   });
 
+  it("shows failed error, Retry, Coding settings, and Open folder on a local failed job", async () => {
+    const { engine, user } = await launched({
+      jobs: [
+        {
+          agent: "Pi",
+          where: "mac",
+          computer: "computer",
+          state: "failed",
+          error: "Pi isn't installed on this computer.",
+        },
+      ],
+    });
+    const card = await theCard();
+    expect(card).toHaveTextContent("Pi isn't installed on this computer.");
+    expect(within(card).getByRole("button", { name: "Coding settings" })).toBeInTheDocument();
+
+    await user.click(within(card).getByRole("button", { name: "Open folder" }));
+    await waitFor(() => expect(engine.codingJobs.openedFolders).toEqual(["job-1"]));
+
+    await user.click(within(card).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(engine.codingJobs.replies).toHaveLength(1));
+    await waitFor(() => expect(pill(card)).toHaveTextContent("Working"));
+  });
+
+  it("shows ACP step labels, Changes diff tab, and inline follow-up inside the side pane", async () => {
+    const { engine, user } = await launched({
+      jobs: [
+        {
+          agent: "Goose",
+          where: "mac",
+          state: "done",
+          changes: { added: 3, removed: 1, files: 1 },
+        },
+      ],
+    });
+    engine.codingJobs.said("job-1", {
+      role: "assistant",
+      text: "Updated the handler.",
+      steps: [
+        { tool: "developer__shell", status: "completed", title: "pytest" },
+        { tool: "text_editor", status: "completed", title: "src/app.py" },
+        { tool: "read_file", status: "completed", title: "README.md" },
+      ],
+    });
+    engine.codingJobs.diffs.set("job-1", {
+      files: [{ path: "src/app.py", added: 3, removed: 1, binary: false }],
+      patch: "diff --git a/src/app.py b/src/app.py\n@@ -1 +1,3 @@\n-old\n+new\n",
+      truncated: false,
+    });
+
+    const card = await theCard();
+    await user.click(within(card).getByRole("button", { name: "Open" }));
+    const pane = await screen.findByRole("region", { name: `${TITLE}: its work` });
+    await waitFor(() => expect(pane).toHaveTextContent("Ran a command"));
+    expect(pane).toHaveTextContent("Edited");
+    expect(pane).toHaveTextContent("Read");
+
+    await user.click(within(pane).getByRole("button", { name: "Changes (1)" }));
+    await waitFor(() => expect(pane).toHaveTextContent("src/app.py"));
+    expect(pane).toHaveTextContent("+new");
+
+    await user.type(
+      within(pane).getByRole("textbox", { name: "Follow up on coding job" }),
+      "Add edge case test",
+    );
+    await user.click(within(pane).getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(engine.codingJobs.replies).toEqual([
+        { jobId: "job-1", text: "Add edge case test", mode: "queue" },
+      ]),
+    );
+  });
+
   it("shows unified diff changes and expandable step output in the work pane", async () => {
     const { engine, user } = await launched({ jobs: [{ state: "done" }] });
     engine.codingJobs.work.set("job-1", {

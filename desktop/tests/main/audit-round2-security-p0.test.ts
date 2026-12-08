@@ -116,20 +116,20 @@ describe("P0.2: macOS coding-job box isolates ~/.claude and ~/.codex per agent",
     expect(profile).not.toMatch(/\(allow file-write\*[^\n]*\.claude/);
     expect(profile).not.toMatch(/\(allow file-write\*[^\n]*\.codex/);
     expect(profile).toContain(`(deny file-read* `);
-    expect(profile).toMatch(/\(deny file-read\*[^\n]*\.claude/);
-    expect(profile).toMatch(/\(deny file-read\*[^\n]*\.codex/);
+    expect(profile).toMatch(/\(deny file-read\*[^\n]*\[cC\]\[lL\]\[aA\]\[uU\]\[dD\]\[eE\]/);
+    expect(profile).toMatch(/\(deny file-read\*[^\n]*\[cC\]\[oO\]\[dD\]\[eE\]\[xX\]/);
   });
 
   it("allows only ~/.claude for claude_code and only ~/.codex for codex", () => {
     const claudeProfile = profileFor("claude_code");
     expect(claudeProfile).toMatch(/\(allow file-write\*[^\n]*\.claude/);
     expect(claudeProfile).not.toMatch(/\(allow file-write\*[^\n]*\.codex/);
-    expect(claudeProfile).toMatch(/\(deny file-read\*[^\n]*\.codex/);
+    expect(claudeProfile).toMatch(/\(deny file-read\*[^\n]*\[cC\]\[oO\]\[dD\]\[eE\]\[xX\]/);
 
     const codexProfile = profileFor("codex");
     expect(codexProfile).toMatch(/\(allow file-write\*[^\n]*\.codex/);
     expect(codexProfile).not.toMatch(/\(allow file-write\*[^\n]*\.claude/);
-    expect(codexProfile).toMatch(/\(deny file-read\*[^\n]*\.claude/);
+    expect(codexProfile).toMatch(/\(deny file-read\*[^\n]*\[cC\]\[lL\]\[aA\]\[uU\]\[dD\]\[eE\]/);
   });
 });
 

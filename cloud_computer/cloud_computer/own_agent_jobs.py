@@ -6,14 +6,20 @@ of the job's task, that stays up while the job works and takes every message it 
 """
 
 import asyncio
+import contextlib
+import os
+import re
+import stat
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, NotRequired, TypedDict
+from typing import Any, NotRequired, TypedDict, cast
 
+from cloud_computer import cli_logins
 from cloud_computer.coding_files import FOLDER, Delivered, told, with_temporary_folder
 from cloud_computer.coding_receipts import ENDED, UNEXPECTED, Held, JobLocks, Receipts, answer
 from cloud_computer.contracts import ManagedRunRequest
 from cloud_computer.contracts_coding import (
+    CodingDiff,
     CodingDump,
     CodingJob,
     CodingJobFile,
@@ -30,6 +36,7 @@ from cloud_computer.workspaces import Workspaces
 
 _LOG_TAIL = 600
 _PROGRESS_LOOKS = 5
+_GITHUB_TOKEN = re.compile(r"(?i)(^|_)(GH|GITHUB)(_|$)|GITHUB_PAT|GH_TOKEN")
 
 
 class _Image(TypedDict):
@@ -79,6 +86,7 @@ class OwnAgentJobs:
             "agent": self.program.agent,
             "brief": request.brief,
             "model": request.model,
+            "harness": request.harness.model_dump() if request.harness is not None else None,
             "session": None,
             "resumable": False,
             "served": 0,
@@ -103,7 +111,10 @@ class OwnAgentJobs:
             async with self._locks.hold(request.job_id):
                 record = self._receipts.loaded(request.job_id)
                 record.update(before=before, prepared=True)
-                record["pending"] = [self._message(request.prompt, handed), *record["pending"]]
+                initial_prompt = request.prompt
+                if getattr(self.program, "brief_in_first_prompt", False) and request.brief:
+                    initial_prompt = f"{request.brief}\n\n{request.prompt}"
+                record["pending"] = [self._message(initial_prompt, handed), *record["pending"]]
                 self._receipts.save(record)
             await self._process(request.job_id)
 
@@ -118,13 +129,16 @@ class OwnAgentJobs:
     async def transcript(self, request: CodingJobRequest) -> CodingTranscript:
         record = self._receipts.owned(request)
         messages = self._messages(record)
-        diff = await self._receipts.diff(record)
+        diff = await self._receipts.transcript_diff(record)
         return self._receipts.transcript(request, messages, diff=diff)
 
     async def dump(self, request: CodingJobRequest) -> CodingDump:
         """Write the job's full transcript as it stands to the home folder."""
         messages = self._messages(self._receipts.owned(request))
         return self._receipts.dump(request, messages)
+
+    async def diff(self, request: CodingJobRequest) -> CodingDiff:
+        return await self._receipts.diff(request)
 
     async def reply(self, request: CodingJobReply) -> CodingJob:
         receipts = self._receipts
@@ -228,6 +242,25 @@ class OwnAgentJobs:
         )
         record["resume"] = resume
         self._receipts.save(record)
+        raw_harness = record.get("harness")
+        harness: dict[str, Any] | None = (
+            cast(dict[str, Any], raw_harness) if isinstance(raw_harness, dict) else None
+        )
+        raw_state_dirs = harness.get("state_dirs") if harness is not None else None
+        state_dirs = (
+            [str(each) for each in cast(list[Any], raw_state_dirs)]
+            if isinstance(raw_state_dirs, list)
+            else []
+        )
+        coding_scope: cli_logins.CodingJobScope = (
+            {
+                "agent": "acp",
+                "id": str(harness["id"]),
+                "state_dirs": state_dirs,
+            }
+            if harness is not None and self.program.agent == "acp"
+            else self.program.agent
+        )
         await self._terminal.start_long(
             ManagedRunRequest(
                 session_id=record["session_id"],
@@ -246,13 +279,14 @@ class OwnAgentJobs:
                         resume=resume,
                         brief=record["brief"],
                         model=record.get("model"),
+                        harness=harness,
                     ),
                 ),
                 timeout=3600,
                 secrets=secrets,
             ),
             LONGEST_MANAGED_SECONDS,
-            coding_job=True,
+            coding_job=coding_scope,
         )
         return True
 
@@ -283,7 +317,8 @@ class OwnAgentJobs:
         said = self._process_said(record)
         if (session := program.session(said)) is not None:
             record["session"] = session
-            record["resumable"] = record["resumable"] or record["told"] > 0
+        if record["session"] is not None and record["told"] > 0:
+            record["resumable"] = True
         if ran is None:
             lost = f"{program.name} stopped answering; how far it got is in the transcript."
             await self._ended(held, record, "unknown", error=lost)
@@ -417,8 +452,22 @@ class OwnAgentJobs:
         await self._receipts.end(record, state, self._messages(record), error=error)
         if record["command"] is not None:
             await self._terminal.stop(record["session_id"], record["command"])
+        if self.program.agent == "codex" and record.get("trouble") == "not_signed_in":
+            with contextlib.suppress(FileRefusal, OSError):
+                await self._terminal.run(
+                    record["session_id"],
+                    'rm -f "$HOME/.local/share/atlas-codex/home/auth.json"',
+                    15,
+                    record["task_id"],
+                    folder=record["folder"],
+                    coding_job="codex",
+                )
 
     def _own(self, secrets: dict[str, str]) -> dict[str, str]:
+        if self.program.agent in ("pi", "acp"):
+            return {
+                name: value for name, value in secrets.items() if not _GITHUB_TOKEN.search(name)
+            }
         return {name: value for name, value in secrets.items() if name in self.program.secrets}
 
     def _log_tail(self, record: dict[str, Any]) -> str:
@@ -433,11 +482,23 @@ class OwnAgentJobs:
         return self.program.messages(self._said(record))
 
     def _said(self, record: dict[str, Any]) -> list[Line]:
-        files = self._workspaces.files(record["task_id"], record["folder"])
+        name = f"{record['job_id']}.{_records(self.program)}.jsonl"
+        folder = self._workspaces.home() / FOLDER
+        flags = os.O_RDONLY | os.O_NOFOLLOW
         try:
-            data = files.artifact(self._output(record["job_id"])).content
-        except FileRefusal:
+            dir_fd = os.open(folder, flags | os.O_DIRECTORY)
+        except OSError:
             return []
+        try:
+            fd = os.open(name, flags | os.O_NONBLOCK, dir_fd=dir_fd)
+        except OSError:
+            return []
+        finally:
+            os.close(dir_fd)
+        with os.fdopen(fd, "rb") as file:
+            if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                return []
+            data = file.read()
         return events(data)
 
     def _process_said(self, record: dict[str, Any]) -> list[Line]:

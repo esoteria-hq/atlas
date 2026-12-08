@@ -33,6 +33,7 @@ import { FakeMessageFiles } from "./fake-message-files";
 import { FakeSentMessages } from "./fake-sent-messages";
 import { FakeRequestKeys } from "./fake-request-keys";
 import { FakeAutoReview } from "./fake-auto-review";
+import { FakeCodingHarnesses } from "./fake-coding-harnesses";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
 import { marksOf } from "./fake-task-reads";
@@ -142,13 +143,11 @@ export class FakeEngine extends FakeWorkEngine {
     });
     return letOpen;
   }
-  /** Set to refuse every correction with this reason, as when the run is stopping. */
+  /** Refuses every correction with this reason, as when the run is stopping. */
   correctionRefusal: string | null = null;
-  /** Set to refuse every message that would start a run (a send, an edit, Ask it again) with
-   * this reason, as the engine refuses one it finds invalid. */
+  /** Refuses every message that would start a run with this reason. */
   submitRefusal: string | null = null;
-  /** Files on the user's Mac, by path, that `mac_file.read` reads through the engine (the
-   * website's), from the Mac named "Priya's MacBook"; any other path is refused as the Mac would. */
+  /** Files on the user's Mac that `mac_file.read` serves for the website. */
   macFiles: Record<string, Uint8Array> = {};
   /** Each zone the website said its browser's clock is in (`rep.clock`). allow-word: rep */
   readonly clocks: string[] = [];
@@ -158,21 +157,15 @@ export class FakeEngine extends FakeWorkEngine {
   readonly sourceSetups = new FakeSourceSetups(this);
   readonly tasks = this.work.tasks;
   readonly todoItems = this.work.todoItems;
-  /**
-   * The user as `rep.get` answers: their name, mailbox, computers and time zone. allow-word: rep
-   */
+  /** The user as `rep.get` answers: name, mailbox, computers, time zone. allow-word: rep */
   rep: RepView = { name: null, mailbox: null, addresses: [], devices: [], timezone: null };
-  /**
-   * Atlas's memory of the user, as `rep.export` holds it and `rep.forget` empties it.
-   * allow-word: rep
-   */
+  /** Memory of the user (`rep.export` / `rep.forget`). allow-word: rep */
   memory: ExportedMemory = { about_you: [], notes: [], your_voice: null };
   discovery = structuredClone(NO_DISCOVERY);
   readonly discoveriesSeen: string[] = [];
   /** The month at a glance and Finance's money picture. */
   readonly money = new FakeMoneyReads();
-  /** What `starters.today` answers: none written, unless a test writes them; null leaves it
-   * unanswered. */
+  /** What `starters.today` answers; null leaves it unanswered. */
   starters: StartersTodayResult | null = structuredClone(NO_STARTERS);
   /** What Atlas knows, as memory.overview and memory.files serve it. */
   readonly whatAtlasKnows = new FakeMemoryEngine();
@@ -459,10 +452,12 @@ export class FakeEngine extends FakeWorkEngine {
    * whether words past them are left out; and a refusal `voice_memo.audio` answers instead. */
   voiceMemos: { [callId: string]: { segments: string[]; truncated: boolean } } = {};
   voiceMemoRefusal: string | null = null;
+  readonly codingHarnesses = new FakeCodingHarnesses();
 
   /** Every method of the contract, answered as the engine answers it. */
   readonly handlers: { [M in RpcMethod]: Handler<M> } = {
     ...MCP_HANDLERS,
+    ...this.codingHarnesses.handlers,
     "source.list": (_params, { answer }) => answer({ catalogue: [], connections: [] }),
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
@@ -787,11 +782,16 @@ export class FakeEngine extends FakeWorkEngine {
   private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
 
   private liveSession(sessionId: string): LiveSession {
-    let session = this.sessions.get(sessionId);
-    if (!session) {
-      session = { seq: 0, run: null, sockets: new Set(), recent: [], droppedThrough: 0 };
-      this.sessions.set(sessionId, session);
-    }
-    return session;
+    const existing = this.sessions.get(sessionId);
+    if (existing) return existing;
+    const created: LiveSession = {
+      seq: 0,
+      run: null,
+      sockets: new Set(),
+      recent: [],
+      droppedThrough: 0,
+    };
+    this.sessions.set(sessionId, created);
+    return created;
   }
 }

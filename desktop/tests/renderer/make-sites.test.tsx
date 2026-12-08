@@ -39,11 +39,11 @@ afterEach(() => {
 });
 
 describe("the shelf", () => {
-  it("draws nothing while the jobs across chats cannot be read (the contract today)", () => {
+  it("reads coding_job.list across chats and draws nothing when the engine has none", async () => {
     acrossChats(null);
     const { container, reads } = drawSites(<SitesShelf now={NOW} />);
+    await waitFor(() => expect(reads).toEqual(["coding_job.list:"]));
     expect(container).toBeEmptyDOMElement();
-    expect(reads).toEqual([]);
   });
 
   it("draws nothing, says nothing and does not retry when the engine refuses", async () => {

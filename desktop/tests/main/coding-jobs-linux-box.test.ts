@@ -211,6 +211,30 @@ describe("a coding job's box on Linux", () => {
     );
   });
 
+  it("keeps writable caches and agent state writable even when PATH also names them, and covers secrets through symlinks", () => {
+    const look = computer({
+      folders: [`${HOME}/.npm`, `${HOME}/.claude`, `${HOME}/real-tools`, `${HOME}/real-tools/.ssh`],
+      files: [`${HOME}/real-tools/.ssh/id_rsa`, `${HOME}/real-tools/.netrc`],
+      links: { [`${HOME}/linked-tools`]: `${HOME}/real-tools` },
+    });
+    const args = argsFor(look, {
+      agent: "claude_code",
+      path: `${HOME}/.npm:${HOME}/.claude:${HOME}/linked-tools`,
+    });
+
+    expect(shownAt(args, `${HOME}/.npm/pkg`)).toBe(`write ${HOME}/.npm (from ${HOME}/.npm)`);
+    expect(shownAt(args, `${HOME}/.claude/settings.json`)).toBe(
+      `write ${HOME}/.claude (from ${HOME}/.claude)`,
+    );
+    expect(shownAt(args, `${HOME}/real-tools/.ssh/id_rsa`)).toBe(
+      `empty (from ${HOME}/real-tools/.ssh)`,
+    );
+    expect(shownAt(args, `${HOME}/linked-tools/.ssh/id_rsa`)).toBe(
+      `empty (from ${HOME}/linked-tools/.ssh)`,
+    );
+    expect(shownAt(args, `${HOME}/linked-tools/.netrc`)).toBe("nothing");
+  });
+
   describe("for a job in a side copy of a Project folder", () => {
     const checkout = `${HOME}/code/billing`;
     const common = `${checkout}/.git`;

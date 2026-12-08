@@ -6,24 +6,67 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from cloud_computer import command_secrets
+from cloud_computer import cli_logins, command_secrets
 from cloud_computer.contracts_base import Contract, SessionRequest
 
 type CodingJobState = Literal[
     "waiting", "starting", "working", "done", "failed", "stopped", "unknown"
 ]
-type CodingAgentName = Literal["atlas", "claude_code", "codex"]
+type CodingAgentName = Literal["atlas", "pi", "claude_code", "codex", "acp"]
 type CodingTrouble = Literal["not_installed", "not_signed_in", "bad_key"]
 type ReplyMode = Literal["queue", "steer", "interrupt"]
+type ModelWire = Literal["responses", "messages"]
+
+
+class CodingHarnessSpec(Contract):
+    """One user-configured open-source ACP coding harness started with `agent == "acp"`."""
+
+    id: str = Field(min_length=1, max_length=32, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    name: str = Field(min_length=1, max_length=60)
+    command: str = Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._/@+:-]{1,200}$")
+    args: list[str] = Field(default_factory=list[str], max_length=16)
+    state_dirs: list[str] = Field(default_factory=list[str], max_length=4)
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, value: str) -> str:
+        return cli_logins.validate_harness_slug(value)
+
+    @field_validator("command")
+    @classmethod
+    def _command(cls, value: str) -> str:
+        if ".." in value.split("/"):
+            raise ValueError("Command path can't contain '..'.")
+        return value
+
+    @field_validator("args")
+    @classmethod
+    def _args(cls, value: list[str]) -> list[str]:
+        for arg in value:
+            if not arg or len(arg) > 200 or any(ch in arg for ch in ("\0", "\n", "\r")):
+                raise ValueError("Each harness argument must be 1..200 safe characters.")
+        return value
+
+    @field_validator("state_dirs")
+    @classmethod
+    def _state_dirs(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        for folder in value:
+            cli_logins.validate_harness_state_dir(folder)
+            if folder in seen:
+                raise ValueError(f"Duplicate state folder {folder!r}.")
+            seen.add(folder)
+        return value
 
 
 class ModelRelay(Contract):
     """Where the coding agent's model calls go: the engine's model relay, reached through the
-    server's gateway (`base_url`, to which the client adds `/responses`), and the job's own
-    token, revoked when the job ends. The machine keeps the token nowhere at rest."""
+    server's gateway (`base_url`, to which the client adds `/responses` or `/messages`), and the
+    job's own token, revoked when the job ends. The machine keeps the token nowhere at rest."""
 
     base_url: str = Field(min_length=8, max_length=500, pattern=r"^https?://[^\s]+$")
     token: str = Field(min_length=16, max_length=512, pattern=r"^[A-Za-z0-9._~+/=-]+$", repr=False)
+    wire: ModelWire = "responses"
 
 
 class CodingJobRequest(SessionRequest):
@@ -80,7 +123,10 @@ class CodingJobStart(CodingJobRequest, Attaching, _Secrets):
     )
     model_relay: ModelRelay | None = None
     # The model the user asked for, for their own coding agent alone (Atlas's is the relay's).
-    model: str | None = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    model: str | None = Field(
+        default=None, max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$"
+    )
+    harness: CodingHarnessSpec | None = None
 
     @model_validator(mode="after")
     def _relayed(self) -> "CodingJobStart":
@@ -88,6 +134,10 @@ class CodingJobStart(CodingJobRequest, Attaching, _Secrets):
             raise ValueError("Atlas's coding agent needs the model relay.")
         if self.agent == "atlas" and self.model is not None:
             raise ValueError("Atlas's coding agent works on the model relay's model alone.")
+        if self.agent == "acp" and self.harness is None:
+            raise ValueError("An ACP coding job requires a harness specification.")
+        if self.agent != "acp" and self.harness is not None:
+            raise ValueError("Only an ACP coding job takes a harness specification.")
         return self
 
 
@@ -212,3 +262,21 @@ class CodingTranscript(Contract):
     entries: list[TranscriptEntry]
     cut: bool = False
     diff: str | None = None
+
+
+class CodingDiffFile(Contract):
+    """One file changed by the coding job since it started."""
+
+    path: str
+    added: int = 0
+    removed: int = 0
+    binary: bool = False
+
+
+class CodingDiff(Contract):
+    """Changed files and bounded unified diff for a coding job."""
+
+    job_id: str
+    files: list[CodingDiffFile] = Field(default_factory=list[CodingDiffFile])
+    patch: str = ""
+    truncated: bool = False

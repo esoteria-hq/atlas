@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import AGENT_NAMES
+from atlas.coding_agent_kinds import AGENT_NAMES, acp_slug
 
 ENDED = frozenset({"done", "failed", "stopped", "unknown"})
 # How a coding agent's summary marks the question it ends its turn on, for the user to answer.
@@ -124,8 +124,8 @@ _ON_THE_MAC = {
         "{agent}'s API key was refused on the user's {computer} (the key in their own shell there)"
     ),
 }
-# The command that signs each of the user's own coding agents in on a Mac.
-_SIGN_IN = {"claude_code": "claude", "codex": "codex login"}
+# The command that signs each coding agent in on a computer.
+_SIGN_IN = {"claude_code": "claude", "codex": "codex login", "pi": "pi"}
 _TELL = ". Tell the user so plainly, and offer to "
 _ON_THE_CLOUD_COMPUTER = (
     "run the job on the cloud computer instead (launch again with where: cloud_computer) or to "
@@ -139,11 +139,12 @@ def from_the_mac(agent: str, said: Mapping[str, Any], *, cloud_computer: bool) -
     error = said.get("error")
     trouble = said.get("trouble")
     if isinstance(trouble, str) and trouble in _ON_THE_MAC:
-        name = AGENT_NAMES.get(agent, "The coding agent")
+        slug = acp_slug(agent)
+        name = AGENT_NAMES.get(agent) or (slug if slug is not None else "The coding agent")
         why = f" It said: {error}" if error else ""
         told = _ON_THE_MAC[trouble].format(
             agent=name,
-            sign_in=_SIGN_IN.get(agent, agent),
+            sign_in=_SIGN_IN.get(agent, slug or agent),
             computer=files_computer.coding_computer(),
         )
         offer = (_ON_THE_CLOUD_COMPUTER if cloud_computer else "") + _TO_ATLAS

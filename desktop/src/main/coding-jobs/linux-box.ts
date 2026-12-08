@@ -11,6 +11,7 @@ import type { MacCodingAgent } from "../../contract/generated";
 import { offLimitsOn, offLimitsRoots, SECRETS } from "../mac-files/off-limits";
 import { type JobBoxPlaces, type ProjectGit, REPOSITORY, STATE } from "./box";
 import { type Bubblewrap, boxArgs, bubblewrap, realBubblewrap } from "./bubblewrap";
+import { safeHarnessStateDirs } from "./harness-sandbox";
 import type { JobBox } from "./job-box";
 import { type Look, realLook } from "./look";
 import { socketFilter } from "./socket-filter";
@@ -43,7 +44,7 @@ export function linuxJobBox(
 ): JobBox {
   const { filter, arch, ...fixed } = computer;
   return {
-    around: ({ folder, agent, temp, project, path }) => {
+    around: ({ folder, agent, temp, project, path, stateDirs }) => {
       const program = socketFilter(arch);
       if (!program) {
         return {
@@ -54,7 +55,7 @@ export function linuxJobBox(
       const found = ready();
       if ("refused" in found) return found;
       keep(filter, program);
-      const places = { ...fixed, folder, agent, ownTemp: temp, project, path };
+      const places = { ...fixed, folder, agent, ownTemp: temp, project, path, stateDirs };
       return {
         program: "/bin/sh",
         args: [
@@ -137,11 +138,13 @@ const CACHES = [
  * personal skills (`~/.claude/skills`). */
 const AGENTS_OWN: Record<MacCodingAgent, { folders: string[]; files: RegExp | null }> = {
   atlas: { folders: [], files: null },
+  pi: { folders: [".pi"], files: null },
   claude_code: {
     folders: [".claude", ".local/state/claude", ".local/share/claude"],
     files: /^\.claude\.json/,
   },
   codex: { folders: [".codex"], files: null },
+  acp: { folders: [], files: null },
 };
 /** bubblewrap's arguments for a job's box, before the program it runs: everything after `--` is
  * the program and its own arguments. */
@@ -190,12 +193,13 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
     .split(":")
     .filter((place) => place.startsWith("/") && homes.some((each) => within(each, place)));
   const own = AGENTS_OWN[places.agent];
+  const acpStateDirs = places.agent === "acp" ? safeHarnessStateDirs(places.stateDirs) : [];
   const wanted: { at: string; show: "read" | "write" }[] = [
     ...fromPath.map((at) => ({ at, show: "read" as const })),
     ...homes.flatMap((each) =>
       MANAGERS.map((place) => ({ at: join(each, place), show: "read" as const })),
     ),
-    ...[...CACHES, ...own.folders].map((place) => ({
+    ...[...CACHES, ...own.folders, ...acpStateDirs].map((place) => ({
       at: join(home, place),
       show: "write" as const,
     })),
@@ -205,28 +209,31 @@ function usersOwn(places: LinuxBoxPlaces, look: Look): Mount[] {
       .map((name) => ({ at: join(home, name), show: "write" as const })),
   ];
   const binds = new Map<string, Mount>();
-  const covers = new Map<string, Mount>();
+  const covered = new Set<string>();
+  const covers: Mount[] = [];
   for (const { at, show } of wanted) {
     const found = look.found(at);
-    if (!found || !bindable(found.real) || binds.has(at)) continue;
-    const mountedPlaces = new Set([found.real, at]);
-    for (const place of mountedPlaces) {
-      binds.set(place, { at: place, show, from: found.real });
+    if (!found || !bindable(found.real)) continue;
+    for (const place of new Set([found.real, at])) {
+      const existing = binds.get(place);
+      if (!existing || (existing.show === "read" && show === "write")) {
+        binds.set(place, { at: place, show, from: found.real });
+      }
     }
     if (!found.folder) continue;
     for (const secret of SECRETS) {
-      const place = join(found.real, secret);
-      const inside = look.found(place);
+      const inside = look.found(join(found.real, secret));
       if (!inside) continue;
-      for (const mounted of mountedPlaces) {
-        const covered = join(mounted, secret);
-        if (!covers.has(covered))
-          covers.set(covered, inside.folder ? empty(covered) : nothing(covered));
+      for (const root of new Set([found.real, at])) {
+        const place = join(root, secret);
+        if (covered.has(place)) continue;
+        covered.add(place);
+        covers.push(inside.folder ? empty(place) : nothing(place));
       }
     }
   }
   const sorted = [...binds.values()].sort((one, other) => (one.at < other.at ? -1 : 1));
-  return [...sorted, ...covers.values()];
+  return [...sorted, ...covers];
 }
 
 /** What a job in a side copy of a Project folder sees of the project's git folder (C), whose

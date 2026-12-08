@@ -165,3 +165,34 @@ def test_a_coding_jobs_sandbox_holds_only_its_coding_agents_own_folders(
         assert arguments.index(str(home / name)) > arguments.index(str(home / ".local"))
     # Only the descriptors bound are passed: one unbound would lead out of the sandbox.
     assert {str(fd) for fd in passed} == set(bound.values())
+
+
+@pytest.mark.parametrize(
+    ("agent", "expected"),
+    [
+        ("atlas", (".local/share/opencode", ".local/state/opencode")),
+        ("claude_code", (cli_logins.CLAUDE_CODE_FOLDER,)),
+        ("codex", (cli_logins.CODEX_FOLDER,)),
+    ],
+)
+def test_each_coding_agent_sandbox_mounts_only_its_own_folders(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    agent: str,
+    expected: tuple[str, ...],
+) -> None:
+    launched: list[list[str]] = []
+
+    async def launch(arguments: list[str], *_: object, **__: object) -> NoReturn:
+        launched.append(arguments)
+        raise OSError("Not started in a test.")
+
+    monkeypatch.setattr(terminal, "spawn_registered", launch)
+    sandboxed = LocalTerminal(tmp_path / "work", sandbox=True)
+    home = sandboxed.workspaces.home()
+    with pytest.raises(OSError):
+        asyncio.run(sandboxed.run("a", "true", 30, "task-1", folder="chats/Site", coding_job=agent))
+
+    [arguments] = launched
+    bound = {arguments[at + 2] for at, word in enumerate(arguments) if word == "--bind-fd"}
+    assert bound == {str(home / name) for name in expected}

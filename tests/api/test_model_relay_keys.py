@@ -103,3 +103,55 @@ def test_on_a_subscription_with_no_key_a_coding_jobs_call_says_coding_needs_a_ke
     said = answer.json()["error"]["message"]
     assert f"On your {plan} subscription" in said
     assert "a coding job still needs an AI key" in said and "Settings › Model" in said
+
+
+def test_on_the_own_key_plan_an_anthropic_key_never_bills_esoterias_key_on_responses(
+    browser: TestClient,
+    fake_openai: FakeOpenAI,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    claude_key = "sk-ant-api03-own-plan-key"
+    fake = FakeProviders(keys={claude_key})
+    fake_openai.reply("Should never bill Esoteria.")
+    own_model.use_http(fake)
+    try:
+        model_keys.remember_plan(database, "own-key")
+        model_keys.save(database, "anthropic", "claude-sonnet-5-5", SecretStr(claude_key), now=NOW)
+        token = coding_job_tokens.mint(
+            database, job_id="job-own-plan", task_id=job_task.id, now=NOW
+        )
+        answer = relay_call(browser, token, opencode_asks())
+    finally:
+        own_model.use_http(None)
+
+    assert answer.status_code == 503
+    assert fake_openai.requests == []
+    assert "Anthropic" in answer.json()["error"]["message"]
+
+
+def test_a_self_hosted_gemini_key_says_gemini_cant_run_coding_jobs_yet(
+    monkeypatch: pytest.MonkeyPatch,
+    database: sqlite3.Connection,
+    job_task: tasks.Task,
+) -> None:
+    from atlas.api.app import create_app
+
+    for name in ("OPENAI_API_KEY", "MOONSHOT_API_KEY", "DEEPSEEK_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    gemini_key = "AIzaSy-the-users-own-gemini-key"
+    fake = FakeProviders(keys={gemini_key})
+    own_model.use_http(fake)
+    try:
+        model_keys.save(database, "gemini", "gemini-3-flash", SecretStr(gemini_key), now=NOW)
+        with rep_client(create_app()) as engine:
+            now = time.time()
+            token = coding_job_tokens.mint(database, job_id="job-gem", task_id=job_task.id, now=now)
+            answer = relay_call(engine, token, opencode_asks())
+    finally:
+        own_model.use_http(None)
+
+    assert answer.status_code == 503
+    said = answer.json()["error"]["message"]
+    assert "Gemini" in said and "coding jobs" in said
+    assert "no AI to run on yet" not in said

@@ -65,6 +65,40 @@ describe("a coding job's box profile", () => {
     }
   });
 
+  it("keeps each coding agent's credentials and state private from the other agents", () => {
+    const profileOf = (agent: MacCodingAgent) =>
+      jobBoxProfile({
+        folder,
+        home,
+        accountHome: home,
+        atlasFolders: [`${home}/Library/Application Support/Atlas`, `${home}/.atlas`],
+        programs: [],
+        temp: "/private/var/folders/xy/T",
+        ownTemp: "/private/tmp/atlas-0123456789ab",
+        agent,
+      });
+
+    for (const path of [
+      `${home}/.claude/.credentials.json`,
+      `${home}/.claude/settings.json`,
+      `${home}/.claude.json`,
+      `${home}/.codex/auth.json`,
+    ]) {
+      expect(readable("atlas")(path), `atlas read ${path}`).toBe(false);
+      expect(writesFile(profileOf("atlas"))(path), `atlas write ${path}`).toBe(false);
+    }
+
+    expect(readable("claude_code")(`${home}/.claude/.credentials.json`)).toBe(true);
+    expect(writesFile(profileOf("claude_code"))(`${home}/.claude.json`)).toBe(true);
+    expect(readable("claude_code")(`${home}/.codex/auth.json`)).toBe(false);
+    expect(writesFile(profileOf("claude_code"))(`${home}/.codex/auth.json`)).toBe(false);
+
+    expect(readable("codex")(`${home}/.codex/auth.json`)).toBe(true);
+    expect(writesFile(profileOf("codex"))(`${home}/.codex/auth.json`)).toBe(true);
+    expect(readable("codex")(`${home}/.claude/.credentials.json`)).toBe(false);
+    expect(writesFile(profileOf("codex"))(`${home}/.claude.json`)).toBe(false);
+  });
+
   it("writes no branch another worktree has checked out, nor moves a folder it is in, its own Work branch still", () => {
     const common = `${home}/code/billing/.git`;
     const lines = jobBoxProfile({
@@ -227,6 +261,29 @@ function readsFile(profile: string): (path: string) => boolean {
   const filter = /\((regex #"((?:[^"\\]|\\.)*)"|subpath "((?:[^"\\]|\\.)*)")\)/g;
   const rules = profile.split("\n").flatMap((line) => {
     const verdict = /^\((allow|deny) file-read\* /.exec(line)?.[1];
+    if (verdict === undefined) return [];
+    const matches = [...line.matchAll(filter)].map(([, , regex, subpath]) =>
+      regex !== undefined
+        ? (path: string) => new RegExp(regex.replace(/\\"/g, '"')).test(path)
+        : (path: string) => {
+            const root = (subpath ?? "").replace(/\\(.)/g, "$1");
+            return path === root || path.startsWith(`${root}/`);
+          },
+    );
+    return [{ allows: verdict === "allow", matches }];
+  });
+  return (path) =>
+    rules.reduce(
+      (allowed, rule) => (rule.matches.some((matches) => matches(path)) ? rule.allows : allowed),
+      true,
+    );
+}
+
+function writesFile(profile: string): (path: string) => boolean {
+  const filter = /\((regex #"((?:[^"\\]|\\.)*)"|subpath "((?:[^"\\]|\\.)*)")\)/g;
+  const rules = profile.split("\n").flatMap((line) => {
+    if (line === "(deny file-write*)") return [{ allows: false, matches: [() => true] }];
+    const verdict = /^\((allow|deny) file-write\* /.exec(line)?.[1];
     if (verdict === undefined) return [];
     const matches = [...line.matchAll(filter)].map(([, , regex, subpath]) =>
       regex !== undefined
