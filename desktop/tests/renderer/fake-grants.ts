@@ -65,6 +65,12 @@ export class FakeComputer {
   macRoute: boolean | null = null;
   /** This Mac's Glances switch: off until switched; null for a computer that isn't a Mac. */
   glances: boolean | null = null;
+  /** Custom blocked apps/hosts and temporary pause timestamp for Glances. */
+  glancePrivacy = {
+    apps: [] as string[],
+    hosts: [] as string[],
+    pausedUntil: null as number | null,
+  };
   /** What the window had the Glances waiting on this Mac do (Forget everything): "held" (sending
    * stopped and the outbox emptied) and "released"; a test may add its engine's steps between. */
   glanceSteps: string[] = [];
@@ -206,6 +212,22 @@ export class FakeComputer {
           if (this.glanceStepFails === "released")
             throw new Error("Main couldn't let the Glances go.");
           this.glanceSteps.push("released");
+        },
+        glancePrivacy: async () => ({
+          apps: [...this.glancePrivacy.apps],
+          hosts: [...this.glancePrivacy.hosts],
+          pausedUntil: this.glancePrivacy.pausedUntil,
+        }),
+        setGlanceBlocked: async (apps, hosts) => {
+          this.glancePrivacy = { ...this.glancePrivacy, apps: [...apps], hosts: [...hosts] };
+          return { ...this.glancePrivacy };
+        },
+        pauseGlances: async (minutes) => {
+          this.glancePrivacy = {
+            ...this.glancePrivacy,
+            pausedUntil: minutes && minutes > 0 ? Date.now() + minutes * 60_000 : null,
+          };
+          return { ...this.glancePrivacy };
         },
       },
       grants: {

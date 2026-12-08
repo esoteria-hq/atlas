@@ -400,6 +400,8 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   exportData(): Promise<Uint8Array>;
   /** Deletes every session and the user's memory, now. */
   forgetEverything(): Promise<Forgotten>;
+  /** Deletes stored Glances history and empties this computer's Glances outbox. */
+  clearGlances(): Promise<number>;
   /** Which of the chat pieces the engine backs one by one this Atlas backs. */
   chatExtras(): Promise<ChatExtras>;
   /** The files published for a session, newest first, and the old Projects' moved folders. */

@@ -464,6 +464,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...healthHandlers(this),
     "desktop.beats": ({ beats }, { answer }) => answer({ kept: beats.length }),
     "desktop.glances": ({ glances }, { answer }) => answer({ kept: glances.length }),
+    "desktop.glances_clear": (_params, { answer }) => answer({ cleared: 0 }),
     ...pageHandlers(this),
     ...this.autoReview.handlers,
     ...this.autoReviewNumbers.handlers,

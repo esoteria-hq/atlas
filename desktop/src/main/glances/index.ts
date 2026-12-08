@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { atlasHome } from "../atlas-home";
+import { readGlancePrivacy, writeGlanceBlocked, writeGlancePausedUntil } from "../desktop-state";
 import { readThisDevice } from "../device/this-device";
 import type { Helper } from "../helper";
 import { type AccountsLine, followConnectedAccounts } from "./app-accounts";
@@ -23,6 +24,7 @@ export interface Glances {
 
 const outboxFolder = () => join(atlasHome(), "glance-outbox");
 let running: GlanceOutbox | null = null;
+let activeWatcher: GlanceWatcher | null = null;
 
 export function startGlances({
   helper,
@@ -56,7 +58,11 @@ export function startGlances({
     platform: process.platform,
     pressing,
     accounts: accounts.current,
+    blocked: () => readGlancePrivacy(),
   });
+  activeWatcher = watcher;
+  const initialPrivacy = readGlancePrivacy();
+  watcher.pauseUntil(initialPrivacy.pausedUntil);
   outbox.start();
   watcher.switched(on);
   return {
@@ -67,6 +73,7 @@ export function startGlances({
     },
     moved: (event) => watcher.moved(event),
     stop: () => {
+      if (activeWatcher === watcher) activeWatcher = null;
       watcher.switched(false);
       outbox.stop();
       accounts.stop();
@@ -86,11 +93,39 @@ export function releaseGlanceOutbox(): void {
   running?.release();
 }
 
+function currentPrivacy() {
+  const state = readGlancePrivacy();
+  if (state.pausedUntil !== null && state.pausedUntil <= Date.now()) {
+    return { ...state, pausedUntil: null };
+  }
+  return state;
+}
+
 /** window.atlas.mac's Forget everything: held and emptied before the engine forgets, let go once it
  * is done (or failed), so nothing waiting here from before reaches it after. */
 export function answerGlanceHolds(): void {
   answer(macEdge, {
     holdGlances: () => holdGlanceOutbox(),
     releaseGlances: () => releaseGlanceOutbox(),
+    glancePrivacy: () => currentPrivacy(),
+    setGlanceBlocked: (_event, apps: unknown, hosts: unknown) => {
+      const appList = Array.isArray(apps)
+        ? apps.filter((x): x is string => typeof x === "string")
+        : [];
+      const hostList = Array.isArray(hosts)
+        ? hosts.filter((x): x is string => typeof x === "string")
+        : [];
+      writeGlanceBlocked({ apps: appList, hosts: hostList });
+      return currentPrivacy();
+    },
+    pauseGlances: (_event, minutes: unknown) => {
+      const until =
+        typeof minutes === "number" && Number.isFinite(minutes) && minutes > 0
+          ? Date.now() + Math.round(minutes * 60_000)
+          : null;
+      writeGlancePausedUntil(until);
+      activeWatcher?.pauseUntil(until);
+      return currentPrivacy();
+    },
   });
 }

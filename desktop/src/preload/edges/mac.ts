@@ -11,6 +11,12 @@ import type {
 import type { FilesOpenParams } from "../../contract/generated";
 import { edge, invoke } from "../edge";
 
+export interface GlancePrivacy {
+  apps: string[];
+  hosts: string[];
+  pausedUntil: number | null;
+}
+
 declare module "../bridge" {
   interface AtlasBridge {
     /** The apps Atlas reaches on this Mac (none off a Mac), switched on and off by the user. */
@@ -54,6 +60,12 @@ declare module "../bridge" {
       holdGlances(): Promise<void>;
       /** Once the engine has forgotten, or failed to: Glances are kept and sent again. */
       releaseGlances(): Promise<void>;
+      /** Custom blocked apps/sites and active temporary pause timestamp (epoch ms or null). */
+      glancePrivacy(): Promise<GlancePrivacy>;
+      /** Replace the custom Glances blocklist for this computer; returns the saved state. */
+      setGlanceBlocked(apps: string[], hosts: string[]): Promise<GlancePrivacy>;
+      /** Temporarily pause Glances for `minutes` (or pass null / 0 to resume now). */
+      pauseGlances(minutes: number | null): Promise<GlancePrivacy>;
     };
   }
 }
@@ -75,4 +87,7 @@ export const macEdge = edge("mac", {
   switchGlances: invoke("atlas:mac-glances-switch", 1),
   holdGlances: invoke("atlas:mac-glances-hold"),
   releaseGlances: invoke("atlas:mac-glances-release"),
+  glancePrivacy: invoke("atlas:mac-glances-privacy"),
+  setGlanceBlocked: invoke("atlas:mac-glances-blocked", 2),
+  pauseGlances: invoke("atlas:mac-glances-pause", 1),
 });

@@ -149,6 +149,9 @@ const ONLY_ON_A_COMPUTER: Pick<
     switchGlances: async () => null,
     holdGlances: async () => undefined,
     releaseGlances: async () => undefined,
+    glancePrivacy: async () => ({ apps: [], hosts: [], pausedUntil: null }),
+    setGlanceBlocked: async (apps, hosts) => ({ apps, hosts, pausedUntil: null }),
+    pauseGlances: async () => ({ apps: [], hosts: [], pausedUntil: null }),
   },
   capsule: {
     onView: nothing,

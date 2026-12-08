@@ -12,7 +12,7 @@ import {
 import type { HelperRequest } from "../helper/client";
 import type { FocusEvent, HelperReply } from "../helper/protocol";
 import { type ConnectedAccounts, isUnconnectedAccount } from "./app-accounts";
-import { GLANCE_NEVER_READ, isNeverRead } from "./never-read";
+import { type GlanceBlocklist, isNeverRead, mergedNeverRead } from "./never-read";
 import { KeptPages, type PageRead } from "./near-copies";
 import type { GlanceOutbox } from "./outbox";
 import type { GlanceTally } from "./tally";
@@ -49,6 +49,8 @@ export interface GlanceWatcherOptions {
    * hold it up, so the read waits until the press is done. */
   pressing(): boolean;
   accounts(): ConnectedAccounts;
+  /** User-added apps and hosts Glances should never read. */
+  blocked?: () => Partial<GlanceBlocklist>;
 }
 
 /** Off: the switch is off. Waiting: on, but Accessibility isn't granted (or the helper couldn't
@@ -65,16 +67,49 @@ export class GlanceWatcher {
   private generation = 0;
   private accessChecks: ReturnType<typeof setInterval> | undefined;
   private pause: ReturnType<typeof setTimeout> | undefined;
+  private resumeTimer: ReturnType<typeof setTimeout> | undefined;
+  private pausedUntilMs: number | null = null;
   private reading = false;
   private readAgain = false;
   private readonly pages = new KeptPages();
 
   constructor(private readonly options: GlanceWatcherOptions) {}
 
+  /** Temporarily pause Glances until `epochMs` (or pass null to resume immediately). */
+  pauseUntil(epochMs: number | null): void {
+    clearTimeout(this.resumeTimer);
+    this.resumeTimer = undefined;
+    const now = this.options.now();
+    if (epochMs !== null && epochMs > now) {
+      this.pausedUntilMs = epochMs;
+      clearTimeout(this.pause);
+      const wait = Math.min(epochMs - now, 2_147_483_647);
+      this.resumeTimer = setTimeout(() => {
+        this.pausedUntilMs = null;
+        this.resumeTimer = undefined;
+        if (this.phase === "watching") this.moved({ event: "click" });
+      }, wait);
+      return;
+    }
+    this.pausedUntilMs = null;
+    if (this.phase === "watching") this.moved({ event: "click" });
+  }
+
+  private isPaused(): boolean {
+    if (this.pausedUntilMs === null) return false;
+    if (this.options.now() >= this.pausedUntilMs) {
+      this.pausedUntilMs = null;
+      return false;
+    }
+    return true;
+  }
+
   switched(on: boolean): void {
     if (!GLANCE_PLATFORMS.has(this.options.platform)) return;
     if (!on) {
       clearInterval(this.accessChecks);
+      clearTimeout(this.resumeTimer);
+      this.resumeTimer = undefined;
       this.stopWatching("off");
       this.phase = "off";
       return;
@@ -87,7 +122,7 @@ export class GlanceWatcher {
 
   /** The user moved on: the window is read once their moves pause; moving to Atlas reads none. */
   moved(event: MoveEvent): void {
-    if (this.phase !== "watching") return;
+    if (this.phase !== "watching" || this.isPaused()) return;
     clearTimeout(this.pause);
     if ("pid" in event && event.pid === this.options.ownPid) return;
     this.pause = setTimeout(() => void this.read(), PAUSE_MS);
@@ -122,6 +157,7 @@ export class GlanceWatcher {
 
   /** One read at a time; moves while one is under way read again once it is done. */
   private async read(): Promise<void> {
+    if (this.isPaused()) return;
     if (this.options.pressing()) {
       this.moved({ event: "click" });
       return;
@@ -132,12 +168,14 @@ export class GlanceWatcher {
     }
     this.reading = true;
     const generation = this.generation;
+    const extraBlocked = this.options.blocked?.();
     try {
       const reply = await this.options.helper.request({
         cmd: "window-text",
-        blocked: GLANCE_NEVER_READ,
+        blocked: mergedNeverRead(extraBlocked),
       });
-      if (generation === this.generation) await this.consider(reply);
+      if (generation === this.generation && !this.isPaused())
+        await this.consider(reply, extraBlocked);
     } catch (error) {
       console.warn(`[glances] a Glance wasn't kept: ${String(error)}`);
     } finally {
@@ -149,7 +187,10 @@ export class GlanceWatcher {
     }
   }
 
-  private async consider(reply: HelperReply): Promise<void> {
+  private async consider(
+    reply: HelperReply,
+    extraBlocked?: Partial<GlanceBlocklist>,
+  ): Promise<void> {
     const { tally } = this.options;
     if (!reply.ok) {
       if (NEVER_READ_REFUSALS.has(reply.error)) tally.neverRead += 1;
@@ -158,7 +199,7 @@ export class GlanceWatcher {
     }
     const read = windowTextOf(reply);
     if (!read) return;
-    if (read.pid === this.options.ownPid || isNeverRead(read)) {
+    if (read.pid === this.options.ownPid || isNeverRead(read, extraBlocked)) {
       tally.neverRead += 1;
       return;
     }

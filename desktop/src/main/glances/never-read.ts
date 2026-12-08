@@ -62,24 +62,41 @@ const HEALTH = [
   "nhsapp.service.nhs.uk",
 ];
 
+export interface GlanceBlocklist {
+  apps: string[];
+  hosts: string[];
+}
+
 /** The `blocked` every `window-text` carries. */
-export const GLANCE_NEVER_READ = {
+export const GLANCE_NEVER_READ: GlanceBlocklist = {
   apps: [...CAPTURE_BLOCKLIST.apps],
   hosts: [...CAPTURE_BLOCKLIST.hosts, ...BANKS, ...PAYROLL, ...HEALTH],
 };
 
+/** Combine the built-in never-read list with the user's own blocked apps and hosts. */
+export function mergedNeverRead(extra?: Partial<GlanceBlocklist>): GlanceBlocklist {
+  if (!extra || (!extra.apps?.length && !extra.hosts?.length)) return GLANCE_NEVER_READ;
+  const apps = [
+    ...new Set([...GLANCE_NEVER_READ.apps, ...(extra.apps ?? []).map((a) => a.toLowerCase())]),
+  ];
+  const hosts = [
+    ...new Set([...GLANCE_NEVER_READ.hosts, ...(extra.hosts ?? []).map((h) => h.toLowerCase())]),
+  ];
+  return { apps, hosts };
+}
+
 /** Whether a read of this window is one a Glance never keeps, checked again on what the helper
  * answered so nothing on the list leaves the Mac even from a helper that didn't check. */
-export function isNeverRead(read: { app: string; bundleId?: string; url?: string }): boolean {
+export function isNeverRead(
+  read: { app: string; bundleId?: string; url?: string },
+  extra?: Partial<GlanceBlocklist>,
+): boolean {
+  const list = mergedNeverRead(extra);
   const app = read.app.toLowerCase();
   const bundleId = read.bundleId?.toLowerCase();
-  if (GLANCE_NEVER_READ.apps.some((entry) => app.startsWith(entry) || bundleId === entry))
-    return true;
+  if (list.apps.some((entry) => app.startsWith(entry) || bundleId === entry)) return true;
   const host = hostOf(read.url);
-  return (
-    host !== null &&
-    GLANCE_NEVER_READ.hosts.some((entry) => host === entry || host.endsWith(`.${entry}`))
-  );
+  return host !== null && list.hosts.some((entry) => host === entry || host.endsWith(`.${entry}`));
 }
 
 /** A page address's host, lowercase and without a final dot; null for none or one that isn't a URL. */

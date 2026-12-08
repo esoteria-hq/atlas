@@ -121,6 +121,25 @@ export function accountSources(engine: EngineClient): Reads<"account"> {
         await release();
       }
     },
+    clearGlances: async () => {
+      const release = () =>
+        window.atlas.mac
+          .releaseGlances()
+          .catch((error: unknown) =>
+            console.warn(`Clear Glances couldn't let this Mac's Glances go: ${reason(error)}`),
+          );
+      const held = await attempt(window.atlas.mac.holdGlances());
+      if (!held.ok) {
+        await release();
+        throw new Error(reason(held.error));
+      }
+      try {
+        const cleared = await engine.once("desktop.glances_clear", {}).then(answerOf);
+        return cleared.cleared;
+      } finally {
+        await release();
+      }
+    },
   };
 }
 

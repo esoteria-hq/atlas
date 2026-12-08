@@ -4684,6 +4684,16 @@ export interface DesktopGlancesResult {
   kept: number;
 }
 
+/** Delete every stored Glance and its index entries. */
+export interface DesktopGlancesClearParams {
+  request_key?: string | null;
+}
+
+export interface DesktopGlancesClearResult {
+  /** How many Glances were deleted. */
+  cleared: number;
+}
+
 // atlas.api.contracts.device: WS /device: the device line's frames, a Device → the engine and back,
 // and each ask's params and result
 // (docs/adr/2026-10-10-the-server-asks-the-reps-mac-over-a-line-the-mac-opens.md).
@@ -13405,6 +13415,8 @@ export interface RpcMethods {
    * day; refused from a Device whose Glances switch is off.
    */
   "desktop.glances": { params: DesktopGlancesParams; result: DesktopGlancesResult };
+  /** Delete every Glance stored on the server and empty the Glances search index. */
+  "desktop.glances_clear": { params: DesktopGlancesClearParams; result: DesktopGlancesClearResult };
   /** Record actual Home visibility of a useful discovery. */
   "discovery.seen": { params: DiscoverySeenParams; result: DiscoverySeenResult };
   /** Read initial-discovery coverage and useful findings. */
