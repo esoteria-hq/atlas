@@ -6,6 +6,8 @@
 export const MAX_HEADER = 1024 * 1024;
 /** The most UTF-16 code units (a string's length) a `text` or `copied` carries. */
 export const MAX_TEXT = 256 * 1024;
+/** The longest address, in UTF-16 code units, a `nav` carries. */
+export const MAX_URL = 8192;
 const MAX_JPEG = 8 * 1024 * 1024;
 const MAX_SIDE = 16_384;
 const MAX_SCALE = 16;
@@ -23,19 +25,24 @@ export type Keys = "mac" | "pc";
  * `frame`: a picture of the page in front, a JPEG in the page's own shape; `seq` rises with each
  * frame. `status`: whether a Chrome runs for the task (`closed`: none now; frames start again when
  * one does) and whether it is open in a window of its own too. `copied`: the page's selection,
- * answering a `copy`.
+ * answering a `copy`. `page`: the address and title of the tab shown, on connect and on change.
+ * `go_refused`: a `nav` `go` to `url` wasn't sent to the page, an address Atlas's browser doesn't
+ * open (one on this computer or its network); the page stays.
  */
 export type ToViewer =
   | { type: "frame"; seq: number; jpeg: Uint8Array }
   | { type: "status"; chrome: "live" | "closed"; window: boolean }
-  | { type: "copied"; text: string };
+  | { type: "copied"; text: string }
+  | { type: "page"; url: string; title: string }
+  | { type: "go_refused"; url: string };
 
 /**
  * `view`: the drawing area in CSS pixels, the pixel ratio and the user's keys, first and on every
  * resize. `pointer`: where on frame `seq`'s picture, 0 to 1 from its top left; `dx`, `dy` a
  * wheel's deltas in CSS pixels, 0 otherwise. `key`: a key as the DOM saw it; text an input method
  * composes goes as `text`, which is inserted at the page's caret, as a paste is. `copy`: copy the
- * selection out; `cut` deletes it after.
+ * selection out; `cut` deletes it after. `nav`: the browser bar's back, forward, reload, or `go`
+ * to `url` (empty for the others).
  */
 export type FromViewer =
   | { type: "view"; width: number; height: number; scale: number; keys: Keys }
@@ -62,7 +69,10 @@ export type FromViewer =
       location: number;
     }
   | { type: "text"; text: string }
-  | { type: "copy"; cut: boolean };
+  | { type: "copy"; cut: boolean }
+  | { type: "nav"; action: NavAction; url: string };
+
+export type NavAction = "back" | "forward" | "reload" | "go";
 
 export class FrameRefused extends Error {}
 
@@ -193,6 +203,20 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
       return { type: "copied", text: string(header, "text", MAX_TEXT) };
     },
   ],
+  [
+    0x04,
+    (header, body) => {
+      noBody(body);
+      return { type: "page", url: string(header, "url"), title: string(header, "title") };
+    },
+  ],
+  [
+    0x05,
+    (header, body) => {
+      noBody(body);
+      return { type: "go_refused", url: string(header, "url", MAX_URL) };
+    },
+  ],
 ]);
 
 const FROM_VIEWER: {
@@ -259,6 +283,17 @@ const FROM_VIEWER: {
     (header, body) => {
       noBody(body);
       return { type: "copy", cut: bool(header, "cut") };
+    },
+  ],
+  nav: [
+    0x46,
+    (header, body) => {
+      noBody(body);
+      return {
+        type: "nav",
+        action: oneOf(header, "action", ["back", "forward", "reload", "go"] as const),
+        url: string(header, "url", MAX_URL),
+      };
     },
   ],
 };

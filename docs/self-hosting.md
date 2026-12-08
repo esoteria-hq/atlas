@@ -16,6 +16,9 @@ app: in Applications on a Mac, and on Linux as `~/Applications/Atlas.AppImage`
 with an entry in your apps menu. Open Atlas and it connects with no sign-in.
 Running it again updates Atlas; `--uninstall` removes it.
 
+Atlas compiles the Canvases it writes with Node.js, so install Node.js 24 on the computer Atlas
+runs on to have them; the installer adds the TypeScript they compile with.
+
 Where Linux has no systemd user session, such as a Docker container or WSL
 without systemd, the installer starts Atlas itself. After a restart, start it
 again with `~/.local/share/atlas/atlas-service start`. In Docker, Atlas's browser
@@ -229,7 +232,7 @@ To keep it in a folder of your own instead, give the folder to the container's u
 (`sudo chown -R 1000:1000 <folder>`), and mount it with `-v <folder>:/data`.
 Choose your AI in **Settings → Model**: your own AI key works as it is. The
 chat's side pane shows Atlas's browser from a container too, and you take it
-over there. Only Show Atlas's browser, which opens it in a window of its own,
+over there. Only Open in a window, which opens it in a window of its own,
 needs a screen, and a container has none.
 
 Each new message in a chat carries on in the same Atlas's Chrome, on the page

@@ -34,6 +34,7 @@ def stand_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str) -> Path
     log = tmp_path / "starts.log"
     script = tmp_path / "compile.mjs"
     script.write_text(_STAND_IN % (json.dumps(str(log)), json.dumps(mode)))
+    (tmp_path / "node_modules" / "typescript").mkdir(parents=True)
     monkeypatch.setattr(paths, "canvas_compiler", lambda: (script, tmp_path))
     return log
 

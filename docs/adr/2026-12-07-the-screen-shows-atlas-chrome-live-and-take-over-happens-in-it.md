@@ -84,6 +84,61 @@ back in Atlas's browser pane.
   go as `text`. One service rule swaps Command and Control when the user's keys and Chrome's
   computer differ, since the app on a Mac may watch Atlas on a Linux server.
 
+## Amendment (2026-12-07): a plain browser
+
+At the user's request the pane looks and works like a normal browser, with no tab list and no step
+list. This reverses two choices above. It builds on #258
+(`docs/adr/2026-12-08-showing-atlass-browser-lets-the-user-watch.md`) as the decision above does:
+where the two differ, #258 wins.
+
+- **Layout, while watching.** The page is laid out at the pane's size while anyone watches, not
+  only while the user holds it: at least 768 wide, scaled below that, as on Take over. While Atlas
+  holds the task the pixel ratio stays Atlas's own (`BrowserScreen.layout`), since a pixel
+  observation refuses any other (`browser_pixels.Pixels._remember`), and the layout changes only
+  between Atlas's steps: the follower changes it only while no browser request of the task's is
+  under way (`OwnedBrowser.requests`), holding the task's mutex so a request that starts meanwhile
+  waits before it acts. That is the same gap Show, Take over and Hand back wait for (#258), one
+  helper (`Browsers.between_steps`): they wait for the step under way outside the lock every task's
+  browser shares, while the pane neither waits nor takes that lock, keeping the layout it has until
+  a gap comes. Once the last viewer leaves, Atlas's own layout
+  comes back the same way, or after 60 s at the latest; a viewer arriving before then keeps the
+  pane's layout and the picture, and a task with no Chrome has nothing to wait for. A layout change between steps can't
+  mislead a pixel click: an observation binds the page's width and height, so one taken before the
+  change is refused ("Use LocatePageTarget again") and Atlas looks again
+  (`docs/adr/2026-10-12-browser-pixel-clicks-use-fresh-task-observations.md`). Numbered clicks
+  find their element as they act. What does change is what Atlas sees: a narrower page, which may
+  show a site's smaller layout.
+- **A viewer opens a closed Chrome.** A viewer arriving while the task's Chrome is closed starts it
+  headless on its last page and form, as a browser request would, but holding nothing: watching
+  keeps it for the ordinary 10 idle minutes and it closes as an idle one does. Not for a deleted
+  task, one with no page yet, when the room limit is reached, while another task waits in the
+  display queue, or while memory runs low; then the pane says it is closed,
+  on the pane's own colour. This reverses "a viewer never starts one" (The socket follows Chrome),
+  so that the pane a user opens after Atlas answered shows the page.
+- **Three more messages.** To the viewer, `page` (0x04, the shown tab's `url` and `title`, on
+  connect and on change, each with private fills' values hidden and cut to 8,192 UTF-16 units),
+  for the bar's address. From the viewer, `nav` (0x46, `action` back, forward, reload or go, and
+  `url`, at most 8,192 UTF-16 units, empty but for go), let through only while the user holds the
+  task like other input. `go` opens only http or https with a host and no name or password in it,
+  that the browsing proxy would carry as for a page Atlas opens (its host resolved, never this
+  computer, its network unless allowed, or a cloud's metadata address); anything else is answered
+  `go_refused` (0x05, its `url`) and the page stays.
+- **The pane.** Under the header, back, forward, reload and the address (host, then the path
+  dimmed), dimmed and inert while Atlas holds the task; the page fills the pane to its foot on the
+  pane's own colour; the foot says "Click the page to take over", #258's watching line while a
+  window is shown, or that the user has the browser (and in its own window, when Show opened one),
+  with "Open in a window" at its end. Open in a window is #258's Show: the behaviour is #258's, and
+  only the pane's label differs, at the user's request. It is offered while Atlas holds the browser
+  and while the user does, but not while a window is already shown; a window to watch while Atlas
+  keeps working, refused as Show is while the page holds what Atlas filled in. The foot's lines wrap rather than cut short, so #258's
+  watching line reads whole, and while the window opens the foot offers no click.
+  "Opening Atlas's browser…" has one wording and one place, over the page area: while Show's
+  window opens (#258's Opening, which said it in the pane's status line before) and while Atlas is
+  browsing right now (the chat's entry lit) and its Chrome isn't up yet, never once Chrome can't
+  start. The page is what is opening either way, so the line sits where the page will be, and the
+  cards' Screen says it in the same place. With no page the foot offers no click. An address the
+  bar won't open says "Atlas's browser can't open that address" and keeps what was typed.
+
 ## Considered options
 
 - **Chrome's protocol to the renderer, the renderer driving the screencast.** The desktop would
@@ -101,7 +156,8 @@ back in Atlas's browser pane.
 ## Consequences
 
 - **Text is small while watching** a 1920-wide page in a side pane; it reads at the pane's size
-  once the user takes over.
+  once the user takes over. (Superseded by the amendment: watching lays the page out at the
+  pane's size too.)
 - **What a screencast can't show needs the window**: native select lists, autofill, permission
   prompts, file pickers. Show Atlas's browser is for those, and needs a screen; to use a dropdown
   there the user presses Take over, which keeps that window.

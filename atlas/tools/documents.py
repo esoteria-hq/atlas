@@ -453,6 +453,13 @@ def _as_a_deck_rebuilds(kept: dict[str, Any], published: str) -> dict[str, Any]:
 
 
 def _rebuilt(args: JsonObject, kept: dict[str, Any]) -> JsonObject | str:
+    kept = {
+        **kept,
+        "sheets": [
+            {k: v for k, v in sheet.items() if k != "expected"}
+            for sheet in cast(list[dict[str, Any]], kept.get("sheets") or [])
+        ],
+    }
     given = {k: args[k] for k in _BUILT_FROM if k in args}
     if "sheets" in given:
         given["sheets"] = _merged_sheets(kept.get("sheets") or [], given["sheets"])

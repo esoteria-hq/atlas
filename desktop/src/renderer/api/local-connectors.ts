@@ -188,6 +188,18 @@ function useOnCloudComputer(): boolean {
   return place.data === true;
 }
 
+/** Whether Atlas's Chrome can't start on this computer, as the health line says. */
+export function useChromeCantStart(): boolean {
+  const engine = useEngine();
+  const said = useQuery({
+    queryKey: BROWSER_PLACE_KEY,
+    queryFn: () => engine.request("browser.health", {}),
+    select: ({ why }) => why !== null,
+    ...followed("browser"),
+  });
+  return said.data === true;
+}
+
 function useThisComputerConnectors(withRoute: boolean): Connector[] {
   const queries = useQueryClient();
   const selfHosted = useSelfHosted();

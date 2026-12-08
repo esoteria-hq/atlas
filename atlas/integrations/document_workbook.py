@@ -280,14 +280,22 @@ def check(
                 continue
             for index, row in enumerate(sheet.rows, offset + 1):
                 for column, value in enumerate(row, 1):
-                    if (actual := formulas[sheet.name].cell(index, column).value) != value and not (
-                        actual is None and value == ""
+                    cell = formulas[sheet.name].cell(index, column)
+                    if (
+                        cell.coordinate not in sheet.cells
+                        and cell.value != value
+                        and not (cell.value is None and value == "")
                     ):
                         raise ValueError("Workbook readback differs from requested rows.")
         for address, expected in sheet.expected.items():
             if verification.calculation == "unavailable":
                 continue
-            if book[sheet.name][address].value != expected:
+            if (actual := book[sheet.name][address].value) != expected:
                 raise ValueError(
-                    f"Calculated cell {sheet.name}!{address} did not match the expected result."
+                    f"Calculated cell {sheet.name}!{address} is {_shown(actual)}, not the "
+                    f"expected {_shown(expected)}."
                 )
+
+
+def _shown(value: Any) -> str:
+    return repr(int(value) if isinstance(value, float) and value.is_integer() else value)

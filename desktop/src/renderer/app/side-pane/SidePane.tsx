@@ -34,8 +34,17 @@ import { isWebPage } from "../files/SealedPage";
 import { SharePanel } from "../files/SharePanel";
 import { $sharingNext } from "../../store/sharing";
 import { PaneDivider } from "./PaneDivider";
-import { placeWords, ScreenBody, ScreenTeaching, waitsForRep } from "../screen";
+import {
+  cloudComputerUse,
+  pictureOf,
+  placeWords,
+  ScreenBody,
+  ScreenTeaching,
+  waitsForRep,
+} from "../screen";
 import { useChatStores } from "../session/chat-context";
+import { useTasks } from "../session/use-tasks";
+import { useChromeCantStart } from "../../api/local-connectors";
 
 const paneWidth = (px: number): CSSProperties & { "--pane-width": string } => ({
   "--pane-width": `${px}px`,
@@ -326,20 +335,34 @@ function ScreenKeys() {
   );
 }
 
+function useBrowsingNow(sessionId: string | null): boolean {
+  const messages = useStore(useChatStores().chat.$chat).messages;
+  const tasks = useTasks({ sessionId }).data?.tasks ?? [];
+  const cantStart = useChromeCantStart();
+  return cloudComputerUse(messages, tasks).now && !cantStart;
+}
+
 function OnScreen({ expanded }: { expanded: boolean }) {
   const engine = useEngine();
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
   const asked = waitsForRep(state, useNewestReply());
+  const browsingNow = useBrowsingNow(state.sessionId);
   return (
     <>
-      {(state.pageTitle || state.pageUrl) && (
+      {pictureOf(state) !== "page" && (state.pageTitle || state.pageUrl) && (
         <p className="m-0 flex min-w-0 flex-none gap-2 border-b border-hair-2 px-3.5 py-1.5 text-faint text-ink-3">
           {state.pageTitle && <span className="truncate">{state.pageTitle}</span>}
           {state.pageUrl && <span className="truncate">{state.pageUrl}</span>}
         </p>
       )}
-      <ScreenBody engine={engine} screen={screen} expanded={expanded} asked={asked} />
+      <ScreenBody
+        engine={engine}
+        screen={screen}
+        expanded={expanded}
+        asked={asked}
+        browsingNow={browsingNow}
+      />
     </>
   );
 }

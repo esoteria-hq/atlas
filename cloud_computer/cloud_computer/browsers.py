@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
@@ -28,7 +28,7 @@ from cloud_computer.display import Display
 from cloud_computer.dock import DockApp
 from cloud_computer.idle_closing import IdleClosing
 from cloud_computer.leases import Leases
-from cloud_computer.owned_browser import OwnedBrowser
+from cloud_computer.owned_browser import Gap, OwnedBrowser, between_steps
 from cloud_computer.password_managers import ManagerStates
 from cloud_computer.rep_clock import RepClock
 from cloud_computer.screen import Control
@@ -41,6 +41,8 @@ from cloud_computer.web_bot_auth import Signer
 _LOG = logging.getLogger(__name__)
 
 _KEPT_FORMS = 16
+# A task refused a display stays in the queue this long after it last asked.
+_QUEUED_FOR = 30.0
 
 
 class DisplayBusy(BrowserRefusal):
@@ -166,7 +168,9 @@ class Browsers:
                     )
                 now = asyncio.get_running_loop().time()
                 self._waiting = {
-                    key: times for key, times in self._waiting.items() if now - times[1] < 30
+                    key: times
+                    for key, times in self._waiting.items()
+                    if now - times[1] < _QUEUED_FOR
                 }
                 first = self._waiting.get(task_id, (now, now))[0]
                 self._waiting[task_id] = (first, now)
@@ -234,32 +238,14 @@ class Browsers:
                 raise
             return entry
 
-    @asynccontextmanager
-    async def _between_steps(self, task_id: str | None) -> AsyncGenerator[OwnedBrowser | None]:
-        while True:
-            if (stepping := self._owned.get(task_id)) is not None:
-                async with stepping.mutex:
-                    pass
-            async with self._lock:
-                entry = self._owned.get(task_id)
-                if entry is None:
-                    yield None
-                    return
-                if entry.mutex.locked():
-                    continue
-                async with entry.mutex:
-                    yield entry
-                    return
+    def between_steps(
+        self, task_id: str | None, *, wait: bool = True
+    ) -> AbstractAsyncContextManager[Gap]:
+        return between_steps(self._owned, self._lock, task_id, wait=wait)
 
     def keeps_what_atlas_typed(self, task_id: str | None) -> bool:
-        """Whether the task's page holds what a restart would lose: a send waiting for the
-        user's yes, values a Secure Form typed, or a form the user is asked to fill."""
         entry = self._owned.get(task_id)
-        return entry is not None and (
-            entry.browser.has_parked()
-            or bool((held := entry.browser.held_fills) and held.values())
-            or entry.form_waits_until > self._clock()
-        )
+        return entry is not None and entry.keeps_what_atlas_typed(self._clock())
 
     async def show(self, task_id: str | None) -> None:
         """On the user's own computer, for the user to watch or once they took the task over: its
@@ -267,7 +253,8 @@ class Browsers:
         Atlas's step under way ends. One already shown stays as it is."""
         if self._this_computer is None:
             return
-        async with self._between_steps(task_id) as entry:
+        async with self.between_steps(task_id) as gap:
+            entry = gap.entry
             if task_id and self.leases.deleted(task_id):
                 raise BrowserRefusal("This task was deleted; its display cannot be recreated.")
             if entry is None:
@@ -288,7 +275,8 @@ class Browsers:
         what Atlas typed, and so is a window Show opened."""
         if self._this_computer is None:
             return
-        async with self._between_steps(task_id) as entry:
+        async with self.between_steps(task_id) as gap:
+            entry = gap.entry
             if task_id and self.leases.deleted(task_id):
                 raise BrowserRefusal("This task was deleted; its display cannot be recreated.")
             if entry is None:
@@ -330,6 +318,29 @@ class Browsers:
         entry = self._owned.get(task_id)
         return entry is not None and entry.shown
 
+    async def open_for_a_viewer(self, task_id: str | None) -> None:
+        """Someone opened the task's page while its Chrome is closed: it starts headless on its
+        last page and form, as for a request, but nothing holds it, so it closes as an idle one
+        does. Not for a deleted task, one with no page yet, with no room for another Chrome, while
+        another task waits in the display queue, or while memory runs low."""
+        if task_id is None or not page_note(self.root(task_id)).is_file():
+            return
+        await self._settle_sign_ins(task_id)
+        async with self._lock:
+            now = asyncio.get_running_loop().time()
+            if (
+                task_id in self._owned
+                or self.leases.deleted(task_id)
+                or len(self._owned) >= self._limit
+                or any(
+                    key != task_id and now - times[1] < _QUEUED_FOR
+                    for key, times in self._waiting.items()
+                )
+                or self._idle_closing.memory_low()
+            ):
+                return
+            self._owned[task_id] = await self._new(task_id)
+
     async def viewer_arrived(self, task_id: str | None) -> None:
         """Someone began watching the task's Chrome: its pages thaw for a first picture, and freeze
         again `freeze_after` later if nothing else uses them."""
@@ -343,9 +354,9 @@ class Browsers:
         watched: its window closes. Handed back with it still open, or closed while the pane shows
         it, its Chrome starts again headless on the same page and form, so the Screen stays live;
         otherwise one the user closed, one that quit or won't start is left for the next request."""
-        async with self._between_steps(task_id) as entry:
-            if entry is not None and entry.shown:
-                await self._hide(entry)
+        async with self.between_steps(task_id) as gap:
+            if gap.entry is not None and gap.entry.shown:
+                await self._hide(gap.entry)
 
     async def _hide(self, entry: OwnedBrowser) -> None:
         entry.used = self._clock()
@@ -369,7 +380,7 @@ class Browsers:
             checkpoint(page_note(self.root(task_id)), in_front)
 
     async def _reopen(self, entry: OwnedBrowser, task_id: str | None, *, shown: bool) -> None:
-        """Within `_between_steps`, which holds the entry's mutex."""
+        """Within `between_steps`, which holds the entry's mutex."""
         form = await self._form_to_carry(entry)
         await self._close_on_its_page(entry, task_id)
         entry.browser = self._browser(task_id, entry.display, self._place(), shown=shown)
@@ -566,12 +577,7 @@ class Browsers:
 
     def window_open(self, task_id: str | None) -> bool:
         entry = self._owned.get(task_id)
-        return (
-            entry is not None
-            and entry.shown
-            and entry.browser.running
-            and not entry.closed_by_the_user
-        )
+        return entry is not None and entry.window_open
 
     def browser_of(self, task_id: str | None) -> Browser | None:
         """The task's Chrome, running or not, if it has one; never starts one."""

@@ -8,7 +8,7 @@
 import { CLIPBOARD_TEXT_LIMIT } from "../../../shared/clipboard";
 import { decode, encode, type FromViewer, MAX_TEXT, type ToViewer } from "./page-frames";
 import { keyOf, onPicture, pointerOf, wheelOf } from "./page-input";
-import type { Clipped, ScreenView, ViewStatus } from "./screen-view";
+import type { Clipped, ScreenView, ShownPage, ViewStatus } from "./screen-view";
 
 const MAX_SIDE = 16_384;
 
@@ -30,6 +30,8 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   const closed: (() => void)[] = [];
   const statuses: ((status: ViewStatus) => void)[] = [];
   const clipped: Clipped[] = [];
+  const shownPages: ((page: ShownPage) => void)[] = [];
+  const goRefused: ((url: string) => void)[] = [];
   let viewOnly = true;
   let leaving = false;
   const listening = new AbortController();
@@ -100,6 +102,10 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
       if (!painting) paintNewest();
     } else if (message.type === "status") {
       statuses.forEach((listener) => listener({ chrome: message.chrome, window: message.window }));
+    } else if (message.type === "page") {
+      shownPages.forEach((listener) => listener({ url: message.url, title: message.title }));
+    } else if (message.type === "go_refused") {
+      goRefused.forEach((listener) => listener(message.url));
     } else copiedOut(message.text);
   };
 
@@ -254,5 +260,10 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     onClosed: (listener) => closed.push(listener),
     onStatus: (listener) => statuses.push(listener),
     onClipped: (listener) => clipped.push(listener),
+    onPage: (listener) => shownPages.push(listener),
+    onGoRefused: (listener) => goRefused.push(listener),
+    nav: (action, url = "") => {
+      if (!viewOnly) send({ type: "nav", action, url });
+    },
   };
 }

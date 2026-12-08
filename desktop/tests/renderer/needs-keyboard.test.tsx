@@ -1,5 +1,5 @@
 // The keyboard on Needs you.
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { CardFrame, CardMainKey } from "../../src/renderer/components/card-frame";
@@ -149,6 +149,22 @@ describe("Needs you by keyboard", () => {
     await waitFor(() => expect(lit()).toHaveLength(1));
     expect(lit()[0]?.contains(again)).toBe(true);
     expect($unlit.get().size).toBe(0);
+  });
+
+  it("Needs you drawn again just after a card closed to its row takes the keyboard at its open card", async () => {
+    const { user } = await openNeedsYou();
+    await user.click(screen.getByRole("button", { name: rowOf(EMAIL.summary) }));
+    fireEvent.keyDown(await screen.findByRole("region", { name: EMAIL.summary }), {
+      key: "Escape",
+    });
+    const row = () => screen.getByRole("button", { name: rowOf(EMAIL.summary) });
+    await waitFor(() => expect(document.activeElement).toBe(row()));
+    cleanup();
+
+    const again = await openNeedsYou();
+    await again.user.keyboard("{ArrowDown}");
+
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: INVITE.summary }));
   });
 
   it("a card closing keeps focus the user moved while it closed, never pulling it to its row", async () => {
