@@ -13,6 +13,7 @@ from atlas.store import approvals, open_items
 from atlas.store.db import connect
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc
+from tests.fakes import google_drafts
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.google_data import Mail
@@ -165,7 +166,7 @@ def test_a_draft_the_user_sent_or_deleted_is_saved_afresh(
     fake_openai: FakeOpenAI, rpc: Rpc, fake_google: FakeGoogle
 ) -> None:
     run(fake_openai, rpc, reply("call-1", "Tuesday at 10 works.", tool="SaveEmailDraft"))
-    fake_google.clear_drafts(ACCOUNT)
+    google_drafts.clear(fake_google.mailbox(ACCOUNT))
     run(fake_openai, rpc, reply("call-2", "Wednesday at 3 works.", tool="SaveEmailDraft"))
 
     [draft] = fake_google.drafts(ACCOUNT)
@@ -192,7 +193,7 @@ def test_saving_the_same_non_thread_draft_again_in_one_session_updates_it_in_pla
     [draft] = fake_google.drafts(ACCOUNT)
     assert draft.body() == "Second version.\n"
     assert "updated" in output_of(fake_openai, "c2")["message"]
-    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "Atlas"}]
+    assert google_drafts.label_names(fake_google.mailbox(ACCOUNT)) == [{"DRAFT", "Atlas"}]
 
     fake_google.reword_draft(ACCOUNT, draft_id, "Daniel, my own edit.")
     fake_openai.reply(ToolCall("SaveEmailDraft", {**base, "body": "Third version."}, call_id="c3"))

@@ -15,6 +15,7 @@ from atlas.integrations.mail_types import DraftInMail, Outgoing
 from tests.api.google_accounts import connect_google, connect_microsoft
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
+from tests.fakes import google_drafts
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_microsoft import FakeMicrosoft
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
@@ -72,7 +73,7 @@ def test_save_to_drafts_on_the_card_puts_it_in_the_mailbox_and_settles_the_card(
     )
 
     [draft] = fake_google.drafts(ACCOUNT)
-    assert "Atlas" in fake_google.draft_label_names(ACCOUNT)[0]
+    assert "Atlas" in google_drafts.label_names(fake_google.mailbox(ACCOUNT))[0]
     assert draft.message["To"] == "priya@northwind.io"
     assert draft.message["Subject"] == edits.get("subject", "Q1 pricing")
     bodies: list[str] = []
@@ -249,20 +250,20 @@ def test_gmail_drafts_reuse_existing_atlas_label_cache_it_and_recover_if_deleted
         rpc.submit(session, f"Save a draft about {subject}")
 
     save_via_tool("First note", "call-1")
-    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "atlas"}]
+    assert google_drafts.label_names(mailbox) == [{"DRAFT", "atlas"}]
     assert list(mailbox.label_names_by_id.items()) == [("Label_existing", "atlas")]
     label_calls_after_first = [r for r in fake_google.requests if r.url.path.endswith("/labels")]
     assert [r.method for r in label_calls_after_first] == ["GET"]
 
     save_via_tool("Second note", "call-2")
-    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "atlas"}, {"DRAFT", "atlas"}]
+    assert google_drafts.label_names(mailbox) == [{"DRAFT", "atlas"}, {"DRAFT", "atlas"}]
     assert [r for r in fake_google.requests if r.url.path.endswith("/labels")] == (
         label_calls_after_first
     )
 
     del mailbox.label_names_by_id["Label_existing"]
     save_via_tool("Third note", "call-3")
-    assert "Atlas" in fake_google.draft_label_names(ACCOUNT)[2]
+    assert "Atlas" in google_drafts.label_names(mailbox)[2]
     assert any(name == "Atlas" for name in mailbox.label_names_by_id.values())
 
 
@@ -293,7 +294,7 @@ def test_bringing_back_a_saved_card_and_saving_again_updates_the_same_draft(
     [draft] = fake_google.drafts(ACCOUNT)
     assert draft.message["Subject"] == "Updated pricing"
     assert "Friday?" in draft.body()
-    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "Atlas"}]
+    assert google_drafts.label_names(fake_google.mailbox(ACCOUNT)) == [{"DRAFT", "Atlas"}]
 
 
 def test_saving_a_brought_back_card_after_the_user_edited_gmail_draft_leaves_the_users_draft(
@@ -358,7 +359,7 @@ def test_card_save_and_save_email_draft_update_the_same_thread_draft_in_place(
     assert fake_google.mailbox(ACCOUNT).draft_ids == [draft_id]
     [draft] = fake_google.drafts(ACCOUNT)
     assert "Thursday?" in draft.body()
-    assert fake_google.draft_label_names(ACCOUNT) == [{"DRAFT", "Atlas"}]
+    assert google_drafts.label_names(fake_google.mailbox(ACCOUNT)) == [{"DRAFT", "Atlas"}]
 
 
 def test_bringing_back_a_saved_card_and_discarding_it_reads_dismissed_not_saved(

@@ -14,6 +14,7 @@ from atlas.integrations.providers import Providers
 from atlas.integrations.tokens import save_tokens
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
+from tests.fakes import google_drafts
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.gmail_quota import GmailQuota
@@ -83,7 +84,7 @@ async def test_saving_and_updating_a_gmail_draft_labels_it_atlas_within_quota() 
             body="First version",
         ),
     )
-    assert fake.draft_label_names(account) == [{"DRAFT", "Atlas"}]
+    assert google_drafts.label_names(fake.mailbox(account)) == [{"DRAFT", "Atlas"}]
     await mail.save_draft(
         reach,
         Outgoing(
@@ -99,7 +100,7 @@ async def test_saving_and_updating_a_gmail_draft_labels_it_atlas_within_quota() 
     )
     await providers.aclose()
 
-    assert fake.draft_label_names(account) == [{"DRAFT", "Atlas"}]
+    assert google_drafts.label_names(fake.mailbox(account)) == [{"DRAFT", "Atlas"}]
     assert fake.gmail_quota.refused == 0
 
 
