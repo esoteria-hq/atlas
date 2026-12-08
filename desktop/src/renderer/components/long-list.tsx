@@ -139,6 +139,7 @@ export function LongList<T>({
   groupGap = 0,
   inView = null,
   keep = [],
+  onReady,
   className,
 }: {
   items: readonly T[];
@@ -161,6 +162,7 @@ export function LongList<T>({
   /** Parts kept drawn however far the list scrolls, so their own state (a field opened, a key
    * pressed) stays as the user left it. */
   keep?: readonly string[];
+  onReady?: (element: HTMLElement) => void;
   className?: string;
 }) {
   const { scroller, box, attach } = useScroller<HTMLDivElement>();
@@ -229,6 +231,12 @@ export function LongList<T>({
         data={items}
         scrollElement={scroller}
         recycleItems={false}
+        onReady={
+          onReady &&
+          (() => {
+            if (box.current) onReady(box.current);
+          })
+        }
         keyExtractor={keyOf}
         getItemType={typeOf}
         estimatedItemSize={estimate}

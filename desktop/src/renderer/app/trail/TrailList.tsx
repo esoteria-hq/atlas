@@ -118,6 +118,7 @@ export function TrailList({
     find: findRef,
     arrival: known ? { kind: "handoff", known } : keepPager ? { kind: "pager" } : null,
     keepStop,
+    view: `${paging.view}:${paging.edit}`,
     long,
     available,
     done,
@@ -172,6 +173,7 @@ export function TrailList({
           list={{ ref: attach, onKeyDown, onFocus }}
           keepStop={keepStop}
           keepPager={keepPager}
+          onReady={earlier.ready}
           earlier={
             known && {
               known,
