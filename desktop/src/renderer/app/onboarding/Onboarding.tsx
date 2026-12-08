@@ -45,7 +45,7 @@ export function Onboarding() {
     if (title instanceof HTMLElement) title.focus({ preventScroll: true });
   }, []);
 
-  const finish = () => {
+  const finish = (grantsReady = true) => {
     if (finishing) return;
     setFinishing(true);
     setUnfinished(false);
@@ -54,7 +54,7 @@ export function Onboarding() {
         if (isPlanVerdict(reach.$reach.get())) return navigator.go("plan");
         navigator.go("home");
         const hold =
-          onTheWeb() || onLinux()
+          onTheWeb() || onLinux() || !grantsReady
             ? "Welcome in. Ask Atlas anything here."
             : `Welcome in. ${talkKey()} in any app and ask about what's on your screen.`;
         after(TOAST_AFTER_HOME_DRAWS_MS, () => toast(hold));
@@ -130,7 +130,7 @@ function LetAtlasIn({
   finishing,
   unfinished,
 }: {
-  onFinish: () => void;
+  onFinish: (grantsReady?: boolean) => void;
   finishing: boolean;
   unfinished: boolean;
 }) {
@@ -145,9 +145,9 @@ function LetAtlasIn({
       foot={
         <TakeoverFoot
           left={<WhereTheyAre rows={rows} checklist={checklist} />}
-          next={onFinish}
-          canGoOn={ready && !finishing}
-          nextLabel={finishing ? "Opening Atlas" : "Open Atlas"}
+          next={() => onFinish(ready)}
+          canGoOn={!finishing}
+          nextLabel={finishing ? "Opening Atlas" : ready ? "Open Atlas" : "Skip for now"}
         />
       }
     >
@@ -158,7 +158,7 @@ function LetAtlasIn({
         <p className="m-0 text-body text-ink-2">
           {windows
             ? "One permission, so Atlas can hear you. You can change it later."
-            : `${COUNT[needed.length] ?? needed.length} permissions and Atlas works in every app. You can change any of them later.`}
+            : "Allow what you want now so Atlas works in every app. You can skip and change any of these later."}
         </p>
       </div>
       <GrantRows rows={needed} checklist={checklist} />
@@ -212,5 +212,3 @@ function WhereTheyAre({
     </span>
   );
 }
-
-const COUNT = ["No", "One", "Two", "Three", "Four", "Five"];
