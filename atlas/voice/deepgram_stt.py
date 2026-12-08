@@ -14,13 +14,13 @@ from typing import Any
 from urllib.parse import urlencode
 
 from websockets.asyncio.client import ClientConnection, connect
-from websockets.exceptions import ConnectionClosed, WebSocketException
+from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
 from websockets.frames import CloseCode
 
-from atlas import config
+from atlas import config, provider_keys
 from atlas.listened import Listened, Listening, log_listened
 from atlas.voice import speech_keys
-from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
+from atlas.voice.stt import OnChecked, OnPartial, SpeechKeyRefused, SpeechToTextUnavailable
 from atlas.voice.vocabulary import UserVocabulary
 
 LISTEN_URL = "wss://api.deepgram.com/v1/listen"
@@ -40,7 +40,7 @@ def from_config() -> "DeepgramStt":
     listening for the user's own names too (`vocabulary.UserVocabulary`)."""
     settings = config.speech_to_text()
     return DeepgramStt(
-        api_key=speech_keys.deepgram_key() or "",
+        api_key=provider_keys.value("DEEPGRAM_API_KEY") or speech_keys.deepgram_key() or "",
         model=settings.model,
         language=settings.language,
         keyterms=settings.keyterms,
@@ -101,7 +101,7 @@ class DeepgramStt:
 
     async def _connected(self) -> ClientConnection:
         if not self._api_key:
-            raise SpeechToTextUnavailable("DEEPGRAM_API_KEY is not set on the server")
+            raise SpeechKeyRefused("There is no Deepgram key")
         keyterms = within_limits([*self._keyterms, *await self._users_words()])
         try:
             return await connect(
@@ -109,6 +109,10 @@ class DeepgramStt:
                 additional_headers={"Authorization": f"Token {self._api_key}"},
                 open_timeout=self._open_timeout,
             )
+        except InvalidStatus as refused:
+            if refused.response.status_code in (401, 403):
+                raise SpeechKeyRefused("Deepgram refused the key.") from refused
+            raise SpeechToTextUnavailable(str(refused)) from refused
         except (OSError, TimeoutError, WebSocketException) as error:
             raise SpeechToTextUnavailable(str(error)) from error
 

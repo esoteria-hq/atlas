@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import httpx
 
-from atlas import config
+from atlas import provider_keys
 from atlas.integrations.deepgram import KEY_NAME, refusal_words
 
 SPEAK_URL = "https://api.deepgram.com/v1/speak"
@@ -40,7 +40,7 @@ class SpeakFailed(Exception):
 
 def speech_configured() -> bool:
     """Whether memos can be spoken: the server holds Deepgram's key."""
-    return config.secret(KEY_NAME) is not None
+    return provider_keys.value(KEY_NAME) is not None
 
 
 def cost(text: str) -> float:
@@ -56,7 +56,7 @@ def http_client() -> httpx.AsyncClient:
 async def speak(text: str, voice: str) -> bytes:
     """`text` (at most MOST_CHARACTERS) spoken by the Aura-2 `voice`, as MP3 bytes. Raises
     SpeakFailed."""
-    key = config.secret(KEY_NAME)
+    key = provider_keys.value(KEY_NAME)
     if key is None:
         raise SpeakFailed("Atlas can't speak memos here: its voice isn't set up on the server.")
     if not text.strip() or len(text) > MOST_CHARACTERS:

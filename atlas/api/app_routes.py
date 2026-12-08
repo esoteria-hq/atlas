@@ -2,7 +2,6 @@
 sources' event callbacks, and a Mac's traffic line (`create_app` adds them)."""
 
 import socket
-import sqlite3
 import subprocess
 import sys
 from collections.abc import Awaitable, Callable
@@ -37,16 +36,12 @@ from atlas.api.voice_ws import add_voice_routes
 from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
-from atlas.harness.agent import Clock
 from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.cloud_computer_tunnel import TunnelOpener
-from atlas.listened import Listening
 from atlas.local_models import LocalModels
 from atlas.release import release_build
-from atlas.speech_models import OPENAI_TRANSCRIBE, LocalModel
-from atlas.voice import deepgram_stt, openai_stt, speech_keys
-from atlas.voice.local_stt import LocalStt
-from atlas.voice.stt import OnChecked, OnPartial, SpeechStream, SpeechToText
+from atlas.voice.chosen_speech import ChosenSpeech
+from atlas.voice.stt import SpeechToText
 
 
 def source_routes(app: FastAPI, using: Using, instant: InstantSources | None) -> None:
@@ -80,7 +75,7 @@ def http_routes(
     add_desktop_crash_routes(app, using.clock)
     add_debug_report_routes(app, using.database, using.clock)
     app.get("/health")(_health(loops))
-    voice = speech_to_text or _speech_to_text(local_models, using.clock, using.database)
+    voice = speech_to_text or ChosenSpeech(local_models, using.clock, using.database)
     add_voice_routes(app, voice, using.clock)
     add_recording_routes(app, recordings)
     add_device_routes(app, devices, heard=heard, coding_ended=mac_coding_jobs.ended_with(devices))
@@ -112,39 +107,6 @@ def mac_route(
     cloud_computer.wake_recovery.when_woken(relay.woken)
     updates.mac_away = lambda: not relay.carrying and devices.mac_route_on()
     add_mac_route(app, relay)
-
-
-class _DynamicStt:
-    def __init__(self, models: LocalModels, clock: Clock, database: sqlite3.Connection) -> None:
-        self._models = models
-        self._clock = clock
-        self._database = database
-
-    async def open(
-        self,
-        on_partial: OnPartial | None = None,
-        *,
-        on_checked: OnChecked | None = None,
-        kind: Listening = "dictation",
-        take_id: str | None = None,
-    ) -> SpeechStream:
-        chosen = speech_keys.active_speech_model(self._database)
-        if isinstance(chosen, LocalModel):
-            delegate: SpeechToText = LocalStt(chosen, self._models, self._clock)
-        elif chosen == OPENAI_TRANSCRIBE:
-            delegate = openai_stt.OpenAIStt(
-                api_key_provider=lambda: speech_keys.openai_key(self._database),
-            )
-        else:
-            delegate = deepgram_stt.from_config()
-        return await delegate.open(on_partial, on_checked=on_checked, kind=kind, take_id=take_id)
-
-
-def _speech_to_text(
-    models: LocalModels, clock: Clock, database: sqlite3.Connection
-) -> SpeechToText:
-    """What hears Dictate and Compose: resolves the active speech model dynamically."""
-    return _DynamicStt(models, clock, database)
 
 
 def _health(loops: BackgroundLoops) -> Callable[[], Awaitable[Health]]:

@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 from typing import Literal, cast
 
-from atlas import config, config_voice, paths
+from atlas import config, config_voice, paths, provider_keys
 from atlas.integrations import tokens
 from atlas.speech_models import SpeechModel
 from atlas.store import model_keys
@@ -35,15 +35,15 @@ def _read_saved() -> dict[str, str]:
 def deepgram_source() -> Literal["env", "saved"] | None:
     if config.secret("DEEPGRAM_API_KEY"):
         return "env"
-    if _read_saved().get("deepgram"):
+    if provider_keys.value("DEEPGRAM_API_KEY") or _read_saved().get("deepgram"):
         return "saved"
     return None
 
 
 def deepgram_key() -> str | None:
-    """Active Deepgram API key from environment or sealed profile credentials."""
-    if env_key := config.secret("DEEPGRAM_API_KEY"):
-        return env_key
+    """Active Deepgram API key from key file, environment, or sealed profile credentials."""
+    if key := provider_keys.value("DEEPGRAM_API_KEY"):
+        return key
     return _read_saved().get("deepgram") or None
 
 
@@ -69,9 +69,9 @@ def remove_deepgram_key() -> None:
 
 
 def openai_key(connection: sqlite3.Connection | None = None) -> str | None:
-    """Active OpenAI API key from environment or Vault-saved OpenAI model key."""
-    if env_key := config.secret("OPENAI_API_KEY"):
-        return env_key
+    """Active OpenAI API key from key file, environment, or Vault-saved OpenAI model key."""
+    if key := provider_keys.value("OPENAI_API_KEY"):
+        return key
     if connection is None:
         return None
     try:

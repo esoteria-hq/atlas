@@ -85,5 +85,8 @@ def test_a_user_who_chose_deepgram_with_no_key_is_told_atlas_cant_listen(
     send(rpc, session, "What did they object to?", [call])
 
     assert reads(fake_openai)["read-1"] == {
-        "error": "Atlas can't listen to audio here, so it can't read call.m4a."
+        "error": (
+            "Atlas couldn't hear this recording: the user chose Deepgram in Settings › Speech"
+            " and there is no Deepgram key. Tell them to add it there."
+        )
     }
