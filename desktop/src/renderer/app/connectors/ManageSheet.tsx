@@ -3,7 +3,13 @@
 // `DisconnectSheet`.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { type Connector, CONNECTORS_KEY, needsYou } from "../../api/connectors";
+import {
+  type Connector,
+  CONNECTORS_KEY,
+  forgetsWhatItRead,
+  needsYou,
+  type WhatItRead,
+} from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
@@ -20,10 +26,12 @@ import {
   ConnectorMark,
   type Fact,
   FactRows,
+  PANEL_BOX,
   PanelGroup,
   SignInProblemNote,
 } from "./connector-parts";
 import { allowed, ALWAYS_ASKS, HELD_FOR, OPENS, statusOf } from "./connector-words";
+import { AgreeKeys, noticeOf, NoticeWords, useRecipient } from "./data-notice";
 import { ConfirmDisconnect, ManagePanel } from "./manage-panel";
 import { SourceMonitoring } from "./SourceMonitoring";
 import { useDisconnect } from "./use-disconnect";
@@ -45,7 +53,10 @@ export function ManageSheet({
   const offline = useOffline();
   const navigator = useNavigator();
   const [changing, setChanging] = useState(adding);
+  const [switching, setSwitching] = useState(false);
   const landed = useLanded(onClose);
+  const switchAccount = useSwitchAccount(c);
+  const notice = noticeOf(c);
   const products = allowed(c);
   const lost = needsYou(c);
   const now = useMinute();
@@ -81,7 +92,12 @@ export function ManageSheet({
       onClose={onClose}
       foot={
         <>
-          {c.spine && <SwitchAccount c={c} />}
+          {c.spine && !switching && (
+            <SwitchAccount
+              waiting={switchAccount.waiting}
+              onSwitch={notice ? () => setSwitching(true) : switchAccount.run}
+            />
+          )}
           {c.connect && !changing && (
             <Button
               disabled={offline}
@@ -127,7 +143,20 @@ export function ManageSheet({
               {c.account && ` Signing in again as ${c.account} changes what Atlas may use there.`}
             </p>
           )}
-          <ConnectFlow c={c} how={c.connect} onDone={landed} />
+          <ConnectFlow c={c} how={c.connect} onDone={landed} onBack={() => setChanging(false)} />
+        </PanelGroup>
+      )}
+      {switching && notice && (
+        <PanelGroup label="Switch account">
+          <SwitchNotice
+            c={c}
+            waiting={switchAccount.waiting}
+            onAgree={() => {
+              setSwitching(false);
+              switchAccount.run();
+            }}
+            onBack={() => setSwitching(false)}
+          />
         </PanelGroup>
       )}
       <ConnectorActions connectionId={c.id} />
@@ -169,9 +198,8 @@ function Answers({ c }: { c: Connector }) {
   );
 }
 
-function SwitchAccount({ c }: { c: Connector }) {
+function useSwitchAccount(c: Connector) {
   const sources = useSources();
-  const offline = useOffline();
   const landed = useLanded(() => undefined);
   const { waiting, wait } = useSignInWait();
   const run = () => {
@@ -184,15 +212,53 @@ function SwitchAccount({ c }: { c: Connector }) {
       },
     );
   };
+  return { run, waiting };
+}
+
+function SwitchAccount({ waiting, onSwitch }: { waiting: boolean; onSwitch: () => void }) {
+  const offline = useOffline();
   return (
     <Button
       disabled={offline || waiting}
       title={offline ? `${WHEN_BACK} Switch when it's back.` : undefined}
-      onClick={run}
+      onClick={onSwitch}
     >
       <Icon name="repeat" size="s" />
       Switch account
     </Button>
+  );
+}
+
+/** Switch account's sign-in, said first for a connector with a notice, as Connect says it. */
+function SwitchNotice({
+  c,
+  waiting,
+  onAgree,
+  onBack,
+}: {
+  c: Connector;
+  waiting: boolean;
+  onAgree: () => void;
+  onBack: () => void;
+}) {
+  const notice = noticeOf(c);
+  const recipient = useRecipient();
+  if (!notice) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="m-0 text-meta text-ink-2">
+        Pick the {notice.provider} account you want Atlas to read instead of{" "}
+        {c.account ?? "this one"}.
+      </p>
+      <NoticeWords notice={notice} recipient={recipient} />
+      <AgreeKeys
+        notice={notice}
+        recipient={recipient}
+        disabled={waiting}
+        onAgree={onAgree}
+        onBack={onBack}
+      />
+    </div>
   );
 }
 
@@ -209,20 +275,24 @@ export function DisconnectSheet({
 }) {
   const offline = useOffline();
   const { disconnect } = useDisconnect();
+  const [read, setRead] = useState<WhatItRead>("keep");
+  const forgets = forgetsWhatItRead(c);
   return (
     <ConfirmDisconnect
       name={c.name}
       blocked={offline ? { why: `${WHEN_BACK} Disconnect when it's back.` } : null}
       onKeep={onKeep}
       onDisconnect={() => {
-        disconnect(c, onAgain);
+        disconnect(c, onAgain, read);
         onGone();
       }}
     >
       <p className="m-0 text-body">
-        Atlas stops reading {c.name}. Nothing it already read is deleted, and you can connect it
-        again any time.
+        {forgets
+          ? `Atlas stops reading ${c.name}, and you can connect it again any time.`
+          : `Atlas stops reading ${c.name}. Nothing it already read is deleted, and you can connect it again any time.`}
       </p>
+      {forgets && <WhatItReadChoice read={read} onChoose={setRead} />}
       {c.spine && (
         <p className="m-0 text-body">
           It's your only email: until you connect one again, Atlas can't look for work in your inbox
@@ -234,5 +304,46 @@ export function DisconnectSheet({
         undo it; after that, connecting it again means signing in or adding the key again.
       </p>
     </ConfirmDisconnect>
+  );
+}
+
+const WHAT_IT_READ: readonly (readonly [value: WhatItRead, name: string, line: string])[] = [
+  ["keep", "Keep it", "What Atlas read stays, so it still knows it if you connect again."],
+  [
+    "delete",
+    "Delete it",
+    "Atlas also deletes what it kept from this account: the changes it noticed in your mail, calendar and files, the passages it quoted, and the meetings it didn't record, with their briefs. Your chats, Rolodex and memory stay; Forget everything in Settings › Privacy deletes those.",
+  ],
+];
+
+function WhatItReadChoice({
+  read,
+  onChoose,
+}: {
+  read: WhatItRead;
+  onChoose: (read: WhatItRead) => void;
+}) {
+  return (
+    <ul role="radiogroup" aria-label="What Atlas already read" className={PANEL_BOX}>
+      {WHAT_IT_READ.map(([value, name, line]) => (
+        <li key={value}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={read === value}
+            onClick={() => onChoose(value)}
+            className="flex w-full items-start gap-3 px-4 py-3 text-left"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <b className="text-meta font-medium text-ink">{name}</b>
+              <span className="text-faint text-ink-3">{line}</span>
+            </span>
+            <span className="grid size-4 flex-none place-items-center">
+              {read === value && <Icon name="check" size="s" />}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

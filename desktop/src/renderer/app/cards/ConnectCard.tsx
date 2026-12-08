@@ -42,6 +42,7 @@ import { ConnectorMark } from "../connectors/connector-parts";
 import { ADD_ACCOUNT } from "../connectors/ConnectorsPage";
 import { useNavigator } from "../../store/nav";
 import { useCardRequest } from "./use-card-request";
+import { NoticeDrawer } from "../connectors/data-notice";
 import { useSignInHere } from "./use-sign-in-here";
 
 export function ConnectCardInChat({ card }: { card: ConnectCard }) {
@@ -163,6 +164,9 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
         </span>
       </section>
       {setup && <McpSetup target={setup} onClose={() => setSetup(null)} />}
+      {signIn.asking && (
+        <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import type { AccountProvider } from "../../src/contract/generated";
 import { FakeAccount } from "./fake-bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
+import { agreeToGoogle } from "./google-notice";
 
 const DANA = "dana@northwind.io";
 
@@ -61,6 +62,8 @@ it("its key starts that sign-in right there as the account's email, waits, and g
   await user.click(
     within(await offer()).getByRole("button", { name: "Connect Gmail and Calendar" }),
   );
+  expect(engine.loginHints).toEqual([]);
+  await agreeToGoogle(user, screen.getByRole("dialog", { name: "Connect Google" }));
 
   await waitFor(() => expect(engine.loginHints).toEqual([DANA]));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -98,6 +101,7 @@ it("wears Google's own four-colour mark and keeps one width while it waits for G
   ]);
 
   await user.click(within(row).getByRole("button", { name: "Connect Gmail and Calendar" }));
+  await agreeToGoogle(user, screen.getByRole("dialog", { name: "Connect Google" }));
 
   const waiting = await screen.findByRole("region", { name: "Waiting for Google" });
   expect(widthOf(waiting)).toBe(width);

@@ -402,8 +402,11 @@ export function engineConnectors({
       if (landed.id !== id) await engine.once("connection.remove", { connection_id: id });
       return account(landed);
     },
-    disconnect: async (id) => {
-      await engine.once("connection.remove", { connection_id: id });
+    disconnect: async (id, read) => {
+      await engine.once("connection.remove", {
+        connection_id: id,
+        ...(read === "delete" ? { forget: true } : {}),
+      });
     },
     health: async () =>
       (await modelHealth(engine)) ?? healthOf(await list()) ?? (await browserHealth(engine)),

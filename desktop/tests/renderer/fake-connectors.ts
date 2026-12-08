@@ -59,8 +59,8 @@ export class FakeConnectors {
         this.connected(id, null);
         return { connected: id };
       },
-      disconnect: async (id) => {
-        this.calls.push(`disconnect ${id}`);
+      disconnect: async (id, read) => {
+        this.calls.push(read === "delete" ? `disconnect ${id} and delete` : `disconnect ${id}`);
         this.connectors = this.connectors.map((c) =>
           c.id === id ? { ...c, status: "off", account: null, readAt: null } : c,
         );
