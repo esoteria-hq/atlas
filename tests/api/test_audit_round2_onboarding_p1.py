@@ -48,4 +48,4 @@ def test_p1_4_own_app_save_maps_credentials_shut_to_invalid_params(
     with pytest.raises(RpcError) as exc_info:
         asyncio.run(own_app_handlers.save(cast(Any, _Connection(database)), params))
     assert exc_info.value.code == RpcErrorCode.INVALID_PARAMS
-    assert "Vault key" in exc_info.value.message
+    assert "Vault's key" in exc_info.value.message

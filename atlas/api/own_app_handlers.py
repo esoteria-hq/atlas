@@ -35,7 +35,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import answered_by
 from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_ins import CantStart, NotSetUp, Refused
-from atlas.integrations import built_in_apps
+from atlas.integrations import built_in_apps, tokens
 from atlas.integrations.own_apps import OwnApp
 from atlas.store.connections import PROVIDER_NAMES, list_connections
 
@@ -51,7 +51,10 @@ async def save(connection: RpcConnection, params: OwnAppSaveParams) -> OwnAppSav
             RpcErrorCode.INVALID_PARAMS, f"Paste both the client ID and the secret {name} shows."
         )
     own = OwnApp(params.provider, client_id, client_secret)
-    await connection.accounts.providers.save_own_app(own)
+    try:
+        await connection.accounts.providers.save_own_app(own)
+    except tokens.CredentialsShut as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return OwnAppSaveResult()
 
 

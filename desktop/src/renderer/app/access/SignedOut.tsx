@@ -70,9 +70,10 @@ export function SignedOut() {
   const reach = useReach();
   const never = useStore(reach.$reach) === "not-set-up";
   const selfHosted = useSelfHosted();
+  const canRunHere = runsHere(window.atlas.platform) && window.atlas.selfHosting !== undefined;
   const shown = shownOf({
     never,
-    canRunHere: runsHere(window.atlas.platform) && window.atlas.selfHosting !== undefined,
+    canRunHere,
     selfHosted,
   });
   const [step, setStep] = useState<Step>(null);
@@ -176,9 +177,21 @@ export function SignedOut() {
           </p>
         </>
       ) : shown === "signed-out-self-hosted" ? (
-        <Button variant="primary" ref={firstKey} onClick={() => void check()}>
-          Check again
-        </Button>
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="primary" ref={firstKey} onClick={() => void check()}>
+              Check again
+            </Button>
+            <Button variant="quiet" onClick={() => navigator.go("connectElsewhere")}>
+              Connect with a new code
+            </Button>
+          </div>
+          {canRunHere && (
+            <Button variant="link" onClick={runHere}>
+              Set up Atlas on this {onLinux() ? "computer" : computerWord()} instead
+            </Button>
+          )}
+        </div>
       ) : (
         <div className="flex gap-2">
           <Button variant="primary" ref={firstKey} onClick={() => void signIn()}>

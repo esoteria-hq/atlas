@@ -1,5 +1,6 @@
 // Red-first tests for Round-2 Group 1 renderer P1s:
-// P1.1 (SignedOut self-hosted recovery actions), P1.3 (ChooseAi false Signed in on failed atlas switch).
+// P1.1 (SignedOut self-hosted recovery actions),
+// P1.3 (ChooseAi false Signed in on failed atlas switch).
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -25,8 +26,6 @@ const LOCAL_SELF_HOSTED: ServerConnection = {
 const HERE: AtlasPlace = {
   on: "this-computer",
   address: "http://127.0.0.1:8700",
-  computer: "MacBook Pro",
-  thisComputerToo: true,
 };
 
 describe("P1.1: SignedOut self-hosted offers reconnect and switch-to-this-computer escape hatches", () => {
