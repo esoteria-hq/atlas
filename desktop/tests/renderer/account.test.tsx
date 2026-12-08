@@ -173,6 +173,32 @@ describe("the rep's name and Account", () => {
     ).toEqual([]);
   });
 
+  it("Sign out opens Atlas again even when main couldn't empty this computer's storage", async () => {
+    const reopen = vi.fn(async () => undefined);
+    const { user } = await openMainWindow({
+      engine: priya(),
+      bridge: {
+        signIn: {
+          check: async () => "signed-in",
+          start: async () => "cancelled",
+          cancel: async () => undefined,
+          signOut: async () => undefined,
+          forget: async () => {
+            throw new Error("the disk is full");
+          },
+          reopen,
+        },
+      },
+    });
+    await railTo(user, "Settings");
+    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await user.click(await screen.findByRole("button", { name: "Sign out of Atlas" }));
+    const sure = await screen.findByRole("dialog", { name: "Sign out of Atlas?" });
+    await user.click(within(sure).getByRole("button", { name: "Sign out" }));
+
+    await waitFor(() => expect(reopen).toHaveBeenCalledTimes(1));
+  });
+
   it("a rename pressed while Atlas connects and held when the user signs out never reaches Atlas", async () => {
     const shelf = memoryShelf();
     const first = await openMainWindow({ engine: priya(), pageCopy: shelf });

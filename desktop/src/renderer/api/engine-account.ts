@@ -73,7 +73,10 @@ export function accountSources(engine: EngineClient): Reads<"account"> {
       const here = await window.atlas.thisDevice();
       await window.atlas.signIn.signOut();
       await engine.once("rep.forget_device", { device_id: here }).catch(() => undefined);
-      await forgetOnSignOut();
+      // The key has ended, so a forgetting that failed doesn't make the sign-out fail.
+      await forgetOnSignOut().catch((error: unknown) =>
+        console.warn(`[sign-out] forgetting what this computer kept failed: ${String(error)}`),
+      );
       await window.atlas.signIn.reopen();
     },
     settings: async () => {
