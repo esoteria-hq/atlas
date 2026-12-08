@@ -15,7 +15,7 @@ What Atlas did is one page, with no side pane. Under its heading a line counts t
 - `trail-behind` folds failed sends, page updates, Rolodex readings, routine runs, Open item checks and what Atlas learned under `Behind the scenes · N`, whose closed line sums them in counts (`Kept 5 Rolodex pages up to date · Ran your Pipeline check routine · Checked 1 open item · 1 other thing`); opened, each row, a Rolodex page by the person's name.
 - `trail-find` finds by words across the whole record (`trail.list` with `words`).
 - `trail-dismissed` lists the cards the user dismissed under `Dismissed`, each with `Bring back` (`trail.dismissed`, `trail.bring_back`); one Atlas took back says `Withdrawn by Atlas: <why>`.
-- `trail-unseen` raises rows not yet seen, marked `(new)` for screen readers, and `trail.read` marks them on leaving.
+- `trail-unseen` raises rows not yet seen and appends `, new` to their accessible names. `trail.read` marks them seen on leaving.
 
 ## How to get to it (user POV)
 
@@ -24,6 +24,8 @@ What Atlas did is one page, with no side pane. Under its heading a line counts t
 - Home's money line `What makes it up`, shown once this month has money or an answer.
 
 ## Driving it with atlas-verify
+
+> **Historical names in Rows by day.** The four Written for you names ending in `, unread` come from the November 13, 2026 snapshot. Use Unseen for the current names.
 
 Preconditions:
 
@@ -40,7 +42,10 @@ Preconditions:
 - **Finished files only.** In a new chat, ask "Make me a one-page PDF on preparing for a renewal call. Try two layouts first as separate PDFs (renewal-numbered.pdf with numbered points, renewal-bullets.pdf with bullets), look at both, then send me only the one that reads better, as Renewal prep.pdf." and `$V wait button Stop --exact --gone --timeout 540000` (*model*). The chat publishes three PDFs and sends one; `Written for you` lists `Renewal prep.pdf` and neither draft, and `$V rpc trail.list '{"limit":100}'` has no `file:` record for them. Run `2026-11-04-09-23-38-96386` (`trail/lower.png`, `trail/trail.json`).
 - **Behind the scenes.** `$V text button "Behind the scenes"` reads `Behind the scenes · 8` and `Kept 5 Rolodex pages up to date · Ran your Pipeline check routine · Checked 1 open item · 1 other thing` (the seeded failed Slack send is the other thing). `$V click button "Behind the scenes"`: rows `Read what's new into your Rolodex`, `Updated Nina Patel's page`, `Updated 2 more pages` (`Priya Shah, Sam Cole`), the Open item's result, the routine's run, and the Slack card with `Didn't go: Slack isn't connected any more.` Run `2026-11-04-09-23-38-96386` (`trail/behind-closed.png`, `trail/behind-open.png`).
 - **Find.** `$V fill textbox "Find in What Atlas did" "pricing"`: region `What Atlas did: Everything` keeps the rows whose words match: `Today`, `Emailed Priya Shah: Acme pilot: pricing`, `On your yes`; a word nothing holds (`zzqqxx`) shows `Nothing matches` and `Show everything`. Driven 2026-11-13, run `2026-11-13-09-42-05-20`. `$V rpc trail.list '{"words":"pricing","limit":10}'` returns it.
-- **Unseen.** Rows not yet seen are marked `(new)` in the snapshot; leave by the rail and come back, and a new snapshot has no `(new)` marks.
+- **Unseen.** Use a fresh scripted `productivity` run with `fixture connect`, `seed-day.py` and `seed-documents.py` as above. Reload. From Home's `Today` region, open `Documents`, read `Two renewals need you before noon`, then press Escape. Read `document.list` to confirm two read and two unread documents.
+  Open What Atlas did from the account menu and take a snapshot. The accessible names of all four Written for you buttons end in `, new`, whether or not their documents were read. Reload there; the names still end in `, new`. Leave for Home and return to What Atlas did. In `trail.list` the same activities are now seen, and their accessible names are plain titles with no activity suffix.
+  Open the morning brief from its row and press Escape to return to Documents. Documents still uses `, unread` for unread documents, and `document.list` shows the same read timestamps and unset timestamps. This checks the accessibility tree, not screen reader speech.
+  Driven 2026-12-08 on `231716d8805a3f1adcd80513fe6df68116fd37fc`, run `2026-12-08-17-39-19-20` (Linux, scripted fixture). On public main `f598f7c20520ce4a33f2f4c714ac5f5b4db2b898`, run `2026-12-08-17-36-40-20`, the same four unseen activities had `, unread` instead.
 - **Dismissed.** After a card's `Dismiss` (or a held action's `Deny`), region `Dismissed` on the page lists it with `Bring back`; pressing it empties `$V rpc trail.dismissed`; an Atlas card returns to Home and an approval card waits for a yes again. Driven 2026-11-03 on the productivity fixture (run `2026-11-03-06-10-46-44096`, `up --fixture productivity` + `fixture cards`, scripted: real engine and UI, no live-model judgment): region `Dismissed` › listitem `Globex renewed for another year` › `Bring back`, page reached by ⌘K `What Atlas did`. A meeting card's row says what its yes did (`Moved`, `Cancelled`, `Declined`, `Accepted` “<title>”), last driven 2026-10-16 ([Atlas cards](./cards.md)).
 - **Proof.** `$V screenshot trail/<step>` (`top`, `watching`, `lower`, `behind-closed`, `behind-open`, `receipt`, `find`).
 
