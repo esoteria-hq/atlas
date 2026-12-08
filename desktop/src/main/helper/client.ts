@@ -20,7 +20,8 @@ export interface HelperClientOptions {
   onFocusEvent?: (event: FocusEvent) => void;
   /** A helper that had spoken went: a key it held down will never come up. */
   onInterrupted?(): void;
-  /** True on platforms without a native helper (Linux outside verify runs): never spawns or retries. */
+  /** True on platforms without a native helper (Linux outside verify runs): never spawns or
+   * retries. */
   unavailable?: boolean;
 }
 
