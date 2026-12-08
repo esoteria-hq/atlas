@@ -10,10 +10,10 @@ it("shows source labels as prose in At a glance without making them links", () =
         standing: [
           {
             move: "them",
-            text: "Waiting on [the **sales** team](<../raw/2026/12/sales.md>), see [their reply](raw/2026/12/reply.md).",
+            text: "Waiting on [the **sales** team](<../raw/2026/11/seed-contacts.md>), see [their reply](raw/2026/10/gm-1.md).",
           },
         ],
-        next: "Check [the follow-up](../raw/2026/12/reply.md#follow-up) on Friday.",
+        next: "Check [the follow-up](../raw/2026/10/gm-1.md#follow-up) on Friday.",
         written: "2026-12-08",
       }}
     />,
@@ -30,8 +30,9 @@ it("shows source labels as prose in At a glance without making them links", () =
 
 it("keeps ordinary punctuation and unsupported source formats as written", () => {
   const who = "Ask R&D [West] (again); quote a_b and 2 * 3.";
-  const standing = String.raw`Keep \[escaped](../raw/2026/12/note.md), [external](https://example.com), and [unknown](../raw/other.txt).`;
-  const next = "Keep `[code](../raw/2026/12/note.md)` and [unfinished](../raw/2026/12/note.md";
+  const standing = String.raw`Keep \[escaped](../raw/2026/10/gm-1.md), [external](https://example.com), and [unknown](../config.yaml).`;
+  const next =
+    "Keep `[code](../raw/2026/10/gm-1.md)`, [not a note](../raw/2026/10/gm-1.txt), and [unfinished](../raw/2026/10/gm-1.md";
   render(
     <AtGlance
       overview={{
@@ -47,4 +48,21 @@ it("keeps ordinary punctuation and unsupported source formats as written", () =>
   expect(glance.getByText(who)).toBeVisible();
   expect(glance.getByText(standing)).toBeVisible();
   expect(glance.getByText(next)).toBeVisible();
+});
+
+it("keeps the words but not the strikethrough syntax inside a source label", () => {
+  render(
+    <AtGlance
+      overview={{
+        who: "Ask R&D [West] (again), per [~~old~~ note](../raw/2026/10/gm-1.md).",
+        standing: [],
+        next: null,
+        written: "2026-12-08",
+      }}
+    />,
+  );
+
+  const glance = within(screen.getByRole("region", { name: "At a glance" }));
+  expect(glance.getByText("Ask R&D [West] (again), per old note.")).toBeVisible();
+  expect(glance.queryByRole("link")).toBeNull();
 });
