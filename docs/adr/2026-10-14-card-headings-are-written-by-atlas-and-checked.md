@@ -20,7 +20,10 @@ money: with $ or USD, a k/m/b scale or grouping commas, after a money label or p
 column or row. A bare number never vouches, because mail, chats and tool results are full of ZIP
 codes, phone, order and ticket numbers, years and counts, and the model took them for a deal's
 worth. Nor does a count's number, even grouped or scaled ("Seats: 48,000", a sheet's headcount
-column), or a number in another currency ("€48,000", a record priced in EUR). Tool results are
+column), though a money label that names a count after it is money ("Price for 10 users:"). Nor
+does a number in another currency: beside its sign or any ISO code ("€48,000", "48,000.00
+CZK"), under a label, key or header that names one ("Amount (EUR):"), or in a record priced in
+one (HubSpot's `deal_currency_code`, Xero's `CurrencyCode`). Tool results are
 read as their fields, a JSON key being its value's label, including pretty-printed and cut
 answers, Notion's typed properties, one-word CRM fields such as `estimatedvalue`, and the cents
 Stripe, Chargebee and Square write. The trade is a real amount written with no sign of money
