@@ -37,6 +37,7 @@ export type {
 export type { CardEdits } from "./chat-cards";
 export type { MessageFile, SentFiles } from "./chat-files";
 export type { SentWith } from "./chat-send";
+export { StoppedOpening } from "./chat-send";
 
 export interface Chat {
   readonly $chat: ReadableAtom<ChatState>;

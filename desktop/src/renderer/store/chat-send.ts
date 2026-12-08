@@ -68,7 +68,8 @@ interface FreshChatOpening {
   openedAndShownIfStillOnScreen: Promise<{ sessionId: string; shown: boolean }>;
 }
 
-class StoppedOpening extends Error {
+/** The user stopped a new chat before Atlas opened it: nothing went, and nothing is wrong. */
+export class StoppedOpening extends Error {
   constructor() {
     super("You stopped it before Atlas opened the chat.");
     this.name = "StoppedOpening";
