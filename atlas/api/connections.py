@@ -105,8 +105,8 @@ async def remove_connection(
     sign-in won't open with this Vault key. `before_sign_out` runs while the sign-in still works
     (the app's notices stopped at the app). With `forget`, what Atlas read from the account goes
     too (`store.connection_forget`), before the connection, so a removal stopped partway deletes
-    it when run again. Raises NoSuchConnection, for an Atlas-supplied one too, and
-    OnlyGoogleForgets."""
+    it when run again, and a read still under way keeps nothing. Raises NoSuchConnection, for an
+    Atlas-supplied one too, and OnlyGoogleForgets."""
     connection = find_connection(database, connection_id)
     if connection is None or connection.atlas_supplied:
         raise NoSuchConnection(f"No connection {connection_id!r}.")
@@ -128,13 +128,8 @@ async def remove_connection(
             logger.warning(
                 "couldn't sign Atlas out of %s: its sign-in won't open", connection.in_logs
             )
-    routes = (
-        [route for route, _ in google_event_bindings.for_connection(connection.id)]
-        if forget
-        else []
-    )
     if forget:
-        _forget(database, connection, routes)
+        _forget(database, connection)
     if connection.provider == "linear":
         from atlas.integrations.linear_events import remove_connection as remove_event_bindings
 
@@ -163,9 +158,6 @@ async def remove_connection(
         messaging_bindings.remove(connection.id)
     delete_tokens(connection.id)
     delete_connection(database, connection.id)
-    if forget:
-        # What a read under way as Atlas signed out kept since; none starts once the row is gone.
-        _forget(database, connection, routes)
     if not connection.custom and not any(
         each.provider == connection.provider for each in list_connections(database)
     ):
@@ -173,8 +165,9 @@ async def remove_connection(
     logger.info("removed %s", connection.in_logs)
 
 
-def _forget(database: sqlite3.Connection, connection: Connection, routes: list[str]) -> None:
+def _forget(database: sqlite3.Connection, connection: Connection) -> None:
     from atlas.api import calendar_ahead
 
+    routes = [route for route, _ in google_event_bindings.for_connection(connection.id)]
     connection_forget.forget(database, connection, routes)
     calendar_ahead.forget(connection.id)

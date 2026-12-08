@@ -2,7 +2,9 @@
 that: the changes it noticed there (with the app items and decisions made of them), first
 discovery's threads and quotes, the passages it read to save knowledge, the marks of what it
 looked at, and the account's meetings with their briefs. The connection's own row takes the rest
-with it (its read positions, wakes, envelopes and their people: ON DELETE CASCADE).
+with it (its read positions, wakes, envelopes and their people: ON DELETE CASCADE). From then on
+those tables refuse a row for the connection (`forgotten_connections`), so a read still under way
+keeps nothing.
 
 It keeps what the user and Atlas made: chats, the Rolodex, memory, cards and What Atlas did, a
 meeting Atlas recorded with its write-up, and the files Atlas put in the user's Drive. Forget
@@ -39,6 +41,9 @@ def forget(database: sqlite3.Connection, connection: Connection, routes: Iterabl
     """Delete what Atlas read from `connection`'s account, and the notices Google sent on its
     `routes`, in one transaction."""
     with transaction(database):
+        database.execute(
+            "INSERT OR IGNORE INTO forgotten_connections(id) VALUES(?)", (connection.id,)
+        )
         for table in _BY_CONNECTION:
             database.execute(f"DELETE FROM {table} WHERE connection_id = ?", (connection.id,))
         database.execute(
