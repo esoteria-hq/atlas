@@ -1,10 +1,10 @@
 # A computerUse Subagent drives its parent task's browser
 
-A computerUse Subagent's browser requests, its commands and files, and the Screen its sign-in
-hands the user all name the task that started it, as that task stands now
-(`tasks.browser_owner`), not the Subagent's own task (or the task whose Chrome
-that one carries on in: `docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md`), and are asked in that task's session, so
-the chat's orb hears waking, the page, Take over and Hand back. Only one computerUse Subagent works in a
+A computerUse Subagent's commands and files name the task that started it, as that task stands now
+(`task_asker`), not the Subagent's own task; its browser requests and the Screen its sign-in hands
+the user name `tasks.browser_owner` (that parent task, or the earlier chat message whose Chrome it
+carries on in: `docs/adr/2026-12-07-a-chats-next-message-carries-on-in-its-chrome.md`). They are
+asked in that task's session, so the chat's orb hears waking, the page, Take over and Hand back. Only one computerUse Subagent works in a
 task's browser at a time; a second start is refused with the running one's id, since two would
 share one browser and one Screen. Before this, every task, Subagents included, got its own
 Chrome with an empty profile and its own display, so a Subagent started signed out of every site
