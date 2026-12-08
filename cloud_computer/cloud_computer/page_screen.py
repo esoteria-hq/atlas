@@ -22,7 +22,7 @@ import sys
 from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from cdp_use import CDPClient
@@ -392,12 +392,15 @@ class _PageScreen:
                     else replace(sight, fit=lens.fit if sight.tab == lens.tab else None)
                 )
                 await lens.aim(kept, layout=layout)
-        if (shown := lens.shown()) is not None:
+        if (shown := await lens.shown()) is not None:
             self._tell_page(shown)
 
     def _tell_page(self, shown: PageShown) -> None:
         page = PageShown(
-            _cut_to(self._hidden(shown.url), MAX_URL), _cut_to(self._hidden(shown.title), MAX_URL)
+            _cut_to(self._hidden(shown.url), MAX_URL),
+            _cut_to(self._hidden(shown.title), MAX_URL),
+            shown.back,
+            shown.forward,
         )
         if page != self._page:
             self._page = page
@@ -556,8 +559,28 @@ class _Lens:
     def fit(self) -> Fit | None:
         return self._fitted
 
-    def shown(self) -> PageShown | None:
-        return self.addresses.get(self.tab) if self.tab else None
+    async def shown(self) -> PageShown | None:
+        tab, session = self.tab, self._session
+        if tab is None or session is None:
+            return None
+        back, forward = await self._history(session)
+        if self.tab != tab or self._session != session:
+            return None
+        page = self.addresses.get(tab)
+        if page is None:
+            return None
+        return PageShown(page.url, page.title, back, forward)
+
+    async def _history(self, session: str) -> tuple[bool, bool]:
+        try:
+            answer = await self._send("Page.getNavigationHistory", {}, session)
+        except Exception:  # noqa: BLE001 - a tab closing or switching mid-call has no history
+            return False, False
+        index = answer.get("currentIndex")
+        entries = answer.get("entries")
+        if isinstance(index, bool) or not isinstance(index, int) or not isinstance(entries, list):
+            return False, False
+        return index > 0, 0 <= index < len(cast(list[Any], entries)) - 1
 
     async def aim(self, sight: Sight, *, layout: tuple[int, int, float] | None = None) -> None:
         if layout is not None or self._layout is None:

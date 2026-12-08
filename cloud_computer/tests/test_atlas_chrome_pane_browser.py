@@ -110,25 +110,35 @@ def test_the_viewer_is_told_whether_the_shown_tab_can_go_back_and_forward(
     data_dir: Path, pages: str
 ) -> None:
     red, green = f"{pages}/painted.html?paint=red", f"{pages}/painted.html?paint=green"
-    with on_this_computer(data_dir, proxy=local_proxy()) as service:
-        assert navigate(service, red).status_code == 200
-        with watching(service) as viewer:
-            first = viewer.until(PageShown, lambda page: page.url == red)
-            assert (first.back, first.forward) == (False, False)
+    with on_this_computer(data_dir, proxy=local_proxy()) as service, watching(service) as viewer:
+        take_over(service)
+        blank = viewer.until(PageShown)
+        assert (blank.back, blank.forward) == (False, False)
 
-            assert navigate(service, green).status_code == 200
-            second = viewer.until(PageShown, lambda page: page.url == green and page.back)
-            assert (second.back, second.forward) == (True, False)
+        viewer.send(Nav("go", red))
+        on_red = viewer.until(PageShown, lambda page: page.url == red and page.back)
+        assert (on_red.back, on_red.forward) == (True, False)
 
-            take_over(service)
-            viewer.send(Nav("back", ""))
-            went_back = viewer.until(PageShown, lambda page: page.url == red and page.forward)
-            assert (went_back.back, went_back.forward) == (False, True)
+        viewer.send(Nav("go", green))
+        on_green = viewer.until(PageShown, lambda page: page.url == green and page.back)
+        assert (on_green.back, on_green.forward) == (True, False)
 
-            viewer.send(Nav("forward", ""))
-            went_forward = viewer.until(PageShown, lambda page: page.url == green and page.back)
-            assert (went_forward.back, went_forward.forward) == (True, False)
-            hand_back(service)
+        viewer.send(Nav("back", ""))
+        middle = viewer.until(
+            PageShown, lambda page: page.url == red and page.back and page.forward
+        )
+        assert (middle.back, middle.forward) == (True, True)
+
+        viewer.send(Nav("back", ""))
+        at_start = viewer.until(
+            PageShown, lambda page: page.url == blank.url and not page.back and page.forward
+        )
+        assert (at_start.back, at_start.forward) == (False, True)
+
+        viewer.send(Nav("forward", ""))
+        again = viewer.until(PageShown, lambda page: page.url == red and page.back and page.forward)
+        assert (again.back, again.forward) == (True, True)
+        hand_back(service)
 
 
 def test_the_bar_moves_the_page_only_while_the_user_holds_it(data_dir: Path, pages: str) -> None:
@@ -314,7 +324,10 @@ def test_the_bar_hides_what_a_private_fill_typed(data_dir: Path, pages: str) -> 
                 PageShown, lambda page: "card=" in page.url and "Paying" in page.title
             )
 
-    assert shown == PageShown(f"{pages}/private-card.html?card=[hidden]", "Paying with [hidden]")
+    assert (shown.url, shown.title) == (
+        f"{pages}/private-card.html?card=[hidden]",
+        "Paying with [hidden]",
+    )
 
 
 def test_an_address_too_long_for_the_pane_is_cut_short_and_every_viewer_still_sees_the_page(
