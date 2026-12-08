@@ -43,15 +43,62 @@ function startTone(): Float64Array {
   return out;
 }
 
-/** The start tone as the mic hears it: the tone, then a quiet residue after the echo cancelling,
- * about -62 dBFS, fading out over a quarter second. */
+/** The start tone as the mic hears it through the echo cancelling, as measured in the container:
+ * the tone's first 45 ms, then a residue about -62 dBFS fading out over a quarter second. */
 export function toneEcho(into: Float64Array, fromMs: number): void {
-  startTone().forEach((v, i) => (into[at(fromMs) + i] = (into[at(fromMs) + i] ?? 0) + v * 32_768));
+  startTone()
+    .slice(0, at(45))
+    .forEach((v, i) => (into[at(fromMs) + i] = (into[at(fromMs) + i] ?? 0) + v * 32_768));
   const tail = hiss(at(250), 32_768 * 10 ** (-62 / 20));
   tail.forEach((v, i) => {
     const to = at(fromMs + 50) + i;
     into[to] = (into[to] ?? 0) + v * (1 - i / tail.length);
   });
+}
+
+/** Vowels by their first three formants, in Hz. */
+export const VOWELS = {
+  a: [730, 1090, 2440],
+  o: [570, 840, 2410],
+  e: [530, 1840, 2480],
+  u: [300, 870, 2240],
+} as const;
+
+/** A spoken vowel: a voice at `f0` Hz shaped by its formants, faded in and out. At 132 Hz its 4th
+ * and 6th overtones fall on the start tone's notes. */
+export function vowel(
+  formants: readonly number[],
+  ms: number,
+  rms: number,
+  f0 = 132,
+): Float64Array {
+  let out = new Float64Array(at(ms));
+  for (let i = 0; i < out.length; i += Math.round(RATE / f0)) out[i] = 1;
+  for (const hz of formants) {
+    const r = Math.exp((-Math.PI * 80) / RATE);
+    const c = 2 * r * Math.cos((2 * Math.PI * hz) / RATE);
+    const shaped = new Float64Array(out.length);
+    out.forEach((v, i) => {
+      shaped[i] = v + c * (shaped[i - 1] ?? 0) - r * r * (shaped[i - 2] ?? 0);
+    });
+    out = shaped;
+  }
+  out = out.map((v, i) => v * Math.min(1, i / at(20), (out.length - i) / at(20)));
+  const now = Math.sqrt(energy(out) / out.length);
+  return out.map((v) => (v * rms) / now);
+}
+
+/** A word as its vowels, one after another, at `rms` in all. */
+export function word(sounds: readonly [readonly number[], number][], rms: number): Float64Array {
+  const parts = sounds.map(([formants, ms]) => vowel(formants, ms, 1));
+  const out = new Float64Array(parts.reduce((length, part) => length + part.length, 0));
+  let from = 0;
+  for (const part of parts) {
+    out.set(part, from);
+    from += part.length;
+  }
+  const now = Math.sqrt(energy(out) / out.length);
+  return out.map((v) => (v * rms) / now);
 }
 
 export const pcm = (samples: ArrayLike<number>) =>

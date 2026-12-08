@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from typing import cast
 
 from fastapi import WebSocket
@@ -150,3 +151,49 @@ def test_a_desktop_already_gone_when_its_socket_closes_leaves_no_error() -> None
             raise WebSocketDisconnect(code=1006)
 
     asyncio.run(voice_ws._close(cast(WebSocket, GoneDesktop())))  # pyright: ignore[reportPrivateUsage] - the close every take ends with
+
+
+def test_a_broken_download_is_reported_as_such() -> None:
+    client = rep_client(create_app(speech_to_text=ScriptedSpeechToText(broken=True)))
+
+    with client.websocket_connect("/voice/dictate") as socket:
+        socket.send_json({"type": "start", "take_id": "take-1"})
+        error = socket.receive_json()
+
+    assert error == {"type": "error", "code": "stt_download_broken"}
+
+
+def test_a_desktop_gone_before_its_words_are_sent_leaves_no_error() -> None:
+    class LeftBeforeTheWords:
+        scope: dict[str, object] = {}
+        client_state = WebSocketState.CONNECTED
+        application_state = WebSocketState.CONNECTED
+
+        def __init__(self) -> None:
+            self.frames: list[dict[str, object]] = [
+                {"type": "websocket.receive", "text": '{"type": "start", "take_id": "take-1"}'},
+                {"type": "websocket.receive", "bytes": b"\x01\x00"},
+                {"type": "websocket.receive", "text": '{"type": "stop"}'},
+            ]
+
+        async def accept(self, subprotocol: str | None = None) -> None:
+            pass
+
+        async def receive(self) -> dict[str, object]:
+            if self.frames:
+                return self.frames.pop(0)
+            await asyncio.Event().wait()
+            raise AssertionError
+
+        async def send_text(self, text: str) -> None:
+            raise WebSocketDisconnect(code=1006)
+
+        async def close(self) -> None:
+            raise WebSocketDisconnect(code=1006)
+
+    stt = ScriptedSpeechToText(text="Hi Sarah", partials=["Hi"])
+    socket = cast(WebSocket, LeftBeforeTheWords())
+    serve = voice_ws._serve  # pyright: ignore[reportPrivateUsage] - each take runs through it
+    take = voice_ws._take  # pyright: ignore[reportPrivateUsage] - Dictate's take
+
+    asyncio.run(serve(socket, stt, lambda: datetime(2026, 12, 8, tzinfo=UTC), take))

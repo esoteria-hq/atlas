@@ -20,7 +20,7 @@ from atlas.speech_models import PARAKEET_V3, LocalModel
 from atlas.store import db, takes
 from atlas.voice import local_stt
 from atlas.voice.local_stt import LocalStt
-from atlas.voice.stt import SpeechToTextPreparing, SpeechToTextUnavailable
+from atlas.voice.stt import SpeechToTextBroken, SpeechToTextPreparing, SpeechToTextUnavailable
 from tests.api.rep_client import rep_client
 from tests.fakes.clock import MovableClock
 from tests.waits import HANG_GUARD
@@ -265,6 +265,27 @@ def test_a_press_within_30_s_of_the_last_try_says_speech_is_down_and_after_start
     with pytest.raises(SpeechToTextUnavailable) as refused:
         asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
     assert not isinstance(refused.value, SpeechToTextPreparing)
+
+
+def test_a_press_once_a_wrong_copys_extra_try_failed_says_the_download_is_broken(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    models = local_models.LocalModels()
+    clock = MovableClock(datetime(2026, 12, 8, 9, 0, tzinfo=UTC))
+
+    async def fetch(*asked: LocalModel) -> None:
+        raise local_models.BadCopy("parakeet.gguf did not match")
+
+    monkeypatch.setattr(models, "fetch", fetch)
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=clock().timestamp()))
+    clock.now += timedelta(seconds=31)
+    with pytest.raises(SpeechToTextPreparing):
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
+    asyncio.run(models.keep_ready(PARAKEET_V3, desktop_on_line=True, now=clock().timestamp()))
+    clock.now += timedelta(seconds=31)
+
+    with pytest.raises(SpeechToTextBroken):
+        asyncio.run(LocalStt(PARAKEET_V3, models, clock).open())
 
 
 def test_a_warm_up_hears_half_a_second_of_silence_once(runtime: Path) -> None:

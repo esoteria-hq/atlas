@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 
 from atlas.listened import Listening
-from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
+from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextBroken, SpeechToTextUnavailable
 
 
 @dataclass
@@ -35,6 +35,7 @@ class ScriptedSpeechToText:
     text: str = ""
     partials: list[str] = field(default_factory=list[str])
     unavailable: bool = False
+    broken: bool = False
     streams: list[ScriptedStream] = field(default_factory=list[ScriptedStream])
     # Each take's kind and id, as it was opened.
     opened: list[tuple[Listening, str | None]] = field(
@@ -52,6 +53,8 @@ class ScriptedSpeechToText:
         self.opened.append((kind, take_id))
         if self.unavailable:
             raise SpeechToTextUnavailable("scripted outage")
+        if self.broken:
+            raise SpeechToTextBroken("scripted wrong copy")
         stream = ScriptedStream(self.text, self.partials, on_partial)
         self.streams.append(stream)
         return stream

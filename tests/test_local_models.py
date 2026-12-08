@@ -472,3 +472,52 @@ def test_a_resumed_copy_that_comes_out_wrong_is_fetched_whole_at_once(
     asyncio.run(exercise())
     assert asked == ["bytes=3-", None]
     assert (paths.local_models_dir() / "parakeet.gguf").read_bytes() == body
+
+
+def test_after_a_copy_that_came_out_wrong_a_press_skips_the_hours_wait_once(
+    assets: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each wrong copy is a whole download (714 MB for Parakeet): presses mustn't chain them."""
+    tried: list[httpx.Request] = []
+    _network_answering(monkeypatch, assets, tried, httpx.Response(200, content=b"parakeeT"))
+    models = local_models.LocalModels()
+
+    _keep_trying(models, until=600, pressed=(60, 120, 300))
+
+    assert len(tried) == 2
+    assert models.want(PARAKEET, 600.0) is False
+    assert models.broken(PARAKEET, 600.0)
+
+
+@pytest.mark.parametrize("busy", [408, 429])
+def test_a_host_that_says_to_come_back_later_keeps_the_partial_file(
+    assets: dict[str, bytes], busy: int
+) -> None:
+    asked: list[str | None] = []
+    paths.local_models_dir().mkdir(parents=True, exist_ok=True)
+    partial = paths.local_models_dir() / "parakeet.gguf.partial"
+    partial.write_bytes(b"par")
+    body = assets["parakeet.gguf"]
+
+    def request(query: httpx.Request) -> httpx.Response:
+        name = Path(query.url.path).name
+        if name != "parakeet.gguf":
+            return httpx.Response(200, content=assets[name])
+        asked.append(query.headers.get("range"))
+        if len(asked) == 1:
+            return httpx.Response(busy)
+        return httpx.Response(
+            206, content=body[3:], headers={"content-range": f"bytes 3-7/{len(body)}"}
+        )
+
+    async def install() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(request)) as client:
+            await local_models.install(PARAKEET, http=client)
+
+    with pytest.raises(local_models.LocalModelsUnavailable):
+        asyncio.run(install())
+    assert partial.read_bytes() == b"par"
+    asyncio.run(install())
+
+    assert asked == ["bytes=3-", "bytes=3-"]
+    assert (paths.local_models_dir() / "parakeet.gguf").read_bytes() == body

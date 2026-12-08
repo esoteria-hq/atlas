@@ -21,6 +21,10 @@ class SpeechToTextPreparing(SpeechToTextUnavailable):
     """The local model that hears the take is still downloading: worth trying again soon."""
 
 
+class SpeechToTextBroken(SpeechToTextUnavailable):
+    """The local model's download came out wrong and had its extra try: tried again later."""
+
+
 class SpeechStream(Protocol):
     """One take's live stream: 16 kHz mono PCM16 in, text out."""
 

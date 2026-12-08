@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from atlas import local_models
+from atlas import local_models, paths
 from atlas.api import own_work
 from atlas.api.app import create_app
 from atlas.devices.devices import ENGINE_DEVICE_ID
@@ -97,3 +97,18 @@ def test_the_engine_hears_its_model_once_before_the_first_press(
 
     until(lambda: len(looked) >= 3)
     assert warmed == [PARAKEET_V3.id]
+
+
+def test_with_deepgram_chosen_a_downloads_partial_file_is_cleared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Someone who switched to Deepgram mid-download shouldn't keep up to 700 MB of it."""
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-test")
+    folder = paths.local_models_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{PARAKEET_V3.weights.name}.partial").write_bytes(b"par")
+
+    with rep_client(create_app(run_briefs=False, own_work=frozenset({"local_models"}))):
+        pass
+
+    assert list(folder.glob("*.partial")) == []
