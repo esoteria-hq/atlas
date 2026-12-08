@@ -23,7 +23,13 @@ import { answer } from "./answer";
 import { reopenAppImage } from "./appimage";
 import { signInThroughBrowser } from "./browser-sign-in";
 import { type SignInRelay, signInRelay } from "./sign-in-relay";
-import { forgetToken, readConnection, saveConnection, signInServer } from "./connection";
+import {
+  CLIENT_HERE_FILE,
+  forgetToken,
+  readConnection,
+  saveConnection,
+  signInServer,
+} from "./connection";
 import type { StartedDeviceLine } from "./device";
 import { computerName } from "./device/this-device";
 
@@ -306,8 +312,8 @@ export function answerSignOut({
 }: {
   deviceLine: Promise<Pick<StartedDeviceLine, "stop">>;
   updates: { state(): { phase: string }; installOnItsOwn(): Promise<string | null> };
-  /** Deletes what this computer kept of the user signing out that could reach the next user's
-   * server: the Glances waiting to be sent, the desktop's log and crash reports not yet sent. */
+  /** Deletes what this computer kept of the user signing out: the Glances waiting to be sent,
+   * the windows' browser storage, the desktop's log and crash reports not yet sent. */
   forget: () => Promise<void>;
 }): void {
   answer(signInEdge, {
@@ -315,8 +321,9 @@ export function answerSignOut({
       await signOutHere(readConnection());
       (await deviceLine).stop();
       forgetToken();
-      await forget();
+      forgetToken(CLIENT_HERE_FILE);
     },
+    forget: () => forget(),
     reopen: async () => {
       if (updates.state().phase === "ready" && (await updates.installOnItsOwn()) === null) return;
       if (!reopenAppImage(process.env, process.execPath, process.argv.slice(1), process.pid))

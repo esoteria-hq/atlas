@@ -1,5 +1,5 @@
 // The moments Atlas teaches once, kept on this computer; the one owner of their stored keys.
-import { keep, readKept } from "./kept";
+import { holdKept, keep, readKept } from "./kept";
 
 const KEY_TAUGHT = "atlas.taught.compose-key";
 const UNBLOCK_TAUGHT = "atlas.taught.working-again";
@@ -17,3 +17,6 @@ export function firstUnblock(): boolean {
   keep(UNBLOCK_TAUGHT, "1");
   return true;
 }
+
+/** Holds what this owner keeps across Sign out's emptying of the storage (store/sign-out.ts). */
+export const holdTaught = () => holdKept([KEY_TAUGHT, UNBLOCK_TAUGHT]);
