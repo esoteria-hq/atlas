@@ -26,6 +26,7 @@ def logged(caplog: pytest.LogCaptureFixture) -> Iterator[pytest.LogCaptureFixtur
         ("GET /oauth/callback?state=s1&code=4/0AfJohXkqXYZ123abc HTTP/1.1", "4/0AfJohXkqXYZ123abc"),
         ("returned to https://127.0.0.1:8700/?code=sekrit-code_9&scope=mail", "sekrit-code_9"),
         ("token=Zq8mVvK2pN7xR4tW9yL3", "Zq8mVvK2pN7xR4tW9yL3"),
+        ("GET /verify?token=8f3a91c2d4e5&utm_source=mail HTTP/1.1", "8f3a91c2d4e5"),
         ("client wrote token: Zq8mVvK2pN7xR4tW9yL3", "Zq8mVvK2pN7xR4tW9yL3"),
         ('{"server_url": "http://127.0.0.1:8700", "token": "Zq8mVvK2pN7x"}', "Zq8mVvK2pN7x"),
         (f"pasted {CONNECT_CODE} into the app", CONNECT_CODE.removeprefix("atlas1_")),
@@ -39,3 +40,10 @@ def test_a_credential_in_a_log_line_is_scrubbed(
     (record,) = logged.records
     assert secret not in record.getMessage()
     assert "[REDACTED]" in record.getMessage()
+
+
+def test_a_scrubbed_token_leaves_the_rest_of_its_link(logged: pytest.LogCaptureFixture) -> None:
+    logging.getLogger("atlas.test").info("GET /verify?token=8f3a91c2d4e5&utm_source=mail HTTP/1.1")
+
+    (record,) = logged.records
+    assert record.getMessage() == "GET /verify?token=[REDACTED]&utm_source=mail HTTP/1.1"
