@@ -69,7 +69,8 @@ export interface Chat {
    * interrupted when the engine says so) or its job between runs. The turn shows stopping while
    * the Stop is on its way. False and nothing sent with no session open or no connection;
    * otherwise whether the engine took the stop. A stop that doesn't get through (false) gives the
-   * turn back as it stands.
+   * turn back as it stands. A first message still waiting for Atlas to open its new chat is given
+   * up at once, with or without a connection: its reply ends stopped and it is never sent.
    */
   stop(): false | Promise<boolean>;
   /** Show a stored session's newest messages and attach to it, so sending continues it. The

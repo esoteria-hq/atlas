@@ -92,22 +92,33 @@ function landed(
  * Open a new chat's session under one key and resolve with its id. When the connection fails
  * before the answer, it is asked again under that key on each new connection until the engine
  * answers: the engine opens the chat the key names, the same each time. Rejects with the engine's
- * refusal as it came, at once when there was no connection to send it on, and with what
- * `stillAsking` throws to give up.
+ * refusal as it came, at once when there was no connection to send it on, with what `stillAsking`
+ * throws to give up, and with `gaveUp`'s reason the moment it aborts, a late answer unread.
  */
-export async function openedChat(
+export function openedChat(
   engine: EngineClient,
   params: SessionCreateParams,
-  stillAsking: () => void = () => {},
+  stillAsking: () => void,
+  gaveUp: AbortSignal,
 ): Promise<string> {
   const under = { under: new RequestKey(crypto.randomUUID()) };
   const create = async () => (await engine.once("session.create", params, under)).session_id;
-  try {
-    return await create();
-  } catch (error) {
-    if (!isConnectionFailure(error) || error instanceof NotSentError) throw error;
-    return answered(engine, create, stillAsking);
-  }
+  const asking = () => {
+    gaveUp.throwIfAborted();
+    stillAsking();
+  };
+  const opened = (async () => {
+    try {
+      return await create();
+    } catch (error) {
+      if (!isConnectionFailure(error) || error instanceof NotSentError) throw error;
+      return answered(engine, create, asking);
+    }
+  })();
+  const abandoned = new Promise<never>((_, reject) =>
+    gaveUp.addEventListener("abort", () => reject(gaveUp.reason), { once: true }),
+  );
+  return Promise.race([opened, abandoned]);
 }
 
 async function answered<T>(
