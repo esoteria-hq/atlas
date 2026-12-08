@@ -376,15 +376,31 @@ function TiedTo({ page, onOpen }: { page: RolodexPage; onOpen: (path: string) =>
   return (
     <PageSection label="Tied to">
       <p className="m-0 text-meta">
-        {tied.map((link, i) => (
-          <Fragment key={link.path}>
-            <span className="whitespace-nowrap [&>button]:whitespace-normal">
-              <PageKey link={link} onOpen={onOpen} />
-              {i < tied.length - 1 && ","}
-            </span>
-            {i < tied.length - 1 && " "}
-          </Fragment>
-        ))}
+        {tied.map((link, i) => {
+          const name = linkName(link);
+          const hasComma = i < tied.length - 1;
+          return (
+            <Fragment key={link.path}>
+              <button
+                type="button"
+                {...ROVING_ROW}
+                aria-label={name}
+                onClick={() => onOpen(link.path)}
+                className="pointer-events-none text-ink-2 [overflow-wrap:anywhere]"
+              >
+                <span className="pointer-events-auto underline decoration-hair underline-offset-[3px] [@media(hover:hover)]:hover:text-ink">
+                  {name}
+                </span>
+                {hasComma && (
+                  <span aria-hidden="true" className="text-ink">
+                    ,
+                  </span>
+                )}
+              </button>
+              {hasComma && " "}
+            </Fragment>
+          );
+        })}
       </p>
     </PageSection>
   );
