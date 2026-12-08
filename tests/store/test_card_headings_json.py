@@ -74,6 +74,10 @@ def _notion(name: str, field: dict[str, object]) -> str:
         (json.dumps({"properties": {"dealvalue": "25000"}}), "$25k"),
         (json.dumps({"fields": [{"name": "Contract value", "value": "64000"}]}), "$64k"),
         (json.dumps({"object": "invoice", "amount_due": 249900, "currency": "usd"}), "$2,499"),
+        (
+            json.dumps({"total": 48000.0, "line_items": [{"item": "Seats", "quantity": 120}]}),
+            "$48k",
+        ),
     ],
 )
 def test_an_amount_in_a_connectors_own_json_shape_vouches(result: str, figure: str) -> None:
