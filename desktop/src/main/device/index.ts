@@ -232,10 +232,10 @@ export async function startDeviceLine({
       ),
     ready: () => codingJobs?.tellAgain(),
     codingJobHeard: (jobId) => codingJobs?.heard(jobId),
-    answer: async (ask: DeviceAsk) => {
+    answer: async (ask: DeviceAsk, signal?: AbortSignal) => {
       pendingAsks += 1;
       try {
-        return await answerAsk(ask);
+        return await answerAsk(ask, signal);
       } catch (error) {
         if (error instanceof DeviceRefused && WITHHELD.has(error.code)) {
           const connector = CONNECTOR_OF[ask.method];

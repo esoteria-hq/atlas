@@ -34,7 +34,7 @@ export interface LinePorts {
   /** Who this Device is, what is switched on here and the zone its clock is in now. */
   hello(): Omit<DeviceHello, "type">;
   /** Does the ask; rejects with DeviceRefused, or anything else as failed. */
-  answer(ask: DeviceAsk): Promise<DeviceResult>;
+  answer(ask: DeviceAsk, signal?: AbortSignal): Promise<DeviceResult>;
   random?: () => number;
   /** The engine answered: the line carries what this Device says. */
   ready?(): void;
@@ -76,16 +76,33 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
   let quiet: ReturnType<typeof setTimeout> | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let told = "";
+  const inFlight = new Map<string, AbortController>();
+
+  const abortInFlight = () => {
+    for (const controller of inFlight.values()) controller.abort();
+    inFlight.clear();
+  };
 
   const send = (frame: DeviceFrame) => {
     if (socket && open) socket.send(JSON.stringify(frame));
   };
 
   const answer = (ask: DeviceAsk) => {
-    ports.answer(ask).then(
-      (result) => send({ type: "answer", id: ask.id, result }),
-      (error: unknown) => send(refusal(ask.id, error)),
-    );
+    const controller = new AbortController();
+    inFlight.set(ask.id, controller);
+    ports
+      .answer(ask, controller.signal)
+      .then(
+        (result) => {
+          if (!controller.signal.aborted) send({ type: "answer", id: ask.id, result });
+        },
+        (error: unknown) => {
+          if (!controller.signal.aborted) send(refusal(ask.id, error));
+        },
+      )
+      .finally(() => {
+        if (inFlight.get(ask.id) === controller) inFlight.delete(ask.id);
+      });
   };
 
   const heard = (text: string) => {
@@ -95,6 +112,10 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     if (frame["type"] === "ready") {
       redials.good();
       ports.ready?.();
+      return;
+    }
+    if (frame["type"] === "cancel" && typeof frame["id"] === "string") {
+      inFlight.get(frame["id"])?.abort();
       return;
     }
     if (frame["type"] === "coding_job_heard" && typeof frame["job_id"] === "string") {
@@ -139,6 +160,7 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
   const dropped = (mine: LineSocket) => {
     socket = null;
     open = false;
+    abortInFlight();
     clearTimeout(quiet);
     clearTimeout(deadline);
     quiet = deadline = undefined;
@@ -200,6 +222,7 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
       const mine = socket;
       socket = null;
       open = false;
+      abortInFlight();
       clearTimeout(quiet);
       clearTimeout(deadline);
       quiet = deadline = undefined;
@@ -217,6 +240,7 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     stop: () => {
       stopped = true;
       redials.stop();
+      abortInFlight();
       clearTimeout(quiet);
       clearTimeout(deadline);
       socket?.close();

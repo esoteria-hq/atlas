@@ -2,6 +2,7 @@
 that one."""
 
 import asyncio
+import json
 from contextlib import closing
 from typing import cast
 
@@ -159,3 +160,74 @@ async def test_a_draft_whose_send_failed_may_have_gone_out_so_no_other_mac_is_as
 
     assert unanswered.value.asked
     assert other.asked == []
+
+
+class _RecordingSocket:
+    def __init__(self, *, hold_cancel: bool = False) -> None:
+        self.sent: list[JsonObject] = []
+        self.asked = asyncio.Event()
+        self.cancel_started = asyncio.Event()
+        self.release_cancel = asyncio.Event()
+        self._hold_cancel = hold_cancel
+
+    async def send_text(self, data: str) -> None:
+        frame: JsonObject = json.loads(data)
+        self.sent.append(frame)
+        if frame.get("type") == "ask":
+            self.asked.set()
+        elif frame.get("type") == "cancel" and self._hold_cancel:
+            self.cancel_started.set()
+            await self.release_cancel.wait()
+
+
+async def test_cancelling_the_task_awaiting_devices_ask_sends_cancel_and_propagates() -> None:
+    socket = _RecordingSocket()
+    line = _SocketLine(cast(WebSocket, socket))
+    with closing(connect()) as database:
+        devices = Devices(database)
+        devices.attach(
+            "home", name="Home iMac", platform="macos", connectors=["apple_notes"], line=line
+        )
+        asking = asyncio.create_task(
+            devices.ask("apple_notes", "notes.search", {"query": "Acme", "limit": 20}, within_s=5)
+        )
+        await socket.asked.wait()
+        asking.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asking
+
+    assert [frame["type"] for frame in socket.sent] == ["ask", "cancel"]
+    assert socket.sent[1]["id"] == socket.sent[0]["id"]
+
+
+async def test_outer_cancellation_during_device_cancel_propagates_instead_of_stopped() -> None:
+    socket = _RecordingSocket(hold_cancel=True)
+    line = _SocketLine(cast(WebSocket, socket))
+    stopped = asyncio.Event()
+    with closing(connect()) as database:
+        devices = Devices(database)
+        devices.attach(
+            "home", name="Home iMac", platform="macos", connectors=["apple_notes"], line=line
+        )
+        asking = asyncio.create_task(
+            devices.ask(
+                "apple_notes",
+                "notes.search",
+                {"query": "Acme", "limit": 20},
+                within_s=5,
+                stopped=stopped,
+            )
+        )
+        try:
+            await socket.asked.wait()
+            stopped.set()
+            await socket.cancel_started.wait()
+            asking.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await asking
+        finally:
+            socket.release_cancel.set()
+            await asyncio.sleep(0)
+
+    assert [frame["type"] for frame in socket.sent] == ["ask", "cancel"]
+    assert socket.sent[1]["id"] == socket.sent[0]["id"]

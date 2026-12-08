@@ -36,7 +36,11 @@ from atlas.connections.instant_sources import InstantSources
 from atlas.connections.reach import Reach, Using
 from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent
-from atlas.integrations.errors import ProviderError
+from atlas.integrations.errors import (
+    TRANSIENT_NETWORK_ERRORS,
+    ProviderError,
+    brief_network_error,
+)
 from atlas.integrations.mail_types import MailHeaders, MailThread
 from atlas.integrations.typesafe import Decider
 from atlas.proactive import event_dispatch
@@ -211,6 +215,14 @@ async def _isolated(
         )
     except ProviderError as error:
         words = str(error) or "This source did not answer; Atlas will retry."
+    except TRANSIENT_NETWORK_ERRORS as error:
+        logger.warning(
+            "Source step %s of %s couldn't reach the network (%s); Atlas will retry",
+            key,
+            account.in_logs,
+            brief_network_error(error),
+        )
+        words = "This source couldn't be reached; Atlas will retry."
     except Exception:
         logger.exception("Source observation failed for %s", account.in_logs)
         words = "This source check failed; Atlas will retry."

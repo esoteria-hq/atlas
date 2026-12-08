@@ -1,5 +1,5 @@
 {
-  "sync": "f6bde4a5c8b4f0c7270ab7b54085643f5ab593ab",
+  "sync": "eff56e0350a13bb2183282fc264471b6a5c89f3e",
   "skill": "formal-campaigns",
   "covers": {
     "atlas/store/campaign_lifecycles.py": {
@@ -27,7 +27,7 @@
       "check": "2e2f7816ba16fe34"
     },
     "atlas/store/action_reviews.py": {
-      "check": "ee17819671697f5b",
+      "check": "ef25056f5dbe439a",
       "settle": "53e888114641f5dc",
       "_waits_again": "6c9d1afa7ffd8905"
     },

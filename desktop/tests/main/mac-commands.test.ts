@@ -330,12 +330,13 @@ describe("the box's profile", () => {
 });
 
 describe.skipIf(ON_WINDOWS)("running a process", () => {
-  const sh = (script: string, seconds = 5, keepBytes = 1024 * 1024) =>
+  const sh = (script: string, seconds = 5, keepBytes = 1024 * 1024, signal?: AbortSignal) =>
     runProcess("/bin/sh", ["-c", script], {
       cwd: tmpdir(),
       env: { PATH: "/usr/bin:/bin" },
       seconds,
       keepBytes,
+      signal,
     });
 
   it("gives what it printed, its output and errors together, and its exit code", async () => {
@@ -387,6 +388,31 @@ describe.skipIf(ON_WINDOWS)("running a process", () => {
     const ran = await sh("printf 'abcd\\303\\251'", 5, 10);
 
     expect(ran).toMatchObject({ output: "abcdé", cut: false });
+  });
+
+  it("kills the process family at once when aborted", async () => {
+    const folder = realpathSync(mkdtempSync(join(tmpdir(), "atlas-abort-")));
+    const pidFile = join(folder, "pid");
+    const controller = new AbortController();
+    const started = Date.now();
+
+    const running = sh(
+      `echo $$ > ${pidFile}.tmp; mv ${pidFile}.tmp ${pidFile}; sleep 30`,
+      30,
+      1024 * 1024,
+      controller.signal,
+    );
+    while (!existsSync(pidFile)) await new Promise((resolve) => setTimeout(resolve, 25));
+    const { readFileSync } = await import("node:fs");
+    const pid = Number(readFileSync(pidFile, "utf8").trim());
+
+    controller.abort();
+    const ran = await running;
+
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(ran.code).toBeNull();
+    expect(ran.timedOut).toBe(false);
+    expect(await stillRunning(pid)).toBe(false);
   });
 
   it("keeps the start and the end of a long output, the middle left out", async () => {

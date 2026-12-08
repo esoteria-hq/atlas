@@ -74,7 +74,7 @@ def database() -> Iterator[sqlite3.Connection]:
 def _desk(
     database: sqlite3.Connection, steps: list[Step], ends: Literal["sent", "unknown"]
 ) -> ApprovalDesk:
-    async def carry_out(card: Card) -> Card:
+    async def carry_out(card: Card, _stopped: asyncio.Event) -> Card:
         done = approvals.finish(database, card.id, ends)
         assert done is not None
         return done

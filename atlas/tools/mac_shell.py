@@ -6,7 +6,7 @@ import json
 
 from atlas import files_computer
 from atlas.connector_tiles import mac_app_tile
-from atlas.store import mac_execution
+from atlas.store import mac_execution, mac_shell_jobs
 from atlas.tools.action_cards import ActionCard, Call, Line
 from atlas.tools.action_decision.floor import COMPUTER_COMMAND_REFUSED, computer_command_refusal
 from atlas.tools.arguments import count, text
@@ -83,6 +83,15 @@ async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
     result = _shown(context, f"command {command}", ran)
     named = command if len(command) <= 80 else command[:79] + "…"
     if ran["running"]:
+        if isinstance(ran.get("job_id"), str) and context.task is not None:
+            mac_shell_jobs.started(
+                context.database,
+                ran["job_id"],
+                context.task.id,
+                context.session_id,
+                answered.device_id,
+                now=context.clock().timestamp(),
+            )
         happened = (
             f" in the background as job {ran['job_id']}: check it with CheckComputerCommand,"
             " stop it with StopComputerCommand"
@@ -121,6 +130,8 @@ async def check_computer_command(args: JsonObject, context: ToolContext) -> str:
     if isinstance(answered, str):
         return answered
     job = answered.result
+    if not job["running"]:
+        mac_shell_jobs.ended(context.database, job_id)
     state = "still running" if job["running"] else f"ended (exit {job['exit_code']})"
     return json.dumps(
         {
@@ -149,6 +160,7 @@ async def stop_computer_command(args: JsonObject, context: ToolContext) -> str:
     )
     if isinstance(answered, str):
         return answered
+    mac_shell_jobs.ended(context.database, job_id)
     return json.dumps(
         {
             **on_mac(answered),
