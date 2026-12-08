@@ -180,6 +180,10 @@ _MAX_FRAMES = 64
 _MAX_TRANSPORT_FAILURES = 4
 _OWN_GROUP = "atlas-own-fills"
 
+type _DocKey = tuple[str, str, str]
+type _ShadowKey = tuple[str, int]
+type _FailureKey = tuple[str, ...]
+
 
 class _ProtectedInput(Exception): ...
 
@@ -203,14 +207,52 @@ class _LiveTree:
     remote_ids: set[str]
     incomplete: list[tuple[str, Exception]]
 
+    def docs(self) -> set[_DocKey]:
+        return {
+            (session_id, frame_id, loader_id)
+            for session_id, surface in self.surfaces.items()
+            for frame_id, loader_id in surface.local_docs
+        }
 
-def _raise_fatal(errors: list[tuple[str, Exception]]) -> None:
+    def shadows(self) -> set[_ShadowKey]:
+        return {
+            (session_id, root_id)
+            for session_id, surface in self.surfaces.items()
+            for root_id in surface.shadow_roots
+        }
+
+
+@dataclass
+class _PassOutcome:
+    checked_docs: set[_DocKey]
+    audited_shadows: set[_ShadowKey]
+    own_docs: set[_DocKey]
+    errors: list[tuple[_FailureKey, Exception]]
+
+
+def _raise_fatal(errors: list[tuple[object, Exception]]) -> None:
     for _, error in errors:
         if isinstance(error, _ProtectedInput):
             raise error
     for _, error in errors:
         if isinstance(error, _UncheckedSurface):
             raise error
+
+
+def _drift_reason(
+    tree: _LiveTree,
+    after_docs: set[_DocKey],
+    after_shadows: set[_ShadowKey],
+    outcome: _PassOutcome,
+) -> _PageChanged:
+    if after_shadows - outcome.audited_shadows:
+        return _PageChanged("A closed shadow surface changed.")
+    unchecked = after_docs - outcome.checked_docs
+    if any(fid not in tree.live_frames for _, fid, _ in unchecked):
+        return _PageChanged("The embedded frame set changed.")
+    if unchecked:
+        return _PageChanged("A frame navigated.")
+    return _PageChanged("The page changed during its privacy check.")
 
 
 class _FrameChecks:
@@ -227,97 +269,167 @@ class _FrameChecks:
         # A backend node number names an element only on its own session: another process's
         # frame numbers its own.
         self.own, self.own_session = own, own_session
-        self.own_seen = False
         self.attached_targets: dict[str, str] = {}
-        self.verified_docs: set[tuple[str, str, str]] = set()
-        self.verified_shadows: dict[str, set[int]] = {}
-        self.seen_frames: set[str] = set()
 
     async def run(self, page: TargetPage, *, stop: float) -> bool:
-        transport_failures = 0
-        failing_frames: set[str] = set()
+        top_failures = 0
+        surface_failures: dict[_FailureKey, int] = {}
         stalls = 0
-        last_reason: Exception = _PageChanged("The embedded frame set changed.")
+        drifts = 0
+        tree: _LiveTree | None = None
         while True:
-            try:
-                top_session = await page.session_id
-                tree = await self._walk(top_session)
-            except (_ProtectedInput, _UncheckedSurface):
-                raise
-            except _PageChanged as error:
-                last_reason = error
-                transport_failures = 0
-                failing_frames.clear()
-                stalls += 1
-                pause = min(0.05 * stalls, 0.25)
-                if asyncio.get_running_loop().time() + pause >= stop:
-                    raise last_reason from None
-                await asyncio.sleep(pause)
-                continue
-            except Exception as error:
-                last_reason = error
-                transport_failures += 1
-                pause = min(0.05 * transport_failures, 0.25)
-                if (
-                    transport_failures >= _MAX_TRANSPORT_FAILURES
-                    or asyncio.get_running_loop().time() + pause >= stop
-                ):
-                    raise
-                await asyncio.sleep(pause)
-                continue
-
-            await self._prune_detached(tree.remote_ids)
-
-            if failing_frames and not (failing_frames & tree.live_frames):
-                transport_failures = 0
-                failing_frames.clear()
-
-            unverified_docs, unverified_shadows = self._unverified(tree)
-            if not tree.incomplete and not unverified_docs and not unverified_shadows:
-                return self.own_seen
-
-            inspect_errors: list[tuple[str, Exception]] = []
-            if unverified_docs or unverified_shadows:
-                inspect_errors = await self._inspect_pending(
-                    tree, unverified_docs, unverified_shadows
+            if tree is None:
+                tree, top_failures, stalls = await self._walk_or_wait(
+                    page, stop=stop, top_failures=top_failures, stalls=stalls
                 )
+                if tree is None:
+                    continue
+                await self._prune_detached(tree.remote_ids)
 
-            all_errors = [*tree.incomplete, *inspect_errors]
-            _raise_fatal(all_errors)
+            outcome = await self._inspect_tree(tree)
+            _raise_fatal(list(outcome.errors))
 
-            if not all_errors:
-                last_reason = self._change_reason(unverified_docs)
-                self.seen_frames.update(tree.live_frames)
-                transport_failures = 0
-                failing_frames.clear()
-                stalls = 0
-                if asyncio.get_running_loop().time() >= stop:
-                    raise last_reason
+            next_tree, top_failures, stalls = await self._walk_or_wait(
+                page, stop=stop, top_failures=top_failures, stalls=stalls
+            )
+            if next_tree is None:
+                tree = None
                 continue
+            await self._prune_detached(next_tree.remote_ids)
 
-            self.seen_frames.update(tree.live_frames)
-            page_changes = [err for _, err in all_errors if isinstance(err, _PageChanged)]
-            transport = [(fid, err) for fid, err in all_errors if not isinstance(err, _PageChanged)]
-            if transport:
-                failing_frames = {fid for fid, _ in transport}
-                transport_failures += 1
-                if not page_changes and transport_failures >= _MAX_TRANSPORT_FAILURES:
-                    raise transport[0][1]
-            else:
-                transport_failures = 0
-                failing_frames.clear()
+            after_docs = next_tree.docs()
+            after_shadows = next_tree.shadows()
+            if (
+                not next_tree.incomplete
+                and after_docs <= outcome.checked_docs
+                and after_shadows <= outcome.audited_shadows
+            ):
+                return bool(outcome.own_docs & after_docs)
 
-            if page_changes:
-                last_reason = page_changes[0]
-                stalls += 1
-                pause = min(0.05 * stalls, 0.25)
-            else:
-                last_reason = transport[0][1]
-                pause = min(0.03 * transport_failures, 0.25)
+            tree, stalls, drifts = await self._retry_after_pass(
+                tree,
+                next_tree,
+                outcome,
+                after_docs=after_docs,
+                after_shadows=after_shadows,
+                surface_failures=surface_failures,
+                stalls=stalls,
+                drifts=drifts,
+                stop=stop,
+            )
 
+    async def _walk_or_wait(
+        self,
+        page: TargetPage,
+        *,
+        stop: float,
+        top_failures: int,
+        stalls: int,
+    ) -> tuple[_LiveTree | None, int, int]:
+        try:
+            top_session = await page.session_id
+            tree = await self._walk(top_session)
+        except (_ProtectedInput, _UncheckedSurface):
+            raise
+        except _PageChanged as error:
+            stalls += 1
+            pause = min(0.05 * stalls, 0.25)
             if asyncio.get_running_loop().time() + pause >= stop:
-                raise last_reason
+                raise error from None
             await asyncio.sleep(pause)
+            return None, top_failures, stalls
+        except Exception:
+            top_failures += 1
+            pause = min(0.5 * top_failures, 1.5)
+            if (
+                top_failures >= _MAX_TRANSPORT_FAILURES
+                or asyncio.get_running_loop().time() + pause >= stop
+            ):
+                raise
+            await asyncio.sleep(pause)
+            return None, top_failures, stalls
+        return tree, 0, stalls
+
+    async def _retry_after_pass(
+        self,
+        tree: _LiveTree,
+        next_tree: _LiveTree,
+        outcome: _PassOutcome,
+        *,
+        after_docs: set[_DocKey],
+        after_shadows: set[_ShadowKey],
+        surface_failures: dict[_FailureKey, int],
+        stalls: int,
+        drifts: int,
+        stop: float,
+    ) -> tuple[_LiveTree | None, int, int]:
+        next_incomplete: list[tuple[_FailureKey, Exception]] = [
+            (("remote", fid), err) for fid, err in next_tree.incomplete
+        ]
+        all_errors = [*outcome.errors, *next_incomplete]
+        _raise_fatal(list(all_errors))
+
+        page_changes = [err for _, err in all_errors if isinstance(err, _PageChanged)]
+        live_transport = self._live_transport_errors(all_errors, after_docs, next_tree)
+        self._update_failure_counts(surface_failures, live_transport)
+
+        if live_transport:
+            max_failures = max(surface_failures[key] for key, _ in live_transport)
+            if max_failures >= _MAX_TRANSPORT_FAILURES:
+                raise live_transport[0][1]
+            pause = min(0.5 * max_failures, 1.5)
+            if asyncio.get_running_loop().time() + pause >= stop:
+                raise live_transport[0][1]
+            await asyncio.sleep(pause)
+            return None, stalls, 0
+
+        if page_changes:
+            stalls += 1
+            pause = min(0.05 * stalls, 0.25)
+            if asyncio.get_running_loop().time() + pause >= stop:
+                raise page_changes[0]
+            await asyncio.sleep(pause)
+            return None, stalls, 0
+
+        reason = _drift_reason(tree, after_docs, after_shadows, outcome)
+        drifts += 1
+        pause = 0.0 if drifts <= 3 else min(0.02 * (drifts - 3), 0.1)
+        if asyncio.get_running_loop().time() + pause >= stop:
+            raise reason
+        if pause:
+            await asyncio.sleep(pause)
+            return None, 0, drifts
+        return next_tree, 0, drifts
+
+    def _live_transport_errors(
+        self,
+        all_errors: list[tuple[_FailureKey, Exception]],
+        after_docs: set[_DocKey],
+        next_tree: _LiveTree,
+    ) -> list[tuple[_FailureKey, Exception]]:
+        live: list[tuple[_FailureKey, Exception]] = []
+        for key, err in all_errors:
+            if isinstance(err, _PageChanged):
+                continue
+            if key[0] == "doc":
+                doc_key: _DocKey = (key[1], key[2], key[3])
+                if doc_key in after_docs:
+                    live.append((key, err))
+            elif key[0] == "remote" and key[1] in next_tree.live_frames:
+                live.append((key, err))
+        return live
+
+    def _update_failure_counts(
+        self,
+        surface_failures: dict[_FailureKey, int],
+        live_transport: list[tuple[_FailureKey, Exception]],
+    ) -> None:
+        failed_now = {key for key, _ in live_transport}
+        for key in list(surface_failures):
+            if key not in failed_now:
+                del surface_failures[key]
+        for key in failed_now:
+            surface_failures[key] = surface_failures.get(key, 0) + 1
 
     async def close(self) -> None:
         sessions = list(self.attached_targets.values())
@@ -387,7 +499,7 @@ class _FrameChecks:
                 if not isinstance(result, Exception):
                     raise result
                 tree.incomplete.append((fid, result))
-        _raise_fatal(tree.incomplete)
+        _raise_fatal(list(tree.incomplete))
 
     async def _walk_remote(self, frame_id: str, iframe_targets: set[str], tree: _LiveTree) -> None:
         child_session = self.attached_targets.get(frame_id)
@@ -410,8 +522,6 @@ class _FrameChecks:
         child_session = self.attached_targets.pop(frame_id, None)
         if child_session is None:
             return
-        self.verified_docs = {doc for doc in self.verified_docs if doc[0] != child_session}
-        self.verified_shadows.pop(child_session, None)
         with contextlib.suppress(Exception):
             await self.client.send.Target.detachFromTarget(params={"sessionId": child_session})
 
@@ -420,123 +530,80 @@ class _FrameChecks:
         if stale:
             await asyncio.gather(*(self._drop_target(fid) for fid in stale))
 
-    def _unverified(
-        self, tree: _LiveTree
-    ) -> tuple[list[tuple[str, str, str]], dict[str, frozenset[int]]]:
-        docs: list[tuple[str, str, str]] = []
-        shadows: dict[str, frozenset[int]] = {}
-        for session_id, surface in tree.surfaces.items():
-            for frame_id, loader_id in surface.local_docs:
-                key = (session_id, frame_id, loader_id)
-                if key not in self.verified_docs:
-                    docs.append(key)
-            seen = self.verified_shadows.get(session_id, set())
-            if surface.shadow_roots - seen:
-                shadows[session_id] = surface.shadow_roots
-        return docs, shadows
-
-    def _change_reason(self, unverified_docs: list[tuple[str, str, str]]) -> _PageChanged:
-        if unverified_docs:
-            if self.seen_frames and any(
-                fid not in self.seen_frames for _, fid, _ in unverified_docs
-            ):
-                return _PageChanged("The embedded frame set changed.")
-            return _PageChanged("A frame navigated.")
-        return _PageChanged("A closed shadow surface changed.")
-
-    async def _inspect_pending(
-        self,
-        tree: _LiveTree,
-        unverified_docs: list[tuple[str, str, str]],
-        unverified_shadows: dict[str, frozenset[int]],
-    ) -> list[tuple[str, Exception]]:
-        doc_keys = set(unverified_docs)
-        work: list[tuple[str, str, str, bool, bool]] = []
-        for session_id, surface in tree.surfaces.items():
-            audit_shadow = session_id in unverified_shadows
-            for frame_id, loader_id in surface.local_docs:
-                check_doc = (session_id, frame_id, loader_id) in doc_keys
-                if check_doc or audit_shadow:
-                    work.append((session_id, frame_id, loader_id, check_doc, audit_shadow))
-
+    async def _inspect_tree(self, tree: _LiveTree) -> _PassOutcome:
+        work = [
+            (session_id, frame_id, loader_id, bool(surface.shadow_roots))
+            for session_id, surface in tree.surfaces.items()
+            for frame_id, loader_id in surface.local_docs
+        ]
         results = await asyncio.gather(
             *(
-                self._inspect_frame(
-                    session_id,
-                    frame_id,
-                    loader_id,
-                    check_doc=check_doc,
-                    audit_shadow=audit_shadow,
-                )
-                for session_id, frame_id, loader_id, check_doc, audit_shadow in work
+                self._inspect_frame(session_id, frame_id, audit_shadow=audit_shadow)
+                for session_id, frame_id, _, audit_shadow in work
             ),
             return_exceptions=True,
         )
-        errors: list[tuple[str, Exception]] = []
-        failed_sessions: set[str] = set()
-        for (session_id, frame_id, _, _, _), result in zip(work, results, strict=True):
+        outcome = _PassOutcome(set(), set(), set(), [])
+        for (session_id, frame_id, loader_id, _), result in zip(work, results, strict=True):
+            doc_key: _DocKey = (session_id, frame_id, loader_id)
             if isinstance(result, BaseException):
                 if not isinstance(result, Exception):
                     raise result
-                failed_sessions.add(session_id)
-                errors.append((frame_id, result))
-        _raise_fatal(errors)
-        for session_id, roots in unverified_shadows.items():
-            if session_id not in failed_sessions:
-                self.verified_shadows.setdefault(session_id, set()).update(roots)
-        return errors
+                outcome.errors.append((("doc", *doc_key), result))
+                continue
+            is_own, audited_roots = result
+            outcome.checked_docs.add(doc_key)
+            if is_own:
+                outcome.own_docs.add(doc_key)
+            outcome.audited_shadows.update((session_id, root) for root in audited_roots)
+        return outcome
 
     async def _inspect_frame(
         self,
         session_id: str,
         frame_id: str,
-        loader_id: str,
         *,
-        check_doc: bool,
         audit_shadow: bool,
-    ) -> None:
+    ) -> tuple[bool, frozenset[int]]:
         world = await self.client.send.Page.createIsolatedWorld(
             params={"frameId": frame_id, "worldName": "atlas-credential-check"},
             session_id=session_id,
         )
         context = world["executionContextId"]
-        if check_doc:
-            group = f"{_OWN_GROUP}-{frame_id}"
-            own = (
-                await self._own_in(session_id, context, group)
-                if session_id == self.own_session
-                else []
+        group = f"{_OWN_GROUP}-{frame_id}"
+        own = (
+            await self._own_in(session_id, context, group) if session_id == self.own_session else []
+        )
+        try:
+            result = await self.client.send.Runtime.callFunctionOn(
+                params={
+                    "functionDeclaration": FRAME_CHECK,
+                    "executionContextId": context,
+                    "arguments": [{"objectId": each} for each in own],
+                    "returnByValue": True,
+                },
+                session_id=session_id,
             )
-            try:
-                result = await self.client.send.Runtime.callFunctionOn(
-                    params={
-                        "functionDeclaration": FRAME_CHECK,
-                        "executionContextId": context,
-                        "arguments": [{"objectId": each} for each in own],
-                        "returnByValue": True,
-                    },
-                    session_id=session_id,
+        finally:
+            if own:
+                await self.client.send.Runtime.releaseObjectGroup(
+                    params={"objectGroup": group}, session_id=session_id
                 )
-            finally:
-                if own:
-                    await self.client.send.Runtime.releaseObjectGroup(
-                        params={"objectGroup": group}, session_id=session_id
-                    )
-            value = result["result"].get("value")
-            if value == "loading" and "exceptionDetails" not in result:
-                raise _PageChanged("A frame is still loading.")
-            if "exceptionDetails" in result or value not in {"yes", "no", "own"}:
-                raise _UncheckedSurface("a frame's input fields")
-            if value == "yes":
-                raise _ProtectedInput
-            self.own_seen = self.own_seen or value == "own"
-            self.verified_docs.add((session_id, frame_id, loader_id))
+        value = result["result"].get("value")
+        if value == "loading" and "exceptionDetails" not in result:
+            raise _PageChanged("A frame is still loading.")
+        if "exceptionDetails" in result or value not in {"yes", "no", "own"}:
+            raise _UncheckedSurface("a frame's input fields")
+        if value == "yes":
+            raise _ProtectedInput
+        audited_roots: frozenset[int] = frozenset()
         if audit_shadow:
-            shadow = await credential_shadow.audit(self.client, session_id, context)
+            shadow, audited_roots = await credential_shadow.audit(self.client, session_id, context)
             if shadow == "yes":
                 raise _ProtectedInput
             if shadow == "unknown":
                 raise _UncheckedSurface("a filled, unclassified control in a closed shadow surface")
+        return value == "own", audited_roots
 
     async def _own_in(self, session_id: str, context: int, group: str) -> list[str]:
         found: list[str] = []
