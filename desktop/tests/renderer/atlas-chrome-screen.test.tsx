@@ -120,7 +120,7 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     expect(drawn.at(-1)?.viewOnly).toBe(false);
   });
 
-  it("Open in a window shows it to watch (#258): Atlas keeps holding it, the pane says clicks need Take over, and nothing is handed over", async () => {
+  it("Open in a window shows it to watch (#258): Atlas keeps holding it, the pane says clicks need Take over in full, offers no second window, and nothing is handed over", async () => {
     const engine = new FakeEngine();
     const { user, run } = await paneOpened(engine);
 
@@ -128,6 +128,8 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
 
     expect(engine.screenControl).toEqual([{ asked: "show", session: run.sessionId }]);
     await waitFor(() => expect(within(sidePane()).getByText(WATCHING)).toBeVisible());
+    expect(within(sidePane()).getByText(WATCHING)).not.toHaveClass("truncate");
+    expect(within(sidePane()).queryByRole("button", { name: SHOW })).toBeNull();
     expect(within(sidePane()).queryByRole("button", { name: "Hand back" })).toBeNull();
     expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeVisible();
     expect(drawn.at(-1)?.viewOnly).toBe(true);
@@ -159,6 +161,7 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
     await user.click(within(sidePane()).getByRole("button", { name: SHOW }));
 
     await waitFor(() => expect(within(sidePane()).getByText(OPENING)).toBeVisible());
+    expect(within(sidePane()).queryByText(WATCHED)).toBeNull();
     expect(within(sidePane()).getByRole("button", { name: SHOW })).toBeDisabled();
     expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeDisabled();
     await engineDoes(() => answerNow());
@@ -226,12 +229,15 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
 
     expect(engine.screenControl.at(-1)).toEqual({ asked: "take_over", session: run.sessionId });
     await waitFor(() => expect(within(sidePane()).getByText(HELD_IN_WINDOW)).toBeVisible());
+    expect(within(sidePane()).getByText(HELD_IN_WINDOW)).not.toHaveClass("truncate");
+    expect(within(sidePane()).queryByRole("button", { name: SHOW })).toBeNull();
     await user.click(within(sidePane()).getByRole("button", { name: "Hand back" }));
     expect(engine.screenControl.at(-1)).toMatchObject({
       asked: "hand_back",
       session: run.sessionId,
     });
     await waitFor(() => expect(within(sidePane()).queryByText(HELD_IN_WINDOW)).toBeNull());
+    expect(within(sidePane()).getByRole("button", { name: SHOW })).toBeVisible();
   });
 
   it("offers Open in a window under the picture with its reason, never in the header", async () => {
