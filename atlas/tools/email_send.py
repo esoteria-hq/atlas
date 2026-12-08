@@ -179,6 +179,14 @@ def _same_email_waiting(context: ToolContext, email: _Email) -> cards.Card | Non
 
 
 async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
+    if not (
+        context.run.users_words and context.run.kind.own_conversation and not context.run.subagent
+    ):
+        return tool_error(
+            "Nothing was saved: mailbox drafts are only saved when the user asks in chat."
+            " Propose an email card with SendEmail instead so the user can review it or save it"
+            " to drafts themselves."
+        )
     try:
         email = await _written(args, context)
         if waiting := _card_for(context, email):

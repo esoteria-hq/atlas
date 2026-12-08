@@ -12,10 +12,8 @@ ROUTINE_RUN = "## Routine run"
 _DRAFTS = (
     "Email or messages to anyone but the user go out only when {asked} that message and those "
     "recipients. Otherwise draft it with DraftExternalMessage, whose card waits for the user's "
-    "yes, and do not create the draft in the user's apps with SaveEmailDraft or another app's "
-    "draft tool. The only exception is an email draft that the user asked to keep in their "
-    "mailbox, or that must carry a file attachment: save it in their mailbox with SaveEmailDraft "
-    f"and send nothing. {READING_IS_NOT_ANSWERING}"
+    "yes, and do not save a draft in the user's apps with an app's draft tool. "
+    f"{READING_IS_NOT_ANSWERING}"
 )
 
 

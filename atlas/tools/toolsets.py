@@ -135,7 +135,6 @@ _CHAT = (
     "ReadEmailThread",
     "DraftExternalMessage",
     "SendEmail",
-    "SaveEmailDraft",
     "ListCalendarEvents",
     "FindFreeTime",
     "EditCalendarEvent",
@@ -362,6 +361,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         *TALKS_IN_CHAT,
         *(name for name in _CHAT if name != ASK_USER_QUESTION),
         *ROLODEX_CHANGES,
+        "SaveEmailDraft",
         "UpdateStandingChecks",
         "UpdateLessons",
         WRITING_FIRST,
@@ -468,6 +468,7 @@ _TOOLSETS["routine"] = (
             "UpdateLessons",
             WRITING_FIRST,
             *ROLODEX_CHANGES,
+            "SaveEmailDraft",
             READS_CODING_TOOL_SETUP,
         }
     ),
@@ -559,6 +560,7 @@ _TOOLSETS["discussion"] = (
     ),
     *_SECURE_FORM,
     *ROLODEX_CHANGES,
+    "SaveEmailDraft",
     "UpdateBriefNotes",
     WRITING_FIRST,
 )
