@@ -35,3 +35,48 @@ its socket.
 
 A profile the gateway serves has nothing of its own to end: it answers `signed_out: 0`, so a
 computer on a shared key that reaches it isn't told its Sign out failed.
+
+## 2026-12-08: the self-hosted app shows Sign out, and signs back in with no Terminal
+
+Google's CASA review asks for a sign-out the user can reach that ends the session on the server and
+clears what the client keeps. Settings › Account hid Sign out for every self-hosted Atlas; it now
+shows it. The hiding also caused a bug: a computer that came back with `atlas setup` (which writes
+`self_hosted`) lost the button after Check again.
+
+**The confirm says who is cut off, what goes, and the way back.** Every window on the key stops at
+once, this one and any on another computer connected with a code. While the app uses another
+computer's Atlas, Sign out also ends this computer's own key with its own Atlas (the one set aside
+in `client-here.json`) before deleting it; one that doesn't answer still loses the key here, since
+the key lived only in that file.
+
+**Only a Sign out pressed here empties this computer.** That Sign out deletes the Glances and the
+meeting recordings waiting to be sent (a meeting still recording stops first, so quitting can't
+save it after), empties the browser's storage whole, and deletes the desktop's log and crash
+reports. A key refused from elsewhere (another computer's Sign out, or `atlas setup` replacing the
+key) forgets only what was typed here, as before: the user here didn't choose to wipe this
+computer, and its log is what explains why it was signed out. Its waiting Glances and recordings
+name the sign-in they were taken under, so no other sign-in sends them.
+
+**Coding jobs stay.** `~/Atlas/coding-jobs/<job id>` holds a copy of the user's repository on the
+job's Work branch, which the app pushes and opens a pull request from, and the job's record and
+transcript beside it. That is the user's own work in a folder of theirs, not a session: the box
+it runs in sees none of their sign-ins, and the folder holds no Atlas key. For the review: "Coding
+jobs are the user's own code changes, kept in a folder in their home that they can open and
+delete; they hold no credentials, and Sign out leaves them as it leaves the user's documents."
+
+**Sign in on this computer.** On the Atlas this computer's installer set up (client.json's
+`self_hosted` and address match the install folder's marker and port, `installedHere`), Signed out
+offers Sign in on this Mac. Main runs that Atlas's own `atlas setup --address <its address>`
+(`main/self-hosting/sign-in-here.ts`), the same command the installer ran at the first launch,
+which makes a new key, keeps its hash and writes client.json; the window reopens. It is safe for
+the same reason the first launch is: the key is made by the user's own account writing files only
+it can write. No engine route makes a key, so no web page and no other computer can ask for one;
+main answers only Atlas's own page (`answer.ts`), and the website has no such bridge. Main makes a
+key only while that Atlas refuses the app's (401), so it can't be used to replace a working key
+and sign other computers out. For an Atlas on another computer the way back stays a connect code
+from `atlas connect` there, which Signed out takes in place.
+
+Proved in the Linux container (`verify-atlas up --self-hosted`, a stand-in install folder). Not
+yet run on a Mac: the packaged app finding the installer's folder from its login environment, and
+the engine under launchd taking the new key.
+

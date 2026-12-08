@@ -136,8 +136,12 @@ user only walked past.
   `/desktop/token`, the key saved in client.json by `connection.ts`'s `saveConnection`, to the
   server client.json names or `DEFAULT_SERVER_URL`), then Atlas reopens so every socket and the
   device line start with the new key; Check again asks again. A Self-hosted Atlas has no
-  Esoteria sign-in: its Signed out says to run `atlas setup` where Atlas runs, and offers Check
-  again alone. Out of reach, the banner says
+  Esoteria sign-in. Its Signed out offers Sign in on this Mac when the Atlas is the one this
+  computer's installer set up (`window.atlas.selfHosting.signInHere`,
+  `main/self-hosting/sign-in-here.ts`: that Atlas's own `atlas setup`, only once it refuses the
+  app's key with a 401, then Atlas reopens); for an Atlas on another computer, the connect code's
+  box, for a code from `atlas connect` there; otherwise it says to run `atlas setup` where Atlas
+  runs. Each offers Check again. Out of reach, the banner says
   "Checking connection…" before any socket has opened, "Reconnecting to Atlas…" once the last
   open one dropped, and "Atlas is offline." only once Atlas hasn't answered for 20 seconds (no
   socket open, no check answered) and the last check failed (a quick engine restart never says

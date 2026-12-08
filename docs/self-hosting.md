@@ -128,6 +128,29 @@ does, without the setting.
   Atlas.
 - **Linux:** start it as `NODE_USE_SYSTEM_CA=1 ~/Applications/Atlas.AppImage`.
 
+## Sign out
+
+**Settings → Account → Sign out of Atlas** ends the app's key with your Atlas.
+Every window using that key stops at once: this one, and any on another computer
+you connected with a code. While the app uses Atlas on another computer, the
+Atlas set up on this Mac is signed out too.
+
+On this computer the app also deletes what it kept for you: drafts, Glances and
+meeting recordings not yet sent, saved copies of pages, and its log and crash
+reports. Your chats, what Atlas knows and your connections stay in your Atlas,
+and Gmail and your other connections stay connected; remove one in
+**Connectors** to disconnect it.
+
+To come back on the Mac where Atlas runs, press **Sign in on this Mac** on the
+signed-out screen. It makes a new key on this Mac, as setting Atlas up did, so
+you need no Terminal. Computers you had connected need a new code from
+`atlas connect`. For Atlas on another computer, run `atlas connect` there and
+paste the code on the signed-out screen.
+
+If the key was ended somewhere else (another computer signed out, or someone ran
+`atlas setup`), this computer only forgets the drafts typed here. It keeps its
+log, so a debug report can still show what happened.
+
 ## Run in Docker
 
 Atlas's image runs anywhere Docker does, on x64 or arm64: a home server, a NAS,
