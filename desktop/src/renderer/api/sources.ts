@@ -4,6 +4,8 @@ import type {
   AtlasBalance,
   AtlasMailbox,
   RolodexChange,
+  RolodexCreateResult,
+  RolodexMergeResult,
   RolodexPage,
   RolodexPagesParams,
   RolodexPagesResult,
@@ -61,7 +63,7 @@ import type { Tally } from "./worth";
 import type { AnswerAboutPage, KeptConversation, SuggestAsks, SuggestionReports } from "./page-ask";
 import type { PeopleRead } from "./people";
 import type { PersonReminder, ReminderAsk } from "./person";
-import type { PageRef } from "./rolodex-pages";
+import type { CreateRolodexInput, MergeRolodexInput, PageRef } from "./rolodex-pages";
 import type {
   RoutineReading,
   RoutinesRead,
@@ -173,6 +175,10 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   rolodexHistory(path: string, skip?: number): Promise<RolodexChange[]>;
   /** Undoes one change; rejects with the engine's words when a later change touched its files. */
   rolodexUndo(change: string): Promise<RolodexChange>;
+  /** Creates a person or company page directly in the Rolodex. */
+  rolodexCreate(asked: CreateRolodexInput): Promise<RolodexCreateResult>;
+  /** Merges a duplicate Rolodex page into the kept page atomically. */
+  rolodexMerge(asked: MergeRolodexInput): Promise<RolodexMergeResult>;
   reminders(email: string): Promise<PersonReminder[]>;
   /** `existed` when the same reminder was already set. */
   setReminder(ask: ReminderAsk): Promise<{ reminder: PersonReminder; existed: boolean }>;

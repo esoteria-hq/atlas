@@ -17,6 +17,7 @@ import { useNavigator } from "../../store/nav";
 import { askInBackground, startSession, useBackground, useChatStores } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { useOpenPage } from "./open-page";
+import { AddPageSheet } from "./AddPageSheet";
 import { PageRow } from "./PageRow";
 import {
   findHit,
@@ -46,9 +47,13 @@ function usePlace() {
   const [picked, setPicked] = useState<RolodexTab | null>(isRolodexTab(named) ? named : null);
   const tab = picked ?? OPENING_TAB;
   const [find, setFind] = useState(nav.view?.find ?? "");
+  const [adding, setAdding] = useState(false);
   return {
     tab,
     find,
+    adding,
+    openAdd: () => setAdding(true),
+    closeAdd: () => setAdding(false),
     pick: (key: RolodexTab, words = "") => {
       setPicked(key);
       setFind(words);
@@ -104,6 +109,20 @@ export function RolodexPage() {
       ) : (
         <NoOne read={list} filling={filling} stopped={stopped} place={place} />
       )}
+      {place.adding && (
+        <AddPageSheet
+          initialKind={place.tab === "companies" ? "company" : "person"}
+          onCreated={(path) => {
+            place.closeAdd();
+            place.open(path);
+          }}
+          onAskAtlas={() => {
+            place.closeAdd();
+            place.ask("Add someone to my Rolodex");
+          }}
+          onClose={place.closeAdd}
+        />
+      )}
     </Page>
   );
 }
@@ -153,7 +172,7 @@ function NoOne({
   if (filling) return <Empty title={filling} />;
   return (
     <Empty title="Atlas adds people as you work with them.">
-      <Button variant="ghost" onClick={() => place.ask("Add someone to my Rolodex")}>
+      <Button variant="ghost" onClick={place.openAdd}>
         Add someone
       </Button>
     </Empty>
@@ -201,7 +220,7 @@ function Everyone({ list, place }: { list: ListRead; place: Place }) {
           anchor="find"
           className="flex-1"
         />
-        <Button variant="ghost" onClick={() => place.ask("Add someone to my Rolodex")}>
+        <Button variant="ghost" onClick={place.openAdd}>
           <Icon name="plus" size="xs" />
           Add someone
         </Button>

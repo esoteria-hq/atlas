@@ -18,7 +18,13 @@ import type { FakeEngine } from "./fake-engine";
 import { invalid } from "./fake-rolodex";
 
 type Method =
-  "rolodex.pages" | "rolodex.page" | "rolodex.source" | "rolodex.history" | "rolodex.undo";
+  | "rolodex.pages"
+  | "rolodex.page"
+  | "rolodex.source"
+  | "rolodex.history"
+  | "rolodex.undo"
+  | "rolodex.create"
+  | "rolodex.merge";
 
 /** Someone as a test seeds them: what their page's entry and top block hold. */
 export interface PersonSeed {
@@ -418,6 +424,95 @@ export class FakeRolodexPages {
       };
       this.changes = [undo, ...this.changes];
       answer({ change: undo });
+    },
+    "rolodex.create": (params, { answer, refuse }) => {
+      const name = params.name.trim();
+      if (!name) return refuse(invalid("Name is required."));
+      const slug =
+        name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || "entry";
+      const folder = params.kind === "person" ? "people" : "companies";
+      const path = `${folder}/${slug}.md`;
+      const handles = params.handles ?? [];
+      const domains = params.domains ?? [];
+      const page: RolodexPage = {
+        entry: {
+          path,
+          kind: params.kind,
+          name,
+          title: params.title ?? null,
+          company: params.company ?? null,
+          company_name: params.company ?? null,
+          relationship: params.relationship ?? null,
+          colleague: false,
+          pitch: false,
+          left_out: null,
+          last_touch: null,
+          waiting_on_user: false,
+          user_owes: 0,
+          labels: [],
+          updated: "2026-10-23",
+          tab: params.kind === "person" ? "not_sure_yet" : null,
+          emails: handles.filter((h) => h.includes("@")),
+          open_deal: null,
+          deal: null,
+          people: [],
+          shown_on: params.kind === "company" ? ["companies"] : ["all", "not_sure_yet"],
+        },
+        version: "v1",
+        handles,
+        website: params.website ?? null,
+        domains,
+        people: [],
+        companies: [],
+        owes: [],
+        deals: [],
+        body: params.notes ? `# ${name}\n\n${params.notes}` : `# ${name}`,
+        shown_body: params.notes ? `# ${name}\n\n${params.notes}` : `# ${name}`,
+        links_to: [],
+        linked_from: [],
+        overview: null,
+        sections: [],
+      };
+      this.pages.set(path, page);
+      const change: RolodexChange = {
+        id: `create-${this.changes.length + 1}`,
+        at: "2026-10-23T12:00:00+00:00",
+        by: "user",
+        why: `Added ${name}`,
+        paths: [path],
+      };
+      this.changes = [change, ...this.changes];
+      answer({ path, change });
+    },
+    "rolodex.merge": ({ keep_path, merge_path }, { answer, refuse }) => {
+      const keep = this.pages.get(keep_path);
+      const src = this.pages.get(merge_path);
+      if (!keep || !src) return refuse(invalid("Page not found."));
+      if (keep_path === merge_path) return refuse(invalid("Choose two different pages."));
+      if (keep.entry.kind !== src.entry.kind)
+        return refuse(invalid("Pages must be the same kind."));
+      const mergedHandles = [...new Set([...keep.handles, ...src.handles])];
+      this.pages.set(keep_path, {
+        ...keep,
+        handles: mergedHandles,
+        entry: {
+          ...keep.entry,
+          emails: mergedHandles.filter((h) => h.includes("@")),
+        },
+      });
+      this.pages.delete(merge_path);
+      const change: RolodexChange = {
+        id: `merge-${this.changes.length + 1}`,
+        at: "2026-10-23T12:00:00+00:00",
+        by: "user",
+        why: `Merged ${src.entry.name} into ${keep.entry.name}`,
+        paths: [keep_path, merge_path],
+      };
+      this.changes = [change, ...this.changes];
+      answer({ path: keep_path, merged: merge_path, rewritten: [], change });
     },
   };
 }

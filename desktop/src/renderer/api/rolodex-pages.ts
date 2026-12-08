@@ -13,6 +13,8 @@ import {
 import type {
   ListTab,
   RolodexChange,
+  RolodexCreateParams,
+  RolodexMergeParams,
   RolodexPage,
   RolodexPagesResult,
 } from "../../contract/generated";
@@ -30,16 +32,26 @@ export type {
   PagePerson,
   ReachEntry,
   RolodexChange,
+  RolodexCreateParams,
+  RolodexCreateResult,
   RolodexFillStopped,
   RolodexFirstFill,
+  RolodexMergeParams,
+  RolodexMergeResult,
   RolodexPage,
   RolodexPageEntry,
   RolodexPagesResult,
 } from "../../contract/generated";
 
-/** The reads and the undo the engine serves for the Rolodex's pages. */
+/** The reads and writes the engine serves for the Rolodex's pages. */
 export type RolodexPages =
-  "rolodexPages" | "rolodexPage" | "rolodexSource" | "rolodexHistory" | "rolodexUndo";
+  | "rolodexPages"
+  | "rolodexPage"
+  | "rolodexSource"
+  | "rolodexHistory"
+  | "rolodexUndo"
+  | "rolodexCreate"
+  | "rolodexMerge";
 
 /** A page named by its path in the folder, or found by a handle on it (an address, a phone). */
 export type PageRef = { path: string } | { handle: string };
@@ -61,6 +73,8 @@ export function rolodexPageSources(engine: EngineClient): Pick<AtlasSources, Rol
       (await engine.request("rolodex.history", { path, limit: HISTORY_PAGE, skip })).changes,
     rolodexUndo: async (change) =>
       (await engine.once("rolodex.undo", { change }).then(answerOf)).change,
+    rolodexCreate: async (asked) => engine.once("rolodex.create", asked).then(answerOf),
+    rolodexMerge: async (asked) => engine.once("rolodex.merge", asked).then(answerOf),
   };
 }
 
@@ -197,6 +211,29 @@ export function useUndoChange() {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: (change: string) => sources.rolodexUndo(change),
+    onSuccess: () => readPeopleAgain(queries),
+  });
+}
+
+export type CreateRolodexInput = Omit<RolodexCreateParams, "request_key">;
+export type MergeRolodexInput = Omit<RolodexMergeParams, "request_key">;
+
+/** Creates a person or company page directly in the Rolodex. */
+export function useCreateRolodexPage() {
+  const sources = useSources();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (asked: CreateRolodexInput) => sources.rolodexCreate(asked),
+    onSuccess: () => readPeopleAgain(queries),
+  });
+}
+
+/** Merges a duplicate page into the kept page atomically, rewriting incoming links. */
+export function useMergeRolodexPages() {
+  const sources = useSources();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (asked: MergeRolodexInput) => sources.rolodexMerge(asked),
     onSuccess: () => readPeopleAgain(queries),
   });
 }

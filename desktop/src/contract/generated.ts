@@ -9698,6 +9698,8 @@ export interface RolodexLinkedinFileResult {
 
 export type PageKind = "person" | "company" | "deal" | "topic";
 
+export type CreatableKind = "person" | "company";
+
 export type LeftOutBy = "user" | "them";
 
 export type Relationship =
@@ -10074,6 +10076,40 @@ export interface RolodexUndoParams {
 
 export interface RolodexUndoResult {
   /** The change that undid it. */
+  change: RolodexChange;
+}
+
+/** Create a new person or company page directly in the Rolodex. */
+export interface RolodexCreateParams {
+  request_key?: string | null;
+  kind: CreatableKind;
+  name: string;
+  handles?: string[];
+  title?: string | null;
+  company?: string | null;
+  relationship?: Relationship | null;
+  domains?: string[];
+  website?: string | null;
+  industry?: string | null;
+  notes?: string | null;
+}
+
+export interface RolodexCreateResult {
+  path: string;
+  change: RolodexChange;
+}
+
+/** Merge `merge_path` into `keep_path` atomically, rewriting incoming links. */
+export interface RolodexMergeParams {
+  request_key?: string | null;
+  keep_path: string;
+  merge_path: string;
+}
+
+export interface RolodexMergeResult {
+  path: string;
+  merged: string;
+  rewritten: string[];
   change: RolodexChange;
 }
 
@@ -13795,6 +13831,8 @@ export interface RpcMethods {
   "research.feed_remove": { params: FeedRemoveParams; result: FeedListResult };
   /** Read public research source availability. */
   "research.sources": { params: ResearchSourcesParams; result: ResearchSourcesResult };
+  /** Create a person or company page directly in the Rolodex with validated frontmatter. */
+  "rolodex.create": { params: RolodexCreateParams; result: RolodexCreateResult };
   /**
    * The Rolodex's changes, newest first, or one file's: who made each (Atlas or the user), why,
    * when and which files; `limit` of them (1 to 200) after the newest `skip`.
@@ -13805,6 +13843,8 @@ export interface RpcMethods {
    * whether it is over three months old.
    */
   "rolodex.linkedin_file": { params: RolodexLinkedinFileParams; result: RolodexLinkedinFileResult };
+  /** Merge a duplicate Rolodex page into the kept page atomically, rewriting incoming links. */
+  "rolodex.merge": { params: RolodexMergeParams; result: RolodexMergeResult };
   /**
    * One page whole, by its path or a handle on it (an email address or phone): what its top block
    * holds, the markdown Atlas wrote below it, and the pages it links to and that link to it. Null

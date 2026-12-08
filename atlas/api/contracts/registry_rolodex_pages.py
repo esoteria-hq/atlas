@@ -3,8 +3,12 @@
 from atlas.api.contracts.registry_types import MethodContract
 from atlas.api.contracts.rolodex_csv import RolodexUploadCsvParams, RolodexUploadCsvResult
 from atlas.api.contracts.rolodex_pages import (
+    RolodexCreateParams,
+    RolodexCreateResult,
     RolodexHistoryParams,
     RolodexHistoryResult,
+    RolodexMergeParams,
+    RolodexMergeResult,
     RolodexPageParams,
     RolodexPageResult,
     RolodexPagesParams,
@@ -65,6 +69,18 @@ ROLODEX_UPLOAD_CSV = MethodContract(
     " companies and deals it names onto pages. Answers how many rows it holds. An empty or"
     " too large file is refused (invalid params, in the user's words).",
 )
+ROLODEX_CREATE = MethodContract(
+    "rolodex.create",
+    RolodexCreateParams,
+    RolodexCreateResult,
+    "Create a person or company page directly in the Rolodex with validated frontmatter.",
+)
+ROLODEX_MERGE = MethodContract(
+    "rolodex.merge",
+    RolodexMergeParams,
+    RolodexMergeResult,
+    "Merge a duplicate Rolodex page into the kept page atomically, rewriting incoming links.",
+)
 
 ROLODEX_PAGES_METHODS = (
     ROLODEX_PAGES,
@@ -73,4 +89,6 @@ ROLODEX_PAGES_METHODS = (
     ROLODEX_HISTORY,
     ROLODEX_UNDO,
     ROLODEX_UPLOAD_CSV,
+    ROLODEX_CREATE,
+    ROLODEX_MERGE,
 )
