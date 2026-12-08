@@ -78,10 +78,12 @@ class Copied:
 
 @dataclass(frozen=True, slots=True)
 class PageShown:
-    """The address and title of the tab the viewer is shown, on connect and on change."""
+    """The address, title and history of the tab the viewer is shown, on connect and on change."""
 
     url: str
     title: str
+    back: bool = False
+    forward: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,6 +262,12 @@ def _bool(header: dict[str, Any], name: str) -> bool:
     return value
 
 
+def _optional_bool(header: dict[str, Any], name: str, default: bool = False) -> bool:
+    if name not in header:
+        return default
+    return _bool(header, name)
+
+
 def _string(header: dict[str, Any], name: str, most: int = MAX_HEADER) -> str:
     value = _field(header, name)
     if not isinstance(value, str) or len(value.encode("utf-16-le", "surrogatepass")) > 2 * most:
@@ -298,7 +306,12 @@ def _copied(header: dict[str, Any], body: bytes) -> Copied:
 
 def _page(header: dict[str, Any], body: bytes) -> PageShown:
     _no_body(body)
-    return PageShown(_string(header, "url"), _string(header, "title"))
+    return PageShown(
+        _string(header, "url"),
+        _string(header, "title"),
+        _optional_bool(header, "back"),
+        _optional_bool(header, "forward"),
+    )
 
 
 def _go_refused(header: dict[str, Any], body: bytes) -> GoRefused:

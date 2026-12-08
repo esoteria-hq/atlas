@@ -33,7 +33,7 @@ export type ToViewer =
   | { type: "frame"; seq: number; jpeg: Uint8Array }
   | { type: "status"; chrome: "live" | "closed"; window: boolean }
   | { type: "copied"; text: string }
-  | { type: "page"; url: string; title: string }
+  | { type: "page"; url: string; title: string; back: boolean; forward: boolean }
   | { type: "go_refused"; url: string };
 
 /**
@@ -156,6 +156,11 @@ function bool(header: Header, name: string): boolean {
   return value;
 }
 
+function optionalBool(header: Header, name: string, fallback = false): boolean {
+  if (!(name in header)) return fallback;
+  return bool(header, name);
+}
+
 function string(header: Header, name: string, most = MAX_HEADER): string {
   const value = field(header, name);
   if (typeof value !== "string" || value.length > most) {
@@ -207,7 +212,13 @@ const TO_VIEWER = new Map<number, Parse<ToViewer>>([
     0x04,
     (header, body) => {
       noBody(body);
-      return { type: "page", url: string(header, "url"), title: string(header, "title") };
+      return {
+        type: "page",
+        url: string(header, "url"),
+        title: string(header, "title"),
+        back: optionalBool(header, "back"),
+        forward: optionalBool(header, "forward"),
+      };
     },
   ],
   [
