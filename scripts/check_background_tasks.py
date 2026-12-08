@@ -64,6 +64,10 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
         1,
         "the listener of one speech stream, ended with it",
     ),
+    # A local speech model's download, one at a time per model, which Settings › Speech's Cancel
+    # and Delete stop (`LocalModels.cancel`) and the engine's model loop awaits
+    # (docs/adr/2026-12-07-settings-speech-chooses-how-atlas-hears-the-user.md).
+    ("atlas/local_models.py", "LocalModels.start"): (1, "a speech model's download"),
     # A keyed request's own work, awaited (shielded) by the request and any repeat of its key.
     ("atlas/api/request_keys.py", "RequestsGoing.start"): (1, "a keyed request's work"),
     # A chat's run forwarded to its clients; the session that holds it stops it.
