@@ -56,19 +56,21 @@ def build(
     cloud_computer: bool,
     facts: ChatFacts,
     instructions: str | None = None,
+    run: Sequence[str] = (),
 ) -> str:
-    """The slim prompt of the user's chat whose session pins `names`, with the full prompt's
-    session context (`session_context`): the day it started, where Shell starts in
-    `task_folder`, the Connector custom instructions, the `memory` blocks and the Rolodex's
-    index, and the chat's own `instructions`."""
+    """The slim prompt of the user's chat (or a background run sharing its prompt) whose session
+    pins `names`, with the full prompt's session context (`session_context`): the day it started,
+    where Shell starts in `task_folder`, the Connector custom instructions, the `memory` blocks
+    and the Rolodex's index, and the run's own `instructions`."""
     sections = [
         text.SAFETY,
         who_you_are(facts),
-        _HOW_A_TURN_WORKS,
+        _HOW_A_TURN_WORKS if not run else "",
         _tools(names),
         _rules(),
         _UNTRUSTED_CONTENT,
         _memory(names),
+        *[section for section in run if section],
         time_section(
             zone.key if zone else None,
             utc_offset(started_at, zone),

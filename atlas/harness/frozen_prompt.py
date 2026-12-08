@@ -63,9 +63,10 @@ def _working(
 
 
 def prompt_size(database: sqlite3.Connection, kind: RunKind) -> PromptSize:
-    """The prompt a session of `kind` is built with: the user's chat's follows the model its calls
-    go out on (`model_keys.prompt_size`); every other kind's is the full one."""
-    return model_keys.prompt_size(database) if kind.users_chat else "full"
+    """The prompt a session of `kind` is built with: follows the model its calls go out on
+    (`model_keys.prompt_size`) — full on every API provider and subscription, slim on the user's
+    own local model server so background runs stay inside local context windows."""
+    return model_keys.prompt_size(database)
 
 
 def frozen_size(database: sqlite3.Connection, session_id: str) -> PromptSize:
