@@ -20,7 +20,7 @@ import { useOffline } from "../../store/reach";
 import { KeySheet } from "./key-sheet";
 import { type KeyCheck, ProviderCard, ProviderList, type ProviderState } from "./provider-card";
 import { SettingsFrame } from "./SettingsPage";
-import { Group, NotReady } from "./settings-parts";
+import { Group, NotReady, notSaved } from "./settings-parts";
 
 export function SpeechTab() {
   const engine = useEngine();
@@ -60,10 +60,12 @@ export function SpeechTab() {
     );
   const keyCheck = async (
     call: Promise<{ works: boolean; said: string; speech: SpeechView } | AlreadyDone>,
-  ) => {
-    const checked = answerOf(await call);
+  ): Promise<KeyCheck> => {
+    const done = await attempt(call);
+    if (!done.ok) return { works: false, said: notSaved(done.error, { refusals: true }) };
+    const checked = answerOf(done.value);
     shown(checked.speech);
-    return { works: checked.works, said: checked.said } satisfies KeyCheck;
+    return { works: checked.works, said: checked.said };
   };
   const english = view.local.filter((model) => model.languages === "english");
   const many = view.local.filter((model) => model.languages === "multilingual");
