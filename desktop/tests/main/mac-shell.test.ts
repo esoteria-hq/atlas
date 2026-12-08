@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DeviceRefused } from "../../src/main/device/asks";
+import { answerer, DeviceRefused } from "../../src/main/device/asks";
 import { macShell, type MacShell, shellOf, stopTree } from "../../src/main/mac-commands/shell";
 
 // Real processes: through /bin/sh, as CI's Linux runs them (the app uses zsh on a Mac), and
@@ -287,6 +287,77 @@ describe("commands that change the computer", { timeout: 90_000 }, () => {
 
     stopAll();
     await vi.waitFor(() => expect(busy()).toBe(false), { timeout: PROCESS_SECONDS * 1000 });
+  });
+
+  it("kills a foreground command immediately when aborted", async () => {
+    const { handlers } = shell();
+    const controller = new AbortController();
+    const started = Date.now();
+    const running = handlers["commands.shell"](
+      {
+        command: `${say.pidTo("aborted")}; ${say.wait(120)}`,
+        seconds: 120,
+        background: false,
+        cwd: null,
+      },
+      controller.signal,
+    );
+    const pid = await pidWritten(join(home, "aborted"));
+
+    controller.abort();
+    const ran = await running;
+
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(ran).toMatchObject({ exit_code: null, timed_out: false, running: false });
+    expectGone(pid);
+  });
+
+  it("ends a background check wait immediately when aborted without killing the job", async () => {
+    const { handlers, busy } = shell();
+    const started = await handlers["commands.shell"]({
+      command: `${say.text("running")}; ${say.wait(120)}`,
+      seconds: PROCESS_SECONDS,
+      background: true,
+      cwd: null,
+    });
+    const controller = new AbortController();
+    const begun = Date.now();
+    const checking = handlers["commands.check"](
+      {
+        job_id: started.job_id ?? "",
+        seconds: 120,
+        pattern: "never-matches",
+      },
+      controller.signal,
+    );
+
+    controller.abort();
+    const checked = await checking;
+
+    expect(Date.now() - begun).toBeLessThan(3_000);
+    expect(checked.running).toBe(true);
+    expect(busy()).toBe(true);
+  });
+
+  it("allows commands.stop even when Commands is switched off", async () => {
+    const { handlers, busy } = shell();
+    const started = await handlers["commands.shell"]({
+      command: say.wait(120),
+      seconds: 0,
+      background: true,
+      cwd: null,
+    });
+    const answer = answerer(() => [], handlers);
+
+    const stopped = await answer({
+      type: "ask",
+      id: "1",
+      method: "commands.stop",
+      params: { job_id: started.job_id ?? "" },
+    });
+
+    expect(stopped).toMatchObject({ running: false });
+    expect(busy()).toBe(false);
   });
 
   it("refuses a job this computer doesn't have", async () => {

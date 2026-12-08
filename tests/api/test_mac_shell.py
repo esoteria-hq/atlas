@@ -304,3 +304,20 @@ def _answered(mac: FakeMac, answer: Json) -> Json:
     ask = mac.next_ask()
     mac.answer(ask, answer)
     return ask
+
+
+def test_stop_cancels_a_foreground_command_running_on_the_mac(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_commands") as mac:
+        rpc.call("mac_execution.set", {"device_id": "mac-1", "mode": "always"})
+        session = start_run(fake_openai, rpc, "RunComputerCommand", {"command": "sleep 60"})
+        ask = mac.next_ask()
+        stop = rpc.send("session.interrupt", {"session_id": session})
+        cancelled = mac.next_cancel()
+        frames = [rpc.frame()]
+        while frames[-1].get("params", {}).get("type") != "message.complete":
+            frames.append(rpc.frame())
+
+    assert (ask["method"], cancelled) == ("commands.shell", ask["id"])
+    assert next(f for f in frames if f.get("id") == stop)["result"] == {"status": "interrupted"}
