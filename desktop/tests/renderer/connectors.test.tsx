@@ -155,9 +155,7 @@ describe("Connectors: adding apps", () => {
       "Find an app",
     );
     await user.type(await screen.findByRole("searchbox", { name: "Search connectors" }), "hub");
-    expect(
-      screen.getByText("1 app to add matches “hub”, across every section."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("1 app matches “hub”, across every section.")).toBeInTheDocument();
     expect(within(tile("HubSpot")).queryByText("Sales")).toBeNull();
     await user.clear(screen.getByRole("searchbox", { name: "Search connectors" }));
     await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "zebra");

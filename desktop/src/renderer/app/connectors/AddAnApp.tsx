@@ -135,8 +135,8 @@ export function AddAnApp({
       {searching && found > 0 && (
         <MatchLine
           count={found}
-          one="app to add matches"
-          many="apps to add match"
+          one="app matches"
+          many="apps match"
           find={find}
           end=", across every section."
         />
