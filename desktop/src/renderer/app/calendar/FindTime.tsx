@@ -1,6 +1,6 @@
 // Find a time: who, how long, then the free blocks to pick from, clear of everyone's calendars.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Busy, FreeBusyRead, MeetingsRead } from "../../api/meetings";
 import type { Person } from "../../api/people";
 import { useSources } from "../../api/sources";
@@ -79,6 +79,7 @@ export function FindTime({
   const [found, setFound] = useState<Record<string, string>>({});
   const [minutes, setMinutes] = useState<number>(30);
   const [picked, setPicked] = useState<FreeBlock[]>([]);
+  const selectedTimesId = useId();
   const [week, setWeek] = useState(0);
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -211,6 +212,11 @@ export function FindTime({
   const send = () => void book("pressed");
 
   const one = picked.length === 1 ? picked[0] : undefined;
+  const gridTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const selectedTimes = picked.map(({ start, end }) => ({
+    id: `${selectedTimesId}-${start.getTime()}`,
+    label: `${dayName(start)}, ${clockAt(start)}–${clockAt(end)} (${gridTimeZone})`,
+  }));
   return (
     <OpenLayer onClose={onClose}>
       <section
@@ -358,7 +364,7 @@ export function FindTime({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p className="m-0 flex-1 text-row leading-[1.55] text-ink">
                   {one
-                    ? `${dayName(one.start)}, ${clockAt(one.start)} to ${clockAt(one.end)}`
+                    ? `${dayName(one.start)}, ${clockAt(one.start)} to ${clockAt(one.end)} (${gridTimeZone})`
                     : `${picked.length} times to offer`}
                   {names.length > 0 && <span className="text-ink-3"> · with {listed(names)}</span>}
                   {biggestDeal > 0 && (
@@ -378,6 +384,18 @@ export function FindTime({
                   />
                 )}
               </div>
+              {!one && (
+                <ul
+                  aria-label="Selected times"
+                  className="m-0 list-disc space-y-1 pl-4 text-meta text-ink-2"
+                >
+                  {selectedTimes.map(({ id, label }) => (
+                    <li key={id} id={id}>
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {!one && guests.length > 1 && (
                   <label className="flex items-center gap-2 text-meta text-ink-2">
@@ -419,6 +437,7 @@ export function FindTime({
                     size="sm"
                     disabled={!guests.length || offering || !sources.offerTimes}
                     aria-busy={offering || undefined}
+                    aria-describedby={selectedTimes.map(({ id }) => id).join(" ")}
                     onClick={() => void offer()}
                   >
                     {offering ? "Drafting the offer" : "Offer these times"}
