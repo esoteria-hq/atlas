@@ -66,6 +66,9 @@ export function ConnectedList({
   const builtIn = (c: Connector) => {
     const label = labelOf(c, rows);
     const holding = held[c.id] !== undefined;
+    const status = cardStatus(c, { offline, held: holding });
+    const heading =
+      status.health === "ok" && c.account && status.words === c.account ? c.name : label;
     const when = c.readAt ? readWhen(c.readAt, now) : (c.account ?? null);
     const line = connectedLine(c, { offline, held: holding });
     return (
@@ -74,7 +77,8 @@ export function ConnectedList({
         cardKey={cardKey(c)}
         mark={<ConnectorMark c={c} />}
         label={label}
-        status={cardStatus(c, { offline, held: holding })}
+        heading={heading}
+        status={status}
         about={[!needsYou(c) && !holding ? when : null, line].filter(Boolean).join(" · ")}
         undo={holding && held[c.id] === "waiting" ? () => undo(c) : null}
         manage={{ onClick: () => onManage(c) }}
@@ -114,6 +118,7 @@ function ConnectedCard({
   cardKey,
   mark,
   label,
+  heading = label,
   status,
   about,
   undo,
@@ -122,6 +127,7 @@ function ConnectedCard({
   cardKey: string;
   mark: ReactNode;
   label: string;
+  heading?: string;
   status: ConnectionStatus;
   about: string;
   undo: (() => void) | null;
@@ -145,7 +151,7 @@ function ConnectedCard({
     >
       {mark}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <b className="truncate text-body font-medium text-ink">{label}</b>
+        <b className="truncate text-body font-medium text-ink">{heading}</b>
         <StatusWords status={status} className="text-faint" />
         <span id={described} className="sr-only">
           {about}
