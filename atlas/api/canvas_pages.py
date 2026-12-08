@@ -105,6 +105,9 @@ def drawn(
         page,
         headers={
             "Content-Security-Policy": _policy(nonce),
+            # It loads only what it carries inline, and opens no window that needs it.
+            "Cross-Origin-Opener-Policy": "same-origin",
+            "Cross-Origin-Embedder-Policy": "require-corp",
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
         },
