@@ -81,6 +81,56 @@ def test_an_accepted_advisory_passes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [advisory.id for _, advisory in failing] == ["GHSA-high"]
 
 
+def test_a_malicious_package_record_fails_though_no_one_rated_it() -> None:
+    package = Package("desktop", "npm", "left-pad-js", "1.0.0")
+    malicious: Record = {
+        "id": "MAL-2026-1",
+        "summary": "Malicious code in left-pad-js (npm)",
+        "affected": [{"package": {"name": "left-pad-js"}}],
+    }
+
+    failing = findings([package], {package: ["MAL-2026-1"]}, {"MAL-2026-1": malicious}.__getitem__)
+
+    assert report(failing) == [
+        "desktop: left-pad-js 1.0.0: malicious MAL-2026-1, fixed in no release yet: "
+        "Malicious code in left-pad-js (npm)"
+    ]
+
+
+def scored(id_: str, vector: str, severity: str | None = None) -> Record:
+    found: Record = {"id": id_, "summary": f"{id_} summary"}
+    found["severity"] = [{"type": f"CVSS_V{vector[5]}", "score": vector}]
+    if severity:
+        found["database_specific"] = {"severity": severity}
+    return found
+
+
+def test_a_cvss_score_of_7_or_more_fails_whatever_github_rated_it() -> None:
+    records = {
+        "GHSA-moderate-but-7-5": scored(
+            "GHSA-moderate-but-7-5", "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N", "MODERATE"
+        ),
+        "PYSEC-unrated-v4-7-1": scored(
+            "PYSEC-unrated-v4-7-1",
+            "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+        ),
+        "GHSA-moderate-6-4": scored(
+            "GHSA-moderate-6-4", "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:N", "MODERATE"
+        ),
+    }
+
+    failing = findings([PYPDF], {PYPDF: [*records]}, records.__getitem__)
+
+    assert [(advisory.id, advisory.severity) for _, advisory in failing] == [
+        ("GHSA-moderate-but-7-5", "HIGH"),
+        ("PYSEC-unrated-v4-7-1", "HIGH"),
+    ]
+    assert report(failing)[0] == (
+        "engine: pypdf 6.20.0: high GHSA-moderate-but-7-5 (CVSS 7.5), "
+        "fixed in no release yet: GHSA-moderate-but-7-5 summary"
+    )
+
+
 def test_the_cloud_computers_npm_tools_ship_from_their_lockfiles(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
