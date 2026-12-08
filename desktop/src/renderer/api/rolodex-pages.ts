@@ -82,6 +82,12 @@ export const LIST_PAGE = 50;
 export const REACH_SHOWN = 4;
 export const FIND_MOST = 200;
 
+type RolodexListResult = {
+  [
+    Key in keyof RolodexPagesResult as Key extends "find_complete" ? never : Key
+  ]: RolodexPagesResult[Key];
+};
+
 export function useRolodexList(tab: ListTab) {
   return useInfiniteQuery({
     ...rolodexListQuery(useSources(), tab),
@@ -93,7 +99,7 @@ export function useRolodexList(tab: ListTab) {
 export function rolodexListQuery(sources: Pick<AtlasSources, "rolodexPages">, tab: ListTab) {
   return infiniteQueryOptions({
     queryKey: [...PEOPLE_KEY, "pages", tab],
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam }): Promise<RolodexListResult> =>
       sources.rolodexPages({
         tab,
         skip: pageParam,
@@ -101,7 +107,7 @@ export function rolodexListQuery(sources: Pick<AtlasSources, "rolodexPages">, ta
         reach: pageParam === 0 ? REACH_SHOWN : 0,
       }),
     initialPageParam: 0,
-    getNextPageParam: (last: RolodexPagesResult, read: RolodexPagesResult[]) =>
+    getNextPageParam: (last: RolodexListResult, read: RolodexListResult[]) =>
       last.more ? read.length * LIST_PAGE : undefined,
     ...followed("rolodex"),
   });

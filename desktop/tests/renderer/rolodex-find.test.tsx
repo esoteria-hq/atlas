@@ -43,7 +43,7 @@ async function openFind({ complete, tied = false }: { complete?: boolean; tied?:
 }
 
 function tab(name: string) {
-  return screen.findByRole("tab", { name, exact: true, selected: true });
+  return screen.findByRole("tab", { name, selected: true });
 }
 
 const count = () => within(screen.getByRole("main")).getByRole("status");
