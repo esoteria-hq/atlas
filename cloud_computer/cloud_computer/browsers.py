@@ -224,18 +224,23 @@ class Browsers:
 
     async def _restart(self, task_id: str | None, entry: OwnedBrowser) -> OwnedBrowser:
         async with entry.control.automation(), entry.mutex:
+            held = self.held_fill_values()
             await finish_cleanup(entry.browser.close())
             if entry.control.holder != "atlas":
                 raise NotAllowed("The user took over; hand back before restoring the browser.")
             entry.control.invalidate()
             entry.browser = self._browser(task_id, entry.display, self._place())
-            entry.frozen = entry.shown = False
+            entry.frozen = entry.shown = entry.closed_by_the_user = False
             try:
                 await self._start(entry.browser)
                 entry.browser.invalidate()
             except BaseException:
                 await finish_cleanup(entry.browser.close())
                 raise
+            if (kept := self._kept_forms.pop(task_id, None)) is not None:
+                cleaned = kept.without(held)
+                if cleaned.fields:
+                    await entry.browser.screen.fill(cleaned)
             return entry
 
     def between_steps(
@@ -381,7 +386,15 @@ class Browsers:
 
     async def _reopen(self, entry: OwnedBrowser, task_id: str | None, *, shown: bool) -> None:
         """Within `between_steps`, which holds the entry's mutex."""
-        form = await self._form_to_carry(entry)
+        live = await self._form_to_carry(entry)
+        kept = self._kept_forms.pop(task_id, None)
+        if live is not None:
+            form: TabForm | None = live
+        elif kept is not None:
+            cleaned = kept.without(self.held_fill_values())
+            form = cleaned if cleaned.fields else None
+        else:
+            form = None
         await self._close_on_its_page(entry, task_id)
         entry.browser = self._browser(task_id, entry.display, self._place(), shown=shown)
         entry.shown, entry.frozen, entry.closed_by_the_user = shown, False, False
@@ -394,6 +407,8 @@ class Browsers:
             raise
         if form is not None:
             await entry.browser.screen.fill(form)
+            if shown and form.fields:
+                self._keep_form(task_id, form)
 
     async def _form_to_carry(self, entry: OwnedBrowser) -> TabForm | None:
         await entry.thawed_for_closing()
@@ -496,10 +511,7 @@ class Browsers:
 
     async def _close_idle(self, entry: OwnedBrowser) -> None:
         if (form := await self._form_to_carry(entry)) is not None and form.fields:
-            self._kept_forms.pop(entry.task_id, None)
-            self._kept_forms[entry.task_id] = form
-            while len(self._kept_forms) > _KEPT_FORMS:
-                del self._kept_forms[next(iter(self._kept_forms))]
+            self._keep_form(entry.task_id, form)
         try:
             await entry.browser.close()
         finally:
@@ -522,14 +534,39 @@ class Browsers:
             carrying.cancel()
             await asyncio.wait({carrying})
 
+    def _keep_form(self, task_id: str | None, form: TabForm) -> None:
+        self._kept_forms.pop(task_id, None)
+        self._kept_forms[task_id] = form
+        while len(self._kept_forms) > _KEPT_FORMS:
+            del self._kept_forms[next(iter(self._kept_forms))]
+
+    async def _snapshot_shown_form(self, entry: OwnedBrowser) -> None:
+        if (
+            not entry.shown
+            or entry.closed_by_the_user
+            or not entry.browser.running
+            or entry.mutex.locked()
+        ):
+            return
+        with contextlib.suppress(Exception):
+            form = await entry.browser.screen.form()
+            if form is None:
+                return
+            cleaned = form.without(self.held_fill_values())
+            if cleaned.fields:
+                self._keep_form(entry.task_id, cleaned)
+            else:
+                self._kept_forms.pop(entry.task_id, None)
+
     async def keep_saving_sign_ins(self) -> None:
-        """Write each running, unfrozen browser's sign-in changes every few seconds, for the
-        service's life."""
+        """Write each running, unfrozen browser's sign-in changes every few seconds, and keep a
+        snapshot of each shown window's form so closing it when Chrome quits carries it along."""
         while True:
             await asyncio.sleep(self._save_every)
             for entry in list(self._owned.values()):
                 if not entry.frozen and entry.browser.running:
                     await entry.browser.save_sign_ins()
+                    await self._snapshot_shown_form(entry)
 
     def _idle(self, entry: OwnedBrowser, now: float) -> bool:
         return (
