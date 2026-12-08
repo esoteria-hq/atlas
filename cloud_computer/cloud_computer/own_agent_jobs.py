@@ -449,7 +449,6 @@ class OwnAgentJobs:
         unexplained = record.get("trouble") in (None, "not_installed") and record["served"]
         if state == "failed" and unexplained and (tail := self._log_tail(record)):
             error = f"{error} It wrote: {tail}"
-        await self._receipts.end(record, state, self._messages(record), error=error)
         if record["command"] is not None:
             await self._terminal.stop(record["session_id"], record["command"])
         if self.program.agent == "codex" and record.get("trouble") == "not_signed_in":
@@ -462,6 +461,7 @@ class OwnAgentJobs:
                     folder=record["folder"],
                     coding_job="codex",
                 )
+        await self._receipts.end(record, state, self._messages(record), error=error)
 
     def _own(self, secrets: dict[str, str]) -> dict[str, str]:
         if self.program.agent in ("pi", "acp"):
