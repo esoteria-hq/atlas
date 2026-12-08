@@ -134,9 +134,9 @@ class PageScreens:
     def watched(self, task_id: str | None) -> bool:
         return task_id in self._screens
 
-    def taken_over(self, task_id: str | None) -> None:
+    async def taken_over(self, task_id: str | None) -> None:
         if (screen := self._screens.get(task_id)) is not None:
-            screen.nudge()
+            await screen.taken_over()
 
     async def serve(
         self, task_id: str | None, viewer: WebSocket, *, on_input: Callable[[], None]
@@ -355,8 +355,10 @@ class _PageScreen:
         self._view = view
         self._nudged.set()
 
-    def nudge(self) -> None:
-        self._nudged.set()
+    async def taken_over(self) -> None:
+        with contextlib.suppress(Exception):
+            async with self._aiming:
+                await self._look()
 
     def put(self, said: Input, viewer: _Viewer) -> None:
         if (

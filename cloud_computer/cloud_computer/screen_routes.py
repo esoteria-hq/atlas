@@ -155,7 +155,7 @@ def _add_control_routes(app: FastAPI, service: ScreenService, pages: PageScreens
                 raise
             await service.browsers.suspend_dialogs(task_id)
             service.browsers.handed_over(task_id)
-            pages.taken_over(task_id)
+            await pages.taken_over(task_id)
             if session_id := service.browsers.session_id(task_id):
                 await service.terminal.stop_apps(session_id)
             return ControlState(holder=control.holder, epoch=control.epoch)
