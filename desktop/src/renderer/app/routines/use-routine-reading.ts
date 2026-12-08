@@ -9,7 +9,17 @@ import { after } from "../../lib/timers";
 const PAUSE_MS = 700;
 
 type Preview = { sentence: string; reading: RoutineReading };
-type Result = Preview | { sentence: string; error: string };
+type Result = ({ kind: "reading" } & Preview) | { kind: "error"; sentence: string; error: string };
+type ReadingState = Result | { kind: "empty" } | { kind: "loading" } | { kind: "unread" };
+
+function reusablePreview({ trigger, scheduleSaid, problem }: RoutineReading): boolean {
+  return (
+    !!trigger &&
+    !!scheduleSaid &&
+    !problem &&
+    (trigger.kind !== "once" || trigger.at > Date.now() / 1000)
+  );
+}
 
 /**
  * The sentence as Atlas reads it once the user pauses, and once Atlas is reached again when it
@@ -32,12 +42,15 @@ export function useRoutineReading({
     suggestion ? ["routine-suggestion-preview", suggestion.profile, suggestion.id] : null,
   );
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<Result | null>(() =>
-    key ? (queries.getQueryData<Preview>(key) ?? null) : null,
-  );
+  const [result, setResult] = useState<Result | null>(() => {
+    const cached = key ? queries.getQueryData<Preview>(key) : undefined;
+    return cached?.sentence === sentence && reusablePreview(cached.reading)
+      ? { kind: "reading", ...cached }
+      : null;
+  });
   const original = suggestion?.original;
   const isKnown = original?.sentence === sentence;
-  const matching = isKnown ? original : result?.sentence === sentence ? result : null;
+  const matching = result?.sentence === sentence ? result : null;
   const requested = !key || attempt > 0;
   const shouldRead = !!sentence && requested && !isKnown && (!key || !matching);
   // eslint-disable-next-line effect-reads/no-restricted-syntax -- reads the sentence only once typing pauses, a wait this effect owns
@@ -49,11 +62,16 @@ export function useRoutineReading({
         (reading) => {
           if (!current) return;
           const preview = { sentence, reading };
-          if (key) queries.setQueryData(key, preview);
-          setResult(preview);
+          if (key && reusablePreview(reading)) queries.setQueryData(key, preview);
+          setResult({ kind: "reading", ...preview });
         },
         () =>
-          current && setResult({ sentence, error: "Atlas couldn't read that routine. Try again." }),
+          current &&
+          setResult({
+            kind: "error",
+            sentence,
+            error: "Atlas couldn't read that routine. Try again.",
+          }),
       );
     });
     return () => {
@@ -61,11 +79,11 @@ export function useRoutineReading({
       wait();
     };
   }, [sentence, routineId, out, readRoutine, attempt, shouldRead, key, queries]);
+  const state: ReadingState = isKnown
+    ? { kind: "reading", ...original }
+    : (matching ?? { kind: !sentence ? "empty" : requested ? "loading" : "unread" });
   return {
-    reading: matching && "reading" in matching ? matching.reading : null,
-    error: matching && "error" in matching ? matching.error : null,
-    loading: !!sentence && !matching && requested,
-    unread: !!sentence && !matching && !requested,
+    ...state,
     requestRead: () => {
       if (key) queries.removeQueries({ queryKey: key, exact: true });
       setResult(null);

@@ -38,8 +38,9 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   hides that suggestion. **Change it first** opens on the suggestion's words and cadence unless
   you have unsaved changes to that suggestion. **Cancel** keeps your words without creating a
   routine. Reopening the same suggestion, even after reloading, does not ask Atlas to read it.
-  The form only shows a preview that matches the current words. If there is none, change the
-  words or press **Read it again**. Other suggestions open on their own words. Saving still uses
+  On reopen the form only shows a usable preview for the current words. It does not bring back a
+  one-off time that has passed or a reading with a problem. If there is no preview, change the words
+  or press **Read it again**. Other suggestions open on their own words. Saving still uses
   `routine.suggestion_add` and keeps the suggestion's area.
   Off or On shows at once and holds until Atlas's fresh read lands; every change, Run now and
   Undo live in `use-routine-changes.ts`. A routine shows its name, what it does in the user's
