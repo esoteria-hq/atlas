@@ -105,7 +105,6 @@ describe("reaching Atlas", () => {
     engine.refusing = false;
     const dials = engine.sockets.length;
     composeSocket("open");
-    await wait(0);
     expect(banner("Offline")).not.toBeInTheDocument();
     expect(banner("Connecting")).toBeInTheDocument();
     await wait(NETWORK_BACK_MS);
