@@ -7,6 +7,7 @@ from contextlib import closing
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.api import connections
 from atlas.integrations import google_event_bindings
 from atlas.integrations.google_event_bindings import Binding
 from atlas.store import connection_forget, observations
@@ -248,6 +249,30 @@ def test_a_read_still_under_way_when_the_delete_finished_keeps_nothing(
 
     left = _counts(priya, "priya@acme.com", PRIYAS_ROUTE)
     assert {table: n for table, n in left.items() if n} == {}
+
+
+def test_a_delete_cut_short_leaves_the_account_readable_when_connected_again(
+    rpc: Rpc, browser: TestClient, fake_google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    priya = connect_google(rpc, browser, fake_google, "priya@acme.com")
+
+    def engine_quits(_: str) -> None:
+        raise RuntimeError("the engine quit")
+
+    with monkeypatch.context() as cut:
+        cut.setattr(connections, "delete_tokens", engine_quits)
+        with pytest.raises(RpcError):
+            rpc.call("connection.remove", {"connection_id": priya, "forget": True})
+    again = connect_google(rpc, browser, fake_google, "priya@acme.com")
+    mail = Observation("mail.changed", again, "inbox", "v1", 0.0, {"subject": "Renewal"}, "event")
+
+    with closing(connect()) as database:
+        observations.receive(database, mail, 0.0)
+        _insert(database, "last_looked", {"connection_id": again, "product": "mail"})
+        kept = database.execute(
+            "SELECT count(*) FROM proactive_observations WHERE connection_id = ?", (again,)
+        ).fetchone()[0]
+    assert kept == 1
 
 
 def test_a_meeting_atlas_recorded_stays_with_its_recording(
