@@ -24,7 +24,7 @@ from atlas.harness import (
 )
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
-from atlas.harness.claude_history import first_message
+from atlas.harness.claude_history import first_message, follow_up
 from atlas.harness.codex_app_server import CodexBroke, Connection
 from atlas.harness.compose_instructions import declared_kind
 from atlas.harness.control import CallCancelled
@@ -50,6 +50,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _OPENING = "The chat so far, from Atlas's record. Call one tool at a time."
+_DRAIN_SECONDS = 2.0
 NOT_ATLAS = "Only Atlas's tools work here: use the tools you were given."
 
 NOT_SIGNED_IN = (
@@ -119,7 +120,7 @@ async def codex_turns(
         spent = _steps_left(run) <= 0
         if not spent:
             turn = _Turn(run, offered, total, codex)
-            async with aclosing(turn.events(request())) as events:
+            async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
                     if isinstance(event, MessageComplete):
@@ -167,11 +168,12 @@ class _Turn:
         self._resets_at: float | None = None
         self._completed = False
         self._ended = False
+        self._redirected = False
 
-    async def events(self, request: ModelRequest) -> AsyncGenerator[RunEvent]:
+    async def events(self, request: Callable[[], ModelRequest]) -> AsyncGenerator[RunEvent]:
         """The thread's events, ending with the run's MessageComplete, or with none when the run
-        goes on in a fresh thread (the user sent a message while Codex worked)."""
-        body = self._run.transport.responses_body(request)
+        goes on in a fresh thread (for example after compaction or an interrupt timeout)."""
+        body = self._run.transport.responses_body(request())
         ending: MessageComplete | None = None
         sign_in = self._sign_in = codex_subscription.signed_in_with(self._run.connection)
         if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
@@ -184,11 +186,52 @@ class _Turn:
                 if ending is None:
                     self._connection = codex.connection
                     await self._start(codex, body)
-                    async for event in self._steps():
-                        if isinstance(event, MessageComplete):
-                            ending = event
-                        else:
+                    while True:
+                        async for event in self._steps():
+                            if isinstance(event, MessageComplete):
+                                ending = event
+                            else:
+                                yield event
+                        if not self._redirected or ending is not None:
+                            break
+                        if not self._completed and not await self._interrupt_and_drain():
+                            break
+                        if self._run.control.stop_requested:
+                            for event in stopped_calls.stop(self._run, self._so_far(), self.total):
+                                if isinstance(event, MessageComplete):
+                                    ending = event
+                                else:
+                                    yield event
+                            break
+                        compacted_any = False
+                        async for compacted in compress_due(self._run):
+                            compacted_any = True
+                            yield compacted
+                        if compacted_any:
+                            break
+                        if _steps_left(self._run) <= 0:
+                            self.spent = True
+                            break
+                        self._run.skill_note = await skill_context_prompt(
+                            replace(self._run.tool_context, offered=self._offered)
+                        )
+                        before = len(
+                            cast(
+                                list[JsonObject],
+                                self._run.transport.responses_body(request())["input"],
+                            )
+                        )
+                        taken = await take_corrections(self._run, cut=None)
+                        for event in taken:
                             yield event
+                        if not taken:
+                            break
+                        conversation_notes.write(self._run, False)
+                        after = cast(
+                            list[JsonObject], self._run.transport.responses_body(request())["input"]
+                        )
+                        self._reset_for_follow_up()
+                        await self._start_turn(follow_up(after[before:]))
                     if not self._completed:
                         await self._connection.ask(
                             "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
@@ -216,7 +259,6 @@ class _Turn:
         return self._failed(words, "your_key")
 
     async def _start(self, codex: codex_program.Opened, body: dict[str, object]) -> None:
-        connection = codex.connection
         tools = [_dynamic(tool) for tool in self._tools]
         self._thread, self._model = await codex_program.start_thread(
             codex, tools, str(body["instructions"])
@@ -235,7 +277,11 @@ class _Turn:
         if note := codex_program.version_note(codex.version):
             logger.warning("%s", note)
         text = first_message(cast(list[JsonObject], body["input"]), _OPENING)
-        turn = await connection.request(
+        await self._start_turn(text)
+
+    async def _start_turn(self, text: str) -> None:
+        assert self._connection is not None
+        turn = await self._connection.request(
             "turn/start",
             {
                 "threadId": self._thread,
@@ -244,36 +290,82 @@ class _Turn:
         )
         self._turn = str(cast(JsonObject, turn.get("turn") or {}).get("id") or "")
 
-    async def _steps(self) -> AsyncGenerator[RunEvent]:
-        control = self._run.control
+    async def _interrupt_and_drain(self) -> bool:
+        assert self._connection is not None
         try:
-            async with aclosing(control.model_call(self._messages())) as messages:
-                async for message in messages:
-                    async for event in self._took(message):
-                        yield event
-                    if self._ended:
-                        return
-        except CallCancelled:
-            self._ended = True
-            for event in stopped_calls.stop(self._run, self._so_far(), self.total):
-                yield event
+            async with asyncio.timeout(_DRAIN_SECONDS):
+                await self._connection.request(
+                    "turn/interrupt", {"threadId": self._thread, "turnId": self._turn}
+                )
+                while True:
+                    message = await self._connection.next()
+                    if message is None:
+                        return False
+                    match message:
+                        case {"method": "item/tool/call", "id": asked}:
+                            await self._connection.answer(
+                                asked,
+                                _answer(stopped_calls.CANCELLED_FOR_CORRECTION, success=False),
+                            )
+                        case {"method": str() as method, "id": asked}:
+                            await self._decline(method, asked)
+                        case {"method": "turn/completed"}:
+                            self._completed = True
+                            return True
+                        case _:
+                            pass
+        except (TimeoutError, CodexBroke):
+            return False
 
-    async def _messages(self) -> AsyncGenerator[JsonObject | _Ended]:
+    def _reset_for_follow_up(self) -> None:
+        self._completed = False
+        self._ended = False
+        self._redirected = False
+        self._words = ""
+        self._error = None
+
+    async def _steps(self) -> AsyncGenerator[RunEvent]:
         from atlas.harness.model_call_limits import Limits
 
-        assert self._connection is not None
+        control = self._run.control
         limits = Limits.of(execution_policy(), quiet_thinking=True)
         wait = limits.first_token
-        while True:
-            async with asyncio.timeout(wait):
-                message = await self._connection.next()
-            if message is None:
-                break
-            wait = limits.longest
-            yield message
-            if message.get("method") == "turn/completed":
-                return
-        yield _Ended()
+        try:
+            while not self._ended:
+                if control.has_corrections and not control.stop_requested:
+                    self._words = ""
+                    self._redirected = True
+                    return
+                message: JsonObject | _Ended | None = None
+                async with aclosing(
+                    control.model_call(self._one_message(wait), cut_when_stuck=True)
+                ) as messages:
+                    async for got in messages:
+                        message = got
+                if message is None:
+                    return
+                wait = limits.longest
+                async for event in self._took(message):
+                    yield event
+                if isinstance(message, _Ended) or message.get("method") == "turn/completed":
+                    return
+        except CallCancelled:
+            if control.stop_requested:
+                self._ended = True
+                for event in stopped_calls.stop(self._run, self._so_far(), self.total):
+                    yield event
+            else:
+                self._words = ""
+                self._redirected = True
+
+    async def _one_message(self, wait: float) -> AsyncGenerator[JsonObject | _Ended]:
+        assert self._connection is not None
+        async with asyncio.timeout(wait):
+            message = await self._connection.next()
+        if message is None:
+            yield _Ended()
+            return
+        yield message
 
     def _answered(self) -> None:
         """The plan's model answered: held work goes on, as after a call on a key
@@ -336,7 +428,7 @@ class _Turn:
         call = ToolCall(call_id, name, arguments)
         async for event in self._step(call):
             yield event
-        if not self._ended:
+        if not self._ended or self._redirected:
             await self._connection.answer(asked, _answer(self._result(call), success=True))
 
     async def _step(self, call: ToolCall) -> AsyncGenerator[RunEvent]:
@@ -397,6 +489,7 @@ class _Turn:
         if run.control.restart_requested:
             return [self._end(MessageComplete("yielded", "", usage=self.total, restarting=True))]
         if run.control.has_corrections:
+            self._redirected = True
             self._ended = True
             return []
         if done is not None and done.ends_run:
@@ -427,6 +520,7 @@ class _Turn:
             logger.warning("Codex's turn failed: %s %s", status, kind or self._error)
             return [self._failed(said, why)]
         if self._run.control.has_corrections and not self._run.control.stop_requested:
+            self._redirected = True
             self._ended = True
             return []
         answered = MessageComplete("complete", words, usage=self.total, to_type=to_type)
