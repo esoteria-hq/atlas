@@ -158,16 +158,27 @@ describe("the capsule's Compose views", () => {
     }
   });
 
-  it("shows the answer as markdown, with Tab to put it in, Copy and ✕", async () => {
+  it("shows the answer as markdown below Esc to dismiss, Copy and ✕, with Tab below when insertable", async () => {
     const capsule = openCapsule();
     capsule.view(answer("Hi **Sam**,\n\nThursday works."));
 
     await waitFor(() => expect(article()).toHaveTextContent("Hi Sam, Thursday works."));
     expect(within(article()).getByText("Sam").tagName).toBe("STRONG");
-    const foot = document.querySelector(".sheet-foot");
-    expect(foot).toHaveTextContent(/^InsertTab$/);
-    expect(document.querySelector(".sheet-head")).toBeNull();
-    expect(screen.queryByText(/Esc closes/)).toBeNull();
+    const top = document.querySelector(".sheet-top");
+    const body = document.querySelector(".sheet-body");
+    expect(top).not.toBeNull();
+    expect(body).not.toBeNull();
+    expect(
+      (top as Node).compareDocumentPosition(body as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(top?.querySelector(".sheet-dismiss")).toHaveTextContent(/^Escto dismiss$/);
+    expect(
+      within(top as HTMLElement)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Copy", "Close"]);
+    expect(document.querySelector(".sheet-foot")).toBeNull();
+    expect(document.querySelector(".sheet-context")).toHaveTextContent(/^InsertTab$/);
     await capsule.user.click(screen.getByRole("button", { name: "Copy" }));
     await capsule.user.click(screen.getByRole("button", { name: "Close" }));
 
