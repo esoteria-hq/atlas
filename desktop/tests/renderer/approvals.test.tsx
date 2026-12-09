@@ -136,9 +136,11 @@ describe("approval cards", () => {
     const shown = card();
     expect(within(shown).getByRole("heading", { name: "Send Priya the contract" })).toBeVisible();
     expect(shown).not.toHaveTextContent("rowan@example.com");
-    expect(within(shown).getByRole("combobox", { name: "To" })).toHaveValue("priya@acme.com");
-    expect(within(shown).getByRole("combobox", { name: "Cc" })).toHaveValue("raj@acme.com");
-    expect(within(shown).getByRole("textbox", { name: "Subject" })).toHaveValue("Contract");
+    expect(shown).toHaveTextContent("To priya@acme.com");
+    expect(shown).toHaveTextContent("Cc raj@acme.com");
+    expect(shown).toHaveTextContent("Subject Contract");
+    expect(within(shown).queryByRole("combobox")).toBeNull();
+    expect(within(shown).queryByRole("textbox", { name: "Subject" })).toBeNull();
     expect(within(shown).getByRole("list", { name: "Attached" })).toHaveTextContent(
       "Acme proposal.pdf",
     );
@@ -172,13 +174,10 @@ describe("approval cards", () => {
     expect(card()).not.toHaveTextContent(/Sending…|Sent\.|Done\./);
   });
 
-  it("its fields are changed in place, and Send sends only what they changed", async () => {
+  it("its body is changed in place, and Send sends only what was changed", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
 
-    const subject = within(card()).getByRole("textbox", { name: "Subject" });
-    await user.clear(subject);
-    await user.type(subject, "Signed contract");
     await user.click(within(card()).getByRole("textbox", { name: "Body" }));
     const body = within(card()).getByRole("textbox", { name: "Body" });
     await user.clear(body);
@@ -192,24 +191,24 @@ describe("approval cards", () => {
           approval_id: "card-1",
           decision: "approve",
           by: "pressed",
-          edits: { subject: "Signed contract", body: "Done." },
+          edits: { body: "Done." },
         },
       ]),
     );
-    await waitFor(() => expect(card()).toHaveTextContent("Subject Signed contract"));
+    await waitFor(() => expect(card()).toHaveTextContent("Done."));
   });
 
-  it("Ctrl+Enter in any of its fields sends it as it stands", async () => {
+  it("Ctrl+Enter in the body sends it as it stands", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
 
-    await user.type(within(card()).getByRole("textbox", { name: "Subject" }), ", signed");
     await user.click(within(card()).getByRole("textbox", { name: "Body" }));
+    await user.type(within(card()).getByRole("textbox", { name: "Body" }), " Signed.");
     await user.keyboard("{Control>}{Enter}{/Control}");
 
     await waitFor(() =>
       expect(engine.decisions).toMatchObject([
-        { decision: "approve", edits: { subject: `${EMAIL.email?.subject}, signed` } },
+        { decision: "approve", edits: { body: `${EMAIL.email?.body} Signed.` } },
       ]),
     );
   });

@@ -1,14 +1,13 @@
-// An email card's body: the email exactly as it would go, its fields editable while it waits.
+// An email card's body: clean read-only headers and an email body editable in place while it waits.
 import { useState } from "react";
 import { useDraftFields } from "../../store/card-drafts";
 import type { ApprovalCard, EmailDraft, EmailEdits } from "../../../contract/generated";
-import { AddressField } from "./address-field";
+import { cn } from "../../lib/utils";
 import { ReplyingTo } from "./email-thread";
 import { EmailWords, SignedOff } from "./email-words";
 import { CardFiles, type FilesOff } from "./card-files";
 import { Changed, Lines, revisedLabels } from "./card-parts";
 import {
-  InPlaceField,
   InPlacePreview,
   type InPlaceProps,
   InPlaceWords,
@@ -16,6 +15,44 @@ import {
   useLeaveAfterPress,
   useReport,
 } from "./in-place";
+
+function EmailMeta({
+  card,
+  email,
+  marked,
+}: {
+  card: ApprovalCard;
+  email: EmailDraft;
+  marked: readonly string[];
+}) {
+  const lines: [string, string][] = [
+    ["From", card.acts_from ?? ""],
+    ["To", email.to.join(", ")],
+    ["Cc", email.cc.join(", ")],
+    ["Bcc", email.bcc.join(", ")],
+    ["Subject", email.subject],
+  ];
+  const filled = lines.filter(([, value]) => value);
+  if (filled.length === 0) return null;
+  return (
+    <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-b border-hair-2 pb-2.5 text-meta leading-[1.45]">
+      {filled.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-ink-3">{label}</dt>{" "}
+          <dd
+            data-field={label}
+            className={cn(
+              "m-0 min-w-0 [overflow-wrap:anywhere]",
+              label === "Subject" ? "font-medium text-ink" : "text-ink-2",
+            )}
+          >
+            {marked.includes(label) ? <Changed>{value}</Changed> : value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function EmailShown({
   card,
@@ -26,13 +63,6 @@ export function EmailShown({
   email: EmailDraft;
   off: FilesOff;
 }) {
-  const lines: [string, string][] = [
-    ["From", card.acts_from ?? ""],
-    ["To", email.to.join(", ")],
-    ["Cc", email.cc.join(", ")],
-    ["Bcc", email.bcc.join(", ")],
-    ["Subject", email.subject],
-  ];
   const marked = card.status === "pending" ? revisedLabels(card.changed_in_revision) : [];
   const words = (
     <div data-field="Body">
@@ -40,8 +70,8 @@ export function EmailShown({
     </div>
   );
   return (
-    <div className="flex flex-col gap-2">
-      <Lines lines={lines} marked={marked} />
+    <div className="flex flex-col gap-2.5">
+      <EmailMeta card={card} email={email} marked={marked} />
       {email.replying_to && <ReplyingTo cardId={card.id} answered={email.replying_to} />}
       {marked.includes("Body") ? <Changed block>{words}</Changed> : words}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
@@ -90,9 +120,7 @@ export function WhatChanged({ before, after }: { before: EmailDraft; after: Emai
   );
 }
 
-const ADDRESS_FIELDS = ["to", "cc", "bcc"] as const;
-
-/** Send and Save to Drafts use the fields the user changed and the files still shown. */
+/** Send and Save to Drafts use the body the user edited and the files still shown. */
 export function EmailInPlace({
   card,
   email,
@@ -103,61 +131,13 @@ export function EmailInPlace({
 }: InPlaceProps & { card: ApprovalCard; email: EmailDraft; off: FilesOff }) {
   const [writing, setWriting] = useState(false);
   const leave = useLeaveAfterPress(() => setWriting(false));
-  const [ccOpen, setCcOpen] = useState(false);
-  const [draft, setDraft] = useDraftFields({
-    to: email.to.join(", "),
-    cc: email.cc.join(", "),
-    bcc: email.bcc.join(", "),
-    subject: email.subject,
-    body: email.body,
-  });
-  const addressesIn = (field: (typeof ADDRESS_FIELDS)[number]) =>
-    draft[field]
-      .split(",")
-      .map((address) => address.trim())
-      .filter(Boolean);
+  const [draft, setDraft] = useDraftFields({ body: email.body });
   const edits: EmailEdits = {};
-  for (const field of ADDRESS_FIELDS) {
-    const addresses = addressesIn(field);
-    if (addresses.join(", ") !== email[field].join(", ")) edits[field] = addresses;
-  }
-  if (draft.subject !== email.subject) edits.subject = draft.subject;
   if (draft.body !== email.body) edits.body = draft.body;
   useReport({ edits, ready: true }, report);
-  const field = (name: keyof typeof draft, label: string, placeholder?: string) => {
-    const Field = name === "subject" ? InPlaceField : AddressField;
-    return (
-      <Field
-        label={label}
-        value={draft[name]}
-        changed={marked.includes(label)}
-        placeholder={placeholder}
-        onChange={(value) => setDraft({ ...draft, [name]: value })}
-      />
-    );
-  };
   return (
-    <div className="flex flex-col gap-2" onKeyDown={sendsOnModEnter(onSend)}>
-      {card.acts_from && <p className="m-0 text-meta text-ink-3">From {card.acts_from}</p>}
-      {field("to", "To")}
-      {email.cc.length > 0 || draft.cc || ccOpen ? (
-        field("cc", "Cc", "Add people")
-      ) : (
-        <button
-          type="button"
-          onClick={() => setCcOpen(true)}
-          className="w-fit text-meta text-ink-3 hover:text-ink"
-        >
-          Add Cc
-        </button>
-      )}
-      {(email.bcc.length > 0 || draft.bcc) && field("bcc", "Bcc")}
-      {/* A reply keeps its thread's subject, so it stays in the thread. */}
-      {email.thread_id ? (
-        <Lines lines={[["Subject", email.subject]]} />
-      ) : (
-        field("subject", "Subject")
-      )}
+    <div className="flex flex-col gap-2.5" onKeyDown={sendsOnModEnter(onSend)}>
+      <EmailMeta card={card} email={email} marked={marked} />
       {email.replying_to && <ReplyingTo cardId={card.id} answered={email.replying_to} />}
       {writing ? (
         <>
@@ -167,23 +147,31 @@ export function EmailInPlace({
             value={draft.body}
             changed={marked.includes("Body")}
             focused
-            onChange={(body) => setDraft({ ...draft, body })}
+            onChange={(body) => setDraft({ body })}
             onBlur={leave}
           />
           <SignedOff signature={email.signature ?? ""} footer={email.footer ?? ""} />
         </>
       ) : (
-        <InPlacePreview
-          label="Body"
-          changed={marked.includes("Body")}
-          onEdit={() => setWriting(true)}
-        >
-          <EmailWords
-            body={draft.body}
-            signature={email.signature ?? ""}
-            footer={email.footer ?? ""}
-          />
-        </InPlacePreview>
+        <div className="group relative">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1.5 right-2 text-faint text-ink-3 opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100"
+          >
+            Click to edit
+          </span>
+          <InPlacePreview
+            label="Body"
+            changed={marked.includes("Body")}
+            onEdit={() => setWriting(true)}
+          >
+            <EmailWords
+              body={draft.body}
+              signature={email.signature ?? ""}
+              footer={email.footer ?? ""}
+            />
+          </InPlacePreview>
+        </div>
       )}
       <CardFiles card={card} files={email.attached ?? []} label="Attached" off={off} />
     </div>

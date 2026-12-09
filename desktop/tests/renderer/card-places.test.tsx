@@ -501,9 +501,7 @@ describe("an email draft's title", () => {
 
     const chat = await inChat(draft);
     expect(within(chat).getByRole("heading")).toHaveTextContent("Email dana@acme.com");
-    expect(within(chat).getByRole("textbox", { name: "Subject" })).toHaveValue(
-      "Following up on the pilot",
-    );
+    expect(within(chat).getByText("Following up on the pilot")).toBeInTheDocument();
     cleanup();
     const approvals = await onApprovals(draft);
     expect(within(approvals).getByRole("heading")).toHaveTextContent("Email dana@acme.com");

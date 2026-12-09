@@ -12,7 +12,6 @@ import type { CardEdits } from "../../store/chat";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
 import { actsOnReturn } from "../../components/fresh-press-guard";
-import { FIELD } from "./card-parts";
 import { after } from "../../lib/timers";
 
 export interface InPlaceDraft {
@@ -101,40 +100,6 @@ export function useLeaveAfterPress(leave: () => void) {
 
 export const CHANGED = "Changed in this revision";
 
-export function InPlaceField({
-  label,
-  value,
-  changed = false,
-  placeholder,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  changed?: boolean;
-  placeholder?: string;
-  onChange: (value: string) => void;
-}) {
-  const note = useId();
-  return (
-    <label className="grid grid-cols-[4rem_1fr] items-center gap-2">
-      <span className="text-meta text-ink-3">{label}</span>
-      <input
-        aria-label={label}
-        aria-describedby={changed ? note : undefined}
-        className={cn(FIELD, changed && "bg-paper-3")}
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {changed && (
-        <span id={note} className="sr-only">
-          {CHANGED}
-        </span>
-      )}
-    </label>
-  );
-}
-
 /** Words as they will arrive until clicked or Entered (`onEdit`); a click on a link opens it. */
 export function InPlacePreview({
   label,
@@ -157,7 +122,10 @@ export function InPlacePreview({
       aria-describedby={changed ? note : undefined}
       tabIndex={0}
       {...actsOnReturn}
-      className={cn("cursor-text rounded-inset", changed && "bg-paper-3")}
+      className={cn(
+        "cursor-text rounded-[10px] py-1 pr-2 transition-colors [@media(hover:hover)]:hover:bg-paper",
+        changed && "bg-paper-3",
+      )}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest("a")) return;
         onEdit();

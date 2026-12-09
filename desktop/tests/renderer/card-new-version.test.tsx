@@ -15,8 +15,8 @@ import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { openCard, openMainWindow, railTo } from "./open-main-window";
 
 const ATLAS_VERSION = "Atlas's new words.";
+const ATLAS_SUBJECT = "Pricing, revised";
 const MINE = "My own words, not sent yet.";
-const MY_SUBJECT = "Pricing, as I put it";
 
 afterEach(() => {
   $target.set(null);
@@ -51,12 +51,6 @@ async function typeMine(page: Awaited<ReturnType<typeof openWith>>) {
   await page.user.type(page.card.getByRole("textbox", { name: "Body" }), MINE);
 }
 
-async function typeMySubject(page: Awaited<ReturnType<typeof openWith>>) {
-  const subject = page.card.getByRole("textbox", { name: "Subject" });
-  await page.user.clear(subject);
-  await page.user.type(subject, MY_SUBJECT);
-}
-
 it("a stale Send is refused and the card then shows the new version, with no reload", async () => {
   const engine = new FakeEngine();
   const page = await openWith(engine);
@@ -69,18 +63,18 @@ it("a stale Send is refused and the card then shows the new version, with no rel
   expect(engine.cards.get(PRICING_DRAFT.id)?.status).toBe("pending");
 });
 
-it("a new version over an edited Subject keeps it and takes Atlas's new body", async () => {
+it("a new version over an edited body keeps it and takes Atlas's new subject", async () => {
   const engine = new FakeEngine();
   const page = await openWith(engine);
-  await typeMySubject(page);
+  await typeMine(page);
 
-  const next = newVersion(engine);
+  const next = newVersion(engine, { subject: ATLAS_SUBJECT });
   engine.publish(PRICING_DRAFT.session_id, "approval.update", { card: next });
 
-  expect(await page.card.findByText(ATLAS_VERSION)).toBeInTheDocument();
-  expect(page.card.getByRole("textbox", { name: "Subject" })).toHaveValue(MY_SUBJECT);
+  expect(await page.card.findByText(ATLAS_SUBJECT)).toBeInTheDocument();
+  expect(page.card.getByRole("textbox", { name: "Body" })).toHaveValue(MINE);
   expect(page.card.getByText(/^Atlas updated this draft/)).toHaveTextContent(
-    /^Atlas updated this draft\. Your changes to the subject are kept\.$/,
+    /^Atlas updated this draft\. Your changes to the body are kept\.$/,
   );
   expect(page.card.queryByRole("button", { name: "Keep your edits" })).toBeNull();
   expect(page.card.queryByRole("button", { name: "Use Atlas's version" })).toBeNull();
@@ -92,7 +86,7 @@ it("a new version over an edited Subject keeps it and takes Atlas's new body", a
     decision: "approve",
     expected_revision: next.content_revision,
   });
-  expect(engine.decisions[0]?.edits).toEqual({ subject: MY_SUBJECT });
+  expect(engine.decisions[0]?.edits).toEqual({ body: MINE });
 });
 
 it("where Atlas changed a field the user changed too, the user's words win and it says so", async () => {
@@ -100,13 +94,13 @@ it("where Atlas changed a field the user changed too, the user's words win and i
   const page = await openWith(engine);
   await typeMine(page);
 
-  const next = newVersion(engine, { body: ATLAS_VERSION, subject: "Pricing, revised" });
+  const next = newVersion(engine, { body: ATLAS_VERSION, subject: ATLAS_SUBJECT });
   engine.publish(PRICING_DRAFT.session_id, "approval.update", { card: next });
 
   expect(await page.card.findByText(/^Atlas updated this draft/)).toHaveTextContent(
     "Atlas updated this draft. Your changes to the body are kept. It changed the body too; your words win.",
   );
-  expect(page.card.getByRole("textbox", { name: "Subject" })).toHaveValue("Pricing, revised");
+  expect(page.card.getByText(ATLAS_SUBJECT)).toBeInTheDocument();
   expect(page.card.queryByText(ATLAS_VERSION)).toBeNull();
 
   await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
@@ -183,7 +177,7 @@ it("typing goes on while a newer version arrives: every word and the focus stay"
   const body = page.card.getByRole("textbox", { name: "Body" });
   expect(body).toHaveFocus();
   expect(body).toHaveValue(`${PRICING_DRAFT.email?.body ?? ""} abc def`);
-  expect(page.card.getByRole("textbox", { name: "Subject" })).toHaveValue("Atlas's subject");
+  expect(page.card.getByText("Atlas's subject")).toBeInTheDocument();
   await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
   expect(engine.decisions[0]).toMatchObject({ expected_revision: next.content_revision });
   expect(engine.decisions[0]?.edits).toEqual({
@@ -229,11 +223,7 @@ function earlierBuildsDraft(revision: number) {
       saved_at: 1,
       revision,
       fields: {
-        to: "priya@acme.com",
-        cc: "",
-        bcc: "",
-        subject: MY_SUBJECT,
-        body: PRICING_DRAFT.email?.body ?? "",
+        body: MINE,
       },
       files: [],
     }),
@@ -244,17 +234,17 @@ it("an earlier build's draft on the card's revision is kept as the fields it cha
   earlierBuildsDraft(1);
   const engine = new FakeEngine();
   const page = await openWith(engine);
-  expect(page.card.getByRole("textbox", { name: "Subject" })).toHaveValue(MY_SUBJECT);
+  expect(page.card.getByRole("textbox", { name: "Body" })).toHaveTextContent(MINE);
 
-  const next = newVersion(engine);
+  const next = newVersion(engine, { subject: ATLAS_SUBJECT });
   engine.publish(PRICING_DRAFT.session_id, "approval.update", { card: next });
 
-  expect(await page.card.findByText(ATLAS_VERSION)).toBeInTheDocument();
+  expect(await page.card.findByText(ATLAS_SUBJECT)).toBeInTheDocument();
   expect(page.card.getByText(/^Atlas updated this draft/)).toHaveTextContent(
-    /^Atlas updated this draft\. Your changes to the subject are kept\.$/,
+    /^Atlas updated this draft\. Your changes to the body are kept\.$/,
   );
   await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
-  expect(engine.decisions[0]?.edits).toEqual({ subject: MY_SUBJECT });
+  expect(engine.decisions[0]?.edits).toEqual({ body: MINE });
 });
 
 it("an earlier build's draft on an older revision isn't applied; its words wait to be copied", async () => {
@@ -267,13 +257,13 @@ it("an earlier build's draft on an older revision isn't applied; its words wait 
   const card = within(await screen.findByRole("region", { name: PRICING_DRAFT.summary }));
 
   expect(card.getByText(ATLAS_VERSION)).toBeInTheDocument();
-  expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue("Pricing");
+  expect(card.getByText("Pricing")).toBeInTheDocument();
   expect(card.queryByText(/^Atlas updated this draft/)).toBeNull();
   await page.user.click(card.getByText("Your unsent edits"));
   expect(
     card.getByText("From before Atlas updated this draft; they weren't applied."),
   ).toBeInTheDocument();
-  expect(card.getByText(new RegExp(`subject: ${MY_SUBJECT}`))).toBeInTheDocument();
+  expect(card.getByText(new RegExp(`body: ${MINE}`))).toBeInTheDocument();
   expect(card.queryByText(/cc: /)).toBeNull();
 
   await page.user.click(card.getByRole("button", { name: /^Send/ }));
@@ -286,18 +276,18 @@ it("an earlier build's draft on an older revision isn't applied; its words wait 
 it("a newer version that arrived while the app was closed says the user's words won", async () => {
   const engine = new FakeEngine();
   const page = await openWith(engine);
-  await typeMySubject(page);
+  await typeMine(page);
   cleanup();
-  newVersion(engine, { subject: "Atlas's newer subject" });
+  newVersion(engine, { body: ATLAS_VERSION });
 
   const reopened = await openMainWindow({ engine });
   await railTo(reopened.user, /^Needs you/);
   const card = within(await screen.findByRole("region", { name: PRICING_DRAFT.summary }));
 
   expect(await card.findByText(/^Atlas updated this draft/)).toHaveTextContent(
-    "Atlas updated this draft. Your changes to the subject are kept. It changed the subject too; your words win.",
+    "Atlas updated this draft. Your changes to the body are kept. It changed the body too; your words win.",
   );
-  expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue(MY_SUBJECT);
+  expect(card.getByRole("textbox", { name: "Body" })).toHaveTextContent(MINE);
 });
 
 const A1: CardFile = { name: "a.pdf", size: 1, source: "file" };
@@ -461,8 +451,8 @@ it("a CRM field the newer version no longer has is named as gone", async () => {
 it("after a restart, edits kept over a newer version stay kept, with no line again", async () => {
   const engine = new FakeEngine();
   let page = await openWith(engine);
-  await typeMySubject(page);
-  const next = newVersion(engine);
+  await typeMine(page);
+  const next = newVersion(engine, { subject: ATLAS_SUBJECT });
   await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
   await page.card.findByText(/^Atlas updated this draft/);
 
@@ -474,19 +464,19 @@ it("after a restart, edits kept over a newer version stay kept, with no line aga
     card: within(await screen.findByRole("region", { name: PRICING_DRAFT.summary })),
   };
 
-  expect(page.card.getByRole("textbox", { name: "Subject" })).toHaveValue(MY_SUBJECT);
-  expect(page.card.getByText(ATLAS_VERSION)).toBeInTheDocument();
+  expect(page.card.getByRole("textbox", { name: "Body" })).toHaveTextContent(MINE);
+  expect(page.card.getByText(ATLAS_SUBJECT)).toBeInTheDocument();
   expect(page.card.queryByText(/^Atlas updated this draft/)).toBeNull();
   await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
   expect(engine.decisions.at(-1)).toMatchObject({ expected_revision: next.content_revision });
-  expect(engine.decisions.at(-1)?.edits).toEqual({ subject: MY_SUBJECT });
+  expect(engine.decisions.at(-1)?.edits).toEqual({ body: MINE });
 });
 
 it("after a restart that first shows the older version, the newer one brings no line again", async () => {
   const engine = new FakeEngine();
   const page = await openWith(engine);
-  await typeMySubject(page);
-  const next = newVersion(engine);
+  await typeMine(page);
+  const next = newVersion(engine, { subject: ATLAS_SUBJECT });
   await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
   await page.card.findByText(/^Atlas updated this draft/);
 
@@ -500,7 +490,7 @@ it("after a restart that first shows the older version, the newer one brings no 
     engine.publish(PRICING_DRAFT.session_id, "approval.update", { card: next }),
   );
 
-  expect(await card.findByText(ATLAS_VERSION)).toBeInTheDocument();
-  expect(card.getByRole("textbox", { name: "Subject" })).toHaveValue(MY_SUBJECT);
+  expect(await card.findByText(ATLAS_SUBJECT)).toBeInTheDocument();
+  expect(card.getByRole("textbox", { name: "Body" })).toHaveTextContent(MINE);
   expect(card.queryByText(/^Atlas updated this draft/)).toBeNull();
 });

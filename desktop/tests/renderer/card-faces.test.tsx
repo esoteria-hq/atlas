@@ -237,11 +237,11 @@ describe("a redrafted card", () => {
     const card = within(cardNamed("Email to priya@acme.com: Pricing, shorter"));
 
     expect(card.getByText("Changed in this revision: Subject, Body")).toBeVisible();
-    for (const field of ["Subject", "Body"])
-      expect(card.getByRole("textbox", { name: field })).toHaveAccessibleDescription(
-        "Changed in this revision",
-      );
-    expect(card.getByRole("combobox", { name: "To" })).not.toHaveAccessibleDescription();
+    expect(card.getByRole("textbox", { name: "Body" })).toHaveAccessibleDescription(
+      "Changed in this revision",
+    );
+    expect(card.getByText("Pricing, shorter").closest("mark")).not.toBeNull();
+    expect(card.getByText("priya@acme.com").closest("mark")).toBeNull();
   });
 
   it("names a changed file list by its card's label", async () => {

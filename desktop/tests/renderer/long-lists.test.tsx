@@ -74,14 +74,19 @@ describe("Needs you with 200 cards", () => {
     const { user } = await openNeeds();
     const card = () => screen.getByRole("region", { name: summary(0) });
     await screen.findByRole("region", { name: summary(0) });
-    await user.click(within(card()).getByRole("button", { name: "Add Cc" }));
-    expect(within(card()).getByRole("combobox", { name: "Cc" })).toBeInTheDocument();
+    await user.click(within(card()).getByRole("textbox", { name: "Body" }));
+    await user.type(within(card()).getByRole("textbox", { name: "Body" }), " Kept edit.");
+    expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveValue(
+      "Hi,\n\nFollowing up. Kept edit.",
+    );
 
     await scrollPageTo(151 * 60);
     await screen.findByRole("button", { name: lineOf(150) });
     await scrollPageTo(0);
 
-    expect(within(card()).getByRole("combobox", { name: "Cc" })).toBeInTheDocument();
+    expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveTextContent(
+      "Following up. Kept edit.",
+    );
   });
 
   it("reads as one list of every card, each saying where it stands in the whole", async () => {
