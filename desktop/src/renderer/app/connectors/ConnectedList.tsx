@@ -79,6 +79,7 @@ export function ConnectedList({
         label={label}
         heading={heading}
         status={status}
+        wrapStatus={c.connector === "linear" && status.health === "ok" && Boolean(c.account)}
         about={[!needsYou(c) && !holding ? when : null, line].filter(Boolean).join(" · ")}
         undo={holding && held[c.id] === "waiting" ? () => undo(c) : null}
         manage={{ onClick: () => onManage(c) }}
@@ -120,6 +121,7 @@ function ConnectedCard({
   label,
   heading = label,
   status,
+  wrapStatus,
   about,
   undo,
   manage,
@@ -129,6 +131,7 @@ function ConnectedCard({
   label: string;
   heading?: string;
   status: ConnectionStatus;
+  wrapStatus?: boolean;
   about: string;
   undo: (() => void) | null;
   manage: { onClick: () => void; disabled?: boolean; title?: string };
@@ -152,7 +155,7 @@ function ConnectedCard({
       {mark}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <b className="truncate text-body font-medium text-ink">{heading}</b>
-        <StatusWords status={status} className="text-faint" />
+        <StatusWords status={status} wrap={wrapStatus} className="text-faint" />
         <span id={described} className="sr-only">
           {about}
         </span>
