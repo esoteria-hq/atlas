@@ -72,19 +72,19 @@ class Recorded:
     tool_name: str
 
 
-def clean_summary(summary: str) -> str:
+def _clean_summary(summary: str) -> str:
     """Scrub credentials and collapse whitespace into one bounded secret-free line."""
     collapsed = _WHITESPACE.sub(" ", redact_log(summary)).strip()
     return collapsed[:MAX_SUMMARY_CHARS]
 
 
-def clean_tool_name(tool_name: str) -> str:
+def _clean_tool_name(tool_name: str) -> str:
     """Scrub and trim an optional tool or integration name."""
     collapsed = _WHITESPACE.sub(" ", redact_log(tool_name)).strip()
     return collapsed[:MAX_TOOL_NAME_CHARS]
 
 
-def fingerprint_of(category: Category, tool_name: str, summary: str) -> str:
+def _fingerprint_of(category: Category, tool_name: str, summary: str) -> str:
     """Stable digest for deduplicating identical environment problems across runs."""
     normalized = f"{category}\n{tool_name.lower()}\n{summary.lower()}"
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
@@ -92,9 +92,9 @@ def fingerprint_of(category: Category, tool_name: str, summary: str) -> str:
 
 def record(database: sqlite3.Connection, report: ProblemReport, *, now: float) -> Recorded:
     """Record a secret-free environment problem, deduplicating repeats within the last hour."""
-    summary = clean_summary(report.summary)
-    tool_name = clean_tool_name(report.tool_name)
-    fingerprint = fingerprint_of(report.category, tool_name, summary)
+    summary = _clean_summary(report.summary)
+    tool_name = _clean_tool_name(report.tool_name)
+    fingerprint = _fingerprint_of(report.category, tool_name, summary)
     cutoff = now - DEDUP_WINDOW_SECONDS
     with transaction(database):
         existing = database.execute(

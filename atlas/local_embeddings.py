@@ -30,11 +30,11 @@ type EmbeddingDownloadState = Literal["installed", "downloading", "missing", "fa
 type Progress = Callable[[int, int], None]
 
 
-class LocalEmbeddingUnavailable(RuntimeError):
+class _LocalEmbeddingUnavailable(RuntimeError):
     """Atlas couldn't prepare or run a local embedding model."""
 
 
-class BadCopy(LocalEmbeddingUnavailable):
+class BadCopy(_LocalEmbeddingUnavailable):
     """A download arrived, but not the pinned size or SHA-256 checksum."""
 
 
@@ -146,7 +146,7 @@ async def install(
     except BadCopy:
         raise
     except (OSError, httpx.HTTPError):
-        raise LocalEmbeddingUnavailable(
+        raise _LocalEmbeddingUnavailable(
             f"Atlas couldn't download {model.name}. Check your connection and disk space."
         ) from None
     return InstalledEmbedding(folder=folder, weights=weights, vocab=vocab)
@@ -211,7 +211,7 @@ class LocalEmbeddingDownloads:
 
     async def delete(self, model: LocalEmbeddingModel) -> None:
         await self.cancel(model)
-        release_session(model.id)
+        _release_session(model.id)
         folder = _folder(model)
         if folder.exists():
             await asyncio.to_thread(shutil.rmtree, folder, True)
@@ -314,7 +314,7 @@ _SESSION_LOCK = threading.Lock()
 _SESSIONS: dict[str, tuple[Path, Any, WordPieceTokenizer]] = {}
 
 
-def release_session(model_id: str) -> None:
+def _release_session(model_id: str) -> None:
     """Release any cached ONNX Runtime session for `model_id`."""
     with _SESSION_LOCK:
         _SESSIONS.pop(model_id, None)
@@ -323,7 +323,7 @@ def release_session(model_id: str) -> None:
 def _session(model: LocalEmbeddingModel) -> tuple[Any, WordPieceTokenizer]:
     installed = on_disk(model)
     if installed is None:
-        raise LocalEmbeddingUnavailable(f"{model.name} is not downloaded.")
+        raise _LocalEmbeddingUnavailable(f"{model.name} is not downloaded.")
     with _SESSION_LOCK:
         cached = _SESSIONS.get(model.id)
         if cached is not None and cached[0] == installed.weights:

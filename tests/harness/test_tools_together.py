@@ -174,3 +174,18 @@ def test_batches_unwrap_dynamic_read_calls() -> None:
     grouped = [[call.call_id for call in group] for group in batches(calls)]
 
     assert grouped == [["d1", "d2"]]
+
+
+def test_batches_keep_same_external_provider_reads_sequential() -> None:
+    calls = [
+        SessionToolCall("m1", "SearchEmailThreads", '{"words": "contract"}'),
+        SessionToolCall("s1", "SearchSlack", '{"words": "contract"}'),
+        SessionToolCall("m2", "SearchEmailThreads", '{"words": "renewal"}'),
+        SessionToolCall("s2", "ReadSlackConversation", '{"channel": "acme"}'),
+        SessionToolCall("r1", "Read", '{"path": "a.md"}'),
+        SessionToolCall("r2", "Read", '{"path": "b.md"}'),
+    ]
+
+    grouped = [[call.call_id for call in group] for group in batches(calls)]
+
+    assert grouped == [["m1", "s1"], ["m2", "s2", "r1", "r2"]]

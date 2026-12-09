@@ -40,7 +40,7 @@ def explicit_embedding_model() -> EmbeddingModel | Literal["off"] | None:
     return model
 
 
-def has_embedding_key(key_name: str) -> bool:
+def _has_embedding_key(key_name: str) -> bool:
     """Whether `key_name` is available in the process environment or the profile's key file."""
     return embedding_key_value(key_name) is not None
 
@@ -63,7 +63,7 @@ def active_embedding_model() -> EmbeddingModel | None:
     if isinstance(chosen, LocalEmbeddingModel):
         return chosen if local_embeddings.on_disk(chosen) is not None else None
     if isinstance(chosen, CloudEmbeddingModel):
-        return chosen if has_embedding_key(chosen.key) else None
+        return chosen if _has_embedding_key(chosen.key) else None
     if not self_hosted():
         return None
     for model in embedding_models.LOCAL:

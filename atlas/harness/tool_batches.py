@@ -49,11 +49,41 @@ TOGETHER = frozenset(
 )
 
 
+# External connectors with per-account rate limits or stop-before-next expectations: at most one
+# call per provider family runs in a parallel batch, while calls across different providers and
+# local/web reads still run together.
+_PROVIDER_GROUP: dict[str, str] = {
+    "SearchEmailThreads": "mail",
+    "ReadEmailThread": "mail",
+    "FindContacts": "contacts",
+    "ListCalendarEvents": "calendar",
+    "FindFreeTime": "calendar",
+    "SearchConnectedFiles": "drive",
+    "ReadConnectedFile": "drive",
+    "SearchSlack": "slack",
+    "ReadSlackConversation": "slack",
+    "FindSlackPeopleAndChannels": "slack",
+    "SearchLinear": "linear",
+    "ReadLinearIssue": "linear",
+    "ReadLinearProject": "linear",
+    "ListLinearComments": "linear",
+    "SearchNotion": "notion",
+    "ReadNotionPage": "notion",
+    "ListNotionBlocks": "notion",
+    "FindNotionRows": "notion",
+    "ListGitHubRepositories": "github",
+    "ReadFigmaFile": "figma",
+    "ListFigmaFileItems": "figma",
+}
+
+
 def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
-    """`calls` in their order, split into what runs at once: two or more neighbouring calls in
-    `TOGETHER` share a batch; every other call is a batch of its own."""
+    """`calls` in their order, split into what runs at once: neighbouring calls in `TOGETHER` share
+    a batch as long as no rate-limited external provider family appears twice in the same batch;
+    every other call is a batch of its own."""
     found: list[list[ToolCall]] = []
     reads: list[ToolCall] = []
+    seen_providers: set[str] = set()
 
     def close() -> None:
         if len(reads) > 1:
@@ -61,10 +91,16 @@ def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
         else:
             found.extend([call] for call in reads)
         reads.clear()
+        seen_providers.clear()
 
     for call in calls:
         name, _ = concrete_call(call.name, call.arguments)
         if name in TOGETHER:
+            provider = _PROVIDER_GROUP.get(name)
+            if provider is not None and provider in seen_providers:
+                close()
+            if provider is not None:
+                seen_providers.add(provider)
             reads.append(call)
             continue
         close()
