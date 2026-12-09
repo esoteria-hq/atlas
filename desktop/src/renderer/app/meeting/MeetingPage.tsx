@@ -10,12 +10,13 @@ import { usePeople } from "../../api/people";
 
 import { TryAgain } from "./TryAgain";
 import { useSources } from "../../api/sources";
-import { AtlasLine, Page, ReadFailed, SectionLabel, type Stat } from "../../components/page";
+import { AtlasLine, Page, ReadFailed, type Stat } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { Icon } from "../../components/icon";
 import { useNow } from "../../lib/use-now";
+import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { PageAsk } from "../page-ask/PageAsk";
 import { usePageAsk } from "../page-ask/use-page-ask";
@@ -31,7 +32,6 @@ import { TranscriptTab } from "./TranscriptTab";
 import { WriteUpTab } from "./WriteUpTab";
 import {
   headphonesNextTime,
-  hostOf,
   recordUsable,
   stillLanding,
   transcriptSaid,
@@ -204,21 +204,36 @@ function Meeting({
   const [transcriptOpen, setTranscriptOpen] = useState(moves.tab === "transcript");
   const who = whoOf(m.attendees, people, me);
   const phase = momentOf(m, now);
-  const [briefShown, setBriefShown] = useState(false);
   const allDocs = docsOf(m, now);
-  const docs = allDocs.filter((d) =>
-    phase === "after"
-      ? d.key !== "brief" || briefShown
-      : d.key === "brief" || d.state === "ready" || d.state === "drafting",
-  );
-  const briefLater = phase === "after" && allDocs.some((d) => d.key === "brief") && !briefShown;
-  const writeUpShown = docs.some((d) => d.key === "writeUp");
+  const activeRow = (moves.tab && allDocs.find((d) => d.key === moves.tab)) ?? allDocs[0] ?? null;
+  const writeUpShown = allDocs.some((d) => d.key === "writeUp");
   const line = headless(pageLine(m, now, inCall.has(m.id), { record, writeUpShown }), {
     title: nameOf(view),
-    briefOnPage: docs.some((d) => d.key === "brief" && d.state === "ready"),
+    briefOnPage: allDocs.some((d) => d.key === "brief" && d.state === "ready"),
   });
   const keysAbove = phase === "during" && !m.transcriptOnly;
   const recordKey = keysAbove || ((m.transcriptOnly || m.retainedChat) && !isAllDay(m));
+  const joined = inCall.has(m.id);
+  const canJoin =
+    webLink(m.joinUrl) && !isOver(m, now) && (joined || joinable(m, now, nextToday(today, now)));
+  const headRight =
+    recordKey || canJoin ? (
+      <div className="flex flex-wrap items-center gap-2">
+        {recordKey && <RecordingKeys meetingId={m.id} head />}
+        {canJoin &&
+          (joined ? (
+            <Chip className="flex-none">
+              <Icon name="headset" size="xs" />
+              In the call
+            </Chip>
+          ) : (
+            <Button variant="primary" size="sm" onClick={() => join(m)}>
+              <Icon name="headset" size="xs" />
+              Join
+            </Button>
+          ))}
+      </div>
+    ) : undefined;
   const { at, when } = timesOf(view);
 
   return (
@@ -227,7 +242,7 @@ function Meeting({
       measure="read"
       docked
       stats={stats(dayName(at, now), when)}
-      right={recordKey ? <RecordingKeys meetingId={m.id} head /> : undefined}
+      right={headRight}
       line={line ? <Line line={line} onPick={moves.pick} /> : undefined}
     >
       <div className="flex flex-col gap-[18px]">
@@ -240,65 +255,78 @@ function Meeting({
         )}
         <MeetingAttendees meeting={m} who={who} me={me.name} />
         {(m.transcriptOnly || m.retainedChat) && !isAllDay(m) && <OnTheInvite view={view} />}
-        {webLink(m.joinUrl) && !isOver(m, now) && (
-          <JoinRow
-            url={m.joinUrl}
-            inCall={inCall.has(m.id)}
-            onJoin={joinable(m, now, nextToday(today, now)) ? () => join(m) : null}
-          />
-        )}
-        {docs.map((d) => (
-          <div
-            key={d.key}
-            id={`meeting-${d.key}`}
-            className="mt-[14px] flex scroll-mt-4 flex-col gap-3"
-          >
-            <div className="flex items-baseline gap-3">
-              <SectionLabel>{SHORT[d.key]}</SectionLabel>
-              {d.key === "transcript" && record && recordUsable(record) && (
-                <button
-                  type="button"
-                  aria-expanded={transcriptOpen}
-                  onClick={() => setTranscriptOpen(!transcriptOpen)}
-                  className="text-meta text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink"
-                >
-                  {transcriptOpen ? "Hide" : "Show"}
-                </button>
+        {allDocs.length > 0 && activeRow && (
+          <div className="mt-1 flex flex-col gap-4">
+            <div
+              role="tablist"
+              aria-label="Meeting sections"
+              className="flex flex-wrap items-center gap-5 border-b border-hair-2 pb-1"
+            >
+              {allDocs.map((d) => {
+                const active = d.key === activeRow.key;
+                return (
+                  <button
+                    key={d.key}
+                    data-raw="tab"
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls={`meeting-${d.key}`}
+                    onClick={() => moves.pick(d.key)}
+                    className={cn(
+                      "relative inline-flex items-center gap-1.5 px-0 pt-1.5 pb-2.5 text-body transition-colors",
+                      active
+                        ? "font-medium text-ink after:absolute after:inset-x-0 after:-bottom-[5px] after:h-[2px] after:rounded-full after:bg-ink"
+                        : "font-normal text-ink-3 hover:text-ink",
+                    )}
+                  >
+                    <span>{SHORT[d.key]}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              id={`meeting-${activeRow.key}`}
+              role="tabpanel"
+              className="flex scroll-mt-4 flex-col gap-3"
+            >
+              <h2 className="sr-only">{SHORT[activeRow.key]}</h2>
+              {activeRow.key === "transcript" && (record?.speakerBleed || recordUsable(record)) && (
+                <div className="flex items-center justify-between gap-3">
+                  {record?.speakerBleed ? (
+                    <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
+                  ) : (
+                    <span />
+                  )}
+                  {recordUsable(record) && (
+                    <button
+                      type="button"
+                      aria-expanded={transcriptOpen}
+                      onClick={() => setTranscriptOpen(!transcriptOpen)}
+                      className="text-meta text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink"
+                    >
+                      {transcriptOpen ? "Hide" : "Show"}
+                    </button>
+                  )}
+                </div>
+              )}
+              {activeRow.key === "transcript" && recordUsable(record) && !transcriptOpen ? (
+                <TranscriptHint
+                  moment={record.moments?.[0]}
+                  ask={canAsk ? (words) => askerRef.current?.(words) : null}
+                />
+              ) : (
+                <Document
+                  view={view}
+                  row={activeRow}
+                  who={who}
+                  invite={!allDocs.some((x) => x.key === "brief")}
+                  onChanged={onChanged}
+                  onVerdict={moves.onVerdict}
+                />
               )}
             </div>
-            {d.key === "transcript" && record?.speakerBleed && (
-              <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
-            )}
-            {d.key === "transcript" && record && recordUsable(record) && !transcriptOpen ? (
-              <TranscriptHint
-                moment={record.moments?.[0]}
-                ask={canAsk ? (words) => askerRef.current?.(words) : null}
-              />
-            ) : (
-              <Document
-                view={view}
-                row={d}
-                who={who}
-                invite={!docs.some((x) => x.key === "brief")}
-                onChanged={onChanged}
-                onVerdict={moves.onVerdict}
-              />
-            )}
           </div>
-        ))}
-        {phase !== "after" && !isAllDay(m) && !docs.some((d) => d.key !== "brief") && (
-          <p className="m-0 text-meta text-ink-3">
-            The write-up and transcript land here after the call.
-          </p>
-        )}
-        {briefLater && (
-          <button
-            type="button"
-            onClick={() => setBriefShown(true)}
-            className="self-start text-meta text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink"
-          >
-            The brief from before
-          </button>
         )}
         <section
           ref={setChat}
@@ -379,9 +407,9 @@ export function headless(
   const writing = `Atlas is writing the brief for ${page.title}.`;
   if (line.text === writing) return { ...line, text: "Atlas is writing the brief." };
   const lead = /^.*?\.(?:\s|$)/.exec(line.text)?.[0] ?? line.text;
-  if (!lead.includes(page.title)) return line;
-  const rest = line.text.slice(lead.length).trim();
-  return rest ? { ...line, text: rest } : null;
+  const rest = lead.includes(page.title) ? line.text.slice(lead.length).trim() : line.text;
+  if (!rest || rest === "Atlas writes the brief before the call.") return null;
+  return rest === line.text ? line : { ...line, text: rest };
 }
 
 function MeetingAsk({
@@ -572,36 +600,6 @@ function timesOf({ meeting: m, record }: MeetingView) {
 
 function stats(day: string, when: string): Stat[] {
   return [["cal", <span key="day">{day}</span>, when, true]];
-}
-
-function JoinRow({
-  url,
-  inCall,
-  onJoin,
-}: {
-  url: string;
-  inCall: boolean;
-  onJoin: (() => void) | null;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2.5 py-1 text-meta text-ink-2">
-      <Icon name="headset" size="s" className="flex-none text-ink-3" />
-      <span className="min-w-0 flex-1">The link on the invite: {hostOf(url)}.</span>
-      {inCall ? (
-        <Chip className="flex-none">
-          <Icon name="headset" size="xs" />
-          In the call
-        </Chip>
-      ) : (
-        onJoin && (
-          <Button variant="primary" size="sm" onClick={onJoin}>
-            <Icon name="headset" size="xs" />
-            Join
-          </Button>
-        )
-      )}
-    </div>
-  );
 }
 
 function momentOf(m: MeetingView["meeting"], now: number): "before" | "during" | "after" {

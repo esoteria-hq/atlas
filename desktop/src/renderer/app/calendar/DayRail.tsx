@@ -20,7 +20,6 @@ import {
 import { type DocKey, docsOf } from "./meeting-docs";
 import { ManyGuests, useMe } from "./MeetingGuests";
 import { guestsOf, type Me, shownAs, whoOf } from "./meeting-people";
-import { SendLink } from "./SendLink";
 import { initials } from "../rolodex";
 
 export interface RailMoves {
@@ -187,7 +186,6 @@ function MeetingRow({
                   Join
                 </Button>
               ))}
-            {m.joinUrl && !isOver(m, now) && <SendLink m={m} />}
             <span className="flex-1" />
             <Button size="sm" onClick={() => moves.open(m)}>
               Open the meeting <Icon name="right" size="xs" />

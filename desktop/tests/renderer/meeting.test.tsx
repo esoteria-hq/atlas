@@ -71,7 +71,7 @@ describe("a meeting's page", () => {
     expect(await within(brief).findByText("Marcus asked for 15% off.")).toBeInTheDocument();
 
     const opened = vi.spyOn(window.atlas.links, "open");
-    expect(screen.getByText("The link on the invite: meet.example.")).toBeInTheDocument();
+    expect(screen.queryByText(/The link on the invite:/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Join" }));
     expect(opened).toHaveBeenCalledWith("https://meet.example/globex");
     expect(screen.getByText("In the call")).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe("a meeting's page", () => {
     expect(screen.queryByText(/^Acme (ended|yesterday)/)).toBeNull();
   });
 
-  it("a meeting on another day shows its call link, and Join only on its day", async () => {
+  it("a meeting on another day hides Join until its day and omits the redundant invite link line", async () => {
     const later: Meeting = {
       ...GLOBEX,
       id: "globex-next",
@@ -108,8 +108,15 @@ describe("a meeting's page", () => {
     const day = within(screen.getByRole("complementary", { name: "The day" }));
     await user.click(day.getByRole("button", { name: /Open the meeting/ }));
     await heading("Globex follow-up");
-    expect(screen.getByText("The link on the invite: meet.example.")).toBeInTheDocument();
+    expect(screen.queryByText(/The link on the invite:/)).toBeNull();
+    expect(screen.queryByText("Atlas writes the brief before the call.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Brief" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Write-up" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
   });
 
   it("Escape goes up to Calendar with focus on the meeting that was left (Rule C.6, D-b5)", async () => {
@@ -366,6 +373,7 @@ describe("a meeting's page", () => {
     const headphones =
       "Atlas heard your speakers in your microphone on this call. Headphones next time give a cleaner transcript.";
     const { user } = await openAcme(acmeWith({ speakerBleed: true }));
+    await user.click(screen.getByRole("tab", { name: "Transcript" }));
     const transcript = document.getElementById("meeting-transcript");
     if (!transcript) throw new Error("the meeting page has no transcript section");
     const label = within(transcript).getByRole("heading", { level: 2, name: "Transcript" });

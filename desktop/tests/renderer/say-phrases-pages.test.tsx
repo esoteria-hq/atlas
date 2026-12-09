@@ -469,13 +469,14 @@ async function openBuyerCall(engine: FakeEngine) {
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
-  await screen.findByRole("heading", { name: "Transcript" });
+  await screen.findByRole("tab", { name: "Transcript" });
   return user;
 }
 
 it("a meeting whose write-up holds no moment worth finding has no transcript hint", async () => {
   const engine = buyerCall(NOTHING_SAID);
-  await openBuyerCall(engine);
+  const user = await openBuyerCall(engine);
+  await user.click(screen.getByRole("tab", { name: "Transcript" }));
 
   expect(screen.queryByText(/Ask for a moment instead of scrolling/)).toBeNull();
   expect(screen.queryByRole("group", { name: "Things to say" })).toBeNull();

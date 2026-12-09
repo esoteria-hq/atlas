@@ -1,10 +1,9 @@
-// Who is on a meeting: one plain row each, opening their Rolodex page where there is one.
+// Who is on a meeting: unboxed inline people side by side, linking to Rolodex where available.
 import { useState } from "react";
 import { useLinks } from "../shell/links";
 import { firstNameOf, initials } from "../rolodex";
 import { EveryoneInvited, guestsOf, ONE_BY_ONE, shownAs, type Who } from "../calendar";
-import { FoldRow, HomeRow, HomeRows } from "../home";
-import { useRovingList } from "../../components/use-roving-list";
+import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 
 export const PEOPLE_SHOWN = 3;
 
@@ -12,7 +11,10 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
   const links = useLinks();
   const [all, setAll] = useState(false);
   const [drawer, setDrawer] = useState(false);
-  const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({ fromRest: true });
+  const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({
+    fromRest: true,
+    columns: true,
+  });
   const faces: readonly Who[] =
     who.length > 0 || !me ? who : [{ name: me, you: true, person: null, address: null }];
   if (faces.length === 0) return null;
@@ -30,7 +32,7 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
       onFocus={onFocus}
       className="-mt-1"
     >
-      <HomeRows>
+      <ul className="m-0 flex list-none flex-wrap items-center gap-x-[18px] gap-y-2 p-0">
         {shown.map((w, i) => {
           const shownName = shownAs(w);
           const name = w.you && me ? me : shownName.name;
@@ -46,55 +48,74 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
           const face = (
             <span
               aria-hidden="true"
-              className="grid size-7 flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] text-ink-2"
+              className="grid size-6 flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] font-medium text-ink-2"
             >
               {initials(name)}
             </span>
           );
           const words = (
-            <>
-              <span data-content="">{title}</span>
+            <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+              <span data-content="" className="text-body leading-5 font-medium text-ink">
+                {title}
+              </span>
               {about && (
-                <span data-content="" className="ml-2 text-meta font-normal text-ink-3">
+                <span data-content="" className="text-faint leading-5 font-normal text-ink-3">
                   {about}
                 </span>
               )}
-            </>
+            </span>
           );
-          return link && links.leads(link) ? (
-            <HomeRow
-              key={`${i}:${w.name}`}
-              lead={face}
-              title={words}
-              label={about ? `${title}, ${about}` : title}
-              onOpen={() => links.follow(link)}
-            />
-          ) : (
-            <li key={`${i}:${w.name}`} data-person-row="">
-              <div className="flex min-h-11 items-center gap-3 px-3">
-                {face}
-                <span className="fade-end min-w-0 flex-1 leading-5 font-medium text-ink">
+          return (
+            <li key={`${i}:${w.name}`} data-person-row="" className="min-w-0 max-w-full">
+              {link && links.leads(link) ? (
+                <button
+                  {...ROVING_ROW}
+                  data-raw="word"
+                  type="button"
+                  aria-label={about ? `${title}, ${about}` : title}
+                  onClick={() => links.follow(link)}
+                  className="inline-flex max-w-full items-center gap-2 rounded-[6px] py-0.5 text-left transition-colors hover:underline hover:decoration-hair hover:underline-offset-[3px]"
+                >
+                  {face}
                   {words}
-                </span>
-              </div>
+                </button>
+              ) : (
+                <div className="inline-flex max-w-full items-center gap-2 py-0.5">
+                  {face}
+                  {words}
+                </div>
+              )}
             </li>
           );
         })}
-        {folded &&
-          (many ? (
-            <FoldRow
-              words={`${ordered.length - PEOPLE_SHOWN} more`}
-              label={`See all ${ordered.length} people invited`}
-              onOpen={() => setDrawer(true)}
-            />
-          ) : (
-            <FoldRow
-              words={`${ordered.length - PEOPLE_SHOWN} more`}
-              expanded={false}
-              onOpen={() => setAll(true)}
-            />
-          ))}
-      </HomeRows>
+        {folded && (
+          <li data-person-row="">
+            {many ? (
+              <button
+                {...ROVING_ROW}
+                data-raw="word"
+                type="button"
+                aria-label={`See all ${ordered.length} people invited`}
+                onClick={() => setDrawer(true)}
+                className="inline-flex items-center rounded-[6px] px-1 py-0.5 text-meta text-ink-3 transition-colors hover:bg-paper hover:text-ink"
+              >
+                +{ordered.length - PEOPLE_SHOWN} more
+              </button>
+            ) : (
+              <button
+                {...ROVING_ROW}
+                data-raw="word"
+                type="button"
+                aria-expanded={false}
+                onClick={() => setAll(true)}
+                className="inline-flex items-center rounded-[6px] px-1 py-0.5 text-meta text-ink-3 transition-colors hover:bg-paper hover:text-ink"
+              >
+                +{ordered.length - PEOPLE_SHOWN} more
+              </button>
+            )}
+          </li>
+        )}
+      </ul>
       {drawer && <EveryoneInvited guests={guests} onClose={() => setDrawer(false)} />}
     </div>
   );

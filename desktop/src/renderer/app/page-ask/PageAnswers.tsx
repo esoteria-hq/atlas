@@ -6,7 +6,6 @@ import { CopyKey } from "../../components/copy-key";
 import { Icon, type IconName } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { withoutMedia } from "../../components/media-lines";
-import { Orb } from "../../components/orb/Orb";
 import { type Sayable, useSaid } from "../../components/say";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -56,7 +55,15 @@ export function PageAskBox({
     onAsk();
   };
   return (
-    <AskFrame onSubmit={submit} orb ring={ring}>
+    <AskFrame
+      onSubmit={submit}
+      ring={ring}
+      attach={
+        <span aria-hidden="true" className="grid size-10 flex-none place-items-center text-ink-3">
+          <Icon name="plus" size="s" />
+        </span>
+      }
+    >
       <PromptField
         ref={field}
         aria-label={spec.placeholder}
@@ -209,38 +216,35 @@ function Answer({
       <div className="max-w-[80%] self-end rounded-[14px_14px_4px_14px] bg-ink px-3.5 py-[9px] text-body leading-[1.45] whitespace-pre-wrap text-paper-2 [overflow-wrap:anywhere] selection:bg-paper-2 selection:text-ink">
         {ask.question}
       </div>
-      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-start gap-3">
-        <Orb size={30} />
-        <div className="flex min-w-0 flex-col gap-2 pt-1">
-          {ask.failed ? (
-            <p className="m-0 text-body text-ink-2">{ask.failed}</p>
-          ) : ask.answer === null ? (
-            <p className="working m-0 text-[0.875rem] leading-normal">Atlas is reading this page</p>
-          ) : (
-            <>
-              <Markdown text={withoutMedia(ask.answer)} />
-              <ul aria-label="Where Atlas looked" className="m-0 flex list-none gap-1.5 p-0">
-                {[source, ...ask.looked.map((place) => PLACES[place])].map(({ icon, label }) => (
-                  <li
-                    key={label}
-                    title={label}
-                    className="grid size-[30px] place-items-center rounded-[10px] bg-paper-3 text-ink-2"
-                  >
-                    <Icon name={icon} size="s" />
-                    <span className="sr-only">{label}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="-ml-2 flex items-center gap-0.5">
-                <Button variant="ghost" size="sm" onClick={continueInChat}>
-                  <Icon name="chat" size="xs" />
-                  Continue in a chat
-                </Button>
-                <CopyKey text={ask.answer} />
-              </div>
-            </>
-          )}
-        </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        {ask.failed ? (
+          <p className="m-0 text-body text-ink-2">{ask.failed}</p>
+        ) : ask.answer === null ? (
+          <p className="working m-0 text-[0.875rem] leading-normal">Atlas is reading this page</p>
+        ) : (
+          <>
+            <Markdown text={withoutMedia(ask.answer)} />
+            <ul aria-label="Where Atlas looked" className="m-0 flex list-none gap-1.5 p-0">
+              {[source, ...ask.looked.map((place) => PLACES[place])].map(({ icon, label }) => (
+                <li
+                  key={label}
+                  title={label}
+                  className="grid size-[30px] place-items-center rounded-[10px] bg-paper-3 text-ink-2"
+                >
+                  <Icon name={icon} size="s" />
+                  <span className="sr-only">{label}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="-ml-2 flex items-center gap-0.5">
+              <Button variant="ghost" size="sm" onClick={continueInChat}>
+                <Icon name="chat" size="xs" />
+                Continue in a chat
+              </Button>
+              <CopyKey text={ask.answer} />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
