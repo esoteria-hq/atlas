@@ -93,8 +93,16 @@ async def browser_fill_form(args: JsonObject, context: ToolContext) -> str:
     page: JsonObject = {}
     for index, (field, (name, arguments)) in enumerate(zip(fields, planned, strict=True)):
         label = str(field.get("name") or f"[{field['target']}]")
-        nested = replace(context, tool_call_id=f"{context.tool_call_id}-field-{index + 1}")
-        outcome = await dispatch(name, json.dumps(arguments), nested, offered=context.offered)
+        nested = replace(
+            context,
+            run_state=replace(
+                context.run_state,
+                tool_call_id=f"{context.run_state.tool_call_id}-field-{index + 1}",
+            ),
+        )
+        outcome = await dispatch(
+            name, json.dumps(arguments), nested, offered=context.catalog.offered
+        )
         answer = cast(JsonObject, json.loads(outcome.output))
         if not outcome.ok or "approval_id" in answer:
             said = answer.get("error") or answer.get("message") or "It didn't go."

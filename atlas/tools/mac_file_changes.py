@@ -126,8 +126,8 @@ async def mac_file_change(args: JsonObject, context: ToolContext) -> str:
                 "files." + action,
                 None,
                 None,
-                context.tool_call_id,
-                context.task.id if context.task else None,
+                context.run_state.tool_call_id,
+                context.run_state.task.id if context.run_state.task else None,
                 context.clock().timestamp(),
             )
         done.append(answered.result)
@@ -241,7 +241,7 @@ async def copy_from_cloud_computer(args: JsonObject, context: ToolContext) -> st
         if isinstance(got, str):
             return got
         name, content = got
-        if context.reviewed_card_id and hashlib.sha256(content).hexdigest() != args.get(
+        if context.action.reviewed_card_id and hashlib.sha256(content).hexdigest() != args.get(
             "source_digest"
         ):
             return tool_error("The source changed after review. Prepare a fresh save card.")
@@ -287,8 +287,8 @@ async def copy_from_cloud_computer(args: JsonObject, context: ToolContext) -> st
         "files.write",
         hashlib.sha256(content).hexdigest(),
         None,
-        context.tool_call_id,
-        context.task.id if context.task else None,
+        context.run_state.tool_call_id,
+        context.run_state.task.id if context.run_state.task else None,
         context.clock().timestamp(),
     )
     message = f"Saved {saved['path']} on {answered.device_name}."

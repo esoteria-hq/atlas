@@ -17,6 +17,7 @@ from atlas.integrations.zoho_books import books_app
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, assemble_tools, capability_names, dispatch
+from atlas.tools.tool_context import ActionContext, CatalogContext, RunContext, ServiceContext
 from tests.api.finance_chat import run_tool, switch_finance
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -623,11 +624,10 @@ def test_finance_reads_and_guides_follow_account_restrictions_on_all_general_sur
                 "books-surface",
                 MemoryStore(),
                 database,
-                providers=providers,
-                offered=offered,
-                tool_catalog=catalog,
-                provider_connection_ids=selected,
-                trigger="compose" if toolset == "compose" else "chat",
+                services=ServiceContext(providers=providers),
+                run_state=RunContext(trigger="compose" if toolset == "compose" else "chat"),
+                catalog=CatalogContext(offered=offered, tool_catalog=catalog),
+                action=ActionContext(provider_connection_ids=selected),
             )
             loaded = asyncio.run(
                 dispatch("Skill", '{"name":"using-zoho-books"}', context, offered=offered)

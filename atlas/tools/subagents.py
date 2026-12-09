@@ -45,7 +45,7 @@ from atlas.tools.subagent_types import (
 
 
 async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
-    if context.delegate is None:
+    if context.decision.delegate is None:
         return tool_error("Delegation is unavailable outside a task execution.")
     videos: list[MessageFile] = []
     linked: tuple[list[JsonObject], list[MessageFile]] = ([], [])
@@ -99,7 +99,7 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
         if heard:
             args = {**args, "prompt": f"{question}\n\n{heard}"}
     args = {key: value for key, value in args.items() if key != "at"}
-    started = await context.delegate(name, args, context)
+    started = await context.decision.delegate(name, args, context)
     _keep_asked(started, videos, question, context)
     return started
 
@@ -151,7 +151,7 @@ async def _watched_in_parts(
     videos: list[MessageFile],
     context: ToolContext,
 ) -> str:
-    assert context.delegate is not None
+    assert context.decision.delegate is not None
     heard = [
         each
         for each in [await transcript(video, context) for video in videos[:1]]
@@ -179,8 +179,13 @@ async def _watched_in_parts(
             "description": f"{args.get('description') or 'The video'} (part {number})",
             "run_in_background": False,
         }
-        own = replace(context, tool_call_id=f"{context.tool_call_id}:part{number}")
-        started = await context.delegate("Task", part_args, own)
+        own = replace(
+            context,
+            run_state=replace(
+                context.run_state, tool_call_id=f"{context.run_state.tool_call_id}:part{number}"
+            ),
+        )
+        started = await context.decision.delegate("Task", part_args, own)
         _keep_asked(started, videos, str(args.get("prompt") or ""), context)
         try:
             view = cast(JsonObject, json.loads(started))
@@ -239,8 +244,8 @@ def _sent_videos(given: object, context: ToolContext) -> list[MessageFile]:
         if not isinstance(file_id, str):
             continue
         file = message_files.in_session(context.database, context.session_id, file_id)
-        if file is None and context.task is not None:
-            file = task_inputs.readable_for_task(context.database, context.task, file_id)
+        if file is None and context.run_state.task is not None:
+            file = task_inputs.readable_for_task(context.database, context.run_state.task, file_id)
         if file is not None and file.is_video:
             found.append(file)
     return found

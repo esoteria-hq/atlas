@@ -278,9 +278,9 @@ def _withdraw(database: sqlite3.Connection, task_id: str, reason: str, now: floa
 
 def _report(args: JsonObject, context: ToolContext) -> coordinator_reports.Report | str:
     number = args.get("report")
-    if context.task is None or not isinstance(number, int):
+    if context.run_state.task is None or not isinstance(number, int):
         return "Name a report by its number in your first message."
-    found = coordinator_reports.claimed(context.database, context.task.id, number)
+    found = coordinator_reports.claimed(context.database, context.run_state.task.id, number)
     if found is None:
         return f"Report {number} isn't one of yours still waiting for a decision."
     return found

@@ -69,11 +69,11 @@ async def imessage_attachment(args: JsonObject, context: ToolContext) -> str:
 async def _looked(
     args: JsonObject, context: ToolContext, name: str, picture: Picture, mac: str
 ) -> str:
-    if context.look_at is None:
+    if context.services.look_at is None:
         return tool_error("Atlas can't look at pictures outside a run.")
     question = text(args, "question") or "Describe this picture, reading out any words in it."
     try:
-        description = await context.look_at(picture, question)
+        description = await context.services.look_at(picture, question)
     except LookFailed as error:
         return tool_error(str(error))
     result = {

@@ -32,7 +32,7 @@ from atlas.tools.registry import (
 
 def _record(context: ToolContext, checkout_id: str) -> dict[str, object]:
     record = store.receipt(context.database, checkout_id)
-    if record is None or context.task is None:
+    if record is None or context.run_state.task is None:
         raise ValueError("Choose an existing checkout returned by CloneGitHubRepository.")
     if not owns(record, context):
         raise ValueError("A checkout belongs to the chat that made it.")
@@ -43,9 +43,9 @@ def owns(receipt: dict[str, object], context: ToolContext) -> bool:
     """Whether this run may use the checkout `receipt`: one made in its task folder, which every
     task working there reaches (an older one, in the private work folder of the task that made
     it, only that task)."""
-    assert context.task is not None
+    assert context.run_state.task is not None
     folder = receipt.get("folder")
-    return receipt.get("task_id") == context.task.id or (
+    return receipt.get("task_id") == context.run_state.task.id or (
         folder is not None and folder == task_asker(context).folder
     )
 
@@ -82,12 +82,12 @@ async def repositories(_args: JsonObject, context: ToolContext) -> str:
 
 
 async def checkout(args: JsonObject, context: ToolContext) -> str:
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("Private checkout must belong to a durable task.")
     try:
         line = github_work.connection(using(context), text(args, "connection_id") or "")
         identity = hashlib.sha256(
-            (context.task.id + "\0" + context.tool_call_id).encode()
+            (context.run_state.task.id + "\0" + context.run_state.tool_call_id).encode()
         ).hexdigest()[:32]
         repo_id = count(args, "repository_id", 0)
         line = github_work.scoped(line, repo_id)
@@ -103,10 +103,10 @@ async def checkout(args: JsonObject, context: ToolContext) -> str:
                     **snapshot,
                     "checkout_id": identity,
                     "connection_id": line.connection.id,
-                    "task_id": context.task.id,
+                    "task_id": context.run_state.task.id,
                     "folder": folder,
                     "path": path,
-                    "branch": "atlas/" + context.task.id,
+                    "branch": "atlas/" + context.run_state.task.id,
                     "status": "pending",
                 },
             )
@@ -161,7 +161,7 @@ def publish_connection(args: JsonObject, context: ToolContext) -> tuple[dict[str
 
 def _checkout(args: JsonObject, context: ToolContext) -> tuple[dict[str, object], Reach]:
     receipt = _record(context, text(args, "checkout_id") or "")
-    if context.action_connection_id not in (None, str(receipt["connection_id"])):
+    if context.action.action_connection_id not in (None, str(receipt["connection_id"])):
         raise ValueError("The checkout's selected account changed. Prepare the action again.")
     return receipt, github_work.connection(using(context), str(receipt["connection_id"]))
 
@@ -191,7 +191,7 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
             )
         receipt, line = found.data, _scoped(found.reach, found.data)
         await github.repository(line, int(cast(int, receipt["repository_id"])))
-        if context.reviewed_card_id is not None:
+        if context.action.reviewed_card_id is not None:
             snapshot = cast(JsonObject, args["_snapshot"])
         else:
             exported = await ask_whole_cloud_computer(

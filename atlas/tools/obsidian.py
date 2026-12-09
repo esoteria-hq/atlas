@@ -23,7 +23,7 @@ from atlas.tools.saved import kept
 
 
 async def operate(args: JsonObject, context: ToolContext, operation: str) -> str:
-    devices = context.devices
+    devices = context.services.devices
     if devices is None:
         return tool_error("Atlas can't reach the user's computers right now.")
     device_id, vault_id = text(args, "machineId"), text(args, "vault_id")
@@ -46,14 +46,14 @@ async def operate(args: JsonObject, context: ToolContext, operation: str) -> str
             return prepared
         params = prepared
     try:
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
         answer = await devices.ask(
             "obsidian",
             method,
             params,
             within_s=30,
-            stopped=context.stopped,
+            stopped=context.run_state.stopped,
             device_id=device_id,
             changes=writing,
         )
@@ -84,8 +84,8 @@ async def operate(args: JsonObject, context: ToolContext, operation: str) -> str
             method,
             str(answer.result["fingerprint"]),
             str(answer.result["vault_id"]),
-            context.tool_call_id,
-            context.task.id if context.task else None,
+            context.run_state.tool_call_id,
+            context.run_state.task.id if context.run_state.task else None,
             context.clock().timestamp(),
         )
         result["message"] = "The requested change was made in the selected Obsidian vault."

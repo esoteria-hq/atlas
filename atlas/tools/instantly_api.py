@@ -79,13 +79,13 @@ async def instantly_api_call(args: JsonObject, context: ToolContext) -> str:
                 return tool_error(scoped)
             context = scoped
             if isinstance(change, Sends):
-                if context.reviewed_card_id:
+                if context.action.reviewed_card_id:
                     return tool_error("This change would now send. Prepare a fresh Launch card.")
                 return await _proposed(context, reach, change)
             body, left_out = change.body, change.left_out
-            if context.reviewed_card_id:
+            if context.action.reviewed_card_id:
                 left_out = list(dict.fromkeys([*args.get("_left_out", []), *left_out]))
-            if not context.reviewed_card_id:
+            if not context.action.reviewed_card_id:
                 from atlas.tools.action_review import propose
 
                 return propose(

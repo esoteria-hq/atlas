@@ -90,11 +90,13 @@ async def shell(args: JsonObject, context: ToolContext) -> str:
 async def _on_the_cloud_computer(command: str, args: JsonObject, context: ToolContext) -> str:
     block_ms = _block_ms(args, MOST_BLOCK_MS)
     ceiling = cloud_capabilities().command_seconds
-    if context.task is None:
+    if context.run_state.task is None:
         if block_ms == 0:
             return tool_error("A background command needs a task to belong to.")
         return await _foreground(command, min(math.ceil(block_ms / 1000), ceiling), context)
-    identity = hashlib.sha256(f"{context.task.id}\0{context.tool_call_id}".encode()).hexdigest()
+    identity = hashlib.sha256(
+        f"{context.run_state.task.id}\0{context.run_state.tool_call_id}".encode()
+    ).hexdigest()
     watch = text(args, "watch")
     if block_ms == 0:
         return await _start_background(command, ceiling, identity, watch, context)
@@ -178,12 +180,12 @@ async def _stopped(context: ToolContext) -> str:
 def _follow(
     command: str, time_limit: int, identity: str, watch: str | None, context: ToolContext
 ) -> None:
-    if context.task:
+    if context.run_state.task:
         now = context.clock().timestamp()
         background_commands.started(
             context.database,
             identity,
-            context.task.id,
+            context.run_state.task.id,
             command,
             watch,
             give_up_at=now + time_limit + _READ_ALLOWANCE,

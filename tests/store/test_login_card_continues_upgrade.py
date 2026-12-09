@@ -7,6 +7,7 @@ from contextlib import closing
 from atlas.memory.store import MemoryStore
 from atlas.store import db, login_cards, sessions, task_directions, tasks
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from atlas.tools.users_chat import user_is_there
 
 MIGRATION = db.MIGRATIONS / "202612071201_login_cards_tag_the_users_continue.sql"
@@ -34,7 +35,12 @@ def _there(database: sqlite3.Connection, card_id: str) -> bool:
     work = tasks.find(database, card_id)
     assert work is not None
     return user_is_there(
-        ToolContext(work.session_id, MemoryStore(), database, trigger="event", task=work)
+        ToolContext(
+            work.session_id,
+            MemoryStore(),
+            database,
+            run_state=RunContext(trigger="event", task=work),
+        )
     )
 
 

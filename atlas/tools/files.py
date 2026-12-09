@@ -275,7 +275,7 @@ async def connected_file_save(args: JsonObject, context: ToolContext) -> str:
     try:
         reach = (
             selected_connection(context, "files", text(args, "connection"))
-            if context.reviewed_card_id
+            if context.action.reviewed_card_id
             else _drives(context, text(args, "account"))[0]
         )
     except (_Refused, NotConnected) as refused:
@@ -283,9 +283,9 @@ async def connected_file_save(args: JsonObject, context: ToolContext) -> str:
     uploading = False
     try:
         found = await file_bytes(given, context)
-        if context.reviewed_card_id and hashlib.sha256(found.content).hexdigest() != args.get(
-            "source_digest"
-        ):
+        if context.action.reviewed_card_id and hashlib.sha256(
+            found.content
+        ).hexdigest() != args.get("source_digest"):
             return tool_error("The file changed after review. Prepare a fresh upload card.")
         name = text(args, "name") or found.name
         uploading = True

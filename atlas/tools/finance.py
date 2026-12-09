@@ -111,7 +111,7 @@ async def _actions(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(refused))
     if not reaches:
         return tool_error(NO_FINANCE)
-    kinds = {"read", "change"} if _CHANGE_TOOL in context.offered else {"read"}
+    kinds = {"read", "change"} if _CHANGE_TOOL in context.catalog.offered else {"read"}
     providers = list(dict.fromkeys(reach.connection.provider for reach in reaches))
     apps: list[JsonObject] = []
     actions: list[JsonObject] = []
@@ -177,7 +177,7 @@ async def _read(args: JsonObject, context: ToolContext) -> str:
         except httpx.HTTPError:
             problems.append({"account": account, "problem": f"{name} didn't answer."})
             continue
-        if context.task and context.task.toolset == "financial":
+        if context.run_state.task and context.run_state.task.toolset == "financial":
             record_source(
                 connection_id=reach.connection.id,
                 provider=reach.connection.provider,
@@ -225,7 +225,7 @@ async def _change(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         account=account_name(reach),
         kind="finance.write",

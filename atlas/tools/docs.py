@@ -34,7 +34,7 @@ async def write(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Give the Doc's whole Markdown in body.")
     if len(body) > MOST_CHARACTERS:
         return tool_error("A Doc is at most 200,000 characters.")
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("A Doc is written in a task.")
     now = context.clock().timestamp()

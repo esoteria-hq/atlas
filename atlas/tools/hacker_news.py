@@ -37,7 +37,7 @@ async def _read(
 ) -> str:
     if not config.public_research_enabled("hacker_news"):
         return tool_error("Enable Hacker News on Connectors before researching it.")
-    providers = context.providers
+    providers = context.services.providers
     if not isinstance(providers, Providers):
         return tool_error("Public research transport is unavailable.")
     value = text(args, argument)

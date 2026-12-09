@@ -80,7 +80,7 @@ async def atlas_find_companies(args: JsonObject, context: ToolContext) -> str:
         search=criteria,
         companies=[listed_company(each) for each in searched.found],
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         now=context.clock().timestamp(),
     )
     return _found_companies(listed, searched, context)
@@ -164,7 +164,7 @@ async def atlas_find_people(args: JsonObject, context: ToolContext) -> str:
         search={"company": filters.body(), "people": people.body(), "at": len(at)},
         people=prospects_of(searched.found),
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         now=context.clock().timestamp(),
     )
     return _found_people(made, searched, context)

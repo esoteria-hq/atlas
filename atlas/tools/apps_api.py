@@ -253,13 +253,19 @@ def _refused(app: App, action_id: str, runs: str, context: ToolContext) -> str |
         return _never(app, action_id)
     if runs != "reads" and _in_a_reading(context):
         return "A Rolodex reading only reads the user's apps; it changes nothing."
-    if runs != "reads" and context.task is not None and context.task.toolset == "tidy_up":
+    if (
+        runs != "reads"
+        and context.run_state.task is not None
+        and context.run_state.task.toolset == "tidy_up"
+    ):
         return "The tidy-up only reads the user's apps; it changes nothing but Open items."
     return None
 
 
 def _in_a_reading(context: ToolContext) -> bool:
-    return context.task is not None and context.task.toolset == "rolodex_reading"
+    return (
+        context.run_state.task is not None and context.run_state.task.toolset == "rolodex_reading"
+    )
 
 
 def _a_reading_reaches(app: App) -> bool:
@@ -301,12 +307,15 @@ async def apps_api_call(args: JsonObject, context: ToolContext) -> str:
         reach = app_connection(context, app, connection)
         context = replace(
             context,
-            action_evidence={
-                "provider": app.id,
-                "connection_id": reach.connection.id,
-                "account": app_results.account(reach),
-                **({"requires_exact_review": True} if native_app(app.id) else {}),
-            },
+            action=replace(
+                context.action,
+                action_evidence={
+                    "provider": app.id,
+                    "connection_id": reach.connection.id,
+                    "account": app_results.account(reach),
+                    **({"requires_exact_review": True} if native_app(app.id) else {}),
+                },
+            ),
         )
         if runs == "reads":
             context = await _changing(context, {**args, "connection": reach.connection.id})
@@ -339,11 +348,11 @@ async def apps_api_call(args: JsonObject, context: ToolContext) -> str:
                     context, reach, app, launch, arguments, looked_up=named.strip()
                 )
             runs = "changes"
-        if runs == "changes" and context.reviewed_card_id is None:
+        if runs == "changes" and context.action.reviewed_card_id is None:
             call = {**args, "arguments": arguments, "connection": reach.connection.id}
             names = await _record_names(context, reach, app, action_id, arguments, listed)
             context = _with_app_tool(context, app, listed[action_id])
-            summary = _change_card(Call(call, context.action_evidence or {})).heading
+            summary = _change_card(Call(call, context.action.action_evidence or {})).heading
             return propose(
                 "RunAppAction",
                 call,
@@ -371,17 +380,23 @@ def _with_app_tool(context: ToolContext, app: App, action: AppAction) -> ToolCon
         "description": action.about,
         "annotations": dict(action.annotations),
     }
-    return replace(context, action_evidence={**(context.action_evidence or {}), APP_TOOL: tool})
+    return replace(
+        context,
+        action=replace(
+            context.action,
+            action_evidence={**(context.action.action_evidence or {}), APP_TOOL: tool},
+        ),
+    )
 
 
 async def _run(
     context: ToolContext, reach: Reach, app: App, action_id: str, arguments: JsonObject
 ) -> dict[str, Any]:
-    if context.reviewed_card_id:
+    if context.action.reviewed_card_id:
         with (
             sales_access.exact_review(),
             api_request_identity.exact_call(
-                context.reviewed_card_id,
+                context.action.reviewed_card_id,
                 reach.connection.id,
                 whatsapp_recipient=str(arguments.get("to", ""))
                 if app.id == "whatsapp_business" and action_id == "send_text"
@@ -389,8 +404,8 @@ async def _run(
             ),
         ):
             return await reach.apps().run(reach, action_id, arguments)
-    if context.authority_guard:
-        with guarded(context.authority_guard):
+    if context.decision.authority_guard:
+        with guarded(context.decision.authority_guard):
             return await reach.apps().run(reach, action_id, arguments)
     return await reach.apps().run(reach, action_id, arguments)
 
@@ -403,11 +418,13 @@ async def _record_names(
     arguments: JsonObject,
     listed: dict[str, AppAction],
 ) -> dict[str, str] | None:
-    if context.task is None:
+    if context.run_state.task is None:
         return None
     if not (levels.waits_on_its_card(context) or context.run.atlas_own):
         return None
-    read = read_names.names_read(context.database, context.task.id, read_names.ids_in(arguments))
+    read = read_names.names_read(
+        context.database, context.run_state.task.id, read_names.ids_in(arguments)
+    )
     reads = {
         action.id: json_object(action.input_schema.get("properties"))
         for action in listed.values()
@@ -420,12 +437,12 @@ async def _record_names(
 async def _exact_card(
     context: ToolContext, reach: Reach, action_id: str, arguments: JsonObject
 ) -> ToolContext:
-    if context.reviewed_card_id is not None:
+    if context.action.reviewed_card_id is not None:
         return context
     if not await reach.apps().waits_on_card(reach, action_id, arguments):
         return context
-    evidence = {**(context.action_evidence or {}), "requires_exact_review": True}
-    return replace(context, action_evidence=evidence)
+    evidence = {**(context.action.action_evidence or {}), "requires_exact_review": True}
+    return replace(context, action=replace(context.action, action_evidence=evidence))
 
 
 def _validate_arguments(
@@ -494,9 +511,9 @@ _WOULD: dict[Runs, str] = {
 
 
 def _in_compose(context: ToolContext) -> bool:
-    if context.task is None:
-        return context.trigger == "compose"
-    return tasks.root(context.database, context.task).trigger == "compose"
+    if context.run_state.task is None:
+        return context.run_state.trigger == "compose"
+    return tasks.root(context.database, context.run_state.task).trigger == "compose"
 
 
 def _not_in_compose(app: App, action: str, runs: Runs) -> str:
@@ -516,7 +533,7 @@ def _app(named: str) -> App | None:
 
 
 def _no_app(named: str, context: ToolContext) -> str:
-    if named and (own := use_own_tools(named, context.offered)):
+    if named and (own := use_own_tools(named, context.catalog.offered)):
         return own
     return f"No app is called {named or 'that'}. {_apps_named()}"
 

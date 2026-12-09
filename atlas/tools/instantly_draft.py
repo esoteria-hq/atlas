@@ -95,7 +95,7 @@ async def instantly_draft_campaign(args: JsonObject, context: ToolContext) -> st
         schedule=schedule,
         daily_limit=count(args, "daily_limit", _A_DAY_EACH * len(chosen)),
         stop_on_reply=True
-        if context.campaign_leads is not None
+        if context.action.campaign_leads is not None
         else config.instantly().stop_on_reply,
     )
     if review := await _review_campaign(args, context, listed, rows, reach, draft):
@@ -155,7 +155,10 @@ def _list(args: JsonObject, context: ToolContext) -> tuple[ProspectList, _Sorted
     left_out = left_out_people(context.database)
     rows = _Sorted([], [], [])
     for row in list_rows(context.database, listed.id, kept=True, limit=-1).rows:
-        if context.campaign_leads is not None and str(row.row) not in context.campaign_leads:
+        if (
+            context.action.campaign_leads is not None
+            and str(row.row) not in context.action.campaign_leads
+        ):
             continue
         if is_left_out(row.prospect, left_out):
             rows.left_out.append(row)
@@ -446,7 +449,7 @@ async def _review_campaign(
 ) -> str | None:
     leads = _leads(rows.adding, context)
     digest = hashlib.sha256(json.dumps([asdict(draft), leads], sort_keys=True).encode()).hexdigest()
-    if context.reviewed_card_id:
+    if context.action.reviewed_card_id:
         if digest != args.get("review_digest"):
             return tool_error("The campaign or prospect list changed. Prepare a fresh card.")
     else:
@@ -464,13 +467,18 @@ async def _review_campaign(
                 "sending_accounts": list(draft.accounts),
                 "review_digest": digest,
             },
-            replace(scoped, action_evidence={"campaign": asdict(draft), "leads": leads}),
+            replace(
+                scoped,
+                action=replace(
+                    scoped.action, action_evidence={"campaign": asdict(draft), "leads": leads}
+                ),
+            ),
             account=reach.connection.name,
         )
     return None
 
 
 def _leads(rows: list[ProspectRow], context: ToolContext) -> list[JsonObject]:
-    if context.campaign_leads is None:
+    if context.action.campaign_leads is None:
         return [lead(row.prospect) for row in rows]
-    return [context.campaign_leads[str(row.row)] for row in rows]
+    return [context.action.campaign_leads[str(row.row)] for row in rows]

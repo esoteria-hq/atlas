@@ -60,7 +60,7 @@ def prepare(args: JsonObject, context: ToolContext) -> str:
         }:
             raise ValueError("Use only the declared preparation fields.")
         saved = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if saved is None or context.task is None:
+        if saved is None or context.run_state.task is None:
             raise ValueError("An active task must select an existing campaign.")
         if (
             type(args.get("expected_revision")) is not int
@@ -93,8 +93,8 @@ def prepare(args: JsonObject, context: ToolContext) -> str:
             requirement,
             value,
             evidence,
-            context.task,
-            context.instruction_revision,
+            context.run_state.task,
+            context.run_state.instruction_revision,
             now=context.clock().timestamp(),
         )
         return json.dumps(

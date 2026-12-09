@@ -53,8 +53,8 @@ async def proactive_result(args: JsonObject, context: ToolContext) -> str:
             return refused
         published = publish(args, context)
         replaced = json.loads(published).get("replaced")
-        if replaced and context.routine_control is not None:
-            await context.routine_control("card_let_go", {"card": replaced}, context)
+        if replaced and context.decision.routine_control is not None:
+            await context.decision.routine_control("card_let_go", {"card": replaced}, context)
         return published
     if "closes_item" in args:
         return tool_error(
@@ -90,7 +90,7 @@ async def _close_first(args: JsonObject, context: ToolContext) -> str | None:
         )
     if found.status != "open":
         return None
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("An Open item can't be closed here.")
     closing = {
         "action": "close",
@@ -98,7 +98,7 @@ async def _close_first(args: JsonObject, context: ToolContext) -> str | None:
         "why": args["closes_item"],
         "evidence": str(args["text"])[:_CLOSING_EVIDENCE_CHARS],
     }
-    closed = await context.routine_control("UpdateOpenItems", closing, context)
+    closed = await context.decision.routine_control("UpdateOpenItems", closing, context)
     return closed if "error" in json.loads(closed) else None
 
 
@@ -113,15 +113,15 @@ def publish(args: JsonObject, context: ToolContext) -> str:
 
 
 def _owned(context: ToolContext) -> tuple[tasks.Task, execution_cards.Card] | str:
-    task = context.task
+    task = context.run_state.task
     if task is None or not tasks.owned(context.database, task, now=context.clock().timestamp()):
         return "Only the owning proactive task can publish its communication."
     destination = execution_cards.owning_card(context.database, task.id)
     card = execution_cards.find(context.database, destination) if destination else None
     if card is None:
         return "This task has no proactive communication destination."
-    if context.authority_guard:
-        context.authority_guard()
+    if context.decision.authority_guard:
+        context.decision.authority_guard()
     return task, card
 
 
@@ -139,7 +139,7 @@ async def _join(
     refused = _item_refusal(item, context, card, root_id)
     if refused:
         return tool_error(refused)
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("News can't join another card here.")
     news = {
         "card": args["join_card"],
@@ -147,7 +147,7 @@ async def _join(
         "text": args["text"],
         "evidence": args.get("evidence", []),
     }
-    return await context.routine_control("card_join", news, context)
+    return await context.decision.routine_control("card_join", news, context)
 
 
 def _publish(
@@ -361,7 +361,9 @@ def _card_refusal(
 ) -> str | None:
     stuck_reason = args.get("stuck_reason")
     if isinstance(stuck_reason, str) and args.get("stuck_fix") == "answer":
-        root = tasks.root(context.database, context.task) if context.task else None
+        root = (
+            tasks.root(context.database, context.run_state.task) if context.run_state.task else None
+        )
         if root is None or root.subagent_type != "routineRun":
             return (
                 "Only a routine's run asks the user a question this way; choose connect, "

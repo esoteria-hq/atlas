@@ -53,7 +53,7 @@ async def open_app(args: JsonObject, context: ToolContext) -> str:
 
 
 async def observe(args: JsonObject, context: ToolContext) -> str:
-    if context.look_at is None:
+    if context.services.look_at is None:
         return tool_error("No vision model is connected to this task.")
     try:
         answer = await ask_cloud_computer(
@@ -62,7 +62,7 @@ async def observe(args: JsonObject, context: ToolContext) -> str:
         picture = answer.pop("jpeg_base64")
         looked = await or_stop(
             context,
-            context.look_at(
+            context.services.look_at(
                 Picture("image/jpeg", picture),
                 text(args, "question") or "Describe this app's content and actionable coordinates.",
             ),

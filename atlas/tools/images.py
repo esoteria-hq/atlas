@@ -51,7 +51,7 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
     ratio: Ratio | None = next((each for each in RATIOS if each == asked), None)
     if ratio is None:
         return tool_error(f"aspect_ratio is one of {', '.join(RATIOS)}, not {asked!r}.")
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("Make a picture within a task so its file can be kept.")
     model = image_models.in_use()
@@ -108,7 +108,7 @@ async def image_generate(args: JsonObject, context: ToolContext) -> str:
         now=context.clock().timestamp(),
     )
     if not tasks.owned(context.database, task, now=context.clock().timestamp()) or (
-        context.stopped and context.stopped.is_set()
+        context.run_state.stopped and context.run_state.stopped.is_set()
     ):
         return tool_error("The task stopped before the picture could be kept.")
     name = _file_name(text(args, "filename"), made.media_type, context)

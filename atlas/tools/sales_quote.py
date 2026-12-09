@@ -90,7 +90,7 @@ async def sales_quote(args: JsonObject, context: ToolContext) -> str:
     card = propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         payload=payload,
         now=now,
     )

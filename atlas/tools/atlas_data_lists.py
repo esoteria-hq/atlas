@@ -58,12 +58,12 @@ def _people(kind: str, raw: Body, args: Body, context: ToolContext) -> Body:
     listed = prospects.make_list(
         context.database,
         name="Atlas people",
-        ask=context.task.instruction if context.task else "",
+        ask=context.run_state.task.instruction if context.run_state.task else "",
         source="blitz",
-        search={"from_call": context.tool_call_id},
+        search={"from_call": context.run_state.tool_call_id},
         people=people,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         now=context.clock().timestamp(),
     )
     return {"prospect_list_id": listed.list.id, "left_out": listed.left_out}
@@ -81,11 +81,11 @@ def _companies(kind: str, raw: Body, context: ToolContext) -> Body:
     listed = make_company_list(
         context.database,
         name="Atlas companies",
-        ask=context.task.instruction if context.task else "",
-        search={"from_call": context.tool_call_id},
+        ask=context.run_state.task.instruction if context.run_state.task else "",
+        search={"from_call": context.run_state.tool_call_id},
         companies=[listed_company(each) for each in found],
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         now=context.clock().timestamp(),
     )
     return {"company_list_id": listed.id}

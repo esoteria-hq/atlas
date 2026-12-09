@@ -62,7 +62,8 @@ def test_a_money_tool_is_refused_in_a_rounds_work_whatever_its_handler_does(
 def test_a_card_the_user_decided_still_reaches_its_money_app_in_a_rounds_work(
     database: sqlite3.Connection,
 ) -> None:
-    context = replace(_context(database, trigger="round"), reviewed_card_id="card-1")
+    base = _context(database, trigger="round")
+    context = replace(base, action=replace(base.action, reviewed_card_id="card-1"))
 
     decision = _decide(LEDGER, {}, context)
 

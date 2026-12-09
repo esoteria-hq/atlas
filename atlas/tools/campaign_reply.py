@@ -26,7 +26,7 @@ from atlas.tools.registry import (
 async def reply(args: JsonObject, context: ToolContext) -> str:
     try:
         saved = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if saved is None or context.task is None:
+        if saved is None or context.run_state.task is None:
             raise ValueError("Choose an existing campaign in an active task.")
         saved = replace(saved, skill_versions=versions(saved.plan, context))
         event_id = words(args, "event_id", 200, required=True)
@@ -40,8 +40,8 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
                 words(args, "category", 40, required=True),
                 words(args, "quote", 2000, required=True),
                 words(args, "reason", 2000, required=True),
-                context.task,
-                context.instruction_revision,
+                context.run_state.task,
+                context.run_state.instruction_revision,
                 now=context.clock().timestamp(),
             )
             message = "Retained sourced Atlas reply assessment; no response sent."
@@ -62,8 +62,8 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
             event_id,
             words(args, "subject", 1000, required=True),
             words(args, "body", 20000, required=True),
-            context.task,
-            context.instruction_revision,
+            context.run_state.task,
+            context.run_state.instruction_revision,
             now=context.clock().timestamp(),
         )
         return json.dumps(

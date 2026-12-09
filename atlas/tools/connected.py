@@ -16,24 +16,28 @@ from atlas.tools.registry import ToolContext
 
 
 def using(context: ToolContext) -> Using:
-    providers = context.providers if isinstance(context.providers, Providers) else Providers()
+    providers = (
+        context.services.providers
+        if isinstance(context.services.providers, Providers)
+        else Providers()
+    )
     return Using(
         context.database,
         providers,
         context.clock,
-        before_request=context.authority_guard,
-        connection_ids=context.provider_connection_ids,
-        stopped=context.stopped,
-        waiting=context.waiting,
+        before_request=context.decision.authority_guard,
+        connection_ids=context.action.provider_connection_ids,
+        stopped=context.run_state.stopped,
+        waiting=context.run_state.waiting,
         cloud_computer=computer_client(context),
         user_said=_user_said(context),
     )
 
 
 def _user_said(context: ToolContext) -> tuple[str, ...]:
-    if context.task is None:
+    if context.run_state.task is None:
         return ()
-    root = tasks.root(context.database, context.task)
+    root = tasks.root(context.database, context.run_state.task)
     if execution_cards.origin(context.database, root.id).origin != "user_request":
         return ()
     directions = task_directions.user_directions(context.database, root, began_with_theirs=True)
@@ -49,7 +53,7 @@ def reach_from(context: ToolContext, account: str | None, kind: str) -> Reach:
     """The connection for `account` that does `kind` of work (the only one when none is named).
     Raises NotConnected."""
     found = reach_for(using(context), account, kind)
-    if context.action_connection_id not in (None, found.connection.id):
+    if context.action.action_connection_id not in (None, found.connection.id):
         raise NotConnected("The action's selected account changed. Prepare the action again.")
     return found
 
@@ -91,5 +95,5 @@ def listed(reach: Reach) -> str:
 def acting(context: ToolContext, reaches: list[Reach]) -> list[Reach]:
     """Keep only the account whose action permission was checked, when resolving an action's
     destination."""
-    selected = context.action_connection_id
+    selected = context.action.action_connection_id
     return reaches if selected is None else [r for r in reaches if r.connection.id == selected]

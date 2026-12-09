@@ -61,7 +61,7 @@ def _literal_arity(annotation: ast.expr) -> int:
     return 0
 
 
-IGNORED_BAG_SUFFIXES = ("Params", "Options", "Config")
+IGNORED_BAG_SUFFIXES = ("Params", "Options", "Config", "Context")
 
 
 def _model_findings(

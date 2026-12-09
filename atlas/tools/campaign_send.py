@@ -48,7 +48,7 @@ class SendCampaignMessageParams(BaseModel):
 async def send(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if campaign is None or context.task is None:
+        if campaign is None or context.run_state.task is None:
             raise ValueError("Choose an existing campaign in an active task.")
         if (
             type(args.get("expected_revision")) is not int
@@ -177,7 +177,7 @@ def _ready(campaign: Campaign, row: ProspectRow, step_id: str, context: ToolCont
     if (
         plan.mode != "send"
         or "sending" not in plan.requirements
-        or DRAFT_EXTERNAL_MESSAGE not in current_names(context.offered)
+        or DRAFT_EXTERNAL_MESSAGE not in current_names(context.catalog.offered)
     ):
         raise ValueError("This plan/task does not cover sending.")
     if business_address() is None and stackless_campaigns.funding(context.database, campaign):

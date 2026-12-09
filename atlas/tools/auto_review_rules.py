@@ -76,7 +76,7 @@ def rule_propose(args: JsonObject, context: ToolContext) -> str:
     card = rule_changes.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         action=action,
         text=sentence,
         kind=kind,

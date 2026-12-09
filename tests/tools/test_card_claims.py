@@ -16,6 +16,7 @@ from atlas.store.sessions import Message, ToolCall
 from atlas.tools.card_claims import points_at_a_card
 from atlas.tools.registry import ToolContext
 from atlas.tools.send_to_user import send_to_user
+from atlas.tools.tool_context import RunContext
 
 
 @pytest.mark.parametrize(
@@ -68,7 +69,7 @@ def test_words_that_dont(words: str) -> None:
 def _chat(database: sqlite3.Connection) -> ToolContext:
     sessions.create_session(database, "s-1", source="chat", model="m", now=1.0)
     sessions.add_message(database, "s-1", Message("user", "Post the Acme win in #deals."), now=1.0)
-    return ToolContext("s-1", MemoryStore(), database, trigger="chat")
+    return ToolContext("s-1", MemoryStore(), database, run_state=RunContext(trigger="chat"))
 
 
 def _send(context: ToolContext, content: str, **more: object) -> dict[str, object]:

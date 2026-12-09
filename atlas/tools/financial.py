@@ -17,7 +17,7 @@ from atlas.tools.registry import (
 
 
 def assess(arguments: JsonObject, context: ToolContext) -> str:
-    if context.task is None or context.task.toolset != "financial":
+    if context.run_state.task is None or context.run_state.task.toolset != "financial":
         return tool_error("Financial submission requires the current financial research task.")
     try:
         profile = memory_snapshot()
@@ -53,7 +53,7 @@ register(
 
 
 def history(arguments: JsonObject, context: ToolContext) -> str:
-    if context.task is None or context.task.toolset != "financial":
+    if context.run_state.task is None or context.run_state.task.toolset != "financial":
         return tool_error("Financial history requires a financial research task.")
     query = str(arguments.get("query", "")).strip()[:200]
     rows = context.database.execute(

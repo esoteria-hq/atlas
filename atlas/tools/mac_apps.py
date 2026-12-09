@@ -276,14 +276,14 @@ async def _looked(
     args: JsonObject, result: JsonObject, reply: DeviceAnswer, context: ToolContext
 ) -> str:
     """Only the side call's answer reaches the model, never the window's picture."""
-    if context.look_at is None:
+    if context.services.look_at is None:
         return tool_error("Atlas can't look at pictures outside a run.")
     question = (
         text(args, "question") or "Describe what the window shows and where its controls are."
     )
     picture = Picture("image/jpeg", result["image"]["data"])
     try:
-        description = await context.look_at(picture, _WINDOW_PICTURE + question)
+        description = await context.services.look_at(picture, _WINDOW_PICTURE + question)
     except LookFailed as error:
         return tool_error(str(error))
     title = result["window"].get("title")

@@ -24,7 +24,7 @@ _OLD_KEYS = {"action", "offset", "limit", "expected_revision"}
 
 
 def todo_write(args: JsonObject, context: ToolContext) -> str:
-    task = context.task
+    task = context.run_state.task
     if task is None or not tasks.owned(context.database, task, now=context.clock().timestamp()):
         return tool_error("Only the active owning Task can use its to-do list.")
     if set(args) - {"merge", "todos", *_OLD_KEYS}:
@@ -53,7 +53,7 @@ def todo_write(args: JsonObject, context: ToolContext) -> str:
                 task,
                 [_record(cast(JsonObject, todo)) for todo in cast(list[object], todos)],
                 task_todos.page(context.database, task.id).revision,
-                context.instruction_revision,
+                context.run_state.instruction_revision,
                 now=context.clock().timestamp(),
                 replace=not merge,
             )

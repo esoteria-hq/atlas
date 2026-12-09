@@ -135,7 +135,7 @@ async def web_search(args: JsonObject, context: ToolContext) -> str:
                 instead=f"{error} These results are the free search's.",
             )
         return _search_answer(query, evidence, args, context, pictures=via.provider.id == "tavily")
-    web = context.web
+    web = context.services.web
     if via is None or web is None:
         return tool_error(_NOT_SET_UP)
     try:
@@ -157,7 +157,7 @@ def _search_answer(
 ) -> str:
     results: list[dict[str, Any]] = []
     for each in evidence.results:
-        if context.task and context.task.toolset == "financial":
+        if context.run_state.task and context.run_state.task.toolset == "financial":
             record_source(provider="web", resource=each.url, kind="public search")
         result = {"title": each.title, "url": each.url, "snippet": each.snippet}
         if each.published:
@@ -197,7 +197,7 @@ async def _search_in_the_browser(
         return tool_error(str(unread))
     results: list[dict[str, Any]] = []
     for each in found:
-        if context.task and context.task.toolset == "financial":
+        if context.run_state.task and context.run_state.task.toolset == "financial":
             record_source(provider="web", resource=each.url, kind="public search")
         results.append({"title": each.title, "url": each.url, "snippet": each.snippet})
     message = (
@@ -229,7 +229,7 @@ def _has_cloud_computer(context: ToolContext) -> bool:
 
 async def web_fetch(args: JsonObject, context: ToolContext) -> str:
     url = text(args, "url")
-    web = context.web
+    web = context.services.web
     if url and web is not None and web.found_picture(url) and not _has_cloud_computer(context):
         return await _keep_picture(url, context)
     urls = [url] if url else addresses(args, "urls")
@@ -247,7 +247,7 @@ async def web_fetch(args: JsonObject, context: ToolContext) -> str:
         return _pages_read(
             await _read_own_way(via, urls, context, fresh=flag(args, "fresh")), chars, context, ""
         )
-    web = context.web
+    web = context.services.web
     if via is None or web is None:
         return tool_error(_NOT_SET_UP)
     try:
@@ -315,7 +315,7 @@ def _pages_read(
         if page.text is None:
             read.append({"url": page.url, "error": page.error, **page.metadata()})
             continue
-        if context.task and context.task.toolset == "financial":
+        if context.run_state.task and context.run_state.task.toolset == "financial":
             record_source(provider="web", resource=page.url, kind="public page")
         shown = kept(context, page.url.split("://", 1)[-1], page.text, chars)
         read.append({"url": page.url, "text": shown.text, **shown.saved, **page.metadata()})
@@ -334,7 +334,7 @@ def _pages_read(
 
 
 async def _keep_picture(url: str, context: ToolContext) -> str:
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("Keep a picture within a task so its file can be kept.")
     try:

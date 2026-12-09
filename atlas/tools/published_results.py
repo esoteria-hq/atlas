@@ -36,7 +36,7 @@ _NOTEPAD_IS_PRIVATE = (
 
 async def publish(args: JsonObject, context: ToolContext) -> str:
     path = text(args, "path")
-    task = context.task
+    task = context.run_state.task
     computer = computer_client(context)
     if not path or task is None or computer is None:
         return tool_error("Choose a file from this task on the cloud computer.")
@@ -44,7 +44,7 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
         return tool_error(_NOTEPAD_IS_PRIVATE)
 
     def guard() -> None:
-        if (context.stopped and context.stopped.is_set()) or not tasks.owned(
+        if (context.run_state.stopped and context.run_state.stopped.is_set()) or not tasks.owned(
             context.database,
             task,
             now=context.clock().timestamp(),

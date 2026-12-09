@@ -34,11 +34,11 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
         action = args.get("action")
         if set(args) - {"action", "plan", "campaign_id", "expected_revision", "changes"}:
             raise ValueError("Use only the declared campaign plan fields.")
-        if context.task is None:
+        if context.run_state.task is None:
             raise ValueError("An active task owns the campaign plan.")
         funded = None
         if action == "create":
-            funded = stackless_campaigns.unspent(context.database, context.task)
+            funded = stackless_campaigns.unspent(context.database, context.run_state.task)
             plan = _atlas_run(parse_plan(args.get("plan")), args.get("plan"), funded)
         elif action == "revise":
             previous = campaigns.find(context.database, str(args.get("campaign_id", "")))
@@ -59,10 +59,10 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
         if action == "create":
             saved = campaigns.create(
                 context.database,
-                context.task,
+                context.run_state.task,
                 plan,
                 effective,
-                context.instruction_revision,
+                context.run_state.instruction_revision,
                 now=context.clock().timestamp(),
             )
             work_area_rules.campaign_made(context.database, saved.session_id)
@@ -74,12 +74,12 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
                 raise ValueError("Read the current campaign and supply its expected_revision.")
             saved = campaigns.revise(
                 context.database,
-                context.task,
+                context.run_state.task,
                 str(args.get("campaign_id", "")),
                 revision,
                 plan,
                 effective,
-                context.instruction_revision,
+                context.run_state.instruction_revision,
                 now=context.clock().timestamp(),
             )
         result = (
@@ -128,7 +128,7 @@ def _selected(plan: Plan, context: ToolContext) -> Plan:
         connection = find_connection(context.database, route.connection_id)
         if connection is None or connection.state != "connected":
             raise ValueError("Select an available connected account for every campaign route.")
-        if route.tool not in context.offered:
+        if route.tool not in context.catalog.offered:
             raise ValueError("The selected operation is unavailable to this task.")
         if route.provider and route.provider != connection.provider:
             raise ValueError("The route provider does not match its actual connected account.")

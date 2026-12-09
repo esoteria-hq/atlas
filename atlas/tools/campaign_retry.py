@@ -51,7 +51,7 @@ async def retry(args: JsonObject, context: ToolContext) -> str:
                 "Pending, unknown or completed logging cannot replay; reconcile its receipt."
             )
         saved = campaigns.find(context.database, row[0])
-        if saved is None or context.task is None:
+        if saved is None or context.run_state.task is None:
             raise ValueError(
                 "The current campaign and an active requested retry task are required."
             )

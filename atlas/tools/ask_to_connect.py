@@ -106,7 +106,7 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
         if not isinstance(query, str) or not query.strip():
             return tool_error("Say in a few words which app or service to find.")
         return json.dumps(connectable_apps.search(context, query))
-    if context.trigger != "chat":
+    if context.run_state.trigger != "chat":
         return tool_error(
             "A Connect card is for a chat. In this work, report it stuck with stuck_fix "
             "connect and its connector (PublishResultCard)."
@@ -169,17 +169,18 @@ def ask_to_connect(args: JsonObject, context: ToolContext) -> str:
     card = connect_cards.ask(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connector=connector,
         why=" ".join(why.split()),
         account=account,
         workspace=workspace,
         now=now,
-        task_id=context.task.id if context.task else None,
+        task_id=context.run_state.task.id if context.run_state.task else None,
         instruction_revision=(
-            context.instruction_revision or checkpoints.revision(context.database, context.task)
+            context.run_state.instruction_revision
+            or checkpoints.revision(context.database, context.run_state.task)
         )
-        if context.task
+        if context.run_state.task
         else None,
         server_url=server_url,
     )

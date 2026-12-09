@@ -74,9 +74,9 @@ SCHEMA: JsonObject = schema_from_model(
 
 
 async def start_wake_up(args: JsonObject, context: ToolContext) -> str:
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("Starting a Wake-up is unavailable on this surface.")
-    return await context.routine_control("StartWakeUp", args, context)
+    return await context.decision.routine_control("StartWakeUp", args, context)
 
 
 register(

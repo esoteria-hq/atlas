@@ -52,9 +52,9 @@ _SIGN_INS = (
 
 
 async def invoke(args: JsonObject, context: ToolContext, name: str) -> str:
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("Routine controls are unavailable on this surface.")
-    return await context.routine_control(name, args, context)
+    return await context.decision.routine_control(name, args, context)
 
 
 async def update_routine(args: JsonObject, context: ToolContext) -> str:

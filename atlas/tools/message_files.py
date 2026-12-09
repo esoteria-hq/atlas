@@ -60,8 +60,8 @@ def cant_read(name: str, *, cloud_computer: bool) -> str:
 async def message_file_read(args: JsonObject, context: ToolContext) -> str:
     file_id = text(args, "file_id") or ""
     file = message_files.in_session(context.database, context.session_id, file_id)
-    if file is None and context.task is not None:
-        file = task_inputs.readable_for_task(context.database, context.task, file_id)
+    if file is None and context.run_state.task is not None:
+        file = task_inputs.readable_for_task(context.database, context.run_state.task, file_id)
     if file is None:
         return tool_error(
             f"No file {file_id!r} belongs to this chat or card: "
@@ -96,11 +96,13 @@ async def _read(
     content: bytes,
 ) -> str:
     if kind_word == "Picture":
-        if context.look_at is None:
+        if context.services.look_at is None:
             return tool_error("Atlas can't look at pictures here.")
         try:
             sent = Picture(media_type, base64.b64encode(content).decode())
-            answer = await context.look_at(sent, text(args, "question") or _LOOK, rep_file=True)
+            answer = await context.services.look_at(
+                sent, text(args, "question") or _LOOK, rep_file=True
+            )
         except LookFailed as failed:
             return tool_error(str(failed))
         result = {"name": name, "type": kind_word, "answer": answer}
@@ -127,7 +129,7 @@ async def transcript(file: MessageFile, context: ToolContext) -> KeptTranscript 
     kept_one = message_files.transcript_of(context.database, file)
     if kept_one is not None:
         return kept_one
-    transcriber = context.transcriber
+    transcriber = context.services.transcriber
     if transcriber is None:
         return f"Atlas can't listen to audio here, so it can't read {file.name}."
     try:

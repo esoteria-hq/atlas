@@ -397,7 +397,7 @@ async def park_for_review(
     card = site_sends.propose_browser_send(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         parked=parked,
         summary=summary,
         now=context.clock().timestamp(),
@@ -441,9 +441,9 @@ async def browser_vision(args: JsonObject, context: ToolContext) -> str:
     question = text(args, "question")
     if not question:
         return tool_error("Say what to look for in the picture, as `question`.")
-    if context.look_at is None:
+    if context.services.look_at is None:
         return tool_error("Atlas can't look at pictures outside a run.")
-    look_at = context.look_at
+    look_at = context.services.look_at
     try:
         picture = await ask_cloud_computer(
             context, lambda computer, asker: computer.browser.picture(asker, numbered=True)
@@ -480,7 +480,7 @@ def browser_ask_user(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Say what the user needs to do, in one line, as `instruction`.")
     if reason not in TAKE_OVER_REASONS:
         return tool_error("Choose reason: auth, captcha, payment or other.")
-    nobody_there = LEAVE_LOGIN_CARD in context.offered
+    nobody_there = LEAVE_LOGIN_CARD in context.catalog.offered
     if reason == "auth" and (
         instead := connect_first.instead_of_take_over(context, in_chat=not nobody_there)
     ):
@@ -497,7 +497,7 @@ def browser_ask_user(args: JsonObject, context: ToolContext) -> str:
             "message": message,
             "waiting_for": waiting,
             "reason": reason,
-            "task_id": context.task.id if context.task else None,
+            "task_id": context.run_state.task.id if context.run_state.task else None,
         },
         ensure_ascii=False,
     )

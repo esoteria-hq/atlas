@@ -21,6 +21,7 @@ from atlas.paths import (
 )
 from atlas.tools import skill_sources
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import CatalogContext, ServiceContext
 
 
 def test_atlas_home_is_the_isolated_home_during_tests(isolated_home: Path) -> None:
@@ -147,7 +148,7 @@ def test_a_checkouts_skills_are_looked_for_in_its_three_skill_folders(
     monkeypatch.setattr(skill_sources, "whole_cloud_computer", computer)
     monkeypatch.setattr(skill_sources.cloud_computer_files, "search_files", search)
     monkeypatch.setattr(skill_sources, "ask_whole_cloud_computer", ask)
-    context = SimpleNamespace(skill_refresh={}, skill_roots=[], cloud_computer=None)
+    context = SimpleNamespace(catalog=CatalogContext(), services=ServiceContext())
 
     asyncio.run(skill_sources.refresh(cast(ToolContext, context)))
 

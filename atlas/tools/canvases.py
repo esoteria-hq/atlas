@@ -69,7 +69,7 @@ async def _written(
             canvas_id=canvas_id,
             errors=errors,
         )
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("A Canvas is written in a task.")
     content = source.encode()

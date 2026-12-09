@@ -51,7 +51,7 @@ def round_note(args: JsonObject, context: ToolContext) -> str:
     note = args.get("note")
     if not isinstance(note, str) or not note.strip():
         return tool_error("Write what you went over and anything for the next round.")
-    found = rounds.of_run(context.database, context.task)
+    found = rounds.of_run(context.database, context.run_state.task)
     if found is None or found.task_id is None:
         return tool_error("Only a round leaves a round note.")
     named = _named(args.get("apps") or [])

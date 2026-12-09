@@ -39,7 +39,11 @@ async def _checked(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
         provider = campaign_providers.find(context.database, campaign.id) if campaign else None
-        if campaign is None or provider is None and "ReadEmailThread" not in context.offered:
+        if (
+            campaign is None
+            or provider is None
+            and "ReadEmailThread" not in context.catalog.offered
+        ):
             raise ValueError("Select a campaign with permitted connected mailbox reads.")
         changed, gaps = (
             await provider_check(campaign.id, context) if provider else (False, list[str]())
@@ -81,7 +85,11 @@ async def _checked(args: JsonObject, context: ToolContext) -> str:
         # A check keeps its campaign's selected CRM current, in a routine too
         # (docs/adr/2026-10-14-campaign-activity-keeps-the-selected-crm-current.md).
         recording = replace(
-            context, offered=context.offered | {"RecordCampaignInCrm", "EditCrmRecord"}
+            context,
+            catalog=replace(
+                context.catalog,
+                offered=context.catalog.offered | {"RecordCampaignInCrm", "EditCrmRecord"},
+            ),
         )
         crm_sync = json.loads(await sync({"campaign_id": campaign.id}, recording))
         changed |= campaigns.finish_if_done(
@@ -119,7 +127,7 @@ async def confirm_sent(
         if (
             reach is None
             or not mail_reading.readable(reach)
-            or "ReadEmailThread" not in context.offered
+            or "ReadEmailThread" not in context.catalog.offered
         ):
             raise ValueError(
                 "Mailbox observation is unavailable; the accepted send remains retained."

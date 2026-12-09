@@ -18,7 +18,7 @@ def source_read(args: JsonObject, context: ToolContext) -> str:
     source_id = args.get("source_id")
     offset, limit, query = args.get("offset", 0), args.get("limit", 8000), args.get("query")
     if (
-        context.task is None
+        context.run_state.task is None
         or not isinstance(source_id, str)
         or not isinstance(offset, int)
         or not isinstance(limit, int)
@@ -26,7 +26,7 @@ def source_read(args: JsonObject, context: ToolContext) -> str:
     ):
         return tool_error("Provide a source_id, integer offset/limit and optional search phrase.")
     return json.dumps(
-        task_sources.read(context.database, context.task, source_id, offset, limit, query)
+        task_sources.read(context.database, context.run_state.task, source_id, offset, limit, query)
     )
 
 

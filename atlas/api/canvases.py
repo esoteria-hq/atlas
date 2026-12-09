@@ -23,6 +23,7 @@ from atlas.store import canvas_images, canvases
 from atlas.tools import canvas_sources, registry
 from atlas.tools.canvas_sources import Json
 from atlas.tools.services import DeviceLine, ProviderAccess
+from atlas.tools.tool_context import ServiceContext
 
 
 class Connection(Protocol):
@@ -99,9 +100,10 @@ async def refresh(connection: Reading, params: CanvasParams) -> CanvasRefreshRes
         session_id="",
         memory=MemoryStore(clock=clock),
         database=connection.database,
-        providers=connection.accounts.providers,
-        devices=connection.devices,
         clock=clock,
+        services=ServiceContext(
+            providers=connection.accounts.providers, devices=connection.devices
+        ),
     )
 
     async def read(tool: str, arguments: dict[str, Json]) -> str:

@@ -41,10 +41,10 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
     source = text(args, "source")
     if source not in SOURCES:
         return tool_error("source must be claude_code or codex.")
-    devices = context.devices
+    devices = context.services.devices
     if devices is None:
         return tool_error("This Atlas can't reach the user's computers.")
-    if context.reviewed_card_id is None:
+    if context.action.reviewed_card_id is None:
         macs = [d.device_id for d in devices.switched_on(CONNECTOR) if d.platform == "macos"]
         if not macs:
             return tool_error(
@@ -52,10 +52,10 @@ async def fetch_connected_activity(args: JsonObject, context: ToolContext) -> st
                 or "Files is switched on only for a computer that isn't a Mac."
             )
         named = text(args, "machineId")
-        if context.prepare_review is None:
+        if context.decision.prepare_review is None:
             return tool_error(_NO_PREPARER)
         held = {"source": source, "machineId": named if named in macs else macs[0]}
-        return await context.prepare_review(TOOL, held, context)
+        return await context.decision.prepare_review(TOOL, held, context)
     answered = await ask_mac(
         context,
         CONNECTOR,

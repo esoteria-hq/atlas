@@ -17,6 +17,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store.connections import mark_needs_reconnect, save_connection
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, capability_line
+from atlas.tools.tool_context import ServiceContext
 from atlas.tools.toolsets import BROWSER_ASK_USER, tools_in
 from tests.api.cloud_computers import name_cloud_computer
 from tests.fakes.fake_cloud_computer import Unasked
@@ -71,9 +72,9 @@ def _context(
         "capabilities",
         MemoryStore(),
         database,
-        providers=providers,
-        devices=devices or Devices(database),
-        cloud_computer=Unasked(),
+        services=ServiceContext(
+            providers=providers, devices=devices or Devices(database), cloud_computer=Unasked()
+        ),
     )
 
 
@@ -257,7 +258,9 @@ async def test_a_mac_with_commands_on_reads_any_apps_data_and_changes_the_comput
 async def test_cloud_tools_need_the_run_to_have_its_cloud_computer(
     database: Connection, providers: Providers
 ) -> None:
-    context = ToolContext("capabilities", MemoryStore(), database, providers=providers)
+    context = ToolContext(
+        "capabilities", MemoryStore(), database, services=ServiceContext(providers=providers)
+    )
 
     available = _parts(capability_line(CHAT, context))["Available now"]
 

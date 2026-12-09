@@ -25,7 +25,11 @@ from atlas.tools.registry import (
 async def log(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if campaign is None or context.task is None or "EditCrmRecord" not in context.offered:
+        if (
+            campaign is None
+            or context.run_state.task is None
+            or "EditCrmRecord" not in context.catalog.offered
+        ):
             raise ValueError(
                 "Choose a campaign with permitted CRM record-keeping; local "
                 "outcomes remain retained."
@@ -101,6 +105,7 @@ async def log(args: JsonObject, context: ToolContext) -> str:
         )
         if legacy:
             return json.dumps(displayed(legacy, context))
+        account_key = campaign_crm.account_key(context.database, reach.connection.id)
         arguments = {"record": page.path, "crm": reach.connection.id, "note": redact(note)}
         result = await run(
             campaign,
@@ -109,11 +114,7 @@ async def log(args: JsonObject, context: ToolContext) -> str:
             ("crm",),
             reach.connection.id,
             context,
-            identity="crm-log:"
-            + event_id
-            + ":"
-            + campaign_crm.account_key(context.database, reach.connection.id)
-            + suffix,
+            identity=f"crm-log:{event_id}:{account_key}{suffix}",
             historical=True,
         )
         return json.dumps(result)

@@ -105,9 +105,9 @@ async def email_read_thread(args: JsonObject, context: ToolContext) -> str:
         account=reach.account,
         resource=thread.thread_id,
     )
-    if context.task is not None and context.task.toolset == "rolodex_reading":
+    if context.run_state.task is not None and context.run_state.task.toolset == "rolodex_reading":
         to_read.thread_read(
-            context.database, context.task.id, reach.connection.id, thread.thread_id
+            context.database, context.run_state.task.id, reach.connection.id, thread.thread_id
         )
     latest = args.get("latest")
     messages = (

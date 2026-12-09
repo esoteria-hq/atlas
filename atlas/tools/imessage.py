@@ -165,7 +165,7 @@ async def propose_text(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose_on_device(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         device_id=answered.device_id,
         device_name=answered.device_name,
         kind="imessage.send",
@@ -196,7 +196,7 @@ _NEWEST = 20
 async def _conversation(
     context: ToolContext, chat_id: str | None, person: str | None
 ) -> DeviceAnswer | str:
-    devices = context.devices
+    devices = context.services.devices
     if devices is None:
         return tool_error("This Atlas can't reach the user's computers.")
     params = {
@@ -212,7 +212,7 @@ async def _conversation(
             "imessage.read",
             params,
             within_s=_WITHIN_S,
-            stopped=context.stopped,
+            stopped=context.run_state.stopped,
             changes=False,
         )
     except Refused as refused:

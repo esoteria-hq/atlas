@@ -50,7 +50,7 @@ class _Evidence:
 
 async def publish(args: JsonObject, context: ToolContext) -> str:
     """Only the admitted discovery task may publish; validate again after every awaited read."""
-    task = context.task
+    task = context.run_state.task
     batch = discovery.for_task(context.database, task.id) if task else None
     if task is None or task.toolset != "first_discovery" or batch is None:
         return tool_error("Only the admitted initial-discovery task can publish a finding.")
@@ -58,8 +58,8 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
         reach = selected_connection(context, "mail", batch.connection_id)
         async with asyncio.timeout(_READ_WITHIN_S):
             found = await _evidence(reach, context, batch, args)
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
         if not tasks.owned(context.database, task, now=context.clock().timestamp()):
             return tool_error("The discovery task no longer owns this work.")
         if isinstance(found, str):
@@ -80,8 +80,8 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
         if refusal:
             return tool_error(refusal)
         link = await mail.link(reach, message.message_id)
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
     except (ProviderError, TimeoutError, AuthorityChanged, httpx.HTTPError, NotConnected) as error:
         said = _unavailable(error)
         with transaction(context.database):
@@ -259,7 +259,11 @@ def _qualifies(
     own_addresses = {address.lower() for address in addresses}
     own = parseaddr(message.sender)[1].lower() in own_addresses
     kind = args["kind"]
-    own_batch = discovery.for_task(context.database, context.task.id) if context.task else None
+    own_batch = (
+        discovery.for_task(context.database, context.run_state.task.id)
+        if context.run_state.task
+        else None
+    )
     message_key = message.rfc_message_id or (
         discovery.message_key(context.database, own_batch.connection_id, message_id)
         if own_batch
@@ -341,7 +345,7 @@ def _outcome_refusal(
         and ref.get("resource") == thread
         for ref in sources
     ):
-        if context.task is None or item.origin_task_id != context.task.id:
+        if context.run_state.task is None or item.origin_task_id != context.run_state.task.id:
             return (
                 "The Open item must retain this exact conversation as evidence: name it on the "
                 f"item's Sources line ({thread})."
@@ -354,7 +358,7 @@ def _outcome_refusal(
                 item.revision,
                 {"source_refs": [*sources, source]},
                 evidence=str(args["quote"]),
-                task_id=context.task.id,
+                task_id=context.run_state.task.id,
                 now=context.clock().timestamp(),
             )
         except ValueError as error:

@@ -27,7 +27,7 @@ from atlas.tools.registry import (
 async def step(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if campaign is None or context.task is None:
+        if campaign is None or context.run_state.task is None:
             raise ValueError("Select an existing campaign in an active task.")
         if (
             type(args.get("expected_revision")) is not int
@@ -75,7 +75,7 @@ def _selected(
         ),
         None,
     )
-    if route is None or tool not in context.offered:
+    if route is None or tool not in context.catalog.offered:
         raise ValueError("Choose an available operation from the current campaign routes.")
     if tool == "RunAppAction":
         if arguments.get("app") != route.provider:

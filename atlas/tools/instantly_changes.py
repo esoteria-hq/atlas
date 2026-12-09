@@ -58,7 +58,7 @@ async def allowed(
     Launch. Raises Refused, ProviderError, httpx errors (reading the campaign or the sending
     accounts)."""
     if method.id == "createCampaign":
-        drafting = "CreateInstantlyCampaign" in context.offered
+        drafting = "CreateInstantlyCampaign" in context.catalog.offered
         raise Refused(
             "Make a campaign with CreateInstantlyCampaign, which puts a prospect list into it."
             if drafting

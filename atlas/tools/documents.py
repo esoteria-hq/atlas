@@ -54,13 +54,15 @@ from atlas.tools.registry import (
 
 def guard(context: ToolContext) -> None:
     if (
-        not context.task
-        or (context.stopped and context.stopped.is_set())
-        or not tasks.owned(context.database, context.task, now=context.clock().timestamp())
+        not context.run_state.task
+        or (context.run_state.stopped and context.run_state.stopped.is_set())
+        or not tasks.owned(
+            context.database, context.run_state.task, now=context.clock().timestamp()
+        )
     ):
         raise ValueError("This task no longer owns its execution.")
-    if context.authority_guard:
-        context.authority_guard()
+    if context.decision.authority_guard:
+        context.decision.authority_guard()
 
 
 async def source_bytes(source: dict[str, str] | None, context: ToolContext) -> bytes:
@@ -71,7 +73,7 @@ async def source_bytes(source: dict[str, str] | None, context: ToolContext) -> b
         return b""
     if name := source.get("skill"):
         await skill_sources.refresh(context)
-        skill = resolve(name, context.offered, extra_roots=context.skill_roots)
+        skill = resolve(name, context.catalog.offered, extra_roots=context.catalog.skill_roots)
         source["name"] = Path(source.get("file_path", "")).name
         return read_member(skill.directory, source.get("file_path", ""))
     if "id" in source and "published_id" not in source:
@@ -249,7 +251,7 @@ def _published(
     context: ToolContext,
     pictures: dict[int, bytes],
 ) -> PublishedFile:
-    task = context.task
+    task = context.run_state.task
     assert task is not None
     file = published_files.publish(
         context.database,
@@ -297,7 +299,7 @@ class _LeftAlone:
 
 
 async def _weekly(spec: DocumentSpec, context: ToolContext) -> _Carried | _LeftAlone | None:
-    task = context.task
+    task = context.run_state.task
     if spec.mode != "create" or Path(spec.name).suffix.lower() != ".docx" or task is None:
         return None
     routine = routines.of_task(context.database, tasks.root(context.database, task).id)

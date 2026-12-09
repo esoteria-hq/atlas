@@ -47,7 +47,7 @@ class UpdateRoutineProgressParams(BaseModel):
 
 
 def progress(args: JsonObject, context: ToolContext) -> str:
-    task = context.task
+    task = context.run_state.task
     if (
         task is None
         or task.parent_id
@@ -132,7 +132,7 @@ def read_delivered(args: JsonObject, context: ToolContext, routine_id: str) -> s
     if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
         return tool_error("Use a nonnegative delivery offset.")
     now = context.clock().timestamp()
-    task = context.task
+    task = context.run_state.task
     deliveries, more = routine_deliveries.delivered(
         context.database,
         routine_id,
@@ -213,7 +213,7 @@ def read_progress(args: JsonObject, context: ToolContext, card: execution_cards.
             more = more or len(items) > offset + 200
             ledger[key] = items[offset : offset + 200]
     memory["next_offset"] = offset + 200 if more else None
-    task = context.task
+    task = context.run_state.task
     memory["retries"] = {
         "used": routine_recovery.retries_used(context.database, task.id) if task else 0,
         "most": routine_recovery.MOST_RETRIES,

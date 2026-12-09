@@ -40,11 +40,11 @@ from atlas.tools.registry import (
 
 
 async def _publish(answer: JsonObject, context: ToolContext) -> str:
-    if not answer.get("path") or not answer.get("digest") or context.task is None:
+    if not answer.get("path") or not answer.get("digest") or context.run_state.task is None:
         return tool_error(str(answer.get("detail") or "No verified Screen frames were saved."))
     computer = computer_client(context)
     assert computer is not None
-    current = tasks.find(context.database, context.task.id)
+    current = tasks.find(context.database, context.run_state.task.id)
     if current is None:
         return tool_error("This task was deleted before capture publication.")
     owner = tasks.browser_owner(context.database, current)
@@ -76,7 +76,7 @@ NO_SCREEN = (
 
 
 async def _atlas_chrome_screenshot(context: ToolContext) -> str:
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("This task was deleted before capture publication.")
     try:
         picture = await ask_cloud_computer(
@@ -85,7 +85,7 @@ async def _atlas_chrome_screenshot(context: ToolContext) -> str:
         raw = base64.b64decode(picture.jpeg)
         file = published_files.publish(
             context.database,
-            task_id=context.task.id,
+            task_id=context.run_state.task.id,
             session_id=context.session_id,
             name="page-screenshot.jpg",
             content=raw,
@@ -162,12 +162,14 @@ async def page_pdf(args: JsonObject, context: ToolContext) -> str:
 
 
 async def record(args: JsonObject, context: ToolContext) -> str:
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("Choose an active task to record.")
     computer = computer_client(context)
     if computer is None:
         return tool_error(NO_CLOUD_COMPUTER)
-    identity = hashlib.sha256(f"{context.task.id}\0{context.tool_call_id}".encode()).hexdigest()
+    identity = hashlib.sha256(
+        f"{context.run_state.task.id}\0{context.run_state.tool_call_id}".encode()
+    ).hexdigest()
     seconds = count(args, "seconds", 10, at_most=cloud_capabilities().recording_seconds)
     try:
         answer = await ask_cloud_computer(
@@ -181,17 +183,17 @@ async def record(args: JsonObject, context: ToolContext) -> str:
         return await _finalize(computer, context, identity)
     except NoAnswer as error:
         return tool_error(
-            str(error), uncertain=True, task_id=context.task.id, recording_id=identity
+            str(error), uncertain=True, task_id=context.run_state.task.id, recording_id=identity
         )
     except (CloudComputerError, ValueError, OSError) as error:
         return tool_error(str(error))
 
 
 async def _collect(answer: JsonObject, context: ToolContext, identity: str) -> str:
-    assert context.task is not None
+    assert context.run_state.task is not None
     computer = computer_client(context)
     assert computer is not None
-    owner = tasks.browser_owner(context.database, context.task)
+    owner = tasks.browser_owner(context.database, context.run_state.task)
     while answer["status"] == "running":
         await or_stop(context, asyncio.sleep(0.5))  # noqa: TID251 - polls the cloud computer's running command
         answer = await or_stop(
@@ -207,7 +209,7 @@ async def _collect(answer: JsonObject, context: ToolContext, identity: str) -> s
         return json.dumps(
             {
                 "status": "paused",
-                "task_id": context.task.id,
+                "task_id": context.run_state.task.id,
                 "recording_id": identity,
                 "message": "Recording paused for protected control. Ask the user to Hand back, "
                 "then use PublishScreenRecording to resume and collect the saved result.",
@@ -218,8 +220,8 @@ async def _collect(answer: JsonObject, context: ToolContext, identity: str) -> s
 
 async def _finalize(computer: CloudComputer, context: ToolContext, identity: str) -> str:
     async def finish() -> str:
-        assert context.task is not None
-        owner = tasks.browser_owner(context.database, context.task)
+        assert context.run_state.task is not None
+        owner = tasks.browser_owner(context.database, context.run_state.task)
         answer = await computer.recordings.retained(
             owner.id,
             owner.epoch,
@@ -254,9 +256,11 @@ async def recover(args: JsonObject, context: ToolContext) -> str:
             raise ValueError("Choose the recording call_id shown in this task's steps.")
         identity = hashlib.sha256(f"{source.id}\0{steps[0]['call_id']}".encode()).hexdigest()
         can_resume = (
-            context.task is not None
-            and context.task.id == source.id
-            and tasks.owned(context.database, context.task, now=context.clock().timestamp())
+            context.run_state.task is not None
+            and context.run_state.task.id == source.id
+            and tasks.owned(
+                context.database, context.run_state.task, now=context.clock().timestamp()
+            )
         )
         owner = tasks.browser_owner(context.database, source)
         answer = await computer.recordings.recover(
@@ -272,11 +276,15 @@ async def recover(args: JsonObject, context: ToolContext) -> str:
                     "record/resume", {"recording_id": identity}, asker
                 ),
             )
-        return await _collect(answer, replace(context, task=source), identity)
+        return await _collect(
+            answer, replace(context, run_state=replace(context.run_state, task=source)), identity
+        )
     except (Stopped, asyncio.CancelledError):
         if identity is None:
             return tool_error("Recovery stopped before identifying its saved capture.")
-        return await _finalize(computer, replace(context, task=source), identity)
+        return await _finalize(
+            computer, replace(context, run_state=replace(context.run_state, task=source)), identity
+        )
     except (CloudComputerError, ValueError, OSError, KeyError) as error:
         return tool_error(str(error))
 

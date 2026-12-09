@@ -271,7 +271,7 @@ register(
 async def export(args: JsonObject, context: ToolContext) -> str:
     try:
         reach = selected_connection(context, "figma", text(args, "connection"))
-        task = context.task
+        task = context.run_state.task
         if task is None:
             return tool_error("Export a Figma design within a task so its file can be retained.")
         content, suffix, source = await reach.figma().export(
@@ -282,10 +282,10 @@ async def export(args: JsonObject, context: ToolContext) -> str:
             text(args, "image_ref"),
             min(20 * 1024 * 1024, config.cloud_capabilities().file_bytes),
         )
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
         if not tasks.owned(context.database, task, now=context.clock().timestamp()) or (
-            context.stopped and context.stopped.is_set()
+            context.run_state.stopped and context.run_state.stopped.is_set()
         ):
             return tool_error("The task stopped before the export could be published.")
         name = (

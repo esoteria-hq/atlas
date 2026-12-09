@@ -32,7 +32,7 @@ def closing_kind(database: sqlite3.Connection, task: tasks.Task | None) -> Closi
 
 
 async def stream(run: "RunContext", request: ModelRequest) -> AsyncGenerator[StreamPart]:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     if task is None:
         async with aclosing(run.control.model_call(run.transport.stream(request))) as parts:
             async for part in parts:

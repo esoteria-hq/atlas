@@ -64,7 +64,7 @@ async def propose_launch(context: ToolContext, reach: Reach, campaign_id: str) -
     """The tool's answer for launching the campaign Atlas made: a card proposed, or why not in
     words. Raises ProviderError, httpx errors."""
     found = await instantly_reads.campaign(reach, campaign_id)
-    if context.campaign_leads is not None:
+    if context.action.campaign_leads is not None:
         try:
             validate(found, await instantly_leads.campaign_leads(reach, campaign_id), context)
         except ValueError as error:
@@ -133,7 +133,7 @@ def _propose(context: ToolContext, reach: Reach, payload: JsonObject) -> Card:
     return approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         kind="instantly.send",
         payload=payload,

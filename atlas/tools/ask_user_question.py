@@ -158,7 +158,7 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
             " (they may always write their own answer). To get a file, ask for it in your"
             " message instead."
         )
-    if context.task is not None and asked_already(context):
+    if context.run_state.task is not None and asked_already(context):
         return tool_error(ONE_AT_A_TIME)
     happened = args.get("happened", "")
     if not isinstance(happened, str) or len(happened) > 2000:
@@ -171,19 +171,21 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
     if arrival is not None and carries_a_secret(arrival.reason):
         return tool_error("Keep credentials out of why the card is quiet.")
     card = None
-    if context.task:
-        destination = execution_cards.owning_card(context.database, context.task.id)
+    if context.run_state.task:
+        destination = execution_cards.owning_card(context.database, context.run_state.task.id)
         card = execution_cards.find(context.database, destination) if destination else None
     if card is None and ("useful_until" in args or "useful_until_why" in args):
         return tool_error(
             "useful_until is only for a question on a card of your own work; leave it out here."
         )
-    if context.task and card:
+    if context.run_state.task and card:
         source = execution_cards.given_words(context.database, context.session_id)
         if (
             happened.strip()
             and card_headings.unwritten_dollars(happened, source)
-            and execution_cards.owning_card(context.database, context.task.id, discussions=False)
+            and execution_cards.owning_card(
+                context.database, context.run_state.task.id, discussions=False
+            )
         ):
             return tool_error(
                 "What happened names a dollar figure no evidence in this work writes as money; "
@@ -193,7 +195,7 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
         item = _item_of(args, context, card)
         if isinstance(item, Refusal):
             return tool_error(item.why)
-        root = tasks.root(context.database, context.task).id
+        root = tasks.root(context.database, context.run_state.task).id
         moment = useful_until.read(args, context.database, card, root, context.clock().timestamp())
         if isinstance(moment, useful_until.Refusal):
             return tool_error(moment.why)
@@ -213,7 +215,7 @@ def ask_user_question(args: JsonObject, context: ToolContext) -> str:
                 open_item_notes.asked(
                     context.database,
                     item,
-                    context.tool_call_id,
+                    context.run_state.tool_call_id,
                     questions[0].question,
                     context.clock().timestamp(),
                 )
@@ -251,8 +253,8 @@ def _item_of(
     if card.open_item_id and named is None:
         named = card.open_item_id
     if named is None:
-        assert context.task is not None
-        root = tasks.root(context.database, context.task).id
+        assert context.run_state.task is not None
+        root = tasks.root(context.database, context.run_state.task).id
         if card.origin_kind == "routine" or not execution_cards.atlas_initiated(
             context.database, root
         ):
@@ -280,8 +282,8 @@ def asked_already(context: ToolContext) -> bool:
     or a SendToUser widget) already asked."""
     for message in reversed(active_messages(context.database, context.session_id)):
         calls = [call.call_id for call in message.tool_calls]
-        if context.tool_call_id in calls:
-            earlier = message.tool_calls[: calls.index(context.tool_call_id)]
+        if context.run_state.tool_call_id in calls:
+            earlier = message.tool_calls[: calls.index(context.run_state.tool_call_id)]
             return any(_asks(call.name, call.arguments) for call in earlier)
     return False
 

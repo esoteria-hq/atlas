@@ -110,7 +110,10 @@ def _call_tool(provider: str) -> Handler:
             found = await TARGETS[provider].of(args, context)
             assert found is not None
             reach = found.reach
-            if context.reviewed_card_id and args.get("_connection_id") != reach.connection.id:
+            if (
+                context.action.reviewed_card_id
+                and args.get("_connection_id") != reach.connection.id
+            ):
                 raise _Refused("The prepared connection changed; nothing was written.")
             if held_back(reach.connection, method.product):
                 raise _Refused(
@@ -135,7 +138,11 @@ def _call_tool(provider: str) -> Handler:
             return _propose(
                 context, reach, provider, method, url, query, body, text(args, "summary")
             )
-        if not method.reads and context.task is not None and context.reviewed_card_id is None:
+        if (
+            not method.reads
+            and context.run_state.task is not None
+            and context.action.reviewed_card_id is None
+        ):
             from atlas.tools.action_review import propose
 
             return propose(
@@ -181,8 +188,8 @@ async def _at_once(
     if method.edits and reach.connection.provider == "microsoft":
         return await edited_at_once(context, reach, file_id)
     if (
-        context.task is not None
-        and context.authority_guard is not None
+        context.run_state.task is not None
+        and context.decision.authority_guard is not None
         and (method.makes or method.edits)
     ):
         return True
@@ -259,7 +266,7 @@ def _propose(
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         kind=request_kind(provider),
         payload={"method": method.id, "url": url, "query": query, "body": body},

@@ -30,15 +30,15 @@ from atlas.tools.untrusted import carries_a_secret
 
 
 async def generate(args: JsonObject, context: ToolContext) -> str:
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("Brief generation is unavailable on this surface.")
-    return await context.routine_control("GenerateBrief", args, context)
+    return await context.decision.routine_control("GenerateBrief", args, context)
 
 
 async def read(args: JsonObject, context: ToolContext) -> str:
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("Brief reads are unavailable on this surface.")
-    return await context.routine_control("ReadBrief", args, context)
+    return await context.decision.routine_control("ReadBrief", args, context)
 
 
 type _BriefKind = Literal["morning", "pre", "post"]
@@ -160,13 +160,13 @@ register(
 
 
 async def transcript(args: JsonObject, context: ToolContext) -> str:
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("A transcript is available only within its write-up task.")
     try:
         offset, length = args.get("offset", 0), args.get("length", 16000)
         if type(offset) is not int or type(length) is not int:
             raise ValueError("Use integer transcript offsets and lengths.")
-        result = briefs.transcript(context.database, context.task.id, offset, length)
+        result = briefs.transcript(context.database, context.run_state.task.id, offset, length)
         return json.dumps(result)
     except ValueError as error:
         return tool_error(str(error))
@@ -196,7 +196,7 @@ def category(args: JsonObject, context: ToolContext) -> str:
     """The brief's card's Grow, Save or Answer with its reason, as Atlas chose it, and a morning
     brief's headline, its title; refused whole out of shape, outside a brief's own run, a headline
     for a meeting's brief, or naming a dollar figure nothing the brief read writes."""
-    task = context.task
+    task = context.run_state.task
     if task is None or not execution_cards.is_brief(context.database, task.id):
         return tool_error("Only a brief's own run says what its card is worth to the user.")
     chosen, reason, headline = args.get("category"), args.get("reason"), args.get("headline")
@@ -245,7 +245,9 @@ def category(args: JsonObject, context: ToolContext) -> str:
 def _refused_quiet(context: ToolContext, quiet: object) -> str:
     if not isinstance(quiet, bool):
         return "quiet is true or false."
-    task = tasks.find(context.database, context.task.id) if context.task else None
+    task = (
+        tasks.find(context.database, context.run_state.task.id) if context.run_state.task else None
+    )
     if briefs.kind_of_run(context.database, task.id if task else "") != "pre":
         return "Only a meeting's brief can be quiet; this one reaches the user."
     if task is None or task.trigger != "event":

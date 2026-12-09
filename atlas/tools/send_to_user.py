@@ -244,9 +244,9 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
     if message.type == "text" and _repeats_this_turn(context, message.content):
         return tool_error(REPEATED)
     if (
-        context.task is not None
+        context.run_state.task is not None
         and card_claims.points_at_a_card(message.content)
-        and card_claims.holds_the_turn(context.database, context.task)
+        and card_claims.holds_the_turn(context.database, context.run_state.task)
     ):
         return tool_error(card_claims.CARD_SPEAKS_FOR_ITSELF)
     if message.cards:
@@ -426,7 +426,7 @@ def _named_beside(context: ToolContext) -> list[str]:
         (
             message
             for message in reversed(active_messages(context.database, context.session_id))
-            if any(call.call_id == context.tool_call_id for call in message.tool_calls)
+            if any(call.call_id == context.run_state.tool_call_id for call in message.tool_calls)
         ),
         None,
     )
@@ -457,7 +457,7 @@ def _on_the_mac(path: str, moved: frozenset[str]) -> bool:
 
 
 def _handed_over(file: published_files.PublishedFile, context: ToolContext) -> str | None:
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return "there is no task here to attach it for."
     if file.session_id == task.session_id:
@@ -473,7 +473,7 @@ def _handed_over(file: published_files.PublishedFile, context: ToolContext) -> s
 
 
 async def _published(path: str, context: ToolContext) -> published_files.PublishedFile | str:
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return "there is no task here to publish it for."
     if computer_client(context) is None or not cloud_computer_configured():
@@ -496,7 +496,7 @@ async def _published(path: str, context: ToolContext) -> published_files.Publish
 async def _still_the_file(
     earlier: published_files.PublishedFile, path: str, context: ToolContext
 ) -> bool:
-    task, computer = context.task, computer_client(context)
+    task, computer = context.run_state.task, computer_client(context)
     if task is None or computer is None:
         return False
     try:
@@ -513,7 +513,7 @@ async def _still_the_file(
 
 
 def _published_here(path: str, context: ToolContext) -> published_files.PublishedFile | None:
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return None
     return next(

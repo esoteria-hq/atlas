@@ -41,7 +41,7 @@ async def mac_contacts_find(args: JsonObject, context: ToolContext) -> str:
 async def mac_people(context: ToolContext, query: str, limit: int) -> tuple[list[JsonObject], str]:
     """The people in Contacts on the Mac that has it switched on, for `contacts_find`, and why
     there are none when it couldn't say (empty when no Mac has Contacts on)."""
-    devices = context.devices
+    devices = context.services.devices
     if devices is None or not devices.switched_on("mac_contacts"):
         return [], ""
     try:
@@ -50,7 +50,7 @@ async def mac_people(context: ToolContext, query: str, limit: int) -> tuple[list
             "contacts.find",
             {"query": query, "limit": limit},
             within_s=_WITHIN_S,
-            stopped=context.stopped,
+            stopped=context.run_state.stopped,
             changes=False,
         )
     except Refused as refused:

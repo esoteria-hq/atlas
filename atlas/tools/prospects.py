@@ -82,7 +82,7 @@ async def prospects_find(args: JsonObject, context: ToolContext) -> str:
         search=search.filters(),
         people=found.people,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         now=context.clock().timestamp(),
     )
     listed = made.list

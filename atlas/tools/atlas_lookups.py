@@ -210,7 +210,7 @@ def _people(args: JsonObject, context: ToolContext) -> tuple[ProspectList, int] 
         search={},
         people=people,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         now=context.clock().timestamp(),
     )
     return made.list, made.left_out

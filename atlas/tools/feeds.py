@@ -25,7 +25,7 @@ from atlas.tools.untrusted import FROM_THE_WEB
 
 async def read(args: JsonObject, context: ToolContext) -> str:
     try:
-        if context.task is None:
+        if context.run_state.task is None:
             raise ValueError("Public feed reads require an owned task.")
         feed = public_feeds.find(context.database, text(args, "feed_id") or "")
         page = await ask_whole_cloud_computer(
@@ -46,7 +46,7 @@ async def read(args: JsonObject, context: ToolContext) -> str:
         public_feeds.observed(
             context.database,
             feed,
-            context.task,
+            context.run_state.task,
             context.clock().timestamp(),
             page.observed_at,
             page.etag,

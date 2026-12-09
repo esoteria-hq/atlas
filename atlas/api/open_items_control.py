@@ -93,14 +93,17 @@ def _invoke(
             parsed.get("item"), dict
         ):
             item = open_items.get(context.database, parsed["item"]["id"])
-            assert item is not None and context.task is not None
+            assert item is not None and context.run_state.task is not None
             _keep_authority(
-                item, _Setter(context.database, context.task, context.clock().timestamp())
+                item, _Setter(context.database, context.run_state.task, context.clock().timestamp())
             )
             if item.status == "open" and not rep_directed(context):
-                execution_cards.claim(context.database, context.task.id, item.id)
+                execution_cards.claim(context.database, context.run_state.task.id, item.id)
                 open_item_runs.touch(
-                    context.database, context.task, [item.id], now=context.clock().timestamp()
+                    context.database,
+                    context.run_state.task,
+                    [item.id],
+                    now=context.clock().timestamp(),
                 )
         if args.get("action") == "resolve":
             result = _stop_routines(result, context, stopped)
@@ -111,13 +114,13 @@ def _stop_routines(
     result: str, context: ToolContext, stopped: list[open_item_routines.Stopped]
 ) -> str:
     parsed = json.loads(result)
-    if not isinstance(parsed.get("item"), dict) or context.task is None:
+    if not isinstance(parsed.get("item"), dict) or context.run_state.task is None:
         return result
     item = open_items.get(context.database, parsed["item"]["id"])
     assert item is not None
     stopped.extend(
         open_item_routines.stop_for(
-            context.database, item, context.task, context.clock().timestamp()
+            context.database, item, context.run_state.task, context.clock().timestamp()
         )
     )
     parsed["stopped_routines"] = [
@@ -129,11 +132,11 @@ def _stop_routines(
 def rep_directed(context: ToolContext) -> bool:
     """Whether the user is directing this work: their chat or Compose, or their own discussion of a
     card. Atlas-started work, including a workflow admitted for an event, is not."""
-    if context.trigger in {"chat", "compose"}:
+    if context.run_state.trigger in {"chat", "compose"}:
         return True
-    if context.task is None:
+    if context.run_state.task is None:
         return False
-    root = tasks.root(context.database, context.task)
+    root = tasks.root(context.database, context.run_state.task)
     return execution_cards.rep_discussion(context.database, root.id, root.session_id)
 
 

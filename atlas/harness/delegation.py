@@ -90,7 +90,7 @@ class Delegations:
         self.steer = steer
 
     async def invoke(self, name: str, args: JsonObject, context: ToolContext) -> str:
-        parent = context.task
+        parent = context.run_state.task
         if parent is None or not tasks.owned(self.database, parent, now=self.now()):
             return tool_error("This task no longer owns its execution.")
         children = tasks.children(self.database, parent.id)
@@ -162,7 +162,11 @@ class Delegations:
         self, subagent_type: SubagentType, readonly: bool, parent: tasks.Task, context: ToolContext
     ) -> frozenset[str]:
         return subagent_tools(
-            self.database, subagent_type, readonly=readonly, parent=parent, offered=context.offered
+            self.database,
+            subagent_type,
+            readonly=readonly,
+            parent=parent,
+            offered=context.catalog.offered,
         )
 
     def _of_the_conversation(self, parent: tasks.Task) -> list[tasks.Task]:
@@ -220,7 +224,7 @@ class Delegations:
             ancestor, depth = found, depth + 1
         if depth > policy.delegation_depth:
             return tool_error("This task has reached the configured delegation depth.")
-        started = _started(args, context.offered)
+        started = _started(args, context.catalog.offered)
         if isinstance(started, str):
             return tool_error(started)
         subagent_type, description, prompt, readonly = started
@@ -245,8 +249,8 @@ class Delegations:
                 "finishes."
             )
         permitted = self._permitted(subagent_type, readonly, parent, context)
-        lacks = _lacks(prompt, subagent_type, readonly, context.offered - permitted)
-        key = parent.id + ":" + context.tool_call_id
+        lacks = _lacks(prompt, subagent_type, readonly, context.catalog.offered - permitted)
+        key = parent.id + ":" + context.run_state.tool_call_id
         previous = tasks.delegated(self.database, key)
         if previous:
             return json.dumps(self._view(parent, previous))

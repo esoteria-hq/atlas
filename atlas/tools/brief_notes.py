@@ -29,7 +29,11 @@ _ITS_OWN_SKILL = (
 
 
 def note(args: JsonObject, context: ToolContext) -> str:
-    if context.task is None or context.task.parent_id or not users_own_conversation(context):
+    if (
+        context.run_state.task is None
+        or context.run_state.task.parent_id
+        or not users_own_conversation(context)
+    ):
         return tool_error(
             "Change a brief only at the user's request in chat or their reply on a card."
         )

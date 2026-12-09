@@ -111,8 +111,8 @@ async def notes_append(args: JsonObject, context: ToolContext) -> str:
             "notes.append",
             None,
             None,
-            context.tool_call_id,
-            context.task.id if context.task else None,
+            context.run_state.tool_call_id,
+            context.run_state.task.id if context.run_state.task else None,
             context.clock().timestamp(),
         )
         message = f"Added to the end of “{note['title']}”."
@@ -120,7 +120,7 @@ async def notes_append(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose_on_device(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         device_id=answered.device_id,
         device_name=answered.device_name,
         kind="notes.append",

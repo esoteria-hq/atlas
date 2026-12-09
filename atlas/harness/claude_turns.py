@@ -151,7 +151,9 @@ async def claude_turns(
     while True:
         async for compacted in compress_due(run):
             yield compacted
-        run.skill_note = await skill_context_prompt(replace(run.tool_context, offered=offered))
+        run.skill_note = await skill_context_prompt(
+            replace(run.tool_context, catalog=replace(run.tool_context.catalog, offered=offered))
+        )
         for taken in await take_corrections(run, cut=None):
             yield taken
         conversation_notes.write(run, False)
@@ -172,7 +174,7 @@ async def claude_turns(
 
 
 def _steps_left(run: "RunContext") -> int:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     spent = tasks.find(run.connection, task.id) if task else None
     return execution_policy().iterations - (spent.iterations if spent else 0)
 
@@ -388,7 +390,7 @@ class _Turn:
 
     async def _step(self, asked: _Asked) -> AsyncGenerator[RunEvent]:
         run, call = self._run, asked.call
-        task = run.tool_context.task
+        task = run.tool_context.run_state.task
         if not self._save(stored.Message("assistant", self._words, tool_calls=[call])):
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
@@ -428,7 +430,7 @@ class _Turn:
             yield event
 
     def _after(self, asked: _Asked, done: ToolComplete | None, before: str) -> list[RunEvent]:
-        run, task = self._run, self._run.tool_context.task
+        run, task = self._run, self._run.tool_context.run_state.task
         current = tasks.find(run.connection, task.id) if task else None
         if run.control.stop_requested:
             self._ended = True
@@ -508,7 +510,7 @@ class _Turn:
         return (filtered(words) if filtered else words), to_type
 
     def _save(self, message: stored.Message) -> bool:
-        run, task = self._run, self._run.tool_context.task
+        run, task = self._run, self._run.tool_context.run_state.task
         message = replace(
             stopped_calls.kept(run, message),
             tool_calls=[safe_call(call) for call in message.tool_calls],

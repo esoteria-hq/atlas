@@ -27,11 +27,11 @@ from atlas.tools.registry import (
 async def sync(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if campaign is None or context.task is None:
+        if campaign is None or context.run_state.task is None:
             raise ValueError("Choose a retained campaign in an active task.")
         if not campaign.plan.crm_sync or not campaign.plan.crm_connection_id:
             return json.dumps({"status": "not_configured", "incomplete": False, "updated": 0})
-        if not {"EditCrmRecord", "RecordCampaignInCrm"} <= context.offered:
+        if not {"EditCrmRecord", "RecordCampaignInCrm"} <= context.catalog.offered:
             raise ValueError(
                 "This task needs the selected CRM connection and record-keeping tools."
             )
@@ -114,9 +114,9 @@ async def sync(args: JsonObject, context: ToolContext) -> str:
 async def _authorize_sync(
     campaign_id: str, reach: Reach, retry_failed: bool, context: ToolContext
 ) -> None:
-    if context.authorize is None:
+    if context.decision.authorize is None:
         raise ValueError("Current requested CRM synchronization scope is required.")
-    decision = await context.authorize(
+    decision = await context.decision.authorize(
         "RecordCampaignInCrm",
         {
             "campaign_id": campaign_id,

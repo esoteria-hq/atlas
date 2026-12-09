@@ -13,7 +13,7 @@ from atlas.devices.devices import ENGINE_DEVICE_ID, Devices, JsonObject
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.mac_files_own import open_folders
-from atlas.tools.tool_context import ToolContext
+from atlas.tools.tool_context import ServiceContext, ToolContext
 
 
 class _Line:
@@ -46,7 +46,10 @@ def test_own_work_names_a_folder_the_system_keeps_elsewhere_where_it_is(
             files_open=["desktop", "documents"],
         )
 
-        reach = open_folders(ToolContext("s-1", MemoryStore(), database, devices=devices), None)
+        reach = open_folders(
+            ToolContext("s-1", MemoryStore(), database, services=ServiceContext(devices=devices)),
+            None,
+        )
 
     assert reach is not None
     assert reach.folders == ["~/Desktop", "~/OneDrive/Documents"]

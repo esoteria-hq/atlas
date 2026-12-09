@@ -49,7 +49,7 @@ _NOT_ATLAS = (
 
 
 def _a_slack_change(tool: Declaration) -> bool:
-    return tool.namespace == "slack" and tool.effects.review == "card"
+    return tool.exposure.namespace == "slack" and tool.governance.effects.review == "card"
 
 
 def slack_changes() -> frozenset[str]:

@@ -11,6 +11,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.atlas_data import execute
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext, ServiceContext
 from tests.api.atlas_data_cases import AT_PERSON, DataBlitz, paid
 from tests.api.atlas_data_cases import configured as configured
 from tests.api.atlas_data_cases import fake_blitz as fake_blitz
@@ -152,7 +153,11 @@ async def test_stop_fences_free_utilities_before_dispatch(fake_blitz: DataBlitz)
     stopped.set()
     with closing(connect()) as database:
         context = ToolContext(
-            "not-started", MemoryStore(), database, blitz=fake_blitz.client(), stopped=stopped
+            "not-started",
+            MemoryStore(),
+            database,
+            services=ServiceContext(blitz=fake_blitz.client()),
+            run_state=RunContext(stopped=stopped),
         )
         result = json.loads(await execute(OPERATIONS["GetPartnerStatus"], {}, context))
     assert "Stop" in result["error"]

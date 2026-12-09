@@ -35,7 +35,7 @@ async def sync(args: JsonObject, context: ToolContext) -> str:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
         if (
             campaign is None
-            or context.task is None
+            or context.run_state.task is None
             or args.get("expected_revision") != campaign.revision
         ):
             raise ValueError("Read the current campaign revision in an active correction task.")
@@ -79,7 +79,7 @@ async def sync(args: JsonObject, context: ToolContext) -> str:
             context.clock(),
             campaign_providers.historical_recipients(context.database, campaign.id),
         )
-        nested = replace(context, campaign_leads=leads)
+        nested = replace(context, action=replace(context.action, campaign_leads=leads))
         results: list[JsonObject] = []
         for method, item_id, body in commands:
             result = await _perform(campaign, reach, method, item_id, body, nested)
@@ -91,8 +91,8 @@ async def sync(args: JsonObject, context: ToolContext) -> str:
         compare(current, remaining, campaign.plan, sequence, leads, context.clock())
         campaigns.require_owner(
             context.database,
-            context.task,
-            context.instruction_revision,
+            context.run_state.task,
+            context.run_state.instruction_revision,
             context.clock().timestamp(),
         )
         campaign_providers.prepared(
@@ -214,7 +214,7 @@ async def _perform(
     body: JsonObject,
     context: ToolContext,
 ) -> JsonObject:
-    assert context.task is not None
+    assert context.run_state.task is not None
     arguments = {
         "method": method,
         "id": item_id,
@@ -222,8 +222,8 @@ async def _perform(
         "connection_id": reach.connection.id,
     }
     if (
-        context.authorize is None
-        or await context.authorize(
+        context.decision.authorize is None
+        or await context.decision.authorize(
             "stacked_sales_action",
             {
                 "kind": "owned campaign correction",
@@ -241,8 +241,8 @@ async def _perform(
     receipt = campaign_operations.begin(
         context.database,
         campaign,
-        context.task,
-        context.instruction_revision,
+        context.run_state.task,
+        context.run_state.instruction_revision,
         "EditInstantlyCampaignQueue",
         arguments,
         ("draft", "sending"),
@@ -252,8 +252,8 @@ async def _perform(
     )
     if receipt["reused"]:
         return displayed(receipt, context)
-    task = context.task
-    prior = context.authority_guard
+    task = context.run_state.task
+    prior = context.decision.authority_guard
 
     def guard() -> None:
         if prior:
@@ -262,7 +262,7 @@ async def _perform(
             context.database,
             campaign,
             task,
-            context.instruction_revision,
+            context.run_state.instruction_revision,
             context.clock().timestamp(),
             historical=True,
         )
@@ -275,7 +275,7 @@ async def _perform(
             campaign_progress.people(context.database, campaign.plan, campaign.id),
             context,
         )
-        if current_leads != context.campaign_leads:
+        if current_leads != context.action.campaign_leads:
             raise AuthorityChanged("Recipients or drafts changed during paused queue correction.")
 
     from atlas.authority import guarded

@@ -41,7 +41,7 @@ _THROUGH_THE_ENGINE = (
 
 
 def list_machines(_args: JsonObject, context: ToolContext) -> str:
-    devices = context.devices
+    devices = context.services.devices
     on_line = devices.on_line() if devices is not None else frozenset[str]()
     listed = stored.listed(context.database)
     engine = next((d for d in listed if d.id == ENGINE_DEVICE_ID), None)

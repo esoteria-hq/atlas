@@ -72,7 +72,7 @@ async def crm_change(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         kind="crm.change",
         payload=payload,

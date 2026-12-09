@@ -57,7 +57,7 @@ def leave_note(args: JsonObject, context: ToolContext) -> str:
         left_by=_left_by(context),
         now=context.clock().timestamp(),
         session_id=_users_session(context),
-        task_id=context.task.id if context.task else None,
+        task_id=context.run_state.task.id if context.run_state.task else None,
     )
     return json.dumps({"note": note.id, "message": _LEFT.format(id=note.id)})
 
@@ -75,7 +75,7 @@ def settle_note(args: JsonObject, context: ToolContext) -> str:
             note,
             outcome,
             why=why,
-            reading=context.task.id if context.task else None,
+            reading=context.run_state.task.id if context.run_state.task else None,
             now=context.clock().timestamp(),
         )
     except NotPending:
@@ -88,9 +88,9 @@ def _left_by(context: ToolContext) -> LeftBy:
 
 
 def _users_session(context: ToolContext) -> str | None:
-    if context.task is None:
+    if context.run_state.task is None:
         return context.session_id or None
-    return tasks.root(context.database, context.task).session_id
+    return tasks.root(context.database, context.run_state.task).session_id
 
 
 def _guard_note(context: ToolContext, texts: tuple[str, ...]) -> str | None:

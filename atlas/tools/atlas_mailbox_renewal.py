@@ -23,7 +23,7 @@ def atlas_mailbox_renewal(args: JsonObject, context: ToolContext) -> str:
         made = mailbox_renewals.asked_for(
             context.database,
             session_id=context.session_id,
-            tool_call_id=context.tool_call_id,
+            tool_call_id=context.run_state.tool_call_id,
             months=args.get("months"),
             prices=config.price_list(),
             now=context.clock().timestamp(),

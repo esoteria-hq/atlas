@@ -55,7 +55,7 @@ async def _launch(args: JsonObject, context: ToolContext) -> str:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
         if (
             campaign is None
-            or context.task is None
+            or context.run_state.task is None
             or args.get("expected_revision") != campaign.revision
         ):
             raise ValueError("Read the current campaign revision in an active task.")
@@ -99,7 +99,7 @@ async def _launch(args: JsonObject, context: ToolContext) -> str:
                     "This provider launch is not due; use the bounded routine scheduler."
                 )
         reach = _sender(campaign, context)
-        if not {"CreateInstantlyCampaign", "LaunchInstantlyCampaign"} <= context.offered:
+        if not {"CreateInstantlyCampaign", "LaunchInstantlyCampaign"} <= context.catalog.offered:
             raise ValueError("This task does not permit owned provider campaign creation/launch.")
         people = campaign_progress.people(context.database, plan, campaign.id)
         if not people or not plan.sequence or not plan.sender_accounts:
@@ -109,12 +109,15 @@ async def _launch(args: JsonObject, context: ToolContext) -> str:
         leads, sequence = provider_preparation(campaign, people, context)
         nested = replace(
             context,
-            campaign_leads=leads,
-            action_evidence={
-                "campaign": asdict(campaign.plan),
-                "personalized_provider_leads": leads,
-                "provider_sequence": sequence,
-            },
+            action=replace(
+                context.action,
+                campaign_leads=leads,
+                action_evidence={
+                    "campaign": asdict(campaign.plan),
+                    "personalized_provider_leads": leads,
+                    "provider_sequence": sequence,
+                },
+            ),
         )
         if existing:
             if existing["leads"] != leads or existing["sequence"] != sequence:
@@ -174,7 +177,7 @@ async def _create(
         arguments,
         ("draft",),
         connection_id,
-        replace(context, campaign_leads=leads),
+        replace(context, action=replace(context.action, campaign_leads=leads)),
         identity="provider-preparation:" + str(campaign.revision),
         check=lambda: _same(campaign, leads, sequence, context),
     )
@@ -223,8 +226,8 @@ async def _getting_ready(campaign: Campaign, reach: Reach, context: ToolContext)
         ) from error
     if readiness.every:
         return None
-    if context.task is not None:
-        tasks.pause(context.database, context.task, mailbox_readiness.WAITING)
+    if context.run_state.task is not None:
+        tasks.pause(context.database, context.run_state.task, mailbox_readiness.WAITING)
     message = (
         f"The Atlas mailboxes are getting ready to send: {readiness.ready:,} of"
         f" {readiness.of:,} are ready. Nothing was made or sent yet: this task waits for them and"

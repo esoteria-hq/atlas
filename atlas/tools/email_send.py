@@ -120,7 +120,7 @@ async def propose_email(args: JsonObject, context: ToolContext) -> str:
         context.database,
         waiting,
         session=context.session_id,
-        task=context.task,
+        task=context.run_state.task,
         payload=email.payload(),
     ):
         return json.dumps(
@@ -135,7 +135,7 @@ async def propose_email(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=email.reach,
         kind="email.send",
         payload=email.payload(),
@@ -262,7 +262,7 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
 
 async def _written(args: JsonObject, context: ToolContext) -> _Email:
     email = await _described(args, context)
-    if stackless_campaigns.funded_send(context.database, context.tool_call_id) is None:
+    if stackless_campaigns.funded_send(context.database, context.run_state.tool_call_id) is None:
         return email
     address = business_address()
     if address is None:

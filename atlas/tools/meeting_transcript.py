@@ -45,16 +45,17 @@ def read(args: JsonObject, context: ToolContext) -> str:
     if record is None:
         return tool_error("This recording is unavailable in the current profile.")
     meeting = meetings.meeting(context.database, record["meeting_id"])
-    if context.provider_connection_ids is not None and (
-        meeting is None or meeting.get("connection_id") not in context.provider_connection_ids
+    if context.action.provider_connection_ids is not None and (
+        meeting is None
+        or meeting.get("connection_id") not in context.action.provider_connection_ids
     ):
         return tool_error("This meeting is outside the permitted source accounts.")
     if record["state"] != "ready":
         return json.dumps(
             {"state": record["state"], "problem": record["problem"], "complete": False}
         )
-    if context.authority_guard:
-        context.authority_guard()
+    if context.decision.authority_guard:
+        context.decision.authority_guard()
     source = json.dumps(record["turns"], ensure_ascii=False)
     end = min(len(source), offset + length)
     return json.dumps(

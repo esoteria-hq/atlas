@@ -177,9 +177,9 @@ async def _undo(args: JsonObject, context: ToolContext) -> str:
     ]
     closed: list[str] = []
     ask = rolodex_history.ask_of(change)
-    if (ask or taken) and context.routine_control is not None:
+    if (ask or taken) and context.decision.routine_control is not None:
         told = {"ask": ask or "", "cards": taken}
-        answered = await context.routine_control("rolodex_undone", told, context)
+        answered = await context.decision.routine_control("rolodex_undone", told, context)
         closed = json.loads(answered).get("closed_open_items", [])
     gone = [path for path in commit.paths if pages.read(path) is None]
     back = [path for path in commit.paths if path not in gone]
@@ -224,7 +224,9 @@ def _undo_tied(args: JsonObject) -> str | None:
 def _forget_checked(
     args: JsonObject, context: ToolContext
 ) -> tuple[str, list[str], list[str]] | str:
-    if (context.task and context.task.toolset != _FORGETS_IN) or not _may_change_pages(context):
+    if (
+        context.run_state.task and context.run_state.task.toolset != _FORGETS_IN
+    ) or not _may_change_pages(context):
         return tool_error(_FORGET_IN_CHAT)
     why = text(args, "why")
     lines, paths = _texts(args.get("lines") or []), _texts(args.get("pages") or [])
@@ -352,7 +354,7 @@ def _prepared(
         return tool_error(_RULES_WITH_THE_USER)
     if refused := _unmarked(changes, word):
         return tool_error(refused)
-    if context.reviewed_card_id is not None:
+    if context.action.reviewed_card_id is not None:
         changes = as_allowed(changes)
     if tied := still_tied(changes):
         return tool_error(tied)
@@ -433,18 +435,21 @@ def _may_change_pages(context: ToolContext) -> bool:
 
 
 def _reading(context: ToolContext) -> str | None:
-    task = context.task
+    task = context.run_state.task
     return task and rolodex_readings.held_by(context.database, task.id, task.toolset)
 
 
 def _checking(context: ToolContext) -> bool:
-    return context.task is not None and context.task.toolset == rolodex_readings.CHECK_TOOLSET
+    return (
+        context.run_state.task is not None
+        and context.run_state.task.toolset == rolodex_readings.CHECK_TOOLSET
+    )
 
 
 def _ask(context: ToolContext) -> str | None:
-    if context.task is None or context.trigger not in {"chat", "compose"}:
+    if context.run_state.task is None or context.run_state.trigger not in {"chat", "compose"}:
         return None
-    return context.task.id
+    return context.run_state.task.id
 
 
 _ACTIONS: dict[str, Handler] = {

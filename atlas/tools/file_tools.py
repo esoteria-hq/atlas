@@ -112,7 +112,7 @@ class _Search:
 async def read(args: JsonObject, context: ToolContext) -> str:
     if text(args, "machineId") and not _money_check(context):
         return await read_on_mac(args, context)
-    where = _within_reach(_where(text(args, "path"), context.task), context)
+    where = _within_reach(_where(text(args, "path"), context.run_state.task), context)
     if isinstance(where, str):
         return tool_error(where)
     offset = offset_of(args)
@@ -182,25 +182,25 @@ async def _looked_at(path: str, context: ToolContext) -> str:
 
 
 def _holder(context: ToolContext, name: str) -> str:
-    if context.task is None or name in saved_results.names(context.session_id):
+    if context.run_state.task is None or name in saved_results.names(context.session_id):
         return context.session_id
-    for session_id in tasks.family_sessions(context.database, context.task):
+    for session_id in tasks.family_sessions(context.database, context.run_state.task):
         if name in saved_results.names(session_id):
             return session_id
     return context.session_id
 
 
 def _retained(context: ToolContext, name: str) -> tuple[str, ...] | None:
-    if context.task is None or not _SOURCE_ID.fullmatch(name):
+    if context.run_state.task is None or not _SOURCE_ID.fullmatch(name):
         return None
-    return task_sources.source_lines(context.database, context.task, name)
+    return task_sources.source_lines(context.database, context.run_state.task, name)
 
 
 async def search_files(args: JsonObject, context: ToolContext) -> str:
     pattern = text(args, "pattern")
     if pattern is None:
         return tool_error("pattern is required: a regular expression, or a file name for files.")
-    where = _within_reach(_where(text(args, "path") or SAVED, context.task), context)
+    where = _within_reach(_where(text(args, "path") or SAVED, context.run_state.task), context)
     if isinstance(where, str):
         return tool_error(where)
     search = _Search(
@@ -221,7 +221,7 @@ async def search_files(args: JsonObject, context: ToolContext) -> str:
 
 
 async def write_file(args: JsonObject, context: ToolContext) -> str:
-    where = _writable(text(args, "path"), context.task)
+    where = _writable(text(args, "path"), context.run_state.task)
     if isinstance(where, str):
         return tool_error(where)
     content = exact_text(args, "content")
@@ -242,7 +242,7 @@ async def write_file(args: JsonObject, context: ToolContext) -> str:
 
 
 async def patch(args: JsonObject, context: ToolContext) -> str:
-    where = _writable(text(args, "path"), context.task)
+    where = _writable(text(args, "path"), context.run_state.task)
     if isinstance(where, str):
         return tool_error(where)
     old, new = exact_text(args, "old_string"), exact_text(args, "new_string")
@@ -263,7 +263,7 @@ async def patch(args: JsonObject, context: ToolContext) -> str:
 
 
 async def delete_file(args: JsonObject, context: ToolContext) -> str:
-    where = _writable(text(args, "path"), context.task)
+    where = _writable(text(args, "path"), context.run_state.task)
     if isinstance(where, str):
         return tool_error(where)
     if where.folder == "notepad":

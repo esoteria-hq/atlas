@@ -27,9 +27,9 @@ async def invoke(
     agent: Agent, accounts: RunAccounts, name: str, args: JsonObject, context: ToolContext
 ) -> str:
     """`UpdateRoutine` in any run; `ReadRoutineSource` only in the user's own conversations."""
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("Routines are set up and changed only from a run.")
-    connection = ToolConnection(context.database, agent, accounts, context.devices)
+    connection = ToolConnection(context.database, agent, accounts, context.services.devices)
     if name == UPDATE_ROUTINE:
         return await routine_tool.invoke(connection, args, context)
     if not routine_tool.the_users_own(context):

@@ -63,7 +63,7 @@ def task_note(
             task,
             {message.tool_call_id for message in history if message.tool_call_id},
             now=as_of,
-            tool_names=capability_names(tools, context.tool_catalog) if context else (),
+            tool_names=capability_names(tools, context.catalog.tool_catalog) if context else (),
             context=context,
             evidence=evidence,
             terms_in_prompt=TASK_NOTE_TERMS in frozen_prompt,
@@ -98,7 +98,9 @@ def task_note(
                 running=task and task.id,
             ),
             coding_job_news.in_the_chat(database, task.session_id)
-            if task and context and SEND_TO_USER in capability_names(tools, context.tool_catalog)
+            if task
+            and context
+            and SEND_TO_USER in capability_names(tools, context.catalog.tool_catalog)
             else "",
         )
         if part

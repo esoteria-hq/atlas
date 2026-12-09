@@ -62,7 +62,7 @@ async def control(
         accounts,
         context.database,
         str(args["ask"]),
-        closer=context.task.id if context.task else "",
+        closer=context.run_state.task.id if context.run_state.task else "",
         now=context.clock().timestamp(),
     )
     return json.dumps({"closed_open_items": closed})

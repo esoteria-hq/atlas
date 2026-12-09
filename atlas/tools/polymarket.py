@@ -51,7 +51,7 @@ class ReadPolymarketOrderBookParams(BaseModel):
 async def events(args: JsonObject, context: ToolContext) -> str:
     if not config.public_research_enabled("polymarket"):
         return tool_error("Enable Polymarket on Connectors before researching it.")
-    if not isinstance(context.providers, Providers):
+    if not isinstance(context.services.providers, Providers):
         return tool_error("Public research transport is unavailable.")
     try:
         limit = count(args, "limit", 10, at_most=50)
@@ -62,7 +62,7 @@ async def events(args: JsonObject, context: ToolContext) -> str:
             if cursor
             else 0
         )
-        result = await polymarket.events(context.providers.public_http, limit, offset)
+        result = await polymarket.events(context.services.providers.public_http, limit, offset)
         if continuation := result.get("next_cursor"):
             result["next_cursor"] = research_cursors.pack(
                 scope, str(continuation), context.clock().timestamp()
@@ -103,11 +103,11 @@ register(
 async def read(args: JsonObject, context: ToolContext) -> str:
     if not config.public_research_enabled("polymarket"):
         return tool_error("Enable Polymarket on Connectors before researching it.")
-    if not isinstance(context.providers, Providers):
+    if not isinstance(context.services.providers, Providers):
         return tool_error("Public research transport is unavailable.")
     try:
         result = await polymarket.detail(
-            context.providers.public_http, text(args, "kind") or "", text(args, "id") or ""
+            context.services.providers.public_http, text(args, "kind") or "", text(args, "id") or ""
         )
     except (ValueError, ProviderError) as error:
         return tool_error(str(error))
@@ -145,11 +145,11 @@ register(
 async def book(args: JsonObject, context: ToolContext) -> str:
     if not config.public_research_enabled("polymarket"):
         return tool_error("Enable Polymarket on Connectors before researching it.")
-    if not isinstance(context.providers, Providers):
+    if not isinstance(context.services.providers, Providers):
         return tool_error("Public research transport is unavailable.")
     try:
         result = await polymarket.book(
-            context.providers.public_http,
+            context.services.providers.public_http,
             text(args, "market_id") or "",
             text(args, "token_id") or "",
             context.clock().timestamp(),

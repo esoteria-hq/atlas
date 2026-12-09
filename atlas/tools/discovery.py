@@ -340,7 +340,7 @@ def validate_call(args: JsonObject, context: ToolContext) -> DynamicCall | str:
     logger.info(
         "CallDynamicTool %s",
         json.dumps(
-            {"event": CALL_DYNAMIC_TOOL, "trigger": context.trigger, "target": call.name},
+            {"event": CALL_DYNAMIC_TOOL, "trigger": context.run_state.trigger, "target": call.name},
         ),
     )
     return call
@@ -424,8 +424,8 @@ def catalog_tools(context: ToolContext) -> list[JsonObject]:
     """The execution's permitted concrete tools, in name order, the dynamic tools left out."""
     return [
         tool
-        for tool in context.tool_catalog
-        if tool["name"] in context.offered and tool["name"] not in BRIDGES
+        for tool in context.catalog.tool_catalog
+        if tool["name"] in context.catalog.offered and tool["name"] not in BRIDGES
     ]
 
 
@@ -441,7 +441,11 @@ def find_tool(name: str, context: ToolContext) -> JsonObject | None:
     runtime authority."""
     name = current_name(name)
     return next(
-        (tool for tool in context.tool_catalog if tool["name"] == name and name in context.offered),
+        (
+            tool
+            for tool in context.catalog.tool_catalog
+            if tool["name"] == name and name in context.catalog.offered
+        ),
         None,
     )
 

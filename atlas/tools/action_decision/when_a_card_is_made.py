@@ -44,12 +44,12 @@ async def decide_card(card: Card | None, proposed: str, context: ToolContext) ->
     """The one decision on `card`, which the running call just proposed and said `proposed` of (None
     when the id it gave names no card), in `context`, a context with a task. It binds the card to
     the task."""
-    task, run = context.task, context.run
+    task, run = context.run_state.task, context.run
     assert task is not None
     if (
         card is None
         or card.session_id != context.session_id
-        or card.tool_call_id != context.tool_call_id
+        or card.tool_call_id != context.run_state.tool_call_id
     ):
         return Refused.because(NOT_THIS_STEP)
     if not tasks.owned(context.database, task, now=context.clock().timestamp()):
@@ -107,7 +107,7 @@ async def at_once(
     """Whether `card`, just proposed (or a draft the user said to send, `confirmed_draft`), goes at
     once: what lets it go (`Allowed`), or what Auto Review says in its place (a block, the card it
     keeps or makes); None when it waits for the user."""
-    if context.task is None:
+    if context.run_state.task is None:
         return None
     goes = sends.goes_now(card, context, confirmed_draft=confirmed_draft)
     if goes is False or (goes is None and edits.waits(card.kind, card.payload, context)):
@@ -121,29 +121,29 @@ async def _goes_at_once(card: Card, context: ToolContext) -> GoesNow | Review | 
         return allowed
     if sends.changed_draft_needs_review(card, context, allowed):
         return Refused.because(_CHANGED_DRAFT, withdraws=Withdraws(card, unseen=True))
-    task = context.task
+    task = context.run_state.task
     assert task is not None
 
     def guard() -> None:
         if not tasks.owned(context.database, task, now=context.clock().timestamp()):
             raise AuthorityChanged("This task no longer owns its execution.")
         action_reviews.check(context.database, card.id, now=context.clock().timestamp())
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
 
     try:
         guard()
     except AuthorityChanged as error:
         return Refused.because(str(error))
-    if card.kind != "tool.action" and context.providers is None:
+    if card.kind != "tool.action" and context.services.providers is None:
         return None
     return GoesNow(card, allowed, guard)
 
 
 def _site_send_waits(card: Card, context: ToolContext) -> WaitsInParentChat | Withheld:
-    assert context.task is not None
+    assert context.run_state.task is not None
     if not site_send_clear(card.payload):
-        owner = tasks.browser_owner(context.database, context.task)
+        owner = tasks.browser_owner(context.database, context.run_state.task)
         output = json.dumps(
             {
                 "waiting": True,

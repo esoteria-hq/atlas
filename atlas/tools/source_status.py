@@ -21,10 +21,10 @@ class ConnectorStatusParams(BaseModel):
 
 
 async def source_status(params: ConnectorStatusParams, context: ToolContext) -> str:
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("Source monitoring information is unavailable on this surface.")
     raw = params.model_dump(exclude_none=True)
-    return await context.routine_control("GetConnectorStatus", raw, context)
+    return await context.decision.routine_control("GetConnectorStatus", raw, context)
 
 
 register(

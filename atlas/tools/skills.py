@@ -47,7 +47,7 @@ async def view(args: JsonObject, context: ToolContext) -> str:
         return tool_error("Give file_path only with a skill's name.")
     try:
         await skill_sources.refresh(context)
-        skills = catalog.catalog(context.offered, extra_roots=context.skill_roots)
+        skills = catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
         if isinstance(query, str):
             return json.dumps(
                 {"matches": matches(query, skills, subagent=_lists_subagent_skills(context))}
@@ -69,7 +69,9 @@ async def view(args: JsonObject, context: ToolContext) -> str:
         member = str(file_path or "SKILL.md")
         if is_record(member):
             raise ValueError("Choose a member inside this skill package.")
-        loaded = catalog.load(str(name), member, context.offered, extra_roots=context.skill_roots)
+        loaded = catalog.load(
+            str(name), member, context.catalog.offered, extra_roots=context.catalog.skill_roots
+        )
         if member == "SKILL.md":
             work_area_rules.skill_loaded(context.database, context.session_id, loaded["name"])
         return json.dumps(
@@ -197,7 +199,11 @@ def save(args: JsonObject, context: ToolContext) -> str:
 
 
 def reset(args: JsonObject, context: ToolContext) -> str:
-    if context.task is None or context.task.parent_id or not users_own_conversation(context):
+    if (
+        context.run_state.task is None
+        or context.run_state.task.parent_id
+        or not users_own_conversation(context)
+    ):
         return tool_error(
             "Reset a personal skill only at the user's request in their chat or their reply on "
             "a card."
@@ -214,7 +220,7 @@ def reset(args: JsonObject, context: ToolContext) -> str:
             raise ValueError("Inspect the personal skill before resetting it.")
         defaults = [
             skill
-            for skill in catalog.catalog(extra_roots=context.skill_roots)
+            for skill in catalog.catalog(extra_roots=context.catalog.skill_roots)
             if skill.name == personal.name and skill.origin != "personal"
         ]
         management.remove(personal.id, expected_version=version)
@@ -244,7 +250,7 @@ def _words(identity: str) -> str:
 
 def _kept_frontmatter(name: str, context: ToolContext) -> str:
     try:
-        current = catalog.load(management.saved_name(name), extra_roots=context.skill_roots)
+        current = catalog.load(management.saved_name(name), extra_roots=context.catalog.skill_roots)
         front = catalog.parse(str(current["content"]))
     except (ValueError, OSError, UnicodeError):
         return ""
@@ -256,7 +262,7 @@ def _kept_frontmatter(name: str, context: ToolContext) -> str:
 
 
 def users_own_conversation(context: ToolContext) -> bool:
-    return context.task is not None and context.run.kind.own_conversation
+    return context.run_state.task is not None and context.run.kind.own_conversation
 
 
 def update(args: JsonObject, context: ToolContext) -> str:
@@ -411,7 +417,9 @@ async def run(args: JsonObject, context: ToolContext) -> str:
         guard(context)
         await skill_sources.refresh(context)
         skill = catalog.resolve(
-            str(args.get("name", "")), context.offered, extra_roots=context.skill_roots
+            str(args.get("name", "")),
+            context.catalog.offered,
+            extra_roots=context.catalog.skill_roots,
         )
         entrypoint = str(args.get("entrypoint", ""))
         if not entrypoint.startswith("scripts/"):
@@ -427,9 +435,9 @@ async def run(args: JsonObject, context: ToolContext) -> str:
         files = catalog.snapshot(skill)
         identity = hashlib.sha256(
             (
-                str(context.task.id if context.task else "")
+                str(context.run_state.task.id if context.run_state.task else "")
                 + ":"
-                + context.tool_call_id
+                + context.run_state.tool_call_id
                 + ":helper"
             ).encode()
         ).hexdigest()

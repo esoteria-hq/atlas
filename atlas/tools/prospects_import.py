@@ -42,7 +42,7 @@ _FIELDS = frozenset(
 def import_prospects(args: JsonObject, context: ToolContext) -> str:
     """Import observed values only; authored rows cannot supply contact or verification."""
     try:
-        task = context.task
+        task = context.run_state.task
         if task is None or not tasks.owned(context.database, task, now=context.clock().timestamp()):
             raise ValueError("An active task owns this import.")
         if args.get("campaign_operation_id"):
@@ -103,7 +103,7 @@ def import_prospects(args: JsonObject, context: ToolContext) -> str:
             people=people,
             research=research,
             session_id=context.session_id,
-            tool_call_id=context.tool_call_id,
+            tool_call_id=context.run_state.tool_call_id,
             now=context.clock().timestamp(),
         )
         return json.dumps(

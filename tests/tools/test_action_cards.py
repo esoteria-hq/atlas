@@ -83,7 +83,7 @@ def test_a_write_reviewed_on_a_card_that_says_not_how_it_reads_never_registers()
 
 
 def test_every_other_tool_reaching_a_tool_action_card_declares_how_it_reads() -> None:
-    mixed = registry.tools_where(lambda tool: tool.effects.review == "mixed")
+    mixed = registry.tools_where(lambda tool: tool.governance.effects.review == "mixed")
     reviewed = (mixed | _reaching_review()) - _OWN_CARDS
     assert {"RunAppAction", "PublishGitHubBranch", "CreateInstantlyCampaign", "Shell"} <= reviewed
     assert reviewed <= registry.registered_names()

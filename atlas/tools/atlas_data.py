@@ -76,7 +76,7 @@ async def execute(operation: Operation, args: JsonObject, context: ToolContext) 
 async def _free(
     operation: Operation, args: JsonObject, context: ToolContext
 ) -> JsonObject | list[JsonObject] | str:
-    lookups = context.blitz
+    lookups = context.services.blitz
     if lookups is None:
         return "Atlas's own lookups aren't available."
     result = await free_asked(context, partial(lookups.data, operation.name, args))

@@ -198,7 +198,12 @@ def test_allow_on_a_start_card_kept_from_before_starts_went_unreviewed_starts_th
     task = declarations.declared_now("Task")
     assert task is not None
     with monkeypatch.context() as before:
-        reviewed_start = replace(task, effects=Effects(auto_review=AsItRuns("launches a Subagent")))
+        reviewed_start = replace(
+            task,
+            governance=replace(
+                task.governance, effects=Effects(auto_review=AsItRuns("launches a Subagent"))
+            ),
+        )
         before.setitem(declarations._TOOLS, "Task", reviewed_start)  # pyright: ignore[reportPrivateUsage] - the card a start made before starts went unreviewed
         review(fake_openai, blocked(REASON, None))
         fake_openai.reply(ToolCall("Task", HELPER, call_id="call-1"), when=_parent)

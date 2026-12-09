@@ -31,9 +31,9 @@ from atlas.tools.untrusted import carries_a_secret
 
 
 async def open_items(args: JsonObject, context: ToolContext) -> str:
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("Open items continuation is unavailable on this surface.")
-    return await context.routine_control("UpdateOpenItems", args, context)
+    return await context.decision.routine_control("UpdateOpenItems", args, context)
 
 
 _CLOSING = {"done": "fulfilled", "not needed": "not_applicable", "dropped": "dropped"}
@@ -92,7 +92,7 @@ def as_store_operation(args: JsonObject, context: ToolContext) -> JsonObject | s
 
 
 def _reader(context: ToolContext) -> str | None:
-    return context.task.id if context.task else None
+    return context.run_state.task.id if context.run_state.task else None
 
 
 def _read_items(
@@ -167,7 +167,7 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
     if (
         values.get("check_at") == open_items_file.DUE_NOW
         and not _due(item, now)
-        and rounds.of_run(database, context.task) is not None
+        and rounds.of_run(database, context.run_state.task) is not None
     ):
         return tool_error(_START_A_WAKE_UP)
     sources = _sources_written(context, item, values, args, snippet=snippet)
@@ -176,7 +176,7 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
     evidence = args.get("evidence", "")
     if item is None:
         slug = re.sub(r"[^a-z0-9]+", "-", values["text"].lower()).strip("-")[:60]
-        task = context.task
+        task = context.run_state.task
         observed = open_item_sources.observed(database, task.id) if task else []
         separate = _separate_from(args.get("separate_from"))
         return {
@@ -351,12 +351,12 @@ def maintain(
     """Apply one document operation. Work the user isn't directing never adds work beside an
     outcome they paused or stopped, nor an item beside an open one citing its sources unless
     `separate_from` names it."""
-    task = context.task
+    task = context.run_state.task
     now = context.clock().timestamp()
     if task is None or not tasks.owned(context.database, task, now=now):
         return tool_error("Only the active owning task can maintain Open items.")
-    if context.authority_guard:
-        context.authority_guard()
+    if context.decision.authority_guard:
+        context.decision.authority_guard()
     try:
         action = args.get("action")
         if action in {"read", "search"}:

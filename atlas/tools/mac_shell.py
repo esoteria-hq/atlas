@@ -58,10 +58,10 @@ async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
         mode = mac_execution.mode(context.database, device)
         if mode == "never":
             return tool_error(NEVER_ALLOWED.format(mac=_name(context, device)))
-        if mode == "ask" and context.reviewed_card_id is None:
-            if context.prepare_review is None:
+        if mode == "ask" and context.action.reviewed_card_id is None:
+            if context.decision.prepare_review is None:
                 return tool_error(ASKED_IN_A_CHAT.format(mac=_name(context, device)))
-            return await context.prepare_review(RUN_COMPUTER_COMMAND, args, context)
+            return await context.decision.prepare_review(RUN_COMPUTER_COMMAND, args, context)
     background = args.get("background") is True
     seconds = count(
         args, "timeout", BACKGROUND_SECONDS if background else DEFAULT_SECONDS, at_most=MOST_SECONDS
@@ -86,11 +86,11 @@ async def run_computer_command(args: JsonObject, context: ToolContext) -> str:
     result = _shown(context, f"command {command}", ran)
     named = command if len(command) <= 80 else command[:79] + "…"
     if ran["running"]:
-        if isinstance(ran.get("job_id"), str) and context.task is not None:
+        if isinstance(ran.get("job_id"), str) and context.run_state.task is not None:
             mac_shell_jobs.started(
                 context.database,
                 ran["job_id"],
-                context.task.id,
+                context.run_state.task.id,
                 context.session_id,
                 answered.device_id,
                 now=context.clock().timestamp(),
@@ -215,7 +215,7 @@ def _card(call: Call) -> ActionCard:
 
 
 def _name(context: ToolContext, device: str) -> str:
-    devices = context.devices
+    devices = context.services.devices
     on = devices.switched_on(_CONNECTOR) if devices is not None else ()
     return next((each.name for each in on if each.device_id == device), "this computer")
 
