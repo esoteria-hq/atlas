@@ -140,11 +140,11 @@ def _load_first(
             subagent and load.skill in _SUBAGENT_NEEDS and not _SUBAGENT_NEEDS[load.skill] & tools
         )
         and any(load.names(name) for name in names)
-        and (not chat or load.skill in _CHAT_LOAD_FIRST)
+        and (not chat or load.skill in CHAT_LOAD_FIRST)
     ]
 
 
-_CHAT_LOAD_FIRST = frozenset(
+CHAT_LOAD_FIRST = frozenset(
     {"unblock-research", "purchases", "payment-check", "writing-routines", "skill-authoring"}
 )
 
