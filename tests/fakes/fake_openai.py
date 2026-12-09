@@ -104,11 +104,13 @@ class Reasoning:
 class ToolCall:
     """A function call. A `str` arguments is sent verbatim, so a test can send malformed JSON; a
     callable is given the request it answers, so the call can name an id an earlier tool returned
-    (`tests/api/open_item_cards.py`)."""
+    (`tests/api/open_item_cards.py`). `chunks` streams raw argument deltas (with optional Holds)
+    instead of one delta event."""
 
     name: str
     arguments: Json | str | Callable[[Json], Json] = field(default_factory=dict[str, Any])
     call_id: str | None = None
+    chunks: tuple[str | Hold, ...] = ()
 
 
 type Part = str | Json | Reasoning | ToolCall | Hold | Quiet
@@ -160,6 +162,13 @@ class _Reply:
             part.hold
             for part in self.parts
             if isinstance(part, Reasoning) and isinstance(part.hold, Hold)
+        ]
+        holds += [
+            chunk
+            for part in self.parts
+            if isinstance(part, ToolCall)
+            for chunk in part.chunks
+            if isinstance(chunk, Hold)
         ]
         return holds + ([self.closing] if self.closing else [])
 
@@ -617,6 +626,12 @@ class _Stream:
                     await part.hold.reach(session=self._holder)
                 yield done
                 continue
+            if isinstance(part, ToolCall) and part.chunks:
+                for event in self._close_message():
+                    yield event
+                async for event in self._stream_call(part):
+                    yield event
+                continue
             if isinstance(part, str | dict):
                 rendered = self._text(_as_text(part))
             else:
@@ -722,6 +737,27 @@ class _Stream:
             self._event("response.reasoning_summary_text.done", **where, text=text),
             self._event("response.reasoning_summary_part.done", **where, part=part),
         ]
+
+    async def _stream_call(self, part: ToolCall) -> AsyncIterator[Json]:
+        arguments = "".join(chunk for chunk in part.chunks if isinstance(chunk, str))
+        item: Json = {
+            "id": self._new_id("fc"),
+            "type": "function_call",
+            "call_id": part.call_id or self._new_id("call"),
+            "name": part.name,
+            "arguments": "",
+            "status": "in_progress",
+        }
+        index = self._add(item)
+        at = {"item_id": item["id"], "output_index": index}
+        yield self._item_event("response.output_item.added", index, item)
+        for chunk in part.chunks:
+            if isinstance(chunk, Hold):
+                await chunk.reach(session=self._holder)
+            else:
+                yield self._event("response.function_call_arguments.delta", **at, delta=chunk)
+        yield self._event("response.function_call_arguments.done", **at, arguments=arguments)
+        yield self._done(index, {**item, "arguments": arguments, "status": "completed"})
 
     def _call(self, part: ToolCall) -> list[Json]:
         value = part.arguments(self._request) if callable(part.arguments) else part.arguments

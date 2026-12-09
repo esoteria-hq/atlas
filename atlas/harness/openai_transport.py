@@ -16,6 +16,7 @@ from openai import AsyncOpenAI, Omit, omit
 from openai.types.responses import (
     FunctionToolParam,
     ResponseCompletedEvent,
+    ResponseFunctionCallArgumentsDeltaEvent,
     ResponseFunctionToolCall,
     ResponseIncompleteEvent,
     ResponseInputImageParam,
@@ -126,6 +127,22 @@ class TextDelta:
 
 
 @dataclass(frozen=True)
+class ToolCallStart:
+    """A function call the model has begun writing."""
+
+    call_id: str
+    name: str
+
+
+@dataclass(frozen=True)
+class ToolCallArgsDelta:
+    """The next piece of raw JSON arguments for an open function call."""
+
+    call_id: str
+    delta: str
+
+
+@dataclass(frozen=True)
 class ToolCallDone:
     """A function call the model has finished writing; the reply may still go on after it."""
 
@@ -166,6 +183,8 @@ type StreamPart = (
     | ReasoningStarted
     | ReasoningThought
     | ReasoningDone
+    | ToolCallStart
+    | ToolCallArgsDelta
     | ToolCallDone
     | ModelReply
 )
@@ -379,6 +398,7 @@ class OpenAITransport:
             async with asyncio.timeout_at(begin_by := limits.begin_by()):
                 events = await self._client.responses.create(**body, stream=True, timeout=read)
             watch = watched(events, limits, begin_by=begin_by, on_event=heard)
+            open_calls: dict[str, str] = {}
             async with events, aclosing(watch):
                 async for event in watch:
                     if first_token is None and isinstance(event, FIRST_TOKEN):
@@ -389,6 +409,13 @@ class OpenAITransport:
                             yield TextDelta(delta)
                         case ResponseOutputItemAddedEvent(item=ResponseReasoningItem()):
                             yield ReasoningStarted()
+                        case ResponseOutputItemAddedEvent(item=ResponseFunctionToolCall() as item):
+                            if item.id:
+                                open_calls[item.id] = item.call_id
+                            yield ToolCallStart(item.call_id, item.name)
+                        case ResponseFunctionCallArgumentsDeltaEvent(item_id=item_id, delta=delta):
+                            if (call_id := open_calls.get(item_id)) is not None and delta:
+                                yield ToolCallArgsDelta(call_id, delta)
                         case ResponseReasoningSummaryPartDoneEvent(part=part):
                             thoughts.append(part.text)
                             yield ReasoningThought(part.text)

@@ -35,6 +35,8 @@ from atlas.harness.events import (
     MessageDelta,
     MessageRetract,
     MessageSent,
+    MessageSentDelta,
+    MessageSentRetract,
     Reacted,
     RunEvent,
     StatusLine,
@@ -109,12 +111,22 @@ async def _spoken(
     task: Task | None,
 ) -> AsyncGenerator[RunEvent]:
     started: dict[str, ToolStart] = {}
+    streaming: set[str] = set()
     turn = _Turn.so_far(connection, session_id)
     steps = turn.steps
     status_line = _Status()
     async for event in events:
         match event:
             case MessageDelta() | MessageRetract() | Thinking():
+                continue
+            case MessageSentDelta(call_id=call_id):
+                streaming.add(call_id)
+                yield event
+                continue
+            case MessageSentRetract(call_id=call_id):
+                if call_id in streaming:
+                    streaming.discard(call_id)
+                    yield event
                 continue
             case ToolStart(call_id=call_id, name=name):
                 started[call_id] = event
@@ -140,11 +152,16 @@ async def _spoken(
                 continue
             case ToolComplete(call_id=call_id, name=name, ok=ok) if name == SEND_TO_USER:
                 yield event
+                was_streaming = call_id in streaming
+                streaming.discard(call_id)
                 begun = started.get(call_id)
                 if ok and begun:
                     sent = _sent(connection, session_id, call_id, begun.arguments)
                     if message := turn.sent(sent):
                         yield MessageSent(call_id, message)
+                        continue
+                if was_streaming:
+                    yield MessageSentRetract(call_id)
                 continue
             case ToolComplete(call_id=call_id):
                 if waits_on_its_card(connection, session_id, call_id):
@@ -178,6 +195,9 @@ async def _spoken(
             case _:
                 pass
         if isinstance(event, MessageComplete):
+            for call_id in list(streaming):
+                yield MessageSentRetract(call_id)
+            streaming.clear()
             if cleared := status_line.ended():
                 yield cleared
             if event.status != "yielded":

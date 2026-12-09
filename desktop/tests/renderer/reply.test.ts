@@ -590,3 +590,56 @@ describe("an asked card's call", () => {
     expect({ ...once, ...withRunEvent(once, asked) }.callIds).toEqual(callIds);
   });
 });
+
+describe("streaming SendToUser messages", () => {
+  it("appends deltas to one bubble and replaces it in place on message.sent", () => {
+    const afterFirst = {
+      ...reply([]),
+      ...withRunEvent(
+        reply([]),
+        event("message.sent_delta", { tool_call_id: "s1", text: "Checking " }),
+      ),
+    };
+    const afterSecond = {
+      ...afterFirst,
+      ...withRunEvent(
+        afterFirst,
+        event("message.sent_delta", { tool_call_id: "s1", text: "Acme." }),
+      ),
+    };
+    expect(afterSecond.parts).toEqual([{ ...sent("s1", "Checking Acme."), streaming: true }]);
+
+    const finalized = {
+      ...afterSecond,
+      ...withRunEvent(
+        afterSecond,
+        event("message.sent", {
+          tool_call_id: "s1",
+          type: "text",
+          content: "Checking Acme.",
+          images: [],
+          attachment: null,
+          voice_memo: false,
+          cards_at: null,
+          coding_jobs: [],
+        }),
+      ),
+    };
+    expect(finalized.parts).toEqual([sent("s1", "Checking Acme.")]);
+  });
+
+  it("drops a streamed bubble on message.sent_retract", () => {
+    const streaming = {
+      ...reply([]),
+      ...withRunEvent(
+        reply([]),
+        event("message.sent_delta", { tool_call_id: "s1", text: "Halfway" }),
+      ),
+    };
+    const retracted = {
+      ...streaming,
+      ...withRunEvent(streaming, event("message.sent_retract", { tool_call_id: "s1" })),
+    };
+    expect(retracted.parts).toEqual([]);
+  });
+});

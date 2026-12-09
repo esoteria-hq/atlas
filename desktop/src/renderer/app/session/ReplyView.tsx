@@ -294,7 +294,7 @@ function SentMessageView({
     message.voiceMemo && message.callId && sessionId ? (
       <VoiceMemoBubble sessionId={sessionId} callId={message.callId} content={message.content} />
     ) : message.content ? (
-      <ReplyWords text={message.content} streaming={false} />
+      <ReplyWords text={message.content} streaming={Boolean(message.streaming)} />
     ) : null;
   return (
     <div
@@ -320,7 +320,7 @@ function SentMessageView({
           <CodingJobCards sessionId={sessionId} ids={message.codingJobs} />
         )}
       </div>
-      {keysRoom && (
+      {keysRoom && !message.streaming && (
         <div className={cn(WIDEST_KEYS, "flex-none")}>
           {keys && (
             <div

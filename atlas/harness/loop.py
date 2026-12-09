@@ -49,6 +49,8 @@ from atlas.harness.events import (
     MessageComplete,
     MessageDelta,
     MessageRetract,
+    MessageSentDelta,
+    MessageSentRetract,
     RunEvent,
     Thinking,
     ToolComplete,
@@ -68,8 +70,11 @@ from atlas.harness.openai_transport import (
     ReasoningThought,
     StreamPart,
     TextDelta,
+    ToolCallArgsDelta,
+    ToolCallStart,
 )
 from atlas.harness.request_size import input_tokens
+from atlas.harness.send_stream import SendStreamParser
 from atlas.harness.speaking import spoken
 from atlas.harness.tool_batches import batches, together
 from atlas.harness.tool_call import tool_start
@@ -377,6 +382,7 @@ async def _reply_events(
     call = SoFar(run.transport.model)
     deltas: list[str] = []
     said = ""
+    send_streams: dict[str, SendStreamParser] = {}
     shown = not grace or run.closing in {"check-in", "searched"}
     held_back = run.answer_filter is not None or run.tool_context.run.in_compose
     try:
@@ -389,6 +395,16 @@ async def _reply_events(
                         yield MessageDelta(text)
                     else:
                         deltas.append(text)
+                case ToolCallStart(call_id=call_id, name=name) if (
+                    run.speaks and shown and not held_back and name == SEND_TO_USER
+                ):
+                    send_streams[call_id] = SendStreamParser()
+                case ToolCallArgsDelta(call_id=call_id, delta=delta) if call_id in send_streams:
+                    update = send_streams[call_id].feed(delta)
+                    if update.delta:
+                        yield MessageSentDelta(call_id, update.delta)
+                    if update.retract:
+                        yield MessageSentRetract(call_id)
                 case Compacting() | Compacted() | CorrectionTaken():
                     yield part
                 case ReasoningThought(text=text) if shown:
@@ -396,6 +412,9 @@ async def _reply_events(
                 case _:
                     pass
     except ModelError as error:
+        for call_id, parser in send_streams.items():
+            if parser.emitted:
+                yield MessageSentRetract(call_id)
         if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
             run.output_limited = True
             if said:
@@ -437,6 +456,9 @@ async def _reply_events(
         )
         return
     except CallCancelled:
+        for call_id, parser in send_streams.items():
+            if parser.emitted:
+                yield MessageSentRetract(call_id)
         if not shown:
             call.text = ""
         else:

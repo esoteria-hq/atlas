@@ -171,8 +171,24 @@ function sameWords(a: ReplyPart, b: ReplyPart | undefined): boolean {
  */
 export function withRunEvent(reply: Reply, event: SessionEvent): Partial<Reply> {
   switch (event.type) {
+    case "message.sent_delta":
+      return {
+        parts: withSentDelta(reply.parts, event.payload),
+        note: null,
+        ...movedOn(),
+      };
+    case "message.sent_retract":
+      return {
+        parts: reply.parts.filter(
+          (part) => !(part.kind === "message" && part.callId === event.payload.tool_call_id),
+        ),
+      };
     case "message.sent":
-      return { parts: [...reply.parts, sentMessage(event.payload)], note: null, ...movedOn() };
+      return {
+        parts: withSentMessage(reply.parts, sentMessage(event.payload)),
+        note: null,
+        ...movedOn(),
+      };
     case "message.delta":
       return {
         parts: withWords(reply.parts, event.payload.text, "append"),
@@ -314,6 +330,42 @@ function withWords(parts: ReplyPart[], text: string, how: "append" | "replace"):
     ...parts.slice(0, -1),
     { kind: "text", text: how === "append" ? last.text + text : text },
   ];
+}
+
+function withSentDelta(
+  parts: ReplyPart[],
+  { tool_call_id, text }: EventPayloads["message.sent_delta"],
+): ReplyPart[] {
+  const index = parts.findIndex((part) => part.kind === "message" && part.callId === tool_call_id);
+  if (index === -1)
+    return [
+      ...parts,
+      {
+        kind: "message",
+        callId: tool_call_id,
+        type: "text",
+        content: text,
+        images: [],
+        attachment: null,
+        voiceMemo: false,
+        codingJobs: [],
+        streaming: true,
+      },
+    ];
+  return parts.map((part, at) =>
+    at === index && part.kind === "message"
+      ? { ...part, content: part.content + text, streaming: true }
+      : part,
+  );
+}
+
+function withSentMessage(parts: ReplyPart[], message: SentMessage): ReplyPart[] {
+  if (message.callId === null) return [...parts, message];
+  const index = parts.findIndex(
+    (part) => part.kind === "message" && part.callId === message.callId,
+  );
+  if (index === -1) return [...parts, message];
+  return parts.map((part, at) => (at === index ? message : part));
 }
 
 function withoutWords(parts: ReplyPart[], text: string): ReplyPart[] {
