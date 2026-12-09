@@ -114,6 +114,8 @@ def preview(message: MailMessage, chars: int) -> str:
     words = _SENT_FROM.sub("", _SIGNATURE.sub("", words.replace("\r", "")))
     words = _EMPTY_BRACKETS.sub(" ", _ADDRESS.sub(" ", _ELSEWHERE.sub(" ", words)))
     words = _STARRED.sub(r"\1", words)
+    if chars <= 0:
+        return ""
     line = " ".join(words.split())
     return line if len(line) <= chars else f"{line[: chars - 1].rstrip()}…"
 

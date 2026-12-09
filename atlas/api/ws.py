@@ -733,7 +733,7 @@ async def _answer_into(connection: RpcConnection, text: str) -> None:
 async def _answer(connection: RpcConnection, text: str) -> RpcSuccess | RpcFailure:
     try:
         raw: object = json.loads(text)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):
         return _failure(None, RpcErrorCode.PARSE_ERROR, "The frame is not JSON.")
     try:
         request = RpcRequest.model_validate(raw)
@@ -769,6 +769,8 @@ async def _answer(connection: RpcConnection, text: str) -> RpcSuccess | RpcFailu
 
 def _request_id(raw: object) -> int | str | None:
     match raw:
+        case {"id": bool()}:
+            return None
         case {"id": int() | str() as request_id}:
             return request_id
         case _:
