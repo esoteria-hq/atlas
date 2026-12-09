@@ -28,7 +28,7 @@ def stable_version(value: str) -> tuple[int, int, int]:
     return int(found[1]), int(found[2]), int(found[3])
 
 
-def version_key(value: str) -> VersionKey:
+def _version_key(value: str) -> VersionKey:
     """Comparable SemVer key for stable (`0.1.12`) and canary (`0.1.13-canary.1`) versions."""
     stable = _STABLE.fullmatch(value)
     if stable is not None:
@@ -48,13 +48,13 @@ def channel_version(value: str, channel: ReleaseChannel = "stable") -> VersionKe
         major, minor, patch = stable_version(value)
         return major, minor, patch, 1, ()
     if channel == "canary":
-        return version_key(value)
+        return _version_key(value)
     raise ValueError(f"unknown release channel: {channel}")
 
 
 def older_than(version: str, floor: str) -> bool:
     """Whether `version` is older than `floor`; malformed versions count as older."""
     try:
-        return version_key(version) < version_key(floor)
+        return _version_key(version) < _version_key(floor)
     except ValueError:
         return True
