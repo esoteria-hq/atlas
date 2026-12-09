@@ -530,19 +530,3 @@ describe("Atlas's words above its questions", () => {
     expect(leadFor("Which thread should I answer?", questions)).toBe("");
   });
 });
-
-describe("what a press heard, held for the user's Send", () => {
-  it("shows the words as they will go, with Send and Close; Send sends them", () => {
-    const capsule = openCapsule();
-
-    capsule.view({ kind: "review", words: "Which emails went out this month?" });
-
-    const sheet = document.querySelector<HTMLElement>(".sheet[data-kind='review']");
-    if (!sheet) throw new Error("no review sheet");
-    expect(within(sheet).getByText("Which emails went out this month?")).toBeVisible();
-    expect(within(sheet).getByText("esc")).toBeVisible();
-    fireEvent.click(within(sheet).getByRole("button", { name: "Send" }));
-    expect(capsule.pressed()).toEqual([{ kind: "send" }]);
-    expect(screen.getByRole("status")).toHaveTextContent("Send it?");
-  });
-});

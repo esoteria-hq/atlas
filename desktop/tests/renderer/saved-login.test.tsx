@@ -126,7 +126,7 @@ it("a new website's Allow is a click only: no words are offered or taken for it"
     ["Don't allow", "Don't allow"],
   ] as const) {
     engine.reader.fits(words, key);
-    const heard = await act(() => compose.say(words, { confirm: false }));
+    const heard = await act(() => compose.say(words));
     expect(heard.kind).not.toBe("acted");
   }
   await wait(UNDO_MS);

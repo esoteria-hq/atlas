@@ -31,7 +31,6 @@ import type { Shown } from "./stage";
 
 type Answer = Extract<CapsuleView, { kind: "answer" }>;
 type Questions = Extract<CapsuleView, { kind: "questions" }>;
-type Review = Extract<CapsuleView, { kind: "review" }>;
 
 const ANSWER_LEAST_PX = 336;
 const MORE_PX = 8;
@@ -45,8 +44,6 @@ export function Sheet({ view }: { view: Shown }) {
       return <AnswerView key={view.text} {...view} />;
     case "questions":
       return <QuestionsView key={JSON.stringify(view.questions)} {...view} />;
-    case "review":
-      return <ReviewView {...view} />;
     case "listening":
       return <>{view.under && <Held text={view.under} tallest={view.sheetTallest} />}</>;
     case "working":
@@ -362,33 +359,6 @@ function DraftedCard({ card }: { card: CapsuleCard }) {
         </div>
       )}
     </div>
-  );
-}
-
-function ReviewView({ words, sheetWidest, sheetTallest }: Review) {
-  return (
-    <SheetFrame kind="review" widest={sheetWidest} tallest={sheetTallest}>
-      <div className="sheet-body">
-        <p className="sheet-text">{words}</p>
-      </div>
-      <div className="sheet-foot sheet-foot-card">
-        <span className="sheet-keys">
-          <CloseKey />
-          <button
-            type="button"
-            className="sheet-act"
-            data-main-key=""
-            onClick={() => window.atlas.capsule.act({ kind: "send" })}
-          >
-            Send
-          </button>
-        </span>
-        <p className="sheet-invite" aria-hidden="true">
-          <Caps caps={["esc"]} />
-          <span>to drop it</span>
-        </p>
-      </div>
-    </SheetFrame>
   );
 }
 

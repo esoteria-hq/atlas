@@ -12,9 +12,8 @@ export interface AtlasWindowPort {
   inFront(): boolean;
   takesKey(): boolean;
   /** Hands the words over; the window takes them only `within` ms of now, so words it takes late
-   * are never also run as an ordinary press. `confirmed`: the user sent them from the capsule's
-   * review, so the window puts them in as they are. */
-  hand(words: string, within: number, confirmed?: boolean): HandOver;
+   * are never also run as an ordinary press. */
+  hand(words: string, within: number): HandOver;
   /** The key is down over the window (true) or let go (false): its lit card's light answers it. */
   pressing?(down: boolean): void;
   /** The capsule holds the words (true) or no longer does (false): the window prints no say line
@@ -87,7 +86,7 @@ export class AtlasWindow implements AtlasWindowPort {
     );
   }
 
-  hand(words: string, within: number, confirmed = false): HandOver {
+  hand(words: string, within: number): HandOver {
     const page = this.ports.page();
     const id = this.ports.newId();
     let take: () => void = () => undefined;
@@ -100,7 +99,6 @@ export class AtlasWindow implements AtlasWindowPort {
         id,
         words,
         takeBy: this.ports.now() + within - LEEWAY_MS,
-        ...(confirmed && { confirmed: true as const }),
       };
       tell(page, composeEdge.channels.heard, heard);
     }
@@ -143,7 +141,7 @@ export class AtlasWindow implements AtlasWindowPort {
 /** What the capsule says of what the words did, and its sound: four words and the success sound
  * when something was done, the check alone when the words went into the window, a refusal or a
  * choice in the bar. */
-export function capsuleSays(outcome: Exclude<HeardOutcome, { kind: "unhandled" | "review" }>): {
+export function capsuleSays(outcome: Exclude<HeardOutcome, { kind: "unhandled" }>): {
   view: CapsuleView;
   cue: CueKind | null;
 } {
