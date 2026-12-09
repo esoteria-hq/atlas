@@ -183,12 +183,7 @@ export async function spokenDecide(
     if (error.code === NEEDS_A_CONFIRM) {
       const asked = confirmAskedOf(error.data);
       if (asked && spoken.confirming && !spoken.confirmId) {
-        try {
-          return await send({ ...fields, confirm_id: asked.confirmId });
-        } catch (again) {
-          if (again instanceof EngineError && again.code === NEEDS_A_CONFIRM) needsClick(cardId);
-          throw again;
-        }
+        return await retryConfirmedDecide(send, fields, asked.confirmId, cardId);
       }
       if (asked && asked.question.trim() && !spoken.confirming) {
         const left = asked.expiresAt === null ? CONFIRM_MS : asked.expiresAt - Date.now();
@@ -206,5 +201,19 @@ export async function spokenDecide(
     }
     if (error.code === NEEDS_A_CLICK_CODE) needsClick(cardId);
     throw error;
+  }
+}
+
+async function retryConfirmedDecide(
+  send: (extra: Record<string, string>) => Promise<ApprovalCard | null>,
+  fields: Record<string, string>,
+  confirmId: string,
+  cardId: string,
+): Promise<ApprovalCard | null> {
+  try {
+    return await send({ ...fields, confirm_id: confirmId });
+  } catch (again) {
+    if (again instanceof EngineError && again.code === NEEDS_A_CONFIRM) needsClick(cardId);
+    throw again;
   }
 }

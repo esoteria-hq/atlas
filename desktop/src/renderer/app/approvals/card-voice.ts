@@ -187,6 +187,7 @@ export function useCardVoice(
   // Registered before the first paint, so the lit card shows lit as it appears.
   useLayoutEffect(() => {
     if (waiting) return addActable(card.id, actable);
+    return undefined;
   }, [waiting, card.id, actable]);
   const shortens = !!(card.email || card.slack || card.note || card.text_message);
   const changeHint = () => {

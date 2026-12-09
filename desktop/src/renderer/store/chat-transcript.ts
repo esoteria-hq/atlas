@@ -246,10 +246,13 @@ const drawnTranscripts = new WeakMap<TranscriptMessage[], TranscriptMessage[]>()
 
 function withJobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessage[] {
   const latest = new Map<string, SentMessage>();
-  for (const message of messages)
-    if (message.role === "atlas")
-      for (const part of message.parts)
-        if (part.kind === "message") for (const id of part.codingJobs) latest.set(id, part);
+  for (const message of messages) {
+    if (message.role !== "atlas") continue;
+    for (const part of message.parts) {
+      if (part.kind !== "message") continue;
+      for (const id of part.codingJobs) latest.set(id, part);
+    }
+  }
   return messages.map((message) => {
     if (message.role === "rep") return message;
     const parts = message.parts.map((part) => {

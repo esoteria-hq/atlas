@@ -32,7 +32,7 @@ export function useSuggestedAsks(
     },
     ...kept,
     enabled: enabled && stayed && !given && !!suggestAsks,
-    placeholderData: () => lastFor(queries, ofPage),
+    placeholderData: (_previous) => lastFor(queries, ofPage),
     staleTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -72,7 +72,7 @@ function letOlderGo(queries: QueryClient, ofPage: QueryKey, current: QueryKey): 
 function useStayed(): boolean {
   const [stayed, setStayed] = useState(ASK_AFTER_STAYING_MS === 0);
   useEffect(() => {
-    if (stayed) return;
+    if (stayed) return undefined;
     return after(ASK_AFTER_STAYING_MS, () => setStayed(true));
   }, [stayed]);
   return stayed;

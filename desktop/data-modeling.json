@@ -1,0 +1,40 @@
+{
+  "about": "Existing optional-field bags and shadow wire types in desktop/src/. Counts only go down (lint/data-modeling.mjs and scripts/check_changes.py).",
+  "optionalBags": {
+    "src/main/coding-jobs/jobs.ts": 1,
+    "src/main/coding-jobs/turn.ts": 1,
+    "src/main/compose/context.ts": 1,
+    "src/main/compose/ports.ts": 1,
+    "src/main/compose/press-phase.ts": 2,
+    "src/main/listening.ts": 1,
+    "src/main/updater.ts": 1,
+    "src/preload/bridge.ts": 1,
+    "src/renderer/api/connectors.ts": 1,
+    "src/renderer/api/documents.ts": 1,
+    "src/renderer/api/files.ts": 1,
+    "src/renderer/api/meeting.ts": 1,
+    "src/renderer/api/meetings.ts": 2,
+    "src/renderer/api/people.ts": 1,
+    "src/renderer/api/routines.ts": 4,
+    "src/renderer/api/sources.ts": 2,
+    "src/renderer/api/trail.ts": 1,
+    "src/renderer/api/worth.ts": 1,
+    "src/renderer/store/voice.ts": 2
+  },
+  "shadowWireTypes": {
+    "src/renderer/api/bringing.ts": 3,
+    "src/renderer/api/chat-extras.ts": 1,
+    "src/renderer/api/connectors.ts": 2,
+    "src/renderer/api/failed-before-mark.ts": 1,
+    "src/renderer/api/mail.ts": 1,
+    "src/renderer/api/meeting.ts": 1,
+    "src/renderer/api/meetings.ts": 1,
+    "src/renderer/api/memory.ts": 9,
+    "src/renderer/api/page-ask.ts": 1,
+    "src/renderer/api/people.ts": 1,
+    "src/renderer/api/trail.ts": 2,
+    "src/renderer/api/worth.ts": 1,
+    "src/shared/chat-socket.ts": 1,
+    "src/shared/spoken-rule.ts": 1
+  }
+}

@@ -70,7 +70,7 @@ export function useSetAside() {
       ];
     },
     ...kept,
-    placeholderData: () => lastSetAside(queries),
+    placeholderData: (_previous) => lastSetAside(queries),
     refetchInterval: 5000,
   });
 }
