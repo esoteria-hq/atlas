@@ -29,13 +29,34 @@ async function openCatalog() {
     connector({ id: "twilio", name: "Twilio", shelf: "outreach" }),
     connector({ id: "resend", name: "Resend", shelf: "outreach" }),
     connector({ id: "agentmail", name: "AgentMail", shelf: "outreach" }),
+    connector({ id: "intercom", name: "Intercom", shelf: "crm" }),
+    connector({ id: "unknown_custom", name: "UnknownApp", shelf: "outreach" }),
   ]);
   const engine = new FakeEngine();
   engine.handlers["mcp.catalog"] = (_, { answer }) =>
     answer({
       presets: [
         preset({ id: "grafana-cloud-mcp", service_id: "grafana-cloud-mcp", name: "Grafana Cloud" }),
+        preset({ id: "airops", service_id: "airops", name: "AirOps" }),
         preset({ id: "speko", service_id: "speko", name: "Speko" }),
+      ],
+    });
+  engine.handlers["mcp.list"] = (_, { answer }) =>
+    answer({
+      connections: [
+        {
+          id: "conn-airops-uuid",
+          name: "AirOps",
+          url: "https://mcp.airops.com/mcp",
+          auth: "oauth",
+          state: "connected",
+          problem: null,
+          generation: 1,
+          revision: 1,
+          checked_at: 0,
+          tools: [],
+          preset_id: "airops",
+        },
       ],
     });
   const computer = new FakeComputer();
@@ -68,6 +89,7 @@ async function markOf(user: User, name: string): Promise<string> {
   if (mark.hasAttribute("data-letter-mark")) return `letter ${mark.textContent ?? ""}`;
   const glyph = mark.querySelector("svg[data-icon]");
   if (glyph) return glyph.getAttribute("data-icon") ?? "";
+  if (mark.querySelector("img[data-brand-icon]")) return "brand-icon";
   return mark.querySelector("svg path") ? "logo" : "none";
 }
 
@@ -76,9 +98,17 @@ it("an app wears its vendor's logo whichever id the catalog gives it", async () 
   expect(await markOf(user, "Twilio")).toBe("logo");
   expect(await markOf(user, "Resend")).toBe("logo");
   expect(await markOf(user, "WhatsApp Business")).toBe("logo");
+  expect(await markOf(user, "Intercom")).toBe("logo");
   expect(await markOf(user, "Grafana Cloud")).toBe("logo");
   expect(await markOf(user, "iMessage")).toBe("logo");
   expect(await markOf(user, "Mail")).toBe("mail");
-  expect(await markOf(user, "AgentMail")).toBe("letter A");
-  expect(await markOf(user, "Speko")).toBe("letter S");
+  expect(await markOf(user, "AgentMail")).toBe("brand-icon");
+  expect(await markOf(user, "Speko")).toBe("brand-icon");
+  expect(await markOf(user, "UnknownApp")).toBe("letter U");
+
+  const connectedCard = within(screen.getByRole("region", { name: "Connected" })).getByRole(
+    "article",
+    { name: "AirOps" },
+  );
+  expect(connectedCard.firstElementChild?.querySelector("img[data-brand-icon]")).not.toBeNull();
 });

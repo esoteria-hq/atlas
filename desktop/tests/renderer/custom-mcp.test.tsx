@@ -296,9 +296,8 @@ it("says Atlas checks a meeting-notes app after meetings, and other apps start n
   await user.type(find, "Render");
   await user.click(await screen.findByRole("button", { name: "Connect Render" }));
   const render = within(screen.getByRole("dialog", { name: "Connect Render" }));
-  expect(
-    render.getByText("Connecting does not start background monitoring.", { exact: false }),
-  ).toBeVisible();
+  expect(render.getByText("Background sync")).toBeVisible();
+  expect(render.getByText("Off")).toBeVisible();
   expect(render.queryByText(/for your notes/)).toBeNull();
 });
 

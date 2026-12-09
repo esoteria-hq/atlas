@@ -14,6 +14,7 @@ class SkillView(BaseModel):
     version: str
     enabled: bool
     problem: str | None
+    connector: str | None = None
 
 
 class SkillListParams(BaseModel):

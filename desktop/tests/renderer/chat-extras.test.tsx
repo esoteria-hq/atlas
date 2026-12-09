@@ -722,7 +722,8 @@ describe("chat pieces that wait for the engine", () => {
 
     expect(engine.calls).not.toContain("session.interrupt");
     expect(screen.getByText("pricing.pdf")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("data-variant", "primary");
+    expect(screen.getByRole("button", { name: "Stop" })).toHaveAttribute("data-variant", "quiet");
   });
 
   it("files wait with their own session", async () => {

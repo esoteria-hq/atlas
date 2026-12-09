@@ -545,6 +545,26 @@ it.each(["stopped", "failed"] as const)(
   },
 );
 
+it("a stopped job without campaigns hides its bare Stopped heading when the reply is already interrupted", async () => {
+  const engine = new FakeEngine();
+  engine.seed(
+    "acme",
+    [
+      ["rep", "Build a list of 40 sustainability heads"],
+      ["atlas", "Working on it: research first."],
+    ],
+    "Acme",
+  );
+  const [, reply] = engine.stored.session("acme").messages;
+  if (reply) reply.interrupted = true;
+  engine.tasks.set("job", job({ status: "stopped", wait_reason: null }));
+  await openMainWindow({ engine });
+  await openFromRail("Acme");
+  await waitFor(() => expect(engine.calls).toContain("task.list"));
+  expect(await within(sessionLog()).findByText("You stopped this response.")).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Task progress" })).toBeNull();
+});
+
 it("a Check-in says Atlas is checking in, offers Keep going on its card, and leaves its words to the reply", async () => {
   const engine = new FakeEngine();
   const words = "So far I've found 12 heads; 28 are left. Shall I keep going?";

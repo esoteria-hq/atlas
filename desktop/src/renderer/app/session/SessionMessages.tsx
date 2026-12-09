@@ -46,6 +46,7 @@ export function SessionMessages({
   asks,
   settledIn,
   working = false,
+  stopping = false,
   jobLine = null,
   children,
 }: {
@@ -62,6 +63,7 @@ export function SessionMessages({
   asks?: ReactNode;
   settledIn?: (replyId: string | null) => ReactNode;
   working?: boolean;
+  stopping?: boolean;
   jobLine?: string | null;
   children?: ReactNode;
 }) {
@@ -143,6 +145,7 @@ export function SessionMessages({
         litGroup={litGroup}
         onGroup={onGroup}
         working={message === last && working}
+        stopping={message === last && stopping}
         jobLine={jobLine}
         rating={ratingOf(messages, index, onRate)}
         askAgain={message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null}

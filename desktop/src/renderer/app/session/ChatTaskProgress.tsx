@@ -48,10 +48,10 @@ export function ChatTaskPlan({
       </p>
     );
   if (
-    job.task.status === "failed" &&
+    (job.task.campaigns ?? []).length === 0 &&
     newest?.role === "atlas" &&
-    Boolean(newest.error) &&
-    (job.task.campaigns ?? []).length === 0
+    ((job.task.status === "failed" && Boolean(newest.error)) ||
+      (job.task.status === "stopped" && newest.status === "interrupted"))
   )
     return null;
   return <Plan task={job.task} helpers={job.helpers} refresh={job.refresh} />;

@@ -144,7 +144,14 @@ export function Composer({
           <PromptField
             ref={field}
             aria-label="Message Atlas"
-            placeholder={placeholder ?? (started ? "Follow up" : "Talk to Atlas, or type")}
+            placeholder={
+              placeholder ??
+              (key !== null
+                ? "Add a note, or Esc to stop"
+                : started
+                  ? "Follow up"
+                  : "Talk to Atlas, or type")
+            }
             value={text}
             onChange={(event) => {
               setText(event.target.value);
@@ -159,7 +166,7 @@ export function Composer({
           />
           {!inTheBox && key === null && !quiet && <VoiceKeysHint said={started} />}
           <SendKey
-            stopKey={(key !== null && !inTheBox) || waitsOnNewChat}
+            canStop={key !== null || waitsOnNewChat}
             stopping={key === "stopping" && !waitsOnNewChat}
             disabled={!canSend || handOver.busy}
             ready={inTheBox}
@@ -202,46 +209,52 @@ export function PickedChip({
 }
 
 function SendKey({
-  stopKey,
+  canStop,
   stopping,
   disabled,
   ready,
   onStop,
 }: {
-  stopKey: boolean;
+  canStop: boolean;
   stopping: boolean;
   disabled: boolean;
   ready: boolean;
   onStop: () => void;
 }) {
-  return stopKey ? (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      aria-label={stopping ? "Stopping" : "Stop"}
-      title={stopping ? "Stopping" : "Stop"}
-      disabled={stopping}
-      onClick={(event) => {
-        // A Stop that ends at once turns this key into Send before the click is done, which
-        // would send the box.
-        event.preventDefault();
-        onStop();
-      }}
-    >
-      <Icon name="stop" size="s" />
-    </Button>
-  ) : (
-    <Button
-      type="submit"
-      variant={ready && !disabled ? "primary" : "ghost"}
-      size="icon"
-      aria-label="Send"
-      title="Send"
-      disabled={disabled}
-    >
-      <Icon name="up" size="s" />
-    </Button>
+  const showSend = !canStop || (ready && !stopping && !disabled);
+  return (
+    <>
+      {canStop && (
+        <Button
+          type="button"
+          variant={showSend ? "quiet" : "primary"}
+          size="icon"
+          aria-label={stopping ? "Stopping" : "Stop"}
+          title={stopping ? "Stopping" : "Stop (Esc)"}
+          disabled={stopping}
+          onClick={(event) => {
+            // A Stop that ends at once turns this key into Send before the click is done, which
+            // would send the box.
+            event.preventDefault();
+            onStop();
+          }}
+        >
+          <Icon name="stop" size="s" />
+        </Button>
+      )}
+      {showSend && (
+        <Button
+          type="submit"
+          variant={ready && !disabled ? "primary" : "ghost"}
+          size="icon"
+          aria-label="Send"
+          title="Send"
+          disabled={disabled}
+        >
+          <Icon name="up" size="s" />
+        </Button>
+      )}
+    </>
   );
 }
 

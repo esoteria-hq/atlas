@@ -10,8 +10,30 @@ import { useEffect, useState } from "react";
 import { HeldLine, shownLine } from "../../../shared/status-line";
 import { Orb } from "../../components/orb/Orb";
 
-export function StatusLine({ line, note }: { line: string | null; note: string | null }) {
+export function StatusLine({
+  line,
+  note,
+  stopping = false,
+}: {
+  line: string | null;
+  note: string | null;
+  stopping?: boolean;
+}) {
   const held = useHeld(line);
+  if (stopping) {
+    return (
+      <div
+        role="status"
+        aria-label="Stopping"
+        className="flex min-w-0 items-center gap-2 text-meta text-ink-3"
+      >
+        <span aria-hidden="true" className="grid size-[18px] flex-none place-items-center">
+          <Orb size={18} state="idle" />
+        </span>
+        <span className="truncate">Stopping…</span>
+      </div>
+    );
+  }
   return (
     <div
       role="status"

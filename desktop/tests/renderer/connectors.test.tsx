@@ -68,10 +68,10 @@ describe("Connectors: adding apps", () => {
   });
 
   it("a tile with no logo wears its first letter, never two letters guessed from its name", async () => {
-    const apollo = connector({ id: "apollo", name: "Apollo", shelf: "mail_and_calendar" });
-    await openConnectors(new FakeConnectors([GOOGLE, apollo], SHELVES));
-    const mark = await screen.findByRole("article", { name: "Apollo" });
-    expect(mark).not.toHaveTextContent(/\bAP\b/);
+    const mystery = connector({ id: "unknown_app", name: "Acmetool", shelf: "mail_and_calendar" });
+    await openConnectors(new FakeConnectors([GOOGLE, mystery], SHELVES));
+    const mark = await screen.findByRole("article", { name: "Acmetool" });
+    expect(mark).not.toHaveTextContent(/\bAC\b/);
     expect(mark.querySelector("[data-letter-mark]")).toHaveTextContent(/^A$/);
     expect(tile("Google")).not.toHaveTextContent(/\bGO\b/);
     expect(tile("Google").querySelector("[data-letter-mark]")).toBeNull();
