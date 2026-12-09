@@ -333,3 +333,24 @@ def test_a_call_on_the_account_for_atlas_alone_with_its_program_gone_says_sign_i
             asyncio.run(transport.reply(request))
 
     assert str(failed.value) == codex_subscription.SIGN_IN_WORDS["atlas-not-installed"]
+
+
+def test_side_calls_also_disable_user_codex_mcp_servers_and_plugins(
+    fake_codex: FakeCodex,
+) -> None:
+    fake_codex.config_mcp_servers = {"node_repl": {"command": "/bin/false"}}
+    fake_codex.config_plugins = {"chrome@openai-bundled": {"enabled": True}}
+    fake_codex.answer("Cheapest flight")
+    request = ModelRequest(
+        "Name this chat.", [Message("user", "Hi")], "none", 20, cache_scope="title", runs_own=False
+    )
+
+    reply = _reply(request)
+
+    assert reply.text == "Cheapest flight"
+    [call] = fake_codex.calls
+    assert call.thread is not None
+    assert call.thread["config"] == {
+        "mcp_servers": {"node_repl": {"enabled": False}},
+        "plugins": {"chrome@openai-bundled": {"enabled": False}},
+    }
