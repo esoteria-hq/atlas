@@ -7,13 +7,18 @@ import { GRANT_KEYS, type GrantKey } from "../preload/bridge";
 import { type DesktopState, readDesktopState, writeDesktopState } from "./desktop-state";
 import {
   askGrant,
+  browserCallsLapsed,
   type GrantPorts,
+  type GrantSnapshot,
   isHelperSwitch,
-  lapsed,
+  lapsedWithAutomation,
   openGrantSettings,
-  readGrants,
+  readGrantsWithAutomation,
   rememberedAfter,
+  rememberedAutomationAfter,
+  SYSTEM_EVENTS,
   withAllowed,
+  withGrantedAutomation,
 } from "./grants";
 import { showLostGrants } from "./windows";
 import type { Helper, ScreenRecordingObservation } from "./helper/commands";
@@ -57,9 +62,10 @@ export function createOnboarding(ports: OnboardingPorts) {
     lost = next;
     if (newlyLost) ports.showLostGrants();
   };
-  const read = async (keys?: readonly GrantKey[]) => {
+  const read = async (keys?: readonly GrantKey[]): Promise<GrantSnapshot> => {
     const began = ++observation;
-    const now = await readGrants(ports.grants, keys);
+    const snapshot = await readGrantsWithAutomation(ports.grants, keys);
+    const now = snapshot.states;
     if (now.screen_recording !== "unknown") {
       if (!screenRecording || began > screenRecording.order)
         screenRecording = {
@@ -74,7 +80,20 @@ export function createOnboarding(ports: OnboardingPorts) {
       (now.screen_recording !== "unknown" || !screenRecording.allowed)
     )
       now.screen_recording = screenRecording.allowed ? "granted" : "prompt";
-    return now;
+    return snapshot;
+  };
+  const sameList = (a: readonly string[] | undefined, b: readonly string[]) =>
+    a !== undefined && a.length === b.length && a.every((item, index) => item === b[index]);
+  const rememberSeen = (snapshot: GrantSnapshot) => {
+    const grantsSeen = withAllowed(state.grantsSeen, snapshot.states);
+    const change: Partial<DesktopState> = {};
+    if (grantsSeen.length !== state.grantsSeen.length) change.grantsSeen = grantsSeen;
+    if (Object.keys(snapshot.automation).length > 0 && grantsSeen.includes("browser_calls")) {
+      const base = state.automationSeen ?? [SYSTEM_EVENTS];
+      const automationSeen = withGrantedAutomation(base, snapshot.automation);
+      if (!sameList(state.automationSeen, automationSeen)) change.automationSeen = automationSeen;
+    }
+    if (Object.keys(change).length > 0) remember(change);
   };
   return {
     observeScreenRecording(value: ScreenRecordingObservation) {
@@ -101,10 +120,9 @@ export function createOnboarding(ports: OnboardingPorts) {
     /** Reads each permission in `keys` (every one when none are named; the rest say unknown);
      * every one allowed is remembered, to notice if macOS takes it. */
     async grants(keys?: readonly GrantKey[]) {
-      const now = await read(keys);
-      const seen = withAllowed(state.grantsSeen, now);
-      if (seen.length !== state.grantsSeen.length) remember({ grantsSeen: seen });
-      return now;
+      const snapshot = await read(keys);
+      rememberSeen(snapshot);
+      return snapshot.states;
     },
     ask: (key: GrantKey) => askGrant(ports.grants, key),
     openSettings: (key: GrantKey) => openGrantSettings(ports.grants, key),
@@ -118,17 +136,18 @@ export function createOnboarding(ports: OnboardingPorts) {
     },
     /** On a Mac that finished onboarding: the permissions lost since they were allowed; a lost one
      * stays lost until it is back on or the user lets it go with Not now. Newly lost helper
-     * switches are confirmed across a second independent read after `CONFIRM_LAPSE_MS` so transient
-     * boot or update-relaunch TCC lag never triggers a false takeover. */
+     * switches and browser Automation targets are confirmed across a second independent read after
+     * `CONFIRM_LAPSE_MS` so transient boot or update-relaunch TCC lag never triggers a false
+     * takeover. */
     async checkForLost() {
       if (!state.onboarded || ports.grants.platform !== "darwin") return;
       const myCheck = ++checkOrder;
       const first = await read();
       if (myCheck !== checkOrder) return;
-      const firstLost = lapsed(state.grantsSeen, first);
+      const firstLost = lapsedWithAutomation(state.grantsSeen, state.automationSeen, first);
       const unconfirmed = firstLost.filter(
         (key) =>
-          isHelperSwitch(key) &&
+          (isHelperSwitch(key) || key === "browser_calls") &&
           !lost.includes(key) &&
           !(
             key === "screen_recording" &&
@@ -143,17 +162,34 @@ export function createOnboarding(ports: OnboardingPorts) {
         finalNow = await read();
         if (myCheck !== checkOrder) return;
       }
-      const next = lapsed(state.grantsSeen, finalNow);
-      const seen = withAllowed(state.grantsSeen, finalNow);
-      if (seen.length !== state.grantsSeen.length) remember({ grantsSeen: seen });
+      const next = lapsedWithAutomation(state.grantsSeen, state.automationSeen, finalNow);
+      rememberSeen(finalNow);
       reportLost(next);
     },
     /** Not now on Let Atlas back in: the ones still off are let go, so they aren't told again. */
     async letLostGo() {
       checkOrder += 1;
-      const now = await read();
+      const snapshot = await read();
       lost = [];
-      remember({ grantsSeen: rememberedAfter(state.grantsSeen, now) });
+      const hadBrowserCalls = state.grantsSeen.includes("browser_calls");
+      const tracked = state.automationSeen ?? (hadBrowserCalls ? [SYSTEM_EVENTS] : []);
+      const keptAutomation = rememberedAutomationAfter(tracked, snapshot.automation);
+      const browserLost = browserCallsLapsed(state.grantsSeen, state.automationSeen, snapshot);
+      const nonBrowser = rememberedAfter(
+        state.grantsSeen.filter((key) => key !== "browser_calls"),
+        snapshot.states,
+      ).filter((key) => key !== "browser_calls");
+      const keepBrowserCalls = browserLost
+        ? keptAutomation.length > 0
+        : hadBrowserCalls || snapshot.states.browser_calls === "granted";
+      const grantsSeen = keepBrowserCalls ? [...nonBrowser, "browser_calls"] : nonBrowser;
+      const orderedGrants = GRANT_KEYS.filter((key) => grantsSeen.includes(key));
+      const saveAutomation =
+        state.automationSeen !== undefined || keptAutomation.length > 0 || browserLost;
+      remember({
+        grantsSeen: orderedGrants,
+        ...(saveAutomation ? { automationSeen: keptAutomation } : {}),
+      });
     },
   };
 }

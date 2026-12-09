@@ -299,4 +299,88 @@ describe("onboarding, on main", () => {
     await mac.onboarding.checkForLost();
     expect(mac.shown).toEqual([]);
   });
+
+  it("does not open Let Atlas back in when the user opens a second browser never asked during onboarding", async () => {
+    const mac = computer({ onboarded: true, grantsSeen: ["browser_calls"] }, ALLOWED);
+    const base = await mac.ports.grantsNow([]);
+    if (!base) throw new Error("Fixture permissions must be known");
+    mac.ports.grantsNow = async () => ({
+      ...base,
+      automation: {
+        "com.apple.systemevents": "granted",
+        "com.google.Chrome": "granted",
+        "com.apple.Safari": "not_asked",
+      },
+    });
+
+    await mac.onboarding.checkForLost();
+
+    expect(mac.shown).toEqual([]);
+    expect(mac.onboarding.lost()).toEqual([]);
+    expect(mac.state().automationSeen).toEqual(["com.apple.systemevents", "com.google.Chrome"]);
+  });
+
+  it("opens Let Atlas back in when a previously granted browser loses Automation, and Not now lets only that browser go", async () => {
+    const mac = computer(
+      {
+        onboarded: true,
+        grantsSeen: ["browser_calls"],
+        automationSeen: ["com.apple.systemevents", "com.google.Chrome"],
+      },
+      ALLOWED,
+    );
+    const waits: number[] = [];
+    mac.ports.wait = async (ms) => {
+      waits.push(ms);
+    };
+    const base = await mac.ports.grantsNow([]);
+    if (!base) throw new Error("Fixture permissions must be known");
+    mac.ports.grantsNow = async () => ({
+      ...base,
+      automation: {
+        "com.apple.systemevents": "granted",
+        "com.google.Chrome": "denied",
+      },
+    });
+
+    await mac.onboarding.checkForLost();
+
+    expect(waits).toHaveLength(1);
+    expect(mac.shown).toEqual(["Let Atlas back in"]);
+    expect(mac.onboarding.lost()).toEqual(["browser_calls"]);
+
+    await mac.onboarding.letLostGo();
+    expect(mac.onboarding.lost()).toEqual([]);
+    expect(mac.state().grantsSeen).toContain("browser_calls");
+    expect(mac.state().automationSeen).toEqual(["com.apple.systemevents"]);
+
+    await mac.onboarding.checkForLost();
+    expect(mac.shown).toEqual(["Let Atlas back in"]);
+  });
+
+  it("ignores a transient single-read lapse of System Events that recovers on confirmation", async () => {
+    const mac = computer({ onboarded: true, grantsSeen: ["browser_calls"] }, ALLOWED);
+    const waits: number[] = [];
+    mac.ports.wait = async (ms) => {
+      waits.push(ms);
+    };
+    const base = await mac.ports.grantsNow([]);
+    if (!base) throw new Error("Fixture permissions must be known");
+    mac.ports.grantsNow = vi
+      .fn<GrantPorts["grantsNow"]>()
+      .mockResolvedValueOnce({
+        ...base,
+        automation: { "com.apple.systemevents": "not_asked" },
+      })
+      .mockResolvedValueOnce({
+        ...base,
+        automation: { "com.apple.systemevents": "granted" },
+      });
+
+    await mac.onboarding.checkForLost();
+
+    expect(waits).toHaveLength(1);
+    expect(mac.shown).toEqual([]);
+    expect(mac.onboarding.lost()).toEqual([]);
+  });
 });
