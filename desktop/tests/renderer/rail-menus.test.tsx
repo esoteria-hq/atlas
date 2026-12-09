@@ -218,21 +218,13 @@ describe("the account row", () => {
     cleanup();
 
     const dottedMail = new FakeEngine();
-    dottedMail.rep = {
-      ...dottedMail.rep, // allow-word: rep
-      name: null,
-      mailbox: { provider: "google", address: "vivek.kashyap@gmail.com" },
-    };
+    dottedMail.rep.mailbox = { provider: "google", address: "vivek.kashyap@gmail.com" }; // allow-word: rep
     await openMainWindow({ engine: dottedMail });
     await waitFor(() => expect(accountRow().firstElementChild).toHaveTextContent("VK"));
     cleanup();
 
     const singleMail = new FakeEngine();
-    singleMail.rep = {
-      ...singleMail.rep, // allow-word: rep
-      name: null,
-      mailbox: { provider: "google", address: "vivekvkashyap10@gmail.com" },
-    };
+    singleMail.rep.mailbox = { provider: "google", address: "vivekvkashyap10@gmail.com" }; // allow-word: rep
     await openMainWindow({ engine: singleMail });
     await waitFor(() => expect(accountRow().firstElementChild).toHaveTextContent("V"));
     cleanup();
