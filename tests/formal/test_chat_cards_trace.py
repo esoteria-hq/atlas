@@ -99,8 +99,7 @@ def _check(trace: Sequence[Mapping[str, object]]):
     )
 
 
-def test_real_chat_card_traces_match_tla_spec(tmp_path: Path) -> None:
-    # Scenario 1: Email card drafted -> turn ends -> user approves -> sends -> wakes Atlas -> idle.
+def test_email_send_wake_trace_matches_tla_spec(tmp_path: Path) -> None:
     conn, sid, task = _db(tmp_path / "c1")
     card = approvals.create_card(
         conn,
@@ -138,7 +137,8 @@ def test_real_chat_card_traces_match_tla_spec(tmp_path: Path) -> None:
     res = _check(trace)
     assert res.accepted, res.output
 
-    # Scenario 2: Failed send + Try again succeeds and wakes Atlas.
+
+def test_failed_send_try_again_trace_matches_tla_spec(tmp_path: Path) -> None:
     conn2, sid2, task2 = _db(tmp_path / "c2")
     card2 = approvals.create_card(
         conn2,
@@ -194,7 +194,8 @@ def test_real_chat_card_traces_match_tla_spec(tmp_path: Path) -> None:
     res2 = _check(trace2)
     assert res2.accepted, res2.output
 
-    # Scenario 3: Held action denied by user wakes Atlas.
+
+def test_held_action_deny_wake_trace_matches_tla_spec(tmp_path: Path) -> None:
     conn3, sid3, task3 = _db(tmp_path / "c3")
     card3 = approvals.create_card(
         conn3,

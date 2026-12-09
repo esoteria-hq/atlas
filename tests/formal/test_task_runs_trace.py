@@ -103,8 +103,7 @@ def _check(trace: Sequence[Mapping[str, object]]):
     )
 
 
-def test_real_task_runs_traces_match_tla_spec(tmp_path: Path) -> None:
-    # Scenario 1: Normal run answering and completing.
+def test_normal_task_run_trace_matches_tla_spec(tmp_path: Path) -> None:
     conn, sid = _db(tmp_path / "s1")
     trace: list[dict[str, object]] = [_snapshot(conn, sid, None)]
     msg = sessions.add_message(conn, sid, sessions.Message("user", "Hello"), now=10.0)
@@ -139,7 +138,8 @@ def test_real_task_runs_traces_match_tla_spec(tmp_path: Path) -> None:
     res = _check(trace)
     assert res.accepted, res.output
 
-    # Scenario 2: User stops a running task; late failure cannot overwrite stopped.
+
+def test_stopped_task_run_trace_matches_tla_spec(tmp_path: Path) -> None:
     conn2, sid2 = _db(tmp_path / "s2")
     trace2: list[dict[str, object]] = [_snapshot(conn2, sid2, None)]
     msg2 = sessions.add_message(conn2, sid2, sessions.Message("user", "Work"), now=10.0)
@@ -178,7 +178,8 @@ def test_real_task_runs_traces_match_tla_spec(tmp_path: Path) -> None:
     res2 = _check(trace2)
     assert res2.accepted, res2.output
 
-    # Scenario 3: Approval card pauses task waiting on approval, then settles and completes.
+
+def test_approval_wait_and_settle_trace_matches_tla_spec(tmp_path: Path) -> None:
     conn3, sid3 = _db(tmp_path / "s3")
     trace3: list[dict[str, object]] = [_snapshot(conn3, sid3, None)]
     msg3 = sessions.add_message(conn3, sid3, sessions.Message("user", "Send"), now=10.0)
