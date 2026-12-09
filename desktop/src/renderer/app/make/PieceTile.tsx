@@ -151,7 +151,7 @@ function PaperCover({
   versionTag: string | null;
 }) {
   return (
-    <span data-cover="" className="flex size-full flex-col bg-paper-2">
+    <span data-cover="" data-tile-visual="" className="flex size-full flex-col bg-paper-2">
       <span
         data-cover-band=""
         className="flex flex-none items-center justify-between gap-2 border-b border-hair-2 bg-paper px-3.5 py-2.5"

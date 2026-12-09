@@ -112,6 +112,7 @@ it("puts a starter that acts in another app in the box, and only Return starts i
   engine.providers = [...engine.providers, "hubspot" as never];
   engine.connections.push(connectionView("hubspot-1", { provider: "hubspot", address: "acme" }));
   const { user } = await open(engine, "Sales");
+  await user.click(await within(main()).findByRole("button", { name: /^All \d+$/ }));
   await user.click(await within(main()).findByRole("button", { name: "Quiet big deals chased" }));
   await waitFor(() => expect(document.activeElement).toBe(box()));
   const sentence =
@@ -123,6 +124,7 @@ it("puts a starter that acts in another app in the box, and only Return starts i
   await user.keyboard("{Enter}");
   await waitFor(() => expect(said(engine)).toEqual([sentence]));
   await railTo(user, "Sales");
+  await user.click(await within(main()).findByRole("button", { name: /^All \d+$/ }));
   await user.click(await within(main()).findByRole("button", { name: "Quiet big deals chased" }));
   await waitFor(() => expect(box()).toHaveValue(sentence));
   await waitFor(() => expect(document.activeElement).toBe(box()));
