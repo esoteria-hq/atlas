@@ -1,8 +1,7 @@
 // The rail (old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Rail`): the brand, Search,
 // the pages (Home, Needs you, the Work row with the work areas its chevron shows or hides under it,
-// then the records), the user's chats taking all the room left, and the foot: a new Atlas's card,
-// Tell us, which opens a box for a few words to Esoteria (TellUs.tsx; not on a self-hosted Atlas,
-// whose notes nobody at Esoteria reads), and the account row, whose
+// then the records), the user's chats taking all the room left, and the foot: a new Atlas's card
+// and the account row, whose
 // menu opens upward with the account line, What Atlas did, Connectors, counting the apps that need
 // the user (old Atlas paper/shell/connectors-need.ts), and Settings. The pages are few rows so the
 // chats have the rail's room. RAIL_WIDTH wide or folded to icons, a menu over the page on a narrow
@@ -13,7 +12,6 @@ import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCustomMcp } from "../../api/custom-mcp";
 import { useLostConnectors } from "../../api/local-connectors";
-import { useSelfHosted } from "../../api/self-hosted";
 import { APP_LOCKUP, AtlasMark, Lockup } from "../../components/brand";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -33,7 +31,6 @@ import { RailIcon } from "./RailIcon";
 import { UpdateCard } from "./UpdateCard";
 import { useUpdateFoot } from "./use-update";
 import { type Badge, RailButton, railPlace } from "./RailRow";
-import { TellUsDialog } from "./TellUs";
 
 const SHORT_FOLDED_ROWS_GAP = "[@media(max-height:674px)]:gap-0.5!";
 
@@ -80,8 +77,6 @@ export function Rail({
     here?.scrollIntoView?.({ block: "nearest" });
   }, [lit, fold.folded]);
   const [foldPressShield, setFoldPressShield] = useState<DOMRect | null>(null);
-  const [tellingUs, setTellingUs] = useState(false);
-  const selfHosted = useSelfHosted();
   const [foldSeen, setFoldSeen] = useState({ folded: fold.folded, held: false });
   if (foldSeen.folded !== fold.folded)
     setFoldSeen({
@@ -199,17 +194,6 @@ export function Rail({
       >
         {fold.folded && !fold.menu && foldKey}
         <RailUpdate folded={fold.folded} offScreen={fold.menu && !menuOpen} />
-        {!selfHosted && (
-          <RailButton
-            label="Tell us"
-            here={false}
-            folded={fold.folded}
-            onClick={() => setTellingUs(true)}
-          >
-            <RailIcon name="pen" />
-          </RailButton>
-        )}
-        {tellingUs && <TellUsDialog onClose={() => setTellingUs(false)} />}
         <AccountMenu
           folded={fold.folded}
           here={onAccount || ACCOUNT_MENU.some(({ section }) => section === lit)}

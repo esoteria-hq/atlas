@@ -147,3 +147,16 @@ it("out of reach, the box and the starts wait and the cards stay readable", asyn
   expect(start).toHaveAttribute("aria-disabled", "true");
   expect(within(card("Operations")).getByRole("button", { name: "Open Operations" })).toBeEnabled();
 });
+
+it("uses the same uniform ask bar as Home with a plain + attach button and send key on input", async () => {
+  const engine = engineWith();
+  const { user } = await open(engine, "Work");
+  const form = box().closest("form") as HTMLFormElement;
+  const attach = await within(form).findByRole("button", { name: "Attach a file" });
+  expect(attach).toHaveAttribute("data-variant", "faint");
+  expect(attach).toHaveAttribute("data-size", "icon");
+  expect(within(form).queryByRole("button", { name: "Start" })).toBeNull();
+
+  await user.type(box(), "Which deals slipped?");
+  expect(within(form).getByRole("button", { name: "Start" })).toBeVisible();
+});

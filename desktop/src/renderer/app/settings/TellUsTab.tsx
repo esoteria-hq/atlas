@@ -1,25 +1,27 @@
-// Tell us: the rail's small box where the user writes Esoteria a few words (`feedback.send`).
+// Settings' Tell us: where the user writes Esoteria a few words (`feedback.send`).
 import { useRef, useState } from "react";
 import { MOST_WORDS } from "../../api/feedback";
 import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
 import { attempt } from "../../lib/attempt";
+import { cn } from "../../lib/utils";
 import { usePressHeld } from "../../store/reach";
+import { SettingsFrame } from "./SettingsPage";
+import { CARD } from "./settings-parts";
 
 type Note = "writing" | "sending" | "failed";
 
 export const THANKS = "Thanks, we read every note.";
 
-export function TellUsDialog({ onClose }: { onClose: () => void }) {
+export function TellUsTab() {
   const sources = useSources();
   const [words, setWords] = useState("");
   const [note, setNote] = useState<Note>("writing");
   const sending = note === "sending";
   const waits = usePressHeld();
-  const closes = !sending || waits;
+  const canCancel = !sending || waits;
   const sendings = useRef<AbortController | null>(null);
   const send = async () => {
     const going = new AbortController();
@@ -30,27 +32,21 @@ export function TellUsDialog({ onClose }: { onClose: () => void }) {
       if (!going.signal.aborted) setNote("failed");
       return;
     }
-    onClose();
+    setWords("");
+    setNote("writing");
     toast(THANKS);
   };
   const cancel = () => {
     sendings.current?.abort();
-    onClose();
+    setNote("writing");
   };
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && closes) cancel();
-      }}
-    >
-      <DialogContent className="inset-x-0 top-[20vh] mx-auto flex w-[min(440px,calc(100vw-32px))] flex-col gap-3 rounded-paper-2 bg-paper p-5 shadow-pop">
-        <DialogTitle className="m-0 font-display text-title">Tell us</DialogTitle>
+    <SettingsFrame tab="tellUs">
+      <div className={cn(CARD, "flex flex-col gap-3 p-5")}>
         <p className="m-0 text-meta text-ink-2">Tell us what you think. A few words is plenty.</p>
         <Textarea
           aria-label="Your note"
           size="lines"
-          autoFocus
           maxLength={MOST_WORDS}
           readOnly={sending}
           value={words}
@@ -64,9 +60,11 @@ export function TellUsDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button size="sm" disabled={!closes} onClick={cancel}>
-            Cancel
-          </Button>
+          {sending && (
+            <Button size="sm" disabled={!canCancel} onClick={cancel}>
+              Cancel
+            </Button>
+          )}
           <Button
             keepWidth
             size="sm"
@@ -77,7 +75,7 @@ export function TellUsDialog({ onClose }: { onClose: () => void }) {
             {sending ? "Sending…" : note === "failed" ? "Try again" : "Send"}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </SettingsFrame>
   );
 }
