@@ -58,7 +58,7 @@ export function SessionPage() {
   }, [named, state.sessionId, navigator]);
   const list = useStore(sessions.$sessions);
   const known = [...list.sessions, ...(list.found ?? [])];
-  const title = known.find((s) => s.id === state.sessionId)?.title ?? "";
+  const title = known.find((s) => s.id === state.sessionId)?.title ?? nav.view?.title ?? "";
   useScreenMeta({ crumbs: [["Chats"], [title || NEW_CHAT]] });
   const started = state.messages.some((message) => message.role === "rep");
   const shownReach = useShownReach();

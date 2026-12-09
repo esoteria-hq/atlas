@@ -8,6 +8,7 @@ import { Markdown } from "../../components/markdown";
 import { withoutMedia } from "../../components/media-lines";
 import { Orb } from "../../components/orb/Orb";
 import { type Sayable, useSaid } from "../../components/say";
+import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { useNavigator } from "../../store/nav";
@@ -146,14 +147,24 @@ export function chipPhrase(chip: AskChip, onAsk: (question: string) => void): Sa
   };
 }
 
-export function Answers({ asks, source }: { asks: readonly Ask[]; source: PageAskSpec["source"] }) {
+export function Answers({
+  asks,
+  source,
+  session = null,
+  title,
+}: {
+  asks: readonly Ask[];
+  source: PageAskSpec["source"];
+  session?: string | null;
+  title?: string;
+}) {
   const newest = asks.at(-1);
   return (
     <>
       {asks.length > 0 && (
         <section aria-label="Answers on this page" className="flex w-full flex-col gap-[18px]">
           {asks.map((one) => (
-            <Answer key={one.id} ask={one} source={source} />
+            <Answer key={one.id} ask={one} source={source} session={session} title={title} />
           ))}
         </section>
       )}
@@ -164,9 +175,35 @@ export function Answers({ asks, source }: { asks: readonly Ask[]; source: PageAs
   );
 }
 
-function Answer({ ask, source }: { ask: Ask; source: PageAskSpec["source"] }) {
+function Answer({
+  ask,
+  source,
+  session,
+  title,
+}: {
+  ask: Ask;
+  source: PageAskSpec["source"];
+  session: string | null;
+  title?: string;
+}) {
   const { chat } = useChatStores();
   const navigator = useNavigator();
+  const continueInChat = () => {
+    const target = ask.session ?? session;
+    if (target) {
+      if (chat.$chat.get().connection !== "open") {
+        toast(
+          "Atlas hasn't answered yet, so it can't open this chat yet. Try again when it's back.",
+        );
+        return;
+      }
+      if (chat.$chat.get().sessionId === target) chat.reload(target);
+      navigator.go("session", { id: target });
+      if (title) navigator.remember({ title });
+      return;
+    }
+    startSession(chat, navigator, ask.question);
+  };
   return (
     <div className="flex flex-col gap-3">
       <div className="max-w-[80%] self-end rounded-[14px_14px_4px_14px] bg-ink px-3.5 py-[9px] text-body leading-[1.45] whitespace-pre-wrap text-paper-2 [overflow-wrap:anywhere] selection:bg-paper-2 selection:text-ink">
@@ -195,11 +232,7 @@ function Answer({ ask, source }: { ask: Ask; source: PageAskSpec["source"] }) {
                 ))}
               </ul>
               <div className="-ml-2 flex items-center gap-0.5">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => startSession(chat, navigator, ask.question)}
-                >
+                <Button variant="ghost" size="sm" onClick={continueInChat}>
                   <Icon name="chat" size="xs" />
                   Continue in a chat
                 </Button>

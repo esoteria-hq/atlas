@@ -86,9 +86,12 @@ export function livePageAsks(
     },
     keptConversation: async (key) => {
       const kept = keptBy(key);
-      return "meeting" in kept
-        ? (await engine.request("meeting.history", { meeting_id: kept.meeting })).asks
-        : (await engine.request("page.history", { page: kept.page })).asks;
+      const history =
+        "meeting" in kept
+          ? await engine.request("meeting.history", { meeting_id: kept.meeting })
+          : await engine.request("page.history", { page: kept.page });
+      const session = history.session_id ?? null;
+      return session ? history.asks.map((ask) => ({ ...ask, session })) : history.asks;
     },
   };
 }

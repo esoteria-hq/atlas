@@ -56,7 +56,12 @@ export function PageAsk({
 
   const said = (
     <>
-      <Answers asks={page.asks} source={spec.source} />
+      <Answers
+        asks={page.asks}
+        source={spec.source}
+        session={page.session}
+        title={spec.page.title}
+      />
     </>
   );
   return (

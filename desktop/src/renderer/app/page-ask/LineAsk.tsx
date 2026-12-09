@@ -24,7 +24,7 @@ export function LineAsk({
   acts?: readonly LineAct[];
   spec: PageAskSpec;
 }) {
-  const { text, setText, asks, busy, ask, refusal, available } = usePageAsk(spec.page);
+  const { text, setText, asks, busy, ask, refusal, available, session } = usePageAsk(spec.page);
   const [open, setOpen] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const key = useRef<HTMLButtonElement>(null);
@@ -86,7 +86,7 @@ export function LineAsk({
       )}
       <Suggestions page={spec.page} chips={chips} asks={asks} disabled={busy} onAsk={ask} />
       <div className="mt-0.5">
-        <Answers asks={asks} source={spec.source} />
+        <Answers asks={asks} source={spec.source} session={session} title={spec.page.title} />
       </div>
     </div>
   );
