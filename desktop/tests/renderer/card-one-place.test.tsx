@@ -369,9 +369,9 @@ describe("on Home", () => {
     ).toHaveAccessibleDescription(/^Found, Weekly prospects routine/);
     expect(body.querySelector("[data-card-top]")).toBeNull();
     expect(within(body).queryByRole("heading")).toBeNull();
-    const keys = ["Not now", "Dismiss", "Ask Atlas"];
+    const keys = ["Dismiss", "Ask Atlas"];
     expect(keysOf(body).slice(-keys.length)).toEqual(keys);
-    expect(within(body).queryByRole("button", { name: "More" })).toBeNull();
+    expect(within(body).getByRole("button", { name: "More" })).toBeVisible();
     expect(MAIN).toContain(within(body).getByRole("button", { name: "Ask Atlas" }).dataset.variant);
   });
 
@@ -397,7 +397,7 @@ describe("on Home", () => {
     inLayout(card, {
       top: "An app's change",
       title: "Atlas can't read the pilot thread",
-      keys: ["Not now", "Stop", "Try again"],
+      keys: ["Not now", "Try again"],
     });
     expect(topLineOf(card)).not.toContain(CLOCK);
   });

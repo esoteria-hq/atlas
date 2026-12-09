@@ -16,7 +16,6 @@ import {
   type ModelsAsked,
   modelListQuery,
 } from "../../api/model-key";
-import { dayOf } from "../../api/plan";
 import { useEngineComputer } from "../../api/self-hosted";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -51,18 +50,16 @@ export function BackgroundModelSection({ shown }: { shown: ModelKeyView }) {
     setRemoving(false);
   };
   return (
-    <Group title="Background work">
+    <Group title="Background tasks">
       <ul className={ROWS}>
         <Row
-          title={
-            bg ? `${bgProvider?.shown ?? bg.provider} · ${bg.model}` : "Same as your main model"
-          }
+          title={bg ? `${bgProvider?.shown ?? bg.provider} · ${bg.model}` : "Same as active model"}
           sub={
             bg
               ? bg.refused
                 ? bg.refused
-                : `Routines, wake-ups, hourly rounds, and memory upkeep run on this model${bg.address ? ` at ${typedAddress(bg.address)}` : ""}. Saved ${dayOf(bg.saved_at)}.`
-              : "Optional: route routines, hourly rounds, and memory upkeep to a cheaper API model or a local Ollama/LM Studio model while keeping your main model for chat."
+                : `Routines & memory${bg.address ? ` · ${typedAddress(bg.address)}` : ""}`
+              : "Routines, wake-ups & memory upkeep"
           }
         >
           <div className="flex items-center gap-2">
@@ -73,7 +70,7 @@ export function BackgroundModelSection({ shown }: { shown: ModelKeyView }) {
                 disabled={removing || offline}
                 onClick={() => void remove()}
               >
-                Remove
+                Reset
               </Button>
             )}
             <Button
@@ -82,7 +79,7 @@ export function BackgroundModelSection({ shown }: { shown: ModelKeyView }) {
               disabled={removing || offline}
               onClick={() => setEditing((open) => !open)}
             >
-              {editing ? "Close" : bg ? "Change" : "Choose model"}
+              {editing ? "Close" : bg ? "Edit" : "Customize"}
             </Button>
           </div>
         </Row>

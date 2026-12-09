@@ -1,0 +1,32 @@
+{
+  "new": [
+    {
+      "name": "Models and reasoning effort",
+      "sentence": "Choose models across Claude, ChatGPT, and API providers with adjustable reasoning effort in Settings."
+    },
+    {
+      "name": "Redesigned workspace and cards",
+      "sentence": "Light mode by default, streamlined Needs you cards, and refreshed Make, Work, Calendar, Meeting, and Rolodex pages."
+    },
+    {
+      "name": "Connectors with linked skills",
+      "sentence": "Recognize every app with monochrome icons, click any connected card to manage it, and see its linked skills."
+    },
+    {
+      "name": "Clearer chat stop and follow-ups",
+      "sentence": "Stop a reply anytime with Esc or the Stop button, and queue follow-up notes while Atlas works."
+    },
+    {
+      "name": "Realized value and canary updates",
+      "sentence": "Home now tracks only realized monthly value, and you can opt into canary builds in Settings."
+    }
+  ],
+  "fixed": [
+    "ChatGPT subscription chats no longer fail when your local Codex setup has extra plugins or MCP servers enabled.",
+    "Mac dictation and permission checks recover reliably instead of showing false Let Atlas back in prompts.",
+    "Continue in a chat on Calendar, Meeting, and Rolodex pages reopens your existing thread instead of a blank chat.",
+    "Expanding Atlas's browser no longer flashes wrong-sized frames or bleeds background dots over the controls.",
+    "Background work now yields to your active chats so replies stay responsive under heavy load."
+  ],
+  "more_fixes": 14
+}

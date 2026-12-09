@@ -25,7 +25,7 @@ function doneLine(rule: RuleChange): string {
 export function RuleShown({ rule, done }: { rule: RuleChange; done: boolean }) {
   const before = rule.before;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       <Lines
         lines={[
           [
@@ -38,15 +38,11 @@ export function RuleShown({ rule, done }: { rule: RuleChange; done: boolean }) {
         ]}
       />
       <p
-        className={
-          rule.action === "remove"
-            ? "mt-2 whitespace-pre-wrap line-through"
-            : "mt-2 whitespace-pre-wrap"
-        }
+        className={`m-0 rounded-inset bg-paper px-3 py-2 text-body whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]${rule.action === "remove" ? " line-through" : ""}`}
       >
         {rule.text}
       </p>
-      <p className={QUIET}>{done ? doneLine(rule) : "Nothing is saved until you press it."}</p>
+      {done && <p className={QUIET}>{doneLine(rule)}</p>}
     </div>
   );
 }

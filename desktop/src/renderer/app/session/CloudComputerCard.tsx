@@ -5,6 +5,7 @@ import type {
   HumanControlRequest,
 } from "../../../contract/generated";
 import { useStore } from "@nanostores/react";
+import { useState } from "react";
 import {
   CardFoot,
   CardFrame,
@@ -12,6 +13,7 @@ import {
   CardHeading,
   CardMainKey,
   CardProblem,
+  CardStatePill,
   CardSub,
   type SettledLine,
 } from "../../components/card-frame";
@@ -46,8 +48,8 @@ export function CloudComputerCard({ reply, newest }: { reply: Reply; newest: boo
         browser={state.browser}
         problem={state.problem}
         sessionId={sessionId}
-        onTakeOver={() => void screen.takeOver(true, step)}
-        onHandBack={(ending) => void screen.handBack(ending, step)}
+        onTakeOver={() => screen.takeOver(true, step)}
+        onHandBack={(ending) => screen.handBack(ending, step)}
         onOpen={() => pane.open(sessionId, SCREEN_ITEM)}
       />
     );
@@ -83,8 +85,8 @@ export function SignInCard({
       problem={here ? state.problem : null}
       sessionId={sessionId}
       taskId={request?.task_id ?? taskId}
-      onTakeOver={() => void screen.takeOver(true, step)}
-      onHandBack={(ending) => void screen.handBack(ending, step)}
+      onTakeOver={() => screen.takeOver(true, step)}
+      onHandBack={(ending) => screen.handBack(ending, step)}
       onOpen={() => screen.signIn(sessionId, request?.task_id)}
     />
   );
@@ -117,23 +119,46 @@ function AskCard({
   problem: string | null;
   sessionId: string | null;
   taskId?: string | null;
-  onTakeOver: () => void;
-  onHandBack: (ending: HandBackEnding) => void;
+  onTakeOver: () => Promise<void>;
+  onHandBack: (ending: HandBackEnding) => Promise<void>;
   onOpen: () => void;
 }) {
+  const [busy, setBusy] = useState(false);
+  const run = (work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    void work().finally(() => setBusy(false));
+  };
   const title = controlWords(purpose).title;
   const words = placeWords(browser);
   const head = (
     <>
-      <CardHead icon="computer" kind={words.name} />
-      <CardHeading>{title}</CardHeading>
-      {instruction && <CardSub>{instruction}</CardSub>}
+      <CardHead
+        icon="computer"
+        kind={words.name}
+        tag={
+          ended ? undefined : (
+            <CardStatePill
+              state={
+                inControl
+                  ? { word: "In control", tone: "working" }
+                  : { word: "Waiting", tone: "handed" }
+              }
+            />
+          )
+        }
+      />
+      <div className="flex flex-col gap-0.5">
+        <CardHeading>{title}</CardHeading>
+        {instruction && <CardSub>{instruction}</CardSub>}
+      </div>
     </>
   );
   if (ended)
     return (
       <CardFrame
         label={title}
+        compact
         settled={{
           icon: "computer",
           source: words.name,
@@ -152,14 +177,14 @@ function AskCard({
     );
   return (
     <div className="max-w-[min(80%,560px,100%_-_82px)]">
-      <CardFrame label={title}>
+      <CardFrame label={title} compact>
         {head}
         {pictureOf({ browser }) !== null ? (
           <ScreenPreview
             sessionId={sessionId}
             taskId={taskId}
             inControl={inControl}
-            onTakeOver={onTakeOver}
+            onTakeOver={() => run(onTakeOver)}
           />
         ) : (
           <p className="m-0 text-faint text-ink-3">
@@ -168,17 +193,31 @@ function AskCard({
         )}
         {problem && <CardProblem>{problem}</CardProblem>}
         <CardFoot>
-          <Button variant="ghost" size="sm" onClick={() => onHandBack("skipped")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => run(() => onHandBack("skipped"))}
+          >
             Skip
           </Button>
           {inControl ? (
-            <CardMainKey onClick={() => onHandBack("done")}>I&apos;m done</CardMainKey>
+            <CardMainKey disabled={busy} onClick={() => run(() => onHandBack("done"))}>
+              I&apos;m done
+            </CardMainKey>
           ) : (
             <>
-              <Button variant="quiet" size="sm" onClick={() => onHandBack("done")}>
+              <Button
+                variant="quiet"
+                size="sm"
+                disabled={busy}
+                onClick={() => run(() => onHandBack("done"))}
+              >
                 I&apos;m done
               </Button>
-              <CardMainKey onClick={onTakeOver}>{words.takeOver}</CardMainKey>
+              <CardMainKey disabled={busy} onClick={() => run(onTakeOver)}>
+                {words.takeOver}
+              </CardMainKey>
             </>
           )}
         </CardFoot>

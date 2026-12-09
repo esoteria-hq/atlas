@@ -1,5 +1,6 @@
 // A Finance card's body: a change in one of the user's money apps, or a purchase (`finance.buy`).
 import type { FinanceChange, FinancePurchase } from "../../../contract/generated";
+import { CardDetails } from "../../components/card-frame";
 import { useCardPicture } from "./BrowserCard";
 import { Lines, QUIET, Warnings } from "./card-parts";
 
@@ -20,7 +21,7 @@ export function FinanceShown({
   const total =
     money && !said(money) && !change.lines.some(({ value }) => value.includes(money)) ? money : "";
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <Lines
         lines={[
           ...change.lines
@@ -30,7 +31,7 @@ export function FinanceShown({
         ]}
       />
       <Warnings warnings={change.warnings} />
-      {done && change.outcome && <p className="mt-2">{change.outcome}</p>}
+      {done && change.outcome && <p className="m-0 mt-1">{change.outcome}</p>}
     </div>
   );
 }
@@ -50,7 +51,7 @@ export function PurchaseShown({
   const shownItems = items.length > MOST_ITEMS ? items.slice(0, MOST_ITEMS - 1) : items;
   const more = items.length - shownItems.length;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <Lines
         atFold={["Card", ...shownItems.map(({ label }) => label)]}
         lines={[
@@ -72,12 +73,13 @@ export function PurchaseShown({
           {purchase.status}
         </p>
       )}
-      {paid && purchase.outcome && <p className="mt-2">{purchase.outcome}</p>}
+      {paid && purchase.outcome && <p className="m-0 mt-1">{purchase.outcome}</p>}
       {paid && purchase.confirmation && (
-        <details className="mt-1 text-meta">
-          <summary className="cursor-pointer text-ink-3">The confirmation page</summary>
-          <p className="mt-1 whitespace-pre-wrap">{purchase.confirmation}</p>
-        </details>
+        <CardDetails label="The confirmation page">
+          <p className="m-0 mt-1 rounded-inset bg-paper p-2.5 text-meta whitespace-pre-wrap text-ink-2">
+            {purchase.confirmation}
+          </p>
+        </CardDetails>
       )}
       {picture && (
         <img

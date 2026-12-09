@@ -24,11 +24,17 @@ async function openVault(engine = new FakeEngine()) {
   return { ...page, engine, section };
 }
 
+async function openVaultDetails(engine = new FakeEngine()) {
+  const ctx = await openVault(engine);
+  await ctx.user.click(ctx.section.getByRole("radio", { name: /^Details/ }));
+  return ctx;
+}
+
 describe("Settings › Vault", () => {
   it("lists each saved contact with its details and its When to use line", async () => {
     const engine = new FakeEngine();
     engine.vault.add(MOM);
-    const { section } = await openVault(engine);
+    const { section } = await openVaultDetails(engine);
 
     const mom = await section.findByRole("listitem", { name: "Mom" });
     expect(mom).toHaveTextContent("Asha Rao");
@@ -38,7 +44,7 @@ describe("Settings › Vault", () => {
   });
 
   it("adds an entry the user types, one address, phone or email a line", async () => {
-    const { user, engine, section } = await openVault();
+    const { user, engine, section } = await openVaultDetails();
     await user.click(await section.findByRole("button", { name: "Add an entry" }));
     const drawer = within(await screen.findByRole("dialog", { name: "New Vault entry" }));
 
@@ -73,7 +79,7 @@ describe("Settings › Vault", () => {
   it("edits an entry, clearing a field the user empties", async () => {
     const engine = new FakeEngine();
     engine.vault.add(MOM);
-    const { user, section } = await openVault(engine);
+    const { user, section } = await openVaultDetails(engine);
     const mom = within(await section.findByRole("listitem", { name: "Mom" }));
     await user.click(mom.getByRole("button", { name: "Edit" }));
     const drawer = within(await screen.findByRole("dialog", { name: "Edit Mom" }));
@@ -88,7 +94,7 @@ describe("Settings › Vault", () => {
   });
 
   it("saves an entry once when the engine restarted before its answer came, however often Save is pressed", async () => {
-    const { user, engine, section } = await openVault();
+    const { user, engine, section } = await openVaultDetails();
     const office = async () => {
       await user.click(await section.findByRole("button", { name: "Add an entry" }));
       const drawer = within(await screen.findByRole("dialog", { name: "New Vault entry" }));
@@ -128,7 +134,7 @@ describe("Settings › Vault", () => {
   it("removes an entry only once the user confirms", async () => {
     const engine = new FakeEngine();
     engine.vault.add(MOM);
-    const { user, section } = await openVault(engine);
+    const { user, section } = await openVaultDetails(engine);
     const mom = within(await section.findByRole("listitem", { name: "Mom" }));
 
     await user.click(mom.getByRole("button", { name: "Remove" }));
@@ -149,7 +155,7 @@ describe("Settings › Vault", () => {
   it("says Atlas can't tell whether a remove a restart cut off went through, never that nothing changed", async () => {
     const engine = new FakeEngine();
     engine.vault.add(MOM);
-    const { user, section } = await openVault(engine);
+    const { user, section } = await openVaultDetails(engine);
     const remove = engine.handlers["vault.delete"];
     engine.handlers["vault.delete"] = () => {
       engine.handlers["vault.delete"] = remove;
@@ -185,7 +191,6 @@ describe("Settings › Vault", () => {
     engine.vault.addUnreadable("login");
     const { user, section } = await openVault(engine);
 
-    expect(await section.findByRole("listitem", { name: "Mom" })).toBeInTheDocument();
     const spoiled = within(await section.findByRole("listitem", { name: "Unreadable login" }));
     expect(spoiled.queryByRole("button", { name: "Edit" })).toBeNull();
     await user.click(spoiled.getByRole("button", { name: "Remove" }));

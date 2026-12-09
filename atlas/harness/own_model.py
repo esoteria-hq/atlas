@@ -304,7 +304,14 @@ def _route(chosen: Provider, base_url: str, budget: int, server: ServerModel | N
     return OwnKeyRoute(api, NOTHING, budget, server)
 
 
-def sent(chosen: Provider, model: str, request: "ModelRequest", profile: str) -> dict[str, Any]:
+def sent(
+    chosen: Provider,
+    model: str,
+    request: "ModelRequest",
+    profile: str,
+    *,
+    include_effort: bool = True,
+) -> dict[str, Any]:
     """What a call of `request` to `model` on the user's key to `chosen` sends, as the call's
     transport writes it (`_transport`), but not streamed: the Responses API body, said again in
     the Messages API's or generateContent's words on those providers."""
@@ -314,15 +321,18 @@ def sent(chosen: Provider, model: str, request: "ModelRequest", profile: str) ->
 
     assert chosen.base_url is not None, "a model server is tried by `model_server.check`"
     route = _route(chosen, chosen.base_url, chosen.request_budget, None)
-    body = OpenAITransport(None, model=model, profile=profile, own=route).responses_body(request)
+    body = OpenAITransport(None, model=model, profile=profile, own=route).responses_body(
+        request, include_effort=include_effort
+    )
     summaries = request.reasoning_summary != "none"
+    effort = request.effort if include_effort else None
     match chosen.wire:
         case "responses":
             return {key: value for key, value in body.items() if not isinstance(value, openai.Omit)}
         case "messages":
-            return messages_request(body, effort=request.effort, summaries=summaries)
+            return messages_request(body, effort=effort, summaries=summaries)
         case "generate-content":
-            return contents_request(body, effort=request.effort, summaries=summaries)
+            return contents_request(body, effort=effort, summaries=summaries)
 
 
 def _server_says(error: ModelError, server: ServerModel) -> ModelError | None:

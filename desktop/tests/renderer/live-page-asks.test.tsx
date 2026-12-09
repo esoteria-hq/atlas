@@ -114,7 +114,7 @@ it("asks the engine about a document at its foot, by the document's id", async (
     read_at: null,
   });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const wrote = await screen.findByRole("region", { name: "Today" });
+  const wrote = await screen.findByRole("region", { name: "Updates" });
   await user.click(await within(wrote).findByRole("button", { description: /^Morning brief/ }));
 
   await user.type(
@@ -219,7 +219,7 @@ it("Continue in a chat on a brief opens the brief's kept session with its histor
     read_at: null,
   });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const wrote = await screen.findByRole("region", { name: "Today" });
+  const wrote = await screen.findByRole("region", { name: "Updates" });
   await user.click(await within(wrote).findByRole("button", { description: /^Morning brief/ }));
 
   await user.type(

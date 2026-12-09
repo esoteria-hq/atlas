@@ -33,28 +33,26 @@ async function openPrivacy({
 }
 
 async function glancesRow(): Promise<HTMLElement> {
-  const here = await screen.findByRole("list", { name: "On this Mac" });
+  const here = await screen.findByRole("list", { name: "Glances" });
   const row = within(here)
     .getAllByRole("listitem")
-    .find((item) => item.querySelector("b")?.textContent === "Glances");
+    .find((item) => item.querySelector("b")?.textContent?.startsWith("Glances on "));
   if (!row) throw new Error("No Glances row");
   return row;
 }
 
-describe("Settings › Privacy › On this Mac", () => {
-  it("shows Glances alone, on, saying what it reads and never reads", async () => {
+describe("Settings › Privacy › Glances", () => {
+  it("shows Glances on this Mac with Active state when Accessibility is granted", async () => {
     await openPrivacy({ glances: true });
 
-    const here = await screen.findByRole("list", { name: "On this Mac" });
-    const rows = within(here).getAllByRole("listitem");
-    expect(rows.map((row) => row.querySelector("b")?.textContent)).toEqual(["Glances"]);
-    expect(within(here).getByRole("switch", { name: "Glances" })).toHaveAttribute(
+    const row = await glancesRow();
+    expect(row).toHaveTextContent("Glances on this Mac");
+    expect(row).toHaveTextContent("Active");
+    expect(within(row).getByRole("switch", { name: "Glances" })).toHaveAttribute(
       "aria-checked",
       "true",
     );
-    expect(rows[0]).toHaveTextContent(/reads the words in the window you're using/i);
-    expect(rows[0]).toHaveTextContent(/never a picture, a password, a private window/i);
-    expect(within(here).queryByText("Accessibility")).toBeNull();
+    expect(within(row).queryByText("Accessibility")).toBeNull();
   });
 
   it("switches Glances off and on again for this Mac", async () => {
@@ -75,7 +73,7 @@ describe("Settings › Privacy › On this Mac", () => {
     const row = await glancesRow();
 
     expect(await within(row).findByRole("status")).toHaveTextContent(
-      /Glances is waiting for Accessibility/,
+      /Waiting for Accessibility in System Settings/,
     );
     await user.click(
       within(row).getByRole("button", { name: "Open System Settings for Accessibility" }),
@@ -99,14 +97,13 @@ describe("Settings › Privacy › On this Mac", () => {
     await waitFor(() => expect(within(row).queryByRole("status")).toBeNull());
   });
 
-  it("on a PC, shows Glances off as On this PC, and switches it on", async () => {
+  it("on a PC, shows Glances off as this PC, and switches it on", async () => {
     const { user, computer } = await openPrivacy({ glances: false, platform: "win32" });
 
-    expect(screen.queryByRole("list", { name: "On this Mac" })).toBeNull();
-    const here = await screen.findByRole("list", { name: "On this PC" });
-    const glances = within(here).getByRole("switch", { name: "Glances" });
+    const row = await glancesRow();
+    expect(row).toHaveTextContent("Glances on this PC");
+    const glances = within(row).getByRole("switch", { name: "Glances" });
     expect(glances).toHaveAttribute("aria-checked", "false");
-    expect(here).toHaveTextContent(/never a picture, a password, a private window/i);
 
     await user.click(glances);
     await waitFor(() => expect(glances).toHaveAttribute("aria-checked", "true"));
@@ -117,7 +114,7 @@ describe("Settings › Privacy › On this Mac", () => {
     await openPrivacy({ glances: null, platform: "win32" });
 
     await screen.findByRole("button", { name: "Export everything" });
-    expect(screen.queryByRole("list", { name: "On this Mac" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Glances" })).toBeNull();
     expect(screen.queryByRole("switch", { name: "Glances" })).toBeNull();
   });
 });

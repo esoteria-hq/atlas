@@ -22,8 +22,6 @@ from atlas.integrations.deepgram import (
 from atlas.listened import Listening
 from atlas.local_models import LocalModels
 from atlas.speech_models import (
-    DEEPGRAM_NOVA_3,
-    OPENAI_TRANSCRIBE,
     SPEAKER_LABELS,
     LocalModel,
     SpeechModel,
@@ -51,7 +49,11 @@ def _meeting_choice(database: sqlite3.Connection | None) -> SpeechModel:
 def _openai_fallback(
     chosen: SpeechModel, database: sqlite3.Connection | None
 ) -> Callable[[], str | None] | None:
-    if chosen == OPENAI_TRANSCRIBE and database is not None:
+    if (
+        not isinstance(chosen, LocalModel)
+        and chosen.provider.id == "openai"
+        and database is not None
+    ):
         return lambda: speech_keys.openai_key(database)
     return None
 
@@ -84,8 +86,8 @@ class ChosenSpeech:
     def _takes(self, chosen: SpeechModel) -> SpeechToText:
         if isinstance(chosen, LocalModel):
             return LocalStt(chosen, self._models, self._clock)
-        if chosen == DEEPGRAM_NOVA_3:
-            return deepgram_stt.from_config()
+        if chosen.provider.id == "deepgram":
+            return deepgram_stt.from_config(chosen.model)
         return CloudStt(chosen, fallback_key=_openai_fallback(chosen, self._database))
 
 
@@ -108,14 +110,14 @@ class ChosenFiles:
     def _files(self, chosen: SpeechModel) -> Transcriber:
         if isinstance(chosen, LocalModel):
             return self._local.setdefault(chosen.id, ParakeetFiles(chosen, self._models))
-        if chosen == DEEPGRAM_NOVA_3:
-            deepgram = deepgram_from_config()
+        if chosen.provider.id == "deepgram":
+            deepgram = deepgram_from_config(chosen.model)
             if deepgram is None and (key := speech_keys.deepgram_key()):
-                deepgram = Deepgram(key)
+                deepgram = Deepgram(key, model=chosen.model)
             if deepgram is None:
                 raise ListenFailed(
                     "Atlas couldn't hear this recording: the user chose Deepgram in Settings ›"
-                    " Speech and there is no Deepgram key. Tell them to add it there."
+                    " Models and there is no Deepgram key. Tell them to add it there."
                 )
             return deepgram
         return CloudFiles(chosen, fallback_key=_openai_fallback(chosen, self._database))
@@ -147,6 +149,6 @@ class ChosenMeetings:
                 model.id,
                 ParakeetMeetings(model, lambda: self._models.fetch(model, SPEAKER_LABELS)),
             )
-        if chosen == DEEPGRAM_NOVA_3:
+        if chosen.provider.id == "deepgram":
             return DeepgramMeetings()
         return CloudMeetings(chosen, fallback_key=_openai_fallback(chosen, self._database))

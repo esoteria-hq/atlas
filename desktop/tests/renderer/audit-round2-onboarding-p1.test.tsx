@@ -88,8 +88,9 @@ describe("P1.3: ChooseAi does not show ready when Use a different account signIn
       bridge: { selfHosting: here.bridge, whereAtlasRuns: where },
     });
 
-    await screen.findByRole("heading", { level: 1, name: "Which AI should Atlas use?" });
-    const row = screen.getByRole("listitem", { name: "My Claude plan" });
+    await screen.findByRole("heading", { level: 1, name: "Choose your AI" });
+    const row = screen.getByRole("listitem", { name: "Claude" });
+    await userEvent.click(await within(row).findByRole("button", { name: "Configure" }));
     const otherBtn = await within(row).findByRole("button", { name: "Use a different account" });
     await userEvent.click(otherBtn);
 

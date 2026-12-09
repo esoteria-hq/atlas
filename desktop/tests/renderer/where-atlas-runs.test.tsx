@@ -191,6 +191,23 @@ describe("Welcome's Connect to Atlas on another computer", () => {
     expect(where.connect).toHaveBeenCalledWith("atlas1_abc");
     expect(selfHosting.runs).toBe(0);
   });
+
+  it("fills the connect code from the Paste button", async () => {
+    const where = fakeWhere({ on: "nowhere" });
+    const { user } = await openMainWindow({
+      server: null,
+      platform: "darwin",
+      bridge: { whereAtlasRuns: where, selfHosting: new FakeSelfHosting().bridge },
+    });
+    vi.spyOn(window.navigator.clipboard, "readText").mockResolvedValue("atlas1_clip\n");
+    await screen.findByRole("heading", { level: 1, name: "Welcome to Atlas" });
+    await user.click(screen.getByRole("button", { name: "Connect to it" }));
+
+    await user.click(screen.getByRole("button", { name: "Paste connect code from clipboard" }));
+    await eventually(() =>
+      expect(screen.getByLabelText("Paste the connect code")).toHaveValue("atlas1_clip"),
+    );
+  });
 });
 
 describe("Settings › Where Atlas runs saved computers", () => {

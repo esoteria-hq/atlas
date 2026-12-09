@@ -158,7 +158,7 @@ it("keeps an assessed Answer card an Answer even when legacy worth or an estimat
     },
   };
   const { container } = render(<WorkCategoryTag work={work} />);
-  expect(container).toHaveTextContent("Answer");
+  expect(container).toBeEmptyDOMElement();
   expect(container).not.toHaveTextContent("$40,000");
   expect(container).not.toHaveTextContent("$500");
   expect(shownCategory(work)).toBe("answer");
@@ -199,7 +199,7 @@ it("keeps an assessed Grow card with unknown or $0 amount an Answer rather than 
       },
     };
     const { container, unmount } = render(<WorkCategoryTag work={work} />);
-    expect(container).toHaveTextContent("Answer");
+    expect(container).toBeEmptyDOMElement();
     expect(container).not.toHaveTextContent("$40,000");
     expect(container).not.toHaveTextContent("$0");
     expect(shownCategory(work)).toBe("answer");

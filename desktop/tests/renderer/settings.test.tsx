@@ -38,25 +38,24 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const listed = () =>
-  [...tabs().children].map((key) => (key.tagName === "BUTTON" ? key.textContent : "—"));
+  [...tabs().children]
+    .filter((el) => el.tagName === "BUTTON" || el.className.includes("h-px"))
+    .map((key) => (key.tagName === "BUTTON" ? key.textContent : "—"));
 const drawn = () =>
   TABS.map(([, label]) => label).filter((label) => screen.queryByRole("region", { name: label }));
 
 describe("Settings", () => {
-  it("lists Account, Auto-review, Voice and keys, Billing, Language, Image, Coding, Skills, Vault, Privacy, This Mac and Where Atlas runs, each with its icon, then Updates and Tell us behind a line", async () => {
+  it("lists Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite, Models, Coding, Vault, Privacy, This Mac and Where Atlas runs (without Skills), then Updates and Tell us behind a line", async () => {
     await openSettings();
     expect(listed()).toEqual([
       "Account",
       "Auto-review",
-      "What Atlas brings you",
-      "Voice and keys",
+      "What Atlas brings",
+      "Voice & keys",
       "Billing",
       "Invite",
-      "Language",
-      "Speech",
-      "Image",
+      "Models",
       "Coding",
-      "Skills",
       "Vault",
       "Privacy",
       "This Mac",
@@ -76,22 +75,19 @@ describe("Settings", () => {
   it("leaves This Mac out on Windows", async () => {
     await openSettings(new FakeSettings(), { platform: "win32" });
     expect(listed()).not.toContain("This Mac");
-    expect(listed()).toContain("Voice and keys");
+    expect(listed()).toContain("Voice & keys");
   });
 
-  it("leaves Voice and keys, This Mac, Where Atlas runs and Updates out at the website, keeping Language and Tell us", async () => {
+  it("leaves Voice & keys, This Mac, Where Atlas runs and Updates out at the website, keeping Models and Tell us", async () => {
     await openSettings(new FakeSettings(), { platform: "web" });
     expect(listed()).toEqual([
       "Account",
       "Auto-review",
-      "What Atlas brings you",
+      "What Atlas brings",
       "Billing",
       "Invite",
-      "Language",
-      "Speech",
-      "Image",
+      "Models",
       "Coding",
-      "Skills",
       "Vault",
       "Privacy",
       "—",
@@ -107,7 +103,7 @@ describe("Settings", () => {
       const heading = within(section).getByRole("heading", { level: 2 });
       expect(heading).toHaveTextContent(label);
       expect(heading).not.toHaveClass("sr-only");
-      expect(section.firstElementChild).toBe(heading);
+      expect(section.firstElementChild?.contains(heading)).toBe(true);
       expect(heading.nextElementSibling?.tagName).not.toBe("P");
       expect(drawn()).toEqual([label]);
       expect(within(tabs()).getByRole("button", { name: label })).toHaveAttribute(
@@ -118,9 +114,9 @@ describe("Settings", () => {
     expect(screen.queryByText("Who you are, and the devices you're signed in on.")).toBeNull();
   });
 
-  it("Voice and keys: the Dictate key and how it's pressed", async () => {
+  it("Voice & keys: the Dictate key and how it's pressed", async () => {
     const { user } = await openSettings();
-    await toTab(user, "Voice and keys");
+    await toTab(user, "Voice & keys");
     const dictate = screen.getByRole("region", { name: "Dictate" });
     expect(within(dictate).getByText("fn")).toBeInTheDocument();
     expect(within(dictate).getByText("Types what you say into any app.")).toBeInTheDocument();
@@ -128,15 +124,15 @@ describe("Settings", () => {
 
   it("on Windows the Dictate key is Right Ctrl", async () => {
     const { user } = await openSettings(new FakeSettings(), { platform: "win32" });
-    await toTab(user, "Voice and keys");
+    await toTab(user, "Voice & keys");
     expect(
       within(screen.getByRole("region", { name: "Dictate" })).getByText("Right Ctrl"),
     ).toBeInTheDocument();
   });
 
-  it("Voice and keys shows the Talk to Atlas key before Dictate's, and how it is pressed", async () => {
+  it("Voice & keys shows the Talk to Atlas key before Dictate's, and how it is pressed", async () => {
     const { user } = await openSettings();
-    await toTab(user, "Voice and keys");
+    await toTab(user, "Voice & keys");
     const talk = screen.getByRole("region", { name: "Talk to Atlas" });
     expect(within(talk).getByText("⌥Space")).toBeInTheDocument();
     expect(within(talk).getByText("Ask or tell Atlas anything.")).toBeInTheDocument();
@@ -146,7 +142,7 @@ describe("Settings", () => {
 
   it("keeps the voice rows concise with mode help available to screen readers", async () => {
     const { user } = await openSettings();
-    await toTab(user, "Voice and keys");
+    await toTab(user, "Voice & keys");
     const talk = screen.getByRole("region", { name: "Talk to Atlas" });
     expect(
       within(talk).getByRole("radiogroup", { name: "How Talk to Atlas is pressed" }),
@@ -169,7 +165,7 @@ describe("Settings", () => {
     const keys = new FakeKeys();
     keys.choices = defaultKeys("win32");
     const { user } = await openSettings(new FakeSettings(), { platform: "win32", keys });
-    await toTab(user, "Voice and keys");
+    await toTab(user, "Voice & keys");
     expect(
       within(screen.getByRole("region", { name: "Talk to Atlas" })).getByText("Alt+Shift+Space"),
     ).toBeInTheDocument();
@@ -309,20 +305,13 @@ describe("Settings", () => {
     const name = await screen.findByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Dana Whitfield");
     const you = screen.getByRole("region", { name: "You" });
-    const header = you.firstElementChild;
-    expect(header).toHaveTextContent(/^DWDana Whitfielddana@whitfieldfreight\.com$/);
-
-    const label = (word: string) => within(you).getByText(word, { exact: true });
-    expect(label("Name").className).toBe(label("Email").className);
-    expect(label("Name")).toHaveClass("w-[120px]");
-    expect(label("Name").nextElementSibling).toBe(name);
-    expect(label("Email").nextElementSibling).toHaveTextContent(/^dana@whitfieldfreight\.com$/);
+    expect(you).toHaveTextContent("DW");
+    expect(within(you).getByText("dana@whitfieldfreight.com")).toBeInTheDocument();
 
     expect(name).not.toHaveAttribute("placeholder");
     const signedIn = screen.getByRole("region", { name: "Devices" });
-    expect(signedIn).toHaveTextContent("Where you're signed in to Atlas");
     const mac = within(signedIn).getByRole("article", { name: "MacBook Pro" });
-    expect(mac).toHaveTextContent(/^MacBook ProThis device$/);
+    expect(mac).toHaveTextContent(/MacBook Pro.*This device/);
     expect(within(signedIn).getByRole("article", { name: "iPhone" })).toHaveTextContent(
       "Last seen yesterday 4:10 pm",
     );
@@ -489,7 +478,7 @@ describe("Settings", () => {
     }
     await user.clear(box);
     await user.type(box, "language");
-    expect(await screen.findByRole("option", { name: /Language/ })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /Models/ })).toBeInTheDocument();
   });
 
   it("Account leaves out Atlas mailboxes on a Self-hosted Atlas", async () => {

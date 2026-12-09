@@ -14,6 +14,7 @@ import { Skeleton } from "../../components/page";
 import { Markdown } from "../../components/markdown";
 import { Button } from "../../components/ui/button";
 import { weekdayDateOf } from "../../lib/time";
+import { useTimer } from "../../lib/timers";
 import { useNavigator } from "../../store/nav";
 import { useLinks } from "../shell/links";
 import { cn } from "../../lib/utils";
@@ -34,14 +35,32 @@ const GLYPH: Record<string, IconName> = {
   watching: "eye",
 };
 
+function documentCopyBody(open: OpenDocument, fileText?: string): string {
+  const { document: doc, sections } = open;
+  const parts: string[] = [headingOf(doc)];
+  if (doc.line) parts.push(doc.line);
+  if (fileText?.trim()) {
+    parts.push(fileText.trim());
+  } else {
+    for (const section of sections) {
+      const content = section.md?.trim() || (section.lines ?? []).join("\n").trim();
+      if (!content) continue;
+      parts.push(section.label ? `${section.label}\n${content}` : content);
+    }
+  }
+  return parts.join("\n\n");
+}
+
 export function DocumentReader({
   open,
+  copyText,
   onStep,
   onOpenDocument,
   onOpenFile,
   onOpenMeeting,
 }: {
   open: OpenDocument;
+  copyText?: string;
   onStep: (id: string) => void;
   onOpenDocument: (id: string) => void;
   onOpenFile: (file: DocFile) => void;
@@ -53,6 +72,15 @@ export function DocumentReader({
   const body = useRef<HTMLDivElement>(null);
   const lit = useSectionInView(body, sections);
   const day = weekdayDateOf(new Date(`${doc.forDate}T12:00:00`));
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useTimer();
+  const copyDocument = () => {
+    const text = documentCopyBody(open, copyText);
+    if (!text) return;
+    void window.navigator.clipboard?.writeText(text).catch(() => undefined);
+    setCopied(true);
+    copyTimer.start(1_500, () => setCopied(false));
+  };
   const jump = (key: string) =>
     body.current?.querySelector(`[data-key="${key}"]`)?.scrollIntoView({
       behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -60,8 +88,47 @@ export function DocumentReader({
     });
   return (
     <article aria-labelledby={titleId} data-reading="">
-      <div className="mb-5 flex flex-col gap-1.5">
-        <span className="flex items-center gap-1.5 text-faint text-ink-3">
+      <div className="mb-5 flex flex-col gap-2 border-b border-hair-2 pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1 rounded-[10px] border border-hair-2 bg-paper-2 px-1 py-0.5 text-meta text-ink-2">
+            <Pager step={open.earlier} word="Earlier" icon="left" onStep={onStep} />
+            <span className="px-1 tabular-nums">{day}</span>
+            <Pager step={open.later} word="Later" icon="right" onStep={onStep} />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {doc.meetingId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenMeeting(doc.meetingId ?? "", !!doc.notAMeeting)}
+              >
+                <Icon name="cal" size="xs" />
+                {doc.notAMeeting ? "Open in Calendar" : "Open the meeting"}
+              </Button>
+            )}
+            {doc.routine && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigator.go("routines", { id: doc.routine?.id ?? "" })}
+              >
+                <Icon name="repeat" size="xs" />
+                Open the routine
+              </Button>
+            )}
+            {doc.kind === "post" && briefId && (
+              <Button variant="ghost" size="sm" onClick={() => onOpenDocument(briefId)}>
+                <Icon name="doc" size="xs" />
+                The brief before it
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={copyDocument}>
+              <Icon name={copied ? "check" : "copy"} size="xs" />
+              {copied ? "Copied" : "Copy"}
+            </Button>
+          </div>
+        </div>
+        <span className="mt-1 flex items-center gap-1.5 text-faint text-ink-3">
           <Icon name={docIcon(doc)} size="s" />
           {topLine(doc)}
         </span>
@@ -69,39 +136,6 @@ export function DocumentReader({
           {headingOf(doc)}
         </h1>
         {doc.line && <p className="m-0 text-row leading-[1.55] text-ink-3">{doc.line}</p>}
-        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 text-meta text-ink-2">
-            <Pager step={open.earlier} word="Earlier" icon="left" onStep={onStep} />
-            <span className="tabular-nums">{day}</span>
-            <Pager step={open.later} word="Later" icon="right" onStep={onStep} />
-          </div>
-          {doc.meetingId && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onOpenMeeting(doc.meetingId ?? "", !!doc.notAMeeting)}
-            >
-              <Icon name="cal" size="xs" />
-              {doc.notAMeeting ? "Open in Calendar" : "Open the meeting"}
-            </Button>
-          )}
-          {doc.routine && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigator.go("routines", { id: doc.routine?.id ?? "" })}
-            >
-              <Icon name="repeat" size="xs" />
-              Open the routine
-            </Button>
-          )}
-          {doc.kind === "post" && briefId && (
-            <Button variant="ghost" size="sm" onClick={() => onOpenDocument(briefId)}>
-              <Icon name="doc" size="xs" />
-              The brief before it
-            </Button>
-          )}
-        </div>
       </div>
       {doc.file ? (
         <DocumentFile id={doc.file} fromRoutine={!!doc.routine} session={doc.session} />
@@ -269,15 +303,8 @@ export function SectionWords({
       )}
     >
       {glyph ? (
-        <header className="flex items-center gap-2.5">
-          <span
-            className={cn(
-              "grid size-[26px] place-items-center rounded-[6px]",
-              section.key === "first_move" ? "bg-ink text-paper-2" : "bg-paper-3 text-ink-2",
-            )}
-          >
-            <Icon name={glyph} size="s" />
-          </span>
+        <header className="flex items-center gap-2">
+          <Icon name={glyph} size="xs" className="text-ink-3" />
           {label}
         </header>
       ) : (

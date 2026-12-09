@@ -57,7 +57,7 @@ from atlas.harness.events import (
 )
 from atlas.harness.loop_guards import LoopGuard
 from atlas.harness.loop_history import model_history
-from atlas.harness.model_errors import UsedUpUntil
+from atlas.harness.model_errors import AllowanceUsedUp, UsedUpUntil, YourKeyNeeded
 from atlas.harness.openai_transport import (
     ContextOverflow,
     InputTooLarge,
@@ -83,6 +83,7 @@ from atlas.pictures import Picture
 from atlas.store import (
     checkpoints,
     model_holds,
+    model_keys,
     task_progress,
     task_suspension,
     tasks,
@@ -357,15 +358,37 @@ def _answered(
 
 def _model_off(run: RunContext, task: tasks.Task, error: ModelNotSetUp, *, pressed: bool) -> bool:
     raises = run.tool_context.run.users_words
+    kind: model_holds.ModelProblemKind = (
+        "allowance_used"
+        if isinstance(error, AllowanceUsedUp)
+        else ("no_model" if model_keys.saved(run.connection) is None else "key_refused")
+        if isinstance(error, YourKeyNeeded)
+        else "model_error"
+    )
     if pressed:
         model_holds.noted(
-            run.connection, str(error), cause=error.cause, now=run.now(), raises=raises
+            run.connection, str(error), cause=error.cause, now=run.now(), raises=raises, kind=kind
         )
         return False
     model_holds.hold(
-        run.connection, task, str(error), cause=error.cause, now=run.now(), raises=raises
+        run.connection, task, str(error), cause=error.cause, now=run.now(), raises=raises, kind=kind
     )
     return True
+
+
+def _plan_limit_hit(
+    run: RunContext, error: UsedUpUntil, total: Usage, *, grace: bool
+) -> MessageComplete | None:
+    model_holds.noted(
+        run.connection,
+        str(error),
+        cause="provider usage limit",
+        now=run.now(),
+        raises=True,
+        kind="plan_limit",
+        resets_at=error.resets_at,
+    )
+    return None if grace else plan_limit.waits(run, total, error.resets_at)
 
 
 def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:
@@ -409,7 +432,7 @@ def _reply_error_events(
     # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
     pressed = run.tool_context.run.in_compose
     if isinstance(error, UsedUpUntil):
-        if not grace and (waiting := plan_limit.waits(run, total, error.resets_at)):
+        if waiting := _plan_limit_hit(run, error, total, grace=grace):
             return [*([] if not said else [MessageRetract(said)]), waiting]
     elif task and not grace and not pressed and error.retryable and _tried_later(run, task, error):
         return [

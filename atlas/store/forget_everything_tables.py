@@ -423,6 +423,7 @@ TABLES: dict[str, Fate] = {
         "github_repositories",
         "mac_app_grants",
         "mac_execution",
+        "model_effort",
         "permission_levels",
         "projects",
         "routine_suggestions",

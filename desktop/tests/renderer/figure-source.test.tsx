@@ -98,7 +98,8 @@ it("explains why no dollar figure is shown under Details on an unknown-amount Gr
     },
   };
   const { user, card } = await openWith(unknown);
-  expect(card).toHaveTextContent("Answer");
+  expect(card).not.toHaveTextContent("Grow");
+  expect(card).not.toHaveTextContent("$");
   const [details] = detailsIn(card);
   expect(details).toBeDefined();
   await user.click(details as HTMLElement);

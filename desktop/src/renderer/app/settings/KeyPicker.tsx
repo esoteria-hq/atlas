@@ -2,7 +2,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   type Chord,
-  type DictateKey,
   defaultKeys,
   keyNameFor,
   keysHold,
@@ -83,13 +82,9 @@ export function KeyPicker({
   };
 
   return (
-    <section
-      aria-labelledby={id}
-      data-ui-anchor={ANCHORS[which]}
-      className="flex flex-col gap-2.5 px-5 py-3"
-    >
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-        <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
+    <section aria-labelledby={id} data-ui-anchor={ANCHORS[which]} className="flex flex-col">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
           <h4 id={id} className="m-0 text-body font-medium text-ink">
             {NAMES[which]}
           </h4>
@@ -98,7 +93,6 @@ export function KeyPicker({
             {!holds && ` ${modeWords(which, "tap")}`}
           </span>
         </span>
-        {!capturing && <kbd className="kc">{keyName}</kbd>}
         {holds && (
           <ModeChoice
             which={which}
@@ -111,67 +105,79 @@ export function KeyPicker({
             }
           />
         )}
-        <KeyActions
-          capturing={capturing}
-          current={current}
-          home={home}
-          onChange={() => setCapturing(!capturing)}
-          onReset={() =>
-            void apply(
-              withKey(choices, which, home),
-              `${NAMES[which]} is now ${keyNameFor({ key: home, platform: window.atlas.platform })}.`,
-            )
-          }
-        />
-      </div>
-      {capturing && (
-        <Capture
-          which={which}
-          onChord={(chord) => void choose(chord)}
-          onRefused={(why) => setProblem(`${why} Try another.`)}
-          onCancel={() => {
-            setCapturing(false);
+        <button
+          data-raw="chip"
+          type="button"
+          aria-pressed={capturing}
+          aria-label={capturing ? `Cancel changing ${NAMES[which]}` : `Change ${NAMES[which]} key`}
+          onClick={() => {
+            setCapturing(!capturing);
             setProblem(null);
           }}
-        />
+          className={cn(
+            "inline-flex min-w-[78px] items-center justify-center gap-1.5 rounded-paper border px-3 py-1 font-mono text-faint font-medium transition-colors",
+            capturing
+              ? "border-ink bg-paper-3 text-ink"
+              : "border-hair border-b-2 bg-paper text-ink hover:bg-paper-3",
+          )}
+        >
+          {capturing ? "Press keys…" : keyName}
+        </button>
+      </div>
+      {capturing && (
+        <div className="flex flex-col gap-2 border-t border-hair-2 bg-paper px-4 py-3">
+          <Capture
+            which={which}
+            onChord={(chord) => void choose(chord)}
+            onRefused={(why) => setProblem(`${why} Try another.`)}
+            onCancel={() => {
+              setCapturing(false);
+              setProblem(null);
+            }}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {which === "dictate" && current === "fn" && window.atlas.platform === "darwin" ? (
+              <FnHint />
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-1.5">
+              {!sameChord(current, home) && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    void apply(
+                      withKey(choices, which, home),
+                      `${NAMES[which]} is now ${keyNameFor({ key: home, platform: window.atlas.platform })}.`,
+                    ).then((ok) => {
+                      if (ok) setCapturing(false);
+                    });
+                  }}
+                >
+                  Reset ({keyNameFor({ key: home, platform: window.atlas.platform })})
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setCapturing(false);
+                  setProblem(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
-      {capturing &&
-        which === "dictate" &&
-        current === "fn" &&
-        window.atlas.platform === "darwin" && <FnHint />}
       {problem && (
-        <p role="alert" className="m-0 text-faint text-ink-2">
+        <p role="alert" className="m-0 px-4 pb-3 text-faint text-ink-2">
           {problem}
         </p>
       )}
     </section>
-  );
-}
-
-function KeyActions({
-  capturing,
-  current,
-  home,
-  onChange,
-  onReset,
-}: {
-  capturing: boolean;
-  current: DictateKey;
-  home: DictateKey;
-  onChange(): void;
-  onReset(): void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      <Button size="sm" onClick={onChange}>
-        {capturing ? "Cancel" : "Change"}
-      </Button>
-      {!capturing && !sameChord(current, home) && (
-        <Button size="sm" variant="ghost" onClick={onReset}>
-          Use {keyNameFor({ key: home, platform: window.atlas.platform })}
-        </Button>
-      )}
-    </div>
   );
 }
 

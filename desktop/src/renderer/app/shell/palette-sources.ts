@@ -155,6 +155,7 @@ function useSettingsRows(): PaletteRow[] {
       group: "Settings" as const,
       label,
       icon,
+      ...(tab === "model" ? { also: "language speech image" } : {}),
       to: { section: "settings" as const, opts: { tab } },
     })),
     {

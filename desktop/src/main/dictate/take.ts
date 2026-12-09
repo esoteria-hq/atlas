@@ -31,9 +31,12 @@ export type InsertResult =
   | "elevated_window"
   | "target_changed";
 
+export type PasteResult =
+  "pasted" | "accessibility_denied" | "elevated_window" | "target_changed" | "failed";
+
 export interface DictateHelper extends PressChecks {
   insertText(options: { text: string; target?: string }): Promise<InsertResult>;
-  paste(target?: string): Promise<boolean>;
+  paste(target?: string): Promise<PasteResult>;
 }
 
 export interface VoiceTake extends ListeningVoice {

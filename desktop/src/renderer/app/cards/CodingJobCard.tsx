@@ -9,7 +9,7 @@
 // (which opens its work), its pull request or branch, and Stop while it works ("Stopping…",
 // "Couldn't stop"). It asks nothing, so it carries no Grow, Save or Answer tag; it follows the job
 // live (`coding_job.card`, `api/coding-jobs.ts`).
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   CodingJobArtifact,
   CodingJobCard,
@@ -121,30 +121,50 @@ export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
       />
       <div className="flex flex-col gap-1">
         <CardHeading>{card.title}</CardHeading>
-        <CardSub>{whereSaid(card)}</CardSub>
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta text-ink-3 tabular-nums">
+          <span>{whereSaid(card)}</span>
+          <Sep />
+          <span className="min-w-0 truncate text-ink-2">{card.project}</span>
+          {card.branch && (
+            <>
+              <Sep />
+              <span className="max-w-[14rem] truncate font-mono text-faint text-ink-2">
+                {card.branch}
+              </span>
+            </>
+          )}
+          {card.changes && card.changes.files > 0 && (
+            <>
+              <Sep />
+              <Changes changes={card.changes} />
+            </>
+          )}
+          {pr && (
+            <>
+              <Sep />
+              <span className={cn("font-medium", PULL_REQUEST[pr.state].ink)}>
+                PR · {PULL_REQUEST[pr.state].word}
+              </span>
+            </>
+          )}
+        </div>
         {card.state === "waiting" && <CardSub>{WAITING}</CardSub>}
       </div>
-      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-meta">
-        <Field name={card.project.includes("/") ? "Repository" : "Project"}>{card.project}</Field>
-        {card.branch && <Field name="Branch">{card.branch}</Field>}
-        {card.changes && card.changes.files > 0 && (
-          <Field name="Changes">
-            <Changes changes={card.changes} />
-          </Field>
-        )}
-        {pr && (
-          <Field name="Pull request">
-            <span className={PULL_REQUEST[pr.state].ink}>{PULL_REQUEST[pr.state].word}</span>
-          </Field>
-        )}
-      </dl>
       {(card.artifacts ?? []).length > 0 && (
         <Artifacts artifacts={card.artifacts ?? []} where={card.where} computer={card.computer} />
       )}
       {card.state === "failed" && card.error && <CardProblem>{card.error}</CardProblem>}
       {stop.problem && <CardProblem>{stop.problem}</CardProblem>}
       {retry.problem && <CardProblem>{retry.problem}</CardProblem>}
-      <CardFoot>
+      <CardFoot
+        menu={
+          card.where === "mac" ? (
+            <Button variant="ghost" size="sm" onClick={() => void openFolder()}>
+              Open folder
+            </Button>
+          ) : undefined
+        }
+      >
         {underWay && (
           <Button variant="quiet" size="sm" disabled={stop.busy} onClick={() => void stop.press()}>
             {stop.busy ? "Stopping…" : "Stop"}
@@ -172,11 +192,6 @@ export function CodingJobCardInChat({ card }: { card: CodingJobCard }) {
         <Button variant="quiet" size="sm" aria-pressed={open} onClick={toggle}>
           {open ? "Hide" : "Open"}
         </Button>
-        {card.where === "mac" && (
-          <Button variant="quiet" size="sm" onClick={() => void openFolder()}>
-            Open folder
-          </Button>
-        )}
         {pr && (
           <a
             href={pr.url}
@@ -218,22 +233,46 @@ function CodingJobRow({ card }: { card: CodingJobCard }) {
       aria-busy={stop.busy || undefined}
       className="flex min-w-0 items-center gap-2.5 py-2 first:pt-0 last:pb-0"
     >
-      <span role="status" className="flex flex-none">
-        <CardStatePill state={PILL[card.state]} />
-      </span>
-      <button
-        type="button"
-        onClick={toggle}
-        title={`Open ${card.title}`}
-        className="min-w-0 flex-1 truncate text-left text-body text-ink hover:underline"
-      >
-        {card.title}
-      </button>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <button
+          type="button"
+          onClick={toggle}
+          title={`Open ${card.title}`}
+          className="min-w-0 truncate text-left text-body font-medium text-ink hover:underline"
+        >
+          {card.title}
+        </button>
+        {pr ? (
+          <a
+            href={pr.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open the pull request"
+            title={`Pull request · ${PULL_REQUEST[pr.state].word}`}
+            className={cn(
+              "flex w-fit items-center gap-1 text-faint font-medium underline decoration-hair underline-offset-[3px]",
+              PULL_REQUEST[pr.state].ink,
+            )}
+          >
+            PR · {PULL_REQUEST[pr.state].word}
+            <Icon name="out" size="xs" />
+          </a>
+        ) : (
+          card.branch && (
+            <span title={card.branch} className="truncate font-mono text-faint text-ink-3">
+              {card.branch}
+            </span>
+          )
+        )}
+      </div>
       {stop.problem && (
         <span role="alert" title={stop.problem} className="flex-none text-faint text-warn">
           Couldn't stop
         </span>
       )}
+      <span role="status" className="flex flex-none">
+        <CardStatePill state={PILL[card.state]} />
+      </span>
       {UNDER_WAY.has(card.state) && (
         <Button
           variant="ghost"
@@ -245,31 +284,6 @@ function CodingJobRow({ card }: { card: CodingJobCard }) {
         >
           <Icon name="stop" size="s" />
         </Button>
-      )}
-      {pr ? (
-        <a
-          href={pr.url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Open the pull request"
-          title={`Pull request · ${PULL_REQUEST[pr.state].word}`}
-          className={cn(
-            "flex flex-none items-center gap-1 text-faint font-medium underline decoration-hair underline-offset-[3px]",
-            PULL_REQUEST[pr.state].ink,
-          )}
-        >
-          PR · {PULL_REQUEST[pr.state].word}
-          <Icon name="out" size="xs" />
-        </a>
-      ) : (
-        card.branch && (
-          <span
-            title={card.branch}
-            className="max-w-[40%] flex-none truncate text-faint text-ink-3"
-          >
-            {card.branch}
-          </span>
-        )
       )}
     </li>
   );
@@ -303,12 +317,11 @@ function useRetry(card: CodingJobCard) {
   return { busy, problem, press };
 }
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
+function Sep() {
   return (
-    <>
-      <dt className="text-ink-3">{name}</dt>
-      <dd className="m-0 min-w-0 truncate text-ink-2">{children}</dd>
-    </>
+    <span aria-hidden="true" className="text-ink-3/60">
+      ·
+    </span>
   );
 }
 
@@ -436,7 +449,7 @@ function FileChip({ artifact }: { artifact: CodingJobArtifact }) {
     .join(" · ");
   if (!artifact.file_id)
     return (
-      <span className="flex w-fit max-w-full items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-faint text-ink-2">
+      <span className="flex w-fit max-w-full items-center gap-1.5 rounded-full border border-hair-2 bg-paper px-2.5 py-1 text-faint text-ink-2">
         <Icon name="file" size="xs" />
         <span className="truncate">{said}</span>
         <span className="text-ink-3">· on the cloud computer</span>
@@ -455,7 +468,7 @@ function KeptFileChip({ artifact, said }: { artifact: CodingJobArtifact; said: s
       type="button"
       aria-pressed={open}
       onClick={toggle}
-      className="flex w-fit max-w-full items-center gap-1.5 rounded-full bg-paper px-2.5 py-1 text-faint text-ink-2 hover:text-ink"
+      className="flex w-fit max-w-full items-center gap-1.5 rounded-full border border-hair-2 bg-paper px-2.5 py-1 text-faint text-ink-2 hover:border-hair hover:text-ink"
     >
       <Icon name="file" size="xs" />
       <span className="truncate">{said}</span>

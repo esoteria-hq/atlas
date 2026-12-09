@@ -57,9 +57,11 @@ it("sends the key on its own request only, empties the box and says it is saved"
   await user.click(card.getByRole("button", { name: "Submit" }));
 
   await waitFor(() => expect(engine.secrets.saved.get("STRIPE_API_KEY")).toBe(KEY));
-  expect(
-    await card.findByText("Saved. Commands on your cloud computer use it as $STRIPE_API_KEY."),
-  ).toBeVisible();
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("region", { name: "Stripe API key" })).getByRole("status"),
+    ).toHaveTextContent("SavedCommands on your cloud computer use it as $STRIPE_API_KEY."),
+  );
   expect(document.body.textContent).not.toContain(KEY);
   const sent = engine.requests.filter((request) => request.method !== "secret_request.submit");
   expect(JSON.stringify(sent)).not.toContain(KEY);
@@ -85,7 +87,11 @@ it("dismisses, saving nothing", async () => {
 
   await user.click(card.getByRole("button", { name: "Dismiss" }));
 
-  expect(await card.findByText("Dismissed.")).toBeVisible();
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("region", { name: "Stripe API key" })).getByRole("status"),
+    ).toHaveTextContent("Dismissed"),
+  );
   expect(engine.secrets.saved.size).toBe(0);
 });
 
@@ -99,6 +105,7 @@ it("Settings lists secrets by name, adds one with a masked value and deletes it"
       name: "Vault",
     }),
   );
+  await user.click(await screen.findByRole("radio", { name: /^Secrets/ }));
   const secrets = within(await screen.findByRole("region", { name: "Secrets" }));
 
   expect(await secrets.findByText("APIFY_TOKEN")).toBeVisible();
@@ -127,6 +134,7 @@ it("Settings empties a secret's box on Save, so a refused one keeps nothing type
       name: "Vault",
     }),
   );
+  await user.click(await screen.findByRole("radio", { name: /^Secrets/ }));
   const secrets = within(await screen.findByRole("region", { name: "Secrets" }));
   await user.click(secrets.getByRole("button", { name: /Add a secret/ }));
   await user.type(secrets.getByLabelText("Name"), "PATH");

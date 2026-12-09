@@ -209,7 +209,8 @@ def _openrouter(content: bytes, not_chat: tuple[str, ...]) -> list[_Listed]:
             each.name,
             each.created,
             runs="tools" in each.supported_parameters
-            and each.architecture.output_modalities == ["text"]
+            and "text" in each.architecture.output_modalities
+            and "image" not in each.architecture.output_modalities
             and not _not_chat(each.id, not_chat),
         )
         for each in _OpenRouterList.model_validate_json(content).data

@@ -63,11 +63,10 @@ describe("an empty new chat", () => {
     expect(screen.getByRole("textbox", { name: "Message Atlas" })).toBeVisible();
   });
 
-  it("invites: the greeting, the key to say it, from your day and Or try", async () => {
+  it("invites: the greeting, from your day and Or try without a keyboard hint", async () => {
     const { invite } = await openNewChat();
     expect(within(invite).getByRole("heading", { name: "What should we work on?" })).toBeVisible();
-    expect(invite).toHaveTextContent("and say it");
-    expect(screen.getAllByText("and say it")).toHaveLength(1);
+    expect(invite).not.toHaveTextContent("and say it");
     const day = within(invite).getByRole("list", { name: "From your day" });
     expect(
       within(day)

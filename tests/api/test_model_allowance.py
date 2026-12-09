@@ -38,6 +38,8 @@ def test_a_used_up_allowance_holds_the_users_chat_with_no_model_call_and_says_wh
         "since": rpc.call("model.health")["since"],
         "allowance_used": True,
         "fix": "ours",
+        "kind": "allowance_used",
+        "resets_at": None,
     }
 
 
@@ -61,6 +63,8 @@ def test_held_work_carries_on_once_the_builder_lifts_the_allowance(
         "since": None,
         "allowance_used": False,
         "fix": "ours",
+        "kind": None,
+        "resets_at": None,
     }
 
 

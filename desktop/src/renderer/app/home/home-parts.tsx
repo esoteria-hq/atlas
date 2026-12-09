@@ -7,6 +7,7 @@ import { NOTHING_SEEN, useCardSeen } from "../../api/card-seen";
 import { WithoutLight, WORK_LIT } from "../../components/lit-card";
 import { ListItem, listKey } from "../../components/long-list";
 import { OpenLayer } from "../../components/open-layer";
+import { shouldCollapseOnClick } from "../../components/card-frame";
 import { FoldRow, INSET_LINE, ROW_BUTTON, ROW_ITEM, ROW_TIME } from "../../components/fold-row";
 import { Icon, type IconName } from "../../components/icon";
 import { SectionLabel } from "../../components/page";
@@ -85,7 +86,8 @@ const OPEN_ITEM = cn(
   "relative my-5 rounded-[14px] [&+li>button>div]:border-transparent",
   "[&>button]:relative [&>button]:z-[1] [&>button]:bg-transparent! [&>button]:shadow-none! [&>button>div]:border-transparent",
 );
-const OPEN_SURFACE = "raise pointer-events-none absolute! inset-0 z-0! rounded-[14px]";
+const OPEN_SURFACE =
+  "raise pointer-events-none absolute! inset-0 z-0! rounded-[14px] border border-hair-2";
 
 export function HomeMore({
   words,
@@ -118,6 +120,7 @@ export function HomeRow({
   onClose,
   after,
   afterRoom = "pr-[90px]",
+  hoverActions,
   className,
   item,
   listKey: key,
@@ -141,6 +144,7 @@ export function HomeRow({
   onClose?: () => void;
   after?: ReactNode;
   afterRoom?: string;
+  hoverActions?: ReactNode;
   className?: string;
   item?: Omit<ComponentProps<"li">, "className" | "children">;
   listKey?: string;
@@ -148,6 +152,7 @@ export function HomeRow({
 }) {
   const described = useId();
   const row = useRef<HTMLButtonElement>(null);
+  const editingAtPress = useRef(false);
   useCardSeen(row, seen);
   const said = description || (typeof line === "string" ? line : undefined);
   const open = body !== undefined && body !== null && body !== false;
@@ -162,7 +167,7 @@ export function HomeRow({
       className={cn(
         ROW_ITEM,
         !marked && "-mx-3",
-        after !== undefined && "relative",
+        (after !== undefined || hoverActions !== undefined) && "group/row relative",
         className,
         unread && "[&+li>button>div]:border-transparent",
         open && OPEN_ITEM,
@@ -182,7 +187,11 @@ export function HomeRow({
         aria-describedby={said ? described : undefined}
         aria-expanded={expanded}
         onClick={onOpen}
-        className={cn(ROW_BUTTON, unread && "unread-rest [&>div]:border-transparent")}
+        className={cn(
+          ROW_BUTTON,
+          open && "px-4 pt-1",
+          unread && "unread-rest [&>div]:border-transparent",
+        )}
       >
         {lead ??
           (!marked ? null : done ? (
@@ -216,7 +225,14 @@ export function HomeRow({
             {line && <span className="truncate text-meta leading-[18px] text-ink-3">{line}</span>}
           </span>
           {end && (
-            <span className="flex flex-none items-center gap-2 text-meta text-ink-3">{end}</span>
+            <span
+              className={cn(
+                "flex flex-none items-center gap-2 text-meta text-ink-3",
+                hoverActions !== undefined && "transition-opacity group-hover/row:opacity-0",
+              )}
+            >
+              {end}
+            </span>
           )}
         </div>
       </button>
@@ -228,6 +244,11 @@ export function HomeRow({
       {after !== undefined && (
         <span className="absolute inset-y-0 right-3 z-[2] flex items-center gap-2">{after}</span>
       )}
+      {hoverActions !== undefined && !open && (
+        <span className="pointer-events-none absolute inset-y-0 right-2 z-[2] flex items-center gap-1 rounded-full bg-paper pl-3 opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100">
+          {hoverActions}
+        </span>
+      )}
       {open && (
         <>
           <span aria-hidden="true" data-open-surface="" className={OPEN_SURFACE} />
@@ -238,7 +259,21 @@ export function HomeRow({
                 row.current?.focus();
               }}
             >
-              <div className="relative z-[1]">{body}</div>
+              <div
+                className="relative z-[1] cursor-pointer"
+                onPointerDownCapture={(event) => {
+                  editingAtPress.current = !!event.currentTarget.querySelector(
+                    "input, textarea, select, [contenteditable='true']",
+                  );
+                }}
+                onClick={(event) => {
+                  const wasEditing = editingAtPress.current;
+                  editingAtPress.current = false;
+                  if (!wasEditing && shouldCollapseOnClick(event, event.currentTarget)) onClose();
+                }}
+              >
+                {body}
+              </div>
             </OpenLayer>
           ) : (
             <div className="relative z-[1]">{body}</div>

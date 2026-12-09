@@ -6365,6 +6365,8 @@ export interface ImageModelView {
   name: string;
   provider: ImageProviderView;
   cannot: string;
+  model?: string;
+  models?: string[];
 }
 
 /**
@@ -6385,11 +6387,15 @@ export interface ImageModelParams {
   model: string;
 }
 
-/** The key the user pasted for `provider`, checked with it before it is kept. */
+/**
+ * The key the user pasted for `provider`, checked with it before it is kept. When `key` is
+ * omitted, keeps the already-saved key to switch `model`.
+ */
 export interface ImageSaveKeyParams {
   request_key?: string | null;
   provider: ImageProviderId;
-  key: string;
+  key?: string | null;
+  model?: string | null;
 }
 
 /**
@@ -8793,19 +8799,30 @@ export interface MessagingCallbackEvent {
 
 export type ModelFix = "ours" | "yours";
 
+export type ModelProblemKind =
+  | "no_model"
+  | "plan_limit"
+  | "subscription_auth"
+  | "key_refused"
+  | "allowance_used"
+  | "model_error";
+
 export type ModelHealthParams = Record<string, never>;
 
 /**
  * `problem`: why, in words fit for the user, and `since` when (Unix seconds); both null while
  * the model works. `allowance_used`: the problem is this guest's Free week's Model allowance
  * used up, which starting a Plan lifts, not the server's. `fix`: whose any other problem is to
- * fix.
+ * fix. `kind`: what class of blocker stopped the model. `resets_at`: when a plan or provider
+ * usage limit resets (Unix seconds), when known.
  */
 export interface ModelHealthResult {
   problem: string | null;
   since: number | null;
   allowance_used?: boolean;
   fix: ModelFix;
+  kind?: ModelProblemKind | null;
+  resets_at?: number | null;
 }
 
 // atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Language's
@@ -8830,6 +8847,8 @@ export type ModelUse =
   | "chatgpt-subscription";
 
 export type SubscriptionName = "claude" | "chatgpt";
+
+export type ReasoningEffort = "low" | "medium" | "high" | "max";
 
 export type ModelPlan = "atlas-key" | "own-key";
 
@@ -8886,6 +8905,7 @@ export interface SubscriptionView {
   sign_in: SignIn;
   in_config: boolean;
   note: string | null;
+  model?: string | null;
 }
 
 /**
@@ -8950,6 +8970,7 @@ export interface ModelKeyView {
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
   background?: BackgroundModelView | null;
+  effort: ReasoningEffort;
   /**
    * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it
    * has no AI.
@@ -9028,10 +9049,20 @@ export interface ModelKeyUseSubscriptionParams {
   name: SubscriptionName;
   token?: string | null;
   sign_in?: SignInFolder | null;
+  model?: string | null;
 }
 
 export interface ModelKeyLeaveSubscriptionParams {
   request_key?: string | null;
+}
+
+/**
+ * Set the reasoning effort used for interactive chats across subscriptions, API keys, and
+ * local servers.
+ */
+export interface ModelKeySetEffortParams {
+  request_key?: string | null;
+  effort: ReasoningEffort;
 }
 
 export type ModelKeyProgramsParams = Record<string, never>;
@@ -9059,6 +9090,7 @@ export interface SubscriptionProgramView {
   atlas: PlanAccountView | null;
   install: string;
   sign_in: string;
+  models?: string[];
 }
 
 /** Claude Code, for the Claude subscription, and Codex, for ChatGPT's. */
@@ -11870,6 +11902,8 @@ export interface CloudSpeechModelView {
   id: string;
   name: string;
   provider: SpeechProviderView;
+  model?: string;
+  models?: string[];
 }
 
 /**
@@ -11891,11 +11925,15 @@ export interface SpeechModelParams {
   model: string;
 }
 
-/** The key the user pasted for `provider`, tried on a short clip before it is kept. */
+/**
+ * The key the user pasted for `provider`, tried on a short clip before it is kept. When `key`
+ * is omitted, keeps the already-saved key to switch `model`.
+ */
 export interface SpeechSaveKeyParams {
   request_key?: string | null;
   provider: SpeechProviderId;
-  key: string;
+  key?: string | null;
+  model?: string | null;
 }
 
 export interface SpeechProviderParams {
@@ -14423,6 +14461,11 @@ export interface RpcMethods {
    * upkeep) without changing the primary chat model or active subscription.
    */
   "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
+  /**
+   * Set the reasoning effort used for interactive chats (Low, Medium, High, or Max) across
+   * subscriptions, API keys, and local servers.
+   */
+  "model_key.set_effort": { params: ModelKeySetEffortParams; result: ModelKeyView };
   /**
    * Ask the provider about the key typed, or the one saved for it, in the same free read Save
    * makes, and say in a sentence whether it works; for the user's own model server, check it again

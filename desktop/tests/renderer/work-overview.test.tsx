@@ -6,7 +6,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { atlasWork } from "./fake-atlas-work";
 import type { FakeEngine } from "./fake-engine";
-import { signIn } from "./open-main-window";
+import { railTo, signIn } from "./open-main-window";
 import { goOffline } from "./routines-world";
 import { engineWith, open } from "./work-fixtures";
 
@@ -75,7 +75,7 @@ it("with nothing waiting, says what Work is, offers one box and a card per area 
   for (const area of AREAS) {
     await user.click(within(card(area)).getByRole("button", { name: `Open ${area}` }));
     expect(await screen.findByRole("heading", { level: 1, name: area })).toBeVisible();
-    await user.click(within(rail()).getByRole("button", { name: "Work" }));
+    await railTo(user, "Work");
     await screen.findByRole("heading", { level: 1, name: "Work" });
   }
 });
@@ -96,14 +96,17 @@ it("with things waiting, lists them once across the areas, each naming its area,
   expect(within(card("Sales")).getByText("2 need you")).toBeVisible();
   expect(card("Sales").querySelector("[data-work-count]")).toHaveTextContent(/^2$/);
   expect(card("Finance").querySelector("[data-work-count]")).toBeNull();
-  // The rail counts the area by the same rule.
-  expect(within(rail()).getByRole("button", { name: "Sales, 2 need you" })).toBeVisible();
+  // The rail's Work menu counts the area by the same rule.
+  await user.click(within(rail()).getByRole("button", { name: /^Work/ }));
+  const workMenu = await screen.findByRole("menu", { name: "Work" });
+  expect(within(workMenu).getByRole("menuitem", { name: "Sales, 2 need you" })).toBeVisible();
+  await user.keyboard("{Escape}");
   expect(main().querySelector(".dotlight")).toBeNull();
   // A row opens its thing on Needs you.
   await user.click(rows[0] as HTMLElement);
   expect(await screen.findByRole("heading", { level: 1, name: "Needs you" })).toBeVisible();
   // On the area's page, the same two.
-  await user.click(within(rail()).getByRole("button", { name: "Work" }));
+  await railTo(user, "Work");
   await user.click(
     await within(await screen.findByRole("article", { name: "Sales" })).findByRole("button", {
       name: "Open Sales",

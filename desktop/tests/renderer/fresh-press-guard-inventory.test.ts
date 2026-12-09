@@ -95,7 +95,6 @@ describe("one fresh-press guard per page", () => {
       "a multi-line field that acts on a plain Return: spread `actsOnReturn` on it and list it " +
         "here as (marked), or list it unmarked with why a held Return can't act",
     ).toEqual([
-      "renderer/app/approvals/BrowserCard.tsx", // Enter read on a one-line <input> only
       "renderer/app/approvals/in-place.tsx (marked)", // the draft's words open the editor on Return
       "renderer/app/meeting/WriteUpTab.tsx (marked)", // its box sends on Return
       "renderer/app/memory/FileSections.tsx", // ⌘Return only, refused held everywhere

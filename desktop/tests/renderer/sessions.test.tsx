@@ -385,7 +385,7 @@ const results = () => screen.getByRole("listbox", { name: "Results" });
 const found = () =>
   within(results())
     .queryAllByRole("option")
-    .filter((option) => option.textContent?.endsWith("Chat"))
+    .filter((option) => option.getAttribute("data-group") === "Sessions")
     .map((option) => option.querySelector("[data-label]")?.textContent);
 
 describe("finding sessions in ⌘K", () => {

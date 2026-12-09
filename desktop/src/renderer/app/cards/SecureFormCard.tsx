@@ -42,6 +42,7 @@ import {
   CardProblem,
   type SettledLine,
 } from "../../components/card-frame";
+import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { ConnectorMark } from "../connectors/connector-parts";
@@ -53,7 +54,7 @@ export const STRAIGHT_IN =
   "What you type goes straight into the page on your cloud computer. Atlas never sees it.";
 
 const ROW =
-  "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] bg-paper-2 px-3 py-2.5 shadow-sheet";
+  "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] bg-paper-2 px-3.5 py-3 shadow-(--shadow-card)";
 
 const SAVED: Record<SecureFormSaving, string> = {
   vault: "Saved to your Vault.",
@@ -154,15 +155,13 @@ export function SecureFormCard({
     return <SecureFormRow form={form} from={from} notNow={notNow} />;
   return (
     <CardFrame label={form.reason} compact>
-      <div className="flex flex-col gap-3">
-        <CardHead icon="lock" kind="Secure Form" from={from} meta={siteOf(form.origin)} />
-        <CardHeading>{form.reason}</CardHeading>
-        {form.state === "waiting" ? (
-          <FormFields form={form} intro={STRAIGHT_IN} notNow={notNow} />
-        ) : (
-          <p className="m-0 text-body text-ink-2">{settledWords(form)}</p>
-        )}
-      </div>
+      <CardHead icon="lock" kind="Secure Form" from={from} meta={siteOf(form.origin)} />
+      <CardHeading>{form.reason}</CardHeading>
+      {form.state === "waiting" ? (
+        <FormFields form={form} intro={STRAIGHT_IN} notNow={notNow} />
+      ) : (
+        <p className="m-0 text-body text-ink-2">{settledWords(form)}</p>
+      )}
     </CardFrame>
   );
 }
@@ -362,7 +361,16 @@ function FormFields({
       {(problem || cancel?.problem || notNow?.problem) && (
         <CardProblem>{problem || cancel?.problem || notNow?.problem}</CardProblem>
       )}
-      <CardFoot menu={note && <span className="text-meta text-ink-3">{note}</span>}>
+      <CardFoot
+        menu={
+          note && (
+            <span className="flex items-center gap-1.5 text-meta text-ink-3">
+              <Icon name="shield" size="s" className="flex-none" />
+              {note}
+            </span>
+          )
+        }
+      >
         {notNow && <NotNowKey disabled={notNow.busy} onClick={notNow.press} />}
         {cancel && (
           <Button
@@ -376,7 +384,7 @@ function FormFields({
           </Button>
         )}
         <CardMainKey type="submit" disabled={busy || cancel?.busy || !complete}>
-          Submit
+          {busy ? "Filling…" : "Submit"}
         </CardMainKey>
       </CardFoot>
     </form>

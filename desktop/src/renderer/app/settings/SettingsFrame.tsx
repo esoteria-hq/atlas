@@ -2,18 +2,30 @@
 import { type ReactNode, useId } from "react";
 import { type SettingsTab, TABS } from "./settings-parts";
 
-export function SettingsFrame({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
-  const label = TABS.find(([key]) => key === tab)?.[1] ?? "";
+export function SettingsFrame({
+  tab,
+  action,
+  children,
+}: {
+  tab: SettingsTab;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const normalized = tab === "speech" || tab === "image" ? "model" : tab;
+  const label = TABS.find(([key]) => key === normalized)?.[1] ?? "";
   const heading = useId();
   return (
     <section
-      id={`settings-${tab}`}
+      id={`settings-${normalized}`}
       aria-labelledby={heading}
-      className="flex min-w-0 max-w-[640px] flex-col gap-7"
+      className="flex min-w-0 max-w-[640px] flex-col gap-6"
     >
-      <h2 id={heading} className="m-0 mt-1 text-[20px] leading-[1.3] font-bold text-ink">
-        {label}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={heading} className="m-0 mt-1 text-[20px] leading-[1.3] font-bold text-ink">
+          {label}
+        </h2>
+        {action && <div className="flex items-center gap-2">{action}</div>}
+      </div>
       {children}
     </section>
   );

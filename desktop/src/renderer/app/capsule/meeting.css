@@ -127,7 +127,7 @@
   width: 26px;
   height: 26px;
   box-sizing: border-box;
-  border: 2px solid var(--chalk);
+  border: 2px solid #fff;
   border-radius: 50%;
   background: rgba(18, 17, 23, 0.08);
   font-size: 12px;
@@ -144,7 +144,9 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(18, 17, 23, 0.08);
 }
 
 .offer-yes {

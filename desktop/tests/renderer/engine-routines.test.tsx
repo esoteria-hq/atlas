@@ -432,7 +432,7 @@ it("with no calendar, a pre-meeting brief's Run it now is a Connect card for the
   expect(
     connect.getByText("Connect your calendar so Atlas can find your next meeting."),
   ).toBeVisible();
-  expect(connect.getByText("Answer")).toBeVisible();
+  expect(connect.queryByText("Answer")).toBeNull();
   await userEvent.click(connect.getByRole("button", { name: "Connect" }));
   expect(await screen.findByRole("dialog", { name: /Google/ })).toBeVisible();
 });

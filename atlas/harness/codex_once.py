@@ -33,7 +33,12 @@ _BUSY = 429
 
 
 async def reply(
-    request: ModelRequest, body: dict[str, Any], codex: Path, sign_in: SignInFolder
+    request: ModelRequest,
+    body: dict[str, Any],
+    codex: Path,
+    sign_in: SignInFolder,
+    *,
+    chosen_model: str | None = None,
 ) -> ModelReply:
     """The request's reply from Codex, `codex` the user's own, signed in from the folder `sign_in`
     names, and `body` the Responses API call the request makes (`responses_body`), whose
@@ -47,7 +52,9 @@ async def reply(
         raise YourKeyNeeded(words, cause="Atlas's own Codex folder is gone")
     folder = codex_subscription.work_folder()
     try:
-        async with codex_program.opened(codex, Path(folder.name), sign_in) as opened:
+        async with codex_program.opened(
+            codex, Path(folder.name), sign_in, chosen_model=chosen_model
+        ) as opened:
             if (words := refused_words(opened.account, sign_in)) is not None:
                 raise YourKeyNeeded(words, cause=f"Codex is signed in as {opened.account}")
             model, text, usage = await _turn(opened, request, body, schema, sign_in)

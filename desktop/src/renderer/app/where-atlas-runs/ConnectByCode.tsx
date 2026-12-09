@@ -8,7 +8,7 @@ import { computerWord } from "../../lib/platform";
 import { cn } from "../../lib/utils";
 
 const FIELD =
-  "min-w-0 flex-1 rounded-[10px] bg-paper-3 px-3 py-2 text-meta text-ink outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+  "min-w-0 flex-1 border-0 bg-transparent text-meta text-ink outline-none placeholder:text-ink-3 disabled:opacity-60";
 
 const REFUSED: Record<ConnectRefusal, (at: string) => string> = {
   "not-a-code": () =>
@@ -61,6 +61,15 @@ export function ConnectByCode({
     if (!reopened.ok) setStep({ at: "stuck" });
   };
 
+  const pasteFromClipboard = async () => {
+    const read = await attempt(window.navigator.clipboard?.readText() ?? Promise.resolve(""));
+    if (!read.ok) return;
+    const text = read.value.trim();
+    if (!text) return;
+    setCode(text);
+    if (step.at === "refused") setStep({ at: "typing" });
+  };
+
   return (
     <form
       aria-label="Connect to another computer"
@@ -68,21 +77,34 @@ export function ConnectByCode({
       onSubmit={(event) => void connect(event)}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          aria-label="Paste the connect code"
-          placeholder="Paste the connect code"
-          className={FIELD}
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          autoFocus={takesFocus}
-          value={code}
-          disabled={checking}
-          onChange={(event) => {
-            setCode(event.target.value);
-            if (step.at === "refused") setStep({ at: "typing" });
-          }}
-        />
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] border border-hair-2 bg-paper-2 px-3 py-1.5 transition-colors focus-within:border-ink/35">
+          <input
+            aria-label="Paste the connect code"
+            placeholder="Paste the connect code"
+            className={FIELD}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            autoFocus={takesFocus}
+            value={code}
+            disabled={checking}
+            onChange={(event) => {
+              setCode(event.target.value);
+              if (step.at === "refused") setStep({ at: "typing" });
+            }}
+          />
+          {!code && !checking && (
+            <button
+              type="button"
+              data-raw="chip"
+              aria-label="Paste connect code from clipboard"
+              onClick={() => void pasteFromClipboard()}
+              className="flex-none rounded-[6px] bg-paper px-2 py-0.5 text-faint font-medium text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink"
+            >
+              Paste
+            </button>
+          )}
+        </div>
         <Button type="submit" variant="primary" disabled={checking || !code.trim()}>
           {checking ? "Connecting…" : "Connect"}
         </Button>

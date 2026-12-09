@@ -670,3 +670,18 @@ def test_on_atlass_plan_with_no_key_on_the_server_it_is_still_esoterias_to_fix(
     assert said["health"]["problem"] == (
         "Atlas's model isn't set up on its server yet. That's on our side, not something you did."
     )
+
+
+def test_with_no_model_configured_health_reports_no_model_before_any_chat_is_sent(
+    monkeypatch: pytest.MonkeyPatch, providers: FakeProviders
+) -> None:
+    with keyless_engine(monkeypatch) as rpc:
+        before = rpc.call("model.health", {})
+        _save(rpc, CLAUDE_KEY)
+        after = rpc.call("model.health", {})
+
+    assert before["kind"] == "no_model"
+    assert before["fix"] == "yours"
+    assert before["problem"] is not None
+    assert after["problem"] is None
+    assert after["kind"] is None

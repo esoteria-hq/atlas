@@ -25,13 +25,30 @@ export type SettingsTab =
   | "search"
   | "image"
   | "coding"
-  | "skills"
   | "vault"
   | "privacy"
   | "permissions"
   | "where"
   | "updates"
   | "tellUs";
+
+type SettingsGroup = "General" | "AI & Tools" | "Security" | "System";
+
+export const TAB_GROUP: Readonly<Partial<Record<SettingsTab, SettingsGroup>>> = {
+  account: "General",
+  reach: "General",
+  bringing: "General",
+  keys: "General",
+  billing: "General",
+  invite: "General",
+  model: "AI & Tools",
+  search: "AI & Tools",
+  coding: "AI & Tools",
+  vault: "Security",
+  privacy: "Security",
+  permissions: "System",
+  where: "System",
+};
 
 export const shownTabs = (selfHosted: boolean): typeof TABS => {
   // A hosted Atlas searches on its server's keys; Search is a self-hosted Atlas's own choice.
@@ -48,22 +65,19 @@ export const shownTabs = (selfHosted: boolean): typeof TABS => {
 };
 
 /**
- * Settings' sections in order; the old keys `reach`, `keys` and `permissions` stay so old links
- * open them.
+ * Settings' sections in order; section keys `reach`, `keys`, `permissions`, `speech` and `image`
+ * map to their matching screens so deep links open the right place.
  */
 export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: IconName])[] = [
   ["account", "Account", "people"],
   ["reach", "Auto-review", "shield"],
-  ["bringing", "What Atlas brings you", "target"],
-  ["keys", "Voice and keys", "mic"],
+  ["bringing", "What Atlas brings", "bell"],
+  ["keys", "Voice & keys", "mic"],
   ["billing", "Billing", "card"],
   ["invite", "Invite", "link"],
-  ["model", "Language", "bolt"],
-  ["speech", "Speech", "wave"],
+  ["model", "Models", "bolt"],
   ["search", "Search", "search"],
-  ["image", "Image", "camera"],
   ["coding", "Coding", "term"],
-  ["skills", "Skills", "layers"],
   ["vault", "Vault", "lock"],
   ["privacy", "Privacy", "eye"],
   ["permissions", "This Mac", "computer"],
@@ -279,6 +293,70 @@ export function BigKey({ children }: { children: string }) {
     <kbd className="kc h-[46px] min-w-[46px] rounded-[10px] px-3.5 text-[1rem] leading-[18px] kc-big">
       {children}
     </kbd>
+  );
+}
+
+/** Compact segmented control shared across Settings tabs. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  size = "md",
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: ReactNode }[];
+  size?: "sm" | "md";
+  disabled?: boolean;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex items-center gap-0.5 rounded-[10px] bg-paper p-0.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            disabled={disabled}
+            onClick={() => !active && onChange(opt.value)}
+            className={
+              active
+                ? `rounded-[6px] bg-paper-2 font-medium text-ink shadow-(--shadow-sheet) transition-colors ${size === "sm" ? "px-2.5 py-1 text-faint" : "px-3 py-1 text-meta"}`
+                : `rounded-[6px] font-medium text-ink-3 transition-colors hover:text-ink ${size === "sm" ? "px-2.5 py-1 text-faint" : "px-3 py-1 text-meta"}`
+            }
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Minimal status indicator dot + word ("Connected", "Ready", or muted). */
+export function StatusDot({
+  tone = "muted",
+  children,
+}: {
+  tone?: "ok" | "warn" | "muted";
+  children: ReactNode;
+}) {
+  const color = tone === "ok" ? "text-ink" : tone === "warn" ? "text-ink-2" : "text-ink-3";
+  const dot = tone === "ok" ? "bg-ink" : tone === "warn" ? "bg-ink-2" : "bg-ink-4";
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-faint font-medium ${color}`}>
+      <span aria-hidden="true" className={`size-[6px] rounded-full ${dot}`} />
+      {children}
+    </span>
   );
 }
 

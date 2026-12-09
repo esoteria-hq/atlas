@@ -27,7 +27,7 @@ from atlas.api.contracts.events import (
 )
 from atlas.api.contracts.info_cards import InfoCardsShownPayload
 from atlas.api.contracts.mcp_apps import McpAppCardPayload
-from atlas.api.contracts.page_changes import PagesChangedPayload
+from atlas.api.contracts.page_changes import ChangedPage, PagesChangedPayload
 from atlas.api.contracts.registry import event_name
 from atlas.api.contracts.rpc import (
     EventFrame,
@@ -693,9 +693,16 @@ class LiveSessions:
 
     def invalidate_approvals(self) -> None:
         """Invalidate approval.list with one fixed-size frame per client; coalesce repeats."""
-        frame = _profile_frame(PagesChangedPayload(pages=["approvals"]))
+        self.invalidate_pages("approvals")
+
+    def invalidate_pages(self, *pages: ChangedPage) -> None:
+        """Push pages.changed at once so every window refreshes without waiting for a poll."""
+        if not pages:
+            return
+        frame = _profile_frame(PagesChangedPayload(pages=list(pages)))
+        key = "pages.changed:" + ",".join(sorted(set(pages)))
         for client in list(self._connected):
-            client.send_snapshot("approval.list.changed", frame)
+            client.send_snapshot(key, frame)
 
     def publish(self, session_id: str, payload: BaseModel) -> None:
         """Publish an event to a session by id, as `LiveSession.publish` does; nothing when it

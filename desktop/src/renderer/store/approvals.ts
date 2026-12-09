@@ -34,6 +34,8 @@ export interface ApprovalsState {
 export interface Approvals {
   readonly $approvals: ReadableAtom<ApprovalsState>;
   decide: Decide;
+  /** Applies cards already returned by approval.decide_all without waiting for WS events. */
+  apply(cards: readonly ApprovalCard[]): void;
   /** Reads the list again: a result's Dismiss took the approval cards its work prepared. */
   refresh(): void;
 }
@@ -249,7 +251,11 @@ export function createApprovals(
     void send(cardId, decision, by, edits, expectedRevision, decisionId, ...more);
   };
 
-  return { $approvals, decide, refresh };
+  const apply = (cards: readonly ApprovalCard[]) => {
+    for (const card of cards) changed(card);
+  };
+
+  return { $approvals, decide, apply, refresh };
 }
 
 const waits = (card: ApprovalCard) => card.status === "pending" && !setAside(card);

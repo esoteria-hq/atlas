@@ -33,6 +33,8 @@ from atlas.store.vault import sealing_key
 type PlanKey = RunsOn
 type ModelUse = Literal["atlas-key", "own-key", "needs-key", "key-refused"]
 type SubscriptionName = Literal["claude", "chatgpt"]
+type ReasoningEffort = Literal["low", "medium", "high", "max"]
+EFFORTS: tuple[ReasoningEffort, ...] = ("low", "medium", "high", "max")
 # Where the chosen plan's program signs in from: its own folder, the login the user's terminal
 # uses too, or Atlas's own folder for it (`paths.plan_sign_in_dir`), an account for Atlas alone.
 type SignInFolder = Literal["program", "atlas"]
@@ -70,6 +72,7 @@ class Subscription:
     chosen_at: float
     sign_in: SignIn
     version: str | None = None
+    model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -380,6 +383,23 @@ def held_on_users_key(database: sqlite3.Connection, *, atlas_key: bool) -> bool:
     return not atlas_stands_in(plan(database), atlas_key=atlas_key)
 
 
+def checked_model(model: str | None) -> str | None:
+    """Validate an optional model name, returning None when blank."""
+    if model is None:
+        return None
+    clean = model.strip()
+    if not clean:
+        return None
+    if len(clean) > MOST_MODEL:
+        raise KeyRefused(f"That model name is too long: use at most {MOST_MODEL} characters.")
+    if any(unicodedata.category(c).startswith("C") for c in clean):
+        raise KeyRefused(
+            "A model name can't hold a line break or tab. Type it on one line, as your provider"
+            " names it."
+        )
+    return clean
+
+
 def choose_subscription(
     database: sqlite3.Connection,
     name: SubscriptionName,
@@ -387,6 +407,7 @@ def choose_subscription(
     *,
     sign_in: SignInFolder | None = None,
     version: str | None = None,
+    model: str | None = None,
     now: float,
 ) -> Subscription:
     """Replaces any other choice. For Claude, `token` (kept sealed) signs in on its own; else
@@ -397,6 +418,7 @@ def choose_subscription(
     if token is not None and name != "claude":
         raise KeyRefused("Only a Claude subscription takes a sign-in token.")
     token = checked_sign_in(token, sign_in)
+    clean_model = checked_model(model)
     version = version if name == "chatgpt" else None
     plain = token.get_secret_value() if token is not None else None
     sealed = _sealed_token(sealing_key(database), plain) if plain is not None else None
@@ -405,15 +427,17 @@ def choose_subscription(
     atlas = 1 if sign_in == "atlas" else 0
     with transaction(database):
         database.execute(
-            "INSERT INTO model_subscription (id, name, chosen_at, token, version, atlas_sign_in)"
-            " VALUES (1, ?, ?, ?, ?, ?)"
+            "INSERT INTO model_subscription"
+            " (id, name, chosen_at, token, version, atlas_sign_in, model)"
+            " VALUES (1, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (id) DO UPDATE SET name = excluded.name,"
             " chosen_at = excluded.chosen_at, version = excluded.version,"
+            " model = excluded.model,"
             " token = CASE WHEN ? AND model_subscription.name = excluded.name"
             " THEN model_subscription.token ELSE excluded.token END,"
             " atlas_sign_in = CASE WHEN ? AND model_subscription.name = excluded.name"
             " THEN model_subscription.atlas_sign_in ELSE excluded.atlas_sign_in END",
-            (name, now, sealed, version, atlas, keep, keep),
+            (name, now, sealed, version, atlas, clean_model, keep, keep),
         )
     if plain is not None:
         remember(plain)
@@ -465,13 +489,13 @@ def checked_token(token: SecretStr) -> SecretStr:
 def subscription(database: sqlite3.Connection) -> Subscription | None:
     """None when the user hasn't chosen a subscription."""
     row = database.execute(
-        "SELECT name, chosen_at, token, version, atlas_sign_in FROM model_subscription"
+        "SELECT name, chosen_at, token, version, atlas_sign_in, model FROM model_subscription"
     ).fetchone()
     if row is None or row[0] not in ("claude", "chatgpt"):
         return None
     name = cast(SubscriptionName, row[0])
     sign_in: SignIn = "token" if row[2] is not None else "atlas" if row[4] else "program"
-    return Subscription(name, float(row[1]), sign_in=sign_in, version=row[3])
+    return Subscription(name, float(row[1]), sign_in=sign_in, version=row[3], model=row[5])
 
 
 def subscription_token(database: sqlite3.Connection) -> SecretStr | None:
@@ -497,6 +521,42 @@ def leave_subscription(database: sqlite3.Connection) -> bool:
     """Forgets any token; whether the user was on a subscription."""
     with transaction(database):
         return database.execute("DELETE FROM model_subscription").rowcount > 0
+
+
+def effort(database: sqlite3.Connection) -> ReasoningEffort | None:
+    """The user's chosen reasoning effort for interactive chats, or None for the default."""
+    row = database.execute("SELECT effort FROM model_effort WHERE id = 1").fetchone()
+    if row is None or row[0] not in EFFORTS:
+        return None
+    return cast(ReasoningEffort, row[0])
+
+
+def set_effort(database: sqlite3.Connection, value: str, *, now: float) -> ReasoningEffort:
+    """Save the user's chosen reasoning effort for interactive chats."""
+    cleaned = value.strip().lower()
+    if cleaned not in EFFORTS:
+        raise KeyRefused("Choose Low, Medium, High, or Max effort.")
+    chosen: ReasoningEffort = cleaned
+    with transaction(database):
+        database.execute(
+            "INSERT INTO model_effort (id, effort, updated_at) VALUES (1, ?, ?)"
+            " ON CONFLICT (id) DO UPDATE SET effort = excluded.effort,"
+            " updated_at = excluded.updated_at",
+            (chosen, now),
+        )
+    return chosen
+
+
+def default_effort() -> ReasoningEffort:
+    """The default reasoning effort for interactive chats from models.yaml."""
+    configured = config.language_model().effort.run
+    if configured in ("none", "minimal", "low"):
+        return "low"
+    if configured == "medium":
+        return "medium"
+    if configured in ("xhigh", "max"):
+        return "max"
+    return "high"
 
 
 def _seal(key: bytes, provider_name: str, value: str) -> bytes:

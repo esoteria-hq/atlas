@@ -22,7 +22,6 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
-  type RefObject,
   use,
   useEffect,
   useId,
@@ -141,6 +140,25 @@ export function CardMainKey({
   );
 }
 
+const INTERACTIVE_IN_CARD =
+  "button, a, input, textarea, select, summary, label, [contenteditable='true'], [role='button'], [role='textbox'], [role='menuitem'], [role='option'], [role='tab'], [role='checkbox'], [role='switch'], [data-no-collapse]";
+
+/** True when a click on an expanded card's surface should collapse it (not on interactive controls,
+ * click-to-edit previews, active editors, or a text selection). */
+export function shouldCollapseOnClick(
+  event: MouseEvent<HTMLElement>,
+  container: HTMLElement | null,
+): boolean {
+  if (event.defaultPrevented || event.button !== 0) return false;
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target || !container || !container.contains(target)) return false;
+  if (target.closest(INTERACTIVE_IN_CARD)) return false;
+  if (container.querySelector("input, textarea, select, [contenteditable='true']")) return false;
+  const selected = window.getSelection?.()?.toString().trim();
+  if (selected) return false;
+  return true;
+}
+
 /** A settled card's line: "Salesforce · Allowed once · Move Acme to
  * Negotiation". */
 export interface SettledLine {
@@ -163,6 +181,7 @@ export function CardFrame({
   book,
   aimable = false,
   compact = false,
+  nested = false,
   roving = false,
   caption = [],
   settled,
@@ -180,6 +199,8 @@ export function CardFrame({
   book?: Book | null;
   aimable?: boolean;
   compact?: boolean;
+  /** Drawn inside an outer card (e.g. expanded in CardGroupView): flat inset, no shadow. */
+  nested?: boolean;
   /** One of a list the arrows walk: the card takes Tab and shows its focus ring. */
   roving?: boolean;
   /** What to know before saying yes, as a caption under the sheet: the card's warning, never a
@@ -201,6 +222,7 @@ export function CardFrame({
   const held = useStore($held) === id && arrived;
   const stop = roving || inList;
   const closes = use(CardCloses);
+  const editingAtPress = useRef(false);
   if (settled)
     return (
       <SettledCard id={id} label={label} description={description} line={settled} compact={compact}>
@@ -232,9 +254,29 @@ export function CardFrame({
         tabIndex={id ? -1 : undefined}
         aria-current={shines ? "true" : undefined}
         aria-describedby={describedBy}
+        onPointerDownCapture={
+          closes && !nested
+            ? (event) => {
+                editingAtPress.current = !!event.currentTarget.querySelector(
+                  "input, textarea, select, [contenteditable='true']",
+                );
+              }
+            : undefined
+        }
+        onClick={
+          closes && !nested
+            ? (event) => {
+                const wasEditing = editingAtPress.current;
+                editingAtPress.current = false;
+                if (!wasEditing && shouldCollapseOnClick(event, event.currentTarget)) closes();
+              }
+            : undefined
+        }
         className={cn(
-          FRAME,
-          compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3",
+          nested
+            ? "card-frame flex flex-col gap-2 rounded-[10px] bg-paper p-3 text-body"
+            : cn(FRAME, compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3"),
+          closes && !nested && "cursor-pointer",
           id && !stop && "outline-none",
         )}
       >
@@ -511,11 +553,7 @@ function CardSayWords({ say }: { say: readonly Sayable[] }) {
           {`Say ${words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}` : words[0]}`}
         </span>
       )}
-      <p
-        data-card-say=""
-        aria-hidden="true"
-        className="m-0 flex flex-none items-center gap-x-1.5 text-faint whitespace-nowrap text-ink-3"
-      >
+      <p data-card-say="" aria-hidden="true" className="sr-only">
         <span>{how}</span>
         {caps.map((cap) => (
           <Keycap key={cap} taught={pulse}>
@@ -525,21 +563,9 @@ function CardSayWords({ say }: { say: readonly Sayable[] }) {
         <span>and say</span>
         {shown.map((one, i) => (
           <Fragment key={one.words}>
-            {i > 0 && i === shown.length - 1 && (
-              <span aria-hidden="true" className="hidden @min-[480px]:inline">
-                or
-              </span>
-            )}
-            <span
-              className={cn(
-                "font-medium whitespace-nowrap text-ink-2",
-                i > 0 && "hidden @min-[480px]:inline",
-              )}
-            >
-              “{one.words}”
-              {i < shown.length - 2 && (
-                <span className="hidden font-normal text-ink-3 @min-[480px]:inline">,</span>
-              )}
+            {i > 0 && i === shown.length - 1 && <span>or</span>}
+            <span>
+              “{one.words}”{i < shown.length - 2 && <span>,</span>}
             </span>
           </Fragment>
         ))}
@@ -548,55 +574,8 @@ function CardSayWords({ say }: { say: readonly Sayable[] }) {
   );
 }
 
-/** The say hint's gap between its parts (`gap-x-1.5`), the foot's between its left and its keys
- * (`gap-x-4`), and the left's between its parts (`gap-3`), in px. */
-const HINT_GAP_PX = 6;
-const FOOT_GAP_PX = 16;
-const LEFT_GAP_PX = 12;
-
-/** Whether the foot `row`'s say hint takes a line of its own: when its words up to the first quoted
- * phrase don't fit beside the keys and the left's other parts. Measured as the row resizes. */
-function useSayOnItsOwnLine(
-  row: RefObject<HTMLDivElement | null>,
-  {
-    printing,
-    said,
-    menu,
-    details,
-  }: { printing: boolean; said: number; menu: ReactNode; details: boolean },
-): boolean {
-  const [ownLine, setOwnLine] = useState(false);
-  useLayoutEffect(() => {
-    const line = row.current;
-    if (!printing || !line) return;
-    const measure = () => {
-      // No layout (jsdom): beside the keys.
-      if (line.clientWidth === 0) return setOwnLine(false);
-      const hint = line.parentElement?.querySelector<HTMLElement>("[data-card-say]");
-      const keys = line.lastElementChild;
-      const left = line.firstElementChild;
-      if (!hint || !keys || !left) return;
-      const width = (part: Element) => part.getBoundingClientRect().width;
-      const all = [...hint.children];
-      const upTo = all.findIndex((part) => part.textContent?.includes("“"));
-      const lead = all.slice(0, upTo + 1);
-      const first = lead.reduce((sum, part) => sum + width(part), HINT_GAP_PX * (lead.length - 1));
-      const parts = [...left.children].filter((part) => !part.hasAttribute("data-say-slot"));
-      const fixed = parts.reduce((sum, part) => sum + width(part), 0);
-      const room =
-        line.clientWidth - width(keys) - FOOT_GAP_PX - fixed - LEFT_GAP_PX * parts.length;
-      setOwnLine(first > room);
-    };
-    measure();
-    const seen = new ResizeObserver(measure);
-    seen.observe(line);
-    return () => seen.disconnect();
-  }, [row, printing, said, menu, details]);
-  return printing && ownLine;
-}
-
-/** The card's keys on the right and its "always"-type choices in a menu on the left; while lit, its
- * words beside the keys (`CardSayWords`). */
+/** The card's keys on the right and its menu / Details on the left, separated by a subtle
+ * hairline; while lit, voice commands stay registered and accessible without crowding the row. */
 export function CardFoot({
   say,
   lit = false,
@@ -624,21 +603,7 @@ export function CardFoot({
     : say?.length || !words?.length
       ? (say ?? [])
       : words.map((w) => ({ words: w, run: () => undefined }));
-  const row = useRef<HTMLDivElement>(null);
   const printing = lit && printed.length > 0;
-  const ownLine = useSayOnItsOwnLine(row, { printing, said: printed.length, menu, details });
-  const hintLine = (
-    <div
-      data-say-slot=""
-      className={cn(
-        "@container flex h-[30px] min-w-0 flex-wrap items-center overflow-hidden",
-        ownLine ? "order-first w-full basis-full" : "w-0 grow",
-      )}
-    >
-      <span aria-hidden="true" className="h-[30px] w-0 flex-none" />
-      <CardSayWords say={printed} />
-    </div>
-  );
   return (
     <div className="mt-auto flex flex-col gap-2">
       <div
@@ -647,20 +612,12 @@ export function CardFoot({
         hidden={!(fold?.open && details)}
         className="flex flex-col"
       />
-      <div
-        ref={row}
-        className={cn(
-          "flex flex-wrap justify-between gap-x-4 gap-y-2 pt-1",
-          ownLine ? "items-end" : "items-center",
-        )}
-      >
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hair-2 pt-2.5">
+        {printing && <CardSayWords say={printed} />}
         {waiting.length > 0 ? (
           <SayingBars waiting={waiting} className="min-w-0" />
-        ) : menu || details || printing ? (
-          <div
-            className={cn("flex min-w-0 grow items-center gap-3", ownLine && "flex-wrap gap-y-1")}
-          >
-            {menu}
+        ) : menu || details ? (
+          <div className="flex min-w-0 items-center gap-2">
             {details && fold && fold.open && (
               <DetailsLayer onClose={() => fold.setOpen(false)} back={detailsKey} />
             )}
@@ -687,7 +644,7 @@ export function CardFoot({
                 />
               </button>
             )}
-            {printing ? hintLine : null}
+            {menu}
           </div>
         ) : (
           <span />

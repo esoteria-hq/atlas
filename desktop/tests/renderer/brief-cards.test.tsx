@@ -42,7 +42,7 @@ it("a finished brief is a document, not a result: under Atlas wrote, opening in 
   const engine = new FakeEngine();
   morningBrief(engine);
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const wrote = within(await screen.findByRole("region", { name: "Today" }));
+  const wrote = within(await screen.findByRole("region", { name: "Updates" }));
   await user.click(
     wrote.getByRole("button", {
       name: /^[A-Z][a-z]+day, .*, unread$/,
@@ -89,7 +89,7 @@ it("a post-meeting brief is a document whose reader opens the meeting", async ()
     starts_at: new Date(Date.now() - 3600_000).toISOString(),
   });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const wrote = within(await screen.findByRole("region", { name: "Today" }));
+  const wrote = within(await screen.findByRole("region", { name: "Updates" }));
   expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
   await user.click(wrote.getByRole("button", { name: /^Acme renewal, / }));
   expect(await screen.findByRole("button", { name: "Open the meeting" })).toBeVisible();

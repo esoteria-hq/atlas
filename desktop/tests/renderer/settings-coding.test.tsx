@@ -12,20 +12,16 @@ describe("Settings > Coding", () => {
     const { user } = await openMainWindow({ engine, sources: new FakeSettings().sources });
     const section = await settingsTo(user, "Coding");
 
-    const defaultSelect = await within(section).findByRole("combobox", {
-      name: "Default coding harness",
+    const atlasRadio = await within(section).findByRole("radio", {
+      name: "Use Atlas's coding agent as default",
     });
-    expect(defaultSelect).toHaveValue("atlas");
-    const availableRegion = within(section).getByRole("region", { name: "Available harnesses" });
-    expect(within(availableRegion).getByText("Atlas's coding agent")).toBeInTheDocument();
-    expect(within(availableRegion).getByText("Pi")).toBeInTheDocument();
-    expect(within(availableRegion).getByText("Not found")).toBeInTheDocument();
+    expect(atlasRadio).toHaveAttribute("aria-checked", "true");
+    expect(within(section).getByText("Pi")).toBeInTheDocument();
+    expect(within(section).getByText("Not found")).toBeInTheDocument();
 
-    // Configure Goose from the open-source ACP presets section.
-    const presetsRegion = within(section).getByRole("region", { name: "Open-source ACP presets" });
-    await user.click(within(presetsRegion).getByRole("button", { name: "Configure Goose" }));
-
-    const drawer = await screen.findByRole("dialog", { name: "Add ACP harness" });
+    await user.click(within(section).getByRole("button", { name: "Add harness" }));
+    const drawer = await screen.findByRole("dialog", { name: "Add coding harness" });
+    await user.click(within(drawer).getByRole("button", { name: "Goose" }));
     expect(within(drawer).getByLabelText("Harness name")).toHaveValue("Goose");
     expect(within(drawer).getByLabelText("Harness ID")).toHaveValue("goose");
     expect(within(drawer).getByLabelText("Harness command")).toHaveValue("goose");
@@ -34,23 +30,26 @@ describe("Settings > Coding", () => {
 
     await user.click(within(drawer).getByRole("button", { name: "Save harness" }));
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Add ACP harness" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "Add coding harness" })).toBeNull();
     });
 
-    // Switch default harness to the newly added Goose ACP harness.
-    await user.selectOptions(defaultSelect, "acp:goose");
+    const gooseRadio = await within(section).findByRole("radio", {
+      name: "Use Goose as default",
+    });
+    await user.click(gooseRadio);
     await waitFor(() => {
-      expect(defaultSelect).toHaveValue("acp:goose");
+      expect(gooseRadio).toHaveAttribute("aria-checked", "true");
     });
 
-    // Remove Goose and verify default reverts to Atlas's coding agent.
     const removeButton = within(section).getByRole("button", { name: "Remove Goose" });
     await user.click(removeButton);
     const confirmDialog = await screen.findByRole("dialog", { name: "Remove Goose?" });
     await user.click(within(confirmDialog).getByRole("button", { name: "Remove harness" }));
 
     await waitFor(() => {
-      expect(defaultSelect).toHaveValue("atlas");
+      expect(
+        within(section).getByRole("radio", { name: "Use Atlas's coding agent as default" }),
+      ).toHaveAttribute("aria-checked", "true");
     });
   });
 

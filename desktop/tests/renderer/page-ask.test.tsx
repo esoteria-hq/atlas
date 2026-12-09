@@ -62,7 +62,7 @@ async function openBrief(
       suggestAsks: suggests.suggestAsks,
     },
   });
-  const written = await screen.findByRole("region", { name: "Today" });
+  const written = await screen.findByRole("region", { name: "Updates" });
   await page.user.click(within(written).getByRole("button", { name: /^Your Friday brief, / }));
   await screen.findByRole("article", { name: "Your Friday brief" });
   return { ...page, box: () => screen.getByRole("textbox", { name: "Ask about this brief" }) };

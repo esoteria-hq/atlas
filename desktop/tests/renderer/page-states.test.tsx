@@ -96,7 +96,7 @@ describe("the pages", () => {
 });
 
 describe("the model off", () => {
-  it("says so as one line in the top bar, never a banner over the page", async () => {
+  it("says so cleanly on Home in its model banner, with no duplicate top-bar line", async () => {
     await openMainWindow({
       sources: {
         health: async () => ({
@@ -108,9 +108,10 @@ describe("the model off", () => {
       },
     });
     const line = await screen.findByText("Atlas can't reach its AI model.");
-    const slot = line.closest("[data-bar-line]");
-    expect(slot?.closest("header")).not.toBeNull();
-    expect(slot).toHaveAttribute("role", "status");
+    const banner = line.closest("[data-model-banner]");
+    expect(banner).not.toBeNull();
+    expect(banner).toHaveAttribute("role", "status");
+    expect(document.querySelector("[data-bar-line]")).toBeNull();
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
   });
 });

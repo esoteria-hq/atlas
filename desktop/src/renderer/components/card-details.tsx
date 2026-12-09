@@ -71,7 +71,13 @@ export function CardFolded({
   );
 }
 
-export function CardDetails({ children }: { children: ReactNode }) {
+export function CardDetails({
+  label = "Details",
+  children,
+}: {
+  label?: string;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const foldId = useId();
   const key = useRef<HTMLButtonElement>(null);
@@ -89,7 +95,7 @@ export function CardDetails({ children }: { children: ReactNode }) {
         }}
         className="flex w-fit items-center gap-1 text-ink-3 hover:text-ink-2"
       >
-        Details
+        {label}
         <Icon
           name="down"
           size="s"

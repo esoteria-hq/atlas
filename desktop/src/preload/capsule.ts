@@ -280,6 +280,8 @@ export type CapsuleAction =
   | { kind: "open-approvals"; card: string }
   /** `text`: the part of the answer the user selected; the whole answer when left out. */
   | { kind: "copy"; text?: string }
+  /** Insert button clicked on an insertable answer: types or pastes it into the user's app. */
+  | { kind: "insert" }
   /** The user's answers to the questions, one per question, in order. */
   | { kind: "answers"; answers: string[] }
   /** How tall the capsule's content is now, in CSS pixels; `solid`: the sheet's and the bar's boxes

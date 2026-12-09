@@ -54,12 +54,58 @@ describe("the helper's commands", () => {
     await expect(inserted).resolves.toBe("target_changed");
     const pasted = commands.paste("captured-field");
     child.reply({ ok: false, error: "target_changed" });
-    await expect(pasted).resolves.toBe(false);
+    await expect(pasted).resolves.toBe("target_changed");
     expect(child.requests).toMatchObject([
       { cmd: "capture", expected_app: "Google Chrome" },
       { cmd: "insert-text", target: "captured-field" },
       { cmd: "paste", target: "captured-field" },
     ]);
+  });
+
+  it("preserves paste refusal codes instead of collapsing them to false", async () => {
+    const { helper: commands, child } = helper();
+    const ok = commands.paste();
+    child.reply({ ok: true });
+    await expect(ok).resolves.toBe("pasted");
+
+    const denied = commands.paste();
+    child.reply({ ok: false, error: "accessibility_denied" });
+    await expect(denied).resolves.toBe("accessibility_denied");
+
+    const elevated = commands.paste();
+    child.reply({ ok: false, error: "elevated_window" });
+    await expect(elevated).resolves.toBe("elevated_window");
+
+    const failed = commands.paste();
+    child.reply({ ok: false, error: "helper_exited" });
+    await expect(failed).resolves.toBe("failed");
+  });
+
+  it("notifies accessibility-denied listeners when insert-text or paste is refused by TCC", async () => {
+    const { helper: commands, child } = helper();
+    const denied = vi.fn();
+    const unsubscribe = commands.onAccessibilityDenied(denied);
+
+    const inserted = commands.insertText({ text: "Hi" });
+    child.reply({ ok: false, error: "accessibility_denied" });
+    await inserted;
+    expect(denied).toHaveBeenCalledTimes(1);
+
+    const pasted = commands.paste();
+    child.reply({ ok: false, error: "accessibility_denied" });
+    await pasted;
+    expect(denied).toHaveBeenCalledTimes(2);
+
+    const okPaste = commands.paste();
+    child.reply({ ok: true });
+    await okPaste;
+    expect(denied).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    const afterUnsub = commands.paste();
+    child.reply({ ok: false, error: "accessibility_denied" });
+    await afterUnsub;
+    expect(denied).toHaveBeenCalledTimes(2);
   });
   it("capture sends the press's never-look list and reads back what it saw", async () => {
     const { helper: commands, child } = helper();

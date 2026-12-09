@@ -125,7 +125,7 @@ describe("reaching Atlas", () => {
     documents.failing = true;
     await openMainWindow({ engine, sources: documents.sources });
     await wait(0);
-    expect(screen.queryByRole("region", { name: "Today" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Updates" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Your Friday brief, / })).not.toBeInTheDocument();
 
     signIn.verdict = "unreachable";
@@ -138,7 +138,7 @@ describe("reaching Atlas", () => {
     await wait(BACK_WITHIN_MS);
 
     expect(statuses()).toContain("Atlas is back.");
-    const written = screen.getByRole("region", { name: "Today" });
+    const written = screen.getByRole("region", { name: "Updates" });
     expect(
       within(written).getByRole("button", { name: /^Your Friday brief, / }),
     ).toBeInTheDocument();

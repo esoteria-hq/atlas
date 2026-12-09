@@ -103,6 +103,11 @@ def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_
     waiting = _until(rpc, task_id, "waiting", "failed", "completed")
     assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
     assert len(fake_claude.sessions) == 1
+    health = rpc.call("model.health")
+    assert health["kind"] == "plan_limit"
+    assert health["fix"] == "yours"
+    assert health["resets_at"] == resets.timestamp()
+    assert health["problem"] == AT_ITS_LIMIT
     clock.now = resets - timedelta(minutes=1)
     engine_passes(fake_openai)
     still = _task(rpc, task_id)
@@ -114,6 +119,7 @@ def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_
     done = _until(rpc, task_id, "completed", "failed")
     assert done["status"] == "completed"
     assert len(fake_claude.sessions) == 2
+    assert rpc.call("model.health")["problem"] is None
     assert claude_code.AT_ITS_LIMIT not in fake_claude.sessions[1].prompt
     [check] = rpc.call("routine.list")["routines"][0]["checks"]
     assert (check["task_id"], check["outcome"]) == (task_id, "quiet")

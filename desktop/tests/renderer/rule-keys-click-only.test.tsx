@@ -68,7 +68,6 @@ async function litInChat(card: ApprovalCard) {
     run.complete("It waits for you.");
   });
   const shown = await screen.findByRole("region", { name: cardOf(card.summary) });
-  await page.user.click(shown);
   await waitFor(() => expect(document.querySelector(".dotlight")?.contains(shown)).toBe(true));
   return { ...page, engine, card: shown };
 }
@@ -79,7 +78,6 @@ async function litOnApprovals(card: ApprovalCard) {
   const page = await openMainWindow({ engine });
   await page.user.click(screen.getByRole("button", { name: /^Needs you/ }));
   const shown = await screen.findByRole("region", { name: cardOf(card.summary) });
-  await page.user.click(shown);
   await waitFor(() => expect(document.querySelector(".dotlight")?.contains(shown)).toBe(true));
   return { ...page, engine, card: shown };
 }

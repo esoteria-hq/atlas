@@ -1,4 +1,4 @@
-// A Slack card's body: where the message goes, its files, and the words as Slack will show them.
+// A Slack card's body: clean read-only headers and a message body editable on click while it waits.
 import { useDraftFields } from "../../store/card-drafts";
 import type {
   ApprovalCard,
@@ -10,7 +10,7 @@ import { KIND_FACTS } from "../../../contract/generated";
 import { useConnectors } from "../../api/connectors";
 import { CardFiles, type FilesOff } from "./card-files";
 import { Lines, Warnings } from "./card-parts";
-import { type InPlaceProps, InPlaceWords, sendsOnModEnter, useReport } from "./in-place";
+import { ClickToEditWords, type InPlaceProps, sendsOnModEnter, useReport } from "./in-place";
 
 function to(destination: SlackDestination): string {
   switch (destination.kind) {
@@ -24,23 +24,17 @@ function to(destination: SlackDestination): string {
   }
 }
 
-function Where({ card, slack, off }: { card: ApprovalCard; slack: SlackMessage; off: FilesOff }) {
-  const files = slack.attached ?? [];
+function Where({ card, slack }: { card: ApprovalCard; slack: SlackMessage }) {
   const named = (card.heading ?? "").includes(slack.destination.label);
   const several = useSeveralWorkspaces(card);
   return (
     <Lines
-      atFold={["To", "Replying to", "Files", ...(several ? ["Workspace"] : [])]}
+      divided
+      atFold={["To", "Replying to", ...(several ? ["Workspace"] : [])]}
       lines={[
         ["Workspace", slack.workspace],
         ["To", !named && to(slack.destination)],
         ["Replying to", slack.thread && `${slack.thread.author}: ${slack.thread.preview}`],
-        [
-          "Files",
-          files.length > off.takenOff.length && (
-            <CardFiles card={card} files={files} label="Files" off={off} />
-          ),
-        ],
       ]}
     />
   );
@@ -86,15 +80,20 @@ export function SlackShown({
   off: FilesOff;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <Where card={card} slack={slack} off={off} />
-      <p className="mt-0.5 whitespace-pre-wrap">{slack.text}</p>
+    <div className="flex flex-col gap-2.5">
+      <Where card={card} slack={slack} />
+      <p className="m-0 border-l-2 border-hair pl-3.5 text-body leading-[1.6] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
+        {slack.text}
+      </p>
+      {(slack.attached ?? []).length > off.takenOff.length && (
+        <CardFiles card={card} files={slack.attached ?? []} label="Files" off={off} />
+      )}
       <Warnings warnings={slack.warnings} />
     </div>
   );
 }
 
-/** Words editable while it waits (mentions as @Name); Send sends them only when changed. */
+/** Words editable on click while waiting (mentions as @Name); Send sends them if changed. */
 export function SlackInPlace({
   card,
   slack,
@@ -107,15 +106,18 @@ export function SlackInPlace({
   const edits: SlackEdits = text === slack.text ? {} : { text };
   useReport({ edits, ready: true }, report);
   return (
-    <div className="flex flex-col gap-2" onKeyDown={sendsOnModEnter(onSend)}>
-      <Where card={card} slack={slack} off={off} />
-      <InPlaceWords
+    <div className="flex flex-col gap-2.5" onKeyDown={sendsOnModEnter(onSend)}>
+      <Where card={card} slack={slack} />
+      <ClickToEditWords
         label="Message"
-        rows={2}
+        rows={3}
         value={text}
         changed={marked.includes("Message")}
         onChange={setText}
       />
+      {(slack.attached ?? []).length > off.takenOff.length && (
+        <CardFiles card={card} files={slack.attached ?? []} label="Files" off={off} />
+      )}
       <Warnings
         warnings={text === slack.text ? slack.warnings : warningsWhileEditing(slack, text)}
       />

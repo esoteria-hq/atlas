@@ -386,7 +386,8 @@ describe("the Calendar", () => {
         name: /Team standup/,
       },
     );
-    expect(row).toHaveTextContent("Team standup TodayMeeting");
+    expect(row).toHaveTextContent("Team standup");
+    expect(row).toHaveTextContent("Today");
     await user.click(row);
 
     expect(

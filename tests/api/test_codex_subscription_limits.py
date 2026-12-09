@@ -73,6 +73,11 @@ def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_
     waiting = _until(rpc, task_id, "waiting", "failed", "completed")
     assert (waiting["status"], waiting["wait_reason"]) == ("waiting", "plan-limit")
     assert len(fake_codex.runs) == 1
+    health = rpc.call("model.health")
+    assert health["kind"] == "plan_limit"
+    assert health["fix"] == "yours"
+    assert health["resets_at"] == resets.timestamp()
+    assert health["problem"] == AT_ITS_LIMIT
     clock.now = resets - timedelta(minutes=1)
     assert quiet_for(1, lambda: len(fake_codex.runs) > 1)
     fake_codex.plan_resets()
@@ -81,6 +86,7 @@ def test_a_routines_run_at_the_plans_limit_waits_for_the_reset_then_finishes_by_
     done = _until(rpc, task_id, "completed", "failed")
     assert done["status"] == "completed"
     assert len(fake_codex.runs) == 2
+    assert rpc.call("model.health")["problem"] is None
     [check] = rpc.call("routine.list")["routines"][0]["checks"]
     assert (check["task_id"], check["outcome"]) == (task_id, "quiet")
 
@@ -127,6 +133,17 @@ def test_the_users_chat_turn_at_the_plans_limit_still_ends_saying_so(
     assert (done["status"], done["error"], done["reason"]) == ("error", AT_ITS_LIMIT, "model_busy")
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert task["wait_reason"] != "plan-limit"
+    health = rpc.call("model.health")
+    assert (health["kind"], health["fix"], health["problem"]) == (
+        "plan_limit",
+        "yours",
+        AT_ITS_LIMIT,
+    )
+    assert health["resets_at"] is not None
+
+    # Leaving the rate-limited subscription clears the banner immediately.
+    rpc.call("model_key.leave_subscription", {})
+    assert rpc.call("model.health")["problem"] is None
 
 
 def test_auto_review_at_the_plans_limit_fails_safe_into_its_card(

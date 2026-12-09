@@ -152,17 +152,16 @@ describe("Settings › This Mac", () => {
     expect(computer.macSettingsOpened).toEqual(["imessage"]);
   });
 
-  it("leaves Open Atlas at login to Voice and keys › Startup, its one place", async () => {
+  it("leaves Open Atlas at login to Voice & keys › App behavior, its one place", async () => {
     const { user } = await openPermissions();
     await screen.findByRole("region", { name: "Apps" });
     expect(screen.queryByRole("switch", { name: "Open Atlas at login" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Other" })).toBeNull();
-    await settingsTo(user, "Voice and keys");
-    const startup = await screen.findByRole("region", { name: "Startup" });
-    expect(within(startup).getByRole("switch", { name: "Open Atlas at login" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    await settingsTo(user, "Voice & keys");
+    const appBehavior = await screen.findByRole("region", { name: "App behavior" });
+    expect(
+      within(appBehavior).getByRole("switch", { name: "Open Atlas at login" }),
+    ).toHaveAttribute("aria-checked", "true");
   });
 
   it("isn't a section on Windows", async () => {

@@ -4,7 +4,6 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApprovalCard, EmailDraft, EmailReplyingTo } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { entryOf, pageOf } from "./fake-rolodex-pages";
 import type { FakeRun } from "./fake-run";
 import { openMainWindow, pickMore } from "./open-main-window";
 import { engineDoes, messageBox, openSettled } from "./open-session";
@@ -369,16 +368,18 @@ describe("an email card", () => {
     expect(within(card()).getByRole("textbox", { name: "Body" })).toBeInTheDocument();
   });
 
-  it("is edited in place while it waits, its signature under the words, with no Edit key", async () => {
+  it("shows read-only headers with no boxes or Add Cc, and edits only the body in place", async () => {
     await proposed(new FakeEngine(), {
       ...REPLY,
       email: { ...DRAFT, thread_id: null, signature: "Rowan Holland" },
     });
 
-    expect(within(card()).getByRole("combobox", { name: "To" })).toHaveValue("priya@acme.com");
+    expect(card()).toHaveTextContent("To priya@acme.com");
+    expect(card()).toHaveTextContent("Subject Re: Pilot");
+    expect(within(card()).queryByRole("combobox", { name: "To" })).toBeNull();
     expect(within(card()).queryByRole("combobox", { name: "Cc" })).toBeNull();
-    expect(within(card()).getByRole("button", { name: "Add Cc" })).toBeVisible();
-    expect(within(card()).getByRole("textbox", { name: "Subject" })).toHaveValue("Re: Pilot");
+    expect(within(card()).queryByRole("button", { name: "Add Cc" })).toBeNull();
+    expect(within(card()).queryByRole("textbox", { name: "Subject" })).toBeNull();
     expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveTextContent(
       "Sign the order form",
     );
@@ -387,25 +388,22 @@ describe("an email card", () => {
     expect(within(card()).queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
-  it("sends what its fields say with ⌘Enter, as its Send would", async () => {
+  it("sends the edited body with ⌘Enter, as its Send would", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine, {
       ...REPLY,
       email: { ...DRAFT, thread_id: null },
     });
 
-    const subject = within(card()).getByRole("textbox", { name: "Subject" });
-    await user.clear(subject);
-    await user.type(subject, "Pilot next steps");
-    await user.click(within(card()).getByRole("button", { name: "Add Cc" }));
-    await user.type(within(card()).getByRole("combobox", { name: "Cc" }), "sam@acme.com");
+    await user.click(within(card()).getByRole("textbox", { name: "Body" }));
+    await user.type(within(card()).getByRole("textbox", { name: "Body" }), " See you Thursday.");
     await user.keyboard("{Meta>}{Enter}{/Meta}");
 
     await waitFor(() =>
       expect(engine.decisions).toEqual([
         expect.objectContaining({
           decision: "approve",
-          edits: { cc: ["sam@acme.com"], subject: "Pilot next steps" },
+          edits: { body: `${DRAFT.body} See you Thursday.` },
         }),
       ]),
     );
@@ -421,7 +419,7 @@ describe("an email card", () => {
     expect(words).toHaveValue(DRAFT.body);
     expect(within(card()).queryByRole("button", { name: "Edit" })).toBeNull();
     await user.type(words, "\n\n**Signed** today.");
-    await user.click(within(card()).getByRole("combobox", { name: "To" }));
+    await user.tab();
 
     const shown = within(card()).getByRole("textbox", { name: "Body" });
     expect(within(shown).getByText("Signed").tagName).toBe("STRONG");
@@ -453,97 +451,34 @@ describe("an email card", () => {
   });
 });
 
-describe("an email card's To and Cc", () => {
-  const NEW_EMAIL: ApprovalCard = { ...REPLY, email: { ...DRAFT, to: [], thread_id: null } };
+describe("an email card's read-only headers", () => {
+  it("hides Cc and Bcc completely when empty and shows no Add Cc button", async () => {
+    await proposed(new FakeEngine(), {
+      ...REPLY,
+      email: { ...DRAFT, cc: [], bcc: [], thread_id: null },
+    });
 
-  function withPeople(): FakeEngine {
-    const engine = new FakeEngine();
-    for (const [path, name, emails] of [
-      ["people/taylor-kim.md", "Taylor Kim", ["taylor@monk.com"]],
-      ["people/taylor-reed.md", "Taylor Reed", ["treed@globex.com"]],
-      ["people/priya-shah.md", "Priya Shah", ["priya@acme.com"]],
-      ["companies/taylor-monk.md", "Taylor Monk", []],
-    ] as const)
-      engine.rolodexPages.add(pageOf(entryOf({ path, name, emails: [...emails] })));
-    return engine;
-  }
-
-  const people = () => within(card()).findByRole("listbox", { name: "People" });
-  const named = (list: HTMLElement) =>
-    within(list)
-      .getAllByRole("option")
-      .map((option) => option.textContent);
-
-  it("suggests the people in the Rolodex as the user types, and a click fills one in", async () => {
-    const engine = withPeople();
-    const { user } = await proposed(engine, NEW_EMAIL);
-
-    const to = within(card()).getByRole("combobox", { name: "To" });
-    await user.type(to, "taylo");
-    const list = await people();
-    expect(named(list)).toEqual(["Taylor Kim taylor@monk.com", "Taylor Reed treed@globex.com"]);
-    expect(to).toHaveAttribute("aria-expanded", "true");
-
-    await user.click(within(list).getByRole("option", { name: /Taylor Kim/ }));
-    expect(to).toHaveValue("Taylor Kim <taylor@monk.com>, ");
-    expect(to).toHaveFocus();
-    expect(within(card()).queryByRole("listbox")).toBeNull();
-
-    await user.click(within(card()).getByRole("button", { name: "Send" }));
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        { decision: "approve", edits: { to: ["Taylor Kim <taylor@monk.com>"] } },
-      ]),
-    );
+    expect(card()).toHaveTextContent("To priya@acme.com");
+    expect(card()).toHaveTextContent("Subject Re: Pilot");
+    expect(card()).not.toHaveTextContent(/\bCc\b|\bBcc\b|Add Cc/);
+    expect(within(card()).queryByRole("button", { name: "Add Cc" })).toBeNull();
+    expect(within(card()).queryByRole("combobox")).toBeNull();
   });
 
-  it("picks one with the arrow keys and Return, which sends nothing", async () => {
-    const engine = withPeople();
-    const { user } = await proposed(engine);
+  it("shows Cc and Bcc as read-only lines when present in the draft", async () => {
+    await proposed(new FakeEngine(), {
+      ...REPLY,
+      email: {
+        ...DRAFT,
+        cc: ["sam@acme.com"],
+        bcc: ["crm@acme.com"],
+        thread_id: null,
+      },
+    });
 
-    await user.click(within(card()).getByRole("button", { name: "Add Cc" }));
-    const cc = within(card()).getByRole("combobox", { name: "Cc" });
-    await user.type(cc, "tay");
-    await people();
-    await user.keyboard("{ArrowDown}");
-    expect(within(card()).getByRole("option", { name: /Taylor Reed/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await user.keyboard("{Enter}");
-
-    expect(cc).toHaveValue("Taylor Reed <treed@globex.com>, ");
-    expect(engine.decisions).toEqual([]);
-    await user.keyboard("{Meta>}{Enter}{/Meta}");
-    await waitFor(() =>
-      expect(engine.decisions).toMatchObject([
-        { decision: "approve", edits: { cc: ["Taylor Reed <treed@globex.com>"] } },
-      ]),
-    );
-  });
-
-  it("leaves out who is already on it, and Escape closes the list", async () => {
-    const engine = withPeople();
-    const { user } = await proposed(engine);
-
-    const to = within(card()).getByRole("combobox", { name: "To" });
-    await user.type(to, ", pri");
-    await waitFor(() =>
-      expect(engine.rolodexPages.asked).toContainEqual(expect.objectContaining({ words: "pri" })),
-    );
-    expect(within(card()).queryByRole("listbox")).toBeNull();
-
-    await user.type(to, "{Backspace}{Backspace}{Backspace}tay");
-    await people();
-    await user.keyboard("{Escape}");
-    expect(within(card()).queryByRole("listbox")).toBeNull();
-    expect(to).toHaveValue("priya@acme.com, tay");
-  });
-
-  it("starts with the addresses it has, suggesting nothing until the user types", async () => {
-    await proposed(withPeople());
-
-    expect(within(card()).getByRole("combobox", { name: "To" })).toHaveValue("priya@acme.com");
-    expect(within(card()).queryByRole("listbox")).toBeNull();
+    expect(card()).toHaveTextContent("Cc sam@acme.com");
+    expect(card()).toHaveTextContent("Bcc crm@acme.com");
+    expect(within(card()).queryByRole("combobox")).toBeNull();
+    expect(within(card()).queryByRole("textbox", { name: "Subject" })).toBeNull();
   });
 });

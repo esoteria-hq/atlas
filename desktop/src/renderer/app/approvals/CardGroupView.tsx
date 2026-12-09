@@ -18,7 +18,10 @@ import {
   CardSub,
 } from "../../components/card-frame";
 import { Button } from "../../components/ui/button";
+import { Icon } from "../../components/icon";
+import type { ApprovalCard } from "../../../contract/generated";
 import { useTimer } from "../../lib/timers";
+import { ApprovalsContext } from "../../store/approvals";
 import { draftSubmission } from "../../store/card-drafts";
 import { askWhy } from "../../store/dismiss-reasons";
 import { ReasonPlaceContext } from "../cards/DismissReasons";
@@ -49,6 +52,7 @@ export function CardGroupView({
   lit?: boolean;
 }) {
   const engine = useEngine();
+  const approvals = use(ApprovalsContext);
   const place = use(ReasonPlaceContext);
   const [open, setOpen] = useState<string | null>(null);
   const [pressing, setPressing] = useState(false);
@@ -91,6 +95,7 @@ export function CardGroupView({
       })
       .then(
         ({ cards, left }) => {
+          approvals?.apply(cards);
           const own = cards.filter((card) => card.status === "dismissed" && card.own_work);
           if (decision === "dismiss" && place && own.length)
             askWhy({ card: "approval", ids: own.map((card) => card.id), heading: title, place });
@@ -188,6 +193,17 @@ export function CardGroupView({
   );
 }
 
+function lineDetail(card: ApprovalCard): string | undefined {
+  return (
+    card.email?.subject ||
+    card.slack?.destination.label ||
+    card.text_message?.to ||
+    card.calendar?.title ||
+    card.crm?.record ||
+    undefined
+  );
+}
+
 function GroupLine({
   part,
   open,
@@ -201,7 +217,7 @@ function GroupLine({
 }) {
   const state = useCardState(part.card);
   const lineKey = useRef<HTMLButtonElement | null>(null);
-  const subject = part.card.email?.subject;
+  const detail = lineDetail(part.card);
   const money: CategoryOf = {
     financial: part.card.financial,
     worth: worthOf(part.card),
@@ -222,14 +238,21 @@ function GroupLine({
       >
         <span className="min-w-0 flex-1 truncate">
           {said(part)}
-          {subject && <span className="text-ink-3"> · {subject}</span>}
+          {detail && !said(part).includes(detail) && (
+            <span className="text-ink-3"> · {detail}</span>
+          )}
         </span>
         {state ? (
           <CardStatePill state={state} worth={chip ? pillWorth(money) : null} />
         ) : (
           chip && <CategoryTag {...money} />
         )}
-        <span className="flex-none text-meta text-ink-3">{open ? "Close" : "Open"}</span>
+        <Icon
+          name="down"
+          size="s"
+          className={`flex-none text-ink-3 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+        />
+        <span className="sr-only">{open ? "Close" : "Open"}</span>
       </button>
       {open && <FoldLayer onClose={onToggle} back={lineKey} />}
       {open && <ApprovalCardView part={part} compact letter />}

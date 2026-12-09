@@ -3,16 +3,17 @@ import type { ReactNode } from "react";
 import type { ApprovalCard, ApprovalKind } from "../../../contract/generated";
 import type { CardEdits } from "../../store/chat";
 import { AutoReviewShown } from "./AutoReviewCard";
-import { BrowserEditor, BrowserShown } from "./BrowserCard";
-import { CalendarEditor, CalendarShown } from "./CalendarCard";
+import { BrowserShown } from "./BrowserCard";
+import { CalendarShown } from "./CalendarCard";
 import type { FilesOff } from "./card-files";
-import { AppActionShown, CostEditor, CostShown } from "./CostCard";
-import { CrmEditor, CrmShown } from "./CrmCard";
+import { AppActionShown, CostInPlace, CostShown } from "./CostCard";
+import { CrmShown } from "./CrmCard";
 import { EmailInPlace, EmailShown } from "./EmailCard";
 import { FinanceShown, PurchaseShown } from "./FinanceCard";
 import type { InPlaceProps } from "./in-place";
 import { AppLaunchShown, LaunchShown } from "./LaunchCard";
-import { NoteEditor, NoteShown } from "./NoteCard";
+import { LastsTheRequest } from "./MacAppCard";
+import { NoteInPlace, NoteShown } from "./NoteCard";
 import { QuoteShown } from "./QuoteCard";
 import { RuleShown } from "./RuleCard";
 import { OfferShown } from "./OfferCard";
@@ -67,7 +68,7 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       };
     }
     case "mac_app.use":
-      return card.mac_app ? { shown: null, editor: null } : null;
+      return card.mac_app ? { shown: <LastsTheRequest />, editor: null } : null;
     case "email.send": {
       const { email } = card;
       if (!email) return null;
@@ -80,7 +81,6 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
     case "calendar.change": {
       const { calendar } = card;
       if (!calendar) return null;
-      const fixed = calendar.action === "cancel" || calendar.action === "respond";
       return {
         shown: (
           <CalendarShown
@@ -89,7 +89,7 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
             changed={card.status === "pending" ? card.changed_in_revision : undefined}
           />
         ),
-        editor: fixed ? null : (props) => <CalendarEditor change={calendar} {...props} />,
+        editor: null,
       };
     }
     case "slack.send": {
@@ -106,7 +106,8 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       if (!note) return null;
       return {
         shown: <NoteShown note={note} />,
-        editor: (props) => <NoteEditor note={note} {...props} />,
+        editor: null,
+        inPlace: (props) => <NoteInPlace note={note} {...props} />,
       };
     }
     case "imessage.send": {
@@ -123,7 +124,7 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       if (!page) return null;
       return {
         shown: <BrowserShown cardId={card.id} page={page} />,
-        editor: (props) => <BrowserEditor page={page} {...props} />,
+        editor: null,
       };
     }
     case "crm.change": {
@@ -131,7 +132,7 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       if (!change) return null;
       return {
         shown: <CrmShown change={change} />,
-        editor: (props) => <CrmEditor change={change} {...props} />,
+        editor: null,
       };
     }
     case "google.request":
@@ -190,7 +191,8 @@ function paidFace(card: ApprovalCard, kind: PaidKind): Face {
       if (!spend) return null;
       return {
         shown: <CostShown spend={spend} done={done} />,
-        editor: (props) => <CostEditor spend={spend} {...props} />,
+        editor: null,
+        inPlace: (props) => <CostInPlace spend={spend} {...props} />,
       };
     }
     case "instantly.send":

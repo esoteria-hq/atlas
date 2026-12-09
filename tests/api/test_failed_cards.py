@@ -181,3 +181,25 @@ def test_not_now_sets_a_stuck_card_aside_until_the_morning_still_stuck(rpc: Rpc)
     )["card"]
     assert back["set_aside_until"] is None
     assert _listed(rpc)[card_id]["stuck"] is True
+    again = rpc.call(
+        "approval.decide", {"approval_id": card_id, "decision": "not_now", "by": "pressed"}
+    )["card"]
+    assert again["set_aside_until"] is not None
+    assert card_id not in _listed(rpc)
+    back_again = rpc.call(
+        "approval.decide", {"approval_id": card_id, "decision": "back_now", "by": "pressed"}
+    )["card"]
+    assert back_again["set_aside_until"] is None
+    assert _listed(rpc)[card_id]["stuck"] is True
+
+
+def test_bringing_back_a_dismissed_failed_card_restores_it_as_stuck(rpc: Rpc) -> None:
+    card_id = _apollo_card(rpc)
+    _failed(rpc, card_id, "approve")
+    rpc.call("approval.decide", {"approval_id": card_id, "decision": "dismiss", "by": "pressed"})
+    assert card_id not in _listed(rpc)
+
+    restored = rpc.call("trail.bring_back", {"card": "approval", "id": card_id})
+
+    assert restored == {"accepted": True, "brought": "card"}
+    assert _listed(rpc)[card_id]["stuck"] is True

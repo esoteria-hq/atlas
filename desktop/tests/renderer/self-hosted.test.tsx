@@ -69,7 +69,7 @@ describe("a self-hosted Atlas", () => {
     expect(sections()).not.toContain("Billing");
     expect(sections()).not.toContain("Invite");
     expect(sections()).not.toContain("Tell us");
-    expect(sections()).toContain("Language");
+    expect(sections()).toContain("Models");
   });
 
   it("offers no Tell us in the rail", async () => {

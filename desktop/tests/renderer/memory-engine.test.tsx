@@ -177,9 +177,7 @@ it("Facts are from the user's work and life, with what left them and why", async
   await user.click(await screen.findByRole("button", { name: "Everything Atlas knows" }));
   const nav = await screen.findByRole("navigation", { name: "What Atlas knows, by section" });
 
-  expect(within(nav).getByRole("button", { name: /^Facts/ })).toHaveTextContent(
-    "From your work and life",
-  );
+  expect(within(nav).getByRole("button", { name: /^Facts/ })).toHaveTextContent("Facts1");
   expect(within(nav).queryByText("From your files")).toBeNull();
   const business = await openSection(user, "Facts");
   expect(within(business).getByText("Acme renews in May.")).toBeInTheDocument();

@@ -3,7 +3,7 @@ import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { useEffect, useState } from "react";
 import { type DocSummary, useDocuments } from "../../api/documents";
-import { resultsOf, useExecutionCards } from "../../api/executions";
+import { isUrgentAlert, resultsOf, useExecutionCards } from "../../api/executions";
 import { useHomeResults, useResultsShown, useTodayRecords } from "../../api/home-results";
 import { needCounts, useNeeds } from "../../api/needs";
 import type { TrailRecord } from "../../api/trail";
@@ -13,6 +13,7 @@ import { findingRead, foundToday, readFinding } from "../../store/found-today";
 import type { ExecutionCard, SeenCard } from "../../../contract/generated";
 import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
+import type { IconName } from "../../components/icon";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { clockIn, daysFrom } from "../../lib/time";
@@ -67,7 +68,7 @@ export function HomeOutput() {
     cards.data && !timeZone.isPending
       ? foundToday(cards.data.cards, resultsOf(cards.data.cards), zone, new Date(now), leaving)
       : []
-  ).filter((work) => !work.status_card && today(work.scheduled_at * 1000));
+  ).filter((work) => !work.status_card && !isUrgentAlert(work) && today(work.scheduled_at * 1000));
   const asking = findings.some((work) => work.id === leaving?.id) ? 1 : 0;
   const [opened, setOpened] = useState<string | null>(null);
   useEffect(() => (opened ? () => dropRow(opened) : undefined), [opened]);
@@ -145,7 +146,7 @@ export function HomeOutput() {
   }, [stands]);
   if (loading)
     return (
-      <HomeSection label="Today">
+      <HomeSection label="Updates">
         <Skeleton rows={3} />
       </HomeSection>
     );
@@ -173,7 +174,7 @@ export function HomeOutput() {
   };
   return (
     <HomeSection
-      label={returning ? "Since you were last here" : "Today"}
+      label={returning ? "Since you were last here" : "Updates"}
       count={count - asking || undefined}
       links={[
         ...((documents.data?.documents.length ?? 0) > 0
@@ -232,8 +233,8 @@ export function HomeOutput() {
   );
 }
 
-function RowTime({ at }: { at: string }) {
-  return <span className={ROW_TIME}>{at}</span>;
+function RowTime({ at, shown = false }: { at: string; shown?: boolean }) {
+  return <span className={shown ? "tabular-nums opacity-100" : ROW_TIME}>{at}</span>;
 }
 
 function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
@@ -279,14 +280,13 @@ function Did({
   return (
     <HomeRow
       icon={iconOf(record)}
-      done={record.out ? "out" : true}
       title={
         record.unseen ? record.text : <span className="font-normal text-ink-2">{record.text}</span>
       }
       line={ownWordsMarked(byWords(record.by)) || undefined}
       end={
         <>
-          {at && <RowTime at={at} />}
+          {at && <RowTime at={at} shown={open} />}
           <CategoryTag
             figureOnly={!open}
             financial={record.financial}
@@ -305,7 +305,7 @@ function Did({
       seen={resultSeen(record)}
       body={
         open && (
-          <div className="animate-open py-2.5 pr-3 pl-12 motion-reduce:animate-none">
+          <div className="animate-open px-4 pt-1 pb-3.5 motion-reduce:animate-none">
             <HomeResult record={record} bare />
           </div>
         )
@@ -331,6 +331,16 @@ function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) 
   );
 }
 
+function findingIcon(work: ExecutionCard): IconName {
+  const source = (aboutWords(work) ?? "").toLowerCase();
+  if (source.includes("mail") || source.includes("gmail") || source.includes("outlook"))
+    return "mail";
+  if (source.includes("slack") || source.includes("message")) return "chat";
+  if (source.includes("calendar")) return "cal";
+  if (work.origin.kind === "routine") return "repeat";
+  return "doc";
+}
+
 function Finding({
   rowKey,
   work,
@@ -349,7 +359,7 @@ function Finding({
   const at = clockIn(work.scheduled_at * 1000, zone);
   return (
     <HomeRow
-      icon="eye"
+      icon={findingIcon(work)}
       title={
         <span ref={seen} className={read ? "font-normal text-ink-2" : undefined}>
           {work.title}
@@ -357,7 +367,7 @@ function Finding({
       }
       end={
         <>
-          <RowTime at={at} />
+          <RowTime at={at} shown={open} />
           <WorkCategoryTag work={work} figureOnly={!open} />
         </>
       }
@@ -372,7 +382,7 @@ function Finding({
       seen={[{ card_id: work.id, card: "atlas" }]}
       body={
         open && (
-          <div className="animate-open py-2.5 pr-3 pl-12 motion-reduce:animate-none">
+          <div className="animate-open px-4 pt-1 pb-3.5 motion-reduce:animate-none">
             <ReasonPlace place={{ list: "found", work }}>
               <ResultCard work={work} bare />
             </ReasonPlace>

@@ -61,13 +61,12 @@ async function proposed(engine: FakeEngine, shown: ApprovalCard = ADD_RULE) {
 }
 
 describe("the Add rule? card", () => {
-  it("shows the exact sentence and its list, saying nothing is saved yet", async () => {
+  it("shows the exact sentence and its list", async () => {
     await proposed(new FakeEngine());
 
     expect(within(card()).getByRole("heading", { name: "Add rule?" })).toBeInTheDocument();
     expect(within(card()).getByText(SENTENCE)).toBeInTheDocument();
     expect(card()).toHaveTextContent("List Allow automatically");
-    expect(card()).toHaveTextContent("Nothing is saved until you press it.");
     expect(within(card()).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 

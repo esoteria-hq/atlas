@@ -59,11 +59,21 @@ export class FakeImage {
       this.chosen = id;
       answer(this.view());
     },
-    "image.save_key": ({ provider, key }, { answer }) => {
-      const works = key === GOOD_KEY;
+    "image.save_key": ({ provider, key, model }, { answer }) => {
+      const target = this.of(provider);
+      const typed = key ?? null;
+      const works = typed === null ? target?.provider.key_from != null : typed === GOOD_KEY;
       if (works) {
-        this.keyed(provider, "key_file");
-        this.chosen ??= this.of(provider)?.id ?? null;
+        if (typed !== null) this.keyed(provider, "key_file");
+        if (model && target) {
+          const clean = model.trim();
+          target.model = clean;
+          target.name = clean;
+          target.id = `${provider}:${clean}`;
+          this.chosen = target.id;
+        } else {
+          this.chosen ??= target?.id ?? null;
+        }
       }
       answer(this.checked(provider, works));
     },

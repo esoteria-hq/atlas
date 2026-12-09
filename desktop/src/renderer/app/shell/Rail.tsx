@@ -1,5 +1,5 @@
 // The rail (old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Rail`): the brand, Search,
-// the pages (Home, Needs you, the Work row with the work areas its chevron shows or hides under it,
+// the pages (Home, Needs you, the Work row with its flyout menu beside the rail,
 // then the records), the user's chats taking all the room left, and the foot: a new Atlas's card
 // and the account row, whose
 // menu opens upward with the account line, What Atlas did, Connectors, counting the apps that need
@@ -22,7 +22,7 @@ import { useNavigator } from "../../store/nav";
 import { lostIds } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
-import { ACCOUNT_MENU, type Destination, DAY, RECORDS } from "./nav";
+import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK, WORK_PAGE } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
 import type { RailFold } from "../../store/rail-fold";
 import { AccountMenu } from "./RailMenus";
@@ -128,7 +128,10 @@ export function Rail({
       <div role="group" aria-label="Today" className={rows}>
         {DAY.map(page)}
       </div>
-      <RailWork lit={lit} folded={fold.folded} rows={rows} />
+      <RailWork
+        here={lit === WORK_PAGE.section || WORK.some(({ section }) => section === lit)}
+        folded={fold.folded}
+      />
       <div role="group" aria-label="Records" className={rows}>
         {RECORDS.map(page)}
       </div>

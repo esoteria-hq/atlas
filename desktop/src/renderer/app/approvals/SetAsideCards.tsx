@@ -86,13 +86,32 @@ function lastSetAside(queries: QueryClient): Aside[] | undefined {
 
 /** The list as `useSetAside` read it: the page reads it, so its title row says when the list may
  * be out of date. */
-export function SetAsideCards({ read }: { read: ReturnType<typeof useSetAside> }) {
+export function SetAsideCards({
+  read,
+  showEmpty = false,
+}: {
+  read: ReturnType<typeof useSetAside>;
+  showEmpty?: boolean;
+}) {
   const cards = read.data ?? [];
-  if (!cards.length) return null;
+  if (!cards.length) {
+    if (!showEmpty) return null;
+    return (
+      <section
+        aria-label="Set aside"
+        className="flex flex-col items-center gap-1.5 py-10 text-center"
+      >
+        <p className="m-0 text-body font-medium text-ink">Nothing set aside.</p>
+        <p className="m-0 text-meta text-ink-3">
+          Items you snooze with Not now wait here until morning.
+        </p>
+      </section>
+    );
+  }
   return (
     <section aria-label="Set aside" className="flex flex-col gap-2">
       <h2 className="m-0 text-meta font-medium text-ink-2">Set aside</h2>
-      <ul className="m-0 flex list-none flex-col rounded-sheet bg-paper-2 p-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)] [&>li+li]:border-t [&>li+li]:border-hair-2">
+      <ul className="m-0 flex list-none flex-col p-0 [&>li+li]:border-t [&>li+li]:border-hair-2">
         {cards.map((card) => (
           <AsideRow key={`${card.card}:${card.id}`} card={card} />
         ))}
