@@ -933,7 +933,7 @@
     {
       "id": "settings/model",
       "title": "Settings › Models",
-      "about": "Unified Language, Speech, and Image model configuration. Switch between Language, Speech, and Image sub-tabs at the top to choose subscriptions (Claude or ChatGPT with selectable or custom models), API key providers (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi, Gemini), local servers (Ollama, LM Studio, llama.cpp, vLLM), free local or cloud speech models, and image generation providers.",
+      "about": "Unified Language, Speech, and Image model configuration. Atlas's own AI is included in the plan, or switch between Language, Speech, and Image sub-tabs at the top to choose subscriptions (Claude or ChatGPT with selectable or custom models), API key providers (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi, Gemini), local servers (Ollama, LM Studio, llama.cpp, vLLM), free local or cloud speech models, and image generation providers.",
       "self_hosted_about": "Unified Language, Speech, and Image model configuration. Choose a Claude or ChatGPT subscription with a selectable or custom model, bring an API key for any provider, connect a local model server, configure local or cloud speech models, and choose an image generation provider and model.",
       "link": "#atlas/settings/model",
       "rows": [

@@ -348,7 +348,7 @@ class MessagesTransport:
             status = _status(error)
             failure = (status, None, f"{self._name} error {status}")
             if status == 400 and chosen_effort is not None and refuses_effort(str(error.message)):
-                raise EffortRefused(str(error.message), status=status) from error
+                raise EffortRefused(plainly(status), status=status) from error
             raise _model_error(error, self._name) from error
         except anthropic.APIConnectionError as error:
             failure = (None, "unreached", f"{self._name} couldn't be reached")

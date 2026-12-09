@@ -55,9 +55,11 @@
   --color-answer: #6e6b76;
   --color-warn: #b4361f;
   --color-warn-soft: rgba(180, 54, 31, 0.08);
-  /* Semantic status pill tokens: emerald green for done/answered/sent, warm amber for paused. */
-  --color-done: #15803d;
-  --color-done-soft: rgba(21, 128, 61, 0.1);
+  /* Done is ink on chalk everywhere; card-state settled/answered pills use --color-settled. */
+  --color-done: var(--color-ink);
+  --color-done-soft: var(--color-paper);
+  --color-settled: #15803d;
+  --color-settled-soft: rgba(21, 128, 61, 0.1);
   --color-paused: #b45309;
   --color-paused-soft: rgba(217, 119, 6, 0.11);
   --color-deny: #121117;
@@ -235,8 +237,10 @@
   --color-answer: #8e8b97;
   --color-warn: #ff5a44;
   --color-warn-soft: rgba(255, 90, 68, 0.16);
-  --color-done: #4ade80;
-  --color-done-soft: rgba(74, 222, 128, 0.14);
+  --color-done: var(--color-ink);
+  --color-done-soft: var(--color-paper);
+  --color-settled: #4ade80;
+  --color-settled-soft: rgba(74, 222, 128, 0.14);
   --color-paused: #fbbf24;
   --color-paused-soft: rgba(251, 191, 36, 0.15);
   --color-deny: #f3f2f4;

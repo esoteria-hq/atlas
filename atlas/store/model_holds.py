@@ -111,7 +111,7 @@ def raised(database: sqlite3.Connection, *, now: float | None = None) -> Problem
     return found
 
 
-def clear_expired(database: sqlite3.Connection, *, now: float) -> bool:
+def _clear_expired(database: sqlite3.Connection, *, now: float) -> bool:
     """Clears a recorded `plan_limit` blocker once its reset time has passed."""
     found = problem(database)
     if found is None or found.kind != "plan_limit":
@@ -164,7 +164,7 @@ def works(database: sqlite3.Connection, *, now: float, release_plan_limit: bool 
 def try_again(database: sqlite3.Connection, *, now: float) -> None:
     """Once `TRY_EVERY` has gone by since the model was last tried, the held run waiting longest
     tries it again; with no held run left by then, the problem is let go."""
-    if clear_expired(database, now=now):
+    if _clear_expired(database, now=now):
         return
     found = problem(database)
     if found is None:

@@ -86,7 +86,7 @@ def test_a_user_who_chose_deepgram_with_no_key_is_told_atlas_cant_listen(
 
     assert reads(fake_openai)["read-1"] == {
         "error": (
-            "Atlas couldn't hear this recording: the user chose Deepgram in Settings › Speech"
+            "Atlas couldn't hear this recording: the user chose Deepgram in Settings › Models"
             " and there is no Deepgram key. Tell them to add it there."
         )
     }

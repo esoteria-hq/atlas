@@ -320,7 +320,7 @@ class GenerateContentTransport:
                         and chosen_effort is not None
                         and refuses_effort(str(said.get("message") or ""))
                     ):
-                        raise EffortRefused(str(said.get("message") or ""), status=400)
+                        raise EffortRefused(plainly(400), status=400)
                     raise self._refused(answer.status_code, said)
                 first = limits.first_token if summaries else limits.longest
                 async for chunk in _watched(answer.aiter_lines(), first, limits.longest, heard):

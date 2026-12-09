@@ -136,7 +136,7 @@ export function NewChatInvite() {
       className="mx-auto flex w-full max-w-[580px] flex-col items-center gap-5 px-5 py-10 text-center"
     >
       <div className={short ? "flex items-center gap-3" : "flex flex-col items-center gap-3.5"}>
-        <Orb size={short ? 36 : 64} state="idle" />
+        <Orb size={short ? 36 : 72} state="idle" />
         <h2 id={headingId} className="m-0 font-display text-[24px] leading-8 text-ink">
           What should we work on?
         </h2>

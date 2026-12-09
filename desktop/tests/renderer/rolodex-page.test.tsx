@@ -576,13 +576,14 @@ it("⌘K finds a deal's page and a topic's by name, each saying what it is, and 
   await user.keyboard("{Meta>}k{/Meta}");
   const search = await screen.findByRole("dialog", { name: "Search" });
   await user.type(within(search).getByRole("combobox", { name: "Search" }), "Series");
-  expect(
-    await within(search).findByRole("option", { name: /^Series A fundraise/ }),
-  ).toHaveTextContent("Topic");
+  const topic = await within(search).findByRole("option", { name: /^Series A fundraise/ });
+  expect(topic).toHaveAttribute("data-group", "Topics");
+  expect(within(search).getByText("Topics")).toBeVisible();
   await user.clear(within(search).getByRole("combobox", { name: "Search" }));
   await user.type(within(search).getByRole("combobox", { name: "Search" }), "Northwind pilot");
   const deal = await within(search).findByRole("option", { name: /^Northwind pilot/ });
-  expect(deal).toHaveTextContent("Deal");
+  expect(deal).toHaveAttribute("data-group", "Deals");
+  expect(within(search).getByText("Deals")).toBeVisible();
   await user.click(deal);
 
   expect(await screen.findByRole("heading", { level: 1, name: "Northwind pilot" })).toBeVisible();
