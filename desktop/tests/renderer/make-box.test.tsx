@@ -346,3 +346,24 @@ it("marks every row of the kind menu with its kind's glyph", async () => {
     ["Audio, coming", "wave"],
   ]);
 });
+
+it("tags sessions started from Make with area make for both pieces and Tools", async () => {
+  const engine = withTool();
+  const { user } = await openMake(engine);
+  await user.type(screen.getByRole("textbox"), "a 1-page launch note{Enter}");
+  await waitFor(() =>
+    expect(engine.requests.filter((r) => r.method === "session.create")).toHaveLength(1),
+  );
+  expect(engine.requests.find((r) => r.method === "session.create")?.params).toMatchObject({
+    area: "make",
+  });
+
+  await user.click(kindKey());
+  await user.click(await screen.findByRole("menuitemradio", { name: "Tool" }));
+  await user.type(screen.getByRole("textbox"), "my team logs its demos{Enter}");
+  await waitFor(() =>
+    expect(engine.requests.filter((r) => r.method === "session.create")).toHaveLength(2),
+  );
+  const toolCreate = engine.requests.filter((r) => r.method === "session.create")[1];
+  expect(toolCreate?.params).toMatchObject({ area: "make" });
+});

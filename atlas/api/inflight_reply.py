@@ -9,6 +9,7 @@ from atlas.api.contracts.stored_sessions import (
     HistoryApproval,
     HistoryCorrection,
     HistoryPart,
+    HistorySentMessage,
     HistoryText,
 )
 from atlas.api.history import finish_tool_step, message_cards, sent_part, tool_step
@@ -20,6 +21,8 @@ from atlas.harness.events import (
     MessageDelta,
     MessageRetract,
     MessageSent,
+    MessageSentDelta,
+    MessageSentRetract,
     Reacted,
     RunEvent,
     StatusLine,
@@ -65,8 +68,39 @@ class InflightReply:
                     self.text = self.text.removesuffix(text)
                     if not last.text:
                         self.parts.pop()
+            case MessageSentDelta(call_id=call_id, text=text):
+                for part in self.parts:
+                    if isinstance(part, HistorySentMessage) and part.tool_call_id == call_id:
+                        part.content += text
+                        return
+                self.parts.append(
+                    HistorySentMessage(
+                        kind="message",
+                        tool_call_id=call_id,
+                        type="text",
+                        content=text,
+                        images=[],
+                        attachment=None,
+                        voice_memo=False,
+                    )
+                )
+            case MessageSentRetract(call_id=call_id):
+                self.parts = [
+                    part
+                    for part in self.parts
+                    if not (isinstance(part, HistorySentMessage) and part.tool_call_id == call_id)
+                ]
             case MessageSent(call_id=call_id, message=message):
-                self.parts.append(sent_part(call_id, message))
+                final = sent_part(call_id, message)
+                replaced = False
+                if call_id is not None:
+                    for index, part in enumerate(self.parts):
+                        if isinstance(part, HistorySentMessage) and part.tool_call_id == call_id:
+                            self.parts[index] = final
+                            replaced = True
+                            break
+                if not replaced:
+                    self.parts.append(final)
                 if shown := message_cards(call_id, message):
                     self.parts.append(shown)
             case StatusLine(text=line, on_cloud_computer=on):

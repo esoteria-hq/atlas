@@ -10,9 +10,8 @@ import { guardKeys } from "../../src/renderer/components/fresh-press-guard";
 import { PromptField } from "../../src/renderer/components/ui/prompt-field";
 import { Textarea } from "../../src/renderer/components/ui/textarea";
 import { ROVING_ROW, useRovingList } from "../../src/renderer/components/use-roving-list";
-import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, shownCard } from "./open-main-window";
+import { openMainWindow } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
 const repeat = (element: Element, init: Partial<KeyboardEventInit> = {}) =>
@@ -32,8 +31,6 @@ function spaceUp(element: Element) {
   if (fireEvent.keyUp(element, { key: " ", code: "Space" }) && element instanceof HTMLButtonElement)
     element.click();
 }
-
-const settle = () => new Promise((done) => setTimeout(done, 30));
 
 function People({ names }: { names: readonly string[] }) {
   const rows = useRovingList<HTMLUListElement>();
@@ -258,28 +255,6 @@ describe("the main window installs the guard itself", () => {
     vi.setSystemTime(new Date(2026, 9, 12, 8, 0));
   });
   afterEach(() => vi.useRealTimers());
-
-  it("a Result's ask box: repeats never ask; a fresh Return asks once", async () => {
-    const engine = new FakeEngine();
-    routineRun(
-      engine,
-      "monday-run",
-      "Monday pipeline",
-      { title: "Monday pipeline" },
-      { result: "Three quiet deals." },
-    );
-    const { user } = await openMainWindow({ engine });
-    const card = within(await shownCard("Monday pipeline"));
-    await user.click(card.getByRole("button", { name: "Ask Atlas" }));
-    const box = card.getByRole("textbox", { name: "Ask Atlas about this result" });
-    await user.type(box, "Why?");
-    const asks = () => engine.requests.filter((r) => r.method === "execution.ask");
-    for (let i = 0; i < 6; i++) repeat(box);
-    await settle();
-    expect(asks()).toEqual([]);
-    fresh(box);
-    await waitFor(() => expect(asks()).toHaveLength(1));
-  });
 
   it("a held Return landing in a chat's composer never sends; a held Space still types", async () => {
     const engine = new FakeEngine();

@@ -620,6 +620,11 @@ export class FakeEngine extends FakeWorkEngine {
       answer({ title: named });
       this.title(session_id, named);
     },
+    "session.set_area": ({ session_id, area }, { answer, refuse }) => {
+      if (!this.stored.has(session_id)) return refuse(notFound(session_id));
+      this.stored.setArea(session_id, area);
+      answer({ area });
+    },
     "voice_memo.segments": ({ tool_call_id }, { answer, refuse }) => {
       const memo = this.voiceMemos[tool_call_id];
       if (!memo)
@@ -662,6 +667,7 @@ export class FakeEngine extends FakeWorkEngine {
           message: "Atlas is still answering in this session: wait for the reply, then delete it.",
         });
       this.discard(session_id);
+      this.work.unlinkChat(session_id);
       answer({});
     },
     "session.interrupt": ({ session_id }, { answer, refuse }) => {
@@ -704,11 +710,20 @@ export class FakeEngine extends FakeWorkEngine {
       const refusal = this.stored.truncate(session_id, replacing, params.confirm_truncate ?? false);
       if (refusal) return refuse(refusal);
     }
+    const card = params.execution_id
+      ? this.work.attachToChat(params.execution_id, session_id)
+      : null;
+    if (params.execution_id && !card)
+      return refuse({
+        code: RPC_ERROR_CODES.INVALID_PARAMS,
+        message: "This card is no longer kept.",
+      });
     const run = new FakeRun(this, session_id, text, replacing);
     session.run = run;
     session.sockets.add(socket);
     const messageId = this.stored.store(session_id, "rep", text, [], {
       files: this.messageFiles.viewsOf(params.file_ids ?? []),
+      card,
     });
     answer({ status: "streaming", message_id: messageId });
     this.startRun(run);

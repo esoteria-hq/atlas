@@ -42,10 +42,11 @@ def test_home_and_approvals_cards_stay_within_budget(
 
     answer = rpc.call("execution.list", {"discussion": "newest", "followups": "live"})
 
-    # 1,445 KB: each of its 400 tasks names the call that started it (`started_by`, about 8 KB),
+    # 1,455 KB: each of its 400 tasks names the call that started it (`started_by`, about 8 KB),
     # so a helper's Take over card sits under the reply that asked for it; each task and card names
-    # its work area (`area`, about 8 KB), which places the card on an area page as it opens.
-    assert sent(answer) < 1_445 * KB
+    # its work area (`area`, about 8 KB), which places the card on an area page as it opens; each
+    # card carries its linked chat id (`chat_session_id`, about 5 KB), so Ask Atlas opens it.
+    assert sent(answer) < 1_455 * KB
     assert len(answer["cards"]) == 200
     card = answer["cards"][0]
     assert said(card) == [("rep", seed.prose(140, 4)), ("atlas", seed.prose(900, 4))]

@@ -18,6 +18,7 @@ export const fromHistory = ({
   rating = null,
   call_ids: callIds = [],
   reaction = null,
+  card = null,
   comeback = null,
 }: HistoryMessage): TranscriptMessage =>
   role === "rep"
@@ -29,6 +30,7 @@ export const fromHistory = ({
         compacted,
         sentAt: created_at * 1000,
         files: files.map(messageFile),
+        card,
         reaction,
       }
     : {

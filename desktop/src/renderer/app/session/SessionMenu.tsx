@@ -16,11 +16,15 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { useNavigator } from "../../store/nav";
 import { deleteSession, useChatStores } from "./chat-context";
 import { sessionName } from "./session-name";
+import { isWorkArea, NO_AREA, WORK_AREA_OPTIONS } from "./work-area-options";
 
 export function SessionMenu({
   session,
@@ -55,18 +59,26 @@ export function SessionMenu({
     if (current) navigator.go("home");
   };
 
+  const pickArea = (value: string) => {
+    const next = value === NO_AREA ? null : isWorkArea(value) ? value : null;
+    if (next === (session.area ?? null)) return;
+    stores.sessions.setArea(session.id, next);
+  };
+
   return (
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger asChild>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-2 bottom-0 size-px"
+            className="pointer-events-none absolute inset-y-0 right-0 w-px"
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           aria-label={`${name}: more`}
-          align="end"
+          side="right"
+          align="start"
+          sideOffset={8}
           // Focus goes back to the row the user pressed, not to the hidden trigger.
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
@@ -80,6 +92,17 @@ export function SessionMenu({
             <Icon name="pen" size="s" />
             Rename
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <div className="px-2.5 pt-1 pb-0.5 text-faint text-ink-3 select-none">Work area</div>
+          <DropdownMenuRadioGroup value={session.area ?? NO_AREA} onValueChange={pickArea}>
+            <DropdownMenuRadioItem value={NO_AREA}>No area</DropdownMenuRadioItem>
+            {WORK_AREA_OPTIONS.map((option) => (
+              <DropdownMenuRadioItem key={option.id} value={option.id} mark={option.icon}>
+                {option.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
           <DropdownMenuItem variant="deny" onSelect={() => setAsking(true)}>
             <Icon name="trash" size="s" />
             Delete

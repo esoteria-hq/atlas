@@ -22,15 +22,22 @@ function goesOut(kind: ApprovalKind): boolean {
 }
 
 /** The waiting cards that publish or send and that the engine files under `area`. */
-export const goingOutOf = (needs: readonly Need[], area: string) =>
+export const goingOutOf = (
+  needs: readonly Need[],
+  area: string,
+): Extract<Need, { from: "approval" }>[] =>
   needs.filter(
-    (need) =>
+    (need): need is Extract<Need, { from: "approval" }> =>
       need.from === "approval" && goesOut(need.part.card.kind) && sentArea(need.part.card) === area,
   );
 
 export function GoingOutRows({ going }: { going: readonly Need[] }) {
   const navigator = useNavigator();
   if (going.length === 0) return null;
+  const open = (need: Need) =>
+    need.from === "approval"
+      ? navigator.go("approvals", { tab: need.part.card.id })
+      : navigator.go("approvals", { id: need.work.id });
   return (
     <RowShelf id="goingOut" label={SHELF.goingOut} count={going.length}>
       <HomeRows>
@@ -42,7 +49,7 @@ export function GoingOutRows({ going }: { going: readonly Need[] }) {
               icon="marketing"
               title={title}
               label={title}
-              onOpen={() => navigator.go("approvals", { id: need.key })}
+              onOpen={() => open(need)}
               listKey={`going:${need.key}`}
             />
           );

@@ -2,14 +2,11 @@
 // routine. Its about line, Atlas's heading, what happened, the rep's next move on its Your move
 // line (none when Atlas suggests none), the files the work made (opened like a chat's file
 // cards) and what it rests on under "Why", with its Grow/Save/Answer tag on its top line; Not now
-// and Dismiss, and asking Atlas about it, its one ink key. A question asked shows at once with the chat's working
-// line (the orb, "Reading your ask.") until Atlas's answer lands, or says it couldn't (live
-// 2026-10-22: the answer came after a while with nothing on the card meanwhile). No status line:
-// it waits on nothing from the user. A brief has no result card: it is a document (`resultWords`).
-import { answerOf } from "../../api";
+// and Dismiss, and Ask Atlas (or Open chat once a chat started from it), its one ink key. No
+// status line: it waits on nothing from the user. A brief has no result card: it is a document
+// (`resultWords`).
 import { useEffect, useState } from "react";
 import type { ExecutionCard } from "../../../contract/generated";
-import { useEngine } from "../../api/engine-context";
 import { sessionFileOf } from "../../api/session-files";
 import { useSources } from "../../api/sources";
 import { executionSettled, resultWords, useDiscussion } from "../../api/executions";
@@ -30,6 +27,8 @@ import { Button } from "../../components/ui/button";
 import { CardMore } from "../../components/card-more";
 import { StepLine } from "../session/StepLine";
 import { READING } from "../session/steps";
+import { attachedCardOf } from "../session/AttachedCardView";
+import { useChatStores } from "../session/chat-context";
 import { displayExecution } from "../../store/displayed-executions";
 import { useNavigator } from "../../store/nav";
 import { WorkCategoryTag, workBookOf, workMoney } from "../approvals/CategoryTag";
@@ -40,20 +39,26 @@ import { WorkFileCard } from "../session/FileCards";
 import { trailIdOfFile } from "../shell/links";
 import { TaskDetails } from "./TaskDetails";
 import { STOP_BRINGING, useCardAttention } from "./use-card-attention";
-import { useCardRequest } from "./use-card-request";
 
 /** `bare`: the card's body alone, no frame, top line or heading (Home's Today's output). */
 export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?: boolean }) {
   useEffect(() => displayExecution(work.id), [work.id]);
   const attention = useCardAttention(work);
-  const [asking, setAsking] = useState(false);
-  const [sent, setSent] = useState<{ text: string; taskId: string } | null>(null);
+  const nav = useNavigator();
+  const { chat } = useChatStores();
   const followups = work.followups ?? [];
-  if (sent && followups.some((task) => task.id === sent.taskId)) setSent(null);
   const latest = followups.at(-1);
-  const answering = !!sent || (!!latest && ANSWERING.has(latest.status));
+  const answering = !work.chat_session_id && !!latest && ANSWERING.has(latest.status);
   const words = resultWords(work);
   const tag = <WorkCategoryTag work={work} />;
+  const openChat = () => {
+    if (work.chat_session_id) {
+      nav.go("session", { id: work.chat_session_id });
+      return;
+    }
+    chat.startNew(null, attachedCardOf(work));
+    nav.go("session");
+  };
   const body = (
     <>
       <FigureSource of={workMoney(work)} />
@@ -61,26 +66,16 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
       {work.your_move && <CardYourMove>{work.your_move}</CardYourMove>}
       <WorkFiles work={work} />
       <TaskDetails work={work} />
-      <Discussion work={work} sent={sent?.text ?? null} />
+      {!work.chat_session_id && <Discussion work={work} />}
       {answering && (
         <div role="status">
           <StepLine steps={[READING]} />
         </div>
       )}
-      {!answering && latest?.status === "failed" && (
+      {!work.chat_session_id && !answering && latest?.status === "failed" && (
         <p role="alert" className="m-0 text-meta text-ink-2">
           Atlas couldn&apos;t answer that. Ask it again.
         </p>
-      )}
-      {asking && (
-        <AskAbout
-          work={work}
-          onCancel={() => setAsking(false)}
-          onAsked={(text, taskId) => {
-            setSent({ text, taskId });
-            setAsking(false);
-          }}
-        />
       )}
       <CardFoot
         menu={
@@ -107,8 +102,11 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
         <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.dismiss}>
           Dismiss
         </Button>
-        {!asking && !answering && executionSettled(work) && (
-          <CardMainKey onClick={() => setAsking(true)}>Ask Atlas</CardMainKey>
+        {work.chat_session_id ? (
+          <CardMainKey onClick={openChat}>Open chat</CardMainKey>
+        ) : (
+          !answering &&
+          executionSettled(work) && <CardMainKey onClick={openChat}>Ask Atlas</CardMainKey>
         )}
       </CardFoot>
       {attention.problem && <CardProblem>{attention.problem}</CardProblem>}
@@ -165,12 +163,11 @@ function WorkFiles({ work }: { work: ExecutionCard }) {
 
 const ANSWERING = new Set(["ready", "running"]);
 
-function Discussion({ work, sent }: { work: ExecutionCard; sent: string | null }) {
+function Discussion({ work }: { work: ExecutionCard }) {
   const discussion = useDiscussion(work);
-  const stored = discussion.messages.filter(
+  const said = discussion.messages.filter(
     (message) => message.text && ["rep", "atlas"].includes(message.role),
   );
-  const said = sent ? [...stored, { id: "sent", role: "rep" as const, text: sent }] : stored;
   if (!said.length) return null;
   const { missing } = discussion;
   const earlier = `${missing} earlier ${missing === 1 ? "message" : "messages"}`;
@@ -197,51 +194,6 @@ function Discussion({ work, sent }: { work: ExecutionCard; sent: string | null }
           <Markdown text={withoutMedia(message.text)} />
         </div>
       ))}
-    </div>
-  );
-}
-
-function AskAbout({
-  work,
-  onCancel,
-  onAsked,
-}: {
-  work: ExecutionCard;
-  onCancel: () => void;
-  onAsked: (text: string, taskId: string) => void;
-}) {
-  const engine = useEngine();
-  const [text, setText] = useState("");
-  const { busy, problem, request } = useCardRequest();
-  const ask = () =>
-    request(async () => {
-      const asked = await engine.once("execution.ask", { task_id: work.id, text }).then(answerOf);
-      setText("");
-      onAsked(text, asked.task_id);
-    }, "Atlas could not take this question.");
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2 rounded-[14px] bg-paper px-3 py-1.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
-        <input
-          aria-label="Ask Atlas about this result"
-          autoFocus
-          value={text}
-          placeholder="Ask Atlas about this result"
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && text.trim() && !busy) void ask();
-            if (event.key === "Escape" && !busy) onCancel();
-          }}
-          className="h-8 min-w-0 flex-1 bg-transparent text-row leading-[1.55] text-ink outline-none placeholder:text-ink-3"
-        />
-        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
-        <CardMainKey disabled={busy || !text.trim()} onClick={() => void ask()}>
-          {busy ? "Asking…" : "Ask"}
-        </CardMainKey>
-      </div>
-      {problem && <CardProblem>{problem}</CardProblem>}
     </div>
   );
 }

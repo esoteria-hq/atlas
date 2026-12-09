@@ -24,6 +24,7 @@ class DisplayMetadata:
     private: bool = False
     sent: bool = False
     reaction: str | None = None
+    execution_id: str | None = None
 
 
 def display_json(metadata: DisplayMetadata) -> str | None:
@@ -36,7 +37,7 @@ def chat_display_json(metadata: DisplayMetadata) -> str | None:
     return _display_json(metadata, chat=True)
 
 
-_CHAT_FIELDS = frozenset({"private", "sent", "reaction"})
+_CHAT_FIELDS = frozenset({"private", "sent", "reaction", "execution_id"})
 
 
 def _display_json(metadata: DisplayMetadata, *, chat: bool) -> str | None:
@@ -68,4 +69,21 @@ def mark_sent(connection: sqlite3.Connection, message_id: int) -> None:
             connection.execute(
                 "UPDATE messages SET chat_display_metadata = ? WHERE id = ?",
                 (chat_display_json(replace(display_of(*row), sent=True)), message_id),
+            )
+
+
+def attach_card(connection: sqlite3.Connection, message_id: int, execution_id: str) -> None:
+    """Record the execution card attached to a user message so session.history restores it."""
+    with transaction(connection):
+        row = connection.execute(
+            "SELECT display_metadata,chat_display_metadata FROM messages WHERE id = ?",
+            (message_id,),
+        ).fetchone()
+        if row is not None:
+            connection.execute(
+                "UPDATE messages SET chat_display_metadata = ? WHERE id = ?",
+                (
+                    chat_display_json(replace(display_of(*row), execution_id=execution_id)),
+                    message_id,
+                ),
             )

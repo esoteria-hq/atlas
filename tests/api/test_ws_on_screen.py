@@ -137,7 +137,7 @@ def test_a_spoken_correction_reaches_the_run_with_the_page_and_shows_as_the_word
     )
     events = rpc.events_until_complete(session_id=session_id)
 
-    assert answer["status"] == "steered"
+    assert answer["status"] == "redirected"
     corrected = [event["payload"] for event in events if event["type"] == "message.correction"]
     assert corrected == [{"message_id": answer["message_id"], "text": "just Friday"}]
     said = _rep_said(fake_openai)
@@ -152,7 +152,7 @@ def test_a_spoken_correction_reaches_the_run_with_the_page_and_shows_as_the_word
     told = [
         (item.get("role"), item.get("content")) for item in conversation(fake_openai.requests[-1])
     ]
-    assert told.index(("assistant", "Looking at your week so far.")) < len(told) - 1
+    assert told.index(("assistant", "Looking at your week ")) < len(told) - 1
 
 
 @pytest.mark.parametrize(

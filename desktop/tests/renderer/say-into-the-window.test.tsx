@@ -65,16 +65,10 @@ afterEach(() => {
   $heard.set({});
 });
 
-describe("words that would go into the window wait for the user's Send", () => {
-  it("held: nothing is sent and no chat opens until the user sends them; then they go", async () => {
+describe("words that go into the window are sent immediately", () => {
+  it("opens a new chat and submits at once without holding for review", async () => {
     const engine = new FakeEngine();
     const { say } = await openMainWindow({ engine });
-
-    expect(await say("Which emails went out this month?", undefined, false)).toEqual({
-      kind: "review",
-    });
-    expect(submitted(engine)).toEqual([]);
-    expect(screen.queryByRole("log", { name: "Messages" })).toBeNull();
 
     expect(await say("Which emails went out this month?")).toEqual({
       kind: "sent",

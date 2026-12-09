@@ -15,6 +15,7 @@ from atlas.api import (
     card_attention,
     coding_job_cards,
     coding_job_stops,
+    executions,
     mac_shell_stops,
     message_files,
     request_keys,
@@ -32,14 +33,6 @@ from atlas.api.card_decisions import decide as _approval_decide
 from atlas.api.card_decisions import decide_all as _approval_decide_all
 from atlas.api.card_decisions import status as _approval_decision_status
 from atlas.api.card_lists import cards_waiting
-from atlas.api.connection_keys import SettingRefused, add_key, update_settings
-from atlas.api.connections import (
-    NoSuchConnection,
-    OnlyGoogleForgets,
-    connection_list,
-    remove_connection,
-)
-from atlas.api.connectors import connector_list
 from atlas.api.contracts.approval_email import (
     ApprovalOriginalParams,
     ApprovalOriginalResult,
@@ -55,19 +48,6 @@ from atlas.api.contracts.approvals import (
     ApprovalPictureResult,
 )
 from atlas.api.contracts.connection import PingParams, PingResult
-from atlas.api.contracts.connections import (
-    ConnectionAddKeyParams,
-    ConnectionAddKeyResult,
-    ConnectionListParams,
-    ConnectionListResult,
-    ConnectionRemoveParams,
-    ConnectionRemoveResult,
-    ConnectionStartParams,
-    ConnectionStartResult,
-    ConnectionUpdateParams,
-    ConnectionUpdateResult,
-)
-from atlas.api.contracts.connectors import ConnectorListParams, ConnectorListResult
 from atlas.api.contracts.registry import METHODS
 from atlas.api.contracts.registry_approvals import (
     APPROVAL_CARD_FILE,
@@ -80,14 +60,6 @@ from atlas.api.contracts.registry_approvals import (
     APPROVAL_THREAD,
 )
 from atlas.api.contracts.registry_chat import REPLY_RATE
-from atlas.api.contracts.registry_connections import (
-    CONNECTION_ADD_KEY,
-    CONNECTION_LIST,
-    CONNECTION_REMOVE,
-    CONNECTION_START,
-    CONNECTION_UPDATE,
-    CONNECTOR_LIST,
-)
 from atlas.api.contracts.registry_sessions import (
     PING,
     PROMPT_SUBMIT,
@@ -97,6 +69,7 @@ from atlas.api.contracts.registry_sessions import (
     SESSION_LIST,
     SESSION_RENAME,
     SESSION_SEARCH,
+    SESSION_SET_AREA,
 )
 from atlas.api.contracts.rpc import (
     RpcErrorBody,
@@ -128,6 +101,8 @@ from atlas.api.contracts.stored_sessions import (
     SessionSearchHit,
     SessionSearchParams,
     SessionSearchResult,
+    SessionSetAreaParams,
+    SessionSetAreaResult,
     SessionTitlePayload,
 )
 from atlas.api.custom_mcp import HostedMcp
@@ -141,7 +116,7 @@ from atlas.api.recordings import RecordingProcessor
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
-from atlas.api.sign_ins import CantStart, NotSetUp, Refused, SignIns, return_address
+from atlas.api.sign_ins import SignIns
 from atlas.api.task_admission import take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
@@ -252,10 +227,14 @@ async def _prompt_submit(
     return await sent_once.submit_once(connection, params, _submit)
 
 
-def _model_words(connection: RpcConnection, params: PromptSubmitParams) -> str | None:
+def _model_words(
+    connection: RpcConnection,
+    params: PromptSubmitParams,
+    card_context: executions.ChatCardContext | None = None,
+) -> str | None:
     heard = as_heard(connection.database, params.text, params.on_screen)
     selected = as_selected(connection.database, heard or params.text, params.canvas_selection)
-    return selected or heard
+    return executions.with_card(selected or heard, params.text, card_context)
 
 
 async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> PromptSubmitResult:
@@ -265,8 +244,9 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
     _refuse_other_sources(connection, session.id)
     async with session.arrival_order:
         files = await message_files.carried(connection, session.id, params.file_ids)
+        card_context = await executions.chat_context(connection, params.execution_id)
         if not session.running:
-            return _start_run(connection, session, params, files)
+            return _start_run(connection, session, params, files, card_context)
         if params.truncate_before_message_id is not None:
             raise RpcError(RpcErrorCode.SESSION_BUSY, "Atlas is still answering in this session.")
         try:
@@ -274,13 +254,13 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
                 connection,
                 session,
                 params.text,
-                _model_words(connection, params),
+                _model_words(connection, params, card_context),
                 files,
                 client_message_id=params.client_message_id,
             )
         except CorrectionRefused as refused:
             raise RpcError(RpcErrorCode.SESSION_BUSY, str(refused)) from refused
-    return await session_corrections.taken(
+    result = await session_corrections.taken(
         connection,
         session,
         correction,
@@ -288,6 +268,8 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
         client_message_id=params.client_message_id,
         input_kind="spoken" if params.on_screen is not None else "typed",
     )
+    executions.link_chat(connection.database, session.id, result.message_id, card_context)
+    return result
 
 
 def _start_run(
@@ -295,6 +277,7 @@ def _start_run(
     session: LiveSession,
     params: PromptSubmitParams,
     files: message_files.FilesOnMessage,
+    card_context: executions.ChatCardContext | None = None,
 ) -> PromptSubmitResult:
     if params.truncate_before_message_id is not None:
         comebacks.cut_away(
@@ -312,7 +295,7 @@ def _start_run(
         close_forms=lambda: secure_forms.end_waiting(connection, session.id),
     )
     instead, answer_task = intake.instead, intake.carries_on
-    told = _model_words(connection, params)
+    told = _model_words(connection, params, card_context)
     try:
         with transaction(connection.database):
             run = connection.agent.run(
@@ -333,6 +316,9 @@ def _start_run(
             )
             chat_areas.started_from(
                 connection.database, session.id, area=session.area, starter=session.starter
+            )
+            executions.link_chat(
+                connection.database, session.id, run.message_id, card_context, session.area
             )
             if params.client_message_id is not None:
                 sent_messages.record(
@@ -415,7 +401,9 @@ async def _session_history(
     now = connection.accounts.clock().timestamp()
     grouped = chat_grouping(connection.database, params.session_id, now=now)
     came = history_comebacks(connection.database, params.session_id, grouped, now=now)
-    shown = grouped(messages, comebacks=came)
+    shown = executions.with_attached_cards(
+        connection.database, grouped(messages, comebacks=came), messages
+    )
     return SessionHistoryResult(
         messages=message_files.with_files(connection, shown),
         older=older,
@@ -435,6 +423,14 @@ async def _session_rename(
     stored.set_title(connection.database, session_id, title, source="rep")
     _publish_after_answer(connection, session_id, SessionTitlePayload(title=title))
     return SessionRenameResult(title=title)
+
+
+async def _session_set_area(
+    connection: RpcConnection, params: SessionSetAreaParams
+) -> SessionSetAreaResult:
+    session_id = _stored_chat_session(connection, params.session_id)
+    area = chat_areas.choose(connection.database, session_id, params.area)
+    return SessionSetAreaResult(area=area)
 
 
 async def _reply_rate(connection: RpcConnection, params: ReplyRateParams) -> ReplyRateResult:
@@ -472,74 +468,6 @@ async def _session_delete(
         using=Using(connection.database, connection.accounts.providers, connection.accounts.clock),
     )
     return SessionDeleteResult()
-
-
-async def _connection_start(
-    connection: RpcConnection, params: ConnectionStartParams
-) -> ConnectionStartResult:
-    providers, sign_ins = connection.accounts.providers, connection.accounts.sign_ins
-    try:
-        back = return_address(providers, params.provider, connection.public_url, params.relay_port)
-        started = await sign_ins.start(
-            params.provider, back, params.settings, login_hint=params.login_hint
-        )
-    except (NotSetUp, Refused) as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    except CantStart as error:
-        raise RpcError(RpcErrorCode.INTERNAL_ERROR, str(error)) from error
-    return started.result()
-
-
-async def _connection_add_key(
-    connection: RpcConnection, params: ConnectionAddKeyParams
-) -> ConnectionAddKeyResult:
-    accounts = connection.accounts
-    now = accounts.clock().timestamp()
-    return await add_key(connection.database, accounts.providers, params, now=now)
-
-
-async def _connection_update(
-    connection: RpcConnection, params: ConnectionUpdateParams
-) -> ConnectionUpdateResult:
-    try:
-        updated = update_settings(connection.database, params.connection_id, params.settings)
-    except (NoSuchConnection, SettingRefused) as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    return ConnectionUpdateResult(connection=updated)
-
-
-async def _connection_list(
-    connection: RpcConnection, _: ConnectionListParams
-) -> ConnectionListResult:
-    accounts = connection.accounts
-    return connection_list(connection.database, accounts.providers, accounts.sign_ins)
-
-
-async def _connector_list(connection: RpcConnection, _: ConnectorListParams) -> ConnectorListResult:
-    return connector_list(
-        connection.database,
-        connection.accounts.providers,
-        now=connection.accounts.clock().timestamp(),
-        own_app_return=sign_in_return.own_app_return(connection.public_url),
-    )
-
-
-async def _connection_remove(
-    connection: RpcConnection, params: ConnectionRemoveParams
-) -> ConnectionRemoveResult:
-    try:
-        accounts = connection.accounts
-        await remove_connection(
-            connection.database,
-            accounts.providers,
-            params.connection_id,
-            now=accounts.clock().timestamp(),
-            before_sign_out=accounts.instant.remove if accounts.instant else None,
-            forget=params.forget,
-        )
-    except (NoSuchConnection, OnlyGoogleForgets) as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    return ConnectionRemoveResult()
 
 
 async def _approval_list(
@@ -625,15 +553,10 @@ _ANSWERS = (
     answered_by(SESSION_LIST, _session_list),
     answered_by(SESSION_HISTORY, _session_history),
     answered_by(SESSION_RENAME, _session_rename),
+    answered_by(SESSION_SET_AREA, _session_set_area),
     answered_by(REPLY_RATE, _reply_rate),
     answered_by(SESSION_SEARCH, _session_search),
     answered_by(SESSION_DELETE, _session_delete),
-    answered_by(CONNECTION_START, _connection_start),
-    answered_by(CONNECTION_ADD_KEY, _connection_add_key),
-    answered_by(CONNECTION_UPDATE, _connection_update),
-    answered_by(CONNECTION_LIST, _connection_list),
-    answered_by(CONNECTOR_LIST, _connector_list),
-    answered_by(CONNECTION_REMOVE, _connection_remove),
     answered_by(APPROVAL_LIST, _approval_list),
     answered_by(APPROVAL_DECIDE, _approval_decide),
     answered_by(APPROVAL_DECIDE_ALL, _approval_decide_all),

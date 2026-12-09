@@ -27,6 +27,12 @@ def first_message(items: Sequence[JsonObject], opening: str = _OPENING) -> str:
     return "\n\n".join([opening, *_blocks(items), _CLOSING])
 
 
+def follow_up(items: Sequence[JsonObject]) -> str:
+    """What a warm Claude or Codex session hears next after a mid-run user message: only the new
+    tagged blocks since the last step, followed by the closing prompt."""
+    return "\n\n".join([*_blocks(items), _CLOSING])
+
+
 def one_shot(items: Sequence[JsonObject]) -> str:
     """A call beside a run as Claude is asked it: one user message's words as they are, else each
     of the input `items` one tagged block, as a run's first message has them."""

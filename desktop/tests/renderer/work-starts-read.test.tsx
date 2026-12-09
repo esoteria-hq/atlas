@@ -116,4 +116,14 @@ describe("the engine's starts on an area page", () => {
     expect(pinMark("Will you hit the quarter")).toBeNull();
     expect(newMark("A battlecard")).toBeNull();
   });
+
+  it("never asks can.list for Make, which has no starters", async () => {
+    const engine = engineWith();
+    await open(engine, "Sales");
+    await within(grid()).findByRole("button", { name: "People to sell to" });
+    const asked = engine.requests
+      .filter((one) => one.method === "can.list")
+      .map((one) => (one.params as { area?: string }).area);
+    expect(asked).not.toContain("make");
+  });
 });

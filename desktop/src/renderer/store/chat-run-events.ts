@@ -28,6 +28,8 @@ export function runEventListener(
         changeReply(event);
         onActivity?.();
         break;
+      case "message.sent_delta":
+      case "message.sent_retract":
       case "message.delta":
       case "message.retract":
       case "tool.start":

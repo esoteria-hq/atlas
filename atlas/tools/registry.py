@@ -330,6 +330,10 @@ async def dispatch(
             from atlas.tools.research_authority import retain_financial_read
 
             retain_financial_read(name, parsed, context, outcome.output, outcome.ok)
+            if outcome.ok:
+                from atlas.store import work_area_rules
+
+                work_area_rules.tool_used(context.database, context.session_id, name, parsed)
             if to_file and outcome.ok:
                 from atlas.tools.saved import saved_file
 
