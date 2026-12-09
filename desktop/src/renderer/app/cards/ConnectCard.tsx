@@ -30,6 +30,7 @@ import {
   CardHeading,
   CardMainKey,
   CardProblem,
+  CardStatePill,
   CardSub,
   type SettledLine,
 } from "../../components/card-frame";
@@ -122,7 +123,7 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
     <div className="flex flex-col items-start gap-1.5">
       <section
         aria-label={label}
-        className="flex max-w-full min-w-0 items-center gap-3 rounded-[10px] bg-paper-2 px-3 py-2.5 text-body shadow-(--shadow-edge)"
+        className="flex max-w-full min-w-0 items-center gap-3 rounded-[14px] bg-paper-2 px-3.5 py-3 text-body shadow-(--shadow-card)"
       >
         <ConnectorMark
           c={{
@@ -153,13 +154,15 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
             </CardMainKey>
           )}
           {signingIn && (
-            <Button size="sm" variant="quiet" onClick={() => void signIn.start()}>
-              Reopen
-            </Button>
+            <>
+              <CardStatePill state={{ word: "Waiting", tone: "working" }} />
+              <Button size="sm" variant="quiet" onClick={() => void signIn.start()}>
+                Reopen
+              </Button>
+            </>
           )}
           {card.state === "connected" && (
-            // The name line already says it connected.
-            <Icon name="check" size="s" className="text-done" />
+            <CardStatePill state={{ word: "Connected", tone: "success" }} />
           )}
         </span>
       </section>
@@ -214,8 +217,8 @@ function KeyCard({ card }: { card: ConnectCard }) {
     ? `That key is for ${both(card.missed_account, card.missed_workspace ?? "")}, not ${target}.`
     : null;
   return (
-    <CardFrame label={heading} settled={keySettled(card)}>
-      <form className="flex flex-col gap-3" onSubmit={save}>
+    <CardFrame label={heading} compact settled={keySettled(card)}>
+      <form className="flex flex-col gap-2.5" onSubmit={save}>
         <CardHead icon="key" source={card.name} kind="API key" />
         <div className="flex flex-col gap-1">
           <CardHeading>{heading}</CardHeading>
@@ -230,6 +233,7 @@ function KeyCard({ card }: { card: ConnectCard }) {
           type="password"
           autoComplete="off"
           spellCheck={false}
+          placeholder={`Paste your ${heading}`}
           value={key}
           disabled={busy || !waiting}
           onChange={(event) => setKey(event.target.value)}

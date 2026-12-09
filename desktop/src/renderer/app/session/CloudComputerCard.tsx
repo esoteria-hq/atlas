@@ -13,6 +13,7 @@ import {
   CardHeading,
   CardMainKey,
   CardProblem,
+  CardStatePill,
   CardSub,
   type SettledLine,
 } from "../../components/card-frame";
@@ -132,15 +133,32 @@ function AskCard({
   const words = placeWords(browser);
   const head = (
     <>
-      <CardHead icon="computer" kind={words.name} />
-      <CardHeading>{title}</CardHeading>
-      {instruction && <CardSub>{instruction}</CardSub>}
+      <CardHead
+        icon="computer"
+        kind={words.name}
+        tag={
+          ended ? undefined : (
+            <CardStatePill
+              state={
+                inControl
+                  ? { word: "In control", tone: "working" }
+                  : { word: "Waiting", tone: "handed" }
+              }
+            />
+          )
+        }
+      />
+      <div className="flex flex-col gap-0.5">
+        <CardHeading>{title}</CardHeading>
+        {instruction && <CardSub>{instruction}</CardSub>}
+      </div>
     </>
   );
   if (ended)
     return (
       <CardFrame
         label={title}
+        compact
         settled={{
           icon: "computer",
           source: words.name,
@@ -159,7 +177,7 @@ function AskCard({
     );
   return (
     <div className="max-w-[min(80%,560px,100%_-_82px)]">
-      <CardFrame label={title}>
+      <CardFrame label={title} compact>
         {head}
         {pictureOf({ browser }) !== null ? (
           <ScreenPreview

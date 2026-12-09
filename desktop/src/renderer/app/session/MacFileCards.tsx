@@ -17,7 +17,7 @@ import type { CodingJobComputer, FilesOpenParams } from "../../../contract/gener
 import type { MacFileHere } from "../../../preload/bridge";
 import { macFileId, previewOf } from "../../api/mac-file-sources";
 import { useSources } from "../../api/sources";
-import { type IconName } from "../../components/icon";
+import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { inHomeFolder } from "../../lib/cloud-path";
@@ -122,11 +122,13 @@ export function MacFileCard({
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 className="flex-none"
+                aria-label={showInFolderWord()}
+                title={showInFolderWord()}
                 onClick={() => void open("finder")}
               >
-                {showInFolderWord()}
+                <Icon name="folder" size="s" />
               </Button>
             </>
           ) : (

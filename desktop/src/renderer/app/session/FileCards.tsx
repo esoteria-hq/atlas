@@ -117,7 +117,7 @@ function Picture({ file }: { file: SessionFile }) {
     <div
       role="group"
       aria-label={file.name}
-      className="flex w-fit max-w-full min-w-[min(100%,300px)] flex-col gap-2 rounded-paper bg-paper-2 p-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
+      className="flex w-fit max-w-full min-w-[min(100%,300px)] flex-col gap-2 rounded-[14px] bg-paper-2 p-2.5 shadow-(--shadow-card)"
     >
       <button
         data-raw="tile"
@@ -141,7 +141,7 @@ function Picture({ file }: { file: SessionFile }) {
 }
 
 export const CARD =
-  "flex min-w-[min(100%,300px)] items-center gap-3 rounded-paper bg-paper-2 p-2 shadow-[inset_0_0_0_1px_var(--color-hair)]";
+  "flex min-w-[min(100%,300px)] items-center gap-3 rounded-[14px] bg-paper-2 px-3 py-2.5 shadow-(--shadow-card)";
 
 function FileCard({ file }: { file: SessionFile }) {
   const { open, toggle } = usePaneToggle(fileItem(file));
@@ -259,7 +259,7 @@ export function WorkFileCard({ file, onOpen }: { file: SessionFile; onOpen: () =
 
 export function Tile({ icon }: { icon: IconName }) {
   return (
-    <span className="grid size-11 flex-none place-items-center rounded-[10px] bg-well text-ink-2">
+    <span className="grid size-10 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2">
       <Icon name={icon} size="s" />
     </span>
   );
