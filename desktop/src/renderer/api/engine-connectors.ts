@@ -428,23 +428,78 @@ function keyAnswer({ connection, refused, guesses, setup }: ConnectionAddKeyResu
 }
 
 async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
-  const { problem, allowance_used, fix } = await engine.request("model.health", {});
+  const { problem, allowance_used, fix, kind, resets_at } = await engine.request(
+    "model.health",
+    {},
+  );
   if (!problem) return null;
-  if (allowance_used)
+  if (allowance_used || kind === "allowance_used")
     return {
       text: "Your free week's AI allowance is used up",
       detail: "Start a plan and Atlas carries on where it left off.",
       others: 0,
       kind: "model",
+      modelKind: "allowance_used",
       startsPlan: true,
     };
-  if (fix === "yours") return { ...(await heldOnYours(engine, problem)), others: 0, kind: "model" };
+  if (kind === "plan_limit") {
+    const view = await engine.request("model_key.get", {}).catch(() => null);
+    const title = planLimitTitle(view?.use ?? null, problem);
+    const resetLine = resets_at ? `Resets ${formatResetTime(resets_at)}. ` : "";
+    return {
+      text: title,
+      detail: `${resetLine}Background work is paused until then, or switch models in Settings › Models.`,
+      others: 0,
+      kind: "model",
+      modelKind: "plan_limit",
+      resetsAt: resets_at ?? null,
+      opensModel: fix === "yours",
+    };
+  }
+  if (fix === "yours")
+    return {
+      ...(await heldOnYours(engine, problem)),
+      others: 0,
+      kind: "model",
+      modelKind: kind ?? null,
+    };
   return {
     text: "Atlas can't reach its AI model",
     detail: `${problem} Atlas holds its work meanwhile and carries on by itself once it's fixed.`,
     others: 0,
     kind: "model",
+    modelKind: kind ?? "model_error",
   };
+}
+
+function planLimitTitle(use: string | null, problem: string): string {
+  if (use === "chatgpt-subscription" || /chatgpt/i.test(problem))
+    return "Your ChatGPT subscription hit its usage limit";
+  if (use === "claude-subscription" || /claude/i.test(problem))
+    return "Your Claude subscription hit its usage limit";
+  return "Your AI model hit its usage limit";
+}
+
+function formatResetTime(resetsAtSeconds: number): string {
+  const date = new Date(resetsAtSeconds * 1000);
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (sameDay) {
+    const time = new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date);
+    return `at ${time}`;
+  }
+  const dayTime = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+  return `${dayTime}`;
 }
 
 async function browserHealth(engine: EngineClient): Promise<HealthAlert | null> {

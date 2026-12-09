@@ -8781,19 +8781,30 @@ export interface MessagingCallbackEvent {
 
 export type ModelFix = "ours" | "yours";
 
+export type ModelProblemKind =
+  | "no_model"
+  | "plan_limit"
+  | "subscription_auth"
+  | "key_refused"
+  | "allowance_used"
+  | "model_error";
+
 export type ModelHealthParams = Record<string, never>;
 
 /**
  * `problem`: why, in words fit for the user, and `since` when (Unix seconds); both null while
  * the model works. `allowance_used`: the problem is this guest's Free week's Model allowance
  * used up, which starting a Plan lifts, not the server's. `fix`: whose any other problem is to
- * fix.
+ * fix. `kind`: what class of blocker stopped the model. `resets_at`: when a plan or provider
+ * usage limit resets (Unix seconds), when known.
  */
 export interface ModelHealthResult {
   problem: string | null;
   since: number | null;
   allowance_used?: boolean;
   fix: ModelFix;
+  kind?: ModelProblemKind | null;
+  resets_at?: number | null;
 }
 
 // atlas.api.contracts.model_key: The user's own model key on the wire: Settings › Language's

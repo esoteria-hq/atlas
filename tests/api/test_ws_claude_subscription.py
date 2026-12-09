@@ -299,6 +299,7 @@ def test_chosen_in_config_yaml_settings_shows_it_and_cant_stop_it(
         "sign_in": "program",
         "in_config": True,
         "note": None,
+        "model": None,
     }
 
 

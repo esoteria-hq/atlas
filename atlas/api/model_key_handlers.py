@@ -395,13 +395,18 @@ async def _use_chatgpt(
 
 
 def _works(connection: RpcConnection) -> None:
-    model_holds.works(connection.database, now=connection.accounts.clock().timestamp())
+    model_holds.works(
+        connection.database,
+        now=connection.accounts.clock().timestamp(),
+        release_plan_limit=True,
+    )
 
 
 async def leave_subscription(
     connection: RpcConnection, _: ModelKeyLeaveSubscriptionParams
 ) -> ModelKeyView:
     model_keys.leave_subscription(connection.database)
+    _works(connection)
     return view(connection)
 
 

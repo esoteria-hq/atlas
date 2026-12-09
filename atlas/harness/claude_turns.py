@@ -231,7 +231,16 @@ class _Turn:
         """The session's events, ending with the run's MessageComplete, or with none when the run
         goes on in a fresh session (the user sent a message while Claude worked)."""
         if subscription_choice.atlas_folder_gone("claude", self._sign_in):
-            yield self._failed(claude_subscription.SIGN_IN_WORDS["atlas-signed-out"], "your_key")
+            words = claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+            model_holds.noted(
+                self._run.connection,
+                words,
+                cause="claude sign-in",
+                now=self._run.now(),
+                raises=True,
+                kind="subscription_auth",
+            )
+            yield self._failed(words, "your_key")
             return
         body = self._run.transport.responses_body(request)
         # Closing a generator inside the SDK's client would tear its task group down from the wrong
@@ -259,7 +268,16 @@ class _Turn:
                         if not asked.answer.done():
                             asked.answer.set_result(_NOT_ANSWERED)
         except CLINotFoundError:
-            ending = self._failed(claude_subscription.not_installed(self._sign_in), "your_key")
+            said = claude_subscription.not_installed(self._sign_in)
+            model_holds.noted(
+                self._run.connection,
+                said,
+                cause="claude sign-in",
+                now=self._run.now(),
+                raises=True,
+                kind="subscription_auth",
+            )
+            ending = self._failed(said, "your_key")
         except TimeoutError:
             logger.warning("the Claude session timed out waiting for output")
             ending = self._failed(NOT_FINISHED, "other")
@@ -445,13 +463,32 @@ class _Turn:
             self.spent = self._ended = True
             return []
         failed = result is not None and result.is_error
-        if self._error == "rate_limit" and (
-            waiting := plan_limit.waits(self._run, self.total, self._resets_at)
-        ):
-            logger.info("Claude's plan is at its usage limit until %s", self._resets_at)
-            return [self._end(waiting)]
+        if self._error in ("rate_limit", "billing_error"):
+            model_holds.noted(
+                self._run.connection,
+                AT_ITS_LIMIT,
+                cause="claude plan limit",
+                now=self._run.now(),
+                raises=True,
+                kind="plan_limit",
+                resets_at=self._resets_at,
+            )
+            if self._error == "rate_limit" and (
+                waiting := plan_limit.waits(self._run, self.total, self._resets_at)
+            ):
+                logger.info("Claude's plan is at its usage limit until %s", self._resets_at)
+                return [self._end(waiting)]
         if failed or self._error is not None:
             said, why = failure(self._error, self._sign_in)
+            if why == "your_key":
+                model_holds.noted(
+                    self._run.connection,
+                    said,
+                    cause="claude sign-in",
+                    now=self._run.now(),
+                    raises=True,
+                    kind="subscription_auth",
+                )
             logger.warning(
                 "Claude's turn failed: %s %s", result.subtype if result else "", self._error
             )

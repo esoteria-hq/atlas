@@ -21,6 +21,7 @@ import { needsSentence } from "../needs/NeedsLine";
 import { useScreenMeta } from "../shell/screen-meta";
 import { AskBox } from "./AskBox";
 import { HomeToday, useToday } from "./HomeToday";
+import { HomeModelStatus } from "./HomeModelStatus";
 import { HomeNeeds } from "./HomeNeeds";
 import { $homeOutput, HomeOutput } from "./HomeOutput";
 import { homeGreeting, momentIn } from "./greeting";
@@ -152,6 +153,7 @@ export function HomeScreen() {
             firstRun !== "connect" &&
             !(needsFailed && !firstRun) && <OutOfDateNote />}
           {!firstRun && <FinancialLines />}
+          <HomeModelStatus />
         </div>
       </section>
       <AskBox rest={false} />
