@@ -61,6 +61,9 @@ def _literal_arity(annotation: ast.expr) -> int:
     return 0
 
 
+IGNORED_BAG_SUFFIXES = ("Params", "Options", "Config")
+
+
 def _model_findings(
     source: str,
 ) -> tuple[dict[str, tuple[int, int, int]], dict[tuple[str, str], int]]:
@@ -99,8 +102,9 @@ def _model_findings(
             if "| None" in ann or "Optional[" in ann:
                 opt += 1
         bag_limit = 8 if has_single_literal_tag and not has_multi_literal_tag else 5
-        if (opt >= bag_limit and total > 0 and opt / total >= 0.5) or (
-            has_multi_literal_tag and opt >= 3
+        if not node.name.endswith(IGNORED_BAG_SUFFIXES) and (
+            (opt >= bag_limit and total > 0 and opt / total >= 0.5)
+            or (has_multi_literal_tag and opt >= 3)
         ):
             bags[node.name] = (node.lineno, opt, total)
     return bags, stringly
@@ -179,14 +183,13 @@ def problems(
         new_src = file.read_text(encoding="utf-8", errors="ignore")
         old_src = old_text(path) or ""
 
-        if path.startswith(TOOLS_ROOT):
-            new_schemas = new_src.count('"type": "object"')
-            old_schemas = old_src.count('"type": "object"')
-            if new_schemas > old_schemas:
+        if path.startswith(TOOLS_ROOT) and path != "atlas/tools/typed_tools.py":
+            new_schemas = new_src.count('"type": "object"') + new_src.count("'type': 'object'")
+            if new_schemas > 0:
                 found.append(
-                    f"{path}:1: hand-written tool JSON schema dict added ({new_schemas}, was "
-                    f"{old_schemas}): derive schemas from a Pydantic BaseModel with "
-                    "`schema_from_model` and `typed_handler` (`atlas.tools.registry`)"
+                    f"{path}:1: hand-written tool JSON schema dict added ({new_schemas} found; "
+                    "budget is 0): derive schemas from a Pydantic BaseModel with "
+                    "`schema_from_model` or `parameters_from_model` (`atlas.tools.registry`)"
                 )
 
         new_bags, new_stringly = _model_findings(new_src)

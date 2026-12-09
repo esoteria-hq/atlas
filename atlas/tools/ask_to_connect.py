@@ -3,6 +3,8 @@ asked with words instead, the apps Atlas can connect that match (`connectable_ap
 
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas.store import (
     checkpoints,
     connect_cards,
@@ -13,81 +15,87 @@ from atlas.store import (
 )
 from atlas.tools import connect_by_address, connectable_apps, reconnect_guard, step_words
 from atlas.tools.card_claims import now_a_card
-from atlas.tools.registry import FinishedCall, JsonObject, Step, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    FinishedCall,
+    JsonObject,
+    Step,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
-SCHEMA: JsonObject = {
-    "description": (
-        "In chat, use this when an unfinished requested deliverable needs access to an app "
-        "the user can connect. First deliver independent findings and preparation. Do not "
-        "pause a fulfilled request for an optional improvement or a possible future task. "
-        "A missing connection does not block what the conversation, files or public sources "
-        "already support (a draft from what the user said, an account summary from public "
-        "research); finish that work. If the requested work needs private account data, "
-        "explain that dependency and ask for the relevant access.\n"
-        "To find an app, pass query (the service's name or what it does) and no connector: it "
-        "returns the best matches among the apps Atlas can connect, each with its id, "
-        "whether the user has it connected (yes or no) and whether it is available in this "
-        "build; this shows no card and the run carries on. Then ask for one by its id. When the "
-        "user named no service and several available apps fit (Google or Microsoft for mail or "
-        "calendar), ask which in one question widget first, then ask for the one they pick.\n"
-        "To connect an MCP server the user names by its address, pass server_url (its https "
-        "address) instead of connector: Atlas's catalog entry for that server comes first, and "
-        "otherwise the card adds it as a custom MCP server the user signs in to.\n"
-        "To ask, name the connector by its provider id (hubspot, salesforce, google, slack) and "
-        "explain what access the remaining work needs. Ask for a missing app without asking "
-        "first: its Connect card is the ask, so never offer to connect it in words. A draft "
-        "through an app that isn't connected (DraftExternalMessage) puts up its card itself, "
-        "or, when several apps fit and the user named none, names them for you to ask which. "
-        "This works for any app on the Connectors page, not only those the task note names; for "
-        "an app that connects with an API key (instantly), the card asks the user for the key in "
-        "the chat and saves it where Connectors keeps it, never showing it to you. If an app "
-        "cannot be connected, the reply "
-        "lists those that can. Never ask for an already-connected app unless evidence shows the "
-        "work needs another account or workspace: name it so only a matching connection "
-        "answers the card.\n"
-        "Not for checking what is already connected or healthy (GetConnectorStatus).\n"
-        "Asked with a connector, it returns the Connect card's id and this call ends the run. "
-        "Call no further tools; deliver the "
-        "independent answer and useful preparation in reply text if they are not already "
-        "visible. The user's next "
-        "message may confirm the connection or choose Not now; continue the remaining work "
-        "with the access available and state any unresolved dependency."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "query": {
-                "type": "string",
-                "description": "Words to find an app by instead of connector, such as notion or "
-                "error tracking.",
-            },
-            "connector": {
-                "type": "string",
-                "description": "The provider id the Connectors page has, such as hubspot.",
-            },
-            "server_url": {
-                "type": "string",
-                "description": "Instead of connector: the https address of an MCP server the "
-                "user named, such as https://mcp.example.com/mcp.",
-            },
-            "why": {
-                "type": "string",
-                "description": "What you need it for, in a few words: to read the Acme deal.",
-            },
-            "account": {
-                "type": "string",
-                "description": "The address the work needs, when the app is connected as another "
-                "(sasha@example.com).",
-            },
-            "workspace": {
-                "type": "string",
-                "description": "The workspace or company account the work is in, when the app "
-                "is connected to another, named in full as the app or its links name it (Esoteria, "
-                "esoteria, or an email domain such as esoteria.ai).",
-            },
-        },
-    },
-}
+
+class AskToConnectParams(BaseModel):
+    query: str | None = Field(
+        default=None,
+        description="Words to find an app by instead of connector, such as notion or "
+        "error tracking.",
+    )
+    connector: str | None = Field(
+        default=None,
+        description="The provider id the Connectors page has, such as hubspot.",
+    )
+    server_url: str | None = Field(
+        default=None,
+        description="Instead of connector: the https address of an MCP server the "
+        "user named, such as https://mcp.example.com/mcp.",
+    )
+    why: str | None = Field(
+        default=None,
+        description="What you need it for, in a few words: to read the Acme deal.",
+    )
+    account: str | None = Field(
+        default=None,
+        description="The address the work needs, when the app is connected as another "
+        "(sasha@example.com).",
+    )
+    workspace: str | None = Field(
+        default=None,
+        description="The workspace or company account the work is in, when the app "
+        "is connected to another, named in full as the app or its links name it (Esoteria, "
+        "esoteria, or an email domain such as esoteria.ai).",
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    "In chat, use this when an unfinished requested deliverable needs access to an app "
+    "the user can connect. First deliver independent findings and preparation. Do not "
+    "pause a fulfilled request for an optional improvement or a possible future task. "
+    "A missing connection does not block what the conversation, files or public sources "
+    "already support (a draft from what the user said, an account summary from public "
+    "research); finish that work. If the requested work needs private account data, "
+    "explain that dependency and ask for the relevant access.\n"
+    "To find an app, pass query (the service's name or what it does) and no connector: it "
+    "returns the best matches among the apps Atlas can connect, each with its id, "
+    "whether the user has it connected (yes or no) and whether it is available in this "
+    "build; this shows no card and the run carries on. Then ask for one by its id. When the "
+    "user named no service and several available apps fit (Google or Microsoft for mail or "
+    "calendar), ask which in one question widget first, then ask for the one they pick.\n"
+    "To connect an MCP server the user names by its address, pass server_url (its https "
+    "address) instead of connector: Atlas's catalog entry for that server comes first, and "
+    "otherwise the card adds it as a custom MCP server the user signs in to.\n"
+    "To ask, name the connector by its provider id (hubspot, salesforce, google, slack) and "
+    "explain what access the remaining work needs. Ask for a missing app without asking "
+    "first: its Connect card is the ask, so never offer to connect it in words. A draft "
+    "through an app that isn't connected (DraftExternalMessage) puts up its card itself, "
+    "or, when several apps fit and the user named none, names them for you to ask which. "
+    "This works for any app on the Connectors page, not only those the task note names; for "
+    "an app that connects with an API key (instantly), the card asks the user for the key in "
+    "the chat and saves it where Connectors keeps it, never showing it to you. If an app "
+    "cannot be connected, the reply "
+    "lists those that can. Never ask for an already-connected app unless evidence shows the "
+    "work needs another account or workspace: name it so only a matching connection "
+    "answers the card.\n"
+    "Not for checking what is already connected or healthy (GetConnectorStatus).\n"
+    "Asked with a connector, it returns the Connect card's id and this call ends the run. "
+    "Call no further tools; deliver the "
+    "independent answer and useful preparation in reply text if they are not already "
+    "visible. The user's next "
+    "message may confirm the connection or choose Not now; continue the remaining work "
+    "with the access available and state any unresolved dependency.",
+    AskToConnectParams,
+)
 
 
 def ask_to_connect(args: JsonObject, context: ToolContext) -> str:

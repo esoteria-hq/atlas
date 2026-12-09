@@ -7,6 +7,8 @@ import json
 from dataclasses import asdict, replace
 from typing import cast
 
+from pydantic import BaseModel, Field
+
 from atlas.browsing_place import where_atlas_browses
 from atlas.config import cloud_capabilities
 from atlas.integrations.cloud_computer import (
@@ -32,6 +34,7 @@ from atlas.tools.registry import (
     JsonObject,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 
@@ -282,30 +285,55 @@ def _paused(call: FinishedCall) -> bool:
     return call.ok and call.result.get("status") == "paused"
 
 
+class PublishScreenRecordingParams(BaseModel):
+    task_id: str = Field(description="The id of the task whose recording stopped. Required.")
+    call_id: str | None = Field(
+        default=None,
+        description="The RecordScreen step's call_id, when the task recorded more "
+        "than once; its latest recording unless set.",
+    )
+
+
+class ScreenshotParams(BaseModel):
+    whole_page: bool | None = Field(
+        default=None,
+        description="The whole web page in front of the browser, all the way "
+        "down, instead of what the Screen shows (a full-page screenshot).",
+    )
+    publish: bool | None = Field(
+        default=None,
+        description="false to keep the picture on the cloud computer for further "
+        "work (several pages into one PDF) instead of publishing it; answers its path.",
+    )
+
+
+class SavePageAsPdfParams(BaseModel):
+    landscape: bool | None = Field(default=None, description="Print it sideways.")
+    publish: bool | None = Field(
+        default=None,
+        description="false to keep the PDF on the cloud computer, not publish it.",
+    )
+
+
+class RecordScreenParams(BaseModel):
+    seconds: int | None = Field(
+        default=None,
+        ge=1,
+        le=120,
+        description="How long to record, in seconds: 10 unless set.",
+    )
+
+
 register(
     "PublishScreenRecording",
-    {
-        "description": "Recover and publish a requested recording after interruption. "
+    schema_from_model(
+        "Recover and publish a requested recording after interruption. "
         "Use its task_id and optional call_id from the task steps. Resumes existing paused "
         "capture only in its freshly admitted source task. Not for a new recording "
         "(RecordScreen). Returns the published video with its published_id and whether it is "
         "partial, or that it is paused again until Hand back.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "task_id": {
-                    "type": "string",
-                    "description": "The id of the task whose recording stopped. Required.",
-                },
-                "call_id": {
-                    "type": "string",
-                    "description": "The RecordScreen step's call_id, when the task recorded more "
-                    "than once; its latest recording unless set.",
-                },
-            },
-            "required": ["task_id"],
-        },
-    },
+        PublishScreenRecordingParams,
+    ),
     recover,
     check_fn=cloud_computer_configured,
     device="cloud computer",
@@ -322,38 +350,20 @@ register(
 
 register(
     "Screenshot",
-    {
-        "description": (
-            "Capture the cloud computer's current screen (the task's Screen) without interacting "
-            "with it. This tool is read-only. To click, type, scroll, wait, or otherwise drive "
-            "the desktop, delegate the task to a computerUse Subagent. The screenshot is "
-            "published as a retained download for the user; publish: false keeps it on the "
-            "cloud computer instead and answers its path. Protected login and unverifiable "
-            "windows refuse capture. Do not use for transient vision observations. Prefer the "
-            "readable current viewport; use whole_page only when requested or needed as an "
-            "additional archive. A screenshot is not a website's native export: use the site's "
-            "export and verify its bytes/pixels when the user requests an exported diagram or "
-            "image. Returns the published picture with its published_id, or with publish: false "
-            "its path."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "whole_page": {
-                    "type": "boolean",
-                    "description": "The whole web page in front of the browser, all the way "
-                    "down, instead of what the Screen shows (a full-page screenshot).",
-                },
-                "publish": {
-                    "type": "boolean",
-                    "description": "false to keep the picture on the cloud computer for further "
-                    "work (several pages into one PDF) instead of publishing it; answers its "
-                    "path.",
-                },
-            },
-            "required": [],
-        },
-    },
+    schema_from_model(
+        "Capture the cloud computer's current screen (the task's Screen) without interacting "
+        "with it. This tool is read-only. To click, type, scroll, wait, or otherwise drive "
+        "the desktop, delegate the task to a computerUse Subagent. The screenshot is "
+        "published as a retained download for the user; publish: false keeps it on the "
+        "cloud computer instead and answers its path. Protected login and unverifiable "
+        "windows refuse capture. Do not use for transient vision observations. Prefer the "
+        "readable current viewport; use whole_page only when requested or needed as an "
+        "additional archive. A screenshot is not a website's native export: use the site's "
+        "export and verify its bytes/pixels when the user requests an exported diagram or "
+        "image. Returns the published picture with its published_id, or with publish: false "
+        "its path.",
+        ScreenshotParams,
+    ),
     screenshot,
     device="cloud computer",
     makes_file=True,
@@ -365,27 +375,15 @@ register(
 
 register(
     "SavePageAsPdf",
-    {
-        "description": (
-            "Save the web page in front of the browser as a PDF, as the browser's Print to PDF "
-            "does (all of it, with its links and the address and page numbers in the margins), "
-            "and publish it as a download. publish: false keeps it on the cloud computer for "
-            "further work instead. Not for a website's own export or download: use its Export "
-            "control or FetchPageFile. Returns the published PDF with its published_id, or with "
-            "publish: false its path."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "landscape": {"type": "boolean", "description": "Print it sideways."},
-                "publish": {
-                    "type": "boolean",
-                    "description": "false to keep the PDF on the cloud computer, not publish it.",
-                },
-            },
-            "required": [],
-        },
-    },
+    schema_from_model(
+        "Save the web page in front of the browser as a PDF, as the browser's Print to PDF "
+        "does (all of it, with its links and the address and page numbers in the margins), "
+        "and publish it as a download. publish: false keeps it on the cloud computer for "
+        "further work instead. Not for a website's own export or download: use its Export "
+        "control or FetchPageFile. Returns the published PDF with its published_id, or with "
+        "publish: false its path.",
+        SavePageAsPdfParams,
+    ),
     page_pdf,
     check_fn=cloud_computer_configured,
     device="cloud computer",
@@ -398,28 +396,15 @@ register(
 
 register(
     "RecordScreen",
-    {
-        "description": (
-            "Record a requested short silent demo of the task's Screen and pu"
-            "blish the video. At most 120 seconds, every frame guarded. Login"
-            "/Take over pauses capture until safe Hand back; Stop retains a safe partial. "
-            "Not for a still picture (Screenshot) or to finish an interrupted recording "
-            "(PublishScreenRecording). Returns the published video with its published_id and "
-            "whether it is partial, or that it paused for Take over."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "seconds": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 120,
-                    "description": "How long to record, in seconds: 10 unless set.",
-                }
-            },
-            "required": [],
-        },
-    },
+    schema_from_model(
+        "Record a requested short silent demo of the task's Screen and pu"
+        "blish the video. At most 120 seconds, every frame guarded. Login"
+        "/Take over pauses capture until safe Hand back; Stop retains a safe partial. "
+        "Not for a still picture (Screenshot) or to finish an interrupted recording "
+        "(PublishScreenRecording). Returns the published video with its published_id and "
+        "whether it is partial, or that it paused for Take over.",
+        RecordScreenParams,
+    ),
     record,
     check_fn=cloud_computer_configured,
     device="cloud computer",

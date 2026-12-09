@@ -4,6 +4,7 @@
 import json
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.approvals import approvals, launch_cards
 from atlas.connections import instantly_leads, instantly_reads
@@ -24,7 +25,15 @@ from atlas.tools.instantly import (
     chosen_workspace,
 )
 from atlas.tools.proposed_cards import ProposedCard, proposes
-from atlas.tools.registry import Account, Effects, Step, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    Step,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.wording import counted
 
 
@@ -138,26 +147,22 @@ def _answer(result: JsonObject, message: str) -> str:
     return json.dumps({**result, "message": message}, ensure_ascii=False)
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Launch the requested Atlas-owned campaign in the selected Instantly workspace. Load "
-        "using-instantly. "
-        + REACHES_PEOPLE
-        + " Current recipients, exclusions, sender, sequence, schedule and ownership are checked "
-        "before review and again at dispatch. Activation is not confirmed delivery; reconcile "
-        "uncertainty before retry. Returns the Launch card's approval_id and any leads the user"
-        " left out, or why there is nothing to launch. Not for a campaign Atlas didn't make,"
-        " which the user launches in Instantly."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "campaign": {"type": "string", "description": "The campaign's name, or its id."},
-            "workspace": WORKSPACE,
-        },
-        "required": ["campaign"],
-    },
-}
+class LaunchInstantlyCampaignParams(BaseModel):
+    campaign: str = Field(description="The campaign's name, or its id.")
+    workspace: str | None = Field(default=None, description=str(WORKSPACE["description"]))
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Launch the requested Atlas-owned campaign in the selected Instantly workspace. Load "
+    "using-instantly. "
+    + REACHES_PEOPLE
+    + " Current recipients, exclusions, sender, sequence, schedule and ownership are checked "
+    "before review and again at dispatch. Activation is not confirmed delivery; reconcile "
+    "uncertainty before retry. Returns the Launch card's approval_id and any leads the user"
+    " left out, or why there is nothing to launch. Not for a campaign Atlas didn't make,"
+    " which the user launches in Instantly.",
+    LaunchInstantlyCampaignParams,
+)
 
 register(
     "LaunchInstantlyCampaign",

@@ -5,9 +5,19 @@ import json
 from dataclasses import asdict
 from typing import cast
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.store import task_todos, tasks
 from atlas.tools import step_words
-from atlas.tools.registry import InARun, JsonObject, Step, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    InARun,
+    JsonObject,
+    Step,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _TOOL = "TodoWrite"
 _OLD_KEYS = {"action", "offset", "limit", "expected_revision"}
@@ -60,85 +70,64 @@ def _record(todo: JsonObject) -> dict[str, object]:
     return record
 
 
+class TodoWriteItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=64, description="Unique identifier for the TODO item")
+    content: str = Field(max_length=300, description="The description/content of the todo item")
+    status: task_todos.TodoStatus = Field(description="The current status of the TODO item")
+    note: str | None = Field(
+        default=None,
+        max_length=1000,
+        description="Why a completed or cancelled item is reopened"
+        " or changed, or what holds a blocked one up; required when reopening.",
+    )
+
+
+class TodoWriteParams(BaseModel):
+    merge: bool = Field(
+        description="Required. Whether to merge the todos with the existing todos."
+        " If true, the todos will be merged into the existing todos based on the id"
+        " field. If false, the new todos will replace the existing todos.",
+    )
+    todos: list[TodoWriteItem] = Field(
+        min_length=1,
+        max_length=50,
+        description="Required. Array of TODO items to update or create.",
+    )
+
+
 register(
     _TOOL,
-    {
-        "description": (
-            "Your task queue: the durable list of everything the user has asked for in this"
-            " task, across all your parallel streams of work.\n\n"
-            "When to use:\n"
-            "- The moment a request arrives, record it as a todo before dispatching or starting"
-            " it.\n"
-            "- Update statuses in real time: in_progress when its work starts, completed the"
-            " moment its result is delivered to the user, cancelled when the user drops it or"
-            " changes their mind.\n"
-            "- On every wake (a user message or a finished background task), reconcile the list"
-            " first: what's running, what landed, what to dispatch next.\n\n"
-            "States and parallelism:\n"
-            "- pending: not yet started. in_progress: actively being worked, by you or a"
-            " background worker. blocked: waiting on something only the user or someone else"
-            " can give. completed: result delivered to the user. cancelled: no longer needed.\n"
-            "- SEVERAL todos are normally in_progress at once, one per independent stream"
-            " running in parallel (each dispatched worker, plus at most one thing you are doing"
-            " inline). Never serialize independent streams just to keep a single one"
-            " in_progress.\n"
-            "- Keep the list current rather than perfect: cancel stale items instead of leaving"
-            " them pending, and prune long-finished ones when the list gets noisy.\n\n"
-            "Skip it for purely conversational replies and trivial one-step lookups you answer"
-            " inline immediately. Check actual results before marking completed, and explain"
-            " reopening completed or cancelled work in its note. The user reads each item: write"
-            " it for them, never naming a tool. A list grants no permission and is not proof of"
-            " completion; it holds at most 200 items. Returns the list as saved; the task note"
-            " shows its active items on every turn."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "merge": {
-                    "type": "boolean",
-                    "description": "Required. Whether to merge the todos with the existing todos."
-                    " If true, the todos will be merged into the existing todos based on the id"
-                    " field. If false, the new todos will replace the existing todos.",
-                },
-                "todos": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 50,
-                    "description": "Required. Array of TODO items to update or create.",
-                    "items": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "properties": {
-                            "id": {
-                                "type": "string",
-                                "maxLength": 64,
-                                "description": "Unique identifier for the TODO item",
-                            },
-                            "content": {
-                                "type": "string",
-                                "maxLength": 300,
-                                "description": "The description/content of the todo item",
-                            },
-                            "status": {
-                                "type": "string",
-                                "enum": list(task_todos.STATUSES),
-                                "description": "The current status of the TODO item",
-                            },
-                            "note": {
-                                "type": "string",
-                                "maxLength": 1000,
-                                "description": "Why a completed or cancelled item is reopened"
-                                " or changed, or what holds a blocked one up; required when"
-                                " reopening.",
-                            },
-                        },
-                        "required": ["id", "content", "status"],
-                    },
-                },
-            },
-            "required": ["todos", "merge"],
-        },
-    },
+    schema_from_model(
+        "Your task queue: the durable list of everything the user has asked for in this"
+        " task, across all your parallel streams of work.\n\n"
+        "When to use:\n"
+        "- The moment a request arrives, record it as a todo before dispatching or starting"
+        " it.\n"
+        "- Update statuses in real time: in_progress when its work starts, completed the"
+        " moment its result is delivered to the user, cancelled when the user drops it or"
+        " changes their mind.\n"
+        "- On every wake (a user message or a finished background task), reconcile the list"
+        " first: what's running, what landed, what to dispatch next.\n\n"
+        "States and parallelism:\n"
+        "- pending: not yet started. in_progress: actively being worked, by you or a"
+        " background worker. blocked: waiting on something only the user or someone else"
+        " can give. completed: result delivered to the user. cancelled: no longer needed.\n"
+        "- SEVERAL todos are normally in_progress at once, one per independent stream"
+        " running in parallel (each dispatched worker, plus at most one thing you are doing"
+        " inline). Never serialize independent streams just to keep a single one"
+        " in_progress.\n"
+        "- Keep the list current rather than perfect: cancel stale items instead of leaving"
+        " them pending, and prune long-finished ones when the list gets noisy.\n\n"
+        "Skip it for purely conversational replies and trivial one-step lookups you answer"
+        " inline immediately. Check actual results before marking completed, and explain"
+        " reopening completed or cancelled work in its note. The user reads each item: write"
+        " it for them, never naming a tool. A list grants no permission and is not proof of"
+        " completion; it holds at most 200 items. Returns the list as saved; the task note"
+        " shows its active items on every turn.",
+        TodoWriteParams,
+    ),
     todo_write,
     namespace="atlas",
     step=Step(("update", "the to-do list"), about=step_words.todos),

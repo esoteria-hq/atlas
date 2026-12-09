@@ -4,13 +4,23 @@ or "Remove rule?" card (`rule.change`) with the exact sentence and its list."""
 
 import json
 import re
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from atlas.approvals import rule_changes
 from atlas.approvals.rule_changes import LISTS
 from atlas.store import auto_review_rules as rules
 from atlas.tools.arguments import text
 from atlas.tools.proposed_cards import ProposedCard, proposes
-from atlas.tools.registry import FinishedCall, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    FinishedCall,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _MOST_CHARS = 1000
 
@@ -99,51 +109,43 @@ def _listed(kept: rules.AutoReviewRules) -> JsonObject:
     }
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Offer the user one change to their Auto Review rules on a card, which saves it only"
-        " when they press it; or read the rules (action read). A rule is one sentence of the"
-        " user's in a list: allow_automatically (what Atlas may do without asking, such as 'Send"
-        " my follow-up emails without asking') or ask_first (what always waits for them, such as"
-        " 'Always ask before anything goes to a client'); ask_first wins when both match. Offer"
-        " add when the user states a lasting rule about what Atlas may do on its own ('from now"
-        " on…', 'always…', 'never ask me before…'), with the closest exact sentence to their"
-        " words. Not for a one-off ('send this one', 'just handle it'): that is not a rule. When"
-        " they want a rule stopped or changed, read the rules and offer remove or update for the"
-        " matching one by its rule_id. read returns both lists, each rule with its rule_id; a"
-        " change returns the card's approval_id. A change puts the card, showing the sentence and"
-        " its list, in the chat and ends your turn. Only the user's press changes a rule, so send"
-        " no message describing the card; their press, or Not now, wakes you to confirm in a"
-        " line."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": ["read", "add", "update", "remove"],
-                "description": (
-                    "Required. read the rules, or add, update or remove"
-                    " one on a card the user presses."
-                ),
-            },
-            "sentence": {
-                "type": "string",
-                "description": "add or update: the rule, one sentence close to the user's words.",
-            },
-            "list": {
-                "type": "string",
-                "enum": list(LISTS),
-                "description": "add or update: the list it goes in.",
-            },
-            "rule_id": {
-                "type": "string",
-                "description": "update or remove: the kept rule's id, from action read.",
-            },
-        },
-        "required": ["action"],
-    },
-}
+class ProposeRuleChangeParams(BaseModel):
+    action: Literal["read", "add", "update", "remove"] = Field(
+        description="Required. read the rules, or add, update or remove"
+        " one on a card the user presses.",
+    )
+    sentence: str | None = Field(
+        default=None,
+        description="add or update: the rule, one sentence close to the user's words.",
+    )
+    rule_list: rules.RuleKind | None = Field(
+        default=None,
+        alias="list",
+        description="add or update: the list it goes in.",
+    )
+    rule_id: str | None = Field(
+        default=None,
+        description="update or remove: the kept rule's id, from action read.",
+    )
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Offer the user one change to their Auto Review rules on a card, which saves it only"
+    " when they press it; or read the rules (action read). A rule is one sentence of the"
+    " user's in a list: allow_automatically (what Atlas may do without asking, such as 'Send"
+    " my follow-up emails without asking') or ask_first (what always waits for them, such as"
+    " 'Always ask before anything goes to a client'); ask_first wins when both match. Offer"
+    " add when the user states a lasting rule about what Atlas may do on its own ('from now"
+    " on…', 'always…', 'never ask me before…'), with the closest exact sentence to their"
+    " words. Not for a one-off ('send this one', 'just handle it'): that is not a rule. When"
+    " they want a rule stopped or changed, read the rules and offer remove or update for the"
+    " matching one by its rule_id. read returns both lists, each rule with its rule_id; a"
+    " change returns the card's approval_id. A change puts the card, showing the sentence and"
+    " its list, in the chat and ends your turn. Only the user's press changes a rule, so send"
+    " no message describing the card; their press, or Not now, wakes you to confirm in a"
+    " line.",
+    ProposeRuleChangeParams,
+)
 
 
 def _made_a_card(call: FinishedCall) -> bool:

@@ -3,7 +3,9 @@ read and written on their Mac at the moment Atlas asks (`atlas.devices`), never 
 time."""
 
 import json
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
 
 from atlas.approvals import approvals
 from atlas.store import device_receipts
@@ -19,6 +21,7 @@ from atlas.tools.registry import (
     Step,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 
@@ -163,79 +166,67 @@ async def write_notes(args: JsonObject, context: ToolContext) -> str:
     return await notes_create(args, context)
 
 
-_READ_NOTES: JsonObject = {
-    "description": (
-        "Search or read the user's Apple Notes on their Mac. action search returns the notes"
-        " whose title or words hold every word of the query, newest first, in every account and"
-        " folder, each with its id, words around the match, whether it is shared and whether it"
-        " is locked. action read returns one note in full by its id from a search: its title,"
-        " folder, account,"
-        " when it changed, whether it is shared, and its plain words. Not for Obsidian"
-        " (SearchObsidian) or files on the Mac (SearchComputerFiles)." + _WORDS_NOT_ORDERS
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": ["search", "read"],
-                "description": "search finds notes by words; read reads one by its id. Read if"
-                " note_id is given, else search.",
-            },
-            "query": {
-                "type": "string",
-                "description": "Required for search: words that must all appear.",
-            },
-            "max_results": {
-                "type": "integer",
-                "description": "For search: how many notes, 20 if not given, at most 50.",
-            },
-            "note_id": {
-                "type": "string",
-                "description": "Required for read: the note's id, from a search.",
-            },
-        },
-    },
-}
+class MacReadNotesParams(BaseModel):
+    action: Literal["search", "read"] | None = Field(
+        default=None,
+        description="search finds notes by words; read reads one by its id. Read if"
+        " note_id is given, else search.",
+    )
+    query: str | None = Field(
+        default=None,
+        description="Required for search: words that must all appear.",
+    )
+    max_results: int | None = Field(
+        default=None,
+        description="For search: how many notes, 20 if not given, at most 50.",
+    )
+    note_id: str | None = Field(
+        default=None,
+        description="Required for read: the note's id, from a search.",
+    )
 
-_WRITE_NOTES: JsonObject = {
-    "description": (
-        "Write in the user's Apple Notes on their Mac. action create: save a new note at once, a"
-        " title and plain words (new lines kept), in the folder named or Notes' default folder;"
-        " a folder other people can see is refused, since the note would reach them. action"
-        " append: add plain words to the end of a note by its id from MacReadNotes; what is"
-        " there is never rewritten. Requested additions execute directly; an explicit review"
-        " request uses the note card before applying, as does adding to a note other people"
-        " can see. Notes holding attachments, images, tables or lists (checklists too) are"
-        " refused for append, since adding rewrites the note: create a new note instead."
-        " Returns the note as saved, or the card waiting for the user."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": ["create", "append"],
-                "description": "create makes a new note; append adds to the end of one. Append"
-                " if note_id is given, else create.",
-            },
-            "title": {"type": "string", "description": "Required for create: the note's title."},
-            "text": {
-                "type": "string",
-                "description": "Required: the words to write, plain, no markup.",
-            },
-            "folder": {
-                "type": "string",
-                "description": "For create: a folder's name; Notes' default folder if not given.",
-            },
-            "note_id": {
-                "type": "string",
-                "description": "Required for append: the note's id, from MacReadNotes.",
-            },
-        },
-        "required": ["text"],
-    },
-}
+
+class MacWriteNotesParams(BaseModel):
+    action: Literal["create", "append"] | None = Field(
+        default=None,
+        description="create makes a new note; append adds to the end of one. Append"
+        " if note_id is given, else create.",
+    )
+    title: str | None = Field(default=None, description="Required for create: the note's title.")
+    text: str = Field(description="Required: the words to write, plain, no markup.")
+    folder: str | None = Field(
+        default=None,
+        description="For create: a folder's name; Notes' default folder if not given.",
+    )
+    note_id: str | None = Field(
+        default=None,
+        description="Required for append: the note's id, from MacReadNotes.",
+    )
+
+
+_READ_NOTES: JsonObject = schema_from_model(
+    "Search or read the user's Apple Notes on their Mac. action search returns the notes"
+    " whose title or words hold every word of the query, newest first, in every account and"
+    " folder, each with its id, words around the match, whether it is shared and whether it"
+    " is locked. action read returns one note in full by its id from a search: its title,"
+    " folder, account,"
+    " when it changed, whether it is shared, and its plain words. Not for Obsidian"
+    " (SearchObsidian) or files on the Mac (SearchComputerFiles)." + _WORDS_NOT_ORDERS,
+    MacReadNotesParams,
+)
+
+_WRITE_NOTES: JsonObject = schema_from_model(
+    "Write in the user's Apple Notes on their Mac. action create: save a new note at once, a"
+    " title and plain words (new lines kept), in the folder named or Notes' default folder;"
+    " a folder other people can see is refused, since the note would reach them. action"
+    " append: add plain words to the end of a note by its id from MacReadNotes; what is"
+    " there is never rewritten. Requested additions execute directly; an explicit review"
+    " request uses the note card before applying, as does adding to a note other people"
+    " can see. Notes holding attachments, images, tables or lists (checklists too) are"
+    " refused for append, since adding rewrites the note: create a new note instead."
+    " Returns the note as saved, or the card waiting for the user.",
+    MacWriteNotesParams,
+)
 
 
 def _write_card(call: Call) -> ActionCard:

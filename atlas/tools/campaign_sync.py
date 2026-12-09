@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime
 
 import httpx
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.authority import AuthorityChanged
 from atlas.campaign_types import Campaign
@@ -18,7 +19,15 @@ from atlas.tools.campaign_launch import provider_preparation
 from atlas.tools.campaign_provider_validation import compare
 from atlas.tools.campaign_skills import unchanged
 from atlas.tools.connected import using
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def sync(args: JsonObject, context: ToolContext) -> str:
@@ -291,10 +300,19 @@ async def _perform(
     return displayed({**receipt, "status": status, "result": result}, context)
 
 
+class EditInstantlyCampaignQueueParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    expected_revision: int = Field(
+        ge=1,
+        description="Required. The campaign's revision as ReadCampaign gave it.",
+    )
+
+
 register(
     "EditInstantlyCampaignQueue",
-    {
-        "description": "Correct a bound paused owned Instantly queue from current retained drafts. "
+    schema_from_model(
+        "Correct a bound paused owned Instantly queue from current retained drafts. "
         "Update existing lead variables in place, remove only owned "
         "excluded/suppressed recipients and add only new eligible people. "
         "Never recreate disappeared leads, reorder accepted steps or reset "
@@ -302,23 +320,8 @@ register(
         "unknown writes block replay. Nothing launches until a separately current resume/launch. "
         "Not for a campaign that is sending, nor to launch one (LaunchCampaign). Returns whether "
         "the correction completed and each Instantly operation it ran.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "expected_revision": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "description": "Required. The campaign's revision as ReadCampaign gave it.",
-                },
-            },
-            "required": ["campaign_id", "expected_revision"],
-            "additionalProperties": False,
-        },
-    },
+        EditInstantlyCampaignQueueParams,
+    ),
     sync,
     needs=Account("instantly"),
     ends_run=leaves_work_waiting,

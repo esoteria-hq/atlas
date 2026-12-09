@@ -6,6 +6,8 @@ import re
 import sqlite3
 from typing import cast
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.store import (
     approvals,
     card_headings,
@@ -19,7 +21,13 @@ from atlas.store import (
 )
 from atlas.store.db import transaction
 from atlas.store.lifecycles import COORDINATOR_REPORTS
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _MACHINERY = re.compile(
     r"\b(?:subagents?|routinerun|openitemcheck|tool calls?|task[_ ]id|run_id)\b"
@@ -50,119 +58,95 @@ def card_words_problem(text: str, your_move: str, source: str) -> str | None:
     return None
 
 
-_REPORT: JsonObject = {
-    "type": "integer",
-    "minimum": 1,
-    "description": "The report's number in your first message.",
-}
+_REPORT_DESC = "The report's number in your first message."
 
-SHOW: JsonObject = {
-    "description": (
-        "Show a report's card to the user. Leave title, text and your_move out to show it as "
-        "drafted; give any of them to reword it, following Card words: a part that names "
-        "Atlas's machinery or an id, a figure the report never writes, text laid out as headings "
-        "or a list, or a next move longer than one line is refused. Not for one with nothing new "
-        "(DropReport). Returns the report's number, shown."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "report": _REPORT,
-            "title": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 120,
-                "description": (
-                    "A new heading: the person or thing first, then what it's about, one clause."
-                ),
-            },
-            "text": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 4000,
-                "description": (
-                    "New words: what happened, then what was done or prepared, in one to three "
-                    "plain sentences."
-                ),
-            },
-            "your_move": {
-                "type": "string",
-                "maxLength": 600,
-                "description": (
-                    "One sentence: what the user can do next, and what it lets happen."
-                ),
-            },
-        },
-        "required": ["report"],
-        "additionalProperties": False,
-    },
-}
 
-STUCK: JsonObject = {
-    "description": (
-        "Confirm that a stuck or failed report's work needs the user. A routine the user set up "
-        "pauses and shows as stuck on Routines, with its reason and its fix, until the user fixes "
-        "it; Atlas's own check puts its stuck card in front of the user. Only for one you couldn't "
-        "get past yourself; drop one that will pass on its own, or Atlas's own one whose fix isn't "
-        "worth the user's time. Not for an answered report (RewriteReportRoutine). Returns the "
-        "report's number, marked stuck."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {"report": _REPORT},
-        "required": ["report"],
-        "additionalProperties": False,
-    },
-}
+class ShowReportParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    report: int = Field(ge=1, description=_REPORT_DESC)
+    title: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=120,
+        description=("A new heading: the person or thing first, then what it's about, one clause."),
+    )
+    text: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=4000,
+        description=(
+            "New words: what happened, then what was done or prepared, in one to three "
+            "plain sentences."
+        ),
+    )
+    your_move: str | None = Field(
+        default=None,
+        max_length=600,
+        description="One sentence: what the user can do next, and what it lets happen.",
+    )
 
-REWRITE: JsonObject = {
-    "description": (
-        "Write the user's answer into an answered report's routine: its whole instruction, as "
-        "it was with the answer in its place, so the routine never asks again. It then runs once. "
-        "Not for a report that needs no answer (ShowReport). Returns the report's number, "
-        "written."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "report": _REPORT,
-            "instruction": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 8000,
-                "description": (
-                    "Required. The routine's whole instruction, with "
-                    "the user's answer in its place."
-                ),
-            },
-        },
-        "required": ["report", "instruction"],
-        "additionalProperties": False,
-    },
-}
 
-DROP: JsonObject = {
-    "description": (
-        "Keep a report's card from the user: it says nothing new, repeats what they have, or "
-        "isn't worth their time. The user is never told; the reason is kept for the record. Not "
-        "for one that needs the user's fix (MarkReportStuck). Returns the report's number, "
-        "dropped."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "report": _REPORT,
-            "reason": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 600,
-                "description": ("Required. Why the user needn't see it, kept for the record."),
-            },
-        },
-        "required": ["report", "reason"],
-        "additionalProperties": False,
-    },
-}
+class MarkReportStuckParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    report: int = Field(ge=1, description=_REPORT_DESC)
+
+
+class RewriteReportRoutineParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    report: int = Field(ge=1, description=_REPORT_DESC)
+    instruction: str = Field(
+        min_length=1,
+        max_length=8000,
+        description=(
+            "Required. The routine's whole instruction, with the user's answer in its place."
+        ),
+    )
+
+
+class DropReportParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    report: int = Field(ge=1, description=_REPORT_DESC)
+    reason: str = Field(
+        min_length=1,
+        max_length=600,
+        description="Required. Why the user needn't see it, kept for the record.",
+    )
+
+
+SHOW: JsonObject = schema_from_model(
+    "Show a report's card to the user. Leave title, text and your_move out to show it as "
+    "drafted; give any of them to reword it, following Card words: a part that names "
+    "Atlas's machinery or an id, a figure the report never writes, text laid out as headings "
+    "or a list, or a next move longer than one line is refused. Not for one with nothing new "
+    "(DropReport). Returns the report's number, shown.",
+    ShowReportParams,
+)
+
+STUCK: JsonObject = schema_from_model(
+    "Confirm that a stuck or failed report's work needs the user. A routine the user set up "
+    "pauses and shows as stuck on Routines, with its reason and its fix, until the user fixes "
+    "it; Atlas's own check puts its stuck card in front of the user. Only for one you couldn't "
+    "get past yourself; drop one that will pass on its own, or Atlas's own one whose fix isn't "
+    "worth the user's time. Not for an answered report (RewriteReportRoutine). Returns the "
+    "report's number, marked stuck.",
+    MarkReportStuckParams,
+)
+
+REWRITE: JsonObject = schema_from_model(
+    "Write the user's answer into an answered report's routine: its whole instruction, as "
+    "it was with the answer in its place, so the routine never asks again. It then runs once. "
+    "Not for a report that needs no answer (ShowReport). Returns the report's number, "
+    "written.",
+    RewriteReportRoutineParams,
+)
+
+DROP: JsonObject = schema_from_model(
+    "Keep a report's card from the user: it says nothing new, repeats what they have, or "
+    "isn't worth their time. The user is never told; the reason is kept for the record. Not "
+    "for one that needs the user's fix (MarkReportStuck). Returns the report's number, "
+    "dropped.",
+    DropReportParams,
+)
 
 
 def coordinator_show(args: JsonObject, context: ToolContext) -> str:

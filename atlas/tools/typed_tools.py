@@ -46,22 +46,37 @@ def _resolve_node(node: Any, defs: dict[str, dict[str, Any]]) -> Any:
         merged: dict[str, Any] = dict(defs[ref_name])
         merged.update({key: val for key, val in mapping.items() if key != "$ref"})
         return _resolve_node(merged, defs)
-    cleaned: dict[str, Any] = {
-        key: _resolve_node(val, defs) for key, val in mapping.items() if key != "title"
-    }
+    cleaned: dict[str, Any] = {}
+    for key, val in mapping.items():
+        if key == "title":
+            continue
+        if key == "properties" and isinstance(val, dict):
+            props = cast("dict[str, Any]", val)
+            cleaned[key] = {
+                prop_name: _resolve_node(prop_schema, defs)
+                for prop_name, prop_schema in props.items()
+            }
+        else:
+            cleaned[key] = _resolve_node(val, defs)
+    if "const" in cleaned:
+        cleaned["enum"] = [cleaned.pop("const")]
     return _flatten_nullable(cleaned)
 
 
-def _inline_schema(model: type[BaseModel]) -> JsonObject:
-    """Render a Pydantic `BaseModel` into a flat JSON Schema without `$defs` or `title` noise."""
-    raw = model.model_json_schema()
+class EmptyParams(BaseModel):
+    """Parameter model for tools that accept no arguments."""
+
+
+def parameters_from_model(params: type[BaseModel]) -> JsonObject:
+    """Render a Pydantic `BaseModel` into a flat JSON Schema `parameters` object."""
+    raw = params.model_json_schema()
     defs = cast("dict[str, dict[str, Any]]", raw.pop("$defs", {}))
     return cast("JsonObject", _resolve_node(raw, defs))
 
 
 def schema_from_model(description: str, params: type[BaseModel]) -> JsonObject:
     """Build a tool `schema` dict (`description` and `parameters`) from a Pydantic model."""
-    return {"description": description, "parameters": _inline_schema(params)}
+    return {"description": description, "parameters": parameters_from_model(params)}
 
 
 def typed_handler[P: BaseModel](

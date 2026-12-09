@@ -11,8 +11,9 @@ from pathlib import PurePosixPath
 from typing import cast
 
 import httpx
+from pydantic import BaseModel, Field, JsonValue
 
-from atlas.connections.file_sources import SHAPE, Refused
+from atlas.connections.file_sources import Refused
 from atlas.integrations import video_links
 from atlas.pictures import Unreadable, prepared
 from atlas.store import message_files, task_inputs, tasks, video_answers
@@ -30,6 +31,7 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.subagent_types import (
@@ -337,18 +339,89 @@ async def _attached(given: object, context: ToolContext) -> list[JsonObject] | s
     return media
 
 
-def _schema(description: str, properties: JsonObject, required: list[str]) -> JsonObject:
-    return {
-        "description": description,
-        "parameters": {"type": "object", "properties": properties, "required": required},
-    }
+class SubagentAttachmentParams(BaseModel):
+    message_file_id: str | None = Field(
+        default=None,
+        description="A file the user sent in this chat, or with an answer to this card's"
+        " question: the id its message names.",
+    )
+    published_id: str | None = Field(
+        default=None,
+        description="A file Atlas made: its id, as WriteDocument or PublishFile gave it.",
+    )
+    path: str | None = Field(
+        default=None,
+        description="A file on your cloud computer: a path in the task folder, or ~/…"
+        " anywhere in its home folder.",
+    )
+    file_id: str | None = Field(
+        default=None,
+        description="A Drive or OneDrive file's id from SearchConnectedFiles, or a Slack"
+        " file's id (F…) or link from SearchSlack or ReadSlackConversation.",
+    )
+    message_id: str | None = Field(
+        default=None,
+        description="With attachment_id: an email's attachment, from ReadEmailThread.",
+    )
+    attachment_id: str | None = Field(default=None)
+    inside: str | None = Field(
+        default=None,
+        description="With a saved email file (.eml or .msg) named any other way: the name"
+        " of a file attached in it, to take that file instead.",
+    )
+    account: str | None = Field(
+        default=None,
+        description="With file_id or message_id: the account or Slack workspace the file"
+        " is in, when more than one could hold it.",
+    )
+    mac_path: str | None = Field(
+        default=None,
+        description="A file on the user's computer, by the path SearchComputerFiles gave.",
+    )
+
+
+class CheckSubagentParams(BaseModel):
+    subagent_id: str | None = Field(
+        default=None,
+        description="The Subagent's id, from the subagent_id of the Task result that "
+        "started it. Omit to list every Subagent this task started.",
+    )
+
+
+class MessageSubagentParams(BaseModel):
+    message: str = Field(
+        min_length=1,
+        description="The instruction to inject. The Subagent reads this before its next "
+        "step and continues from where it was with its context intact.",
+    )
+    subagent_id: str = Field(
+        min_length=1,
+        description="The running Subagent's id, from the subagent_id of the Task result "
+        "that started it.",
+    )
+
+
+class StopSubagentParams(BaseModel):
+    all: bool | None = Field(
+        default=None,
+        description="Set true to abort every background Subagent this conversation "
+        "started, in one call, instead of naming one. Use this whenever the user asks you to "
+        "stop, halt, cancel, or quit the current work: it stops each running child "
+        "independently (computerUse, executor, and any other Task children), and the result "
+        "lists exactly which ids were stopped, which had already finished, and which could "
+        "not be stopped. Do not combine with subagent_id.",
+    )
+    subagent_id: str | None = Field(
+        default=None,
+        description="One running Subagent's id, from the subagent_id of the Task result "
+        "that started it. Omit it when all is true.",
+    )
 
 
 def _register(
     name: str,
     description: str,
-    properties: JsonObject,
-    required: list[str],
+    params: type[BaseModel],
     *,
     step: Words,
     status: StatusKind | None = None,
@@ -360,7 +433,7 @@ def _register(
 
     register(
         name,
-        _schema(description, properties, required),
+        schema_from_model(description, params),
         invoke,
         namespace="atlas",
         step=step,
@@ -370,8 +443,74 @@ def _register(
     )
 
 
+def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
+    allowed = list(types)
+    enum_values: list[JsonValue] = list(allowed)
+
+    class TaskParams(BaseModel):
+        description: str = Field(
+            description="A short, user-friendly title for the Subagent. This appears in "
+            "the UI as the Subagent's name. Make it concrete and distinct, consider recent "
+            "titles to avoid reuse. For resumed Subagents which you are prompting to work on "
+            "a separate task, give an updated description based on the latest work the "
+            "Subagent is performing. (Do not rename if the Subagent is continuing work on the "
+            "same high-level task.)"
+        )
+        file_attachments: list[SubagentAttachmentParams] | None = Field(
+            default=None,
+            description="Optional array of images or videos to attach to the Subagent: a "
+            "file the user sent in this chat (message_file_id), one Atlas made, a path on the "
+            "cloud computer or a file on the user's computer (mac_path). Files are read and "
+            "attached to the Subagent's context. Use to forward relevant media to any "
+            "Subagent (e.g. pass a user-attached image's message_file_id so the Subagent sees "
+            "the actual image rather than a prose description). A video goes only to "
+            "watchVideo or videoReview, up to 20 MB.",
+        )
+        prompt: str = Field(description="The task for the Subagent to perform")
+        resume: str | None = Field(
+            default=None,
+            description="Optional Subagent ID to resume from. If provided, sends a "
+            "follow-up message to the Subagent after it has completed. Requests to a "
+            "currently running Subagent fail; wait for completion before resuming, or steer "
+            "it with MessageSubagent.",
+        )
+        run_in_background: bool | None = Field(
+            default=None,
+            description="Run the Subagent in the background (the default; returns its "
+            "subagent_id). If this is false, you will be blocked until the Subagent "
+            "completes, and one that runs past the wait still reports as a message. When "
+            "true, the background Subagent will send a notification when it completes.",
+        )
+        subagent_type: str = Field(
+            description="Subagent type to use for this task. Must be one of: "
+            + ", ".join(allowed)
+            + ".",
+            json_schema_extra={"enum": enum_values},
+        )
+        readonly: bool | None = Field(
+            default=None,
+            description="Optional, executor only: true starts an executor that must "
+            "change nothing, given only tools that change nothing. A resumed Subagent keeps "
+            "its setting.",
+        )
+        video_url: str | None = Field(
+            default=None,
+            description="Optional, for watchVideo: a video link the user pasted. A public "
+            "YouTube link is watched as it is; a link to a video file is downloaded and kept "
+            "with the chat; any other page needs the cloud computer.",
+        )
+        at: str | None = Field(
+            default=None,
+            description="Optional, for watchVideo on a long video: the moment the question "
+            "is about (m:ss in the whole video), as its transcript places it; only the part "
+            "that holds it is watched.",
+        )
+
+    return TaskParams
+
+
 def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> JsonObject:
-    return _schema(
+    return schema_from_model(
         "Start a Subagent: a separate agent that works on one task and reports back to you.\n"
         "- It cannot see this conversation or the user. Its prompt must be self-contained: the "
         "goal, the context and exact values it needs, and what to report back.\n"
@@ -387,80 +526,7 @@ def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> 
         + "\n\nWhen a Subagent runs in the background, you will be automatically notified when it "
         "completes after you end your own turn - do NOT poll it. Continue with other work or end "
         "your turn instead. Don't mention this to the user.",
-        {
-            "description": {
-                "type": "string",
-                "description": "A short, user-friendly title for the Subagent. This appears in "
-                "the UI as the Subagent's name. Make it concrete and distinct, consider recent "
-                "titles to avoid reuse. For resumed Subagents which you are prompting to work on "
-                "a separate task, give an updated description based on the latest work the "
-                "Subagent is performing. (Do not rename if the Subagent is continuing work on the "
-                "same high-level task.)",
-            },
-            "file_attachments": {
-                "type": "array",
-                "items": {
-                    **SHAPE,
-                    "properties": {
-                        **cast(JsonObject, SHAPE["properties"]),
-                        "mac_path": {
-                            "type": "string",
-                            "description": "A file on the user's computer, by the path"
-                            " SearchComputerFiles "
-                            "gave.",
-                        },
-                    },
-                },
-                "description": "Optional array of images or videos to attach to the Subagent: a "
-                "file the user sent in this chat (message_file_id), one Atlas made, a path on the "
-                "cloud computer or a file on the user's computer (mac_path). Files are read and "
-                "attached to the Subagent's context. Use to forward relevant media to any "
-                "Subagent (e.g. pass a user-attached image's message_file_id so the Subagent sees "
-                "the actual image rather than a prose description). A video goes only to "
-                "watchVideo or videoReview, up to 20 MB.",
-            },
-            "prompt": {"type": "string", "description": "The task for the Subagent to perform"},
-            "resume": {
-                "type": "string",
-                "description": "Optional Subagent ID to resume from. If provided, sends a "
-                "follow-up message to the Subagent after it has completed. Requests to a "
-                "currently running Subagent fail; wait for completion before resuming, or steer "
-                "it with MessageSubagent.",
-            },
-            "run_in_background": {
-                "type": "boolean",
-                "description": "Run the Subagent in the background (the default; returns its "
-                "subagent_id). If this is false, you will be blocked until the Subagent "
-                "completes, and one that runs past the wait still reports as a message. When "
-                "true, the background Subagent will send a notification when it completes.",
-            },
-            "subagent_type": {
-                "type": "string",
-                "enum": list(types),
-                "description": "Subagent type to use for this task. Must be one of: "
-                + ", ".join(types)
-                + ".",
-            },
-            "readonly": {
-                "type": "boolean",
-                "description": "Optional, executor only: true starts an executor that must "
-                "change nothing, given only tools that change nothing. A resumed Subagent keeps "
-                "its setting.",
-            },
-            "video_url": {
-                "type": "string",
-                "description": "Optional, for watchVideo: a video link the user pasted. A public "
-                "YouTube link is watched as it is; a link to a video file is downloaded and kept "
-                "with the chat; any other page needs the cloud computer.",
-            },
-            "at": {
-                "type": "string",
-                "description": "Optional, for watchVideo on a long video: the moment the question "
-                "is about (m:ss in the whole video), as its transcript places it; only the part "
-                "that holds it is watched.",
-            },
-        },
-        ["description", "prompt", "subagent_type"],
+        _start_params(types),
     )
 
 
@@ -495,14 +561,7 @@ _register(
     "stuck or looping, so you can decide whether to MessageSubagent it or StopSubagent it. This "
     "is read-only; it's not polling for completion (you're revived automatically when a "
     "Subagent finishes). Not for waiting on its result: carry on or end your turn instead.",
-    {
-        "subagent_id": {
-            "type": "string",
-            "description": "The Subagent's id, from the subagent_id of the Task result that "
-            "started it. Omit to list every Subagent this task started.",
-        }
-    },
-    [],
+    CheckSubagentParams,
     step=("check", "on part of this work"),
     status="waiting",
     in_a_run=InARun(honest_waiting=True),
@@ -520,21 +579,7 @@ _register(
     "shows it, without its steps. You're still revived with its result when it finishes; to "
     "follow up AFTER a Subagent has already finished, use Task with the resume parameter "
     "instead.",
-    {
-        "message": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The instruction to inject. The Subagent reads this before its next "
-            "step and continues from where it was with its context intact.",
-        },
-        "subagent_id": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The running Subagent's id, from the subagent_id of the Task result "
-            "that started it.",
-        },
-    },
-    ["subagent_id", "message"],
+    MessageSubagentParams,
     step=("update", "the instructions for part of this"),
     status="waiting",
     in_a_run=InARun(progress=True),
@@ -553,23 +598,7 @@ _register(
     "not separately revived for it (this tool's result is the confirmation, and it lists exactly "
     "which ids were stopped, which had already finished, and which could not be stopped). If "
     "you instead want a Subagent to change course and keep going, use MessageSubagent.",
-    {
-        "all": {
-            "type": "boolean",
-            "description": "Set true to abort every background Subagent this conversation "
-            "started, in one call, instead of naming one. Use this whenever the user asks you to "
-            "stop, halt, cancel, or quit the current work: it stops each running child "
-            "independently (computerUse, executor, and any other Task children), and the result "
-            "lists exactly which ids were stopped, which had already finished, and which could "
-            "not be stopped. Do not combine with subagent_id.",
-        },
-        "subagent_id": {
-            "type": "string",
-            "description": "One running Subagent's id, from the subagent_id of the Task result "
-            "that started it. Omit it when all is true.",
-        },
-    },
-    [],
+    StopSubagentParams,
     step=("stop", "part of this work"),
     in_a_run=InARun(progress=True),
 )

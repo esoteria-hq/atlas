@@ -3,6 +3,8 @@
 import json
 from typing import cast
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.approvals.sales_exclusions import campaign_problem
 from atlas.apps import app_named
 from atlas.campaign_types import Campaign, Route, requirements
@@ -12,7 +14,14 @@ from atlas.tool_names import current_name
 from atlas.tools.action_words import USES_CREDITS
 from atlas.tools.app_rules import how_it_runs
 from atlas.tools.campaign_execution import leaves_work_waiting, run
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def step(args: JsonObject, context: ToolContext) -> str:
@@ -137,10 +146,26 @@ def _paid(campaign: Campaign, route: Route, arguments: JsonObject, context: Tool
         raise ValueError(problem)
 
 
+class RunCampaignStepParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    expected_revision: int = Field(
+        ge=1,
+        description="Required. The campaign's revision as ReadCampaign gave it.",
+    )
+    requirements: list[str] = Field(
+        description="Required. The plan's outstanding requirements this step produces, such"
+        " as email.",
+    )
+    tool: str = Field(description="Required. The tool of the plan's route for those requirements.")
+    arguments: JsonObject = Field(description="Required. That tool's arguments.")
+
+
 register(
     "RunCampaignStep",
-    {
-        "description": "Run one selected campaign preparation route through existing tools "
+    schema_from_model(
+        "Run one selected campaign preparation route through existing tools "
         "and scope checks. "
         + USES_CREDITS
         + " Completed exact work is reused across tasks. Unknown effects and pending receipts "
@@ -151,39 +176,8 @@ register(
         "a reused receipt still names its original evidence task. Not for writing a person's "
         "assessment or draft (UpdateCampaignPerson). Returns the step's operation id, call_id, "
         "status and the tool's result.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "expected_revision": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "description": "Required. The campaign's revision as ReadCampaign gave it.",
-                },
-                "requirements": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": (
-                        "Required. The plan's outstanding requirements this step produces, such"
-                        " as email."
-                    ),
-                },
-                "tool": {
-                    "type": "string",
-                    "description": "Required. The tool of the plan's route for those requirements.",
-                },
-                "arguments": {
-                    "type": "object",
-                    "description": "Required. That tool's arguments.",
-                },
-            },
-            "required": ["campaign_id", "expected_revision", "requirements", "tool", "arguments"],
-            "additionalProperties": False,
-        },
-    },
+        RunCampaignStepParams,
+    ),
     step,
     spends_credits=True,
     ends_run=leaves_work_waiting,

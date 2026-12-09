@@ -8,6 +8,7 @@ from typing import cast
 from urllib.parse import urlsplit
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.approvals import approvals, purchases, ramp_purchases
 from atlas.approvals.purchases import LINK, RAMP
@@ -32,9 +33,51 @@ from atlas.tools.cloud_computer_asks import (
 )
 from atlas.tools.finance import Refused, account_name, connected, described_accounts, named
 from atlas.tools.proposed_cards import ProposedCard, proposes
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _REF = "The pay button's number on the page, the N in [N]."
+
+
+class PurchaseLineItem(BaseModel):
+    name: str
+    quantity: int | None = None
+    unit_amount: str | None = Field(default=None, description="Such as 49.99.")
+
+
+class RequestCardPurchaseParams(BaseModel):
+    item: str = Field(description="What is bought, in a few words.")
+    amount: str = Field(description="The checkout's total, as the page shows it: 1299.00.")
+    currency: str | None = Field(default=None, description="USD unless the page says CAD.")
+    merchant: str = Field(description="Who sells it.")
+    merchant_url: str = Field(description="The merchant's web address.")
+    merchant_country: str | None = Field(
+        default=None,
+        description="The merchant's country, two letters: US unless the site says.",
+    )
+    line_items: list[PurchaseLineItem] | None = Field(
+        default=None, description="The checkout's lines, when it has several."
+    )
+    pay_with: str | None = Field(
+        default=None,
+        description=(
+            'Which card: "Ramp" or a Ramp fund\'s name for the Ramp Agent Card, or'
+            " a Link card's last four digits or nickname. Default: the Ramp Agent"
+            " Card when Ramp is connected, else the user's default Link card."
+        ),
+    )
+    pay_button: int = Field(description=_REF)
+    account: str | None = Field(
+        default=None,
+        description="The Ramp or Link account's address, when the user connected several.",
+    )
 
 
 @dataclass(frozen=True)
@@ -302,67 +345,20 @@ async def _spend_request(
 
 register(
     "RequestCardPurchase",
-    {
-        "description": (
-            "Buy something with the user's Ramp Agent Card or a card in their Link wallet, once"
-            " you have filled the checkout on your cloud computer up to the payment step"
-            " (everything but the card). Give the pay button's number; never type a card"
-            " yourself. The Ramp Agent Card pays unless pay_with names another card. With Ramp"
-            " the purchase card waits for the user's Pay; with Link, Link asks the user to"
-            " Allow or Deny it on their phone and the card waits for that. Once they say yes,"
-            " Atlas types a one-time card into the checkout and presses pay itself. Tell the user"
-            " what it waits for; never say it's bought. A purchase over the card's limit is"
-            " refused before they're asked. Returns the purchase card's approval_id and what it"
-            " waits for. Not for an invoice, refund or other change in a finance app"
-            " (ProposeFinanceChange)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "item": {"type": "string", "description": "What is bought, in a few words."},
-                "amount": {
-                    "type": "string",
-                    "description": "The checkout's total, as the page shows it: 1299.00.",
-                },
-                "currency": {"type": "string", "description": "USD unless the page says CAD."},
-                "merchant": {"type": "string", "description": "Who sells it."},
-                "merchant_url": {"type": "string", "description": "The merchant's web address."},
-                "merchant_country": {
-                    "type": "string",
-                    "description": "The merchant's country, two letters: US unless the site says.",
-                },
-                "line_items": {
-                    "type": "array",
-                    "description": "The checkout's lines, when it has several.",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "name": {"type": "string"},
-                            "quantity": {"type": "integer"},
-                            "unit_amount": {"type": "string", "description": "Such as 49.99."},
-                        },
-                        "required": ["name"],
-                    },
-                },
-                "pay_with": {
-                    "type": "string",
-                    "description": (
-                        'Which card: "Ramp" or a Ramp fund\'s name for the Ramp Agent Card, or'
-                        " a Link card's last four digits or nickname. Default: the Ramp Agent"
-                        " Card when Ramp is connected, else the user's default Link card."
-                    ),
-                },
-                "pay_button": {"type": "integer", "description": _REF},
-                "account": {
-                    "type": "string",
-                    "description": (
-                        "The Ramp or Link account's address, when the user connected several."
-                    ),
-                },
-            },
-            "required": ["item", "amount", "merchant", "merchant_url", "pay_button"],
-        },
-    },
+    schema_from_model(
+        "Buy something with the user's Ramp Agent Card or a card in their Link wallet, once"
+        " you have filled the checkout on your cloud computer up to the payment step"
+        " (everything but the card). Give the pay button's number; never type a card"
+        " yourself. The Ramp Agent Card pays unless pay_with names another card. With Ramp"
+        " the purchase card waits for the user's Pay; with Link, Link asks the user to"
+        " Allow or Deny it on their phone and the card waits for that. Once they say yes,"
+        " Atlas types a one-time card into the checkout and presses pay itself. Tell the user"
+        " what it waits for; never say it's bought. A purchase over the card's limit is"
+        " refused before they're asked. Returns the purchase card's approval_id and what it"
+        " waits for. Not for an invoice, refund or other change in a finance app"
+        " (ProposeFinanceChange).",
+        RequestCardPurchaseParams,
+    ),
     finance_buy,
     check_fn=browser_configured,
     needs=Account("finance"),

@@ -4,9 +4,11 @@ by name."""
 import json
 from datetime import UTC, datetime
 
+from pydantic import BaseModel, Field
+
 from atlas.config import rep_timezone
 from atlas.store import published_files
-from atlas.tools.registry import JsonObject, ToolContext, register
+from atlas.tools.registry import JsonObject, ToolContext, register, schema_from_model
 
 _DEFAULT_LIMIT, _MAX_LIMIT = 20, 50
 
@@ -49,28 +51,25 @@ async def made_files(args: JsonObject, context: ToolContext) -> str:
     return json.dumps({"files": found, "message": message}, ensure_ascii=False)
 
 
+class SearchPublishedFilesParams(BaseModel):
+    query: str | None = Field(
+        default=None,
+        description="Words in the file's name; leave it out to list the newest.",
+    )
+    limit: int | None = Field(default=None, description=f"At most {_MAX_LIMIT}.")
+
+
 register(
     "SearchPublishedFiles",
-    {
-        "description": (
-            "Find the files Atlas published for the user in any chat or routine run, by words "
-            "in their name. Returns them newest first: each file's name, kind, size, the chat or "
-            "routine it was made in, when, and its published_id. Use it when the user means a "
-            "published file, or asks what files they have. Not for a file in the cloud "
-            "computer's home folder, ~: it opens by its path directly, whichever chat, routine or "
-            "Subagent made it (SearchFiles finds one)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Words in the file's name; leave it out to list the newest.",
-                },
-                "limit": {"type": "integer", "description": f"At most {_MAX_LIMIT}."},
-            },
-        },
-    },
+    schema_from_model(
+        "Find the files Atlas published for the user in any chat or routine run, by words "
+        "in their name. Returns them newest first: each file's name, kind, size, the chat or "
+        "routine it was made in, when, and its published_id. Use it when the user means a "
+        "published file, or asks what files they have. Not for a file in the cloud "
+        "computer's home folder, ~: it opens by its path directly, whichever chat, routine or "
+        "Subagent made it (SearchFiles finds one).",
+        SearchPublishedFilesParams,
+    ),
     made_files,
     namespace="atlas",
     step=("search", "the files Atlas made"),

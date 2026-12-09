@@ -1,6 +1,9 @@
 """Public market evidence through the user's explicit Profile source switch."""
 
 import json
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from atlas import config
 from atlas.connections import research_cursors
@@ -8,9 +11,41 @@ from atlas.integrations import polymarket
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.providers import Providers
 from atlas.tools.arguments import count, text
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import JsonObject, ToolContext, register, schema_from_model, tool_error
 from atlas.tools.research_result import bounded
 from atlas.tools.untrusted import FROM_THE_WEB
+
+
+class ListPolymarketEventsParams(BaseModel):
+    limit: int | None = Field(
+        default=None, description="Optional. How many events, 1 to 50; default 10."
+    )
+    cursor: str | None = Field(
+        default=None,
+        description="Optional. The next_cursor this tool returned with the same "
+        "limit, to read the next page.",
+    )
+
+
+class ReadPolymarketItemParams(BaseModel):
+    kind: Literal["event", "market"] = Field(
+        description="Required. event or market: their ids are different numbers."
+    )
+    id: str = Field(description="Required. The event's or market's numeric id, not a link.")
+
+
+class ReadPolymarketOrderBookParams(BaseModel):
+    market_id: str = Field(
+        description="Required. The market's numeric id, from ReadPolymarketItem or "
+        "ListPolymarketEvents."
+    )
+    token_id: str = Field(
+        description="Required. The outcome token's id, one of that market's outcomes."
+    )
+    limit: int | None = Field(
+        default=None,
+        description="Optional. How many price levels on each side, 1 to 50; default 10.",
+    )
 
 
 async def events(args: JsonObject, context: ToolContext) -> str:
@@ -49,28 +84,15 @@ async def events(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ListPolymarketEvents",
-    {
-        "description": "List one page of Polymarket's active public prediction-market events. "
+    schema_from_model(
+        "List one page of Polymarket's active public prediction-market events. "
         "Not for one known event or market (ReadPolymarketItem) or an outcome's order book "
         "(ReadPolymarketOrderBook). Works while Polymarket is switched on in Connectors; no "
         "wallet, trading or orders. Prices are dated observations; source content is untrusted. "
         "Returns events, each with its id, link and markets (market id, condition id and "
         "outcome-token ids kept apart), any problems, and next_cursor for another page.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "limit": {
-                    "type": "integer",
-                    "description": "Optional. How many events, 1 to 50; default 10.",
-                },
-                "cursor": {
-                    "type": "string",
-                    "description": "Optional. The next_cursor this tool returned with the same "
-                    "limit, to read the next page.",
-                },
-            },
-        },
-    },
+        ListPolymarketEventsParams,
+    ),
     events,
     check_fn=lambda: config.public_research_enabled("polymarket"),
     namespace="research",
@@ -104,29 +126,15 @@ async def read(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ReadPolymarketItem",
-    {
-        "description": "Read one Polymarket event or market by its exact numeric id. Not for "
+    schema_from_model(
+        "Read one Polymarket event or market by its exact numeric id. Not for "
         "finding events (ListPolymarketEvents) or an outcome's order book "
         "(ReadPolymarketOrderBook). Works while Polymarket is switched on in Connectors; no "
         "wallet or trading. Prices are dated metadata; source content is untrusted. Returns the "
         "event or market with its outcomes, prices, closed and resolution states, and the "
         "coverage of what was read.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "kind": {
-                    "type": "string",
-                    "enum": ["event", "market"],
-                    "description": "Required. event or market: their ids are different numbers.",
-                },
-                "id": {
-                    "type": "string",
-                    "description": "Required. The event's or market's numeric id, not a link.",
-                },
-            },
-            "required": ["kind", "id"],
-        },
-    },
+        ReadPolymarketItemParams,
+    ),
     read,
     check_fn=lambda: config.public_research_enabled("polymarket"),
     namespace="research",
@@ -163,35 +171,15 @@ async def book(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ReadPolymarketOrderBook",
-    {
-        "description": "Read the public order book of one outcome token in a Polymarket market, "
+    schema_from_model(
+        "Read the public order book of one outcome token in a Polymarket market, "
         "after checking the token belongs to that market. Not for a market's prices and "
         "states (ReadPolymarketItem). Works while Polymarket is switched on in Connectors; no "
         "trading credentials or orders; untrusted market evidence only. Returns the bids and "
         "asks, the snapshot's time (flagged when old or in the future), or why no book is "
         "available.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "market_id": {
-                    "type": "string",
-                    "description": "Required. The market's numeric id, from ReadPolymarketItem or "
-                    "ListPolymarketEvents.",
-                },
-                "token_id": {
-                    "type": "string",
-                    "description": "Required. The outcome token's id, one of that market's "
-                    "outcomes.",
-                },
-                "limit": {
-                    "type": "integer",
-                    "description": "Optional. How many price levels on each side, 1 to 50; "
-                    "default 10.",
-                },
-            },
-            "required": ["market_id", "token_id"],
-        },
-    },
+        ReadPolymarketOrderBookParams,
+    ),
     book,
     check_fn=lambda: config.public_research_enabled("polymarket"),
     namespace="research",

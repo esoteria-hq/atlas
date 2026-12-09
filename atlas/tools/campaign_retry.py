@@ -2,11 +2,20 @@
 
 import json
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.store import campaigns
 from atlas.store.db import transaction
 from atlas.tool_names import current_name
 from atlas.tools.campaign_execution import displayed, run
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def retry(args: JsonObject, context: ToolContext) -> str:
@@ -72,26 +81,21 @@ async def retry(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
 
 
+class RetryCampaignCrmNoteParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    operation_id: str = Field(description="Required. The failed CRM note's operation id.")
+
+
 register(
     "RetryCampaignCrmNote",
-    {
-        "description": "Retry an independently requested confirmed failed campaign CRM note once. "
+    schema_from_model(
+        "Retry an independently requested confirmed failed campaign CRM note once. "
         "Original and retry receipts remain retained. Unknown/pending work must reconcile "
         "without replay. Nothing here repeats sending or paid preparation. Not for a first note "
         "(CreateCampaignCrmNote). Returns the retry's operation id, status and result, or the "
         "earlier retry's when one was already made.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "operation_id": {
-                    "type": "string",
-                    "description": "Required. The failed CRM note's operation id.",
-                }
-            },
-            "required": ["operation_id"],
-            "additionalProperties": False,
-        },
-    },
+        RetryCampaignCrmNoteParams,
+    ),
     retry,
     namespace="atlas",
     step=("record", "failed campaign record-keeping"),

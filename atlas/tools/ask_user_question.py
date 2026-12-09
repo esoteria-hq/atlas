@@ -5,6 +5,8 @@ check's card), which ends the run, one card of options at a time
 import json
 from dataclasses import dataclass
 
+from pydantic import BaseModel, Field
+
 from atlas.store import (
     card_headings,
     execution_cards,
@@ -35,97 +37,106 @@ from atlas.tools.registry import (
     ToolContext,
     parse_arguments,
     register,
+    schema_from_model,
     tool_error,
 )
+from atlas.tools.tool_effects import MOST_REASON_CHARS
 from atlas.tools.untrusted import carries_a_secret
 
-SCHEMA: JsonObject = {
-    "description": (
-        "Ask the user a decision only they can make. Default to deciding and "
-        "proceeding: retrieve what tools can find, make an educated guess, and write what you "
-        "were asked to write instead of asking how to word it. Ask only when a wrong guess has "
-        "real consequences (deleting, sending, submitting, buying), the remaining ambiguity "
-        "would change the result, or the answer depends on something only the user knows. When "
-        "you ask, use this card, never a question in prose; put what you found and prepared in "
-        "happened, without repeating the question or its options. The question ends your run, "
-        "and only one can be open at a time: the user's answer arrives as their next message. "
-        "Ask one natural question with 2 to 4 short one-line options that read like replies, "
-        "every one real and something Atlas can carry out (never a connector the "
-        "capability line says is unavailable); the user may always write their own answer "
-        "instead. Use multi_select when several apply, and name a destructive option in danger. "
-        "On a card of your own work, a question that is of no use after a known moment (the "
-        "meeting it is about starts) gives that moment in useful_until with why, so the card "
-        "leaves then. "
-        "To get a file, ask for it in your message: the user attaches it to their reply. A "
-        "dismissed question is a decline: don't ask it again.\n"
-        "Compose shows questions in that conversation; wake-ups and Open item checks show "
-        "them on the task's card. Saved routines and subagents report blockers to their owner "
-        "instead of asking. An answer settles only what was asked; it does not authorize "
-        "another action or bypass its required card. Not in a chat, where a question is a "
-        "SendToUser widget. Returns that the user was asked."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "happened": {
-                "type": "string",
-                "maxLength": 2000,
-                "description": (
-                    "On a task's card: what happened and what is prepared, in a few plain "
-                    "sentences, shown under the question."
-                ),
-            },
-            "open_item": {
-                "type": "string",
-                "maxLength": 100,
-                "description": (
-                    "On a wake-up's card: the id of the Open item this decision is about (every "
-                    "question belongs to one; read the Open items list, or write its block first)."
-                ),
-            },
-            "heading": {
-                "type": "string",
-                "maxLength": card_headings.MOST_CHARS,
-                "description": (
-                    "The card's heading when the question shows on a task's card (a wake-up or "
-                    "an Open item check): the decision in a few words, at most 60 characters, no "
-                    "link or id. Leave it out when the first question can be the heading."
-                ),
-            },
-            **useful_until.PROPERTIES,
-            **card_arrival.QUIET,
-            "questions": {
-                "type": "array",
-                "description": "Required. Usually one question; at most 3 that belong together.",
-                "minItems": 1,
-                "maxItems": MOST_QUESTIONS,
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "question": {"type": "string", "description": "One short question."},
-                        "options": {
-                            "type": "array",
-                            "minItems": FEWEST_OPTIONS,
-                            "maxItems": MOST_OPTIONS,
-                            "items": {"type": "string"},
-                            "description": "2 to 4 short one-line answers the user can tap.",
-                        },
-                        "multi_select": {
-                            "type": "boolean",
-                            "description": "True when several options may apply at once.",
-                        },
-                        "danger": {
-                            "type": "string",
-                            "description": "The option, word for word, that destroys something.",
-                        },
-                    },
-                    "required": ["question", "options"],
-                },
-            },
-        },
-        "required": ["questions"],
-    },
-}
+
+class AskQuestionItem(BaseModel):
+    question: str = Field(description="One short question.")
+    options: list[str] = Field(
+        min_length=FEWEST_OPTIONS,
+        max_length=MOST_OPTIONS,
+        description="2 to 4 short one-line answers the user can tap.",
+    )
+    multi_select: bool | None = Field(
+        default=None, description="True when several options may apply at once."
+    )
+    danger: str | None = Field(
+        default=None, description="The option, word for word, that destroys something."
+    )
+
+
+_USEFUL_UNTIL_DESC = str(useful_until.PROPERTIES["useful_until"]["description"])
+_USEFUL_UNTIL_WHY_DESC = str(useful_until.PROPERTIES["useful_until_why"]["description"])
+_QUIET_DESC = str(card_arrival.QUIET["quiet"]["description"])
+
+
+class AskUserQuestionParams(BaseModel):
+    happened: str | None = Field(
+        default=None,
+        max_length=2000,
+        description=(
+            "On a task's card: what happened and what is prepared, in a few plain "
+            "sentences, shown under the question."
+        ),
+    )
+    open_item: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "On a wake-up's card: the id of the Open item this decision is about (every "
+            "question belongs to one; read the Open items list, or write its block first)."
+        ),
+    )
+    heading: str | None = Field(
+        default=None,
+        max_length=card_headings.MOST_CHARS,
+        description=(
+            "The card's heading when the question shows on a task's card (a wake-up or "
+            "an Open item check): the decision in a few words, at most 60 characters, no "
+            "link or id. Leave it out when the first question can be the heading."
+        ),
+    )
+    useful_until: str | None = Field(
+        default=None,
+        max_length=40,
+        description=_USEFUL_UNTIL_DESC,
+    )
+    useful_until_why: str | None = Field(
+        default=None,
+        max_length=200,
+        description=_USEFUL_UNTIL_WHY_DESC,
+    )
+    quiet: str | None = Field(
+        default=None,
+        max_length=MOST_REASON_CHARS,
+        description=_QUIET_DESC,
+    )
+    questions: list[AskQuestionItem] = Field(
+        min_length=1,
+        max_length=MOST_QUESTIONS,
+        description="Required. Usually one question; at most 3 that belong together.",
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    "Ask the user a decision only they can make. Default to deciding and "
+    "proceeding: retrieve what tools can find, make an educated guess, and write what you "
+    "were asked to write instead of asking how to word it. Ask only when a wrong guess has "
+    "real consequences (deleting, sending, submitting, buying), the remaining ambiguity "
+    "would change the result, or the answer depends on something only the user knows. When "
+    "you ask, use this card, never a question in prose; put what you found and prepared in "
+    "happened, without repeating the question or its options. The question ends your run, "
+    "and only one can be open at a time: the user's answer arrives as their next message. "
+    "Ask one natural question with 2 to 4 short one-line options that read like replies, "
+    "every one real and something Atlas can carry out (never a connector the "
+    "capability line says is unavailable); the user may always write their own answer "
+    "instead. Use multi_select when several apply, and name a destructive option in danger. "
+    "On a card of your own work, a question that is of no use after a known moment (the "
+    "meeting it is about starts) gives that moment in useful_until with why, so the card "
+    "leaves then. "
+    "To get a file, ask for it in your message: the user attaches it to their reply. A "
+    "dismissed question is a decline: don't ask it again.\n"
+    "Compose shows questions in that conversation; wake-ups and Open item checks show "
+    "them on the task's card. Saved routines and subagents report blockers to their owner "
+    "instead of asking. An answer settles only what was asked; it does not authorize "
+    "another action or bypass its required card. Not in a chat, where a question is a "
+    "SendToUser widget. Returns that the user was asked.",
+    AskUserQuestionParams,
+)
 
 
 def _offers_choices(questions: list[Question]) -> bool:

@@ -3,9 +3,10 @@
 import json
 from dataclasses import asdict
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas import config
 from atlas.connections.apollo_people import PeopleSearch, find_people
@@ -24,7 +25,15 @@ from atlas.store.prospects import (
 )
 from atlas.tools.arguments import addresses, count, text
 from atlas.tools.connected import reach_from
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 # Apollo's seniorities, as its people search names them.
 SENIORITIES = (
@@ -316,175 +325,160 @@ def _answer(result: dict[str, Any], message: str) -> str:
     return json.dumps({**result, "message": message}, ensure_ascii=False)
 
 
-_FIND: JsonObject = {
-    "description": (
-        "Find people in the user's Apollo by title, seniority, place, company size, company"
-        " domain and keywords, and keep them as a named prospect list. Free: Apollo's people"
-        " search spends no credits and gives no emails (FindApolloEmails gets those). Turn the"
-        " user's words into these filters (an industry goes in keywords). Not for Atlas's own"
-        " paid finders on a Sales quote (FindProspects). To narrow or widen, find again into a"
-        " new list. Returns the list's id and name, how many were kept, how many Apollo has and"
-        " the first rows; later steps take the list by its id or name, never the people"
-        " themselves."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "name": {
-                "type": "string",
-                "description": "Required. A short name for the list, the way the user would say"
-                " it.",
-            },
-            "ask": {"type": "string", "description": "Optional. The user's ask, in their words."},
-            "titles": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Optional. Job titles to find (Head of Sales).",
-            },
-            "similar_titles": {
-                "type": "boolean",
-                "description": "Optional. Also titles like these; default true.",
-            },
-            "seniorities": {
-                "type": "array",
-                "items": {"type": "string", "enum": SENIORITIES},
-                "description": "Optional. Seniorities to keep.",
-            },
-            "person_locations": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Optional. Where the people are: a city, state or country.",
-            },
-            "company_locations": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Optional. Where their companies are based.",
-            },
-            "employees_min": {
-                "type": "integer",
-                "description": "Optional. The fewest employees their company has.",
-            },
-            "employees_max": {
-                "type": "integer",
-                "description": "Optional. The most employees their company has.",
-            },
-            "company_domains": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Optional. Only people at these companies' website domains"
-                " (acme.com).",
-            },
-            "keywords": {
-                "type": "string",
-                "description": "Optional. Words about the people or their companies, such as an"
-                " industry.",
-            },
-            "count": {
-                "type": "integer",
-                "description": "Optional. How many people at most; default and most a list holds.",
-            },
-            "account": {
-                "type": "string",
-                "description": "Optional. The Apollo account, when the user connected several.",
-            },
-        },
-        "required": ["name"],
-    },
-}
-
-_LIST: JsonObject = {
-    "description": (
-        "Read a prospect list a page at a time: its kept rows by default, or the dropped ones,"
-        " or all; only rows with (or without) an email; only rows that fit, by their research"
-        " answer (answer_is yes). Without a list, names the user's lists, newest first, with"
-        " their ids. Not for changing a list (EditProspectList). Returns the page's rows (row"
-        " number, name, title, company, place, links, email and phone with their status, research"
-        " answer), the page and how many pages; or the user's lists with their sizes."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "list": {
-                "type": "string",
-                "description": "Optional. The list's id or name; left out, names the user's lists.",
-            },
-            "page": {"type": "integer", "description": "Optional. From 1; default 1."},
-            "rows": {
-                "type": "string",
-                "enum": ["kept", "dropped", "all"],
-                "description": "Optional. kept (the default), dropped or all rows.",
-            },
-            "has_email": {
-                "type": "boolean",
-                "description": "Optional. true for only rows with an email, false for only rows"
-                " without one.",
-            },
-            "answer_is": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Optional. Only rows whose research answer is one of these, such"
-                " as yes.",
-            },
-        },
-    },
-}
+type Seniority = Literal[
+    "owner",
+    "founder",
+    "c_suite",
+    "partner",
+    "vp",
+    "head",
+    "director",
+    "manager",
+    "senior",
+    "entry",
+    "intern",
+]
 
 
-def _words(what: str) -> JsonObject:
-    return {
-        "type": "array",
-        "items": {"type": "string"},
-        "description": f"Optional. Rows whose {what} has any of these words.",
-    }
+class FindApolloProspectsParams(BaseModel):
+    name: str = Field(
+        description="Required. A short name for the list, the way the user would say it.",
+    )
+    ask: str | None = Field(default=None, description="Optional. The user's ask, in their words.")
+    titles: list[str] | None = Field(
+        default=None,
+        description="Optional. Job titles to find (Head of Sales).",
+    )
+    similar_titles: bool | None = Field(
+        default=None,
+        description="Optional. Also titles like these; default true.",
+    )
+    seniorities: list[Seniority] | None = Field(
+        default=None,
+        description="Optional. Seniorities to keep.",
+    )
+    person_locations: list[str] | None = Field(
+        default=None,
+        description="Optional. Where the people are: a city, state or country.",
+    )
+    company_locations: list[str] | None = Field(
+        default=None,
+        description="Optional. Where their companies are based.",
+    )
+    employees_min: int | None = Field(
+        default=None,
+        description="Optional. The fewest employees their company has.",
+    )
+    employees_max: int | None = Field(
+        default=None,
+        description="Optional. The most employees their company has.",
+    )
+    company_domains: list[str] | None = Field(
+        default=None,
+        description="Optional. Only people at these companies' website domains (acme.com).",
+    )
+    keywords: str | None = Field(
+        default=None,
+        description="Optional. Words about the people or their companies, such as an industry.",
+    )
+    count: int | None = Field(
+        default=None,
+        description="Optional. How many people at most; default and most a list holds.",
+    )
+    account: str | None = Field(
+        default=None,
+        description="Optional. The Apollo account, when the user connected several.",
+    )
 
 
-_KEEP: JsonObject = {
-    "description": (
-        "Drop rows from a prospect list or keep them: by row number, by name, or by a rule"
-        " (words in the title, company or place, any of them matching; whether a row has an"
-        " email; its research answer, such as answer_is yes). Given several, a row must be"
-        " among the numbers or names and match every rule."
-        " keep_only keeps the rows chosen and drops the rest. Changes only Atlas's own list, at"
-        " once; someone the user left out is never kept. Not for reading a list"
-        " (ReadProspectList) or finding more people (FindApolloProspects). Returns how many rows"
-        " matched and changed, who was left out, and the list's size and kept rows now."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "list": {"type": "string", "description": "Required. The list's id or name."},
-            "action": {
-                "type": "string",
-                "enum": ["drop", "keep", "keep_only"],
-                "description": "Required. drop the rows chosen, keep them (back), or keep_only"
-                " them and drop the rest.",
-            },
-            "rows": {
-                "type": "array",
-                "items": {"type": "integer"},
-                "description": "Optional. Row numbers, as ReadProspectList shows them.",
-            },
-            "names": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Optional. People's names.",
-            },
-            "title_has": _words("title"),
-            "company_has": _words("company"),
-            "place_has": _words("place"),
-            "has_email": {
-                "type": "boolean",
-                "description": "Optional. true for rows with an email, false for rows without one.",
-            },
-            "answer_is": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "Optional. Rows whose research answer is one of these, such as yes.",
-            },
-        },
-        "required": ["list", "action"],
-    },
-}
+class ReadProspectListParams(BaseModel):
+    list_name: str | None = Field(
+        default=None,
+        alias="list",
+        description="Optional. The list's id or name; left out, names the user's lists.",
+    )
+    page: int | None = Field(default=None, description="Optional. From 1; default 1.")
+    rows: Literal["kept", "dropped", "all"] | None = Field(
+        default=None,
+        description="Optional. kept (the default), dropped or all rows.",
+    )
+    has_email: bool | None = Field(
+        default=None,
+        description="Optional. true for only rows with an email, false for only rows without one.",
+    )
+    answer_is: list[str] | None = Field(
+        default=None,
+        description="Optional. Only rows whose research answer is one of these, such as yes.",
+    )
+
+
+class EditProspectListParams(BaseModel):
+    list_name: str = Field(alias="list", description="Required. The list's id or name.")
+    action: Literal["drop", "keep", "keep_only"] = Field(
+        description=(
+            "Required. drop the rows chosen, keep them (back), or keep_only them and drop the rest."
+        ),
+    )
+    rows: list[int] | None = Field(
+        default=None,
+        description="Optional. Row numbers, as ReadProspectList shows them.",
+    )
+    names: list[str] | None = Field(default=None, description="Optional. People's names.")
+    title_has: list[str] | None = Field(
+        default=None,
+        description="Optional. Rows whose title has any of these words.",
+    )
+    company_has: list[str] | None = Field(
+        default=None,
+        description="Optional. Rows whose company has any of these words.",
+    )
+    place_has: list[str] | None = Field(
+        default=None,
+        description="Optional. Rows whose place has any of these words.",
+    )
+    has_email: bool | None = Field(
+        default=None,
+        description="Optional. true for rows with an email, false for rows without one.",
+    )
+    answer_is: list[str] | None = Field(
+        default=None,
+        description="Optional. Rows whose research answer is one of these, such as yes.",
+    )
+
+
+_FIND: JsonObject = schema_from_model(
+    "Find people in the user's Apollo by title, seniority, place, company size, company"
+    " domain and keywords, and keep them as a named prospect list. Free: Apollo's people"
+    " search spends no credits and gives no emails (FindApolloEmails gets those). Turn the"
+    " user's words into these filters (an industry goes in keywords). Not for Atlas's own"
+    " paid finders on a Sales quote (FindProspects). To narrow or widen, find again into a"
+    " new list. Returns the list's id and name, how many were kept, how many Apollo has and"
+    " the first rows; later steps take the list by its id or name, never the people"
+    " themselves.",
+    FindApolloProspectsParams,
+)
+
+_LIST: JsonObject = schema_from_model(
+    "Read a prospect list a page at a time: its kept rows by default, or the dropped ones,"
+    " or all; only rows with (or without) an email; only rows that fit, by their research"
+    " answer (answer_is yes). Without a list, names the user's lists, newest first, with"
+    " their ids. Not for changing a list (EditProspectList). Returns the page's rows (row"
+    " number, name, title, company, place, links, email and phone with their status, research"
+    " answer), the page and how many pages; or the user's lists with their sizes.",
+    ReadProspectListParams,
+)
+
+_KEEP: JsonObject = schema_from_model(
+    "Drop rows from a prospect list or keep them: by row number, by name, or by a rule"
+    " (words in the title, company or place, any of them matching; whether a row has an"
+    " email; its research answer, such as answer_is yes). Given several, a row must be"
+    " among the numbers or names and match every rule."
+    " keep_only keeps the rows chosen and drops the rest. Changes only Atlas's own list, at"
+    " once; someone the user left out is never kept. Not for reading a list"
+    " (ReadProspectList) or finding more people (FindApolloProspects). Returns how many rows"
+    " matched and changed, who was left out, and the list's size and kept rows now.",
+    EditProspectListParams,
+)
 
 register(
     "FindApolloProspects",

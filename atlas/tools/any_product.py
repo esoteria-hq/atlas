@@ -3,8 +3,10 @@ method in that provider's shipped catalogue, with tips for its app; `RunGoogleMe
 `RunMicrosoftMethod` call it."""
 
 import json
+from typing import Any
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.approvals import approvals
 from atlas.card_kinds import request_kind
@@ -44,6 +46,7 @@ from atlas.tools.registry import (
     Namespace,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.saved import answered
@@ -318,67 +321,60 @@ def _target(provider: str) -> Target[None]:
 TARGETS = {provider: _target(provider) for provider in METHOD_TOOLS}
 
 
+class SearchProviderMethodsParams(BaseModel):
+    query: str = Field(description="Required: what the user wants done, in a few words.")
+    max_results: int | None = Field(
+        default=None,
+        description="How many methods to return: 8 when not given, at most 15.",
+    )
+
+
+def _call_params(provider: str) -> type[BaseModel]:
+    name, search_tool = PROVIDER_NAMES[provider], METHOD_TOOLS[provider][0]
+
+    class RunProviderMethodParams(BaseModel):
+        method: str = Field(description=f"Required: the method's id, as {search_tool} gave it.")
+        parameters: dict[str, Any] | None = Field(
+            default=None, description="Path and query parameters."
+        )
+        body: dict[str, Any] | None = Field(
+            default=None, description="The request body, if it has one."
+        )
+        summary: str | None = Field(
+            default=None,
+            description=(
+                "For a change: what it will do, in plain words said to the user"
+                ' ("in your Drive", never their name).'
+            ),
+        )
+        account: str | None = Field(
+            default=None,
+            description=f"Default: the user's first {name} account that can run the method.",
+        )
+
+    return RunProviderMethodParams
+
+
 def _schemas(provider: str) -> tuple[JsonObject, JsonObject]:
     name, covers = PROVIDER_NAMES[provider], provider_catalogues.CATALOGUES[provider].covers
-    search: JsonObject = {
-        "description": (
-            f"Find a {name} API method for something the other tools don't do: {covers}."
-            f" Returns methods with their parameters and request body fields; call one with"
-            f" {METHOD_TOOLS[provider][1]}. Prefer the dedicated tools for mail, calendars and"
-            " files (SearchEmailThreads, ListCalendarEvents, SearchConnectedFiles)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Required: what the user wants done, in a few words.",
-                },
-                "max_results": {
-                    "type": "integer",
-                    "description": "How many methods to return: 8 when not given, at most 15.",
-                },
-            },
-            "required": ["query"],
-        },
-    }
-    call: JsonObject = {
-        "description": (
-            f"Call a {name} API method found with {METHOD_TOOLS[provider][0]}. A method that only"
-            " reads runs at once. Requested ordinary file creation/content edits and private"
-            " mailbox organization run within scope. Outbound and protected changes use their"
-            " exact action card or existing refusal. An explicit review request keeps an edit"
-            " pending until the user decides its card. Verify the actual result before claiming"
-            " completion. Returns the method's answer (its start and end when long) and any new"
-            " file's link, or the card a change waits on. Not for a method id you haven't found"
-            f" with {METHOD_TOOLS[provider][0]}."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "method": {
-                    "type": "string",
-                    "description": f"Required: the method's id, as {METHOD_TOOLS[provider][0]}"
-                    " gave it.",
-                },
-                "parameters": {"type": "object", "description": "Path and query parameters."},
-                "body": {"type": "object", "description": "The request body, if it has one."},
-                "summary": {
-                    "type": "string",
-                    "description": (
-                        "For a change: what it will do, in plain words said to the user"
-                        ' ("in your Drive", never their name).'
-                    ),
-                },
-                "account": {
-                    "type": "string",
-                    "description": f"Default: the user's first {name} account that can run the"
-                    " method.",
-                },
-            },
-            "required": ["method"],
-        },
-    }
+    search = schema_from_model(
+        f"Find a {name} API method for something the other tools don't do: {covers}."
+        f" Returns methods with their parameters and request body fields; call one with"
+        f" {METHOD_TOOLS[provider][1]}. Prefer the dedicated tools for mail, calendars and"
+        " files (SearchEmailThreads, ListCalendarEvents, SearchConnectedFiles).",
+        SearchProviderMethodsParams,
+    )
+    call = schema_from_model(
+        f"Call a {name} API method found with {METHOD_TOOLS[provider][0]}. A method that only"
+        " reads runs at once. Requested ordinary file creation/content edits and private"
+        " mailbox organization run within scope. Outbound and protected changes use their"
+        " exact action card or existing refusal. An explicit review request keeps an edit"
+        " pending until the user decides its card. Verify the actual result before claiming"
+        " completion. Returns the method's answer (its start and end when long) and any new"
+        " file's link, or the card a change waits on. Not for a method id you haven't found"
+        f" with {METHOD_TOOLS[provider][0]}.",
+        _call_params(provider),
+    )
     return search, call
 
 

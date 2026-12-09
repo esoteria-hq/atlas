@@ -2,13 +2,28 @@
 (docs/adr/2026-11-02-live-canvas-sources-only-read.md)."""
 
 import json
-from typing import cast
+from typing import Any, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.store import canvas_values, canvases
 from atlas.tools import canvas_sources
 from atlas.tools.arguments import text
 from atlas.tools.canvas_sources import Json
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
+
+
+class SetCanvasDataParams(BaseModel):
+    canvas_id: str = Field(description="The Canvas, from ListCanvases.")
+    source_id: str = Field(description="The routine slot's id.")
+    value: Any = Field(description="The new value, in the slot's snapshot's shape.")
 
 
 async def set_data(args: JsonObject, context: ToolContext) -> str:
@@ -59,28 +74,18 @@ async def set_data(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "SetCanvasData",
-    {
-        "description": (
-            "Fill one routine slot on a Canvas with a new value, in place: the Canvas keeps its "
-            "content, layout and version, and the blocks that read the slot redraw. A slot is a "
-            'source the Canvas declares with kind "routine" in its atlas-canvas-sources block; its '
-            "snapshot is the shape every value must keep. Use it when a routine, or the person, "
-            "wants the figures on an existing Canvas brought up to date and nothing about its "
-            "words or structure changes; use EditCanvas instead to change the Canvas itself. "
-            "Returns the Canvas and slot ids. A "
-            "slot the Canvas doesn't declare, a value of another shape, or one over 64 KB is "
-            "refused with the reason, and nothing is written."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "canvas_id": {"type": "string", "description": "The Canvas, from ListCanvases."},
-                "source_id": {"type": "string", "description": "The routine slot's id."},
-                "value": {"description": "The new value, in the slot's snapshot's shape."},
-            },
-            "required": ["canvas_id", "source_id", "value"],
-        },
-    },
+    schema_from_model(
+        "Fill one routine slot on a Canvas with a new value, in place: the Canvas keeps its "
+        "content, layout and version, and the blocks that read the slot redraw. A slot is a "
+        'source the Canvas declares with kind "routine" in its atlas-canvas-sources block; its '
+        "snapshot is the shape every value must keep. Use it when a routine, or the person, "
+        "wants the figures on an existing Canvas brought up to date and nothing about its "
+        "words or structure changes; use EditCanvas instead to change the Canvas itself. "
+        "Returns the Canvas and slot ids. A "
+        "slot the Canvas doesn't declare, a value of another shape, or one over 64 KB is "
+        "refused with the reason, and nothing is written.",
+        SetCanvasDataParams,
+    ),
     set_data,
     namespace="atlas",
     step=("update", "data in a Canvas"),

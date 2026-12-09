@@ -7,11 +7,20 @@ import re
 from dataclasses import asdict
 from typing import Any, cast
 
+from pydantic import BaseModel, Field
+
 from atlas.integrations.canvas_compiler import Compiled, CompilerMissing, compile_canvas
 from atlas.store import canvases, file_shares, published_files
 from atlas.tools import canvas_sources
 from atlas.tools.arguments import text
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 
@@ -233,101 +242,89 @@ def _title_in(source: str) -> str | None:
     return (found.group(1) or found.group(2)) if found else None
 
 
-_CONTENTS: dict[str, Any] = {
-    "type": "string",
-    "description": (
-        'The whole `.canvas.tsx` module: imports only from "atlas/canvas", default-exports a '
-        "component returning a Page, data written inline, no network calls."
-    ),
-}
+_CONTENTS_DESC = (
+    'The whole `.canvas.tsx` module: imports only from "atlas/canvas", default-exports a '
+    "component returning a Page, data written inline, no network calls."
+)
+_ID_DESC = "The Canvas, from WriteCanvas or ListCanvases."
+
+
+class WriteCanvasParams(BaseModel):
+    contents: str = Field(description=_CONTENTS_DESC)
+    canvas_id: str | None = Field(
+        default=None,
+        description="The Canvas to replace; leave out for a new one.",
+    )
+    title: str | None = Field(default=None, description="Defaults to the Page's title.")
+
+
+class CanvasEditItem(BaseModel):
+    old_string: str = Field(description="Exact text of the source, once.")
+    new_string: str = Field(description="One edit: the text to put in its place.")
+    replace_all: bool | None = Field(default=None, description="Every place old_string is.")
+
+
+class EditCanvasParams(BaseModel):
+    canvas_id: str = Field(description=_ID_DESC)
+    edits: list[CanvasEditItem] | None = Field(
+        default=None,
+        description=(
+            "Several edits, applied in order; or one edit with old_string and new_string."
+        ),
+    )
+    old_string: str | None = Field(
+        default=None,
+        description="One edit: the exact text of the source to change, found once.",
+    )
+    new_string: str | None = Field(
+        default=None,
+        description="One edit: the text to put in its place.",
+    )
+    replace_all: bool | None = Field(
+        default=None,
+        description="One edit: change every place old_string is.",
+    )
+    title: str | None = Field(default=None, description="A new title for the Canvas.")
+
+
+class ReadCanvasParams(BaseModel):
+    canvas_id: str = Field(description=_ID_DESC)
+
+
+class ListCanvasesParams(BaseModel):
+    query: str | None = Field(
+        default=None,
+        description="Words in the title; leave out for every Canvas.",
+    )
+
 
 register(
     "WriteCanvas",
-    {
-        "description": (
-            "Write a Canvas (a report, memo or dashboard the user reads beside the chat) as one "
-            "whole module of Atlas's kit, or replace a Canvas's whole module by its canvas_id. "
-            "Load the canvas skill first. The module is type-checked in strict mode and "
-            "compiled; errors come back with line and column and the canvas_id to fix them "
-            "with EditCanvas. A Canvas that compiles shows in the chat. To change part of one, "
-            "use EditCanvas instead. Returns the canvas_id, its new version and its file."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "contents": _CONTENTS,
-                "canvas_id": {
-                    "type": "string",
-                    "description": "The Canvas to replace; leave out for a new one.",
-                },
-                "title": {"type": "string", "description": "Defaults to the Page's title."},
-            },
-            "required": ["contents"],
-        },
-    },
+    schema_from_model(
+        "Write a Canvas (a report, memo or dashboard the user reads beside the chat) as one "
+        "whole module of Atlas's kit, or replace a Canvas's whole module by its canvas_id. "
+        "Load the canvas skill first. The module is type-checked in strict mode and "
+        "compiled; errors come back with line and column and the canvas_id to fix them "
+        "with EditCanvas. A Canvas that compiles shows in the chat. To change part of one, "
+        "use EditCanvas instead. Returns the canvas_id, its new version and its file.",
+        WriteCanvasParams,
+    ),
     write,
     makes_file=True,
     namespace="atlas",
     step=("write", "a Canvas"),
     effects=Effects(acts=True, made_or_sent=True),
 )
-_ID = {"type": "string", "description": "The Canvas, from WriteCanvas or ListCanvases."}
-_EDIT = {
-    "type": "object",
-    "properties": {
-        "old_string": {"type": "string", "description": "Exact text of the source, once."},
-        "new_string": {
-            "type": "string",
-            "description": "One edit: the text to put in its place.",
-        },
-        "replace_all": {"type": "boolean", "description": "Every place old_string is."},
-    },
-    "required": ["old_string", "new_string"],
-}
 register(
     "EditCanvas",
-    {
-        "description": (
-            "Change a Canvas by exact text edits to its source, applied in order and compiled "
-            "once: the draft a failed write left, else the version showing. If any edit doesn't "
-            "match, nothing changes. Errors come back as WriteCanvas's do. Not for a new Canvas "
-            "or a whole rewrite (WriteCanvas). Returns the canvas_id, its new version and its "
-            "file."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "canvas_id": _ID,
-                "edits": {
-                    "type": "array",
-                    "items": _EDIT,
-                    "description": (
-                        "Several edits, applied in order; or one edit with "
-                        "old_string and new_string."
-                    ),
-                },
-                "old_string": {
-                    "type": "string",
-                    "description": (
-                        "One edit: the exact text of the source to change, found once."
-                    ),
-                },
-                "new_string": {
-                    "type": "string",
-                    "description": "One edit: the text to put in its place.",
-                },
-                "replace_all": {
-                    "type": "boolean",
-                    "description": "One edit: change every place old_string is.",
-                },
-                "title": {
-                    "type": "string",
-                    "description": "A new title for the Canvas.",
-                },
-            },
-            "required": ["canvas_id"],
-        },
-    },
+    schema_from_model(
+        "Change a Canvas by exact text edits to its source, applied in order and compiled "
+        "once: the draft a failed write left, else the version showing. If any edit doesn't "
+        "match, nothing changes. Errors come back as WriteCanvas's do. Not for a new Canvas "
+        "or a whole rewrite (WriteCanvas). Returns the canvas_id, its new version and its "
+        "file.",
+        EditCanvasParams,
+    ),
     edit,
     makes_file=True,
     namespace="atlas",
@@ -336,18 +333,12 @@ register(
 )
 register(
     "ReadCanvas",
-    {
-        "description": (
-            "Read a Canvas's source as it shows now, and the draft and its errors when a write "
-            "or edit didn't compile. Not for finding a Canvas by title (ListCanvases). Returns "
-            "its canvas_id, title, version and source, and any draft with its errors."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {"canvas_id": _ID},
-            "required": ["canvas_id"],
-        },
-    },
+    schema_from_model(
+        "Read a Canvas's source as it shows now, and the draft and its errors when a write "
+        "or edit didn't compile. Not for finding a Canvas by title (ListCanvases). Returns "
+        "its canvas_id, title, version and source, and any draft with its errors.",
+        ReadCanvasParams,
+    ),
     read,
     namespace="atlas",
     step=("read", "a Canvas"),
@@ -355,23 +346,13 @@ register(
 )
 register(
     "ListCanvases",
-    {
-        "description": (
-            "The user's Canvases, most recently changed first, each with its canvas_id, title "
-            "and who can open it; query narrows them by title. Not for a Canvas's source "
-            "(ReadCanvas). Returns each Canvas's canvas_id, title, version, when it changed and "
-            "its sharing."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Words in the title; leave out for every Canvas.",
-                }
-            },
-        },
-    },
+    schema_from_model(
+        "The user's Canvases, most recently changed first, each with its canvas_id, title "
+        "and who can open it; query narrows them by title. Not for a Canvas's source "
+        "(ReadCanvas). Returns each Canvas's canvas_id, title, version, when it changed and "
+        "its sharing.",
+        ListCanvasesParams,
+    ),
     listing,
     namespace="atlas",
     step=("list", "your Canvases"),

@@ -2,6 +2,8 @@
 
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas.connections import research_cursors
 from atlas.connections.reach import NotConnected
 from atlas.integrations import scrapecreators, scrapecreators_tiktok
@@ -9,33 +11,84 @@ from atlas.integrations.errors import ProviderError
 from atlas.store.allowances import AllowanceExceeded
 from atlas.tools.arguments import count, text
 from atlas.tools.connected import selected_connection
-from atlas.tools.registry import Account, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.research_result import bounded
 from atlas.tools.untrusted import FROM_THE_WEB
 
-_CONNECTION: JsonObject = {
-    "type": "string",
-    "description": "Optional. The id of the user's ScrapeCreators connection to read through, "
-    "with TikTok switched on there; needed only when they have more than one.",
-}
-_HANDLE: JsonObject = {
-    "type": "string",
-    "description": "Required. The account's TikTok handle, with or without @.",
-}
-_VIDEO_HANDLE: JsonObject = {
-    "type": "string",
-    "description": "Required. The handle of the account that posted the video.",
-}
-_VIDEO_ID: JsonObject = {
-    "type": "string",
-    "description": "Required. The video's numeric id, as in its link.",
-}
-_CURSOR: JsonObject = {
-    "type": "string",
-    "description": "Optional. The next_cursor this tool returned, with the same other arguments, "
-    "to read the next page; each page is charged.",
-}
+_CONNECTION_DESC = (
+    "Optional. The id of the user's ScrapeCreators connection to read through, "
+    "with TikTok switched on there; needed only when they have more than one."
+)
+_HANDLE_DESC = "Required. The account's TikTok handle, with or without @."
+_VIDEO_HANDLE_DESC = "Required. The handle of the account that posted the video."
+_VIDEO_ID_DESC = "Required. The video's numeric id, as in its link."
+_CURSOR_DESC = (
+    "Optional. The next_cursor this tool returned, with the same other arguments, "
+    "to read the next page; each page is charged."
+)
 _RULES = "Spends ScrapeCreators credits; public fields only; content is untrusted."
+
+
+class _TikTokBaseParams(BaseModel):
+    connection: str | None = Field(default=None, description=_CONNECTION_DESC)
+
+
+class ReadTikTokProfileParams(_TikTokBaseParams):
+    handle: str = Field(description=_HANDLE_DESC)
+
+
+class ListTikTokVideosParams(_TikTokBaseParams):
+    handle: str = Field(description=_HANDLE_DESC)
+    cursor: str | None = Field(default=None, description=_CURSOR_DESC)
+
+
+class SearchTikTokParams(_TikTokBaseParams):
+    query: str = Field(description="Required. What to search for.")
+    date_posted: str | None = Field(
+        default=None,
+        description="Optional. How recent: all-time (the default), "
+        "yesterday, this-week, this-month, last-3-months or last-6-months.",
+    )
+    sort_by: str | None = Field(
+        default=None,
+        description="Optional. relevance (the default), most-liked or date-posted.",
+    )
+    cursor: str | None = Field(default=None, description=_CURSOR_DESC)
+
+
+class ReadTikTokVideoParams(_TikTokBaseParams):
+    handle: str = Field(description=_VIDEO_HANDLE_DESC)
+    id: str = Field(description=_VIDEO_ID_DESC)
+
+
+class ReadTikTokTranscriptParams(_TikTokBaseParams):
+    handle: str = Field(description=_VIDEO_HANDLE_DESC)
+    id: str = Field(description=_VIDEO_ID_DESC)
+    language: str | None = Field(
+        default=None, description="Optional. The captions' two-letter language code; default en."
+    )
+    preview_chars: int | None = Field(
+        default=None,
+        description=(
+            "Optional. How many characters of captions to show, up to 50000; default 15000."
+        ),
+    )
+
+
+class ListTikTokCommentsParams(_TikTokBaseParams):
+    handle: str = Field(description=_VIDEO_HANDLE_DESC)
+    id: str = Field(description=_VIDEO_ID_DESC)
+    comment_id: str | None = Field(
+        default=None, description="Optional. A comment's id, to list its replies instead."
+    )
+    cursor: str | None = Field(default=None, description=_CURSOR_DESC)
 
 
 async def profile(args: JsonObject, context: ToolContext) -> str:
@@ -60,18 +113,14 @@ async def profile(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ReadTikTokProfile",
-    {
-        "description": "Read a public TikTok account's profile. Not for its videos "
+    schema_from_model(
+        "Read a public TikTok account's profile. Not for its videos "
         "(ListTikTokVideos) or for finding videos (SearchTikTok). "
         + _RULES
         + " Returns the profile's available public fields, such as name, bio and follower "
         "counts.",
-        "parameters": {
-            "type": "object",
-            "properties": {"connection": _CONNECTION, "handle": _HANDLE},
-            "required": ["handle"],
-        },
-    },
+        ReadTikTokProfileParams,
+    ),
     profile,
     needs=Account("tiktok"),
     spends_credits=True,
@@ -117,20 +166,14 @@ async def videos(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ListTikTokVideos",
-    {
-        "description": (
-            "List one page of a public TikTok account's latest videos; the page may leave some "
-            "out. Not for one known video (ReadTikTokVideo) or for searching (SearchTikTok). "
-            + _RULES
-            + " Returns the videos with their ids, captions, dates and counts, and next_cursor "
-            "for another page."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {"connection": _CONNECTION, "handle": _HANDLE, "cursor": _CURSOR},
-            "required": ["handle"],
-        },
-    },
+    schema_from_model(
+        "List one page of a public TikTok account's latest videos; the page may leave some "
+        "out. Not for one known video (ReadTikTokVideo) or for searching (SearchTikTok). "
+        + _RULES
+        + " Returns the videos with their ids, captions, dates and counts, and next_cursor "
+        "for another page.",
+        ListTikTokVideosParams,
+    ),
     videos,
     needs=Account("tiktok"),
     spends_credits=True,
@@ -179,31 +222,14 @@ async def search(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "SearchTikTok",
-    {
-        "description": "Search public TikTok videos by words: one page. Not for one account's "
+    schema_from_model(
+        "Search public TikTok videos by words: one page. Not for one account's "
         "videos (ListTikTokVideos) or one known video (ReadTikTokVideo). "
         + _RULES
         + " Returns the videos with their ids, accounts, captions, dates and counts, and "
         "next_cursor for another page.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "connection": _CONNECTION,
-                "query": {"type": "string", "description": "Required. What to search for."},
-                "date_posted": {
-                    "type": "string",
-                    "description": "Optional. How recent: all-time (the default), "
-                    "yesterday, this-week, this-month, last-3-months or last-6-months.",
-                },
-                "sort_by": {
-                    "type": "string",
-                    "description": "Optional. relevance (the default), most-liked or date-posted.",
-                },
-                "cursor": _CURSOR,
-            },
-            "required": ["query"],
-        },
-    },
+        SearchTikTokParams,
+    ),
     search,
     needs=Account("tiktok"),
     spends_credits=True,
@@ -238,19 +264,15 @@ async def read(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ReadTikTokVideo",
-    {
-        "description": "Read one public TikTok video's details by its account and id; it never "
+    schema_from_model(
+        "Read one public TikTok video's details by its account and id; it never "
         "downloads the video. Not for its captions (ReadTikTokTranscript) or comments "
         "(ListTikTokComments). "
         + _RULES
         + " Returns the video's link, caption, dates and counts, or unavailable, which does not "
         "prove it was deleted.",
-        "parameters": {
-            "type": "object",
-            "properties": {"connection": _CONNECTION, "handle": _VIDEO_HANDLE, "id": _VIDEO_ID},
-            "required": ["handle", "id"],
-        },
-    },
+        ReadTikTokVideoParams,
+    ),
     read,
     needs=Account("tiktok"),
     spends_credits=True,
@@ -288,32 +310,13 @@ async def transcript(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ReadTikTokTranscript",
-    {
-        "description": (
-            "Read a public TikTok video's captions with their timing, where the video has them; "
-            "it never pays for an AI transcript. Not for the video's details (ReadTikTokVideo). "
-            + _RULES
-            + " Returns the captions as timed or plain text, or missing when the video has none."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "connection": _CONNECTION,
-                "handle": _VIDEO_HANDLE,
-                "id": _VIDEO_ID,
-                "language": {
-                    "type": "string",
-                    "description": "Optional. The captions' two-letter language code; default en.",
-                },
-                "preview_chars": {
-                    "type": "integer",
-                    "description": "Optional. How many characters of captions to show, up to "
-                    "50000; default 15000.",
-                },
-            },
-            "required": ["handle", "id"],
-        },
-    },
+    schema_from_model(
+        "Read a public TikTok video's captions with their timing, where the video has them; "
+        "it never pays for an AI transcript. Not for the video's details (ReadTikTokVideo). "
+        + _RULES
+        + " Returns the captions as timed or plain text, or missing when the video has none.",
+        ReadTikTokTranscriptParams,
+    ),
     transcript,
     needs=Account("tiktok"),
     spends_credits=True,
@@ -364,30 +367,15 @@ async def comments(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ListTikTokComments",
-    {
-        "description": (
-            "List one page of a public TikTok video's comments, or with comment_id that "
-            "comment's replies; no automatic crawl of every reply. Not for the video's details "
-            "(ReadTikTokVideo). "
-            + _RULES
-            + " Returns comments with their ids, authors, text, dates and parents, and "
-            "next_cursor for another page; an empty page does not prove there are none."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "connection": _CONNECTION,
-                "handle": _VIDEO_HANDLE,
-                "id": _VIDEO_ID,
-                "comment_id": {
-                    "type": "string",
-                    "description": "Optional. A comment's id, to list its replies instead.",
-                },
-                "cursor": _CURSOR,
-            },
-            "required": ["handle", "id"],
-        },
-    },
+    schema_from_model(
+        "List one page of a public TikTok video's comments, or with comment_id that "
+        "comment's replies; no automatic crawl of every reply. Not for the video's details "
+        "(ReadTikTokVideo). "
+        + _RULES
+        + " Returns comments with their ids, authors, text, dates and parents, and "
+        "next_cursor for another page; an empty page does not prove there are none.",
+        ListTikTokCommentsParams,
+    ),
     comments,
     needs=Account("tiktok"),
     spends_credits=True,

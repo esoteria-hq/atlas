@@ -3,7 +3,9 @@
 
 import json
 import sqlite3
-from typing import cast
+from typing import Annotated, Literal, cast
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.store import (
@@ -29,7 +31,14 @@ from atlas.tools.card_claims import NO_APPROVAL_CARD, points_at_a_card
 from atlas.tools.cloud_computer_asks import computer_client
 from atlas.tools.declarations import Effects, cites_an_open_item
 from atlas.tools.open_item_words import KEEPS_ITS_OWN
-from atlas.tools.registry import JsonObject, ToolContext, connectable, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    connectable,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _WAITS_FOR_RECONNECT = (
     "This run now waits for the user to reconnect that account, with no card of its own: the "
@@ -424,280 +433,253 @@ def _card_refusal(
     return None
 
 
+_QUIET_DESC = str(card_arrival.QUIET["quiet"]["description"])
+_QUIET_MAX = int(card_arrival.QUIET["quiet"]["maxLength"])
+_USEFUL_UNTIL_DESC = str(useful_until.PROPERTIES["useful_until"]["description"])
+_USEFUL_UNTIL_MAX = int(useful_until.PROPERTIES["useful_until"]["maxLength"])
+_USEFUL_UNTIL_WHY_DESC = str(useful_until.PROPERTIES["useful_until_why"]["description"])
+_USEFUL_UNTIL_WHY_MAX = int(useful_until.PROPERTIES["useful_until_why"]["maxLength"])
+
+
+class CardEstimateItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount: float = Field(gt=0)
+    currency: str = Field(min_length=3, max_length=3)
+    basis: str = Field(max_length=120)
+    how: str = Field(max_length=1000)
+    source: str = Field(max_length=1000)
+
+
+class PublishResultCardParams(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "anyOf": [{"required": ["join_card"]}, {"required": ["category", "title", "reason"]}]
+        },
+    )
+
+    title: str | None = Field(
+        default=None,
+        max_length=card_headings.MOST_CHARS,
+        description="The card's heading: the person or thing first, what it's about, one clause.",
+    )
+    text: str = Field(
+        max_length=12000,
+        description="Required. What happened: what changed and what you did or prepared, in plain"
+        " words.",
+    )
+    your_move: str | None = Field(
+        default=None,
+        max_length=1000,
+        description="What the user could do next themselves, and what it would let happen.",
+    )
+    category: Literal["grow", "save", "answer"] | None = Field(
+        default=None,
+        description="grow, save or answer, for the long-term outcome the evidence supports.",
+    )
+    reason: str | None = Field(
+        default=None,
+        max_length=1000,
+        description="Why that category, in a sentence; kept with the card, not shown.",
+    )
+    intent: Literal["result", "prepared_action"] | None = Field(
+        default=None,
+        description="result when nothing of this work waits on the user; prepared_action when a"
+        " card it prepared does.",
+    )
+    stuck_reason: str | None = Field(
+        default=None,
+        max_length=1000,
+        description="When the work can't go on: one sentence (140 characters at most) of "
+        'what you need from the user and why ("Connect GitHub so Atlas can …").',
+    )
+    urgent: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Only when this can't wait for the user's next look: the specific, "
+        'unresolved reason ("the $24.90 Actions budget runs out tonight and '
+        'nobody has raised it"). Never for a deadline or money mention alone, '
+        "and never for something already told. It may notify past the day's limit.",
+    )
+    quiet: str | None = Field(default=None, max_length=_QUIET_MAX, description=_QUIET_DESC)
+    stuck_fix: Literal["connect", "take_over", "try_again", "answer"] | None = Field(
+        default=None,
+        description="With stuck_reason: the fix the user can press: connect, take_over, try_again"
+        " or answer.",
+    )
+    question: str | None = Field(
+        default=None,
+        max_length=500,
+        description="With stuck_fix answer: the one question only the user can answer.",
+    )
+    connector: str | None = Field(
+        default=None,
+        max_length=80,
+        description="With stuck_fix connect: the provider id to connect, such as hubspot.",
+    )
+    estimate: CardEstimateItem | None = Field(
+        default=None,
+        description="Only with no open deal behind the work: your estimate of its worth, from"
+        " figures your sources show.",
+    )
+    optional_opportunity: bool | None = Field(
+        default=None,
+        description="true for prepared work the user may take or leave.",
+    )
+    opportunity_key: str | None = Field(
+        default=None,
+        max_length=200,
+        description="With optional_opportunity: a stable key for that goal and source.",
+    )
+    evidence: list[Annotated[str, Field(max_length=1000)]] | None = Field(
+        default=None,
+        max_length=16,
+        description="The facts the card rests on: who said what and when, figures, links.",
+    )
+    prepared_files: list[Annotated[str, Field(max_length=200)]] | None = Field(
+        default=None,
+        max_length=8,
+        description="The ids of files this work made, so the user can open them.",
+    )
+    open_item: str | None = Field(
+        default=None,
+        max_length=100,
+        description="The id of the Open item this card belongs to.",
+    )
+    closes_item: Literal["done", "dropped", "not needed"] | None = Field(
+        default=None,
+        description="When the card tells the user its Open item is over: why, and the item "
+        "closes as the card is published.",
+    )
+    useful_until: str | None = Field(
+        default=None, max_length=_USEFUL_UNTIL_MAX, description=_USEFUL_UNTIL_DESC
+    )
+    useful_until_why: str | None = Field(
+        default=None, max_length=_USEFUL_UNTIL_WHY_MAX, description=_USEFUL_UNTIL_WHY_DESC
+    )
+    join_card: str | None = Field(
+        default=None,
+        max_length=100,
+        description="A live card of the item that already asks this; the news goes on it instead"
+        " of a new card.",
+    )
+
+
 register(
     "PublishResultCard",
-    {
-        "description": (
-            "Put this work's result on its card for the user. This ends the run and returns "
-            "whether the card reaches the user now or why it is held. In background "
-            "work your ordinary replies aren't shown to anyone; only this card is.\n"
-            "Before you make a card, finish the research and preparation you can do, then "
-            "answer these, in order, from the item's block and the cards in front of the user:\n"
-            "1. Does the item already have a card, or did one about the same thing appear while "
-            "you worked? Then put this on it with join_card, never a second card, unless an "
-            "approval card or question of this work already waits on the user: this work's card "
-            "is then in front of them, and this goes on it.\n"
-            "2. Was this decision already asked (Decisions asked)? Then don't ask it again.\n"
-            "3. Was the user already told this, with nothing new (Already told)? Then stay quiet.\n"
-            "4. Are you asking for something you could do or make a good guess at yourself (pasting"
-            " output, picking an obvious option, a sign-in you can read), or offering to do work "
-            'you could do now ("shall I")? Then go back and do it; ask only when truly blocked.\n'
-            "5. Does it carry nothing useful: no prepared action, checked result, real finding, "
-            "reminder the user asked for or real blocker? Then end quietly; that's a normal "
-            "outcome.\n"
-            "A missing connection is one card for that app, shared by every item it blocks; "
-            "never put that ask on an item's card. A result that asks the user to do something "
-            "is not a result: make it a stuck card with its fix, or a question.\n"
-            "Use it when there is something worth the user's attention: finished or prepared "
-            "work, a meaningful development, an opportunity the evidence supports, a report or "
-            "reminder that is due, or work that can't go on. Not for unchanged checks or "
-            "bookkeeping.\n"
-            "Creating or updating an Open item, recording a wait, and setting its next check "
-            "are private bookkeeping, even on first discovery or when the promise has a future "
-            "deadline. If these are the only new results, finish with an ordinary private reply; "
-            "do not publish a card just to say you tracked it, will check later, or have not "
-            "sent anything. Still deliver independently useful prepared or completed work, a "
-            "meaningful development such as newly verified customer acceptance, a requested "
-            "report or reminder that is due, or a genuine blocker or decision. Do useful "
-            "preparation available now rather than defer it just to keep tracking quiet.\n"
-            "The card has the same parts every time, each in its own place, so the user reads it "
-            "at a glance:\n"
-            "- title: the card's heading. The person or thing first, what it's about, one "
-            "clause.\n"
-            "- text: what happened: what changed and what you did or prepared, as you'd tell the "
-            "user in passing. Plain words. On a stuck card, what you got done before you were "
-            "stopped, never the blocker again: stuck_reason says that. With nothing done, a "
-            "short line on what the work is for.\n"
-            "- your_move: in a routine's run, what the user could do next that you can't do for "
-            "them, and what it would let happen. Leave it out when there is nothing. It never "
-            "waits on them: a draft or a question that needs their answer is its own card, and a "
-            "stuck card says its fix in stuck_reason. A Wake-up or an Open item's check leaves it "
-            "out: what the user must do there is a card with its button (the action's card, the "
-            "Connect card, a question).\n"
-            "- urgent: only when this can't wait for the user's next look, the specific "
-            "unresolved reason; it may notify past the day's limit.\n"
-            "- quiet: in work Atlas started itself, to bring a marginal card with no notice, "
-            "the specific reason; never with urgent.\n"
-            "- useful_until and useful_until_why: when the card is of no use after a known "
-            "moment (the meeting it prepares for starts, a send-by time passes), that moment and "
-            "why, so the card leaves then instead of at the end of the user's working day.\n"
-            "Supporting detail (who said what and when, figures, links) goes in evidence, not in "
-            "text. Never put your own bookkeeping on the card: Open items, what you could or "
-            "couldn't read, tools or steps you took. If something you couldn't read changes what "
-            "the user should do, say it in their terms, and as the Connect card when connecting "
-            "an app would let you read it.\n"
-            "- category: grow, save or answer, for the long-term outcome the evidence supports. "
-            "The card shows Grow or Save beside a figure: the open deal the work reaches, else "
-            "your estimate. With neither, it shows Answer. reason: why that category, in a "
-            "sentence; it is kept with the card, not shown.\n"
-            "- intent: result when nothing of this work waits on the user; prepared_action when "
-            "an approval card or question it prepared does.\n"
-            "- stuck_reason and stuck_fix: when the work can't go on, publish what you prepared "
-            "(what happened in text), say in stuck_reason, one sentence, what you need and why, "
-            "and choose the fix the user can press: connect (with connector, a provider "
-            "id such as hubspot), take_over (the user acts on the cloud computer, as for a "
-            "sign-in) or try_again (after a failure that may pass, such as an app that was "
-            "down). A routine's run that needs a choice only the user can make chooses answer, "
-            "with the one question in question. When no fix would get the "
-            "work going, it isn't stuck: publish what you got done as a result, with no "
-            "stuck_reason, or finish quietly.\n"
-            "- estimate (optional): only when no open deal is behind the work, your own estimate "
-            "of its worth: amount and currency; basis, what the money is for in a few words; how, "
-            "the arithmetic, using only figures your sources show; and source, where those "
-            "figures came from. It shows as Atlas's estimate. "
-            "A possible opportunity, an estimate, a deal's amount and realised revenue are "
-            "different things: never present an estimate as earned, and don't make one up to "
-            "fill a category.\n"
-            '- evidence: the facts the card rests on, folded under "Why" on the card: who said '
-            "what and when, figures, links. State only figures your sources show.\n"
-            "- optional_opportunity: true for a finding or prepared work the user may take or "
-            "leave, never an offer to do it, with a stable opportunity_key for that goal and "
-            "source. Real bills, deadlines and promises are not optional. A dismissed one stays "
-            "quiet on the same evidence; only materially new evidence shows it again.\n"
-            "- prepared_files: the ids of files this work made, so the user can open them. Each "
-            "action card this work prepared reaches the user as its own card; don't describe "
-            "them as done.\n"
-            "- open_item: the id of the Open item this card belongs to, the thing the user has "
-            "going on that it is about. Every card of your own work belongs to one: find it with "
-            "UpdateOpenItems, or add it first when there is none; an item this work just closed "
-            "as done takes the card reporting how it ended. An item has one card at a time; "
-            "news for an item that has one goes to it (join_card). An Open item check's card is "
-            "already its item's, and a saved routine's run or work the user asked for needs none.\n"
-            "- closes_item: when this card tells the user its Open item is over (done, not "
-            "needed or dropped), say which: the item closes as the card is published. Publishing "
-            f"ends this run, so a close can't come after it. {KEEPS_ITS_OWN}\n"
-            "- join_card: when what you found is news about something one of the item's live "
-            "cards already asks, name that card here instead of making a second card for the "
-            "same decision. Put the news in text (and evidence); title, category and reason "
-            "aren't needed. That card's work gets the news and carries on with it, and this "
-            "run ends without a card of its own. A card waiting on the user's decision takes no "
-            "news, since its work reads it only once they decide: withdraw it when the news "
-            "changes what it asks, and bring your own card.\n"
-            "In a wake-up or an Open item check, if you need the user's answer to carry on, ask "
-            "with AskUserQuestion instead: the question goes on this same card. A saved "
-            "routine's run "
-            "can't ask: report the blocker here."
-        ),
-        "parameters": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "title": {
-                    "type": "string",
-                    "maxLength": card_headings.MOST_CHARS,
-                    "description": (
-                        "The card's heading: the person or thing first, "
-                        "what it's about, one clause."
-                    ),
-                },
-                "text": {
-                    "type": "string",
-                    "maxLength": 12000,
-                    "description": (
-                        "Required. What happened: what changed and what you"
-                        " did or prepared, in plain words."
-                    ),
-                },
-                "your_move": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "description": (
-                        "What the user could do next themselves, and what it would let happen."
-                    ),
-                },
-                "category": {
-                    "type": "string",
-                    "enum": ["grow", "save", "answer"],
-                    "description": (
-                        "grow, save or answer, for the long-term outcome the evidence supports."
-                    ),
-                },
-                "reason": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "description": (
-                        "Why that category, in a sentence; kept with the card, not shown."
-                    ),
-                },
-                "intent": {
-                    "type": "string",
-                    "enum": ["result", "prepared_action"],
-                    "description": (
-                        "result when nothing of this work waits on the "
-                        "user; prepared_action when a card it prepared "
-                        "does."
-                    ),
-                },
-                "stuck_reason": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "description": (
-                        "When the work can't go on: one sentence (140 characters at most) of "
-                        'what you need from the user and why ("Connect GitHub so Atlas can …").'
-                    ),
-                },
-                "urgent": {
-                    "type": "string",
-                    "maxLength": 300,
-                    "description": (
-                        "Only when this can't wait for the user's next look: the specific, "
-                        'unresolved reason ("the $24.90 Actions budget runs out tonight and '
-                        'nobody has raised it"). Never for a deadline or money mention alone, '
-                        "and never for something already told. It may notify past the day's limit."
-                    ),
-                },
-                **card_arrival.QUIET,
-                "stuck_fix": {
-                    "type": "string",
-                    "enum": ["connect", "take_over", "try_again", "answer"],
-                    "description": (
-                        "With stuck_reason: the fix the user can press: "
-                        "connect, take_over, try_again or answer."
-                    ),
-                },
-                "question": {
-                    "type": "string",
-                    "maxLength": 500,
-                    "description": (
-                        "With stuck_fix answer: the one question only the user can answer."
-                    ),
-                },
-                "connector": {
-                    "type": "string",
-                    "maxLength": 80,
-                    "description": (
-                        "With stuck_fix connect: the provider id to connect, such as hubspot."
-                    ),
-                },
-                "estimate": {
-                    "type": "object",
-                    "additionalProperties": False,
-                    "properties": {
-                        "amount": {"type": "number", "exclusiveMinimum": 0},
-                        "currency": {"type": "string", "minLength": 3, "maxLength": 3},
-                        "basis": {"type": "string", "maxLength": 120},
-                        "how": {"type": "string", "maxLength": 1000},
-                        "source": {"type": "string", "maxLength": 1000},
-                    },
-                    "required": ["amount", "currency", "basis", "how", "source"],
-                    "description": (
-                        "Only with no open deal behind the work: your "
-                        "estimate of its worth, from figures your sources "
-                        "show."
-                    ),
-                },
-                "optional_opportunity": {
-                    "type": "boolean",
-                    "description": "true for prepared work the user may take or leave.",
-                },
-                "opportunity_key": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": (
-                        "With optional_opportunity: a stable key for that goal and source."
-                    ),
-                },
-                "evidence": {
-                    "type": "array",
-                    "items": {"type": "string", "maxLength": 1000},
-                    "maxItems": 16,
-                    "description": (
-                        "The facts the card rests on: who said what and when, figures, links."
-                    ),
-                },
-                "prepared_files": {
-                    "type": "array",
-                    "items": {"type": "string", "maxLength": 200},
-                    "maxItems": 8,
-                    "description": ("The ids of files this work made, so the user can open them."),
-                },
-                "open_item": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "description": "The id of the Open item this card belongs to.",
-                },
-                "closes_item": {
-                    "type": "string",
-                    "enum": sorted(_CLOSES),
-                    "description": (
-                        "When the card tells the user its Open item is over: why, and the item "
-                        "closes as the card is published."
-                    ),
-                },
-                **useful_until.PROPERTIES,
-                "join_card": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "description": (
-                        "A live card of the item that already asks this; "
-                        "the news goes on it instead of a new card."
-                    ),
-                },
-            },
-            "required": ["text"],
-            "anyOf": [{"required": ["join_card"]}, {"required": ["category", "title", "reason"]}],
-        },
-    },
+    schema_from_model(
+        "Put this work's result on its card for the user. This ends the run and returns "
+        "whether the card reaches the user now or why it is held. In background "
+        "work your ordinary replies aren't shown to anyone; only this card is.\n"
+        "Before you make a card, finish the research and preparation you can do, then "
+        "answer these, in order, from the item's block and the cards in front of the user:\n"
+        "1. Does the item already have a card, or did one about the same thing appear while "
+        "you worked? Then put this on it with join_card, never a second card, unless an "
+        "approval card or question of this work already waits on the user: this work's card "
+        "is then in front of them, and this goes on it.\n"
+        "2. Was this decision already asked (Decisions asked)? Then don't ask it again.\n"
+        "3. Was the user already told this, with nothing new (Already told)? Then stay quiet.\n"
+        "4. Are you asking for something you could do or make a good guess at yourself (pasting"
+        " output, picking an obvious option, a sign-in you can read), or offering to do work "
+        'you could do now ("shall I")? Then go back and do it; ask only when truly blocked.\n'
+        "5. Does it carry nothing useful: no prepared action, checked result, real finding, "
+        "reminder the user asked for or real blocker? Then end quietly; that's a normal "
+        "outcome.\n"
+        "A missing connection is one card for that app, shared by every item it blocks; "
+        "never put that ask on an item's card. A result that asks the user to do something "
+        "is not a result: make it a stuck card with its fix, or a question.\n"
+        "Use it when there is something worth the user's attention: finished or prepared "
+        "work, a meaningful development, an opportunity the evidence supports, a report or "
+        "reminder that is due, or work that can't go on. Not for unchanged checks or "
+        "bookkeeping.\n"
+        "Creating or updating an Open item, recording a wait, and setting its next check "
+        "are private bookkeeping, even on first discovery or when the promise has a future "
+        "deadline. If these are the only new results, finish with an ordinary private reply; "
+        "do not publish a card just to say you tracked it, will check later, or have not "
+        "sent anything. Still deliver independently useful prepared or completed work, a "
+        "meaningful development such as newly verified customer acceptance, a requested "
+        "report or reminder that is due, or a genuine blocker or decision. Do useful "
+        "preparation available now rather than defer it just to keep tracking quiet.\n"
+        "The card has the same parts every time, each in its own place, so the user reads it "
+        "at a glance:\n"
+        "- title: the card's heading. The person or thing first, what it's about, one "
+        "clause.\n"
+        "- text: what happened: what changed and what you did or prepared, as you'd tell the "
+        "user in passing. Plain words. On a stuck card, what you got done before you were "
+        "stopped, never the blocker again: stuck_reason says that. With nothing done, a "
+        "short line on what the work is for.\n"
+        "- your_move: in a routine's run, what the user could do next that you can't do for "
+        "them, and what it would let happen. Leave it out when there is nothing. It never "
+        "waits on them: a draft or a question that needs their answer is its own card, and a "
+        "stuck card says its fix in stuck_reason. A Wake-up or an Open item's check leaves it "
+        "out: what the user must do there is a card with its button (the action's card, the "
+        "Connect card, a question).\n"
+        "- urgent: only when this can't wait for the user's next look, the specific "
+        "unresolved reason; it may notify past the day's limit.\n"
+        "- quiet: in work Atlas started itself, to bring a marginal card with no notice, "
+        "the specific reason; never with urgent.\n"
+        "- useful_until and useful_until_why: when the card is of no use after a known "
+        "moment (the meeting it prepares for starts, a send-by time passes), that moment and "
+        "why, so the card leaves then instead of at the end of the user's working day.\n"
+        "Supporting detail (who said what and when, figures, links) goes in evidence, not in "
+        "text. Never put your own bookkeeping on the card: Open items, what you could or "
+        "couldn't read, tools or steps you took. If something you couldn't read changes what "
+        "the user should do, say it in their terms, and as the Connect card when connecting "
+        "an app would let you read it.\n"
+        "- category: grow, save or answer, for the long-term outcome the evidence supports. "
+        "The card shows Grow or Save beside a figure: the open deal the work reaches, else "
+        "your estimate. With neither, it shows Answer. reason: why that category, in a "
+        "sentence; it is kept with the card, not shown.\n"
+        "- intent: result when nothing of this work waits on the user; prepared_action when "
+        "an approval card or question it prepared does.\n"
+        "- stuck_reason and stuck_fix: when the work can't go on, publish what you prepared "
+        "(what happened in text), say in stuck_reason, one sentence, what you need and why, "
+        "and choose the fix the user can press: connect (with connector, a provider "
+        "id such as hubspot), take_over (the user acts on the cloud computer, as for a "
+        "sign-in) or try_again (after a failure that may pass, such as an app that was "
+        "down). A routine's run that needs a choice only the user can make chooses answer, "
+        "with the one question in question. When no fix would get the "
+        "work going, it isn't stuck: publish what you got done as a result, with no "
+        "stuck_reason, or finish quietly.\n"
+        "- estimate (optional): only when no open deal is behind the work, your own estimate "
+        "of its worth: amount and currency; basis, what the money is for in a few words; how, "
+        "the arithmetic, using only figures your sources show; and source, where those "
+        "figures came from. It shows as Atlas's estimate. "
+        "A possible opportunity, an estimate, a deal's amount and realised revenue are "
+        "different things: never present an estimate as earned, and don't make one up to "
+        "fill a category.\n"
+        '- evidence: the facts the card rests on, folded under "Why" on the card: who said '
+        "what and when, figures, links. State only figures your sources show.\n"
+        "- optional_opportunity: true for a finding or prepared work the user may take or "
+        "leave, never an offer to do it, with a stable opportunity_key for that goal and "
+        "source. Real bills, deadlines and promises are not optional. A dismissed one stays "
+        "quiet on the same evidence; only materially new evidence shows it again.\n"
+        "- prepared_files: the ids of files this work made, so the user can open them. Each "
+        "action card this work prepared reaches the user as its own card; don't describe "
+        "them as done.\n"
+        "- open_item: the id of the Open item this card belongs to, the thing the user has "
+        "going on that it is about. Every card of your own work belongs to one: find it with "
+        "UpdateOpenItems, or add it first when there is none; an item this work just closed "
+        "as done takes the card reporting how it ended. An item has one card at a time; "
+        "news for an item that has one goes to it (join_card). An Open item check's card is "
+        "already its item's, and a saved routine's run or work the user asked for needs none.\n"
+        "- closes_item: when this card tells the user its Open item is over (done, not "
+        "needed or dropped), say which: the item closes as the card is published. Publishing "
+        f"ends this run, so a close can't come after it. {KEEPS_ITS_OWN}\n"
+        "- join_card: when what you found is news about something one of the item's live "
+        "cards already asks, name that card here instead of making a second card for the "
+        "same decision. Put the news in text (and evidence); title, category and reason "
+        "aren't needed. That card's work gets the news and carries on with it, and this "
+        "run ends without a card of its own. A card waiting on the user's decision takes no "
+        "news, since its work reads it only once they decide: withdraw it when the news "
+        "changes what it asks, and bring your own card.\n"
+        "In a wake-up or an Open item check, if you need the user's answer to carry on, ask "
+        "with AskUserQuestion instead: the question goes on this same card. A saved "
+        "routine's run "
+        "can't ask: report the blocker here.",
+        PublishResultCardParams,
+    ),
     proactive_result,
     ends_run=True,
     namespace="atlas",

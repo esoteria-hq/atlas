@@ -6,7 +6,15 @@ from dataclasses import asdict
 from atlas.integrations.cloud_computer import CloudComputerError, cloud_computer_configured
 from atlas.integrations.cloud_computer_types import download_status_from
 from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_cloud_computer
-from atlas.tools.registry import InARun, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    EmptyParams,
+    InARun,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.untrusted import FROM_THE_WEB
 
 
@@ -33,14 +41,14 @@ async def browser_downloads(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ListDownloads",
-    {
-        "description": "Read retained downloads, progress and failed/unknown "
+    schema_from_model(
+        "Read retained downloads, progress and failed/unknown "
         "outcomes for this task. Use after an export times out or the page stays unchanged; do not "
         "repeat its click. Not for fetching a file (FetchPageFile): it only reads status and "
         "never starts another transfer. Returns each download with its name, state "
         "(progressing, completed, failed or unknown), bytes received and the file once kept.",
-        "parameters": {"type": "object", "properties": {}, "required": []},
-    },
+        EmptyParams,
+    ),
     browser_downloads,
     check_fn=cloud_computer_configured,
     device="cloud computer",

@@ -4,11 +4,20 @@ asks (`contacts.find` over the device line)."""
 import json
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from atlas import phone_numbers
 from atlas.devices.devices import NotAnswered, Refused
 from atlas.tools.arguments import count, text
 from atlas.tools.on_the_mac import ask_mac
-from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    OnTheMac,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _WITHIN_S = 20
 
@@ -68,23 +77,19 @@ def listed(contact: JsonObject) -> JsonObject:
     }
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Find people in the Contacts app on the user's Mac by name, phone number or email:"
-        " their numbers (in international form where it could be made, ready for"
-        " SendIMessage), emails and company. Returns matching Mac contacts. Use FindContacts "
-        "instead to search the user's"
-        " connected accounts."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "query": {"type": "string", "description": "A name, number or email."},
-            "max_results": {"type": "integer", "description": "Default 10, at most 50."},
-        },
-        "required": ["query"],
-    },
-}
+class FindMacContactsParams(BaseModel):
+    query: str = Field(description="A name, number or email.")
+    max_results: int | None = Field(default=None, description="Default 10, at most 50.")
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Find people in the Contacts app on the user's Mac by name, phone number or email:"
+    " their numbers (in international form where it could be made, ready for"
+    " SendIMessage), emails and company. Returns matching Mac contacts. Use FindContacts "
+    "instead to search the user's"
+    " connected accounts.",
+    FindMacContactsParams,
+)
 
 register(
     "FindMacContacts",

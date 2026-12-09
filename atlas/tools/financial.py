@@ -2,12 +2,18 @@
 
 import json
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from atlas.memory.store import memory_snapshot
 from atlas.store import financial
 from atlas.store.financial_models import Assessment
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 def assess(arguments: JsonObject, context: ToolContext) -> str:
@@ -77,30 +83,27 @@ def history(arguments: JsonObject, context: ToolContext) -> str:
     )
 
 
+class SearchFinancialFindingsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Words to find findings by; leave empty for the recent ones.",
+    )
+
+
 register(
     "SearchFinancialFindings",
-    {
-        "description": (
-            "Find prior financial benefits to distinguish shared work from "
-            "independent outcomes and compare previous findings. Empty query "
-            "returns recent findings. Historical estimates are not new financial"
-            " evidence. Not for recording this card's findings (SubmitFinancialFindings)."
-            " Returns up to 30 findings, each with its identity, assessment, revision and"
-            " history."
-        ),
-        "parameters": {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": ("Words to find findings by; leave empty for the recent ones."),
-                }
-            },
-            "required": [],
-        },
-    },
+    schema_from_model(
+        "Find prior financial benefits to distinguish shared work from "
+        "independent outcomes and compare previous findings. Empty query "
+        "returns recent findings. Historical estimates are not new financial"
+        " evidence. Not for recording this card's findings (SubmitFinancialFindings)."
+        " Returns up to 30 findings, each with its identity, assessment, revision and"
+        " history.",
+        SearchFinancialFindingsParams,
+    ),
     history,
     namespace="atlas",
     step=("check", "previous financial findings"),

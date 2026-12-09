@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import docx
 from docx.parts.image import ImagePart
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from atlas.connections import file_sources
 from atlas.connections.reach import NotConnected
@@ -41,7 +41,15 @@ from atlas.tools.drive_files import DRIVE_ACCOUNT, GOOGLE_FORMAT, SAVE_TO_DRIVE,
 from atlas.tools.drive_follow_ups import Looked, before_edit, said_gone
 from atlas.tools.drive_replacing import Current, current_version, replace_published
 from atlas.tools.file_shape import file_bytes
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    parameters_from_model,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 def guard(context: ToolContext) -> None:
@@ -598,20 +606,35 @@ async def inspect(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error) or "The user stopped this task.")
 
 
+class DocumentSourceExtraParams(BaseModel):
+    skill: str | None = Field(
+        default=None, description="With file_path: a loaded skill's template."
+    )
+    file_path: str | None = Field(
+        default=None,
+        description="The template's path in the skill, such as templates/proposal.docx.",
+    )
+    expected_digest: str | None = Field(
+        default=None,
+        description="The version of the file to start from, when a result gave it.",
+    )
+
+
+class CheckDocumentParams(BaseModel):
+    id: str = Field(description="Required. The published document's id.")
+    question: str | None = Field(
+        default=None,
+        description=(
+            "What to look for in its pages, in a few words, naming the slides or"
+            " pages it is about. Its answer is never the file's checks."
+        ),
+    )
+
+
+_SOURCE_EXTRA = parameters_from_model(DocumentSourceExtraParams)
 _SOURCE: JsonObject = {
-    "type": "object",
-    "properties": {
-        **file_sources.SHAPE["properties"],
-        "skill": {"type": "string", "description": "With file_path: a loaded skill's template."},
-        "file_path": {
-            "type": "string",
-            "description": "The template's path in the skill, such as templates/proposal.docx.",
-        },
-        "expected_digest": {
-            "type": "string",
-            "description": "The version of the file to start from, when a result gave it.",
-        },
-    },
+    **_SOURCE_EXTRA,
+    "properties": {**file_sources.SHAPE["properties"], **_SOURCE_EXTRA["properties"]},
     "description": (
         "The file to start from, which never changes itself: the result is a new file."
         f" {file_sources.ONE_FILE} Or {{skill, file_path}}: a loaded skill's template."
@@ -714,33 +737,15 @@ register(
 )
 register(
     "CheckDocument",
-    {
-        "description": (
-            "Render and visually inspect a published document no result has just checked: "
-            "WriteDocument's and PublishFile's results already hold the checks of the file they "
-            "return. Returns its checks (structure, content, layout and calculation: passed, "
-            "failed, unavailable or not applicable), its page count and warnings, and the source "
-            "WriteDocument rebuilds from when Atlas made it. Not for changing it: WriteDocument "
-            "with mode edit does that."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string",
-                    "description": "Required. The published document's id.",
-                },
-                "question": {
-                    "type": "string",
-                    "description": (
-                        "What to look for in its pages, in a few words, naming the slides or"
-                        " pages it is about. Its answer is never the file's checks."
-                    ),
-                },
-            },
-            "required": ["id"],
-        },
-    },
+    schema_from_model(
+        "Render and visually inspect a published document no result has just checked: "
+        "WriteDocument's and PublishFile's results already hold the checks of the file they "
+        "return. Returns its checks (structure, content, layout and calculation: passed, "
+        "failed, unavailable or not applicable), its page count and warnings, and the source "
+        "WriteDocument rebuilds from when Atlas made it. Not for changing it: WriteDocument "
+        "with mode edit does that.",
+        CheckDocumentParams,
+    ),
     inspect,
     needs=None,
     namespace="atlas",

@@ -8,7 +8,13 @@ import socket
 from atlas.connector_tiles import mac_app_tile
 from atlas.devices.devices import CONNECTOR_NAMES, ENGINE_DEVICE_ID
 from atlas.store import devices as stored
-from atlas.tools.registry import JsonObject, ToolContext, register
+from atlas.tools.registry import (
+    EmptyParams,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+)
 
 _NEEDS = (
     "Shell needs Commands switched on there, Read and the copy tools Files; the user switches them"
@@ -74,18 +80,16 @@ def list_machines(_args: JsonObject, context: ToolContext) -> str:
     return json.dumps({"machines": machines, "message": message}, ensure_ascii=False)
 
 
-_LIST_MACHINES: JsonObject = {
-    "description": (
-        "List the user's registered machines with their machineId, label, kind (desktop), and"
-        " current local-exec connection status. Pass a desktop's machineId to Read (a Mac's to"
-        " Shell) to use that machine instead of the cloud computer, or to CopyToCloudComputer and"
-        " CopyFromCloudComputer for file transfers. Each also lists what is switched on there"
-        f" (Files, Commands, Apps, Apple Notes, iMessage, Obsidian). {_SHELL_ON_A_MAC}"
-        f" {_READ_NEEDS} A machine not connected may be asleep, or Atlas isn't running on it."
-        " Returns the machines, the one seen last first."
-    ),
-    "parameters": {"type": "object", "properties": {}},
-}
+_LIST_MACHINES: JsonObject = schema_from_model(
+    "List the user's registered machines with their machineId, label, kind (desktop), and"
+    " current local-exec connection status. Pass a desktop's machineId to Read (a Mac's to"
+    " Shell) to use that machine instead of the cloud computer, or to CopyToCloudComputer and"
+    " CopyFromCloudComputer for file transfers. Each also lists what is switched on there"
+    f" (Files, Commands, Apps, Apple Notes, iMessage, Obsidian). {_SHELL_ON_A_MAC}"
+    f" {_READ_NEEDS} A machine not connected may be asleep, or Atlas isn't running on it."
+    " Returns the machines, the one seen last first.",
+    EmptyParams,
+)
 
 register(
     "ListMachines",

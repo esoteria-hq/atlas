@@ -4,7 +4,9 @@ log)."""
 
 import json
 from collections.abc import Awaitable
-from typing import cast
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas import config
 from atlas.approvals.card_worth import off_the_cards, undone_in_history
@@ -28,6 +30,7 @@ from atlas.tools.registry import (
     Step,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.rolodex_deletes import (
@@ -464,141 +467,118 @@ def update_rolodex(args: JsonObject, context: ToolContext) -> str | Awaitable[st
     return action(args, context)
 
 
+class RolodexFileItem(BaseModel):
+    path: str = Field(description=str(PATH["description"]))
+    text: str | None = Field(
+        description="The whole file; null deletes it.",
+        json_schema_extra={"type": ["string", "null"]},
+    )
+    version: str | None = Field(
+        default=None,
+        description="The version you read it at (ReadRolodexFile); leave it out for a new file.",
+    )
+
+
+class RolodexEditItem(BaseModel):
+    old: str = Field(description="Text that occurs exactly once in the file.")
+    new: str = Field(description="What replaces it.")
+
+
+class UpdateRolodexParams(BaseModel):
+    action: Literal["write", "edit", "undo", "forget", "log"] = Field(
+        description="What to do: write, edit, undo, forget or log."
+    )
+    files: list[RolodexFileItem] | None = Field(
+        default=None, description="Required for action write: the files, each whole."
+    )
+    path: str | None = Field(
+        default=None, description="Required for action edit: " + str(PATH["description"])
+    )
+    version: str | None = Field(
+        default=None,
+        description="Required for action edit: the version you read the file at (ReadRolodexFile).",
+    )
+    edits: list[RolodexEditItem] | None = Field(
+        default=None, description="Required for action edit: the changes, in order."
+    )
+    change: str | None = Field(
+        default=None,
+        description="Required for action undo: the change's id, from ListRolodexHistory.",
+    )
+    lines: list[str] | None = Field(
+        default=None,
+        description="For action forget, with or instead of pages: words whose lines"
+        " go, a line as written, or a name, address or phone to forget everywhere.",
+    )
+    pages: list[str] | None = Field(
+        default=None,
+        description="For action forget, with or instead of lines: pages to delete"
+        " whole (people/<slug>.md, companies/<slug>.md).",
+    )
+    log_kind: str | None = Field(
+        default=None,
+        alias="kind",
+        description="Required for action log: the heading's kind, as RULES.md"
+        " says (reading, first fill, documents, upload, catch-up, lint, user, merge,"
+        " not kept, own: an address that is the user's own).",
+    )
+    what: str | None = Field(
+        default=None,
+        description="Required for action log: what happened, on one line"
+        " (`dana@x.com: airline help desk`).",
+    )
+    why: str | None = Field(
+        default=None,
+        description="Required for every action but log: why, in a few words, for the history.",
+    )
+    users_word: str | None = Field(default=None, description=str(ROLODEX_PARAMETER["description"]))
+
+
 register(
     "UpdateRolodex",
-    {
-        "description": (
-            "Change the user's Rolodex, its pages on the people, companies and groups they deal"
-            " with, their deals with a story and the topics they share: the user's contacts,"
-            " deleted here too. When the user asks for a page on a deal or a piece of work, make"
-            " it, whatever RULES.md says of when one is made. Pick the action:\n"
-            "- write: write files whole as one change, as RULES.md says pages are kept. A new"
-            " file has no version; a file you change or delete (text null) names the version you"
-            " read. One handle is on one page, so a merge deletes one page and writes the other"
-            " in the same change. Deleting a page with users_word, not in a merge, is the user"
-            " saying to stop keeping it: no later write brings it back without their word. A"
-            " page deleted, not in a merge, takes with it in the same change every page tied to"
-            " it (ListRolodexLinks), each written without the tie.\n"
-            "- edit: replace parts of one file, each old text occurring exactly once.\n"
-            "- undo: put back every file one change from ListRolodexHistory changed. Refused when"
-            " a later change touched the same files.\n"
-            "- forget: forget for good what the user asks the Rolodex to forget, only on their"
-            " ask in their chat, quoted in users_word: every line holding any of lines leaves"
-            " every page, source note and past version, pages (with every source note holding"
-            " any of lines) are deleted the same way, and no later write brings any of it back"
-            " without the user's word. It can't be undone.\n"
-            "- log: add one heading to the end of log.md, its kind and what on one line; the time"
-            " is added for you. " + _LOG_BY_HEADING + "\n"
-            "Every change shows in the Rolodex's history (ListRolodexHistory), with who made it"
-            " and why; a forget also takes what it forgets out of every past version. A change"
-            " is checked: a file changed since the version you read, a page's top block, every"
-            " page's Uncertainties line and each quote against the source note its line cites,"
-            " and RULES.md changes only with users_word; a refusal says what to fix. Only runs"
-            " the user's own words started and the Rolodex reading change the Rolodex: any other"
-            " run is refused, and leaves what it learned with LeaveRolodexNote. Not for facts"
-            " about the user themself, which are memory's. Write what is so: a reminder the user"
-            " set is a reminder (the user set a reminder to call Sarah at 9am), never a call or"
-            " meeting that is set; only a calendar event, or the user saying one is booked, makes"
-            " a meeting. The Rolodex reaches no one, so a"
-            " change saves at once, but a delete waits on the user's approval card, which lists"
-            " what goes: a forget of whole pages, a write deleting a page that is no merge, an"
-            " undo of the change that made a page, or a forget of a line whose words aren't all"
-            " in the user's ask quoted in users_word. When the user asks to delete or forget,"
-            " call this right away: a delete's card is their confirmation and a forget of lines"
-            " in their own words needs none, so never ask first with a question. Returns the"
-            " change's id and each written file's version, the files an undo put back, or what a"
-            " forget took and left: tell the user which lines of which pages went."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": list(_ACTIONS),
-                    "description": "What to do: write, edit, undo, forget or log.",
-                },
-                "files": {
-                    "type": "array",
-                    "description": "Required for action write: the files, each whole.",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "path": PATH,
-                            "text": {
-                                "type": ["string", "null"],
-                                "description": "The whole file; null deletes it.",
-                            },
-                            "version": {
-                                "type": "string",
-                                "description": "The version you read it at (ReadRolodexFile);"
-                                " leave it out for a new file.",
-                            },
-                        },
-                        "required": ["path", "text"],
-                    },
-                },
-                "path": {
-                    **PATH,
-                    "description": "Required for action edit: " + PATH["description"],
-                },
-                "version": {
-                    "type": "string",
-                    "description": "Required for action edit: the version you read the file at"
-                    " (ReadRolodexFile).",
-                },
-                "edits": {
-                    "type": "array",
-                    "description": "Required for action edit: the changes, in order.",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "old": {
-                                "type": "string",
-                                "description": "Text that occurs exactly once in the file.",
-                            },
-                            "new": {"type": "string", "description": "What replaces it."},
-                        },
-                        "required": ["old", "new"],
-                    },
-                },
-                "change": {
-                    "type": "string",
-                    "description": "Required for action undo: the change's id, from"
-                    " ListRolodexHistory.",
-                },
-                "lines": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "For action forget, with or instead of pages: words whose lines"
-                    " go, a line as written, or a name, address or phone to forget everywhere.",
-                },
-                "pages": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "For action forget, with or instead of lines: pages to delete"
-                    " whole (people/<slug>.md, companies/<slug>.md).",
-                },
-                "kind": {
-                    "type": "string",
-                    "description": "Required for action log: the heading's kind, as RULES.md"
-                    " says (reading, first fill, documents, upload, catch-up, lint, user, merge,"
-                    " not kept, own: an address that is the user's own).",
-                },
-                "what": {
-                    "type": "string",
-                    "description": "Required for action log: what happened, on one line"
-                    " (`dana@x.com: airline help desk`).",
-                },
-                "why": {
-                    "type": "string",
-                    "description": "Required for every action but log: why, in a few words, for"
-                    " the history.",
-                },
-                "users_word": ROLODEX_PARAMETER,
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(
+        "Change the user's Rolodex, its pages on the people, companies and groups they deal"
+        " with, their deals with a story and the topics they share: the user's contacts,"
+        " deleted here too. When the user asks for a page on a deal or a piece of work, make"
+        " it, whatever RULES.md says of when one is made. Pick the action:\n"
+        "- write: write files whole as one change, as RULES.md says pages are kept. A new"
+        " file has no version; a file you change or delete (text null) names the version you"
+        " read. One handle is on one page, so a merge deletes one page and writes the other"
+        " in the same change. Deleting a page with users_word, not in a merge, is the user"
+        " saying to stop keeping it: no later write brings it back without their word. A"
+        " page deleted, not in a merge, takes with it in the same change every page tied to"
+        " it (ListRolodexLinks), each written without the tie.\n"
+        "- edit: replace parts of one file, each old text occurring exactly once.\n"
+        "- undo: put back every file one change from ListRolodexHistory changed. Refused when"
+        " a later change touched the same files.\n"
+        "- forget: forget for good what the user asks the Rolodex to forget, only on their"
+        " ask in their chat, quoted in users_word: every line holding any of lines leaves"
+        " every page, source note and past version, pages (with every source note holding"
+        " any of lines) are deleted the same way, and no later write brings any of it back"
+        " without the user's word. It can't be undone.\n"
+        "- log: add one heading to the end of log.md, its kind and what on one line; the time"
+        " is added for you. " + _LOG_BY_HEADING + "\n"
+        "Every change shows in the Rolodex's history (ListRolodexHistory), with who made it"
+        " and why; a forget also takes what it forgets out of every past version. A change"
+        " is checked: a file changed since the version you read, a page's top block, every"
+        " page's Uncertainties line and each quote against the source note its line cites,"
+        " and RULES.md changes only with users_word; a refusal says what to fix. Only runs"
+        " the user's own words started and the Rolodex reading change the Rolodex: any other"
+        " run is refused, and leaves what it learned with LeaveRolodexNote. Not for facts"
+        " about the user themself, which are memory's. Write what is so: a reminder the user"
+        " set is a reminder (the user set a reminder to call Sarah at 9am), never a call or"
+        " meeting that is set; only a calendar event, or the user saying one is booked, makes"
+        " a meeting. The Rolodex reaches no one, so a"
+        " change saves at once, but a delete waits on the user's approval card, which lists"
+        " what goes: a forget of whole pages, a write deleting a page that is no merge, an"
+        " undo of the change that made a page, or a forget of a line whose words aren't all"
+        " in the user's ask quoted in users_word. When the user asks to delete or forget,"
+        " call this right away: a delete's card is their confirmation and a forget of lines"
+        " in their own words needs none, so never ask first with a question. Returns the"
+        " change's id and each written file's version, the files an undo put back, or what a"
+        " forget took and left: tell the user which lines of which pages went.",
+        UpdateRolodexParams,
+    ),
     update_rolodex,
     namespace="atlas",
     step=Step(("update", "your Rolodex"), about=step_words.rolodex),

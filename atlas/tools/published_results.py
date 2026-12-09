@@ -4,6 +4,8 @@ document or deck is also placed as a Drive file (`drive_files.place_published`).
 import json
 from dataclasses import asdict
 
+from pydantic import BaseModel, Field
+
 from atlas.integrations.cloud_computer import (
     CloudComputerError,
     cloud_computer_configured,
@@ -17,7 +19,14 @@ from atlas.tools.document_summaries import SUMMARY
 from atlas.tools.drive_files import DRIVE_ACCOUNT, GOOGLE_FORMAT, SAVE_TO_DRIVE, place_published
 from atlas.tools.folders import in_notepad
 from atlas.tools.publish_checks import check_published
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _NOTEPAD_IS_PRIVATE = (
     "Notepad pages are Atlas's own notes and are never published: write what the user should have"
@@ -89,10 +98,27 @@ async def publish(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+class PublishFileParams(BaseModel):
+    path: str = Field(
+        description="Required. The finished file's path in this task's folder or in ~.",
+    )
+    expected_digest: str | None = Field(
+        default=None,
+        description=(
+            "The version to publish, when a result gave it; it "
+            "is refused if the file changed since."
+        ),
+    )
+    summary: str | None = Field(default=None, description=str(SUMMARY["description"]))
+    save_to_drive: bool | None = Field(default=None, description=str(SAVE_TO_DRIVE["description"]))
+    google_format: bool | None = Field(default=None, description=str(GOOGLE_FORMAT["description"]))
+    drive_account: str | None = Field(default=None, description=str(DRIVE_ACCOUNT["description"]))
+
+
 register(
     "PublishFile",
-    {
-        "description": "Publish a finished task file as a retained downloadable result. "
+    schema_from_model(
+        "Publish a finished task file as a retained downloadable result. "
         "Returns the file, its retained published_id and expected_digest for later authorized "
         "requests, and its checks; "
         "SearchPublishedFiles can find it by name, and CopyToCloudComputer reads that exact"
@@ -106,30 +132,8 @@ register(
         "can't load anything from the internet. Put everything it needs inside the file: "
         "scripts, styles, fonts, and pictures as data. It shows the numbers from when you made "
         "it and can't fetch new ones.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "path": {
-                    "type": "string",
-                    "description": (
-                        "Required. The finished file's path in this task's folder or in ~."
-                    ),
-                },
-                "expected_digest": {
-                    "type": "string",
-                    "description": (
-                        "The version to publish, when a result gave it; it "
-                        "is refused if the file changed since."
-                    ),
-                },
-                "summary": SUMMARY,
-                "save_to_drive": SAVE_TO_DRIVE,
-                "google_format": GOOGLE_FORMAT,
-                "drive_account": DRIVE_ACCOUNT,
-            },
-            "required": ["path"],
-        },
-    },
+        PublishFileParams,
+    ),
     publish,
     check_fn=cloud_computer_configured,
     makes_file=True,

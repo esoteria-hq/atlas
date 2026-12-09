@@ -2,13 +2,46 @@
 
 import json
 from dataclasses import asdict
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.campaign_types import Campaign, strings, words
 from atlas.store import campaign_progress, campaign_work, campaigns
 from atlas.store.prospects import ProspectRow
 from atlas.tools.campaign_skills import unchanged
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
+
+
+class UpdateCampaignPersonParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["assess", "draft"] = Field(
+        description="Required. assess to keep a fit assessment, draft to keep an unsent message."
+    )
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    expected_revision: int = Field(
+        ge=1, description="Required. The campaign's revision as ReadCampaign gave it."
+    )
+    person_id: str = Field(description="Required. The person, from ReadCampaign.")
+    qualifies: bool | None = Field(
+        default=None, description="For assess: whether the person fits the campaign."
+    )
+    reason: str | None = Field(default=None, description="For assess: why, from the evidence.")
+    evidence: list[str] | None = Field(
+        default=None, description="For assess: the evidence fields the judgment rests on."
+    )
+    sequence_step_id: str | None = Field(
+        default=None, description="For draft: the sequence step the message is for."
+    )
+    subject: str | None = Field(default=None, description="For draft: the subject line.")
+    body: str | None = Field(default=None, description="For draft: the message.")
 
 
 def prepare(args: JsonObject, context: ToolContext) -> str:
@@ -128,8 +161,8 @@ def _draft(
 
 register(
     "UpdateCampaignPerson",
-    {
-        "description": "Retain a sourced Atlas fit assessment or an unsent "
+    schema_from_model(
+        "Retain a sourced Atlas fit assessment or an unsent "
         "personalized draft for one "
         "current campaign person. Assessments are judgments, not new "
         "supplier facts. Name available "
@@ -139,60 +172,8 @@ register(
         "accepted research or contact lookups. No sending or permanent preference change occurs. "
         "Not for a reply someone sent (UpdateCampaignReply). Returns the person and the "
         "requirement saved.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["assess", "draft"],
-                    "description": (
-                        "Required. assess to keep a fit assessment, draft to keep an unsent "
-                        "message."
-                    ),
-                },
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "expected_revision": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "description": "Required. The campaign's revision as ReadCampaign gave it.",
-                },
-                "person_id": {
-                    "type": "string",
-                    "description": "Required. The person, from ReadCampaign.",
-                },
-                "qualifies": {
-                    "type": "boolean",
-                    "description": "For assess: whether the person fits the campaign.",
-                },
-                "reason": {
-                    "type": "string",
-                    "description": "For assess: why, from the evidence.",
-                },
-                "evidence": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "For assess: the evidence fields the judgment rests on.",
-                },
-                "sequence_step_id": {
-                    "type": "string",
-                    "description": "For draft: the sequence step the message is for.",
-                },
-                "subject": {
-                    "type": "string",
-                    "description": "For draft: the subject line.",
-                },
-                "body": {
-                    "type": "string",
-                    "description": "For draft: the message.",
-                },
-            },
-            "required": ["action", "campaign_id", "expected_revision", "person_id"],
-            "additionalProperties": False,
-        },
-    },
+        UpdateCampaignPersonParams,
+    ),
     prepare,
     namespace="atlas",
     step=("prepare", "campaign outreach"),

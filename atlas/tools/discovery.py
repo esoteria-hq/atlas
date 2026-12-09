@@ -9,11 +9,19 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
+from pydantic import BaseModel, Field
 
 from atlas.model_providers import PromptSize
 from atlas.store.custom_mcp import SavedMcp
 from atlas.tool_names import OLD_NAMESPACES, current_call, current_name, current_tool_call
-from atlas.tools.registry import NAMESPACES, JsonObject, ToolContext, namespace_of, tool_error
+from atlas.tools.registry import (
+    NAMESPACES,
+    JsonObject,
+    ToolContext,
+    namespace_of,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.toolsets import (
     ASK_USER_QUESTION,
     BROWSER_ASK_USER,
@@ -438,121 +446,110 @@ def find_tool(name: str, context: ToolContext) -> JsonObject | None:
     )
 
 
+class GetDynamicToolsParams(BaseModel):
+    namespace: str | None = Field(
+        default=None,
+        description="Dynamic namespace to inspect, e.g. atlas, an app such as"
+        " linear, or a connector's id.",
+    )
+    toolName: str | None = Field(
+        default=None,
+        description="Tool name within the namespace. Requires namespace to be set.",
+    )
+    pattern: str | None = Field(
+        default=None,
+        max_length=256,
+        description="RE2 regex pattern to search namespace and tool names (max 256"
+        " chars). Optionally combine with namespace to scope the search.",
+    )
+
+
+class McpDetailsItem(BaseModel):
+    description: str = Field(
+        description="Short plain-language description of what this call"
+        " will do. One sentence naming the outcome and where it applies"
+        " (channel, page, file, or service) when known. Do not include tool"
+        " names, argument keys, or JSON."
+    )
+
+
+class CallDynamicToolParams(BaseModel):
+    namespace: str = Field(
+        description="Dynamic namespace hosting the tool, e.g. an app or a connector. Required."
+    )
+    toolName: str = Field(description="Name of the tool to invoke.")
+    mcpDetails: McpDetailsItem | None = Field(
+        default=None,
+        description="Connector-specific call metadata. Set this only when invoking"
+        " a tool from an external connector namespace; omit it for first-party tools"
+        " in Atlas's namespaces.",
+    )
+    write_to_file: bool | None = Field(
+        default=None,
+        description="When true, the tool's result is written to a file under"
+        " saved/ in Atlas's files instead of being returned inline, regardless of its"
+        " size; the result then reports the file path, size, and line count. Use it"
+        " when you expect a large result that you want to read selectively or pass on"
+        " to another tool by path.",
+    )
+    arguments: dict[str, Any] | None = Field(
+        default=None,
+        description="Arguments to pass to the tool, as described by the tool descriptor.",
+    )
+
+
 SCHEMAS: dict[str, JsonObject] = {
-    GET_DYNAMIC_TOOLS: {
-        "description": (
-            "Discover and inspect tools available through dynamic namespaces, e.g. Atlas's own"
-            " tools, an app's tools or a connector's.\n\n"
-            '1. {"namespace":"<id>"}: returns full input schemas and full descriptions for every'
-            " tool in that namespace.\n"
-            '2. {"namespace":"<id>","toolName":"<name>"}: returns the full schema and full'
-            " description for one tool.\n"
-            '3. {"pattern":"<regex>"}: searches namespace and tool names across all namespaces'
-            " using RE2 syntax.\n"
-            '4. {"namespace":"<id>","pattern":"<regex>"}: searches tool names within that'
-            " namespace.\n"
-            "5. No arguments: returns the full catalog. Prefer a namespace or pattern when"
-            " possible.\n\n"
-            "Pattern-search and catalog results shorten long descriptions to 200 characters,"
-            ' ending with "... [truncated]". Namespace and single-tool lookups always return the'
-            " complete description, so fetch the tool directly when you need the full text.\n"
-            "The response includes namespaceStatus for connector-backed namespaces; do not treat"
-            ' namespaces in "needsAuth" or "error" states as usable.\n'
-            "Always call this tool to discover a tool's schema before calling it with"
-            " CallDynamicTool.\n\n"
-            'First-party Atlas tools: the namespace "atlas" lists Atlas\'s own tools available on'
-            " demand, and one namespace per app (google, microsoft, slack, notion, linear, figma,"
-            " github, instantly, finance, calendar, mac, email, apps, cloud-computer), research"
-            " and atlas-data list the rest. Discover their schemas here, then invoke them via"
-            " CallDynamicTool; they run natively with their own approvals and rendering.\n\n"
-            'Connector authentication: a namespace whose namespaceStatus is "needsAuth" stays'
-            " unusable until the user reconnects it. Ask the user to reconnect it in Connectors"
-            " instead of refetching this descriptor; it is already added, so never propose"
-            " adding it.\n\n"
-            "Returns the matching namespaces and tools; it runs nothing and grants no"
-            " permission."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "namespace": {
-                    "type": "string",
-                    "description": "Dynamic namespace to inspect, e.g. atlas, an app such as"
-                    " linear, or a connector's id.",
-                },
-                "toolName": {
-                    "type": "string",
-                    "description": "Tool name within the namespace. Requires namespace to be set.",
-                },
-                "pattern": {
-                    "type": "string",
-                    "maxLength": 256,
-                    "description": "RE2 regex pattern to search namespace and tool names (max 256"
-                    " chars). Optionally combine with namespace to scope the search.",
-                },
-            },
-        },
-    },
-    CALL_DYNAMIC_TOOL: {
-        "description": (
-            "Invoke one tool from a dynamic namespace, e.g. an app's or a connector's."
-            " IMPORTANT: Always call GetDynamicTools for this namespace/tool before calling to"
-            " ensure correct parameters. Set mcpDetails only for tools from external connector"
-            " namespaces; omit it for first-party tools in Atlas's namespaces.\n\n"
-            "Example:\n"
-            "{\n"
-            '  "namespace": "my-namespace",\n'
-            '  "toolName": "search",\n'
-            '  "mcpDetails": { "description": "Search the public docs for the example API" },\n'
-            '  "arguments": { "query": "example", "limit": 10 }\n'
-            "}\n\n"
-            'Set "write_to_file": true to have the result written to a file under saved/ in'
-            " Atlas's files instead of returned inline, regardless of its size; you then get back"
-            " the file path, size, and line count. Prefer it for results you expect to be large"
-            " and want to read selectively or hand to another tool by path.\n\n"
-            "The call meets the same approvals as calling the tool directly. Returns the tool's"
-            " result, or the saved file's path."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "namespace": {
-                    "type": "string",
-                    "description": "Dynamic namespace hosting the tool, e.g. an app or a"
-                    " connector. Required.",
-                },
-                "toolName": {"type": "string", "description": "Name of the tool to invoke."},
-                "mcpDetails": {
-                    "type": "object",
-                    "properties": {
-                        "description": {
-                            "type": "string",
-                            "description": "Short plain-language description of what this call"
-                            " will do. One sentence naming the outcome and where it applies"
-                            " (channel, page, file, or service) when known. Do not include tool"
-                            " names, argument keys, or JSON.",
-                        }
-                    },
-                    "required": ["description"],
-                    "description": "Connector-specific call metadata. Set this only when invoking"
-                    " a tool from an external connector namespace; omit it for first-party tools"
-                    " in Atlas's namespaces.",
-                },
-                "write_to_file": {
-                    "type": "boolean",
-                    "description": "When true, the tool's result is written to a file under"
-                    " saved/ in Atlas's files instead of being returned inline, regardless of its"
-                    " size; the result then reports the file path, size, and line count. Use it"
-                    " when you expect a large result that you want to read selectively or pass on"
-                    " to another tool by path.",
-                },
-                "arguments": {
-                    "type": "object",
-                    "description": "Arguments to pass to the tool, as described by the tool"
-                    " descriptor.",
-                },
-            },
-            "required": ["namespace", "toolName"],
-        },
-    },
+    GET_DYNAMIC_TOOLS: schema_from_model(
+        "Discover and inspect tools available through dynamic namespaces, e.g. Atlas's own"
+        " tools, an app's tools or a connector's.\n\n"
+        '1. {"namespace":"<id>"}: returns full input schemas and full descriptions for every'
+        " tool in that namespace.\n"
+        '2. {"namespace":"<id>","toolName":"<name>"}: returns the full schema and full'
+        " description for one tool.\n"
+        '3. {"pattern":"<regex>"}: searches namespace and tool names across all namespaces'
+        " using RE2 syntax.\n"
+        '4. {"namespace":"<id>","pattern":"<regex>"}: searches tool names within that'
+        " namespace.\n"
+        "5. No arguments: returns the full catalog. Prefer a namespace or pattern when"
+        " possible.\n\n"
+        "Pattern-search and catalog results shorten long descriptions to 200 characters,"
+        ' ending with "... [truncated]". Namespace and single-tool lookups always return the'
+        " complete description, so fetch the tool directly when you need the full text.\n"
+        "The response includes namespaceStatus for connector-backed namespaces; do not treat"
+        ' namespaces in "needsAuth" or "error" states as usable.\n'
+        "Always call this tool to discover a tool's schema before calling it with"
+        " CallDynamicTool.\n\n"
+        'First-party Atlas tools: the namespace "atlas" lists Atlas\'s own tools available on'
+        " demand, and one namespace per app (google, microsoft, slack, notion, linear, figma,"
+        " github, instantly, finance, calendar, mac, email, apps, cloud-computer), research"
+        " and atlas-data list the rest. Discover their schemas here, then invoke them via"
+        " CallDynamicTool; they run natively with their own approvals and rendering.\n\n"
+        'Connector authentication: a namespace whose namespaceStatus is "needsAuth" stays'
+        " unusable until the user reconnects it. Ask the user to reconnect it in Connectors"
+        " instead of refetching this descriptor; it is already added, so never propose"
+        " adding it.\n\n"
+        "Returns the matching namespaces and tools; it runs nothing and grants no"
+        " permission.",
+        GetDynamicToolsParams,
+    ),
+    CALL_DYNAMIC_TOOL: schema_from_model(
+        "Invoke one tool from a dynamic namespace, e.g. an app's or a connector's."
+        " IMPORTANT: Always call GetDynamicTools for this namespace/tool before calling to"
+        " ensure correct parameters. Set mcpDetails only for tools from external connector"
+        " namespaces; omit it for first-party tools in Atlas's namespaces.\n\n"
+        "Example:\n"
+        "{\n"
+        '  "namespace": "my-namespace",\n'
+        '  "toolName": "search",\n'
+        '  "mcpDetails": { "description": "Search the public docs for the example API" },\n'
+        '  "arguments": { "query": "example", "limit": 10 }\n'
+        "}\n\n"
+        'Set "write_to_file": true to have the result written to a file under saved/ in'
+        " Atlas's files instead of returned inline, regardless of its size; you then get back"
+        " the file path, size, and line count. Prefer it for results you expect to be large"
+        " and want to read selectively or hand to another tool by path.\n\n"
+        "The call meets the same approvals as calling the tool directly. Returns the tool's"
+        " result, or the saved file's path.",
+        CallDynamicToolParams,
+    ),
 }

@@ -2,12 +2,48 @@
 
 import json
 from datetime import UTC, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from atlas.config import rep_timezone
 from atlas.store import execution_cards, routine_deliveries, routine_memory, routine_recovery, tasks
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import JsonObject, ToolContext, register, schema_from_model, tool_error
+
+
+class UpdateRoutineProgressParams(BaseModel):
+    action: Literal["read", "update", "delivered"] = Field(
+        description="Required. read, update or delivered."
+    )
+    offset: int | None = Field(
+        default=None,
+        description="read: the processed-item offset; delivered: the delivery "
+        "offset (next_offset).",
+    )
+    unfinished_task: str | None = Field(
+        default=None,
+        description="Read one retained unfinished task with paginated progress.",
+    )
+    quiet: bool | None = Field(
+        default=None,
+        description="Updates start quiet; set quiet=false for a verified finding worth showing.",
+    )
+    processed_items: list[str] | None = Field(
+        default=None,
+        description="For update: the ids of items you verified you've handled.",
+    )
+    pending_items: list[str] | None = Field(
+        default=None,
+        description="For update: the ids of items still unfinished.",
+    )
+    notes: str | None = Field(
+        default=None, description="For update: notes for later runs, with evidence."
+    )
+    resolved_tasks: list[str] | None = Field(
+        default=None, description="Prior failed/stopped tasks verified resolved."
+    )
 
 
 def progress(args: JsonObject, context: ToolContext) -> str:
@@ -187,80 +223,35 @@ def read_progress(args: JsonObject, context: ToolContext, card: execution_cards.
 
 register(
     "UpdateRoutineProgress",
-    {
-        "description": (
-            "This routine's own memory across runs and what it delivered. Works only on the "
-            "routine this run belongs to: not for changing the routine itself (UpdateRoutine). "
-            "Returns, for read, what earlier runs recorded and the retries used; for delivered, "
-            "a page of deliveries and next_offset; for update, that it is kept.\n"
-            "- read: what earlier runs recorded (processed items, unfinished items, notes), to "
-            "compare against.\n"
-            "- update, before you finish: processed_items (ids you verified you've handled), "
-            "pending_items (still unfinished), notes with evidence, and resolved_tasks (earlier "
-            "failed or stopped runs you verified are now resolved). Updates are saved only if the "
-            "run finishes successfully. Record an external action as done only when you've "
-            "confirmed it happened.\n"
-            "- delivered: the full text of what this routine delivered over the past 7 days, "
-            "newest first, each with when it was delivered: the results shown to the user and "
-            "the lines told in the chat the routine came from. Quiet runs delivered nothing. "
-            "Pages of 20; pass next_offset as offset for more.\n"
-            "- quiet: a run with nothing to report (nothing found, nothing changed, no file "
-            "made) sets quiet=true and finishes without a card; set quiet=false for a verified "
-            "finding worth showing. The routine's instruction says what is worth showing and "
-            "what happens when nothing is new: a reminder it asks for is always shown.\n"
-            "- failures: record every unsuccessful attempt in notes, with what failed and when. A "
-            "passing failure that a later look can fix stays quiet: finish quiet; for a "
-            "one-off check move its next run later with routine update (at), and for a "
-            "schedule whose result can't wait bring its next run earlier (next_run). Show it "
-            "when it means a promised result won't arrive or won't arrive in time, when trying "
-            "again can't help any more, or when the user has to do something (a sign-in, a "
-            "permission, a decision)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["read", "update", "delivered"],
-                    "description": "Required. read, update or delivered.",
-                },
-                "offset": {
-                    "type": "integer",
-                    "description": "read: the processed-item offset; delivered: the delivery "
-                    "offset (next_offset).",
-                },
-                "unfinished_task": {
-                    "type": "string",
-                    "description": "Read one retained unfinished task with paginated progress.",
-                },
-                "quiet": {
-                    "type": "boolean",
-                    "description": "Updates start quiet; set quiet=false for a verified "
-                    "finding worth showing.",
-                },
-                "processed_items": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": ("For update: the ids of items you verified you've handled."),
-                },
-                "pending_items": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "For update: the ids of items still unfinished.",
-                },
-                "notes": {
-                    "type": "string",
-                    "description": "For update: notes for later runs, with evidence.",
-                },
-                "resolved_tasks": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Prior failed/stopped tasks verified resolved.",
-                },
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(
+        "This routine's own memory across runs and what it delivered. Works only on the "
+        "routine this run belongs to: not for changing the routine itself (UpdateRoutine). "
+        "Returns, for read, what earlier runs recorded and the retries used; for delivered, "
+        "a page of deliveries and next_offset; for update, that it is kept.\n"
+        "- read: what earlier runs recorded (processed items, unfinished items, notes), to "
+        "compare against.\n"
+        "- update, before you finish: processed_items (ids you verified you've handled), "
+        "pending_items (still unfinished), notes with evidence, and resolved_tasks (earlier "
+        "failed or stopped runs you verified are now resolved). Updates are saved only if the "
+        "run finishes successfully. Record an external action as done only when you've "
+        "confirmed it happened.\n"
+        "- delivered: the full text of what this routine delivered over the past 7 days, "
+        "newest first, each with when it was delivered: the results shown to the user and "
+        "the lines told in the chat the routine came from. Quiet runs delivered nothing. "
+        "Pages of 20; pass next_offset as offset for more.\n"
+        "- quiet: a run with nothing to report (nothing found, nothing changed, no file "
+        "made) sets quiet=true and finishes without a card; set quiet=false for a verified "
+        "finding worth showing. The routine's instruction says what is worth showing and "
+        "what happens when nothing is new: a reminder it asks for is always shown.\n"
+        "- failures: record every unsuccessful attempt in notes, with what failed and when. A "
+        "passing failure that a later look can fix stays quiet: finish quiet; for a "
+        "one-off check move its next run later with routine update (at), and for a "
+        "schedule whose result can't wait bring its next run earlier (next_run). Show it "
+        "when it means a promised result won't arrive or won't arrive in time, when trying "
+        "again can't help any more, or when the user has to do something (a sign-in, a "
+        "permission, a decision).",
+        UpdateRoutineProgressParams,
+    ),
     progress,
     namespace="atlas",
     step=("check", "this routine's progress"),

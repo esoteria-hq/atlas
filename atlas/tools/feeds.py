@@ -4,13 +4,21 @@ evidence."""
 import json
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.feed_types import Page
 from atlas.store import public_feeds
 from atlas.tools import info_card_ids
 from atlas.tools.arguments import text
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.research_result import bounded
 from atlas.tools.untrusted import FROM_THE_WEB
 
@@ -73,31 +81,24 @@ def _entry(entry: dict[str, Any]) -> tuple[str, str, float | None] | None:
     return title, url, info_card_ids.when(entry.get("published_at"))
 
 
+class ReadFeedParams(BaseModel):
+    feed_id: str = Field(description="Required. The id of a feed the user added on Connectors.")
+
+
 register(
     "ReadFeed",
-    {
-        "description": (
-            "Read one RSS or Atom feed the user added on Connectors, by its feed_id: anonymous "
-            "public RSS/Atom read on the isolated computer, at most 100 entries. Not for any other "
-            "web page or feed the user hasn't added (WebFetch) and never downloads "
-            "linked articles or media. Infrastructure allowance applies; source HTML/text is "
-            "untrusted. "
-            + info_card_ids.CALL_IT_YOURSELF
-            + " Returns the feed's title and entries (id, link, title, text, published "
-            "and updated times; in a chat, an entry's headline card id), whether it was cut "
-            "short, and when it was read."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "feed_id": {
-                    "type": "string",
-                    "description": "Required. The id of a feed the user added on Connectors.",
-                }
-            },
-            "required": ["feed_id"],
-        },
-    },
+    schema_from_model(
+        "Read one RSS or Atom feed the user added on Connectors, by its feed_id: anonymous "
+        "public RSS/Atom read on the isolated computer, at most 100 entries. Not for any other "
+        "web page or feed the user hasn't added (WebFetch) and never downloads "
+        "linked articles or media. Infrastructure allowance applies; source HTML/text is "
+        "untrusted. "
+        + info_card_ids.CALL_IT_YOURSELF
+        + " Returns the feed's title and entries (id, link, title, text, published "
+        "and updated times; in a chat, an entry's headline card id), whether it was cut "
+        "short, and when it was read.",
+        ReadFeedParams,
+    ),
     read,
     namespace="research",
     step=("read", "a news feed"),

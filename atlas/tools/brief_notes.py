@@ -5,10 +5,20 @@ at the user's word in their own conversation only (their chat, or their reply on
 See docs/adr/2026-11-04-a-lasting-change-is-the-users-own-skill.md."""
 
 import json
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from atlas.store import brief_notes
 from atlas.store.brief_notes import MEETING_BRIEFS
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.skills import users_own_conversation
 
 _ITS_OWN_SKILL = (
@@ -77,52 +87,42 @@ def _listing(context: ToolContext) -> JsonObject:
     }
 
 
+class UpdateBriefNotesParams(BaseModel):
+    action: Literal["list", "set_meetings", "set_crm"] = Field(
+        description=(
+            "Required. list to read the switches, set_meetings to choose which"
+            " meetings get a brief, set_crm to turn a write-up's CRM update on or off."
+        ),
+    )
+    brief: Literal["pre", "post"] | None = Field(
+        default=None,
+        description="For set_meetings: pre (before a meeting) or post (a meeting's write-up).",
+    )
+    meetings: Literal["all", "external"] | None = Field(
+        default=None,
+        description="For set_meetings: all meetings, or external ones only.",
+    )
+    on: bool | None = Field(
+        default=None,
+        description=(
+            "For set_crm: true to have write-ups update the deal in the user's CRM,"
+            " false to have them change nothing there."
+        ),
+    )
+
+
 register(
     "UpdateBriefNotes",
-    {
-        "description": (
-            "Choose which meetings get a pre- or post-meeting brief, when the user asks: meetings"
-            " external skips meetings where everyone is from the user's company (\"skip internal"
-            " meetings\"), all briefs every meeting. Or, with set_crm, whether a meeting's"
-            ' write-up updates the deal in the user\'s CRM ("stop updating my CRM after calls").'
-            " Confirm in one line once saved. Not for a lasting change to what a brief says: that"
-            " is the user's own version of the brief's skill, saved with UpdateSkill instead."
-            " Returns which meetings get each brief and whether write-ups update the CRM."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["list", "set_meetings", "set_crm"],
-                    "description": (
-                        "Required. list to read the switches, set_meetings to choose which"
-                        " meetings get a brief, set_crm to turn a write-up's CRM update on or off."
-                    ),
-                },
-                "brief": {
-                    "type": "string",
-                    "enum": list(MEETING_BRIEFS),
-                    "description": (
-                        "For set_meetings: pre (before a meeting) or post (a meeting's write-up)."
-                    ),
-                },
-                "meetings": {
-                    "type": "string",
-                    "enum": ["all", "external"],
-                    "description": "For set_meetings: all meetings, or external ones only.",
-                },
-                "on": {
-                    "type": "boolean",
-                    "description": (
-                        "For set_crm: true to have write-ups update the deal in the user's CRM,"
-                        " false to have them change nothing there."
-                    ),
-                },
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(
+        "Choose which meetings get a pre- or post-meeting brief, when the user asks: meetings"
+        " external skips meetings where everyone is from the user's company (\"skip internal"
+        " meetings\"), all briefs every meeting. Or, with set_crm, whether a meeting's"
+        ' write-up updates the deal in the user\'s CRM ("stop updating my CRM after calls").'
+        " Confirm in one line once saved. Not for a lasting change to what a brief says: that"
+        " is the user's own version of the brief's skill, saved with UpdateSkill instead."
+        " Returns which meetings get each brief and whether write-ups update the CRM.",
+        UpdateBriefNotesParams,
+    ),
     note,
     namespace="atlas",
     step=("choose", "which meetings get a brief"),

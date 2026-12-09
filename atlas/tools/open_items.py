@@ -5,7 +5,9 @@ import hashlib
 import json
 import re
 import sqlite3
-from typing import cast
+from typing import Annotated, Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.source_refs import read_sources
 from atlas.store import open_item_cards, open_item_sources, open_items_file, rounds, tasks
@@ -13,7 +15,15 @@ from atlas.store import open_items as document
 from atlas.tool_names import current_name
 from atlas.tools import chat_items
 from atlas.tools.open_item_words import DESCRIPTION
-from atlas.tools.registry import Effects, InARun, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    InARun,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.second_items import found_first, made_meanwhile
 from atlas.tools.second_items import key as _key
 from atlas.tools.second_items import shown as _shown
@@ -538,117 +548,93 @@ def _told(
     return "\n\n".join(told)
 
 
+class UpdateOpenItemsParams(BaseModel):
+    action: Literal["read", "write", "close", "search_closed", "withdraw_card"] = Field(
+        description="Required. read, write, close, search_closed or withdraw_card."
+    )
+    block: str | None = Field(
+        default=None,
+        max_length=6000,
+        description=(
+            "For write: the item's whole block, its lines in the order above, then its notes."
+        ),
+    )
+    old_string: str | None = Field(
+        default=None,
+        max_length=6000,
+        description=(
+            "For write instead of block: text that appears exactly once in the "
+            "item's block as read gives it."
+        ),
+    )
+    new_string: str | None = Field(
+        default=None,
+        max_length=6000,
+        description="For write with old_string: the text to put in its place.",
+    )
+    version: int | None = Field(
+        default=None,
+        description=(
+            "For write of an item that exists: the version its read or your last write of it gave."
+        ),
+    )
+    separate_from: list[Annotated[str, Field(max_length=100)]] | None = Field(
+        default=None,
+        max_length=10,
+        description=(
+            "For write of a new item: the open items a refused write gave back that "
+            "it is really another thing than, by id."
+        ),
+    )
+    remove_sources: list[Annotated[str, Field(max_length=900)]] | None = Field(
+        default=None,
+        max_length=30,
+        description=(
+            "For write: sources to take off the item, each as its block shows it "
+            "(kind · account · id). With the item's id and version and no block, "
+            "the write takes them off and changes nothing else."
+        ),
+    )
+    id: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "For read of one item, write of an item that exists, close and "
+            "withdraw_card: the item's id."
+        ),
+    )
+    why: str | None = Field(
+        default=None,
+        max_length=120,
+        description="For close: done, not needed, dropped, or merged into <id>.",
+    )
+    query: str | None = Field(
+        default=None,
+        max_length=200,
+        description="For search_closed: words to find a closed item by.",
+    )
+    evidence: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="Required for write and close: what shows the change, in a sentence.",
+    )
+    card: str | None = Field(
+        default=None,
+        max_length=100,
+        description="For withdraw_card: the live card's id, or a waiting draft's approval_id.",
+    )
+    reason: str | None = Field(
+        default=None,
+        max_length=500,
+        description=(
+            "For withdraw_card: why its ask is done or no longer applies, in the user's terms."
+        ),
+    )
+
+
 register(
     "UpdateOpenItems",
-    {
-        "description": DESCRIPTION,
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": [
-                        "read",
-                        "write",
-                        "close",
-                        "search_closed",
-                        "withdraw_card",
-                    ],
-                    "description": (
-                        "Required. read, write, close, search_closed or withdraw_card."
-                    ),
-                },
-                "block": {
-                    "type": "string",
-                    "maxLength": 6000,
-                    "description": (
-                        "For write: the item's whole block, its lines in the order above, then "
-                        "its notes."
-                    ),
-                },
-                "old_string": {
-                    "type": "string",
-                    "maxLength": 6000,
-                    "description": (
-                        "For write instead of block: text that appears exactly once in the "
-                        "item's block as read gives it."
-                    ),
-                },
-                "new_string": {
-                    "type": "string",
-                    "maxLength": 6000,
-                    "description": "For write with old_string: the text to put in its place.",
-                },
-                "version": {
-                    "type": "integer",
-                    "description": (
-                        "For write of an item that exists: the version its read or your last "
-                        "write of it gave."
-                    ),
-                },
-                "separate_from": {
-                    "type": "array",
-                    "maxItems": 10,
-                    "items": {"type": "string", "maxLength": 100},
-                    "description": (
-                        "For write of a new item: the open items a refused write gave back that "
-                        "it is really another thing than, by id."
-                    ),
-                },
-                "remove_sources": {
-                    "type": "array",
-                    "maxItems": 30,
-                    "items": {"type": "string", "maxLength": 900},
-                    "description": (
-                        "For write: sources to take off the item, each as its block shows it "
-                        "(kind · account · id). With the item's id and version and no block, "
-                        "the write takes them off and changes nothing else."
-                    ),
-                },
-                "id": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "description": (
-                        "For read of one item, write of an item that exists, close and "
-                        "withdraw_card: the item's id."
-                    ),
-                },
-                "why": {
-                    "type": "string",
-                    "maxLength": 120,
-                    "description": ("For close: done, not needed, dropped, or merged into <id>."),
-                },
-                "query": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": "For search_closed: words to find a closed item by.",
-                },
-                "evidence": {
-                    "type": "string",
-                    "maxLength": 2000,
-                    "description": (
-                        "Required for write and close: what shows the change, in a sentence."
-                    ),
-                },
-                "card": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "description": (
-                        "For withdraw_card: the live card's id, or a waiting draft's approval_id."
-                    ),
-                },
-                "reason": {
-                    "type": "string",
-                    "maxLength": 500,
-                    "description": (
-                        "For withdraw_card: why its ask is done or no "
-                        "longer applies, in the user's terms."
-                    ),
-                },
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(DESCRIPTION, UpdateOpenItemsParams),
     open_items,
     namespace="atlas",
     step=("check", "pending work"),

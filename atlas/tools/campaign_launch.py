@@ -6,6 +6,7 @@ from dataclasses import asdict, replace
 from datetime import datetime
 
 import httpx
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.approvals import mailbox_readiness
 from atlas.business_address import business_address, footer
@@ -28,7 +29,15 @@ from atlas.tools.campaign_execution import displayed, leaves_work_waiting, run
 from atlas.tools.connected import selected_connection, using
 from atlas.tools.email_send import NO_ADDRESS
 from atlas.tools.instantly import atlas_workspace
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -302,10 +311,20 @@ def _same(
         raise ValueError("Current recipients or draft evidence changed before provider dispatch.")
 
 
+class LaunchCampaignParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    expected_revision: int = Field(
+        ge=1,
+        description="Required. The campaign's revision as ReadCampaign gave it.",
+    )
+
+
 register(
     "LaunchCampaign",
-    {
-        "description": "Create a paused owned Instantly campaign using exact current "
+    schema_from_model(
+        "Create a paused owned Instantly campaign using exact current "
         "personalized sequence drafts and an explicit sending window, then launch it. "
         + REACHES_PEOPLE
         + " Activation stays within authenticated sending scope. Persist external IDs and "
@@ -314,23 +333,8 @@ register(
         "required evidence. Not for a campaign made with CreateInstantlyCampaign "
         "(LaunchInstantlyCampaign). Returns the launch's status and result with the Instantly "
         "campaign id, or what it waits for (its card, or mailboxes still warming up).",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "expected_revision": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "description": "Required. The campaign's revision as ReadCampaign gave it.",
-                },
-            },
-            "required": ["campaign_id", "expected_revision"],
-            "additionalProperties": False,
-        },
-    },
+        LaunchCampaignParams,
+    ),
     launch,
     needs=Account("instantly"),
     ends_run=leaves_work_waiting,

@@ -2,7 +2,9 @@
 
 import json
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
 
 from atlas import config
 from atlas.connections import research_cursors
@@ -17,6 +19,7 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.research_result import bounded
@@ -110,7 +113,37 @@ _ITEMS = (
     + " Returns items (id, link, type, title, author, time, text, score; in a chat, a story's "
     "headline card id), and any problems or whether the list was cut short."
 )
-_TOOLS: tuple[tuple[str, Words, StatusKind | None, Any, str, JsonObject], ...] = (
+
+
+class ListHackerNewsStoriesParams(BaseModel):
+    kind: Literal["top", "new"] = Field(
+        description="Required. top for the front page's stories, new for the newest."
+    )
+    limit: int | None = Field(
+        default=None, description="Optional. How many stories, 1 to 50; default 10."
+    )
+
+
+class SearchHackerNewsParams(BaseModel):
+    query: str = Field(description="Required. What to search for, at most 1000 characters.")
+    limit: int | None = Field(
+        default=None, description="Optional. How many stories, 1 to 50; default 10."
+    )
+    cursor: str | None = Field(
+        default=None,
+        description="Optional. The next_cursor this tool returned for the same query "
+        "and limit, to read the next page.",
+    )
+
+
+class ReadHackerNewsItemParams(BaseModel):
+    id: str = Field(description="Required. The item's numeric id (as in item?id=42), not a link.")
+    limit: int | None = Field(
+        default=None, description="Optional. How many comments, 1 to 100; default 30."
+    )
+
+
+_TOOLS: tuple[tuple[str, Words, StatusKind | None, Any, str, type[BaseModel]], ...] = (
     (
         "ListHackerNewsStories",
         ("check", "Hacker News"),
@@ -121,17 +154,7 @@ _TOOLS: tuple[tuple[str, Words, StatusKind | None, Any, str, JsonObject], ...] =
         + _RULES
         + " "
         + _ITEMS,
-        {
-            "kind": {
-                "type": "string",
-                "enum": ["top", "new"],
-                "description": "Required. top for the front page's stories, new for the newest.",
-            },
-            "limit": {
-                "type": "integer",
-                "description": "Optional. How many stories, 1 to 50; default 10.",
-            },
-        },
+        ListHackerNewsStoriesParams,
     ),
     (
         "SearchHackerNews",
@@ -141,21 +164,7 @@ _TOOLS: tuple[tuple[str, Words, StatusKind | None, Any, str, JsonObject], ...] =
         "Search public Hacker News stories by words, one page; the search index can lag behind "
         "the newest items. Not for one known item (ReadHackerNewsItem) or today's front page "
         "(ListHackerNewsStories). " + _RULES + " " + _ITEMS + " Also next_cursor for another page.",
-        {
-            "query": {
-                "type": "string",
-                "description": "Required. What to search for, at most 1000 characters.",
-            },
-            "limit": {
-                "type": "integer",
-                "description": "Optional. How many stories, 1 to 50; default 10.",
-            },
-            "cursor": {
-                "type": "string",
-                "description": "Optional. The next_cursor this tool returned for the same query "
-                "and limit, to read the next page.",
-            },
-        },
+        SearchHackerNewsParams,
     ),
     (
         "ReadHackerNewsItem",
@@ -167,29 +176,13 @@ _TOOLS: tuple[tuple[str, Words, StatusKind | None, Any, str, JsonObject], ...] =
         + _RULES
         + " Returns the item as story, its comments, whether the tree was cut short, and any "
         "items that could not be read.",
-        {
-            "id": {
-                "type": "string",
-                "description": "Required. The item's numeric id (as in item?id=42), not a link.",
-            },
-            "limit": {
-                "type": "integer",
-                "description": "Optional. How many comments, 1 to 100; default 30.",
-            },
-        },
+        ReadHackerNewsItemParams,
     ),
 )
-for _name, _words, _status, _handler, _description, _arguments in _TOOLS:
+for _name, _words, _status, _handler, _description, _params in _TOOLS:
     register(
         _name,
-        {
-            "description": _description,
-            "parameters": {
-                "type": "object",
-                "properties": _arguments,
-                "required": [next(iter(_arguments))],
-            },
-        },
+        schema_from_model(_description, _params),
         _handler,
         check_fn=lambda: config.public_research_enabled("hacker_news"),
         namespace="research",

@@ -6,6 +6,7 @@ import json
 from typing import Literal, cast
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.approvals import approvals
 from atlas.connections import crm_changes
@@ -21,7 +22,15 @@ from atlas.tools.arguments import text
 from atlas.tools.call_targets import Found, Target
 from atlas.tools.connected import acting, listed, reachable_from
 from atlas.tools.proposed_cards import ProposedCard, proposes
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 type _Subject = Literal["person", "deal"]
 
@@ -193,65 +202,61 @@ def _called(reach: Reach, crm: str) -> bool:
     )
 
 
-_CHANGES: JsonObject = {
-    "type": "object",
-    "properties": {
-        "stage": {
-            "type": "string",
-            "description": "A deal's stage, as its pipeline in the CRM names it.",
-        },
-        "amount": {"type": "string", "description": "A deal's amount, a number such as 25000."},
-        "close_date": {
-            "type": "string",
-            "description": "A deal's close date, year first: 2026-11-30.",
-        },
-        "next_step": {"type": "string", "description": "A deal's next step, in words."},
-        "title": {"type": "string", "description": "A person's job title."},
-        "phone": {"type": "string", "description": "A person's phone number."},
-        "company": {"type": "string", "description": "A person's company, as written."},
-    },
-}
+class CrmChangesParams(BaseModel):
+    stage: str | None = Field(
+        default=None,
+        description="A deal's stage, as its pipeline in the CRM names it.",
+    )
+    amount: str | None = Field(
+        default=None,
+        description="A deal's amount, a number such as 25000.",
+    )
+    close_date: str | None = Field(
+        default=None,
+        description="A deal's close date, year first: 2026-11-30.",
+    )
+    next_step: str | None = Field(default=None, description="A deal's next step, in words.")
+    title: str | None = Field(default=None, description="A person's job title.")
+    phone: str | None = Field(default=None, description="A person's phone number.")
+    company: str | None = Field(default=None, description="A person's company, as written.")
+
+
+class EditCrmRecordParams(BaseModel):
+    record: str = Field(description=f"The record to change: {_RECORD}.")
+    crm: str | None = Field(
+        default=None,
+        description="Usually left out: the record's CRM link on its page names"
+        " its account. Give it when the record is in several accounts, by the"
+        " connection id the refusal lists, or when the user named one: its"
+        " address, the CRM's name or the account's name.",
+    )
+    changes: CrmChangesParams | None = Field(
+        default=None,
+        description="Each field to change, with its new value.",
+    )
+    note: str | None = Field(
+        default=None,
+        description="A note to add to the record in the CRM, in the user's words.",
+    )
+
 
 register(
     "EditCrmRecord",
-    {
-        "description": (
-            "Change a deal or person in the user's CRM (HubSpot, Salesforce or Pipedrive): a"
-            " deal's stage, amount, close date or next step, a person's title, phone or"
-            " company, or a note added to either. Keeping the CRM current is your job: an edit"
-            " the user asked for, or one their routine or your own work finds is due, runs at"
-            " once with provider read-back. If the user asked to review"
-            " first, show the CRM action card and wait for the user's yes on it. Only the"
-            " user's own records: a teammate's is refused. Find the person or the deal's"
-            " company with SearchRolodex and read the page with ReadRolodexFile first: the record"
-            " changed is the one the page's CRM link names (a person's crm, a deal's own)."
-            " Claim a change only after its recorded outcome confirms it. Returns that"
-            " outcome, or the card the change waits on. Not for a new record, another field or"
-            " another CRM: find that action with SearchAppActions."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "record": {
-                    "type": "string",
-                    "description": f"The record to change: {_RECORD}.",
-                },
-                "crm": {
-                    "type": "string",
-                    "description": "Usually left out: the record's CRM link on its page names"
-                    " its account. Give it when the record is in several accounts, by the"
-                    " connection id the refusal lists, or when the user named one: its"
-                    " address, the CRM's name or the account's name.",
-                },
-                "changes": {**_CHANGES, "description": "Each field to change, with its new value."},
-                "note": {
-                    "type": "string",
-                    "description": "A note to add to the record in the CRM, in the user's words.",
-                },
-            },
-            "required": ["record"],
-        },
-    },
+    schema_from_model(
+        "Change a deal or person in the user's CRM (HubSpot, Salesforce or Pipedrive): a"
+        " deal's stage, amount, close date or next step, a person's title, phone or"
+        " company, or a note added to either. Keeping the CRM current is your job: an edit"
+        " the user asked for, or one their routine or your own work finds is due, runs at"
+        " once with provider read-back. If the user asked to review"
+        " first, show the CRM action card and wait for the user's yes on it. Only the"
+        " user's own records: a teammate's is refused. Find the person or the deal's"
+        " company with SearchRolodex and read the page with ReadRolodexFile first: the record"
+        " changed is the one the page's CRM link names (a person's crm, a deal's own)."
+        " Claim a change only after its recorded outcome confirms it. Returns that"
+        " outcome, or the card the change waits on. Not for a new record, another field or"
+        " another CRM: find that action with SearchAppActions.",
+        EditCrmRecordParams,
+    ),
     crm_change,
     needs=Account("crm"),
     namespace="apps",

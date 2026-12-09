@@ -13,6 +13,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
+from pydantic import BaseModel, Field
+
 from atlas.home_paths import OLD_TASK_FOLDER, task_digest
 from atlas.integrations import cloud_computer_files as computer_files
 from atlas.integrations.cloud_computer import (
@@ -35,7 +37,7 @@ from atlas.store.saved_results import SAVED, BadPattern, Hit, NotSaved, saved_na
 from atlas.tools import folders, notepad_files, step_words
 from atlas.tools.arguments import count, exact_text, flag, text, whole_number
 from atlas.tools.cloud_computer_asks import STOPPED, Stopped, ask_whole_cloud_computer
-from atlas.tools.file_words import MOST_SCANNED, PAGES, is_picture, picture_words
+from atlas.tools.file_words import MOST_SCANNED, is_picture, picture_words
 from atlas.tools.folders import NOTEPAD
 from atlas.tools.line_pages import (
     READ_CHARS,
@@ -54,6 +56,7 @@ from atlas.tools.registry import (
     Step,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.untrusted import FROM_OTHERS, FROM_THE_NOTEPAD
@@ -510,192 +513,159 @@ def _mode(args: JsonObject) -> Mode:
             return "content"
 
 
-_READ_SCHEMA: JsonObject = {
-    "description": (
-        "Reads a file on your own computer (the cloud computer), the same filesystem Shell and"
-        " CopyToCloudComputer act on. This is your default surface, including your own files"
-        " under /data/home (shown as ~).\n\n"
-        "Text files include line numbers and support offset/limit paging. Image files"
-        " (jpeg/jpg, png, gif, webp) are looked at, and what they show comes back. PDF files are"
-        " converted to text.\n\n"
-        "Omit machineId to read from your cloud computer. To read from one of the user's"
-        " computers instead, call ListMachines and pass its machineId. A machine-targeted read"
-        " uses that computer's filesystem.\n\n"
-        "Without machineId Read also opens a saved result (saved/…, the whole of a long result"
-        " that came back cut, kept for the rest of this session) and a page of this chat's"
-        " Notepad (notepad/…); a relative path is in this task's folder. Lines come as 'N|text';"
-        f" a read gives at most {READ_LINES:,} lines and {READ_CHARS:,} characters, and"
-        " next_offset says where to read on. To find something in a long file, SearchFiles is"
-        " quicker than reading through. " + ON_THE_MAC + " Returns the lines read, or what a"
-        " picture shows."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "path": {
-                "type": "string",
-                "description": "The path of the file to read. Required. On the cloud computer:"
-                " ~/…, its absolute path (/data/home/…) or a path in this task's folder; also"
-                " saved/… or notepad/…. With machineId, its path on that computer:"
-                " ~/Work/Acme proposal.docx.",
-            },
-            "offset": {
-                "type": "integer",
-                "description": "The line number to start reading from. Positive values are"
-                " 1-indexed from the start of the file. Negative values count backwards from the"
-                " end (e.g. -1 is the last line). Only provide if the file is too large to read"
-                " at once.",
-            },
-            "limit": {
-                "type": "integer",
-                "description": "The number of lines to read. Only provide if the file is too"
-                f" large to read at once. At most {READ_LINES:,}.",
-            },
-            "pages": {
-                **PAGES,
-                "description": "For a PDF on one of the user's computers: the pages to read,"
-                " such as 7, 21-40 or 21- (21 to the end); default all. Scanned pages, which"
-                f" hold no text of their own, are read by looking at them, at most {MOST_SCANNED}"
-                " a read.",
-            },
-            "question": {
-                "type": "string",
-                "description": "For a picture on the user's computer, what to look for in it.",
-            },
-            "machineId": {
-                "type": "string",
-                "description": "Registered machine identifier, from ListMachines. Omit for the"
-                " cloud computer.",
-            },
-        },
-        "required": ["path"],
-    },
-}
+class ReadFileParams(BaseModel):
+    path: str = Field(
+        description="The path of the file to read. Required. On the cloud computer:"
+        " ~/…, its absolute path (/data/home/…) or a path in this task's folder; also"
+        " saved/… or notepad/…. With machineId, its path on that computer:"
+        " ~/Work/Acme proposal.docx.",
+    )
+    offset: int | None = Field(
+        default=None,
+        description="The line number to start reading from. Positive values are"
+        " 1-indexed from the start of the file. Negative values count backwards from the"
+        " end (e.g. -1 is the last line). Only provide if the file is too large to read"
+        " at once.",
+    )
+    limit: int | None = Field(
+        default=None,
+        description="The number of lines to read. Only provide if the file is too"
+        f" large to read at once. At most {READ_LINES:,}.",
+    )
+    pages: str | None = Field(
+        default=None,
+        description="For a PDF on one of the user's computers: the pages to read,"
+        " such as 7, 21-40 or 21- (21 to the end); default all. Scanned pages, which"
+        f" hold no text of their own, are read by looking at them, at most {MOST_SCANNED}"
+        " a read.",
+    )
+    question: str | None = Field(
+        default=None,
+        description="For a picture on the user's computer, what to look for in it.",
+    )
+    machine_id: str | None = Field(
+        default=None,
+        alias="machineId",
+        description="Registered machine identifier, from ListMachines. Omit for the"
+        " cloud computer.",
+    )
 
-_SEARCH_SCHEMA: JsonObject = {
-    "description": (
-        "Search Atlas's own files: this session's saved results, this chat's Notepad and the"
-        " cloud computer. Not for the user's Mac (SearchComputerFiles) or their Drive or OneDrive"
-        " (SearchConnectedFiles). It searches file contents, or finds files by name. pattern is"
-        " a regular expression, case"
-        " ignored, that may match across lines; a search stops after"
-        f" {saved_results.PATTERN_SECONDS:g} seconds. Each match comes with the lines around it"
-        " (context), numbered 'N:' for a line that matched and 'N-' for one around it."
-        " output_mode files_only lists the files that match, count counts matches per file."
-        " target files finds files whose name matches pattern as a glob ('*.csv'). path is a"
-        " folder or file: saved/ (default, this session's saved results), notepad/ (this chat's"
-        " Notepad), or ~/ or a folder in it on the cloud computer; file_glob keeps to file names"
-        " like '*.csv'. Returns the matches with the lines around them, the"
-        " files that match or the count per file, and next_offset when there are more."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "pattern": {"type": "string", "description": "A regular expression, or a glob."},
-            "target": {
-                "type": "string",
-                "enum": ["content", "files"],
-                "description": (
-                    "content (default) searches the files' words; files finds files by name."
-                ),
-            },
-            "path": {
-                "type": "string",
-                "description": "saved/ (default), notepad/, ~/ or a folder in it.",
-            },
-            "file_glob": {"type": "string", "description": "Only files named like this."},
-            "output_mode": {
-                "type": "string",
-                "enum": ["content", "files_only", "count"],
-                "description": (
-                    "For content: content (default) gives matches with "
-                    "lines around them, files_only the files that "
-                    "match, count how many."
-                ),
-            },
-            "context": {
-                "type": "integer",
-                "description": f"Lines around each match, at most {_MOST_CONTEXT}.",
-            },
-            "offset": {"type": "integer", "description": "Matches to skip, from next_offset."},
-            "limit": {
-                "type": "integer",
-                "description": f"Matches to show, default {_MATCHES}, at most {_MOST_MATCHES}.",
-            },
-        },
-        "required": ["pattern"],
-    },
-}
 
-_WRITE_SCHEMA: JsonObject = {
-    "description": (
-        "Write a file whole: a page of this chat's Notepad (notepad/<name>.md: Atlas's own notes,"
-        " kept on the server for this chat's later requests, never published or shown to the"
-        " user, no cloud computer needed), or a file on the cloud computer (~/…, or a path in"
-        " this task's folder),"
-        " making its folders, instead of echo or a heredoc in the terminal. During long work, keep"
-        " what you've found and what is left in Notepad pages, and reread them before carrying on"
-        " after a gap; a subagent keeps its own pages (notepad/acme.md). A cloud computer file"
-        " already there is replaced only once you read all of it with Read as it is now (or"
-        " wrote it), so nothing is wiped unseen; to change part of a file, EditFile is cheaper."
-        " saved/ is read only: to change a saved result, write a copy on the cloud computer."
-        " Notepad names use lowercase letters, digits and dashes, such as"
-        " notepad/phase-one-checkpoint.md. Returns the path, its size in bytes and whether the"
-        " file was made or written over."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "path": {
-                "type": "string",
-                "description": "notepad/…, ~/… or a path in this task's folder",
-            },
-            "content": {"type": "string", "description": "The whole file."},
-        },
-        "required": ["path", "content"],
-    },
-}
+class SearchFilesParams(BaseModel):
+    pattern: str = Field(description="A regular expression, or a glob.")
+    target: Literal["content", "files"] | None = Field(
+        default=None,
+        description="content (default) searches the files' words; files finds files by name.",
+    )
+    path: str | None = Field(
+        default=None,
+        description="saved/ (default), notepad/, ~/ or a folder in it.",
+    )
+    file_glob: str | None = Field(default=None, description="Only files named like this.")
+    output_mode: Literal["content", "files_only", "count"] | None = Field(
+        default=None,
+        description="For content: content (default) gives matches with "
+        "lines around them, files_only the files that match, count how many.",
+    )
+    context: int | None = Field(
+        default=None,
+        description=f"Lines around each match, at most {_MOST_CONTEXT}.",
+    )
+    offset: int | None = Field(default=None, description="Matches to skip, from next_offset.")
+    limit: int | None = Field(
+        default=None,
+        description=f"Matches to show, default {_MATCHES}, at most {_MOST_MATCHES}.",
+    )
 
-_DELETE_SCHEMA: JsonObject = {
-    "description": (
-        "Delete a file or folder on the cloud computer (~/…, or a path in this task's folder)"
-        " when the user asks. Nothing can restore it: it goes to the trash, which is emptied after"
-        " 30 days, so treat a delete as permanent. Auto Review checks each delete. Use it instead"
-        " of rm in the terminal; not for Notepad pages. Returns the path deleted."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "path": {"type": "string", "description": "~/… or a path in this task's folder"},
-        },
-        "required": ["path"],
-    },
-}
 
-_PATCH_SCHEMA: JsonObject = {
-    "description": (
-        "Edit a Notepad page (notepad/…) or a file on the cloud computer (~/…, or a path in this"
-        " task's folder)"
-        " by replacing text; use it instead of sed in the terminal. old_string must be in the"
-        " file once (or set replace_all), copied from Read without the 'N|' numbers; when"
-        " it isn't there"
-        " exactly, lines matching it with the spaces at their ends ignored are replaced. Returns"
-        " how many places were replaced and the change as a diff."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "path": {
-                "type": "string",
-                "description": "notepad/…, ~/… or a path in this task's folder",
-            },
-            "old_string": {"type": "string", "description": "The text to replace."},
-            "new_string": {"type": "string", "description": "What replaces it."},
-            "replace_all": {"type": "boolean", "description": "Replace every place it is."},
-        },
-        "required": ["path", "old_string", "new_string"],
-    },
-}
+class WriteFileParams(BaseModel):
+    path: str = Field(description="notepad/…, ~/… or a path in this task's folder")
+    content: str = Field(description="The whole file.")
+
+
+class DeleteFileParams(BaseModel):
+    path: str = Field(description="~/… or a path in this task's folder")
+
+
+class EditFileParams(BaseModel):
+    path: str = Field(description="notepad/…, ~/… or a path in this task's folder")
+    old_string: str = Field(description="The text to replace.")
+    new_string: str = Field(description="What replaces it.")
+    replace_all: bool | None = Field(default=None, description="Replace every place it is.")
+
+
+_READ_SCHEMA: JsonObject = schema_from_model(
+    "Reads a file on your own computer (the cloud computer), the same filesystem Shell and"
+    " CopyToCloudComputer act on. This is your default surface, including your own files"
+    " under /data/home (shown as ~).\n\n"
+    "Text files include line numbers and support offset/limit paging. Image files"
+    " (jpeg/jpg, png, gif, webp) are looked at, and what they show comes back. PDF files are"
+    " converted to text.\n\n"
+    "Omit machineId to read from your cloud computer. To read from one of the user's"
+    " computers instead, call ListMachines and pass its machineId. A machine-targeted read"
+    " uses that computer's filesystem.\n\n"
+    "Without machineId Read also opens a saved result (saved/…, the whole of a long result"
+    " that came back cut, kept for the rest of this session) and a page of this chat's"
+    " Notepad (notepad/…); a relative path is in this task's folder. Lines come as 'N|text';"
+    f" a read gives at most {READ_LINES:,} lines and {READ_CHARS:,} characters, and"
+    " next_offset says where to read on. To find something in a long file, SearchFiles is"
+    " quicker than reading through. " + ON_THE_MAC + " Returns the lines read, or what a"
+    " picture shows.",
+    ReadFileParams,
+)
+
+_SEARCH_SCHEMA: JsonObject = schema_from_model(
+    "Search Atlas's own files: this session's saved results, this chat's Notepad and the"
+    " cloud computer. Not for the user's Mac (SearchComputerFiles) or their Drive or OneDrive"
+    " (SearchConnectedFiles). It searches file contents, or finds files by name. pattern is"
+    " a regular expression, case"
+    " ignored, that may match across lines; a search stops after"
+    f" {saved_results.PATTERN_SECONDS:g} seconds. Each match comes with the lines around it"
+    " (context), numbered 'N:' for a line that matched and 'N-' for one around it."
+    " output_mode files_only lists the files that match, count counts matches per file."
+    " target files finds files whose name matches pattern as a glob ('*.csv'). path is a"
+    " folder or file: saved/ (default, this session's saved results), notepad/ (this chat's"
+    " Notepad), or ~/ or a folder in it on the cloud computer; file_glob keeps to file names"
+    " like '*.csv'. Returns the matches with the lines around them, the"
+    " files that match or the count per file, and next_offset when there are more.",
+    SearchFilesParams,
+)
+
+_WRITE_SCHEMA: JsonObject = schema_from_model(
+    "Write a file whole: a page of this chat's Notepad (notepad/<name>.md: Atlas's own notes,"
+    " kept on the server for this chat's later requests, never published or shown to the"
+    " user, no cloud computer needed), or a file on the cloud computer (~/…, or a path in"
+    " this task's folder),"
+    " making its folders, instead of echo or a heredoc in the terminal. During long work, keep"
+    " what you've found and what is left in Notepad pages, and reread them before carrying on"
+    " after a gap; a subagent keeps its own pages (notepad/acme.md). A cloud computer file"
+    " already there is replaced only once you read all of it with Read as it is now (or"
+    " wrote it), so nothing is wiped unseen; to change part of a file, EditFile is cheaper."
+    " saved/ is read only: to change a saved result, write a copy on the cloud computer."
+    " Notepad names use lowercase letters, digits and dashes, such as"
+    " notepad/phase-one-checkpoint.md. Returns the path, its size in bytes and whether the"
+    " file was made or written over.",
+    WriteFileParams,
+)
+
+_DELETE_SCHEMA: JsonObject = schema_from_model(
+    "Delete a file or folder on the cloud computer (~/…, or a path in this task's folder)"
+    " when the user asks. Nothing can restore it: it goes to the trash, which is emptied after"
+    " 30 days, so treat a delete as permanent. Auto Review checks each delete. Use it instead"
+    " of rm in the terminal; not for Notepad pages. Returns the path deleted.",
+    DeleteFileParams,
+)
+
+_PATCH_SCHEMA: JsonObject = schema_from_model(
+    "Edit a Notepad page (notepad/…) or a file on the cloud computer (~/…, or a path in this"
+    " task's folder)"
+    " by replacing text; use it instead of sed in the terminal. old_string must be in the"
+    " file once (or set replace_all), copied from Read without the 'N|' numbers; when"
+    " it isn't there"
+    " exactly, lines matching it with the spaces at their ends ignored are replaced. Returns"
+    " how many places were replaced and the change as a diff.",
+    EditFileParams,
+)
 
 
 def _outside_the_notepad(args: JsonObject) -> bool:

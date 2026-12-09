@@ -2,54 +2,53 @@
 
 import json
 from dataclasses import replace
-from typing import cast
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.integrations.cloud_computer_config import browser_configured
-from atlas.tools.registry import InARun, JsonObject, ToolContext, dispatch, register, tool_error
+from atlas.tools.registry import (
+    InARun,
+    JsonObject,
+    ToolContext,
+    dispatch,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _FIELD_TYPES = ("textbox", "checkbox", "radio", "combobox")
 
-SCHEMA: JsonObject = {
-    "description": "Fill multiple form fields of the page in front in one call: each field is "
+
+class BrowserFormFieldItem(BaseModel):
+    target: int = Field(description="The field's number from the page, the N in [N].")
+    name: str = Field(description="Human-readable field name")
+    type: Literal["textbox", "checkbox", "radio", "combobox"] = Field(
+        description="Type of the field"
+    )
+    value: str = Field(
+        description="Value to fill in the field. If the field is a "
+        "checkbox, the value should be `true` or `false`. If the field is a "
+        "combobox, the value should be the text of the option.",
+    )
+
+
+class FillBrowserFormParams(BaseModel):
+    fields: list[BrowserFormFieldItem] = Field(
+        min_length=1,
+        max_length=30,
+        description="Fields to fill in",
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    "Fill multiple form fields of the page in front in one call: each field is "
     "typed, picked or set as TypeIntoElement, SelectOption or ClickElement(checked) would, in "
     "order, stopping at the first that doesn't go. Returns which fields were filled and the page "
     "as it stands afterwards. Not for sign-in or payment fields (FillVaultLogin or the Secure "
     "Form), nor for a value with a line break, which would press Enter (TypeIntoElement).",
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "fields": {
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 30,
-                "description": "Fields to fill in",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "target": {
-                            "type": "integer",
-                            "description": "The field's number from the page, the N in [N].",
-                        },
-                        "name": {"type": "string", "description": "Human-readable field name"},
-                        "type": {
-                            "type": "string",
-                            "enum": list(_FIELD_TYPES),
-                            "description": "Type of the field",
-                        },
-                        "value": {
-                            "type": "string",
-                            "description": "Value to fill in the field. If the field is a "
-                            "checkbox, the value should be `true` or `false`. If the field is a "
-                            "combobox, the value should be the text of the option.",
-                        },
-                    },
-                    "required": ["target", "name", "type", "value"],
-                },
-            }
-        },
-        "required": ["fields"],
-    },
-}
+    FillBrowserFormParams,
+)
 
 
 def _step(field: JsonObject) -> tuple[str, JsonObject] | str:

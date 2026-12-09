@@ -4,13 +4,23 @@ opt-out removes the person from every owned provider queue at once; failures pau
 
 import json
 from dataclasses import replace
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.campaign_types import words
 from atlas.connections.campaign_opt_outs import suppress
 from atlas.store import campaign_replies, campaigns
 from atlas.tools.campaign_skills import versions
 from atlas.tools.connected import using
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def reply(args: JsonObject, context: ToolContext) -> str:
@@ -67,10 +77,39 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
 
 
+class UpdateCampaignReplyParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["read", "triage", "draft"] = Field(
+        description="Required. read the reply, triage it, or draft a private response.",
+    )
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    event_id: str = Field(description="Required. The reply's event id.")
+    category: (
+        Literal[
+            "positive",
+            "objection",
+            "later",
+            "referral",
+            "wrong_person",
+            "out_of_office",
+            "opt_out",
+            "unclear",
+        ]
+        | None
+    ) = Field(default=None, description="For triage: what the reply is.")
+    quote: str | None = Field(
+        default=None,
+        description="For triage: the reply's exact words the category rests on.",
+    )
+    reason: str | None = Field(default=None, description="For triage: why, in a sentence.")
+    subject: str | None = Field(default=None, description="For draft: the subject line.")
+    body: str | None = Field(default=None, description="For draft: the response.")
+
+
 register(
     "UpdateCampaignReply",
-    {
-        "description": "Triage an actual retained campaign reply with its exact "
+    schema_from_model(
+        "Triage an actual retained campaign reply with its exact "
         "quote, or retain a private "
         "response draft in the current voice. Classifications are Atlas "
         "judgments. Opt-out means an "
@@ -84,50 +123,8 @@ register(
         "use current sending scope. Not for a person's first message (UpdateCampaignPerson). "
         "Returns, for read, the reply with its saved assessment and draft; for triage or draft, "
         "what was saved.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["read", "triage", "draft"],
-                    "description": (
-                        "Required. read the reply, triage it, or draft a private response."
-                    ),
-                },
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "event_id": {
-                    "type": "string",
-                    "description": "Required. The reply's event id.",
-                },
-                "category": {
-                    "type": "string",
-                    "enum": list(campaign_replies.CATEGORIES),
-                    "description": "For triage: what the reply is.",
-                },
-                "quote": {
-                    "type": "string",
-                    "description": "For triage: the reply's exact words the category rests on.",
-                },
-                "reason": {
-                    "type": "string",
-                    "description": "For triage: why, in a sentence.",
-                },
-                "subject": {
-                    "type": "string",
-                    "description": "For draft: the subject line.",
-                },
-                "body": {
-                    "type": "string",
-                    "description": "For draft: the response.",
-                },
-            },
-            "required": ["action", "campaign_id", "event_id"],
-            "additionalProperties": False,
-        },
-    },
+        UpdateCampaignReplyParams,
+    ),
     reply,
     namespace="atlas",
     step=("prepare", "a campaign reply"),
