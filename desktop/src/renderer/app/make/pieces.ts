@@ -105,6 +105,37 @@ export function filtersFor(pieces: readonly Piece[]): readonly { key: Filter; la
 export const filtered = (pieces: readonly Piece[], filter: Filter): Piece[] =>
   filter === "all" ? [...pieces] : pieces.filter((piece) => piece.kind === filter);
 
+export type AreaFilter = "all" | NonNullable<ArtifactView["area"]>;
+
+const AREA_FILTERS: readonly { key: AreaFilter; label: string }[] = [
+  { key: "all", label: "All areas" },
+  { key: "sales", label: "Sales" },
+  { key: "marketing", label: "Marketing" },
+  { key: "finance", label: "Finance" },
+  { key: "operations", label: "Operations" },
+  { key: "make", label: "Make" },
+];
+
+const areaOfPiece = (piece: Piece): NonNullable<ArtifactView["area"]> | null =>
+  piece.versions[0]?.area ?? null;
+
+export function areaFiltersFor(
+  pieces: readonly Piece[],
+): readonly { key: AreaFilter; label: string }[] {
+  const areas = new Set<NonNullable<ArtifactView["area"]>>();
+  let untagged = false;
+  for (const piece of pieces) {
+    const area = areaOfPiece(piece);
+    if (area) areas.add(area);
+    else untagged = true;
+  }
+  if (areas.size === 0 || (areas.size === 1 && !untagged)) return [];
+  return AREA_FILTERS.filter((entry) => entry.key === "all" || areas.has(entry.key));
+}
+
+export const filteredByArea = (pieces: readonly Piece[], area: AreaFilter): Piece[] =>
+  area === "all" ? [...pieces] : pieces.filter((piece) => areaOfPiece(piece) === area);
+
 export const MANY_PIECES = 60;
 
 export interface Shelf {

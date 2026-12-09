@@ -6,6 +6,7 @@
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import type { SessionListEntry } from "../../../contract/generated";
 import { useConnectors } from "../../api/connectors";
 import { useDocuments } from "../../api/documents";
 import { useModelOff } from "../../api/health";
@@ -22,7 +23,7 @@ import { cn } from "../../lib/utils";
 import { useSomethingLit } from "../../store/lit-card";
 import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
-import { ConnectMail, HomeMore, HomeSection, useConnectFirstRun } from "../home";
+import { ConnectMail, HomeMore, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
 import { GRID } from "../make";
 import { NeedsList } from "../needs/NeedsList";
 import { useChatStores } from "../session";
@@ -58,11 +59,14 @@ import {
   AREA_SUBTITLE,
   FIRST_RUN,
   SECTION,
+  SHOW_FEWER,
   workOf,
 } from "./work-words";
 
 /** The most acts `Done` shows. */
 const MOST_DONE = 3;
+/** The most chats shown before expanding with `All N`. */
+const MOST_CHATS = 5;
 
 export function WorkPage({ area: id }: { area: AreaId }) {
   const area = areaById(id);
@@ -133,6 +137,8 @@ function AreaPage({ area }: { area: Area }) {
   );
   const shelves = boardShelves(boardReads);
   const moneyOnBoard = shelves.money.length > 0;
+  const underWayIds = new Set(shelves.underWay.map((chat) => chat.id));
+  const areaChats = chats.filter((chat) => chat.area === area.id && !underWayIds.has(chat.id));
 
   const acts = view.acts.slice(0, MOST_DONE);
   const moves = nextFor(area, suggestionsRead.data ?? [], view.starters);
@@ -156,6 +162,7 @@ function AreaPage({ area }: { area: Area }) {
     view.needs.length === 0 &&
     openings.length === 0 &&
     !boardHolds &&
+    areaChats.length === 0 &&
     acts.length === 0;
   useDayOneFocus(field, dayOne && !disabled);
 
@@ -219,6 +226,7 @@ function AreaPage({ area }: { area: Area }) {
     openings.length > 0 ||
     shelves.underWay.length > 0 ||
     boardHolds ||
+    areaChats.length > 0 ||
     hasScheduleOrRoutines ||
     acts.length > 0;
   return (
@@ -325,6 +333,7 @@ function AreaPage({ area }: { area: Area }) {
                 <RoutinesSide routines={shelves.routines} now={boardReads.now} />
               </div>
             )}
+            {areaChats.length > 0 && <AreaChats area={area} chats={areaChats} />}
             {acts.length > 0 && (
               <div ref={doneRef} onKeyDown={doneKeys} onFocus={doneFocus} className={CARD_WIDTH}>
                 <HomeSection label={SECTION.done}>
@@ -404,6 +413,40 @@ function AreaPage({ area }: { area: Area }) {
         )}
       </div>
     </Page>
+  );
+}
+
+function AreaChats({ area, chats }: { area: Area; chats: readonly SessionListEntry[] }) {
+  const navigator = useNavigator();
+  const [expanded, setExpanded] = useState(false);
+  const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>();
+  const shown = expanded ? chats : chats.slice(0, MOST_CHATS);
+  const more =
+    chats.length > MOST_CHATS
+      ? { label: expanded ? SHOW_FEWER : allOf(chats.length), go: () => setExpanded(!expanded) }
+      : undefined;
+  return (
+    <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className={CARD_WIDTH}>
+      <HomeSection label={SECTION.chats} count={chats.length} more={more}>
+        <HomeRows>
+          {shown.map((chat) => {
+            const title = chat.title?.trim() || "New chat";
+            const line = chat.preview?.trim() || "";
+            return (
+              <HomeRow
+                key={chat.id}
+                icon="chat"
+                title={title}
+                line={line}
+                label={title}
+                onOpen={() => navigator.go("session", { id: chat.id })}
+                listKey={`area-chat:${area.id}:${chat.id}`}
+              />
+            );
+          })}
+        </HomeRows>
+      </HomeSection>
+    </div>
   );
 }
 

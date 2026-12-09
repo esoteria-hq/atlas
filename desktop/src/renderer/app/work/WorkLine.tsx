@@ -13,7 +13,7 @@ import { useNavigator } from "../../store/nav";
 import { startSession, useChatStores } from "../session";
 import type { AreaMoney } from "./area-money";
 import type { Area } from "./areas";
-import { NOTHING_HERE } from "./work-words";
+import { AREA_GUIDE, NOTHING_HERE } from "./work-words";
 
 const basisWords = (money: AreaMoney) => (money.realized ? "realized this month" : "in play");
 
@@ -44,6 +44,7 @@ export function WorkLine({
     ? (["grow", "save"] as const).filter((book) => money.figures.some((f) => f.book === book))
     : [];
   const said = quiet ? sentences.filter((one) => one !== NOTHING_HERE) : sentences;
+  const guide = !quiet && said.includes(NOTHING_HERE) ? (AREA_GUIDE[area.id] ?? null) : null;
   const hasMoney = !!money && books.length > 0;
   if (!said.length && !hasMoney) return null;
   return (
@@ -66,6 +67,7 @@ export function WorkLine({
               ))}
             </p>
           )}
+          {guide && <p className="m-0 text-meta text-ink-3">{guide}</p>}
           {money && hasMoney && (
             <p
               data-area-money=""

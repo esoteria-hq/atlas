@@ -1,8 +1,16 @@
 // What Atlas made: the kind control, Today and Earlier, and the grid of pieces.
 import { useEffect, useState } from "react";
+import { Icon } from "../../components/icon";
 import { Empty, ReadFailed, SectionLabel, SKELETON_AFTER_MS, Tabs } from "../../components/page";
 import { SearchField } from "../../components/ui/search-field";
 import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { useRovingList } from "../../components/use-roving-list";
 import { after } from "../../lib/timers";
 import type { MadeHere } from "./made-here";
@@ -11,9 +19,12 @@ import { MakingTile } from "./MakingTile";
 import { GRID, PieceTile, TileCell } from "./PieceTile";
 import { SitesShelf, useSiteFiles } from "./sites";
 import {
+  type AreaFilter,
+  areaFiltersFor,
   bySize,
   type Filter,
   filtered,
+  filteredByArea,
   filtersFor,
   MANY_PIECES,
   type Piece,
@@ -45,6 +56,7 @@ export function Gallery({
   onTryAgain: (made: MadeHere) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [areaFilter, setAreaFilter] = useState<AreaFilter>("all");
   const [find, setFind] = useState("");
   const [manage, setManage] = useState(false);
   const waitingIds = waiting.map((made) => made.id).join(" ");
@@ -62,9 +74,16 @@ export function Gallery({
     : allPieces;
   const many = pieces.length > MANY_PIECES;
   const searchable = pieces.length >= 4;
-  const offered = filtersFor(pieces);
+  const areaChoices = areaFiltersFor(pieces);
+  const shownArea: AreaFilter = areaChoices.some((one) => one.key === areaFilter)
+    ? areaFilter
+    : "all";
+  const activeAreaLabel =
+    areaChoices.find((one) => one.key === shownArea)?.label ?? MAKE_WORDS.allAreas;
+  const byArea = filteredByArea(pieces, shownArea);
+  const offered = filtersFor(byArea);
   const shown = offered.some((one) => one.key === filter) ? filter : "all";
-  const picked = searched(filtered(pieces, shown), searchable ? find : "");
+  const picked = searched(filtered(byArea, shown), searchable ? find : "");
   const shelves = manage
     ? [{ label: MAKE_WORDS.earlier, pieces: bySize(picked) }]
     : shelvesOf(picked, now, many);
@@ -82,17 +101,49 @@ export function Gallery({
 
   return (
     <section aria-label={MAKE_WORDS.galleryLabel} className="flex flex-col gap-6">
-      {(searchable || offered.length > 0) && (
+      {(searchable || offered.length > 0 || areaChoices.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {offered.length > 0 && (
-            <Tabs
-              tabs={offered}
-              current={shown}
-              onPick={setFilter}
-              label={MAKE_WORDS.kindsLabel}
-              moreLabel={MAKE_WORDS.moreKinds}
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {offered.length > 0 && (
+              <Tabs
+                tabs={offered}
+                current={shown}
+                onPick={setFilter}
+                label={MAKE_WORDS.kindsLabel}
+                moreLabel={MAKE_WORDS.moreKinds}
+              />
+            )}
+            {areaChoices.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={MAKE_WORDS.areaFilterLabel}
+                  >
+                    <span>{activeAreaLabel}</span>
+                    <Icon name="down" size="xs" className="text-ink-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" aria-label={MAKE_WORDS.areaFilterLabel}>
+                  <DropdownMenuRadioGroup
+                    value={shownArea}
+                    onValueChange={(value) => {
+                      const pickedArea = areaChoices.find((one) => one.key === value);
+                      if (pickedArea) setAreaFilter(pickedArea.key);
+                    }}
+                  >
+                    {areaChoices.map((one) => (
+                      <DropdownMenuRadioItem key={one.key} value={one.key}>
+                        {one.label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
           {searchable && (
             <SearchField
               value={find}
