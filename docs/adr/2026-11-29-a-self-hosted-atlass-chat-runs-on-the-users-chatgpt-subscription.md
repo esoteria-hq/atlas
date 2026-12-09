@@ -28,11 +28,16 @@ forbid sharing account credentials, which Atlas never touches.
   (`harness/codex_turns.py`). A call to a tool that isn't Atlas's is answered refused.
 - **Codex's own tools are off, and anything of its own is refused.** Nineteen of its features
   are switched off (`codex_program.SWITCHED_OFF`: the shell, code mode, apps, plugins, Subagents,
-  search, the browser, hooks, memories and the rest), with web search, skills and its notes on
-  the folder off; the thread is read-only, asks nothing (`approvalPolicy: never`), keeps nothing
-  (`ephemeral`) and works in an empty folder under the profile. Every approval Codex asks for is
-  declined; any other request is refused; an item of a tool of Codex's own starting anyway ends
-  the turn in plain words.
+  search, the browser, hooks, memories and the rest), with web search, skills, memories, notify,
+  personality, developer instructions and its notes on the folder off; the thread is read-only,
+  asks nothing (`approvalPolicy: never`), keeps nothing (`ephemeral`) and works in an empty folder
+  under the profile. Amended 2026-12-09: Codex deep-merges TOML tables (`mcp_servers`, `plugins`,
+  `apps`) across config layers, so `-c mcp_servers={}` leaves `[mcp_servers.*]` entries from
+  `~/.codex/config.toml` (such as ChatGPT.app's `node_repl`) enabled and spawned on every thread;
+  `codex_program.start_thread` therefore asks Codex's `config/read` for its effective config and
+  switches every configured MCP server, plugin and app off (`enabled: false`) in `thread/start`'s
+  `config`. Every approval Codex asks for is declined; any other request is refused; an item of a
+  tool of Codex's own starting anyway ends the turn in plain words.
 - **Atlas pins the model's entry.** Codex's own entry for its default model offers dynamic tools
   only through code mode, a program Codex runs, which Atlas never starts: with code mode off the
   model got no tools at all (seen 2026-11-29). So Atlas hands Codex one model entry

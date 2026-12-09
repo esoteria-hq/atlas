@@ -187,7 +187,17 @@ class PageLens:
             with contextlib.suppress(Exception):
                 await self._send("Page.enable", {}, self._session)
         before = self._sight
+        needs_restart = (
+            before is None
+            or sight.picture != before.picture
+            or sight.fit != before.fit
+            or self._ack_failed
+        )
         try:
+            # Stop the running screencast before clearing/setting device metrics so Chrome doesn't
+            # emit a transient frame at its cleared default viewport during a pane resize.
+            if needs_restart and before is not None:
+                await self._on_page("Page.stopScreencast", {})
             if sight.fit != self._applied_fit:
                 await self._fit(sight.fit, self._session)
             if before is None or sight.focused != before.focused:
@@ -214,15 +224,8 @@ class PageLens:
                     if self._on_file_chooser is not None:
                         self._on_file_chooser(False, False)
             # A running screencast may send nothing for an unchanging page's new layout.
-            if (
-                before is None
-                or sight.picture != before.picture
-                or sight.fit != before.fit
-                or self._ack_failed
-            ):
+            if needs_restart:
                 self._ack_failed = False
-                if before is not None:
-                    await self._on_page("Page.stopScreencast", {})
                 width, height = sight.picture
                 await self._on_page(
                     "Page.startScreencast",
