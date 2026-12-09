@@ -119,5 +119,27 @@
       ]
     ],
     "fails": "NothingWaitsInACircle"
+  },
+  {
+    "name": "hand_back_left skips rows whose chat was deleted",
+    "code": "comebacks.hand_back_left requiring the deleted session to exist: checks stay stranded in handBack forever",
+    "edits": [
+      [
+        "ChatDeletionHandsBack ==\n    /\\ handBack # {}",
+        "ChatDeletionHandsBack ==\n    /\\ chatExists\n    /\\ handBack # {}"
+      ]
+    ],
+    "fails": "DeletedChatHandsBack"
+  },
+  {
+    "name": "enqueue drops an approved email once other work has started",
+    "code": "event_dispatch.enqueue skipping admission once the item is busy: an approved email sits pending forever",
+    "edits": [
+      [
+        "WakeUpAdmitted ==\n    /\\ eSaid = \"yes\"",
+        "WakeUpAdmitted ==\n    /\\ FALSE\n    /\\ eSaid = \"yes\""
+      ]
+    ],
+    "fails": "ApprovedEmailAdmitted"
   }
 ]

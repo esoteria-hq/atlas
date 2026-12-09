@@ -218,6 +218,15 @@ def cfg_properties(cfg_text: str) -> list[str]:
 
 def with_only_property(cfg_text: str, prop: str) -> str:
     """Rewrite a TLC `.cfg` file so `PROPERTIES` checks only `prop`."""
+    return _rewrite_properties(cfg_text, prop)
+
+
+def without_properties(cfg_text: str) -> str:
+    """Rewrite a TLC `.cfg` file without `PROPERTIES` so safety breaks test invariants directly."""
+    return _rewrite_properties(cfg_text, None)
+
+
+def _rewrite_properties(cfg_text: str, prop: str | None) -> str:
     out: list[str] = []
     in_props = False
     wrote = False
@@ -226,7 +235,7 @@ def with_only_property(cfg_text: str, prop: str) -> str:
         head = line.split()[0] if line else ""
         if head in ("PROPERTIES", "PROPERTY"):
             in_props = True
-            if not wrote:
+            if prop is not None and not wrote:
                 out.append("PROPERTIES")
                 out.append(f"    {prop}")
                 wrote = True
@@ -237,7 +246,7 @@ def with_only_property(cfg_text: str, prop: str) -> str:
             continue
         if not in_props:
             out.append(raw)
-    if not wrote:
+    if prop is not None and not wrote:
         out.extend(["PROPERTIES", f"    {prop}"])
     return "\n".join(out) + "\n"
 
@@ -377,8 +386,11 @@ def _check_break(
         (copy / model.name).write_text(broken(source, each.edits))
         for config in folder.glob("*.cfg"):
             text = config.read_text()
-            if config.stem == model.stem and each.fails in cfg_properties(text):
+            props = cfg_properties(text)
+            if config.stem == model.stem and each.fails in props:
                 (copy / config.name).write_text(with_only_property(text, each.fails))
+            elif config.stem == model.stem and props:
+                (copy / config.name).write_text(without_properties(text))
             else:
                 shutil.copy(config, copy)
         # One worker: an edit that breaks two properties is reported by the same one each run.

@@ -18,6 +18,7 @@ from formal import (
     stale,
     theorem_at,
     with_only_property,
+    without_properties,
 )
 
 DESK = """class Desk:
@@ -225,3 +226,7 @@ def test_cfg_properties_and_single_property_isolation() -> None:
     assert cfg_properties(isolated) == ["SecondLive"]
     assert "TypeOK" in isolated
     assert "CHECK_DEADLOCK FALSE" in isolated
+    safety_only = without_properties(cfg)
+    assert cfg_properties(safety_only) == []
+    assert "TypeOK" in safety_only
+    assert "CHECK_DEADLOCK FALSE" in safety_only
