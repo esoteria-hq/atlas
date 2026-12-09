@@ -165,3 +165,22 @@ def test_searching_a_saved_result_that_isnt_there_names_what_is(
     )
 
     assert result == {"error": f"Nothing in this session is saved as 'x'. Saved: {saved.name}."}
+
+
+def test_saved_whole_returns_a_cut_note_when_disk_write_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.tools.registry import ToolContext
+    from atlas.tools.saved import saved_whole
+
+    def fail(*_args: object, **_kwargs: object) -> object:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(saved_results, "save", fail)
+    context = ToolContext(
+        memory=None, database=None, session_id="s1", offered=frozenset({"Read", "SearchFiles"})
+    )
+
+    result = saved_whole(context, "shell output", "big text")
+
+    assert "cut to fit" in str(result.get("note") or "")
