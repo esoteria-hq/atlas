@@ -135,7 +135,7 @@ chat it is "No card here for Atlas to act on."). What takes them registers itsel
 as phrases do (`useConversationTarget`), the most specific first: a question Atlas waits on in
 the chat (`question`: the user's own answer, see Task controls), the open chat (`SessionPage`,
 `chat.send`: the user's next
-message, or a correction while a run goes), the page ask (`PageAsk` and `LineAsk` wherever
+message, or a correction while a run goes), the page ask (`PageAsk` wherever
 `usePageAsk` is available: asked as if typed, the page's own job first, refused while it can't
 ask; live, a meeting, a person and a document), else a new chat (`startSession`, which goes to it, so the top bar's Back returns
 to the page). Each carries `on_screen`: the page's name (`screen-meta.tsx` `pageName`, the window
