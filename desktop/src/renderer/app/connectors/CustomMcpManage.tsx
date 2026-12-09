@@ -92,7 +92,9 @@ export function CustomMcpManage({
   return (
     <ManagePanel
       title={current.name}
-      mark={<ConnectorMark c={{ id: current.id, monogram: current.name }} large />}
+      mark={
+        <ConnectorMark c={{ id: preset?.service_id ?? current.id, monogram: current.name }} large />
+      }
       status={customStatus(connection)}
       purpose={preset?.about}
       onClose={onClose}

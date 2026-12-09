@@ -91,7 +91,7 @@ export function ConnectedList({
       <ConnectedCard
         key={cardKey(c)}
         cardKey={cardKey(c)}
-        mark={<ConnectorMark c={{ id: c.id, monogram: c.name }} />}
+        mark={<ConnectorMark c={{ id: preset?.service_id ?? c.id, monogram: c.name }} />}
         label={c.name}
         status={customStatus(c)}
         about={[preset?.name, c.url, c.problem, notesCheck(preset)].filter(Boolean).join(" · ")}
