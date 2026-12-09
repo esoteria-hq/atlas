@@ -34,16 +34,23 @@ export function UpdateCard({ card }: { card: Card }) {
     <section
       aria-labelledby={title}
       data-update-card={card.kind}
-      className="mt-2 mb-1 flex flex-col gap-2 rounded-paper bg-paper-2 p-3 shadow-sheet"
+      className="mt-2 mb-1 flex flex-col gap-2 rounded-[14px] border border-hair-2 bg-paper-2 p-3 shadow-(--shadow-card)"
     >
-      <div className="flex items-center gap-2 text-meta font-bold">
-        <RailIcon name={icon} size="s" className="flex-none" />
-        <b id={title} className="min-w-0 flex-1 truncate font-bold">
+      <div className="flex items-center gap-2 text-meta">
+        <RailIcon name={icon} size="s" className="flex-none text-ink-2" />
+        <b id={title} className="min-w-0 flex-1 truncate font-medium text-ink">
           {words}
         </b>
         {card.kind === "getting" && (
           <span className="flex-none text-faint font-normal text-ink-3 tabular-nums">
             {card.progress}%
+          </span>
+        )}
+        {notes && card.kind === "ready" && (
+          <span className="flex-none text-faint">
+            <Button variant="link" aria-label="See what's new" onClick={() => setReading(true)}>
+              Notes
+            </Button>
           </span>
         )}
         {card.kind === "arrived" && (
@@ -79,17 +86,17 @@ export function UpdateCard({ card }: { card: Card }) {
       {card.kind === "failed" && (
         <>
           <output className="text-faint text-ink-3">{card.error}</output>
-          <Button size="sm" className="self-start" onClick={() => void check()}>
+          <Button size="sm" variant="quiet" className="self-start" onClick={() => void check()}>
             Retry
           </Button>
         </>
       )}
       {highlight && (
-        <p className="m-0 text-faint leading-[1.45] text-ink-3">
-          <b className="font-bold text-ink-2">{highlight.name}.</b> {highlight.sentence}
+        <p className="m-0 line-clamp-2 text-faint leading-[1.45] text-ink-3">
+          <b className="font-medium text-ink-2">{highlight.name}.</b> {highlight.sentence}
         </p>
       )}
-      {notes && (
+      {notes && card.kind !== "ready" && (
         <p className="m-0 text-faint">
           <Button variant="link" onClick={() => setReading(true)}>
             See what's new
@@ -99,18 +106,20 @@ export function UpdateCard({ card }: { card: Card }) {
       {card.kind === "ready" && (
         <>
           {failure && <output className="text-faint text-ink">{failure}</output>}
-          <div className="flex gap-1.5">
+          <div className="flex gap-1.5 pt-0.5">
             <Button
               size="sm"
               variant="primary"
               className="flex-1"
+              aria-label={busy || card.installing ? UPDATING : "Restart to update"}
               disabled={busy || card.installing}
               onClick={() => void install()}
             >
-              {busy || card.installing ? UPDATING : "Restart to update"}
+              {busy || card.installing ? UPDATING : "Restart"}
             </Button>
             <Button
               size="sm"
+              variant="quiet"
               disabled={busy || card.installing}
               onClick={() => store.later(card.version)}
             >
@@ -142,14 +151,16 @@ function WhatsNew({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="inset-x-0 top-[15vh] mx-auto flex max-h-[70vh] w-[min(480px,calc(100vw-32px))] flex-col gap-4 overflow-y-auto rounded-paper-2 bg-paper p-5 shadow-pop">
+      <DialogContent className="inset-x-0 top-[15vh] mx-auto flex max-h-[70vh] w-[min(480px,calc(100vw-32px))] flex-col gap-4 overflow-y-auto rounded-[16px] border border-hair-2 bg-paper-2 p-5 shadow-pop">
         <DialogTitle className="m-0 font-display text-title">
           What's new in Atlas {version}
         </DialogTitle>
         <WhatsNewList notes={notes} />
-        <Button className="self-end" onClick={onClose}>
-          Close
-        </Button>
+        <div className="flex justify-end border-t border-hair-2 pt-3">
+          <Button size="sm" variant="quiet" onClick={onClose}>
+            Close
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

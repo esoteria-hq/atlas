@@ -127,12 +127,16 @@ function Banner({
       aria-label={name}
       className={
         quiet
-          ? "flex min-h-11 items-center gap-2.5 border-b border-hair-2 bg-paper-3/60 px-4 py-1.5 text-meta text-ink-2"
-          : "flex min-h-10 items-center gap-2.5 bg-ink px-4 py-2 text-meta text-paper-2"
+          ? "flex min-h-11 items-center gap-2.5 border-b border-hair-2 bg-paper-2 px-4 py-1.5 text-meta text-ink-2"
+          : "flex min-h-10 items-center gap-2.5 border-b border-hair-2 bg-paper-2 px-4 py-2 text-meta text-ink"
       }
     >
-      <Icon name={icon} size="s" />
-      <span>{children}</span>
+      {quiet ? (
+        <Icon name={icon} size="s" className="flex-none text-ink-3" />
+      ) : (
+        <span aria-hidden="true" className="size-2 flex-none rounded-full bg-save" />
+      )}
+      <span className="min-w-0 flex-1">{children}</span>
       {act}
     </div>
   );
