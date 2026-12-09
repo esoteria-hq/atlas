@@ -107,10 +107,14 @@ async def _turn(
                 await _decline(connection, method, asked)
             case {"method": "item/completed", "params": {"item": {"type": "agentMessage", **item}}}:
                 words = str(item.get("text") or "")
-            case {"method": "item/started", "params": {"item": {"type": str() as kind}}} if (
-                kind not in codex_program.CODEX_MAY
-            ):
-                logger.warning("Codex started a tool of its own in a call: %s", kind)
+            case {
+                "method": "item/started",
+                "params": {"item": {"type": str() as kind, **rest}},
+            } if kind not in codex_program.CODEX_MAY:
+                logger.warning(
+                    "Codex started a tool of its own in a call: %s",
+                    codex_program.own_tool_label({"type": kind, **rest}),
+                )
                 raise ModelError(NOT_FINISHED)
             case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**reported}}}:
                 usage += usage_of(cast(JsonObject, reported.get("last") or {}))

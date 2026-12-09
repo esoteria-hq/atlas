@@ -47,8 +47,19 @@ _SETTINGS = {
     "skills.include_instructions": "false",
     "skills.bundled.enabled": "false",
     "include_environment_context": "false",
+    "include_environment_context_time": "false",
     "include_permissions_instructions": "false",
+    "include_apps_instructions": "false",
+    "include_collaboration_mode_instructions": "false",
+    "notify": "[]",
+    "developer_instructions": '""',
+    "personality": '"none"',
+    "model_reasoning_effort": '"low"',
+    "memories.use_memories": "false",
+    "memories.generate_memories": "false",
+    "check_for_update_on_startup": "false",
 }
+_USER_EXTENSION_SECTIONS = ("mcp_servers", "plugins", "apps")
 MODEL = "gpt-6.2-sol"
 # Codex's own entry for this model offers tools only through code mode, which Atlas never runs.
 MODEL_ENTRY: JsonObject = {
@@ -228,23 +239,55 @@ def version_note(version: str | None) -> str | None:
     )
 
 
+def _disabled_extensions(config_read: JsonObject) -> JsonObject:
+    """Per-thread config overrides switching off every user-configured MCP server, plugin and app
+    in Codex's effective config: Codex deep-merges TOML tables across layers, so `-c
+    mcp_servers={}` leaves `[mcp_servers.*]` entries from `~/.codex/config.toml` (such as
+    ChatGPT.app's `node_repl`) enabled."""
+    effective = config_read.get("config")
+    if not isinstance(effective, dict):
+        return {}
+    disabled: JsonObject = {}
+    for section in _USER_EXTENSION_SECTIONS:
+        entries = cast(JsonObject, effective).get(section)
+        if isinstance(entries, dict) and entries:
+            names = cast(JsonObject, entries)
+            disabled[section] = {str(name): {"enabled": False} for name in names}
+    return disabled
+
+
+def own_tool_label(item: JsonObject) -> str:
+    """Short identifier of a Codex-owned item for logs (kind, plus server/tool when present; never
+    arguments or user data)."""
+    kind = str(item.get("type") or "")
+    server = item.get("server")
+    tool = item.get("tool")
+    if isinstance(server, str) and server and isinstance(tool, str) and tool:
+        return f"{kind} ({server}.{tool})"
+    if isinstance(tool, str) and tool:
+        return f"{kind} ({tool})"
+    return kind
+
+
 async def start_thread(
     codex: Opened, tools: list[JsonObject], instructions: str
 ) -> tuple[str, str]:
     """A fresh thread on `codex` offered `tools` (Atlas's, as dynamic tools, or none), told
     `instructions` in place of Codex's own: read-only, asking nothing, keeping nothing, in its empty
-    folder."""
-    started = await codex.connection.request(
-        "thread/start",
-        {
-            "dynamicTools": tools,
-            "approvalPolicy": "never",
-            "sandbox": "read-only",
-            "ephemeral": True,
-            "cwd": str(codex.work),
-            "baseInstructions": instructions,
-        },
-    )
+    folder, with every user-configured MCP server, plugin and app switched off."""
+    disabled = _disabled_extensions(await codex.connection.request("config/read", {}))
+    params: JsonObject = {
+        "dynamicTools": tools,
+        "approvalPolicy": "never",
+        "sandbox": "read-only",
+        "ephemeral": True,
+        "cwd": str(codex.work),
+        "baseInstructions": instructions,
+        "developerInstructions": "",
+    }
+    if disabled:
+        params["config"] = disabled
+    started = await codex.connection.request("thread/start", params)
     thread = cast(JsonObject, started.get("thread") or {})
     return str(thread.get("id") or ""), str(started.get("model") or model())
 
