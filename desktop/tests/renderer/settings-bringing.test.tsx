@@ -36,47 +36,35 @@ function seeded(): FakeEngine {
 
 async function openBringing(engine: FakeEngine) {
   const page = await openMainWindow({ engine, sources: new FakeSettings().sources });
-  const section = await settingsTo(page.user, "What Atlas brings you");
+  const section = await settingsTo(page.user, "What Atlas brings");
   await within(section).findByRole("radiogroup", { name: "How much Atlas brings" });
   return { ...page, section };
 }
 
-const part = (section: HTMLElement, name: string) => within(section).getByRole("region", { name });
+const part = (section: HTMLElement, name: string | RegExp) =>
+  within(section).getByRole("region", { name });
 
 const keysOf = (engine: FakeEngine, method: string) =>
   engine.requestKeys.sent.filter((each) => each.method === method).map((each) => each.key);
 
-describe("Settings › What Atlas brings you", () => {
-  it("shows its parts in order", async () => {
+describe("Settings › What Atlas brings", () => {
+  it("shows its compact groups and hides advanced routing in a disclosure", async () => {
     const { section } = await openBringing(seeded());
 
     expect(
       within(section)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual([
-      "How much Atlas brings",
-      "Dollar estimates",
-      "Automated alerts",
-      "When Atlas may write to you",
-      "What Atlas watches for you",
-      "What you told Atlas",
-      "What Atlas noticed",
-      "This week",
-      "Event filter",
-      "Real-time webhooks",
-    ]);
-    expect(
-      within(part(section, "This week")).getByText(
-        "Atlas brought 12 cards; you saw 9 and acted on 4.",
-      ),
-    ).toBeVisible();
+    ).toEqual(["Watching (1)", "Learned", "Event filter", "Real-time webhooks"]);
+    const details = section.querySelector("details");
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute("open");
   });
 
   it("toggling Dollar estimates sends bringing.set_card_valuation under a request key", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
-    const toggle = within(part(section, "Dollar estimates")).getByRole("switch", {
+    const toggle = within(section).getByRole("switch", {
       name: "Estimate dollar impact on cards",
     });
     expect(toggle).toHaveAttribute("aria-checked", "true");
@@ -91,7 +79,7 @@ describe("Settings › What Atlas brings you", () => {
   it("toggling Automated alerts sends bringing.set_automated_alerts under a request key", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
-    const toggle = within(part(section, "Automated alerts")).getByRole("switch", {
+    const toggle = within(section).getByRole("switch", {
       name: "Wake on automated problem alerts",
     });
     expect(toggle).toHaveAttribute("aria-checked", "false");
@@ -131,7 +119,7 @@ describe("Settings › What Atlas brings you", () => {
     const { user, section } = await openBringing(engine);
     const quiet = within(section).getByRole("radio", { name: /^Quiet/ });
     const eager = within(section).getByRole("radio", { name: /^Eager/ });
-    const removeCheck = within(part(section, "What Atlas watches for you")).getByRole("button", {
+    const removeCheck = within(part(section, /^Watching/)).getByRole("button", {
       name: "Remove Watch for any charge over $100",
     });
     const sent = () =>
@@ -159,16 +147,13 @@ describe("Settings › What Atlas brings you", () => {
   it("saves the hours and the number together", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
-    const writing = part(section, "When Atlas may write to you");
-    expect(within(writing).getByText("No hours set")).toBeVisible();
-    expect(within(writing).queryByText("Any hour now")).toBeNull();
 
-    await user.type(within(writing).getByLabelText("From"), "09:00");
-    await user.type(within(writing).getByLabelText("Until"), "18:00");
-    const number = within(writing).getByRole("spinbutton", { name: "Notifications a day" });
+    await user.type(within(section).getByLabelText("From"), "09:00");
+    await user.type(within(section).getByLabelText("Until"), "18:00");
+    const number = within(section).getByRole("spinbutton", { name: "Notifications a day" });
     await user.clear(number);
     await user.type(number, "4");
-    await user.click(within(writing).getByRole("button", { name: "Save" }));
+    await user.click(within(section).getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(engine.bringing.changes).toEqual([
@@ -179,15 +164,12 @@ describe("Settings › What Atlas brings you", () => {
       ]),
     );
     expect(keysOf(engine, "bringing.set_writing_first")).toHaveLength(1);
-    expect(
-      await within(writing).findByText("Your number. Past it, cards arrive quietly."),
-    ).toBeVisible();
   });
 
   it("adds and removes a standing check", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
-    const checks = part(section, "What Atlas watches for you");
+    const checks = part(section, /^Watching/);
 
     await user.type(
       within(checks).getByRole("textbox", { name: "Something to watch for" }),
@@ -217,7 +199,7 @@ describe("Settings › What Atlas brings you", () => {
       area: "marketing",
     });
     const { user, section } = await openBringing(engine);
-    const checks = part(section, "What Atlas watches for you");
+    const checks = part(section, /^Watching/);
 
     const row = (await within(checks).findByText("Watch Fieldline's pricing page")).closest("li");
     expect(row).toHaveTextContent("Marketing");
@@ -240,14 +222,11 @@ describe("Settings › What Atlas brings you", () => {
     ]);
   });
 
-  it("shows what Atlas noticed with its record, and Correct sends the user's words", async () => {
+  it("edits a learned lesson and sends the user's words", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
-    const noticed = part(section, "What Atlas noticed");
+    const noticed = part(section, "Learned");
 
-    expect(
-      within(noticed).getByText("Bring less or quietly (5 seen, 0 acted on, since Nov 3)"),
-    ).toBeVisible();
     await user.click(
       within(noticed).getByRole("button", {
         name: "Correct You leave CI failure mail from GitHub alone.",
@@ -270,20 +249,19 @@ describe("Settings › What Atlas brings you", () => {
     expect(keysOf(engine, "bringing.correct_lesson")).toHaveLength(1);
   });
 
-  it("Remove takes a line out, and Undo in This week sends the change back", async () => {
+  it("Remove takes a line out, and Undo sends the change back", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
+    const learned = part(section, "Learned");
 
     await user.click(
-      within(part(section, "What Atlas noticed")).getByRole("button", {
+      within(learned).getByRole("button", {
         name: "Remove You answer Acme's procurement mail the same day.",
       }),
     );
-    const week = part(section, "This week");
-    const undo = await within(week).findByRole("button", {
+    const undo = await within(learned).findByRole("button", {
       name: "Undo You answer Acme's procurement mail the same day.",
     });
-    expect(within(week).getByText(/^You removed this/)).toBeVisible();
     await user.click(undo);
 
     await waitFor(() =>
@@ -300,48 +278,24 @@ describe("Settings › What Atlas brings you", () => {
   it("says each empty part in plain words", async () => {
     const { section } = await openBringing(new FakeEngine());
 
-    expect(
-      within(part(section, "What Atlas noticed")).getByText(
-        "Atlas hasn't noticed anything yet. It looks once a week at what you do with its cards.",
-      ),
-    ).toBeVisible();
-    expect(
-      within(part(section, "What you told Atlas")).getByText(
-        "You haven't told Atlas what to bring or skip yet.",
-      ),
-    ).toBeVisible();
-    const checks = part(section, "What Atlas watches for you");
-    expect(within(checks).getByText("Nothing yet.")).toBeVisible();
-    expect(within(checks).getByText("Atlas looks for each one every hour")).toBeVisible();
-    const week = part(section, "This week");
-    expect(
-      within(week).getByText("Atlas brought you no cards of its own this week."),
-    ).toBeVisible();
-    expect(within(week).getByText("Nothing Atlas noticed changed this week.")).toBeVisible();
-    expect(
-      within(part(section, "When Atlas may write to you")).getByText(
-        "Atlas's default for your level. Past it, cards arrive quietly.",
-      ),
-    ).toBeVisible();
+    expect(within(part(section, "Learned")).getByText("Nothing learned yet.")).toBeVisible();
+    expect(within(part(section, /^Watching/)).getByText("Nothing watched yet.")).toBeVisible();
     expect(section).not.toHaveTextContent(/LESSONS|HEARTBEAT|MEMORY\.md/);
   });
 
-  it("links to What Atlas knows to change what the user told Atlas", async () => {
+  it("links to What Atlas knows from the Learned header", async () => {
     const { user, section } = await openBringing(seeded());
 
-    await user.click(
-      within(part(section, "What you told Atlas")).getByRole("button", {
-        name: "Change in What Atlas knows",
-      }),
-    );
+    await user.click(within(section).getByRole("button", { name: "Open Memory" }));
 
     expect(await screen.findByRole("heading", { name: "What Atlas knows" })).toBeVisible();
   });
 
-  it("changes the ambient event filter under a request key", async () => {
+  it("changes the ambient event filter under Advanced", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
 
+    await user.click(within(section).getByText("Advanced (event filter & webhooks)"));
     const filter = part(section, "Event filter");
     const offRadio = within(filter).getByRole("radio", { name: /^Off/ });
     await user.click(offRadio);
@@ -353,10 +307,11 @@ describe("Settings › What Atlas brings you", () => {
     expect(keysOf(engine, "bringing.set_decision")).toHaveLength(1);
   });
 
-  it("saves and clears self-hosted relay webhooks, and hides the section when hosted", async () => {
+  it("saves and clears self-hosted relay webhooks under Advanced, and hides when hosted", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
 
+    await user.click(within(section).getByText("Advanced (event filter & webhooks)"));
     const webhooks = part(section, "Real-time webhooks");
     await user.selectOptions(within(webhooks).getByLabelText("Webhook delivery mode"), "relay");
     await user.type(
@@ -395,8 +350,9 @@ describe("Settings › What Atlas brings you", () => {
     const engine = seeded();
     engine.bringing.page.webhooks.hosted = true;
     engine.bringing.page.webhooks.effective = "hosted";
-    const { section } = await openBringing(engine);
+    const { user, section } = await openBringing(engine);
 
+    await user.click(within(section).getByText("Advanced (event filter & webhooks)"));
     expect(within(section).queryByRole("region", { name: "Real-time webhooks" })).toBeNull();
   });
 });

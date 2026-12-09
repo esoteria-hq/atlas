@@ -39,10 +39,10 @@ describe("a link to a place in the app", () => {
       within(sessionLog()).getByRole("link", { name: "Settings › Auto-review › Your rules" }),
     );
 
-    const rules = await screen.findByRole("region", { name: "Your rules" });
+    const rules = await screen.findByRole("region", { name: "Rules" });
     await waitFor(() => expect(rules).toHaveAttribute("data-ui-marked"));
     expect(screen.getByRole("heading", { level: 2, name: "Auto-review" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Voice and keys" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Voice & keys" })).toBeNull();
     expect(
       within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
         name: "Auto-review",

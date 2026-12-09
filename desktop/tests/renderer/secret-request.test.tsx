@@ -99,6 +99,7 @@ it("Settings lists secrets by name, adds one with a masked value and deletes it"
       name: "Vault",
     }),
   );
+  await user.click(await screen.findByRole("radio", { name: /^Secrets/ }));
   const secrets = within(await screen.findByRole("region", { name: "Secrets" }));
 
   expect(await secrets.findByText("APIFY_TOKEN")).toBeVisible();
@@ -127,6 +128,7 @@ it("Settings empties a secret's box on Save, so a refused one keeps nothing type
       name: "Vault",
     }),
   );
+  await user.click(await screen.findByRole("radio", { name: /^Secrets/ }));
   const secrets = within(await screen.findByRole("region", { name: "Secrets" }));
   await user.click(secrets.getByRole("button", { name: /Add a secret/ }));
   await user.type(secrets.getByLabelText("Name"), "PATH");

@@ -11,13 +11,15 @@ import { Empty, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useOffline } from "../../store/reach";
 import { SettingsFrame } from "./SettingsPage";
-import { Confirm, Group, NOTE, ROWS } from "./settings-parts";
+import { Confirm, NOTE, ROWS, Segmented } from "./settings-parts";
 import { SecretsSection } from "./SecretsSection";
 import { ImportCsvDrawer } from "./VaultCsvImport";
 import { VaultKeyCard } from "./VaultKeyCard";
 import { LoginDrawer, LoginRow, loginName } from "./VaultLogins";
 import { vaultQuery } from "../../api/vault-reads";
 import { VAULT_ROW, VaultDrawer, lines, useVaultWrite } from "./vault-parts";
+
+type VaultSub = "logins" | "details" | "secrets";
 
 type Editing =
   | { kind: "new" }
@@ -37,12 +39,49 @@ export function VaultTab() {
   const selfHosted = useSelfHosted();
   const read = useQuery(vaultQuery(sources));
   const offline = useOffline();
+  const [sub, setSub] = useState<VaultSub>("logins");
+  const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Editing | null>(null);
   const [importingCsv, setImportingCsv] = useState(false);
   const [removing, setRemoving] = useState<VaultEntry | null>(null);
   const entries = read.data ?? [];
   const logins = entries.filter((entry) => entry.kind === "login");
   const details = entries.filter((entry) => entry.kind !== "login");
+  const q = query.trim().toLowerCase();
+  const filteredLogins = logins.filter((entry) => {
+    if (!q) return true;
+    const text = [entry.login?.nickname, ...(entry.login?.sites ?? []), entry.login?.username]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return text.includes(q);
+  });
+  const filteredDetails = details.filter((entry) => {
+    if (!q) return true;
+    const c = entry.contact;
+    const text = [
+      c?.label,
+      c?.nickname,
+      c?.name,
+      ...(c?.addresses ?? []),
+      ...(c?.phones ?? []),
+      ...(c?.emails ?? []),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return text.includes(q);
+  });
+  const subOptions: readonly { value: VaultSub; label: string }[] = selfHosted
+    ? [
+        { value: "logins", label: `Logins (${logins.length})` },
+        { value: "details", label: `Details (${details.length})` },
+      ]
+    : [
+        { value: "logins", label: `Logins (${logins.length})` },
+        { value: "details", label: `Details (${details.length})` },
+        { value: "secrets", label: "Secrets" },
+      ];
   const row = (entry: VaultEntry) => {
     const { login, contact } = entry;
     if (entry.unreadable)
@@ -77,8 +116,60 @@ export function VaultTab() {
     );
   };
   return (
-    <SettingsFrame tab="vault">
-      {read.isPending ? (
+    <SettingsFrame
+      tab="vault"
+      action={
+        sub !== "secrets" && !read.isError && !read.isPending ? (
+          <>
+            {sub === "logins" && (
+              <Button
+                size="sm"
+                variant="quiet"
+                disabled={offline}
+                onClick={() => setImportingCsv(true)}
+              >
+                Import CSV
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="primary"
+              data-ui-anchor={sub === "logins" ? "add-login" : "add-entry"}
+              aria-label={sub === "logins" ? "Add a login" : "Add an entry"}
+              disabled={offline}
+              onClick={() => setEditing({ kind: sub === "logins" ? "new-login" : "new" })}
+            >
+              Add
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <Segmented
+          label="Vault sections"
+          value={sub}
+          options={subOptions}
+          size="sm"
+          onChange={(next) => {
+            setSub(next);
+            setQuery("");
+          }}
+        />
+        {sub !== "secrets" && (
+          <input
+            aria-label="Search vault"
+            type="search"
+            value={query}
+            placeholder="Search…"
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-8 w-[190px] max-w-full rounded-paper bg-paper px-3 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink"
+          />
+        )}
+      </div>
+      {sub === "secrets" ? (
+        <SecretsSection />
+      ) : read.isPending ? (
         <Skeleton />
       ) : read.isError ? (
         <Empty inline title={reason(read.error)}>
@@ -91,52 +182,11 @@ export function VaultTab() {
             Try again
           </Button>
         </Empty>
+      ) : sub === "logins" ? (
+        <Saved label="Logins">{filteredLogins.map(row)}</Saved>
       ) : (
-        <>
-          <Group
-            title="Logins"
-            action={
-              <span className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  disabled={offline}
-                  onClick={() => setImportingCsv(true)}
-                >
-                  Import CSV
-                </Button>
-                <Button
-                  size="sm"
-                  data-ui-anchor="add-login"
-                  disabled={offline}
-                  onClick={() => setEditing({ kind: "new-login" })}
-                >
-                  Add a login
-                </Button>
-              </span>
-            }
-          >
-            <Saved label="Logins">{logins.map(row)}</Saved>
-          </Group>
-          <Group
-            title="Addresses, phones and people"
-            action={
-              <Button
-                size="sm"
-                aria-label="Add an entry"
-                data-ui-anchor="add-entry"
-                disabled={offline}
-                onClick={() => setEditing({ kind: "new" })}
-              >
-                Add
-              </Button>
-            }
-          >
-            <Saved label="Addresses, phones and people">{details.map(row)}</Saved>
-          </Group>
-        </>
+        <Saved label="Addresses, phones and people">{filteredDetails.map(row)}</Saved>
       )}
-      {!selfHosted && <SecretsSection />}
       <VaultKeyCard />
       {(editing?.kind === "new" || editing?.kind === "edit") && (
         <EntryDrawer editing={editing} onClose={() => setEditing(null)} />

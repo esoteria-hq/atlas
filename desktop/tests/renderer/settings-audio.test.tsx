@@ -42,17 +42,11 @@ function setup({
   render(<MicrophoneSettings />);
   return { user, choose, scan, read: () => preferences };
 }
-async function openPicker(user: ReturnType<typeof userEvent.setup>) {
-  const row = await screen.findByRole("region", { name: "Microphone" });
-  await user.click(await within(row).findByRole("button", { name: "Change" }));
-  return screen.findByRole("dialog", { name: "Choose a microphone" });
-}
-
-it("shows one microphone row and keeps the advanced controls collapsed", async () => {
+it("shows an inline microphone dropdown and keeps the advanced controls collapsed", async () => {
   const { choose } = setup();
   const row = await screen.findByRole("region", { name: "Microphone" });
-  expect(await within(row).findByText("Automatic")).toBeInTheDocument();
-  expect(within(row).getByRole("button", { name: "Change" })).toBeInTheDocument();
+  const select = await within(row).findByRole("combobox", { name: "Microphone" });
+  expect(select).toHaveValue("system");
   expect(screen.queryByRole("button", { name: "Refresh microphones" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Up" })).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Meeting microphone" })).toBeNull();
@@ -63,23 +57,7 @@ it("shows one microphone row and keeps the advanced controls collapsed", async (
   expect(choose).not.toHaveBeenCalled();
 });
 
-it("refreshes when opened and discards Cancel and Escape drafts", async () => {
-  const { user, choose, scan } = setup();
-  const dialog = await openPicker(user);
-  await user.click(within(dialog).getByRole("radio", { name: "USB mic" }));
-  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(choose).not.toHaveBeenCalled();
-  const again = await openPicker(user);
-  expect(within(again).getByRole("radio", { name: "Automatic" })).toBeChecked();
-  await user.click(within(again).getByRole("radio", { name: "USB mic" }));
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(choose).not.toHaveBeenCalled();
-  expect(scan).toHaveBeenCalledTimes(3);
-});
-
-it("Done changes the primary while preserving backup order and meeting overrides", async () => {
+it("inline dropdown changes the primary while preserving backup order and meeting overrides", async () => {
   const preferences: AudioPreferences = {
     microphones: [
       { kind: "device", name: "Old USB mic" },
@@ -89,25 +67,23 @@ it("Done changes the primary while preserving backup order and meeting overrides
     meetings: [{ kind: "device", name: "Meeting mic" }],
   };
   const { user, read } = setup({ preferences });
-  const dialog = await openPicker(user);
-  expect(within(dialog).getByRole("radio", { name: "Old USB mic (not connected)" })).toBeChecked();
-  await user.click(within(dialog).getByRole("radio", { name: "USB mic" }));
-  await user.click(within(dialog).getByRole("button", { name: "Done" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(read()).toEqual({
-    microphones: [
-      { kind: "device", name: "USB mic" },
-      { kind: "device", name: "Old USB mic" },
-      { kind: "system" },
-    ],
-    meetings: preferences.meetings,
-  });
-  expect(
-    within(screen.getByRole("region", { name: "Microphone" })).getByText("USB mic"),
-  ).toBeInTheDocument();
+  const row = await screen.findByRole("region", { name: "Microphone" });
+  const select = await within(row).findByRole("combobox", { name: "Microphone" });
+  expect(select).toHaveValue("device:Old USB mic");
+  await user.selectOptions(select, "device:USB mic");
+  await waitFor(() =>
+    expect(read()).toEqual({
+      microphones: [
+        { kind: "device", name: "USB mic" },
+        { kind: "device", name: "Old USB mic" },
+        { kind: "system" },
+      ],
+      meetings: preferences.meetings,
+    }),
+  );
 });
 
-it("keeps saved names on unknown scans and leaves a failed save open for recovery", async () => {
+it("keeps saved names on unknown scans and leaves the prior value on failed save", async () => {
   const preferences: AudioPreferences = {
     microphones: [{ kind: "device", name: "USB" }],
     meetings: null,
@@ -119,20 +95,12 @@ it("keeps saved names on unknown scans and leaves a failed save open for recover
     },
     problem: "Couldn't save microphone choices. Your previous choices are kept.",
   });
-  const dialog = await openPicker(user);
-  expect(within(dialog).getByRole("radio", { name: "USB" })).toBeChecked();
-  expect(screen.queryByText(/not connected/)).toBeNull();
-  expect(within(dialog).getByText(/Can't list microphones/)).toBeInTheDocument();
-  await user.click(within(dialog).getByRole("radio", { name: "Automatic" }));
-  await user.click(within(dialog).getByRole("button", { name: "Done" }));
-  expect(await within(dialog).findByText(/Couldn't save microphone choices/)).toBeInTheDocument();
-  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  const row = await screen.findByRole("region", { name: "Microphone" });
+  const select = await within(row).findByRole("combobox", { name: "Microphone" });
+  expect(select).toHaveValue("device:USB");
+  await user.selectOptions(select, "system");
+  expect(await screen.findByText(/Couldn't save microphone choices/)).toBeInTheDocument();
   expect(read()).toEqual(preferences);
-  expect(
-    within(screen.getByRole("region", { name: "Microphone", hidden: true })).getByText("USB"),
-  ).toBeInTheDocument();
-  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("opens Advanced without writes and saves meeting override and system fallback", async () => {

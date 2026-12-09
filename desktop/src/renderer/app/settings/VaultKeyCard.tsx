@@ -5,13 +5,13 @@ import type { VaultKeySource } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { vaultStatusQuery } from "../../api/vault-reads";
 import { Button } from "../../components/ui/button";
-import { Group, Row, ROWS, VALUE } from "./settings-parts";
+import { StatusDot } from "./settings-parts";
 import { ExportBackupDrawer, RestoreBackupDrawer } from "./VaultBackupDrawers";
 
 const SOURCE_LABELS: Record<VaultKeySource, string> = {
-  keychain: "macOS login Keychain",
-  secret_service: "Linux Secret Service",
-  credential_manager: "Windows Credential Manager",
+  keychain: "macOS Keychain",
+  secret_service: "Secret Service",
+  credential_manager: "Credential Manager",
   key_file: "keys.env",
   environment: "Engine environment",
   missing: "Not configured",
@@ -36,77 +36,43 @@ export function VaultKeyCard() {
   };
 
   return (
-    <Group
-      title="Vault key"
-      sub="Saved logins, details, and sign-in tokens only open with this key. Keep a backup copy."
-    >
-      <ul className={ROWS}>
-        <Row
-          title="Status"
-          sub={
-            healthy
-              ? `${status.sealed_entries} Vault items and ${status.sealed_files} sealed credential files.`
-              : !status.available
-                ? "Atlas cannot open your Vault with the current key. Restore your original key."
-                : `${status.unreadable_entries} Vault items could not open with this key.`
-          }
-        >
-          <span className={VALUE}>{healthy ? "Unlocked" : "Needs attention"}</span>
-        </Row>
-        <Row
-          title="Key source"
-          sub={
-            status.key_fingerprint
-              ? `Key fingerprint: ${status.key_fingerprint}`
-              : "No valid 32-byte key loaded."
-          }
-        >
-          <span className={VALUE}>{SOURCE_LABELS[status.source]}</span>
-        </Row>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <StatusDot tone={healthy ? "ok" : "warn"}>
+          {healthy ? "Unlocked" : "Needs attention"}
+        </StatusDot>
+        <span className="text-faint text-ink-3">{SOURCE_LABELS[status.source]}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
         {status.backup_command && (
-          <Row
-            title="Backup command"
-            sub="Run this command in a terminal on your computer to view and back up your key."
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onMouseLeave={() => setCopied(false)}
+            onClick={copyCommand}
           >
-            <Button
-              type="button"
-              variant="quiet"
-              size="sm"
-              onMouseLeave={() => setCopied(false)}
-              onClick={copyCommand}
-            >
-              {copied ? "Copied" : "Copy command"}
-            </Button>
-          </Row>
+            {copied ? "Copied" : "Copy command"}
+          </Button>
         )}
         {status.available && (
-          <Row
-            title="Encrypted backup"
-            sub="Export a passphrase-protected backup file or restore entries on another computer."
-          >
-            <span className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="quiet"
-                size="sm"
-                onClick={() => setBackupMode("export")}
-              >
-                Export backup
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setBackupMode("restore")}
-              >
-                Restore backup
-              </Button>
-            </span>
-          </Row>
+          <>
+            <Button type="button" variant="quiet" size="sm" onClick={() => setBackupMode("export")}>
+              Export backup
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setBackupMode("restore")}
+            >
+              Restore backup
+            </Button>
+          </>
         )}
-      </ul>
+      </div>
       {backupMode === "export" && <ExportBackupDrawer onClose={() => setBackupMode(null)} />}
       {backupMode === "restore" && <RestoreBackupDrawer onClose={() => setBackupMode(null)} />}
-    </Group>
+    </div>
   );
 }

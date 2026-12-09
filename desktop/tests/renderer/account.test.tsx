@@ -400,17 +400,9 @@ describe("the rep's name and Account", () => {
     await railTo(user, "Settings");
     await user.click(within(tabs()).getByRole("button", { name: "Privacy" }));
 
-    const policy = await screen.findByRole("listitem", { name: "Privacy policy" });
-    expect(policy).toHaveTextContent("How Esoteria handles your data.");
-    await user.click(within(policy).getByRole("button", { name: "Open" }));
-    const deleting = screen.getByRole("listitem", { name: "Delete your data" });
-    expect(deleting).toHaveTextContent(
-      "Disconnect an app and delete what Atlas read, forget everything, or remove Atlas.",
-    );
-    await user.click(within(deleting).getByRole("button", { name: "Open" }));
-    const website = screen.getByRole("listitem", { name: "Website" });
-    expect(website).toHaveTextContent("esoteria.ai");
-    await user.click(within(website).getByRole("button", { name: "Open" }));
+    await user.click(await screen.findByRole("button", { name: "Privacy policy" }));
+    await user.click(screen.getByRole("button", { name: "Delete your data" }));
+    await user.click(screen.getByRole("button", { name: "esoteria.ai" }));
 
     expect(opened).toEqual([
       "https://esoteria.ai/privacy",

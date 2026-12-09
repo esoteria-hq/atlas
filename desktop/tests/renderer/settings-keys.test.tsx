@@ -8,12 +8,14 @@ import { openMainWindow, settingsTo, statuses } from "./open-main-window";
 
 async function openKeys(keys = new FakeKeys(), platform = "darwin") {
   const page = await openMainWindow({ keys, platform });
-  await settingsTo(page.user, "Voice and keys");
+  await settingsTo(page.user, "Voice & keys");
   await screen.findByRole("heading", { level: 1, name: "Settings" });
   return { ...page, keys };
 }
 
 const card = (name: "Dictate" | "Talk to Atlas") => screen.getByRole("region", { name });
+const keycap = (name: "Dictate" | "Talk to Atlas") =>
+  within(card(name)).getByRole("button", { name: new RegExp(`Change ${name} key`) });
 const press = (code: string, mods: { alt?: boolean; shift?: boolean; meta?: boolean } = {}) => {
   fireEvent.keyDown(window, {
     code,
@@ -28,7 +30,7 @@ const press = (code: string, mods: { alt?: boolean; shift?: boolean; meta?: bool
 describe("choosing the keys on a Mac", () => {
   it("Change listens for the new chord, which becomes the key, and fn is a press away", async () => {
     const { user, keys } = await openKeys();
-    await user.click(within(card("Dictate")).getByRole("button", { name: "Change" }));
+    await user.click(keycap("Dictate"));
     expect(within(card("Dictate")).getByText("Press the new Dictate keys")).toBeInTheDocument();
     expect(keys.captures).toEqual([true]);
     press("KeyD", { alt: true, shift: true });
@@ -41,14 +43,15 @@ describe("choosing the keys on a Mac", () => {
     await waitFor(() => expect(keys.captures).toEqual([true, false]));
     expect(await within(card("Dictate")).findByText("⌥⇧D")).toBeInTheDocument();
 
-    await user.click(within(card("Dictate")).getByRole("button", { name: "Use fn" }));
+    await user.click(keycap("Dictate"));
+    await user.click(within(card("Dictate")).getByRole("button", { name: "Reset (fn)" }));
     await waitFor(() => expect(keys.chosen.at(-1)?.dictate).toBe("fn"));
     expect(await within(card("Dictate")).findByText("fn")).toBeInTheDocument();
   });
 
   it("a chord macOS keeps, or the other key's, is refused and the picker listens on", async () => {
     const { user, keys } = await openKeys();
-    await user.click(within(card("Dictate")).getByRole("button", { name: "Change" }));
+    await user.click(keycap("Dictate"));
     press("Space", { meta: true });
     expect(
       await within(card("Dictate")).findByText("macOS keeps that combo for itself. Try another."),
@@ -75,7 +78,7 @@ describe("choosing the keys on a Mac", () => {
     const keys = new FakeKeys();
     keys.refusal = "Another app holds ⌥⌘K. Kept the current keys.";
     const { user } = await openKeys(keys);
-    await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
+    await user.click(keycap("Talk to Atlas"));
     press("KeyK", { alt: true, meta: true });
     expect(
       await within(card("Talk to Atlas")).findByText(
@@ -104,7 +107,7 @@ describe("choosing the keys on a Mac", () => {
     const { user } = await openKeys(keys, "win32");
     expect(within(card("Dictate")).getByText("Right Ctrl")).toBeInTheDocument();
     expect(within(card("Talk to Atlas")).getByText("Alt+Shift+Space")).toBeInTheDocument();
-    await user.click(within(card("Dictate")).getByRole("button", { name: "Change" }));
+    await user.click(keycap("Dictate"));
     press("KeyD", { alt: true, shift: true });
     await waitFor(() => expect(statuses()).toContain("Dictate is now Alt+Shift+D."));
     expect(keys.chosen.at(-1)?.dictate).toEqual({
@@ -131,7 +134,6 @@ describe("the keys on Linux", () => {
 
   it("Dictate is Alt+Shift+Space, tapped, with no key it can't hear and no Hold", async () => {
     await onLinux();
-    expect(screen.getByText("Tap one anywhere on this computer")).toBeInTheDocument();
     const dictate = card("Dictate");
     expect(within(dictate).getByText("Alt+Shift+Space")).toBeInTheDocument();
     expect(dictate).toHaveTextContent(
@@ -144,7 +146,7 @@ describe("the keys on Linux", () => {
 
   it("the picker offers no mouse button, which Linux can't hear", async () => {
     const { user } = await onLinux();
-    await user.click(within(card("Dictate")).getByRole("button", { name: "Change" }));
+    await user.click(keycap("Dictate"));
     expect(card("Dictate")).toHaveTextContent("Esc keeps the current key.");
     expect(card("Dictate")).not.toHaveTextContent("mouse button");
   });
@@ -161,10 +163,13 @@ describe("the keys on Linux", () => {
 
   it("a chord the user chose for Dictate goes back to Alt+Shift+Space", async () => {
     const { user, keys } = await onLinux();
-    await user.click(within(card("Dictate")).getByRole("button", { name: "Change" }));
+    await user.click(keycap("Dictate"));
     press("KeyD", { alt: true, shift: true });
     await waitFor(() => expect(statuses()).toContain("Dictate is now Alt+Shift+D."));
-    await user.click(within(card("Dictate")).getByRole("button", { name: "Use Alt+Shift+Space" }));
+    await user.click(keycap("Dictate"));
+    await user.click(
+      within(card("Dictate")).getByRole("button", { name: "Reset (Alt+Shift+Space)" }),
+    );
     await waitFor(() => expect(keys.chosen.at(-1)?.dictate).toBe("fn"));
     expect(statuses()).toContain("Dictate is now Alt+Shift+Space.");
   });
@@ -215,7 +220,7 @@ describe("the keys on Linux", () => {
 
   it("Talk to Atlas can't take Dictate's Alt+Shift+Space", async () => {
     const { user, keys } = await onLinux();
-    await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
+    await user.click(keycap("Talk to Atlas"));
     press("Space", { alt: true, shift: true });
     expect(
       await within(card("Talk to Atlas")).findByText(
@@ -367,7 +372,7 @@ describe("open at login", () => {
   it("is a switch beside the keys, which turns it off and on", async () => {
     const { item, bridge } = loginItem(true);
     const page = await openMainWindow({ bridge });
-    await settingsTo(page.user, "Voice and keys");
+    await settingsTo(page.user, "Voice & keys");
     const toggle = await screen.findByRole("switch", { name: "Open Atlas at login" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     await page.user.click(toggle);
@@ -380,7 +385,7 @@ describe("open at login", () => {
 
   it("isn't offered where this Atlas can't open at login", async () => {
     const page = await openMainWindow({ bridge: loginItem(null).bridge });
-    await settingsTo(page.user, "Voice and keys");
+    await settingsTo(page.user, "Voice & keys");
     await screen.findByRole("heading", { level: 1, name: "Settings" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.queryByRole("switch", { name: "Open Atlas at login" })).toBeNull();
@@ -409,12 +414,11 @@ describe("show the capsule in recordings", () => {
   it("is an off switch beside the keys, which says screen shares show the words heard too", async () => {
     const { switched, bridge } = kept();
     const page = await openMainWindow({ bridge });
-    await settingsTo(page.user, "Voice and keys");
+    await settingsTo(page.user, "Voice & keys");
     const toggle = await screen.findByRole("switch", { name: NAME });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     const row = toggle.closest("li");
     expect(row?.textContent).toMatch(/screen shares/);
-    expect(row?.textContent).toMatch(/words it heard/);
 
     await page.user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
@@ -425,7 +429,7 @@ describe("show the capsule in recordings", () => {
 
   it("isn't offered where there is no capsule", async () => {
     const page = await openMainWindow({});
-    await settingsTo(page.user, "Voice and keys");
+    await settingsTo(page.user, "Voice & keys");
     await screen.findByRole("heading", { level: 1, name: "Settings" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.queryByRole("switch", { name: NAME })).toBeNull();
@@ -434,7 +438,7 @@ describe("show the capsule in recordings", () => {
 
 it("binds a modifier-only Compose shortcut on release", async () => {
   const { user, keys } = await openKeys();
-  await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
+  await user.click(keycap("Talk to Atlas"));
   fireEvent.keyDown(window, { key: "Alt", code: "AltLeft", altKey: true });
   fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft", altKey: true, shiftKey: true });
   fireEvent.keyUp(window, { key: "Shift", code: "ShiftLeft", altKey: true });
@@ -450,7 +454,7 @@ it("on Linux names the modifiers held while picking as its keyboard prints them"
   const keys = new FakeKeys();
   keys.choices = defaultKeys("linux");
   const { user } = await openKeys(keys, "linux");
-  await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
+  await user.click(keycap("Talk to Atlas"));
   fireEvent.keyDown(window, { key: "Control", code: "ControlLeft", ctrlKey: true });
   fireEvent.keyDown(window, { key: "Alt", code: "AltLeft", ctrlKey: true, altKey: true });
   expect(await within(card("Talk to Atlas")).findByText("Ctrl+Alt")).toBeInTheDocument();
@@ -459,7 +463,7 @@ it("on Linux names the modifiers held while picking as its keyboard prints them"
 
 it("captures sided modifiers as one gesture and ignores the remaining releases", async () => {
   const { user, keys } = await openKeys();
-  await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
+  await user.click(keycap("Talk to Atlas"));
   await user.click(screen.getByRole("checkbox", { name: "Distinguish left and right modifiers" }));
   fireEvent.keyDown(window, { key: "Alt", code: "AltRight", altKey: true });
   fireEvent.keyDown(window, { key: "d", code: "KeyD", altKey: true });
@@ -475,7 +479,7 @@ it("captures sided modifiers as one gesture and ignores the remaining releases",
 
 it("captures a middle mouse binding with its held modifiers", async () => {
   const { user, keys } = await openKeys();
-  await user.click(within(card("Talk to Atlas")).getByRole("button", { name: "Change" }));
+  await user.click(keycap("Talk to Atlas"));
   fireEvent.keyDown(window, { key: "Alt", code: "AltLeft", altKey: true });
   fireEvent.pointerDown(window, { button: 1, altKey: true });
   await waitFor(() =>

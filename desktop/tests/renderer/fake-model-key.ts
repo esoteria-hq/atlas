@@ -373,7 +373,7 @@ export class FakeModelKey {
       this.view = { ...this.atlasKey(), ...(on && this.onSubscription(on)) };
       answer(structuredClone(this.view));
     },
-    "model_key.use_subscription": ({ name, token, sign_in }, { answer, refuse }) => {
+    "model_key.use_subscription": ({ name, token, sign_in, model }, { answer, refuse }) => {
       const kept = this.view.subscription?.name === name ? this.signIn : "program";
       const from: SignIn = token ? "token" : (sign_in ?? kept);
       const forAtlas = name === "claude" ? this.claudeForAtlas : this.codexForAtlas;
@@ -388,7 +388,7 @@ export class FakeModelKey {
       if (words) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: words });
       this.token = name === "claude" && from === "token" ? (token ?? this.token) : null;
       this.signIn = from;
-      this.view = { ...this.view, ...this.onSubscription(name) };
+      this.view = { ...this.view, ...this.onSubscription(name, model ?? null) };
       answer(structuredClone(this.view));
     },
     "model_key.programs": (_params, { answer }) =>
@@ -404,6 +404,7 @@ export class FakeModelKey {
           atlas: this.claudeForAtlas,
           install: "curl -fsSL https://claude.ai/install.sh | bash",
           sign_in: "claude setup-token",
+          models: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
         },
         chatgpt: {
           state: this.codex === "api-key" ? "signed-out" : this.codex,
@@ -411,6 +412,7 @@ export class FakeModelKey {
           atlas: this.codexForAtlas,
           install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0",
           sign_in: "codex login --device-auth",
+          models: ["gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna"],
         },
       }),
     "model_key.local_servers": (_, { answer }) =>
@@ -443,6 +445,7 @@ export class FakeModelKey {
 
   private onSubscription(
     name: SubscriptionName,
+    model: string | null = null,
   ): Pick<ModelKeyView, "use" | "subscription" | "recipients"> {
     return {
       use: name === "claude" ? "claude-subscription" : "chatgpt-subscription",
@@ -453,6 +456,7 @@ export class FakeModelKey {
         sign_in: this.signIn,
         in_config: false,
         note: name === "chatgpt" ? this.codexNote : null,
+        model,
       },
     };
   }

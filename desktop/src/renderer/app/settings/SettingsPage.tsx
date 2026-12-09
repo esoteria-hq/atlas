@@ -1,8 +1,6 @@
-// Settings: the list of sections on the left and one section at a time beside it.
-// Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsScreen.tsx and
-// SettingsFrame.tsx.
+// Settings: grouped navigation on the left and one section at a time beside it.
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { useSelfHosted } from "../../api/self-hosted";
 import { Icon } from "../../components/icon";
 import { Page } from "../../components/page";
@@ -15,45 +13,64 @@ import { AccountTab } from "./AccountTab";
 import { BillingTab } from "./BillingTab";
 import { BringingTab } from "./BringingTab";
 import { CodingTab } from "./CodingTab";
-import { ImageTab } from "./ImageTab";
 import { InviteTab } from "./InviteTab";
-import { LanguageTab } from "./LanguageTab";
-import { PrivacyTab } from "./PrivacyTab";
 import { KeysTab } from "./KeysTab";
+import { type ModelSubTab, ModelsTab } from "./ModelsTab";
 import { PermissionsTab } from "./PermissionsTab";
+import { PrivacyTab } from "./PrivacyTab";
 import { ReachTab } from "./ReachTab";
 import { SearchTab } from "./SearchTab";
-import { SkillsTab } from "./SkillsTab";
-import { SpeechTab } from "./SpeechTab";
-import { type SettingsTab, shownTabs, TABS } from "./settings-parts";
+import { type SettingsTab, shownTabs, TAB_GROUP, TABS } from "./settings-parts";
 import { UpdatesTab } from "./UpdatesTab";
 import { VaultTab } from "./VaultTab";
 import { WhereAtlasRunsTab } from "./WhereAtlasRunsTab";
 
-const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
-  account: () => <AccountTab />,
-  reach: () => <ReachTab />,
-  bringing: () => <BringingTab />,
-  keys: () => <KeysTab />,
-  billing: () => <BillingTab />,
-  invite: () => <InviteTab />,
-  model: () => <LanguageTab />,
-  speech: () => <SpeechTab />,
-  search: () => <SearchTab />,
-  image: () => <ImageTab />,
-  coding: () => <CodingTab />,
-  skills: () => <SkillsTab />,
-  vault: () => <VaultTab />,
-  permissions: () => <PermissionsTab />,
-  privacy: () => <PrivacyTab />,
-  where: () => <WhereAtlasRunsTab />,
-  updates: () => <UpdatesTab />,
-};
+function modelSubOf(tab: string | null | undefined): ModelSubTab {
+  if (tab === "speech") return "speech";
+  if (tab === "image") return "image";
+  return "language";
+}
 
-/** The section a link names, when this window shows it; else the first it shows. */
+/** The section a link names, when this window shows it; speech and image links open Models. */
 export function sectionOf(tab: string | null | undefined, selfHosted: boolean): SettingsTab {
+  const normalized = tab === "speech" || tab === "image" ? "model" : tab;
   const shown = shownTabs(selfHosted);
-  return shown.find(([key]) => key === tab)?.[0] ?? shown[0]?.[0] ?? "account";
+  return shown.find(([key]) => key === normalized)?.[0] ?? shown[0]?.[0] ?? "account";
+}
+
+function renderSection(here: SettingsTab, rawTab: string | null | undefined): ReactNode {
+  switch (here) {
+    case "account":
+      return <AccountTab />;
+    case "reach":
+      return <ReachTab />;
+    case "bringing":
+      return <BringingTab />;
+    case "keys":
+      return <KeysTab />;
+    case "billing":
+      return <BillingTab />;
+    case "invite":
+      return <InviteTab />;
+    case "model":
+    case "speech":
+    case "image":
+      return <ModelsTab key={modelSubOf(rawTab)} initialSub={modelSubOf(rawTab)} />;
+    case "search":
+      return <SearchTab />;
+    case "coding":
+      return <CodingTab />;
+    case "vault":
+      return <VaultTab />;
+    case "permissions":
+      return <PermissionsTab />;
+    case "privacy":
+      return <PrivacyTab />;
+    case "where":
+      return <WhereAtlasRunsTab />;
+    case "updates":
+      return <UpdatesTab />;
+  }
 }
 
 export function SettingsPage() {
@@ -86,10 +103,11 @@ export function SettingsPage() {
       focused.scrollIntoView?.({ block: "center" });
     else body.current?.closest("main")?.scrollTo?.({ top: 0 });
   }, [here]);
+  const visible = shownTabs(selfHosted);
   return (
     <Page title="Settings" ownTitle>
-      <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-x-9 max-[760px]:grid-cols-1 max-[760px]:gap-y-5">
-        <div className="sticky top-3 flex flex-col gap-5 max-[760px]:static max-[760px]:gap-3">
+      <div className="grid grid-cols-[204px_minmax(0,1fr)] items-start gap-x-9 max-[760px]:grid-cols-1 max-[760px]:gap-y-5">
+        <div className="sticky top-3 flex flex-col gap-4 max-[760px]:static max-[760px]:gap-3">
           <h1
             tabIndex={-1}
             className="m-0 font-display text-page outline-none max-[760px]:text-page-narrow"
@@ -119,18 +137,33 @@ export function SettingsPage() {
             aria-label="Settings"
             className="flex flex-col gap-0.5 max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:gap-1"
           >
-            {shownTabs(selfHosted).map(([key, word, icon]) => (
-              <TabKey
-                key={key}
-                tab={key}
-                icon={icon}
-                here={key === here}
-                apart={key === "updates"}
-                onClick={() => navigator.go("settings", { tab: key })}
-              >
-                {word}
-              </TabKey>
-            ))}
+            {visible.map(([key, word, icon], index) => {
+              const group = TAB_GROUP[key];
+              const prev = index > 0 ? visible[index - 1] : undefined;
+              const prevGroup = prev ? TAB_GROUP[prev[0]] : undefined;
+              const showGroup = group !== undefined && group !== prevGroup;
+              return (
+                <Fragment key={key}>
+                  {showGroup && (
+                    <span
+                      aria-hidden="true"
+                      className="px-2.5 pt-2.5 pb-1 text-[10.5px] font-bold tracking-[0.04em] text-ink-3 uppercase first:pt-0 max-[760px]:hidden"
+                    >
+                      {group}
+                    </span>
+                  )}
+                  <TabKey
+                    tab={key}
+                    icon={icon}
+                    here={key === here}
+                    apart={key === "updates"}
+                    onClick={() => navigator.go("settings", { tab: key })}
+                  >
+                    {word}
+                  </TabKey>
+                </Fragment>
+              );
+            })}
           </nav>
         </div>
         <div
@@ -148,7 +181,7 @@ export function SettingsPage() {
             section.focus();
           }}
         >
-          {PAGES[here]()}
+          {renderSection(here, nav.tab)}
         </div>
       </div>
     </Page>
@@ -165,18 +198,30 @@ function firstControl(pane: HTMLElement | null): HTMLElement | null {
   );
 }
 
-export function SettingsFrame({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
-  const label = TABS.find(([key]) => key === tab)?.[1] ?? "";
+export function SettingsFrame({
+  tab,
+  action,
+  children,
+}: {
+  tab: SettingsTab;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const normalized = tab === "speech" || tab === "image" ? "model" : tab;
+  const label = TABS.find(([key]) => key === normalized)?.[1] ?? "";
   const heading = useId();
   return (
     <section
-      id={`settings-${tab}`}
+      id={`settings-${normalized}`}
       aria-labelledby={heading}
-      className="flex min-w-0 max-w-[640px] flex-col gap-7"
+      className="flex min-w-0 max-w-[640px] flex-col gap-6"
     >
-      <h2 id={heading} className="m-0 mt-1 text-[20px] leading-[1.3] font-bold text-ink">
-        {label}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={heading} className="m-0 mt-1 text-[20px] leading-[1.3] font-bold text-ink">
+          {label}
+        </h2>
+        {action && <div className="flex items-center gap-2">{action}</div>}
+      </div>
       {children}
     </section>
   );
@@ -213,7 +258,7 @@ function TabKey({
         aria-current={here ? "page" : undefined}
         onClick={onClick}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-inset px-2.5 py-[8px] text-left text-ink-3 max-[760px]:w-auto max-[760px]:flex-none",
+          "flex w-full items-center gap-2.5 rounded-inset px-2.5 py-[7px] text-left text-ink-3 max-[760px]:w-auto max-[760px]:flex-none",
           "[@media(hover:hover)]:hover:bg-paper-3",
           here && "bg-paper-3",
         )}

@@ -6,7 +6,8 @@ import { type SettingsTab, TABS } from "../settings";
 export type Place = { section: Section; tab?: SettingsTab; anchor?: string };
 
 const isPage = (word: string): word is Section => EVERY_PAGE.some((page) => page.section === word);
-const isSettingsTab = (word: string): word is SettingsTab => TABS.some(([tab]) => tab === word);
+const isSettingsTab = (word: string): word is SettingsTab =>
+  word === "speech" || word === "image" || TABS.some(([tab]) => tab === word);
 const isAnchor = (word: string): boolean => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(word);
 
 /** The page or Settings section an answer's link opens, and its row; null for anything else. */
