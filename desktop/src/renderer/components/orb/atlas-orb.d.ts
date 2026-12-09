@@ -13,6 +13,7 @@ export type AtlasOrbState =
   | "verifying"
   | "undo"
   | "done";
+export type AtlasOrbGround = "paper" | "ink" | "white";
 /** How long settle() eases the light to rest, and how long a new state blends in. */
 export const SETTLE_MS: number;
 export const BLEND_MS: number;
@@ -24,6 +25,7 @@ export interface AtlasOrb {
   release(): void;
   clear(): void;
   resize(s?: number): void;
+  setGround(ground: AtlasOrbGround): void;
   pause(): void;
   resume(): void;
   /** Ease the light to rest over `ms` (default SETTLE_MS), then stop. resume() moves it again at
@@ -38,7 +40,7 @@ export function createAtlasOrb(
   opts?: {
     size?: number;
     state?: AtlasOrbState;
-    ground?: "paper" | "ink" | "white";
+    ground?: AtlasOrbGround;
     still?: boolean;
   },
 ): AtlasOrb;

@@ -17,6 +17,7 @@ import { cn } from "../../lib/utils";
 import { variant } from "../../lib/variant";
 import { greetingDraw, rememberGreeted, useGreetedHere } from "../../store/home-greeted";
 import { useNavigator } from "../../store/nav";
+import { $resolvedTheme } from "../../store/theme";
 import { needsSentence } from "../needs/NeedsLine";
 import { useScreenMeta } from "../shell/screen-meta";
 import { AskBox } from "./AskBox";
@@ -71,6 +72,7 @@ export function HomeScreen() {
       : null;
   const stopped = needCounts(items).stops > 0;
   const orbState = items.length ? "alerting" : firstRun === "looking" ? "thinking" : "idle";
+  const theme = useStore($resolvedTheme);
   const modelOff = useModelOff();
   const [openFirst, setOpenFirst] = useState<(() => void) | null>(null);
   const onShut = (open: (() => void) | null) => setOpenFirst(() => open);
@@ -106,7 +108,13 @@ export function HomeScreen() {
           firstRun && "mt-[8vh]",
         )}
       >
-        {firstRun && <Orb size={72} state={orbState} />}
+        {firstRun && (
+          <Orb
+            size={72}
+            state={orbState}
+            ground={firstRun === "connect" && theme === "dark" ? "ink" : "paper"}
+          />
+        )}
         <div className="flex w-full flex-col gap-1.5">
           <div data-home-head="" className="flex items-center justify-center gap-3.5">
             {!firstRun && <Orb size={tight ? 36 : 48} state={orbState} />}
