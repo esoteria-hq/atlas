@@ -6,8 +6,9 @@ import time
 from contextlib import closing
 
 from atlas.api import card_groups
-from atlas.store import approvals, auto_review_rules, db, sessions
+from atlas.store import approvals, auto_review_rules, chat_areas, db, sessions
 from atlas.tools.action_decision import send_rules
+from atlas.work_areas import WorkArea
 from tests.api.rpc import Rpc
 from tests.api.test_card_groups import a_card, follow_up, groups
 from tests.api.test_card_groups import place as place
@@ -30,6 +31,32 @@ def test_non_chat_wake_up_email_cards_batch_across_sessions_on_same_account(
     assert first_group is not None
     assert first_group == found[second]
     assert first_group.startswith("own_work|email.send|")
+
+
+def test_non_chat_cards_from_different_work_areas_do_not_merge_into_one_group(
+    rpc: Rpc, place: tuple[str, str]
+) -> None:
+    _chat_session, account = place
+    now = time.time()
+    seeded: tuple[tuple[str, WorkArea], ...] = (
+        ("wake-sales", "sales"),
+        ("wake-mkt-1", "marketing"),
+        ("wake-mkt-2", "marketing"),
+    )
+    with closing(db.connect()) as database:
+        for sid, area in seeded:
+            sessions.create_session(database, sid, source="job", model="gpt-5", now=now)
+            chat_areas.started_from(database, sid, area=area, starter=None)
+
+    sales_card = a_card(("wake-sales", account), "email.send", follow_up("buyer@acme.com"))
+    mkt_one = a_card(("wake-mkt-1", account), "email.send", follow_up("editor@press.test"))
+    mkt_two = a_card(("wake-mkt-2", account), "email.send", follow_up("host@podcast.test"))
+
+    found = groups(rpc)
+    assert found[sales_card] is not None
+    assert found[mkt_one] is not None
+    assert found[mkt_one] == found[mkt_two]
+    assert found[sales_card] != found[mkt_one]
 
 
 def test_domain_pattern_rule_covers_matching_recipients_and_respects_ask_first_and_floor() -> None:
