@@ -113,7 +113,7 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # them before,
 # docs/adr/2026-12-08-connect-google-asks-for-gmail-calendar-and-drive-alone.md).
 # using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference).
-GUIDE_VERSIONS = "1fb49fb2c86e75d94899e7a25c274506268adf0d2338fddcaef56719f7893790"
+GUIDE_VERSIONS = "a3436d27a2b3e2bfbad3d1ace06a1d28528bafcd33c3d28f9e39451b70a9cb98"
 
 
 def test_no_connector_guide_package_changed() -> None:

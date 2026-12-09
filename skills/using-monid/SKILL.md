@@ -6,7 +6,7 @@ requires_tools: [SearchAppActions, RunAppAction]
 
 # Monid
 
-Use `SearchAppActions` with `app="monid"` for the exact input schemas and `RunAppAction` for execution on the connected Monid workspace. Never ask for an API key in chat or install the Monid CLI.
+Use `SearchAppActions` with `app="monid"` for the exact input schemas and `RunAppAction` for execution on the connected Monid workspace. Read `references/workflows.md` for step-by-step task procedures. Never ask for an API key in chat or install the Monid CLI.
 
 ## Free endpoints first
 
