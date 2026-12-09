@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, OnScreen, PromptSubmitParams } from "../../src/contract/generated";
-import type { AnsweredAsk, PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
+import type { PageAnsweredAsk, PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
 import { $heard, $target } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FakeRoutines } from "./fake-routines";
@@ -251,7 +251,7 @@ describe("on a person's page, with a draft to them waiting on Needs you", () => 
     const askAboutPage = async (
       page: PageRef,
       question: string,
-      _before: readonly AnsweredAsk[],
+      _before: readonly PageAnsweredAsk[],
       onScreen?: OnScreen,
     ): Promise<PageAnswer> => {
       asked.push([page.kind, question, onScreen]);

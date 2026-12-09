@@ -9,13 +9,13 @@ import { useRepZone } from "./settings";
 import { recordOf } from "./engine-trail";
 import { dayStartIn } from "../lib/time";
 import { followed } from "./followed-pages";
-import type { TrailRecord } from "./trail";
+import type { TrailEntry } from "./trail";
 
 export const homeResultsQuery = (engine: EngineClient) =>
   queryOptions({
     queryKey: ["trail", "home", "unseen-results"],
     queryFn: async () => {
-      const records: TrailRecord[] = [];
+      const records: TrailEntry[] = [];
       let before: string | null = null;
       do {
         const page: TrailListResult = await engine.request("trail.list", {
@@ -41,7 +41,7 @@ export const todayRecordsQuery = (engine: EngineClient, zone: string | undefined
     queryKey: ["trail", "home", "today", zone],
     queryFn: async () => {
       const start = dayStartIn(Date.now(), zone);
-      const records: TrailRecord[] = [];
+      const records: TrailEntry[] = [];
       let before: string | null = null;
       do {
         const page: TrailListResult = await engine.request("trail.list", { before });

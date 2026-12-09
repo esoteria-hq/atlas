@@ -7,7 +7,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { clientHeaders } from "../shared/client-version";
-import type { ConnectionState } from "../shared/chat-socket";
+import type { SocketConnectionState } from "../shared/chat-socket";
 import { AtlasReach, type Reach } from "../shared/reach";
 import { checkAnswerOf, type CheckAnswer } from "../shared/sign-in-verdict";
 import { shell } from "electron";
@@ -56,8 +56,8 @@ export async function checkSignIn(server: Connection | null): Promise<CheckAnswe
 }
 
 interface FollowedSocket {
-  readonly state: ConnectionState;
-  onState(listener: (state: ConnectionState) => void): () => void;
+  readonly state: SocketConnectionState;
+  onState(listener: (state: SocketConnectionState) => void): () => void;
   /** Atlas answers: a dial waiting its turn goes now. */
   reachable(): void;
 }
@@ -96,7 +96,7 @@ export class SignInState {
   }
 
   /** The window's chat socket moved, as the window reports it; `closed` when the window went. */
-  windowSocket(state: ConnectionState): void {
+  windowSocket(state: SocketConnectionState): void {
     this.atlasReach.socket("window", state);
   }
 

@@ -1,8 +1,8 @@
 // The world meeting.test.tsx opens a meeting's page in.
 import { screen, within } from "@testing-library/react";
 import type { MeetingRecord } from "../../src/renderer/api/meeting";
-import type { Meeting } from "../../src/renderer/api/meetings";
-import type { AnsweredAsk, PageRef } from "../../src/renderer/api/page-ask";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
+import type { PageAnsweredAsk, PageRef } from "../../src/renderer/api/page-ask";
 import type { Person } from "../../src/renderer/api/people";
 import type { AtlasSources } from "../../src/renderer/api/sources";
 import { FakeDocuments } from "./fake-documents";
@@ -15,7 +15,7 @@ import { openMainWindow, railTo } from "./open-main-window";
 export const NOW = new Date(2026, 9, 9, 9, 30);
 export const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute);
 
-export const GLOBEX: Meeting = {
+export const GLOBEX: CalendarMeeting = {
   id: "globex",
   title: "Globex renewal call",
   start: at(9, 14, 30).toISOString(),
@@ -24,7 +24,7 @@ export const GLOBEX: Meeting = {
   joinUrl: "https://meet.example/globex",
   brief: { state: "ready", documentId: "pre-globex" },
 };
-export const ACME: Meeting = {
+export const ACME: CalendarMeeting = {
   id: "acme",
   title: "Acme check-in",
   start: at(8, 15).toISOString(),
@@ -137,7 +137,7 @@ export const panel = (name: string) => screen.getByRole("region", { name });
 export const chat = () => screen.getByRole("region", { name: "What you asked about this meeting" });
 
 export function keptAsks(answer = "Priya leads procurement.") {
-  const kept = new Map<string, AnsweredAsk[]>();
+  const kept = new Map<string, PageAnsweredAsk[]>();
   const sources: Partial<AtlasSources> = {
     askAboutPage: async (page: PageRef, question: string) => {
       if (page.conversation)

@@ -1,7 +1,7 @@
 // The Routines page's sources the engine serves: schedules, run outcomes, worth and suggestions.
 import { answerOf } from "../../shared/engine-client";
 import { EngineError, type EngineClient } from "../../shared/engine-client";
-import type { Reads } from "./source-map";
+import type { AtlasSources } from "./sources";
 import {
   type Routine,
   RoutineRefusal,
@@ -127,7 +127,27 @@ function readingOf(result: RoutineReadResult) {
   };
 }
 
-export function engineRoutines(engine: EngineClient): Reads<"routines"> {
+export type RoutineSources = Pick<
+  AtlasSources,
+  | "routines"
+  | "runWords"
+  | "setRoutineOn"
+  | "fixRoutine"
+  | "stopRoutine"
+  | "deleteRoutine"
+  | "restoreRoutine"
+  | "runRoutine"
+  | "resetRoutineMemory"
+  | "readRoutine"
+  | "saveRoutine"
+  | "routineSuggestions"
+  | "routineTemplates"
+  | "addSuggestion"
+  | "dismissSuggestion"
+  | "restoreSuggestion"
+>;
+
+export function engineRoutines(engine: EngineClient): RoutineSources {
   return {
     routines: async () => {
       const listed = await engine.requestNewer(

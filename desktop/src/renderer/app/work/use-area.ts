@@ -7,7 +7,7 @@ import { type Connector, useConnectors } from "../../api/connectors";
 import { useAreaFinancial } from "../../api/financial";
 import { type Need, useNeeds } from "../../api/needs";
 import { type RoutineSuggestion, useRoutineSuggestions } from "../../api/routines";
-import { type TrailRecord, useTrail } from "../../api/trail";
+import { type TrailEntry, useTrail } from "../../api/trail";
 import { useSkills } from "../../api/skills";
 import { useNow } from "../../lib/use-now";
 import { areaOfAct, areaOfConnector, areaOfSuggestion, needsIn } from "./area-of";
@@ -33,7 +33,7 @@ export interface AreaView {
   stopped: Need[];
   ready: Need[];
   /** This area's acts on the Trail's first page, newest first. */
-  acts: TrailRecord[];
+  acts: TrailEntry[];
   actsThisWeek: number;
   suggestions: RoutineSuggestion[];
   connected: Connector[];
@@ -44,7 +44,7 @@ export interface AreaView {
 
 export interface AreaReads {
   needs: readonly Need[];
-  acts: readonly TrailRecord[];
+  acts: readonly TrailEntry[];
   suggestions: readonly RoutineSuggestion[];
   connectors: readonly Connector[];
   skills: readonly Pick<SkillView, "id" | "name" | "enabled" | "problem">[];

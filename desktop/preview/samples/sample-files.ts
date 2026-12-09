@@ -1,6 +1,12 @@
 // Sample files for development (see sample.ts), each with a small one-page PDF written here.
-import type { DrivePlace, FileWords, OpenFile, PdfRead, SheetsRead } from "./files";
-import { sleep } from "../lib/timers";
+import type {
+  DrivePlace,
+  FileWords,
+  OpenFile,
+  PdfRead,
+  SheetsRead,
+} from "../../src/renderer/api/files";
+import { sleep } from "../../src/renderer/lib/timers";
 
 const HOUR_MS = 3_600_000;
 

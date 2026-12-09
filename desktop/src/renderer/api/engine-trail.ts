@@ -2,7 +2,7 @@
 import type { TrailBy, TrailRecord as WireRecord } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";
-import type { Link, TrailRecord } from "./trail";
+import type { Link, TrailEntry } from "./trail";
 import { worthFrom } from "./worth";
 
 export type TrailFromEngine = "trail" | "markTrailRead";
@@ -19,11 +19,11 @@ function linkOf(link: WireRecord["link"]): Link | undefined {
   return link.id ? { to: link.to, id: link.id } : undefined;
 }
 
-function byOf(by: TrailBy): NonNullable<TrailRecord["by"]> {
+function byOf(by: TrailBy): NonNullable<TrailEntry["by"]> {
   return { kind: by.kind, ...(by.name ? { name: by.name } : {}) };
 }
 
-export function recordOf(wire: WireRecord): TrailRecord {
+export function recordOf(wire: WireRecord): TrailEntry {
   return {
     id: wire.id,
     kind: wire.kind,

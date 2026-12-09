@@ -5,7 +5,7 @@ import { dropUndo, pushUndo } from "./undo";
 import type { DraftSubmission } from "./card-drafts";
 import type { CardEdits } from "./chat-cards";
 import { keyedTimers } from "../lib/timers";
-import type { LitBy, SpokenDecide, SpokenRule } from "../../shared/spoken-rule";
+import type { CardLitBy, SpokenDecide, SpokenRule } from "../../shared/spoken-rule";
 
 /** `not_now` sets the card aside until the morning; `dismiss` removes it for good. Saving a rule
  * (Always allow, an expired card's Always allow next time) is never said, only clicked. */
@@ -46,7 +46,7 @@ export interface Heard {
   allowRecipients?: boolean;
   /** Spoken, on a card whose engine holds the first-three count: how its lit card was lit when the
    * words landed. Never on a pressed one. */
-  lit?: LitBy;
+  lit?: CardLitBy;
   /** The engine's confirm id for a second yes it asked about. */
   confirmId?: string;
   /** The second yes to a question the card asked. */
@@ -65,7 +65,7 @@ export interface Asking {
   endsAt: number;
   waitMs: number;
   revision: number;
-  lit: LitBy;
+  lit: CardLitBy;
   confirmId?: string;
 }
 export const $asking = atom<Asking | null>(null);
@@ -181,7 +181,7 @@ export function litBy(
   cardId: string,
   target = $target.get(),
   arrived = $arrived.get(),
-): LitBy | null {
+): CardLitBy | null {
   if (arrived === cardId) return "arrival";
   return target === cardId ? "opened" : null;
 }
@@ -189,7 +189,7 @@ export function litBy(
 /** Whether a spoken yes or dismiss can act on a card lit so, which is also whether the card
  * invites one: a card with no first-three rule, unless lit by arrival; one with the rule (every
  * approval card), unless lit only as the newest. */
-export const takesSpokenYes = (lit: LitBy | null, rule: SpokenRule): boolean =>
+export const takesSpokenYes = (lit: CardLitBy | null, rule: SpokenRule): boolean =>
   rule === "absent" ? lit !== "arrival" : lit !== null;
 
 /** How many times the user has aimed at a card: a press on the card already aimed at is a pick

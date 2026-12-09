@@ -46,16 +46,20 @@ import {
   sampleSignOut,
 } from "./sample-settings";
 import { notYet } from "./empty";
-import { onThisMac } from "./mac-file-sources";
-import type { Reads } from "./source-map";
+import { onThisMac } from "../../src/renderer/api/mac-file-sources";
+import type { AccountSources } from "../../src/renderer/api/engine-account";
+import type { RoutineSources } from "../../src/renderer/api/engine-routines";
+import type { MeetingSources } from "../../src/renderer/api/live-meetings";
+import type { PublishedFileKeys } from "../../src/renderer/api/published-files";
+import type { AtlasSources } from "../../src/renderer/api/sources";
 
 export const SAMPLES: {
-  meetings: Reads<"meetings">;
-  account: Reads<"account">;
-  files: Reads<"files">;
-  routines: Reads<"routines">;
-  documents: Reads<"documents">;
-  reminders: Reads<"reminders">;
+  meetings: MeetingSources;
+  account: AccountSources;
+  files: Pick<AtlasSources, PublishedFileKeys | "macFiles" | "filePicture">;
+  routines: RoutineSources;
+  documents: Pick<AtlasSources, "documents" | "document" | "markDocumentRead">;
+  reminders: Pick<AtlasSources, "reminders" | "setReminder" | "cancelReminder">;
 } = {
   meetings: {
     meetings: sampleMeetings,

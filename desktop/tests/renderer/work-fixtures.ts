@@ -2,7 +2,7 @@
 import type { ApprovalCard, ExecutionCard } from "../../src/contract/generated";
 import type { Connector } from "../../src/renderer/api/connectors";
 import type { Need } from "../../src/renderer/api/needs";
-import type { TrailRecord } from "../../src/renderer/api/trail";
+import type { TrailEntry } from "../../src/renderer/api/trail";
 import { screen } from "@testing-library/react";
 import { type AreaId, AREAS } from "../../src/renderer/app/work/areas";
 import { waitingPart } from "../../src/renderer/store/approvals";
@@ -75,7 +75,7 @@ export function workNeed(
   return { key: `work:${id}`, kind: "unblock", when: "now", at: 0, from: "work", work };
 }
 
-export const act = (id: string, extra: Partial<TrailRecord> = {}): TrailRecord => ({
+export const act = (id: string, extra: Partial<TrailEntry> = {}): TrailEntry => ({
   id,
   kind: "did",
   at: "2026-11-10T12:00:00.000Z",

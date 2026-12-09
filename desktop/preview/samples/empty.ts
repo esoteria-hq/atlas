@@ -1,17 +1,19 @@
-// The nothing server (see source-map.ts): what a group reads where nothing backs it.
-import { dayKeyOf } from "../lib/time";
-import type { Reads } from "./source-map";
+// Empty fallback sources for preview scenes and renderer tests.
+import type { RoutineSources } from "../../src/renderer/api/engine-routines";
+import type { MeetingSources } from "../../src/renderer/api/live-meetings";
+import type { AtlasSources } from "../../src/renderer/api/sources";
+import { dayKeyOf } from "../../src/renderer/lib/time";
 
-/** A change no backend takes yet: it fails, and the page says Atlas couldn't. */
+/** Empty fallback action for preview and test scenes. */
 export const notYet = async (): Promise<never> => {
   throw new Error("Atlas can't change this here yet");
 };
 
 export const EMPTY: {
-  meetings: Reads<"meetings">;
-  routines: Reads<"routines">;
-  documents: Reads<"documents">;
-  reminders: Reads<"reminders">;
+  meetings: MeetingSources;
+  routines: RoutineSources;
+  documents: Pick<AtlasSources, "documents" | "document" | "markDocumentRead">;
+  reminders: Pick<AtlasSources, "reminders" | "setReminder" | "cancelReminder">;
 } = {
   meetings: {
     meetings: async () => null,

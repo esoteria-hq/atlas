@@ -1,10 +1,10 @@
 // A fake of the Trail behind the sources: records dated from the fake's now, live first then newest
 // first.
 import type { AtlasSources } from "../../src/renderer/api/sources";
-import type { MonthBy, TrailPage, TrailRecord } from "../../src/renderer/api/trail";
+import type { MonthBy, TrailPage, TrailEntry } from "../../src/renderer/api/trail";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 
-export interface FakeRecord extends Omit<TrailRecord, "at"> {
+export interface FakeRecord extends Omit<TrailEntry, "at"> {
   /** Hours before the fake's now; null when the record says no time. */
   hoursAgo: number | null;
 }
@@ -13,7 +13,7 @@ export class FakeTrail {
   unreadable: string[] = [];
   /** Every page asked for, by where it starts. */
   readonly reads: (string | null)[] = [];
-  private readonly records: TrailRecord[];
+  private readonly records: TrailEntry[];
 
   constructor(
     records: FakeRecord[],
@@ -40,11 +40,11 @@ export class FakeTrail {
     const records = from < 0 ? [] : this.records.slice(from, from + this.pageSize);
     const last = records.at(-1);
     const more = from >= 0 && from + this.pageSize < this.records.length;
-    const today = (kind: TrailRecord["kind"]) =>
+    const today = (kind: TrailEntry["kind"]) =>
       this.records.filter(
         (r) => r.kind === kind && r.at && dayKeyOf(new Date(r.at)) === dayKeyOf(this.now),
       ).length;
-    const count = (kind: TrailRecord["kind"]) => this.records.filter((r) => r.kind === kind).length;
+    const count = (kind: TrailEntry["kind"]) => this.records.filter((r) => r.kind === kind).length;
     return {
       records,
       next: more && last?.at ? last.at : null,

@@ -1,6 +1,6 @@
 // A start's true subject: what a start is about in the user's own work today, from this table only.
 import type { RolodexPageEntry } from "../../../contract/generated";
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import { clockOf } from "../../lib/time";
 import { meetingName, startOf } from "../calendar";
 import { firstNameOf, nameOf } from "../rolodex";
@@ -21,7 +21,7 @@ export const SUBJECT_OF: Readonly<Record<string, Subject["kind"]>> = {
 export interface SubjectReads {
   pages: readonly Pick<RolodexPageEntry, "kind" | "name" | "waiting_on_user" | "updated">[];
   /** The day's meetings; null with the calendar off. */
-  meetings: readonly Meeting[] | null;
+  meetings: readonly CalendarMeeting[] | null;
   now: number;
 }
 

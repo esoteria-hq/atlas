@@ -29,7 +29,7 @@ export interface MeetingDoc {
   documentId?: string | null;
 }
 
-export interface Meeting {
+export interface CalendarMeeting {
   transcriptOnly?: boolean;
   retainedChat?: boolean;
   offCalendar?: boolean;
@@ -67,7 +67,7 @@ export interface MeetingsRead {
   connection_id?: string | null;
   incomplete?: boolean;
   calendar_problem?: string | null;
-  meetings: Meeting[];
+  meetings: CalendarMeeting[];
   /** Whether the user's calendar is connected; off, Atlas can't see their meetings. */
   calendar: "connected" | "off";
 }

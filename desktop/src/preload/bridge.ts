@@ -80,7 +80,7 @@ import type { ReleaseChannel } from "../shared/client-version";
 import type { ReleaseNotes } from "../shared/release-notes";
 import type { UpdatePhase } from "../shared/update-phase";
 
-export type { ConnectionState } from "../shared/chat-socket";
+export type { SocketConnectionState } from "../shared/chat-socket";
 export type { Reach } from "../shared/reach";
 export type { PlanVerdict, SignInVerdict } from "../shared/sign-in-verdict";
 

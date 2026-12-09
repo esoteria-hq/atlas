@@ -1,11 +1,11 @@
 // What Atlas did's folded housekeeping and the apps Atlas watches.
 import { describe, expect, it } from "vitest";
 import type { SourceHealth, SourceListResult } from "../../src/contract/generated";
-import type { TrailRecord } from "../../src/renderer/api/trail";
+import type { TrailEntry } from "../../src/renderer/api/trail";
 import { watchedApps } from "../../src/renderer/app/trail/Watching";
 import { behindSaid } from "../../src/renderer/app/trail/trail-words";
 
-const record = (id: string, from: string, more: Partial<TrailRecord> = {}): TrailRecord => ({
+const record = (id: string, from: string, more: Partial<TrailEntry> = {}): TrailEntry => ({
   id,
   kind: "did",
   at: null,

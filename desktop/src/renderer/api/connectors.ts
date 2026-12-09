@@ -221,7 +221,7 @@ export interface Connector {
   /** The last sign-in to this connector that didn't connect, until the next one starts: why, in
    * the provider's words, and the link to pass to the company's IT admin when they must approve
    * Atlas first (Microsoft's admin consent). */
-  signInProblem?: SignInProblem | null;
+  signInProblem?: ConnectorSignInProblem | null;
   /** The user's answers to what it asks once connected, by question id. */
   answers?: Record<string, string> | null;
   /** When it last read (ISO), for one Atlas reads on a schedule. */
@@ -247,7 +247,7 @@ export type LocalConnector =
   | { kind: "feeds"; read: FeedListResult };
 
 /** Why a sign-in didn't connect, and the link for the company's IT admin when there is one. */
-export interface SignInProblem {
+export interface ConnectorSignInProblem {
   text: string;
   adminLink: string | null;
 }
@@ -279,7 +279,7 @@ export const forgetsWhatItRead = (c: Pick<Connector, "id" | "connector">): boole
 export class SignInNotConnected extends Error {}
 
 /** A kind of connector, shelved together on Add an app. */
-export interface ConnectorShelf {
+export interface ShelfMeta {
   id: string;
   /** Its word: "Mail", "CRM". */
   name: string;
@@ -287,7 +287,7 @@ export interface ConnectorShelf {
 }
 
 export interface ConnectorsRead {
-  shelves: ConnectorShelf[];
+  shelves: ShelfMeta[];
   connectors: Connector[];
 }
 

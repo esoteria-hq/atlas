@@ -19,7 +19,7 @@ import { type CustomsRead, failedBeforeWords } from "./failed-before-mark";
 import { cardGroups, groupOf, groupTitle } from "./card-groups";
 import { type Connector, useConnectors } from "./connectors";
 import { useCustomMcp } from "./custom-mcp";
-import { groupWorth, type Worth, worthOf } from "./worth";
+import { groupWorth, type CardWorth, worthOf } from "./worth";
 import {
   isUrgentAlert,
   liveTasks,
@@ -289,13 +289,13 @@ export function needsOf({
 
 /** The figure a need's row shows and the sort counts: a card group's total (`groupWorth`), never
  * its first card's alone, else the card's own; none for Atlas's own work. */
-export function needWorth(need: Need): Worth | undefined {
+export function needWorth(need: Need): CardWorth | undefined {
   if (need.from !== "approval") return undefined;
   return need.group ? groupWorth(need.group.map((part) => part.card)) : worthOf(need.part.card);
 }
 
 /** The figures a need puts in play, for the page's line: each card of a group, else its own. */
-export function needWorths(need: Need): (Worth | undefined)[] {
+export function needWorths(need: Need): (CardWorth | undefined)[] {
   if (need.from !== "approval") return [];
   return (need.group ?? [need.part]).map((part) => worthOf(part.card));
 }

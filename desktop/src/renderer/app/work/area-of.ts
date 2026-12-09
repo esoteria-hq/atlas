@@ -1,7 +1,7 @@
 // Which area a thing belongs to: the `area` the engine puts on it, decided once for the chat the
 // work is in (atlas/store/work_area_rules.py). An area the desktop does not know reads as none. An
 // area's apps are the connectors whose business category it holds.
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import type { Need } from "../../api/needs";
 import type { RoutineSuggestion } from "../../api/routines";
 import { type Category, connectorCategory } from "../connectors";
@@ -35,7 +35,7 @@ export function areaOfNeed(need: Need): AreaId | null {
 }
 
 /** The area of a Trail record. */
-export const areaOfAct = (record: TrailRecord): AreaId | null => engineArea(record);
+export const areaOfAct = (record: TrailEntry): AreaId | null => engineArea(record);
 
 /** The area a routine suggestion belongs to. */
 export const areaOfSuggestion = (suggestion: RoutineSuggestion): AreaId | null =>

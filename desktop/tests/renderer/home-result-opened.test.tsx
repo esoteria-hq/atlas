@@ -6,7 +6,7 @@ import { focusManager } from "@tanstack/react-query";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, actOf } from "./open-main-window";
-import type { TrailRecord } from "../../src/renderer/api/trail";
+import type { TrailEntry } from "../../src/renderer/api/trail";
 import { WAITING } from "../../preview/world-cards";
 import { resultTopLine } from "../../src/renderer/app/home/result-words";
 import {
@@ -182,7 +182,7 @@ describe("a Result opened on Home", () => {
   });
 
   it("names a Result's kind with its app on its card's top line, and the kind alone when no app is known", () => {
-    const record = (from: string, opens?: TrailRecord["opens"]): TrailRecord => ({
+    const record = (from: string, opens?: TrailEntry["opens"]): TrailEntry => ({
       id: from,
       kind: "did",
       at: null,

@@ -1,17 +1,17 @@
 // A sample answer about a page for development (see sample.ts); a kept conversation lasts until a
 // reload.
-import type { AnsweredAsk, PageAnswer, PageRef } from "./page-ask";
-import { sleep } from "../lib/timers";
+import type { PageAnsweredAsk, PageAnswer, PageRef } from "../../src/renderer/api/page-ask";
+import { sleep } from "../../src/renderer/lib/timers";
 
 const THINKING_MS = 900;
-const kept = new Map<string, AnsweredAsk[]>();
+const kept = new Map<string, PageAnsweredAsk[]>();
 
 export const sampleKeptConversation = async (conversation: string) => kept.get(conversation) ?? [];
 
 export async function sampleAskAboutPage(
   page: PageRef,
   question: string,
-  before: readonly AnsweredAsk[],
+  before: readonly PageAnsweredAsk[],
 ): Promise<PageAnswer> {
   await sleep(THINKING_MS);
   const said = page.lines.slice(1, 3).join(" ");

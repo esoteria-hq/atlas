@@ -9,7 +9,7 @@ import { createSidePane } from "../../store/side-pane";
 import { ScreenPane } from "../screen";
 import "../screen/screen.css";
 import { ENDED_WORDS, type Routine } from "../../api/routines";
-import { figure, type Worth } from "../../api/worth";
+import { figure, type CardWorth } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
 import { Switch } from "../../components/ui/switch";
@@ -109,7 +109,7 @@ export function RoutineRow({
   );
 }
 
-export function Figures({ worth }: { worth: readonly Worth[] }) {
+export function Figures({ worth }: { worth: readonly CardWorth[] }) {
   return (
     <span>
       {worth.map((w, i) => (

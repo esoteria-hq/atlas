@@ -7,7 +7,7 @@ import type {
   MemoryMarker as WireMarker,
 } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
-import type { MemoryFiles, MemoryLine, MemoryMarker } from "./memory";
+import type { MemoryFiles, MemoryLineItem, MemoryMarkerItem } from "./memory";
 import { emptyPageCopy } from "./page-copy";
 import type { AtlasSources } from "./sources";
 
@@ -31,12 +31,12 @@ export type MemoryFromEngine =
 
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const isoOrNull = (seconds: number | null) => (seconds === null ? null : iso(seconds));
-const markerOf = (marker: WireMarker): MemoryMarker => ({
+const markerOf = (marker: WireMarker): MemoryMarkerItem => ({
   id: marker.id,
   topic: marker.topics.join(", "),
   at: iso(marker.at),
 });
-const lineOf = (line: WireLine): MemoryLine => ({
+const lineOf = (line: WireLine): MemoryLineItem => ({
   text: line.text,
   shown: line.shown,
   source: line.source,

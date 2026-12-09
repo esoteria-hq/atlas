@@ -1,5 +1,5 @@
 // Sample reminders on people for development (see sample.ts), lasting until a reload.
-import type { PersonReminder, ReminderAsk } from "./person";
+import type { PersonReminder, ReminderAsk } from "../../src/renderer/api/person";
 
 const dayOf = (days: number) => {
   const day = new Date(Date.now() + days * 86_400_000);

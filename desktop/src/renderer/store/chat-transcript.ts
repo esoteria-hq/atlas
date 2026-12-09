@@ -17,7 +17,7 @@ import type {
   SessionCreateParams,
   ToolWaitingPayload,
 } from "../../contract/generated";
-import type { ConnectionState } from "../api";
+import type { SocketConnectionState } from "../api";
 import type { MessageFile } from "./chat-files";
 import { updater } from "./updater";
 import { NO_AI } from "../../shared/no-ai";
@@ -183,7 +183,7 @@ export interface Comeback {
 export type TranscriptMessage = RepMessage | Reply;
 
 export interface ChatState {
-  connection: ConnectionState;
+  connection: SocketConnectionState;
   /**
    * Null until the user's first message opens a session on the engine, or a stored one is opened.
    */
@@ -273,7 +273,7 @@ export type Transcript = ReturnType<typeof createTranscript>;
  * The chat store's state, starting on `connection` with no session open, and the changes made
  * to it. New messages and corrections get client ids (`m1`, `m2`, …) until the engine has them.
  */
-export function createTranscript(connection: ConnectionState) {
+export function createTranscript(connection: SocketConnectionState) {
   const $chat = atom<ChatState>({
     connection,
     sessionId: null,

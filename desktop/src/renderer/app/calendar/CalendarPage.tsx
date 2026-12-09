@@ -8,7 +8,7 @@ import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
 import { FindTime } from "./FindTime";
 import { NewMeetingForm } from "./NewMeetingForm";
-import { type Meeting, type MeetingsRead, useMeetings } from "../../api/meetings";
+import { type CalendarMeeting, type MeetingsRead, useMeetings } from "../../api/meetings";
 import { type Person, usePeople } from "../../api/people";
 import { Icon } from "../../components/icon";
 import { AtlasLine, Page, type Stat } from "../../components/page";
@@ -85,7 +85,7 @@ function useCalendarData(view: ReturnType<typeof useCalendarView>, today: Date, 
 
 function useOpenMeeting() {
   const navigator = useNavigator();
-  return (m: Meeting, doc?: DocKey) =>
+  return (m: CalendarMeeting, doc?: DocKey) =>
     navigator.go("meeting", { id: m.id, ...(doc ? { tab: doc } : {}) });
 }
 

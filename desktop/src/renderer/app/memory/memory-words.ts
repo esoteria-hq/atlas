@@ -3,9 +3,9 @@
 import { SELLING_LABELS } from "../../../contract/generated";
 import type { DeviceWord } from "../../lib/platform";
 import type {
-  DroppedLine,
-  HeardLine,
-  LearnedLine,
+  DroppedLineItem,
+  HeardLineItem,
+  LearnedLineItem,
   LineSource,
   MemoryFiles,
 } from "../../api/memory";
@@ -141,7 +141,7 @@ function hourOf(at: string, now: Date): string {
 }
 
 /** Why a line left Facts, and when. */
-export function droppedWhy(dropped: DroppedLine, now: Date): string {
+export function droppedWhy(dropped: DroppedLineItem, now: Date): string {
   const on = dayWords(dropped.at, now);
   switch (dropped.why) {
     case "corrected":
@@ -158,17 +158,17 @@ export function droppedWhy(dropped: DroppedLine, now: Date): string {
 }
 
 /** Where a learned line came from: its source, else the reader that learned it. */
-export const learnedFrom = (line: LearnedLine) =>
+export const learnedFrom = (line: LearnedLineItem) =>
   line.source ? sourceWords(line.source) : (line.reader ?? "a conversation with you");
 
 /** A learned line's cite: "your ask “Territory”, 9:58 am · Today". */
-export function learnedCite(line: LearnedLine, now: Date): string {
+export function learnedCite(line: LearnedLineItem, now: Date): string {
   const from = learnedFrom(line);
   if (!line.at) return from;
   return `${from}, ${clockOf(new Date(line.at))} · ${cap(dayName(line.at, now))}`;
 }
 
-const HEARD_IN: Record<HeardLine["heardIn"], (computer: DeviceWord) => string> = {
+const HEARD_IN: Record<HeardLineItem["heardIn"], (computer: DeviceWord) => string> = {
   email: () => "in an email",
   slack: () => "in Slack",
   message: () => "in a message",
@@ -178,7 +178,7 @@ const HEARD_IN: Record<HeardLine["heardIn"], (computer: DeviceWord) => string> =
 
 /** Where a heard line was heard, from whom and when: "heard from Dana in an email, today"; a file
  * on this `computer` (`deviceWord`) names it. */
-export function heardCite(line: HeardLine, now: Date, computer: DeviceWord): string {
+export function heardCite(line: HeardLineItem, now: Date, computer: DeviceWord): string {
   const from = line.heardFrom ? `heard from ${line.heardFrom}` : "heard";
   return `${from} ${HEARD_IN[line.heardIn](computer)}, ${dayWords(line.at, now)}`;
 }
@@ -191,7 +191,7 @@ export function weekStart(now: Date): number {
 }
 
 /** Something new this week and the section it is in. */
-export type NewLine = LearnedLine & { section: MemorySection };
+export type NewLine = LearnedLineItem & { section: MemorySection };
 
 /** What Atlas learned this week, newest first, across every section: Recently learned's lines, and
  * Your voice's when it was learned this week (from the user's sent mail). */

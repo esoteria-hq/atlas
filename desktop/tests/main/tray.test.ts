@@ -6,7 +6,7 @@ import type { MenuItemConstructorOptions } from "electron";
 import type { TrayPorts, TrayState } from "../../src/main/tray";
 import { createTray } from "../../src/main/tray";
 import { SignInState } from "../../src/main/sign-in";
-import type { ConnectionState } from "../../src/shared/chat-socket";
+import type { SocketConnectionState } from "../../src/shared/chat-socket";
 import { DEFAULT_KEYS } from "../../src/shared/keys";
 import { HEALTHY } from "../../src/shared/key-health";
 import type { Reach } from "../../src/shared/reach";
@@ -173,20 +173,20 @@ it.each([
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "user-token" };
 
 function composeSocket() {
-  const listeners = new Set<(state: ConnectionState) => void>();
+  const listeners = new Set<(state: SocketConnectionState) => void>();
   const socket: {
-    state: ConnectionState;
+    state: SocketConnectionState;
     reachable: () => void;
-    onState(listener: (state: ConnectionState) => void): () => void;
-    move(state: ConnectionState): void;
+    onState(listener: (state: SocketConnectionState) => void): () => void;
+    move(state: SocketConnectionState): void;
   } = {
     state: "connecting",
     reachable: vi.fn(),
-    onState(listener: (state: ConnectionState) => void) {
+    onState(listener: (state: SocketConnectionState) => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    move(state: ConnectionState) {
+    move(state: SocketConnectionState) {
       socket.state = state;
       for (const listener of listeners) listener(state);
     },
@@ -220,7 +220,7 @@ function mainSide() {
       await vi.advanceTimersByTimeAsync(1_000);
     }
   };
-  const window = (socket: ConnectionState) => signIn.windowSocket(socket);
+  const window = (socket: SocketConnectionState) => signIn.windowSocket(socket);
   compose.move("open");
   window("open");
   return { both, checks, compose, window, server };

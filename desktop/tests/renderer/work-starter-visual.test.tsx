@@ -19,7 +19,7 @@ import {
   subjectLines,
   subjectOf,
 } from "../../src/renderer/app/work/starter-subject";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { connector } from "./work-fixtures";
 import { draw, everDrawn, fakeSources } from "./board-fixtures";
 
@@ -267,7 +267,7 @@ describe("a start's true subject", () => {
     waiting_on_user: waiting,
     updated,
   });
-  const meeting = (id: string, h: number, extra: Partial<Meeting> = {}): Meeting =>
+  const meeting = (id: string, h: number, extra: Partial<CalendarMeeting> = {}): CalendarMeeting =>
     ({
       id,
       title: `Meeting ${id}`,
@@ -276,7 +276,7 @@ describe("a start's true subject", () => {
       attendees: ["Priya Shah"],
       brief: { state: "none" },
       ...extra,
-    }) as unknown as Meeting;
+    }) as unknown as CalendarMeeting;
   const reads = (extra: Partial<Parameters<typeof subjectOf>[1]> = {}) => ({
     pages: [],
     meetings: [],
@@ -465,7 +465,7 @@ describe("a start's line names its subject", () => {
       end: new Date(2026, 10, 13, 11, 30).toISOString(),
       attendees: ["priya@acme.example"],
       brief: { state: "none" },
-    } as unknown as Meeting;
+    } as unknown as CalendarMeeting;
     const subject = subjectOf("pre-call-plan", { pages: [], meetings: [untitled], now });
     expect(subject).toMatchObject({ kind: "time", title: "priya@acme.example" });
     if (!subject) throw new Error("no subject");

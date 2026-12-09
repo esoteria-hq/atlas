@@ -6,7 +6,7 @@ import { failureWords } from "../../../shared/engine-client";
 import { AUTO_REVIEW_KEY, useAutoReview, useAutoReviewChange } from "../../api/auto-review";
 import { useEngine } from "../../api/engine-context";
 import { useSources } from "../../api/sources";
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import {
   CardFoot,
   CardFrame,
@@ -32,7 +32,7 @@ import { iconOf } from "../trail";
 
 const NOT_SAVED = "Atlas couldn't save that rule. Nothing changed.";
 
-export function HomeResult({ record, bare = false }: { record: TrailRecord; bare?: boolean }) {
+export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?: boolean }) {
   const navigator = useNavigator();
   useSeenOnOpening(record.id);
   const worth = typeof record.worth === "object" ? record.worth : undefined;
@@ -110,7 +110,7 @@ export function ownWordsMarked(words: string | null | undefined) {
   );
 }
 
-function Sent({ sent }: { sent: NonNullable<TrailRecord["sent"]> }) {
+function Sent({ sent }: { sent: NonNullable<TrailEntry["sent"]> }) {
   const to = sent.to?.join(", ");
   return (
     <>
@@ -146,7 +146,7 @@ function useSeenOnOpening(id: string) {
   }, [sources, id]);
 }
 
-function AskFirst({ record }: { record: TrailRecord }) {
+function AskFirst({ record }: { record: TrailEntry }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const change = useAutoReviewChange();

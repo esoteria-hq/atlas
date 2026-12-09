@@ -1,8 +1,8 @@
 // A fake of what Atlas can reach, behind the Connectors sources; every change is recorded and kept.
-import type { Connector, ConnectorShelf } from "../../src/renderer/api/connectors";
+import type { Connector, ShelfMeta } from "../../src/renderer/api/connectors";
 import type { AtlasSources } from "../../src/renderer/api/sources";
 
-export const SHELVES: ConnectorShelf[] = [
+export const SHELVES: ShelfMeta[] = [
   { id: "mail_and_calendar", name: "Mail", icon: "mail" },
   { id: "docs", name: "Notes and chat", icon: "pen" },
   { id: "meetings", name: "Meetings", icon: "headset" },
@@ -34,7 +34,7 @@ export class FakeConnectors {
 
   constructor(
     public connectors: Connector[],
-    public shelves: ConnectorShelf[] = SHELVES,
+    public shelves: ShelfMeta[] = SHELVES,
   ) {}
 
   /** The sign-in under way finishes in the user's browser, as the account given, if any. */

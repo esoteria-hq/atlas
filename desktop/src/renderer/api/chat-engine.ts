@@ -1,15 +1,17 @@
 // The chat pieces the engine serves over the window's socket: message files, the rail's marks and
 // starters.
 import type { EngineClient } from "../../shared/engine-client";
-import { NO_EXTRAS, type SessionMark } from "./chat-extras";
-import type { Reads } from "./source-map";
+import { NO_EXTRAS, type ChatSessionMark } from "./chat-extras";
+import type { AtlasSources } from "./sources";
 
-const MARKS: Readonly<Record<"working" | "needs_you", SessionMark>> = {
+const MARKS: Readonly<Record<"working" | "needs_you", ChatSessionMark>> = {
   working: "working",
   needs_you: "needsYou",
 };
 
-export function chatSources(engine: EngineClient): Reads<"chat"> {
+export function chatSources(
+  engine: EngineClient,
+): Pick<AtlasSources, "chatExtras" | "sessionMarks" | "starters"> {
   return {
     chatExtras: async () => ({ ...NO_EXTRAS, messageFiles: true, marks: true }),
     sessionMarks: async () => {

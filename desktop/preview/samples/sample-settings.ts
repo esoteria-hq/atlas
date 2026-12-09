@@ -1,9 +1,9 @@
 // Sample settings for development (see sample.ts); a change lasts until the window reloads.
-import type { AtlasBalance } from "../../contract/generated";
+import type { AtlasBalance } from "../../src/contract/generated";
 import { on } from "./sample-dates";
 import { sampleRoutines, sampleSetRoutineOn } from "./sample-routines";
-import type { Device, Forgotten, SettingsRead } from "./settings";
-import { sleep } from "../lib/timers";
+import type { Device, Forgotten, SettingsRead } from "../../src/renderer/api/settings";
+import { sleep } from "../../src/renderer/lib/timers";
 
 const DEVICES: Device[] = [
   {

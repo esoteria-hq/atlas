@@ -2,7 +2,7 @@
 // from old
 // Atlas apps/desktop/src/renderer/lib/api/meetings.ts `MeetingDetail`).
 import { useQuery } from "@tanstack/react-query";
-import type { Meeting } from "./meetings";
+import type { CalendarMeeting } from "./meetings";
 import { kept } from "./page-copy";
 import { useSources } from "./sources";
 
@@ -29,7 +29,7 @@ export interface Commitment {
 }
 
 /** One turn of the transcript. */
-export interface Turn {
+interface MeetingTranscriptTurn {
   /** Seconds from the start of the recording, when the line carries them. */
   atSec: number | null;
   speaker: string | null;
@@ -95,7 +95,7 @@ export interface MeetingRecord {
   /** The write-up was read into its parts: false while it is not yet (or when its reading
    * failed), when the page shows the write-up's words alone. */
   read?: boolean;
-  turns: Turn[];
+  turns: MeetingTranscriptTurn[];
   /** Another recording of the same meeting, by its name; the calendar shows the longer one. */
   alsoOf?: string | null;
   /** The calendar event it was recorded for is gone. */
@@ -103,7 +103,7 @@ export interface MeetingRecord {
 }
 
 export interface MeetingView {
-  meeting: Meeting;
+  meeting: CalendarMeeting;
   /** Where it happens, and the organizer's own words, from the invite. */
   location?: string | null;
   agenda?: string | null;

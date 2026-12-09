@@ -14,7 +14,7 @@ import { mainReach } from "../api/sign-in";
 import { CrashBoundary } from "../components/crash";
 import { useGuardKeys } from "../components/fresh-press-guard";
 import { type AtlasSources, type HealthAlert, SourcesContext } from "../api/sources";
-import { sourcesFor } from "../api/source-map";
+import { engineSources } from "../api/engine-sources";
 import { useCheckOnWake } from "../api/wake-checks";
 import type { EngineClient } from "../../shared/engine-client";
 import { createChat } from "../store/chat";
@@ -63,7 +63,7 @@ const loadScreenView = () => import("./screen/screen-view");
 const RAIL_VIEWS = [...PAGES.map((page) => page.section), "person" as const].map(pageView);
 
 const defaultSources = (engine: EngineClient): AtlasSources =>
-  sourcesFor({ engine, build: import.meta.env.DEV ? "dev" : "packaged" });
+  engineSources(engine, { proactivity: import.meta.env.DEV });
 
 export function MainWindow({
   sources = defaultSources,

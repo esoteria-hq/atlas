@@ -1,6 +1,6 @@
 // Memory, the short overview: what Atlas keeps in mind about the user, short on purpose.
 import { useId, useState } from "react";
-import { type MemoryPoint, type PointKind, useMemoryOverview } from "../../api/memory";
+import { type MemoryPointItem, type PointKind, useMemoryOverview } from "../../api/memory";
 import { Icon, type IconName } from "../../components/icon";
 import { Page, SectionLabel, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -45,7 +45,7 @@ const KIND: Record<PointKind, { label: string; icon: IconName; max: number }> = 
   brief_note: { label: "Brief note", icon: "doc", max: 1000 },
   brief_meetings: { label: "Which meetings get a brief", icon: "cal", max: 0 },
 };
-const labelOf = (p: MemoryPoint) => KIND[p.kind].label;
+const labelOf = (p: MemoryPointItem) => KIND[p.kind].label;
 
 const HOLDS: Record<Group, string> = {
   you: "Tell Atlas something about you or how you like things done.",
@@ -57,10 +57,10 @@ const HOLDS: Record<Group, string> = {
 const SHORT = 6;
 const WEEK_MS = 7 * 86_400_000;
 
-function preview(list: readonly MemoryPoint[]): MemoryPoint[] {
-  const kinds = new Map<PointKind, MemoryPoint[]>();
+function preview(list: readonly MemoryPointItem[]): MemoryPointItem[] {
+  const kinds = new Map<PointKind, MemoryPointItem[]>();
   for (const p of list) kinds.set(p.kind, [...(kinds.get(p.kind) ?? []), p]);
-  const out: MemoryPoint[] = [];
+  const out: MemoryPointItem[] = [];
   for (let i = 0; out.length < Math.min(SHORT, list.length); i++) {
     for (const bucket of kinds.values()) {
       const p = bucket[i];
@@ -283,7 +283,7 @@ function Panel({
 }: {
   label: string;
   group: Group;
-  points: readonly MemoryPoint[];
+  points: readonly MemoryPointItem[];
   find: string;
   loading: boolean;
   read: boolean;
@@ -365,7 +365,7 @@ function PointRow({
   onOpen,
   changes,
 }: {
-  point: MemoryPoint;
+  point: MemoryPointItem;
   section: string;
   open: boolean;
   onOpen: (on: boolean) => void;

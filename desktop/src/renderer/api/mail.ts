@@ -8,7 +8,7 @@ import { type AtlasSources, useSources } from "./sources";
 export type { MailProvider };
 
 /** A connected mailbox: who signed in, and with whom. */
-export interface MailAccount {
+export interface ConnectedMailAccount {
   provider: MailProvider;
   account: string;
 }

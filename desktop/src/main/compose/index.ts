@@ -1,7 +1,7 @@
 // Compose on this computer: its gesture and controller, its own connection to the engine, and
 // Atlas's own window, which a press over it hands the words to.
 import { currentNeeds } from "../needs";
-import type { ConnectionState, EngineClient } from "../../shared/engine-client";
+import type { SocketConnectionState, EngineClient } from "../../shared/engine-client";
 import { PLAN_WORDS, isPlanVerdict } from "../../shared/sign-in-verdict";
 import { randomUUID } from "node:crypto";
 import { app, globalShortcut, net } from "electron";
@@ -45,7 +45,7 @@ export interface Compose {
   gesture: KeyGesture;
   controller: ComposeController;
   shortcut: KeyShortcut;
-  connectionState(): ConnectionState;
+  connectionState(): SocketConnectionState;
   /** Its connection to the engine, which Glances are sent over too. */
   engine: EngineClient;
   stop(): void;

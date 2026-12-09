@@ -8,7 +8,7 @@ import { useDismissedCards } from "../../api/executions";
 import { useFile } from "../../api/files";
 import { benefitsBehind, financialTally, realizedBasis, useFinancial } from "../../api/financial";
 import { useSources } from "../../api/sources";
-import { type TrailRecord, useTrail } from "../../api/trail";
+import { type TrailEntry, useTrail } from "../../api/trail";
 import { bookWords, hasMoney, type Tally, useTally } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
@@ -218,7 +218,7 @@ function useTrailRead(find: string, offline: boolean) {
   return { trail, records, said };
 }
 
-function useAskedInView(asked: string | null, records: TrailRecord[]) {
+function useAskedInView(asked: string | null, records: TrailEntry[]) {
   const shown = records.find((record) => record.id === asked);
   const row = shown ? rowId(shown) : null;
   useEffect(() => {
@@ -258,22 +258,22 @@ function NotRead({
   );
 }
 
-const hasReceipt = (record: TrailRecord) =>
+const hasReceipt = (record: TrailEntry) =>
   (!!record.out || !!record.worth || !!record.wentWithoutCard || !!record.doneForYou) &&
   record.link?.to !== "document" &&
   record.link?.to !== "file";
 
-function useOpening(tab: TrailTab, records: readonly TrailRecord[]) {
+function useOpening(tab: TrailTab, records: readonly TrailEntry[]) {
   const navigator = useNavigator();
   const links = useLinks();
   const [openRun, setOpenRun] = useState<string | null>(null);
   const receipt = useStore(navigator.$nav).id;
-  const openedFrom = useRef<TrailRecord | null>(null);
+  const openedFrom = useRef<TrailEntry | null>(null);
   const backToRow = () => {
     const row = openedFrom.current ?? records.find((record) => record.id === receipt);
     if (row) document.getElementById(rowId(row))?.focus();
   };
-  const open = (record: TrailRecord) => {
+  const open = (record: TrailEntry) => {
     if (record.inboxRun) setOpenRun(openRun === record.id ? null : record.id);
     else if (hasReceipt(record)) {
       openedFrom.current = record;
@@ -379,8 +379,8 @@ function TrailBar({
   counts: { actions: number; written: number; dismissed: number };
   find: string;
   onFind: (find: string) => void;
-  shown: readonly TrailRecord[];
-  onOpen: (record: TrailRecord) => void;
+  shown: readonly TrailEntry[];
+  onOpen: (record: TrailEntry) => void;
 }) {
   const navigator = useNavigator();
   const matchesSaid = useMatchesSaid(find, shown.length);
@@ -533,7 +533,7 @@ function useSettled(value: string, ms: number): string {
   return settled;
 }
 
-function useSeenOnLeaving(shown: readonly TrailRecord[]) {
+function useSeenOnLeaving(shown: readonly TrailEntry[]) {
   const sources = useSources();
   const queries = useQueryClient();
   const seen = useRef(new Set<string>());

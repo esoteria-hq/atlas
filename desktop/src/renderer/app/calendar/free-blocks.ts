@@ -1,6 +1,6 @@
 // The free blocks a meeting can go in: working hours on the next working days, on the half hour.
 
-import type { Busy, Meeting } from "../../api/meetings";
+import type { Busy, CalendarMeeting } from "../../api/meetings";
 
 export interface FreeBlock {
   start: Date;
@@ -18,7 +18,7 @@ const LEAD_MS = 15 * 60_000;
 const STEP_MS = 30 * 60_000;
 
 /** Not a whole-day event, nor one declined, which free/busy counts as free. */
-export const holdsTime = (m: Meeting) => !m.allDay && !m.declined;
+export const holdsTime = (m: CalendarMeeting) => !m.allDay && !m.declined;
 
 const overlaps = (from: number, to: number, busy: readonly Busy[]) =>
   busy.some((b) => Date.parse(b.start) < to && Date.parse(b.end) > from);

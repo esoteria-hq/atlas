@@ -4,7 +4,6 @@ import type { EngineClient } from "../../shared/engine-client";
 import { queryOptions } from "@tanstack/react-query";
 import type { ArtifactView } from "../../contract/generated";
 import { kept } from "./page-copy";
-import type { GroupReads } from "./source-map";
 import type { AtlasSources } from "./sources";
 import type { Downloaded, OpenFile } from "./files";
 import { sessionFileOf } from "./session-files";
@@ -30,11 +29,28 @@ export const openFile = (file: ArtifactView): OpenFile => ({
 
 const decoded = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
-/** The files group as the engine keeps them, before the Mac, sent and card routes (source-map.ts)
- * lay their ids over it. */
-export function publishedFileSources(
-  engine: EngineClient,
-): Pick<AtlasSources, Exclude<GroupReads["files"], "macFiles" | "filePicture">> {
+export type PublishedFileKeys =
+  | "file"
+  | "fileBytes"
+  | "fileDownload"
+  | "filePdf"
+  | "fileText"
+  | "fileSheets"
+  | "deleteFile"
+  | "canvas"
+  | "refreshCanvas"
+  | "canvasImage"
+  | "doc"
+  | "saveDoc"
+  | "shares"
+  | "share"
+  | "revokeShare"
+  | "saveFileToDrive"
+  | "sessionFiles";
+
+/** The files group as the engine keeps them, before the Mac, sent and card routes
+ * (`engine-sources.ts`) lay their ids over it. */
+export function publishedFileSources(engine: EngineClient): Pick<AtlasSources, PublishedFileKeys> {
   const download = async (id: string): Promise<Downloaded> => {
     let chunk = await engine.request("artifact.read", { id, offset: 0 });
     const { size, digest, name, drive_state: drive } = chunk;

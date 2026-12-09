@@ -6,7 +6,7 @@ import { app, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from "e
 import { join } from "node:path";
 import type { MeetingCaptureState } from "../contract/generated";
 import type { MainWindowPage, UpdateState } from "../preload/bridge";
-import type { ConnectionState } from "../shared/engine-client";
+import type { SocketConnectionState } from "../shared/engine-client";
 import { REACH_WORDS, type Reach } from "../shared/reach";
 import { readyToInstall } from "../shared/update-phase";
 import { quietWhileOpen } from "./menu-quiet";
@@ -18,7 +18,7 @@ export interface TrayState {
   keysReady: boolean;
   micAllowed: boolean;
   /** Compose's socket: voice starts only while it is open. */
-  connection: ConnectionState;
+  connection: SocketConnectionState;
   /** How far Atlas is out of reach: main's one state, which the window's banner reads too
    * (`shared/reach.ts`). */
   reach: Reach;

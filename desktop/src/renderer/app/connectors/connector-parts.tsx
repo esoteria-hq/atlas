@@ -3,7 +3,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsMarks.tsx and
 // ConnectorsSheet.tsx `Kv`.
 import { Fragment, type ReactNode, useId, useState } from "react";
-import type { Connector, SignInProblem } from "../../api/connectors";
+import type { Connector, ConnectorSignInProblem } from "../../api/connectors";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { iconOf, logoOf } from "./connector-logos";
@@ -265,7 +265,7 @@ export function MatchLine({
   );
 }
 
-export function SignInProblemNote({ problem }: { problem: SignInProblem }) {
+export function SignInProblemNote({ problem }: { problem: ConnectorSignInProblem }) {
   const [copied, setCopied] = useState(false);
   const link = problem.adminLink;
   return (

@@ -12,7 +12,7 @@ import type {
 } from "../../../../contract/generated";
 import type { Connector } from "../../../api/connectors";
 import type { DocSummary } from "../../../api/documents";
-import type { Meeting } from "../../../api/meetings";
+import type { CalendarMeeting } from "../../../api/meetings";
 import type { Need } from "../../../api/needs";
 import type { OpenItems } from "../../../api/open-items";
 import type { Routine } from "../../../api/routines";
@@ -103,7 +103,7 @@ export interface BoardReads {
   notConnected: readonly Connector[];
   money: AreaMoney | null;
   /** The day's meetings; null with the calendar off. */
-  meetings: readonly Meeting[] | null;
+  meetings: readonly CalendarMeeting[] | null;
   going: readonly Need[];
   /** Atlas's open items, its first page of them and how many in all (`open_item.list`); null
    * until it answers, and on every page but Operations'. */
@@ -142,7 +142,7 @@ export interface BoardShelves {
   channels: Connector[];
   money: Figure[];
   moneyApps: Connector[];
-  today: Meeting[];
+  today: CalendarMeeting[];
   open: OpenItemView[];
   vendors: RolodexPageEntry[];
   routines: Routine[];
@@ -248,7 +248,10 @@ function readsFor(reads: BoardReads): DocSummary[] {
 }
 
 /** Whether one on the meeting is a prospect or client on the Rolodex, by name or address. */
-export function withPipeline(m: Pick<Meeting, "attendees">, pages: readonly RolodexPageEntry[]) {
+export function withPipeline(
+  m: Pick<CalendarMeeting, "attendees">,
+  pages: readonly RolodexPageEntry[],
+) {
   const fold = (words: string) => words.trim().toLowerCase();
   const known = new Set(
     pages.flatMap((p) =>

@@ -1,7 +1,7 @@
 // Activity's list: each day grouped in a clean card, with Behind the scenes docked at the bottom.
 import { type ReactNode, useId, useState } from "react";
 import { useRepZone } from "../../api/settings";
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import { isLong, KeepsPlace } from "../../components/long-list";
 import { useRovingList } from "../../components/use-roving-list";
 import { useMinute } from "../../lib/use-now";
@@ -35,21 +35,21 @@ export function TrailList({
   inView = null,
   children,
 }: {
-  records: readonly TrailRecord[];
+  records: readonly TrailEntry[];
   offline: boolean;
   openRun: string | null;
   narrow: boolean;
   finding: boolean;
   showKindBadge?: boolean;
-  isOpen: (record: TrailRecord) => boolean;
-  canOpen: (record: TrailRecord) => boolean;
-  onOpen: (record: TrailRecord) => void;
+  isOpen: (record: TrailEntry) => boolean;
+  canOpen: (record: TrailEntry) => boolean;
+  onOpen: (record: TrailEntry) => void;
   onCloseRun: () => void;
   inView?: string | null;
   children?: ReactNode;
 }) {
   const now = useMinute();
-  const row = (record: TrailRecord, weight: Weight) => (
+  const row = (record: TrailEntry, weight: Weight) => (
     <Row
       key={record.id}
       record={record}
@@ -65,7 +65,7 @@ export function TrailList({
     />
   );
   const { ref: rowsRef, onKeyDown, onFocus } = useRovingList<HTMLElement>({ fromRest: true });
-  const forceOpen = (quiet: readonly TrailRecord[]) =>
+  const forceOpen = (quiet: readonly TrailEntry[]) =>
     finding || quiet.some((r) => isOpen(r) || r.id === openRun);
   const long = isLong(records.length);
   const days = daysOf(records, now, useRepZone());
@@ -122,7 +122,7 @@ function Behind({
   forceOpen,
   children,
 }: {
-  records: readonly TrailRecord[];
+  records: readonly TrailEntry[];
   forceOpen: boolean;
   children: ReactNode;
 }) {

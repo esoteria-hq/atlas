@@ -6,7 +6,7 @@ import { byCurrency, figureList, money, preciseMoney } from "../../shared/money"
 import { followed } from "./followed-pages";
 import { type AtlasSources, useSources } from "./sources";
 
-export interface Worth {
+export interface CardWorth {
   /** The figure in dollars; 0 for a figure in another currency (`other`), so no total adds it. */
   usd: number;
   /** Finite unresolved money for aggregation; null when a rate/quantity is unbounded. */
@@ -35,7 +35,7 @@ export interface Money {
 }
 
 /** The engine's figure (a card's value) as the app shows it. */
-export function worthFrom(wire: WireWorth): Worth {
+export function worthFrom(wire: WireWorth): CardWorth {
   const amount = wire.amount_cents / 100;
   const usd = wire.currency.toUpperCase() === "USD";
   return {
@@ -51,7 +51,7 @@ export function worthFrom(wire: WireWorth): Worth {
 }
 
 /** Atlas's estimate of a card's work, in the card's book, read as a deal's figure is. */
-export function worthFromEstimate(estimate: WorthEstimate, book: Book): Worth {
+export function worthFromEstimate(estimate: WorthEstimate, book: Book): CardWorth {
   const amount = estimate.amount_cents / 100;
   const usd = estimate.currency.toUpperCase() === "USD";
   return {
@@ -67,7 +67,7 @@ export function worthFromEstimate(estimate: WorthEstimate, book: Book): Worth {
 
 /** What a card is worth, as the engine worked it out when Atlas proposed it or as the rep said;
  * an unknown amount can still belong to Grow or Save. */
-export function worthOf(card: ApprovalCard): Worth | undefined {
+export function worthOf(card: ApprovalCard): CardWorth | undefined {
   if (card.financial) {
     const f = card.financial;
     if (
@@ -104,7 +104,7 @@ const exact = ({ amount, currency }: Money): string =>
   preciseMoney(Math.round(amount * 100), currency);
 
 /** A figure in its own currency: "$22,500", or "€12,000" for one in euros. */
-export const figure = (w: Pick<Worth, "usd" | "other" | "inPlay" | "cadence">) => {
+export const figure = (w: Pick<CardWorth, "usd" | "other" | "inPlay" | "cadence">) => {
   const value = w.other ?? { amount: w.usd, currency: "USD" };
   const point = exact(value);
   return point + (w.cadence && w.cadence !== "once" ? `/${w.cadence}` : "");
@@ -162,9 +162,9 @@ export const hasMoney = (tally: Tally, book: Book): boolean =>
 /** "$22,500", "$1,172.50": dollars to the cent. */
 export const usd = (n: number) => preciseMoney(Math.round(n * 100), "USD");
 
-function eachDealOnce(worths: readonly (Worth | undefined)[]): Worth[] {
+function eachDealOnce(worths: readonly (CardWorth | undefined)[]): CardWorth[] {
   const seen = new Set<string>();
-  return worths.filter((w): w is Worth => {
+  return worths.filter((w): w is CardWorth => {
     if (!w) return false;
     if (!w.deal) return true;
     if (seen.has(w.deal)) return false;
@@ -177,13 +177,13 @@ function eachDealOnce(worths: readonly (Worth | undefined)[]): Worth[] {
  * once, so its tag never says less or more than its cards. None when no card has a figure, or
  * when the figures mix currencies, books or cadences, which are never added: the head then shows
  * none and each card opened its own. */
-export function groupWorth(cards: readonly ApprovalCard[]): Worth | undefined {
+export function groupWorth(cards: readonly ApprovalCard[]): CardWorth | undefined {
   const worths = eachDealOnce(cards.map(worthOf));
   const [first, ...rest] = worths;
   if (!first) return undefined;
-  const currency = (w: Worth) => w.other?.currency ?? "USD";
-  const cadence = (w: Worth) => w.cadence ?? "once";
-  const alike = (w: Worth) =>
+  const currency = (w: CardWorth) => w.other?.currency ?? "USD";
+  const cadence = (w: CardWorth) => w.cadence ?? "once";
+  const alike = (w: CardWorth) =>
     w.book === first.book && currency(w) === currency(first) && cadence(w) === cadence(first);
   if (!rest.length) return first;
   if (!rest.every(alike)) return undefined;
@@ -202,7 +202,7 @@ export function groupWorth(cards: readonly ApprovalCard[]): Worth | undefined {
 /** The dollars in play across the cards given, each deal once; a figure in another currency adds
  * nothing. A researched card's in-play figure is its benefit's share of the engine's one count
  * (`financial_accounting.in_play`), the count Home's money line adds, so the two never disagree. */
-export function inPlay(worths: readonly (Worth | undefined)[]): number {
+export function inPlay(worths: readonly (CardWorth | undefined)[]): number {
   return eachDealOnce(worths).reduce(
     (sum, w) => sum + (w.other ? 0 : w.inPlay === undefined ? w.usd : (w.inPlay ?? 0)),
     0,
@@ -211,7 +211,7 @@ export function inPlay(worths: readonly (Worth | undefined)[]): number {
 
 /** What is in play across the cards given, each deal once and each currency summed on its own,
  * dollars first: "$62,500 and €12,000"; null when nothing is. */
-export function inPlayWords(worths: readonly (Worth | undefined)[]): string | null {
+export function inPlayWords(worths: readonly (CardWorth | undefined)[]): string | null {
   const others = new Map<string, number>();
   for (const w of eachDealOnce(worths))
     if (w?.other && w.inPlay !== null)

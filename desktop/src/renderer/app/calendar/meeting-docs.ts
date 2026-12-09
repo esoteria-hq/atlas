@@ -1,5 +1,5 @@
 // A meeting's brief, write-up and transcript as the Calendar lists them, and which leads.
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import { endOf, isAllDay, isOver, startOf } from "./calendar-words";
 
 export const LANDING_MS = 20 * 60_000;
@@ -43,7 +43,7 @@ export interface DocRow {
   label: string;
 }
 
-export const outside = (m: Meeting) => !m.internal;
+export const outside = (m: CalendarMeeting) => !m.internal;
 
 const NAME: Record<DocKey, string> = {
   brief: "The brief",
@@ -59,7 +59,7 @@ const docRow = (key: DocKey, state: DocRow["state"], why: DocWhy): DocRow => ({
   label: LABEL[why],
 });
 
-function briefRow(m: Meeting, now: number): DocRow | null {
+function briefRow(m: CalendarMeeting, now: number): DocRow | null {
   if (m.brief.state === "ready") return docRow("brief", "ready", "ready");
   if (m.brief.state === "drafting") return docRow("brief", "drafting", "drafting");
   if (!outside(m) || isOver(m, now) || m.brief.skip) return null;
@@ -68,13 +68,13 @@ function briefRow(m: Meeting, now: number): DocRow | null {
   return docRow("brief", "later", "beforeCall");
 }
 
-const UNWRITTEN: Record<NonNullable<Meeting["unwritten"]>, DocWhy> = {
+const UNWRITTEN: Record<NonNullable<CalendarMeeting["unwritten"]>, DocWhy> = {
   failed: "failed",
   no_speech: "noSpeech",
   no_words: "noWords",
 };
 
-function afterRow(m: Meeting, now: number, key: "writeUp" | "transcript"): DocRow {
+function afterRow(m: CalendarMeeting, now: number, key: "writeUp" | "transcript"): DocRow {
   const doc = key === "writeUp" ? m.writeUp : m.transcript;
   if (doc?.state === "ready") return docRow(key, "ready", "ready");
   if (doc?.state === "drafting") return docRow(key, "drafting", "drafting");
@@ -88,7 +88,7 @@ function afterRow(m: Meeting, now: number, key: "writeUp" | "transcript"): DocRo
   return docRow(key, "later", now - endOf(m) < LANDING_MS ? "landing" : "notRecorded");
 }
 
-export function docsOf(m: Meeting, now: number): DocRow[] {
+export function docsOf(m: CalendarMeeting, now: number): DocRow[] {
   if (m.transcriptOnly) return isAllDay(m) ? [] : [afterRow(m, now, "transcript")];
   if (isAllDay(m)) return [];
   const brief = briefRow(m, now);

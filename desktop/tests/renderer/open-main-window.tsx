@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type {
   AtlasBridge,
-  ConnectionState,
+  SocketConnectionState,
   HeardOutcome,
   OwnSignIn,
   ServerConnection,
@@ -14,7 +14,19 @@ import type {
 import { DEV_SERVER, FakeCompose, FakeWindowShown, fakeBridge } from "./fake-bridge";
 import { AtlasReach } from "../../src/shared/reach";
 import type { AtlasSources } from "../../src/renderer/api/sources";
-import { type Build, type Served, sourcesFor } from "../../src/renderer/api/source-map";
+import { engineSources } from "../../src/renderer/api/engine-sources";
+import { EMPTY } from "../../preview/samples/empty";
+import { SAMPLES } from "../../preview/samples/sample";
+
+export type TestBuild = "packaged" | "dev" | "tests";
+export type TestServed = {
+  meetings?: "engine" | "sample" | "empty";
+  routines?: "engine" | "sample" | "empty";
+  documents?: "engine" | "sample" | "empty";
+  reminders?: "sample" | "empty";
+  account?: "engine" | "sample";
+  files?: "engine" | "sample";
+};
 import type { CopyShelf } from "../../src/renderer/api/page-copy";
 import { MainWindow } from "../../src/renderer/app/MainWindow";
 import { WORK } from "../../src/renderer/app/shell/nav";
@@ -25,10 +37,10 @@ import { FakeComputer } from "./fake-grants";
 export { DEV_SERVER };
 
 export interface MainWindowOptions {
-  /** Which build's map the window reads (`api/source-map.ts`); the tests' when not given. */
-  build?: Build;
-  /** Other servers for some groups than the build's: `{ meetings: "engine" }`. */
-  served?: Served;
+  /** Which build's defaults the window reads; "tests" when not given. */
+  build?: TestBuild;
+  /** Other servers for some groups than the test defaults: `{ meetings: "engine" }`. */
+  served?: TestServed;
   /** A fresh one when not given. */
   engine?: FakeEngine;
   /** What main knows of the user's server; null when Atlas isn't set up. */
@@ -77,7 +89,7 @@ export function windowShown(shown: boolean): void {
   act(() => mainWindow.shown.show(shown));
 }
 
-export function composeSocket(state: ConnectionState): void {
+export function composeSocket(state: SocketConnectionState): void {
   act(() => main.atlasReach.socket("compose", state));
 }
 
@@ -114,7 +126,7 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
     <MainWindow
       pageCopy={options.pageCopy ?? null}
       sources={(client) => ({
-        ...sourcesFor({ engine: client, build: options.build ?? "tests", served: served(options) }),
+        ...testSourcesFor(client, options.build ?? "tests", served(options)),
         ...options.sources,
       })}
     />,
@@ -151,12 +163,48 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
  */
 export const userOnTheClock = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-function served({ sources = {}, served }: MainWindowOptions): Served {
+function served({ sources = {}, served }: MainWindowOptions): TestServed {
   return {
     ...(sources.routines ? { routines: "empty" } : {}),
     ...(sources.documents ? { documents: "empty" } : {}),
     ...served,
   };
+}
+
+function testSourcesFor(
+  engine: import("../../src/shared/engine-client").EngineClient,
+  build: TestBuild,
+  overrides: TestServed,
+): AtlasSources {
+  const proactivity = build !== "packaged";
+  const meetings = overrides.meetings ?? (build === "tests" ? "empty" : "engine");
+  const routines = overrides.routines ?? "engine";
+  const documents = overrides.documents ?? "engine";
+  const reminders = overrides.reminders ?? (build === "dev" ? "sample" : "empty");
+  const account = overrides.account ?? (build === "dev" ? "sample" : "engine");
+  const files = overrides.files ?? (build === "dev" ? "sample" : "engine");
+  return engineSources(engine, {
+    proactivity,
+    briefs: documents === "engine",
+    ...(meetings === "empty"
+      ? { meetings: EMPTY.meetings }
+      : meetings === "sample"
+        ? { meetings: SAMPLES.meetings }
+        : {}),
+    ...(routines === "empty"
+      ? { routines: EMPTY.routines }
+      : routines === "sample"
+        ? { routines: SAMPLES.routines }
+        : {}),
+    ...(documents === "empty"
+      ? { documents: EMPTY.documents }
+      : documents === "sample"
+        ? { documents: SAMPLES.documents }
+        : {}),
+    reminders: reminders === "sample" ? SAMPLES.reminders : EMPTY.reminders,
+    ...(account === "sample" ? { account: SAMPLES.account } : {}),
+    ...(files === "sample" ? { files: SAMPLES.files } : {}),
+  });
 }
 
 function allowed(): FakeComputer {

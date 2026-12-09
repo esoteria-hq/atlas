@@ -3,7 +3,7 @@
 import { focusManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { FakeMeetings } from "./fake-meetings";
 import { FakeTrail, unfoldTrail } from "./fake-trail";
 import { openMainWindow, railTo, searchTo, settle, statuses } from "./open-main-window";
@@ -92,7 +92,7 @@ describe("a meeting's page", () => {
   });
 
   it("a meeting on another day hides Join until its day and omits the redundant invite link line", async () => {
-    const later: Meeting = {
+    const later: CalendarMeeting = {
       ...GLOBEX,
       id: "globex-next",
       title: "Globex follow-up",
@@ -139,7 +139,7 @@ describe("a meeting's page", () => {
   });
 
   it("Escape from a meeting on another day goes up to Calendar on that day, focus on it (D-b5)", async () => {
-    const later: Meeting = {
+    const later: CalendarMeeting = {
       ...GLOBEX,
       id: "globex-next",
       title: "Globex follow-up",

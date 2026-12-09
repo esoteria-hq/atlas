@@ -3,7 +3,7 @@ import { answerOf } from "../../shared/engine-client";
 import type { DocumentSummary as WireDocument } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import type { DocSummary } from "./documents";
-import type { Reads } from "./source-map";
+import type { AtlasSources } from "./sources";
 
 const iso = (at: number) => new Date(at * 1000).toISOString();
 const summary = (d: WireDocument): DocSummary => ({
@@ -37,7 +37,9 @@ const summary = (d: WireDocument): DocSummary => ({
     : {}),
 });
 
-export function engineDocuments(engine: EngineClient): Reads<"documents"> {
+export function engineDocuments(
+  engine: EngineClient,
+): Pick<AtlasSources, "documents" | "document" | "markDocumentRead"> {
   return {
     documents: async () => {
       const read = await engine.request("document.list", {});

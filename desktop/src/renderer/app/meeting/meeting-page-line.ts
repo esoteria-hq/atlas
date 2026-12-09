@@ -1,6 +1,6 @@
 // What Atlas noticed about a meeting, on its own page.
 import type { MeetingRecord } from "../../api/meeting";
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import { commitmentState } from "./record-words";
 import { endedSaid, isAllDay, isOver, meetingLine, type MeetingLine } from "../calendar";
 
@@ -8,7 +8,7 @@ const inSentence = (text: string) =>
   text.charAt(0).toLowerCase() + text.slice(1).replace(/[.!?]$/, "");
 
 export function pageLine(
-  scheduled: Meeting,
+  scheduled: CalendarMeeting,
   now: number,
   live: boolean,
   page: { record: MeetingRecord | null; writeUpShown: boolean },

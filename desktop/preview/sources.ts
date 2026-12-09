@@ -6,14 +6,14 @@
 // (the fake engine's), and every waiting card's worth.
 // A meeting the fake engine recorded (world-meetings.ts) is read and acted on through it, and a
 // file it published (in a chat) is read from it.
-import { liveMeetingSources } from "../src/renderer/api/live-meetings";
+import { engineSources } from "../src/renderer/api/engine-sources";
+import { liveMeetingSources, type MeetingSources } from "../src/renderer/api/live-meetings";
 import { publishedFileSources } from "../src/renderer/api/published-files";
-import { SAMPLES } from "../src/renderer/api/sample";
-import { type Reads, sourcesFor } from "../src/renderer/api/source-map";
 import type { AtlasSources } from "../src/renderer/api/sources";
 import type { Busy, FreeBusyRead } from "../src/renderer/api/meetings";
 import type { EngineClient } from "../src/shared/engine-client";
 import type { FakeEngine } from "../tests/renderer/fake-engine";
+import { SAMPLES } from "./samples/sample";
 
 const at = (days: number, hour: number, minutes = 0) => {
   const day = new Date();
@@ -42,7 +42,7 @@ function freeBusy(guests: readonly string[]): FreeBusyRead {
 
 /** The sample meetings, with what they leave out: a meeting the user makes (and the calendar
  * accounts) is the engine's. */
-function meetings(client: EngineClient, engine: FakeEngine): Partial<Reads<"meetings">> {
+function meetings(client: EngineClient, engine: FakeEngine): Partial<MeetingSources> {
   const live = liveMeetingSources(client);
   const sample = SAMPLES.meetings;
   const engineRecording = (id: string) =>
@@ -78,11 +78,15 @@ function meetings(client: EngineClient, engine: FakeEngine): Partial<Reads<"meet
 
 /** Everything the main window reads in the preview. */
 export function previewSources(client: EngineClient, engine: FakeEngine): AtlasSources {
-  // The fake engine keeps no meetings of the samples, routines or documents.
-  const served = sourcesFor({
-    engine: client,
-    build: "dev",
-    served: { meetings: "sample", routines: "sample", documents: "sample" },
+  const served = engineSources(client, {
+    proactivity: true,
+    briefs: false,
+    account: SAMPLES.account,
+    files: SAMPLES.files,
+    meetings: SAMPLES.meetings,
+    routines: SAMPLES.routines,
+    documents: SAMPLES.documents,
+    reminders: SAMPLES.reminders,
   });
   const published = publishedFileSources(client);
   // A file Atlas published in a chat is the engine's; any other (What Atlas did's, Documents')

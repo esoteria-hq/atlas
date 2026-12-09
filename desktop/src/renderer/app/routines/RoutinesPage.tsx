@@ -14,7 +14,7 @@ import {
   useRoutineTemplates,
 } from "../../api/routines";
 import { useRepZone } from "../../api/settings";
-import type { Worth } from "../../api/worth";
+import type { CardWorth } from "../../api/worth";
 import { Icon } from "../../components/icon";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { Page, ReadFailed, Section, Skeleton } from "../../components/page";
@@ -190,7 +190,7 @@ function Summary({
   suggested,
 }: {
   page: RoutinesPageMoves;
-  worth: readonly Worth[];
+  worth: readonly CardWorth[];
   suggested: number;
 }) {
   const mine = page.mine ?? [];

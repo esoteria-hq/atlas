@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { TrailUndo } from "../../../contract/generated";
 import { answerOf } from "../../api";
 import { useEngine } from "../../api/engine-context";
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { Button } from "../../components/ui/button";
@@ -15,7 +15,7 @@ import { useLinks } from "../shell/links";
 import { byAtlasItself, byWords } from "./trail-words";
 import { FinancialLine, WorthLine } from "../approvals";
 
-function kindOf(record: TrailRecord): string {
+function kindOf(record: TrailEntry): string {
   if (record.worth === "answer" && !record.out) return "Answer";
   if (!record.out) return "Done for you";
   if (record.from?.startsWith("calendar")) return "Booked in your name";
@@ -32,7 +32,7 @@ const LEADS: Record<string, string> = {
   settings: "Open Settings",
 };
 
-export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose: () => void }) {
+export function TrailReceipt({ record, onClose }: { record: TrailEntry; onClose: () => void }) {
   const links = useLinks();
   const by = byWords(record.by);
   const zone = useRepZone();

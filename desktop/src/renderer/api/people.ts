@@ -9,12 +9,12 @@ import { followed } from "./followed-pages";
 import { type AtlasSources, useSources } from "./sources";
 
 /** What someone is to the user, as their page says it. Unplaced (null) until Atlas can tell. */
-export type Relationship = Exclude<PageRelationship, "unsure"> | null;
+export type PersonRelationship = Exclude<PageRelationship, "unsure"> | null;
 
 /** Atlas's guess at what someone is, without proof, and the words behind it: a one-tap suggestion
  * while nobody says what they are. */
 export interface Guess {
-  relationship: Exclude<Relationship, null>;
+  relationship: Exclude<PersonRelationship, null>;
   quote: string | null;
 }
 
@@ -51,7 +51,7 @@ export interface Person {
   title?: string | null;
   company?: string | null;
   companyDomain?: string | null;
-  relationship: Relationship;
+  relationship: PersonRelationship;
   /** How it stands: a deal being negotiated, a former client, a deal won or lost, dead, a
    * relationship gone dormant. */
   status?: "active" | "negotiating" | "former" | "won" | "lost" | "dead" | "dormant" | null;

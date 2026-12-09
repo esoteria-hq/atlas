@@ -3,7 +3,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { hidePhrases, phraseOf, showPhrases } from "../../src/renderer/store/say";
 import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
@@ -64,7 +64,7 @@ const DRAFT: ApprovalCard = {
   category: "answer",
 };
 
-const CASTELL_CALL: Meeting = {
+const CASTELL_CALL: CalendarMeeting = {
   id: "castell",
   title: "Castell pricing call",
   start: new Date(2026, 9, 9, 14, 30).toISOString(),

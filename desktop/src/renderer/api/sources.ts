@@ -49,14 +49,14 @@ import type {
 } from "./files";
 import type { MacFiles } from "./mac-file-sources";
 import type { SessionFiles } from "./session-files";
-import type { MailAccount } from "./mail";
+import type { ConnectedMailAccount } from "./mail";
 import type { MeetingView } from "./meeting";
 import type {
   AddableFile,
   Forgot,
   MemoryFile,
   MemoryFiles,
-  MemoryMarker,
+  MemoryMarkerItem,
   MemoryOverview,
   VoiceRefreshStatus,
 } from "./memory";
@@ -75,7 +75,7 @@ import type {
   RoutineToSave,
   RunAnswer,
 } from "./routines";
-import type { ChatExtras, SessionMark } from "./chat-extras";
+import type { ChatExtras, ChatSessionMark } from "./chat-extras";
 import type { AccountTimeZone, BriefChanges, Device, Forgotten, SettingsRead } from "./settings";
 import type { TrailPage } from "./trail";
 import type { VaultSources } from "./engine-vault";
@@ -280,7 +280,7 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
    * Undo. */
   forgetEverywhere(text: string): Promise<Forgot>;
   /** The "don't relearn" markers Forget kept. */
-  memoryMarkers(): Promise<MemoryMarker[]>;
+  memoryMarkers(): Promise<MemoryMarkerItem[]>;
   /** Removes a marker: Atlas may learn that topic again. */
   removeMarker(id: number): Promise<void>;
   restoreLine(file: MemoryFile, undo: string): Promise<void>;
@@ -341,7 +341,7 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
    */
   saveFileToDrive(id: string): Promise<DrivePlace>;
   /** The mailbox Atlas is signed in to; null before the user connects one. */
-  mailAccount(): Promise<MailAccount | null>;
+  mailAccount(): Promise<ConnectedMailAccount | null>;
   /** Every tool Atlas can connect, by kind, and where each stands. */
   connectors(): Promise<ConnectorsRead>;
   /** Opens a connector's sign-in in the user's browser and resolves once the connection lands, with
@@ -418,7 +418,7 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   /** The files published for a session, newest first, and the old Projects' moved folders. */
   sessionFiles(sessionId: string): Promise<SessionFiles>;
   /** The sessions Atlas works in, or that wait on the user, by id. */
-  sessionMarks(): Promise<Record<string, SessionMark>>;
+  sessionMarks(): Promise<Record<string, ChatSessionMark>>;
   /** What an empty new chat offers from the user's day and to try, as Atlas wrote them ahead
    * (`starters.today`). */
   starters(): Promise<StartersTodayResult>;

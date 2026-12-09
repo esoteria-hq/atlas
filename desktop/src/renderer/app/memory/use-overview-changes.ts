@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   MEMORY_KEY,
-  type MemoryPoint,
+  type MemoryPointItem,
   refusalOf,
   refusedInWords,
   vaultSaid,
@@ -14,7 +14,7 @@ import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 
 export interface Removed {
-  point: MemoryPoint;
+  point: MemoryPointItem;
   undo: string;
 }
 
@@ -35,7 +35,7 @@ export function useOverviewChanges() {
   const sources = useSources();
   const queries = useQueryClient();
   const offline = useOffline();
-  const [edit, setEdit] = useState<{ point: MemoryPoint; text: string } | null>(null);
+  const [edit, setEdit] = useState<{ point: MemoryPointItem; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [gone, setGone] = useState<Removed[]>([]);
@@ -58,7 +58,7 @@ export function useOverviewChanges() {
     error,
     gone,
     said,
-    open: (point: MemoryPoint) => {
+    open: (point: MemoryPointItem) => {
       setError("");
       setEdit({ point, text: point.raw ?? point.shown });
     },
@@ -79,7 +79,7 @@ export function useOverviewChanges() {
         setEdit(null);
         setSaid("Memory updated.");
       }),
-    remove: (point: MemoryPoint) =>
+    remove: (point: MemoryPointItem) =>
       change(async () => {
         const undo = await sources.removeMemory(point.id);
         setGone((all) => [...all, { point, undo }]);

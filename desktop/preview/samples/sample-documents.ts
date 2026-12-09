@@ -1,6 +1,11 @@
 // Sample documents for development (see sample.ts): a week of what Atlas writes, dated from now.
-import { dayKeyOf } from "../lib/time";
-import type { DocSummary, DocumentsList, OpenDocument, ReaderSection } from "./documents";
+import { dayKeyOf } from "../../src/renderer/lib/time";
+import type {
+  DocSummary,
+  DocumentsList,
+  OpenDocument,
+  ReaderSection,
+} from "../../src/renderer/api/documents";
 
 interface SampleDoc extends Omit<DocSummary, "at" | "forDate" | "readAt"> {
   /** Hours before now that Atlas wrote it. */

@@ -2,7 +2,7 @@
 // everyone.
 import type { RolodexPageEntry, RolodexTab } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
-import type { Band, Person, Relationship } from "./people";
+import type { Band, Person, PersonRelationship } from "./people";
 import type { AtlasSources } from "./sources";
 
 const BANDS: Record<RolodexTab, Band> = {
@@ -19,7 +19,7 @@ const BANDS: Record<RolodexTab, Band> = {
   personal: "setaside",
 };
 
-const relationshipOf = (said: RolodexPageEntry["relationship"]): Relationship =>
+const relationshipOf = (said: RolodexPageEntry["relationship"]): PersonRelationship =>
   said === "unsure" ? null : said;
 
 export function personOf(page: RolodexPageEntry): Person {

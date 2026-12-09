@@ -13,7 +13,7 @@ import type {
   ProductivityCategory,
   WorthEstimate,
 } from "../../../contract/generated";
-import { figure, type Worth, worthFrom, worthFromEstimate } from "../../api/worth";
+import { figure, type CardWorth, worthFrom, worthFromEstimate } from "../../api/worth";
 import { BOOK, type Book, BookMark } from "../../components/book-mark";
 import type { PillWorth } from "../../components/card-frame";
 import { cn } from "../../lib/utils";
@@ -47,7 +47,7 @@ export interface CategoryOf {
   figureOnly?: boolean;
   financial?: FinancialView | null;
   /** The open deal the work reaches, or the user's own figure. */
-  worth?: Worth;
+  worth?: CardWorth;
   estimate?: WorthEstimate | null;
   category?: ProductivityCategory;
 }
@@ -164,7 +164,9 @@ function shownFigure({ financial, worth, estimate, category }: CategoryOf): Show
 /** The figure a card's tag shows, as the value behind it: the researched one (its `assessment`
  * says how it was worked out), else the deal's, the user's own or Atlas's estimate (its `how` and
  * `source`); null for an Answer. What `FigureSource` reads under Details. */
-export function shownValue(of: CategoryOf): { financial: FinancialView } | { worth: Worth } | null {
+export function shownValue(
+  of: CategoryOf,
+): { financial: FinancialView } | { worth: CardWorth } | null {
   const { financial, worth, estimate, category } = of;
   if (financial && hasFigure(financial)) return { financial };
   if (financial && financialSettled(financial)) return null;

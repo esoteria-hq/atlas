@@ -6,7 +6,7 @@ import { attempt } from "../lib/attempt";
 import { $notForgotten, $signingOut, forgetOnSignOut } from "../store/sign-out";
 import { emptyPageCopy } from "./page-copy";
 import { type Device, ForgetNotAsked } from "./settings";
-import type { Reads } from "./source-map";
+import type { AtlasSources } from "./sources";
 
 const COMPUTER_NAMES: Readonly<Record<DevicePlatform, string>> = {
   macos: "Mac",
@@ -18,7 +18,7 @@ const COMPUTER_NAMES: Readonly<Record<DevicePlatform, string>> = {
  * The user's name as the engine knows it, and renaming them: Home's greeting reads it in every
  * build.
  */
-export function engineRep(engine: EngineClient): Reads<"rep"> {
+export function engineRep(engine: EngineClient): Pick<AtlasSources, "rep" | "renameRep"> {
   return {
     rep: async () => {
       const { name, addresses } = await engine.request("rep.get", {});
@@ -31,7 +31,25 @@ export function engineRep(engine: EngineClient): Reads<"rep"> {
 }
 
 /** The account group as the engine serves it; the user's name is read separately. */
-export function accountSources(engine: EngineClient): Reads<"account"> {
+export type AccountSources = Pick<
+  AtlasSources,
+  | "devices"
+  | "timeZone"
+  | "atlasBalance"
+  | "atlasMailboxes"
+  | "mailAccount"
+  | "signOut"
+  | "signOutDevice"
+  | "settings"
+  | "setMorningBrief"
+  | "setMorningTime"
+  | "configureBriefs"
+  | "exportData"
+  | "forgetEverything"
+  | "clearGlances"
+>;
+
+export function accountSources(engine: EngineClient): AccountSources {
   const read = () => engine.request("rep.get", {});
   const forget = (id: string) =>
     engine.once("rep.forget_device", { device_id: id }).then(

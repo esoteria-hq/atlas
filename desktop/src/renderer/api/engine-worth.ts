@@ -2,10 +2,10 @@
 // once.
 import type { MonthFigure, WorthTallyResult } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
-import type { Reads } from "./source-map";
-import type { Tally, Worth } from "./worth";
+import type { AtlasSources } from "./sources";
+import type { Tally, CardWorth } from "./worth";
 
-export const engineTally = (engine: EngineClient): Reads<"tally"> => ({
+export const engineTally = (engine: EngineClient): Pick<AtlasSources, "tally" | "financial"> => ({
   financial: async (area) => engine.request("financial.summary", area ? { area } : {}),
   tally: async () => tallyFrom(await engine.request("worth.tally", {})),
 });
@@ -26,7 +26,7 @@ export function tallyFrom({ figures, answers }: WorthTallyResult): Tally {
 
 /** What a routine's cards that went out this month are worth: one figure per book and currency,
  * with the deals it rests on and how it adds up, as a card's worth reads. */
-export function monthWorths(figures: readonly MonthFigure[] | undefined): Worth[] {
+export function monthWorths(figures: readonly MonthFigure[] | undefined): CardWorth[] {
   return (figures ?? []).map((f) => {
     const amount = f.amount_cents / 100;
     const usd = f.currency === "USD";

@@ -9,12 +9,11 @@ import type {
 import type { EngineClient } from "./index";
 import { livePageAsks } from "./live-page-asks";
 import type { MeetingRecord } from "./meeting";
-import type { Meeting } from "./meetings";
-import type { Reads } from "./source-map";
+import type { CalendarMeeting } from "./meetings";
 import type { AtlasSources } from "./sources";
 import { sleep } from "../lib/timers";
 
-export function meetingRow(m: WireMeeting): Meeting {
+export function meetingRow(m: WireMeeting): CalendarMeeting {
   // All-day dates are calendar dates, never instants converted to this computer's zone.
   const day = (iso: string) => iso.slice(0, 10);
   return {
@@ -100,7 +99,33 @@ const GUESTS_AT_ONCE = 20;
 const addressOf = (guest: string) => guest.trim().toLowerCase();
 const isAddress = (guest: string) => /^[^\s@]+@[^\s@]+$/.test(guest.trim());
 
-export function liveMeetingSources(engine: EngineClient): Reads<"meetings"> {
+export type MeetingSources = Pick<
+  AtlasSources,
+  | "meetings"
+  | "freeTime"
+  | "selectCalendar"
+  | "createMeeting"
+  | "offerTimes"
+  | "sendLink"
+  | "meeting"
+  | "renameMeeting"
+  | "renameSpeaker"
+  | "downloadTranscript"
+  | "tellAtlas"
+  | "rateWriteUp"
+  | "rewriteWriteUp"
+  | "undoRewrite"
+  | "retryRecording"
+  | "retryBrief"
+  | "retryWriteUp"
+  | "pageAsks"
+  | "askAboutPage"
+  | "keptConversation"
+  | "suggestAsks"
+  | "reportSuggestions"
+>;
+
+export function liveMeetingSources(engine: EngineClient): MeetingSources {
   return {
     ...calendarSources(engine),
     ...recordingSources(engine),

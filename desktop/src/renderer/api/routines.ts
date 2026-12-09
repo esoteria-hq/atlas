@@ -14,7 +14,7 @@ import type {
   RoutineWatch,
 } from "../../contract/generated";
 import { clockWords } from "../../shared/clock-words";
-import type { Worth } from "./worth";
+import type { CardWorth } from "./worth";
 import { type Query, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 import type { IconName } from "../components/icon";
 import { dateIn } from "../lib/time";
@@ -102,14 +102,14 @@ export interface Routine {
   /** What its drafts that went out this month put in play, one figure per book and currency
    * (the engine's count: each deal once), largest first; empty or missing for a routine whose
    * work is Answer (a brief, a summary). */
-  worth?: readonly Worth[];
+  worth?: readonly CardWorth[];
 }
 
 export interface RoutinesRead {
   routines: Routine[];
   /** What every routine's drafts that went out this month put in play together, as the engine
    * counts it: each deal once, routines switched off since included. */
-  worth?: readonly Worth[];
+  worth?: readonly CardWorth[];
   /** Atlas couldn't read the week's runs, so none are listed. */
   runsUnread?: boolean;
 }

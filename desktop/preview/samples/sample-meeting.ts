@@ -1,5 +1,5 @@
 // Sample meeting pages for development (see sample.ts); changes last until a reload.
-import type { MeetingRecord, MeetingView } from "./meeting";
+import type { MeetingRecord, MeetingView } from "../../src/renderer/api/meeting";
 import { sampleMeetings } from "./sample-meetings";
 
 const ACME: () => MeetingRecord = () => {

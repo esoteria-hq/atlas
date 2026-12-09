@@ -3,8 +3,8 @@ import type {
   AddableFile,
   MemoryFile,
   MemoryFiles,
-  MemoryMarker,
-  MemoryPoint,
+  MemoryMarkerItem,
+  MemoryPointItem,
 } from "../../src/renderer/api/memory";
 import type { AtlasSources } from "../../src/renderer/api/sources";
 
@@ -17,15 +17,15 @@ export class FakeMemory {
   failing = false;
   /** What each change refuses with, by its name ("edit", "addLine", …). */
   readonly refuse = new Map<string, string>();
-  private readonly gone = new Map<string, MemoryPoint>();
+  private readonly gone = new Map<string, MemoryPointItem>();
   /** The "don't relearn" markers Forget kept. */
-  markers: MemoryMarker[] = [];
+  markers: MemoryMarkerItem[] = [];
 
   /** Status returned by refreshVoice(). */
   voiceRefreshStatus: "started" | "already_running" | "no_mail" | "disabled" | "held" = "started";
 
   constructor(
-    public points: MemoryPoint[],
+    public points: MemoryPointItem[],
     public files: MemoryFiles,
   ) {}
 

@@ -1,7 +1,12 @@
 // Sample routines for development (see sample.ts); changes last until the window reloads.
-import type { Routine, RoutineToSave, RoutineReading, RoutineSuggestion } from "./routines";
+import type {
+  Routine,
+  RoutineToSave,
+  RoutineReading,
+  RoutineSuggestion,
+} from "../../src/renderer/api/routines";
 import { on, sinceLast, untilNext } from "./sample-dates";
-import { sleep } from "../lib/timers";
+import { sleep } from "../../src/renderer/lib/timers";
 
 const routine = (r: Partial<Routine> & Pick<Routine, "id" | "name" | "does" | "cadence">) => ({
   builtIn: false,

@@ -13,7 +13,7 @@ import type {
 } from "../../src/contract/generated";
 import type { DocSummary } from "../../src/renderer/api/documents";
 import { EngineContext } from "../../src/renderer/api/engine-context";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
 import { type Area, type AreaId, areaById } from "../../src/renderer/app/work/areas";
 import type { BoardReads } from "../../src/renderer/app/work/board";
@@ -143,7 +143,11 @@ export function openItem(id: string, heading: string, extra: Partial<OpenItemVie
   return item;
 }
 
-export function meeting(id: string, startHour: number, extra: Partial<Meeting> = {}): Meeting {
+export function meeting(
+  id: string,
+  startHour: number,
+  extra: Partial<CalendarMeeting> = {},
+): CalendarMeeting {
   const start = new Date(NOW);
   start.setHours(startHour, 0, 0, 0);
   return {
@@ -154,7 +158,7 @@ export function meeting(id: string, startHour: number, extra: Partial<Meeting> =
     attendees: ["Dana Ortiz", "Sam Lee"],
     brief: { state: "none" },
     ...extra,
-  } as Meeting;
+  } as CalendarMeeting;
 }
 
 /** A chat the engine lists in an area, unnamed: its first message is `Words of <id>`. */

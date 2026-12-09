@@ -4,11 +4,11 @@
 // where the numbers came from (show where and how each piece of work gets its dollars). The user's
 // own figure reads "You said".
 import { useRef, useState } from "react";
-import { figure, type Worth } from "../../api/worth";
+import { figure, type CardWorth } from "../../api/worth";
 import { BOOK, BookMark } from "../../components/book-mark";
 import { FoldLayer } from "../../components/open-layer";
 
-export function WorthLine({ worth }: { worth: Worth }) {
+export function WorthLine({ worth }: { worth: CardWorth }) {
   const [open, setOpen] = useState(false);
   const how = useRef<HTMLButtonElement>(null);
   const yours = !!worth.yours;
@@ -45,7 +45,7 @@ export function WorthLine({ worth }: { worth: Worth }) {
 }
 
 /** How the figure was worked out, where it was read, and whether it counts. */
-export function WorthHow({ worth }: { worth: Worth }) {
+export function WorthHow({ worth }: { worth: CardWorth }) {
   const yours = !!worth.yours;
   return (
     <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-t border-hair-2 pt-1.5 first:border-t-0 first:pt-0">

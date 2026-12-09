@@ -1,7 +1,7 @@
 // The pieces of Activity's list: days, day cards, the integrated fold footer and a record's row.
 import { useId, useRef } from "react";
 import { useRepZone } from "../../api/settings";
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import { figure } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
 import { Icon, type IconName } from "../../components/icon";
@@ -26,9 +26,9 @@ import {
 
 export interface Day {
   day: string;
-  acted: TrailRecord[];
-  wrote: TrailRecord[];
-  quiet: TrailRecord[];
+  acted: TrailEntry[];
+  wrote: TrailEntry[];
+  quiet: TrailEntry[];
 }
 
 export type Weight = "acted" | "wrote" | "quiet";
@@ -41,11 +41,7 @@ export const CARD_ROWS =
 
 export const FLAT_ROWS = CARD_ROWS;
 
-export function daysOf(
-  records: readonly TrailRecord[],
-  now: Date,
-  zone: string | undefined,
-): Day[] {
+export function daysOf(records: readonly TrailEntry[], now: Date, zone: string | undefined): Day[] {
   const days: Day[] = [];
   for (const record of records) {
     const day = dayOf(record.live ? now.toISOString() : record.at, now, zone);
@@ -71,7 +67,7 @@ export function BehindLine({
   controls,
   onToggle,
 }: {
-  records: readonly TrailRecord[];
+  records: readonly TrailEntry[];
   shown: boolean;
   controls?: string;
   onToggle: () => void;
@@ -132,7 +128,7 @@ export function Row({
   onOpen,
   onCloseRun,
 }: {
-  record: TrailRecord;
+  record: TrailEntry;
   weight: Weight;
   offline: boolean;
   runOpen: boolean;
@@ -258,7 +254,7 @@ export function Row({
   );
 }
 
-function moneyWords(record: TrailRecord): string {
+function moneyWords(record: TrailEntry): string {
   const tagged = record.financial ? pillWorth({ financial: record.financial }) : null;
   if (tagged?.amount) return `${tagged.word} ${tagged.amount}`;
   const worth = record.worth;
@@ -266,7 +262,7 @@ function moneyWords(record: TrailRecord): string {
   return `${worth.book === "grow" ? "Grow" : "Save"} ${figure(worth)}`;
 }
 
-function Worth({ worth }: { worth: TrailRecord["worth"] }) {
+function Worth({ worth }: { worth: TrailEntry["worth"] }) {
   if (!worth || worth === "answer") return null;
   if (!worth.other && worth.usd === 0) return null;
   return (
@@ -292,4 +288,4 @@ function Mark({ icon, quiet }: { icon: IconName; quiet: boolean }) {
   );
 }
 
-export const rowId = (record: TrailRecord) => `record-${record.id.replace(/[^\w-]/g, "-")}`;
+export const rowId = (record: TrailEntry) => `record-${record.id.replace(/[^\w-]/g, "-")}`;

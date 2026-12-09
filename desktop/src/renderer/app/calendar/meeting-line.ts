@@ -1,6 +1,6 @@
 // What Atlas noticed about one meeting: one sentence and its one move.
 import { clockAt } from "../../../shared/clock-words";
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import { cap } from "../../lib/words";
 import { endOf, isAllDay, isOver, meetingName, startOf, whenWord } from "./calendar-words";
 import { type DocKey, LANDING_MS, outside } from "./meeting-docs";
@@ -10,10 +10,10 @@ export interface MeetingLine {
   act?: { label: string; doc: DocKey };
 }
 
-export const endedSaid = (m: Meeting, now: number, live: boolean) =>
+export const endedSaid = (m: CalendarMeeting, now: number, live: boolean) =>
   `${meetingName(m)} ${whenWord(m, now, live)}`;
 
-export function meetingLine(m: Meeting, now: number, live: boolean): MeetingLine {
+export function meetingLine(m: CalendarMeeting, now: number, live: boolean): MeetingLine {
   const at = whenWord(m, now, live);
   const title = meetingName(m);
   if (m.transcriptOnly) {
@@ -49,7 +49,7 @@ export function meetingLine(m: Meeting, now: number, live: boolean): MeetingLine
   };
 }
 
-function afterLine(m: Meeting, now: number, said: string): MeetingLine {
+function afterLine(m: CalendarMeeting, now: number, said: string): MeetingLine {
   if (m.writeUp?.state === "drafting") {
     return { text: `${said}. Atlas is writing it up from the recording.` };
   }

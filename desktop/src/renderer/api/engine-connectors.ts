@@ -34,7 +34,7 @@ import { heldOn, NO_AI } from "../../shared/no-ai";
 import type { EngineClient } from "./index";
 import {
   type Connector,
-  type ConnectorShelf,
+  type ShelfMeta,
   type ConnectorsRead,
   type HowItConnects,
   type KeyAnswer,
@@ -65,7 +65,7 @@ export type EngineServed =
   | "disconnect"
   | "health";
 
-const SHELVES: Record<EngineShelf, Omit<ConnectorShelf, "id">> = {
+const SHELVES: Record<EngineShelf, Omit<ShelfMeta, "id">> = {
   mail_and_calendar: { name: "Mail and calendar", icon: "mail" },
   crm: { name: "CRM", icon: "crm" },
   find_people: { name: "Find people", icon: "people" },

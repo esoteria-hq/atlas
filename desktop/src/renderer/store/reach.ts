@@ -4,7 +4,7 @@
 import { useStore } from "@nanostores/react";
 import { atom, onMount, type ReadableAtom } from "nanostores";
 import { createContext, use } from "react";
-import type { ConnectionState, EngineClient } from "../api";
+import type { SocketConnectionState, EngineClient } from "../api";
 import type { MainReach, Reach, SignInVerdict } from "../api/sign-in";
 import { SAY_OUT_OF_REACH_MS, windowReach } from "../../shared/reach";
 import { isPlanVerdict } from "../../shared/sign-in-verdict";
@@ -32,7 +32,7 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
   let asked = 0;
   let atlasReach: Reach = "unknown";
   let mainHasSaid = false;
-  let ownSocket: ConnectionState = "closed";
+  let ownSocket: SocketConnectionState = "closed";
   let onScreen = true;
   let shownChanged = false;
 
@@ -77,7 +77,7 @@ export function createReach(engine: EngineClient, main: MainReach): ReachStore {
   };
 
   let wasOpen = false;
-  const follow = (state: ConnectionState) => {
+  const follow = (state: SocketConnectionState) => {
     main.report(state);
     if (state !== "connecting") {
       ownSocket = state;

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Worth, worthOf } from "../../api/worth";
+import { type CardWorth, worthOf } from "../../api/worth";
 import {
   CardFrame,
   CardProblem,
@@ -70,7 +70,7 @@ import { Warnings } from "./card-parts";
 interface ApprovalCardViewProps {
   part: CardPart;
   compact?: boolean;
-  worth?: Worth;
+  worth?: CardWorth;
   aimOnShow?: boolean;
   from?: CardFrom | null;
   roving?: boolean;
@@ -241,7 +241,7 @@ function cardPill({
   return inChat ? null : <CategoryTag {...money} />;
 }
 
-function useApprovalCard(part: CardPart, given: Worth | undefined, from?: CardFrom | null) {
+function useApprovalCard(part: CardPart, given: CardWorth | undefined, from?: CardFrom | null) {
   const onDecide = useContext(DecideContext);
   const { card: currentCard, deciding } = part;
   const editsNow = useRef<() => CardEdits | undefined>(() => undefined);

@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
 import { seedWorld } from "../../preview/world";
-import type { Served } from "../../src/renderer/api/source-map";
+import type { TestServed } from "./open-main-window";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
 import {
@@ -41,7 +41,7 @@ const KINDS: Record<ApprovalCard["kind"], true> = {
   "lessons.offer": true,
 };
 
-async function openWorld(served?: Served) {
+async function openWorld(served?: TestServed) {
   const engine = new FakeEngine();
   const computer = new FakeComputer();
   computer.allowAll();

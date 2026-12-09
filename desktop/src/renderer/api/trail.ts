@@ -10,10 +10,10 @@ import { useEffect } from "react";
 import { useEngine } from "./engine-context";
 import { followed } from "./followed-pages";
 import { type AtlasSources, useSources } from "./sources";
-import type { FinancialView, TrailByKind, TrailUndo } from "../../contract/generated";
-import type { Worth } from "./worth";
+import type { FinancialView, TrailByKind, TrailKind, TrailUndo } from "../../contract/generated";
+import type { CardWorth } from "./worth";
 
-export type TrailKind = "made" | "did" | "learned";
+export type { TrailKind };
 
 /** Where a record leads: a page, or the record itself opened beside the list. */
 export type Link =
@@ -27,7 +27,7 @@ export type Link =
   | { to: "card"; id: string }
   | { to: "settings"; tab?: string };
 
-export interface TrailRecord {
+export interface TrailEntry {
   id: string;
   kind: TrailKind;
   /** When it happened (ISO); null when nothing on the record says. */
@@ -61,7 +61,7 @@ export interface TrailRecord {
   changed?: string[];
   /** Its door: the dollar it put in play in a book, as on the card the user said yes to, or an
    * answer, which carries none. Absent until the engine says. */
-  worth?: Worth | "answer";
+  worth?: CardWorth | "answer";
   financial?: FinancialView;
   /** What went out, as it went: who to, the subject, the words (an email, an invite's note, an
    * answer). Shown on its receipt. */
@@ -96,7 +96,7 @@ export interface MonthBy {
 
 export interface TrailPage {
   /** Live first, then newest first. */
-  records: TrailRecord[];
+  records: TrailEntry[];
   /** Where the next page starts (the engine's cursor, passed back as it is), or null at the start
    * of the Trail. */
   next: string | null;
@@ -145,7 +145,7 @@ export function trailQuery(sources: Pick<AtlasSources, "trail">, words = "") {
   });
 }
 
-export const isQuiet = (record: TrailRecord): boolean =>
+export const isQuiet = (record: TrailEntry): boolean =>
   !record.live &&
   !record.out &&
   !record.worth &&

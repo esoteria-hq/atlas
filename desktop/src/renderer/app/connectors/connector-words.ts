@@ -3,7 +3,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts.
 import type { McpConnectionView } from "../../../contract/generated";
 import type { MacConnectorState } from "../../../preload/bridge";
-import { type Connector, type ConnectorShelf, needsYou } from "../../api/connectors";
+import { type Connector, type ShelfMeta, needsYou } from "../../api/connectors";
 import { customLost } from "../../api/custom-mcp";
 import { macAppState, type MacAppState } from "../../api/local-connectors";
 import { categoryName, connectorCategory } from "./connector-categories";
@@ -27,7 +27,7 @@ export const canConnect = (c: Connector) => c.status === "off";
 
 export const shelfName = (c: Connector) => categoryName(connectorCategory(c));
 
-export function matches(c: Connector, shelves: readonly ConnectorShelf[], words: string): boolean {
+export function matches(c: Connector, shelves: readonly ShelfMeta[], words: string): boolean {
   const find = words.trim().toLowerCase();
   if (!find) return true;
   return [

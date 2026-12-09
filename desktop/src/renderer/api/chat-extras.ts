@@ -16,7 +16,7 @@ export const NO_EXTRAS: ChatExtras = {
 };
 
 /** A session Atlas is working in, or one that waits on the user. */
-export type SessionMark = "working" | "needsYou";
+export type ChatSessionMark = "working" | "needsYou";
 
 export const EXTRAS_KEY = ["chat-extras"] as const;
 export const MARKS_KEY = ["chat-extras", "marks"] as const;
@@ -31,7 +31,7 @@ export function useChatExtras(): ChatExtras {
  * meeting page's state does. Kept in the page copy, so a new window's rail says a chat waits on
  * the user before Atlas answers. */
 export function useSessionMarks(): {
-  marks: Record<string, SessionMark> | null;
+  marks: Record<string, ChatSessionMark> | null;
   /** The marks' reads have kept failing, so they may be out of date. */
   outOfDate: boolean;
 } {
