@@ -477,3 +477,18 @@ def test_a_chats_helper_is_staged_in_its_task_folder_where_its_command_starts(
     assert manifest["folder"] == start["folder"]
     assert start["folder"].startswith("chats/")
     assert start["command"].endswith(" " + manifest["path"])
+
+
+def test_skill_list_and_read_name_the_connector_each_connector_skill_belongs_to(
+    rpc: Rpc,
+) -> None:
+    listed = {skill["name"]: skill for skill in rpc.call("skill.list")["skills"]}
+    assert listed["notion-create-page"]["connector"] == "notion"
+    assert listed["slack-messaging"]["connector"] == "slack"
+    assert listed["pdf"]["connector"] is None
+    assert listed["using-notion"]["connector"] is None
+
+    loaded = rpc.call("skill.read", {"id": listed["notion-create-page"]["id"]})
+    assert loaded["connector"] == "notion"
+    plain = rpc.call("skill.read", {"id": listed["pdf"]["id"]})
+    assert plain["connector"] is None
