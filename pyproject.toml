@@ -1,6 +1,6 @@
 [project]
 name = "atlas"
-version = "0.1.12"
+version = "0.1.13"
 description = "Atlas engine: the open-source proactive AI agent that runs on your computer or server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
