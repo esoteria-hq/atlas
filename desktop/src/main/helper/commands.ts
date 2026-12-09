@@ -56,6 +56,7 @@ export interface PixelPoints {
 
 export class Helper implements ComposeHelper {
   private readonly screenRecordingListeners = new Set<(read: ScreenRecordingObservation) => void>();
+  private readonly accessibilityDeniedListeners = new Set<() => void>();
 
   onScreenRecording(listener: (read: ScreenRecordingObservation) => void): () => void {
     this.screenRecordingListeners.add(listener);
@@ -64,8 +65,19 @@ export class Helper implements ComposeHelper {
     };
   }
 
+  onAccessibilityDenied(listener: () => void): () => void {
+    this.accessibilityDeniedListeners.add(listener);
+    return () => {
+      this.accessibilityDeniedListeners.delete(listener);
+    };
+  }
+
   private screenRecording(read: ScreenRecordingObservation): void {
     for (const listener of this.screenRecordingListeners) listener(read);
+  }
+
+  private accessibilityDenied(): void {
+    for (const listener of this.accessibilityDeniedListeners) listener();
   }
 
   private clock: { offsetMs: number; tripMs: number } | null = null;
@@ -193,9 +205,12 @@ export class Helper implements ComposeHelper {
       ...(target ? { target } : {}),
     });
     if (reply.ok) return "typed";
+    if (reply.error === "accessibility_denied") {
+      this.accessibilityDenied();
+      return reply.error;
+    }
     if (
       reply.error === "no_focused_field" ||
-      reply.error === "accessibility_denied" ||
       reply.error === "elevated_window" ||
       reply.error === "target_changed"
     ) {
@@ -207,11 +222,11 @@ export class Helper implements ComposeHelper {
   async paste(target?: string): Promise<PasteResult> {
     const reply = await this.client.request({ cmd: "paste", ...(target ? { target } : {}) });
     if (reply.ok) return "pasted";
-    if (
-      reply.error === "accessibility_denied" ||
-      reply.error === "elevated_window" ||
-      reply.error === "target_changed"
-    ) {
+    if (reply.error === "accessibility_denied") {
+      this.accessibilityDenied();
+      return reply.error;
+    }
+    if (reply.error === "elevated_window" || reply.error === "target_changed") {
       return reply.error;
     }
     return "failed";

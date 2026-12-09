@@ -87,6 +87,13 @@ export function createOnboarding(ports: OnboardingPorts) {
         reportLost([...lost.filter((key) => key !== "screen_recording"), "screen_recording"]);
       }
     },
+    /** A running helper denied Accessibility may have a stale launch cache or a real lapse: mark
+     * it off and re-read fresh so a granted Mac restarts the helper and a lapsed one alerts. */
+    async observeAccessibilityDenied() {
+      if (ports.grants.platform !== "darwin") return;
+      ports.grants.readOff.add("accessibility");
+      await this.checkForLost();
+    },
     /** Reads each permission in `keys` (every one when none are named; the rest say unknown);
      * every one allowed is remembered, to notice if macOS takes it. */
     async grants(keys?: readonly GrantKey[]) {
@@ -132,7 +139,7 @@ export function createOnboarding(ports: OnboardingPorts) {
 export function startOnboarding(
   grants: GrantPorts,
   onOnboarded: () => void,
-  observations: Pick<Helper, "onScreenRecording">,
+  observations: Pick<Helper, "onScreenRecording" | "onAccessibilityDenied">,
 ): void {
   const ready = readDesktopState().then((saved) =>
     createOnboarding({
@@ -142,10 +149,16 @@ export function startOnboarding(
       showLostGrants,
     }),
   );
-  const unsubscribe = observations.onScreenRecording(
+  const unsubscribeScreen = observations.onScreenRecording(
     (value) => void ready.then((onboarding) => onboarding.observeScreenRecording(value)),
   );
-  app.once("will-quit", unsubscribe);
+  const unsubscribeAccessibility = observations.onAccessibilityDenied(
+    () => void ready.then((onboarding) => onboarding.observeAccessibilityDenied()),
+  );
+  app.once("will-quit", () => {
+    unsubscribeScreen();
+    unsubscribeAccessibility();
+  });
   answer(grantsEdge, {
     read: async (_event, keys?: readonly GrantKey[]) =>
       (await ready).grants(
