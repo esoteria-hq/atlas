@@ -27,6 +27,7 @@ from atlas.api.contracts.model_key import (
     ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
+    ModelKeySetEffortParams,
     ModelKeyTestParams,
     ModelKeyTestView,
     ModelKeyUseSubscriptionParams,
@@ -48,6 +49,7 @@ from atlas.api.contracts.registry_model_key import (
     MODEL_KEY_REMOVE_BACKGROUND,
     MODEL_KEY_SAVE,
     MODEL_KEY_SAVE_BACKGROUND,
+    MODEL_KEY_SET_EFFORT,
     MODEL_KEY_TEST,
     MODEL_KEY_USE_SUBSCRIPTION,
 )
@@ -203,6 +205,18 @@ async def save_background(connection: RpcConnection, params: ModelKeySaveParams)
 
 async def remove_background(connection: RpcConnection, _: ModelKeyRemoveParams) -> ModelKeyView:
     model_keys.remove_background(connection.database)
+    return view(connection)
+
+
+async def set_effort(connection: RpcConnection, params: ModelKeySetEffortParams) -> ModelKeyView:
+    try:
+        model_keys.set_effort(
+            connection.database,
+            params.effort,
+            now=connection.accounts.clock().timestamp(),
+        )
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     return view(connection)
 
 
@@ -456,6 +470,7 @@ def view(connection: RpcConnection) -> ModelKeyView:
         ],
         subscription=_subscription(database),
         background=_background(database),
+        effort=model_keys.effort(database) or model_keys.default_effort(),
         recipients=data_recipients.recipients(
             database, on=on, atlas_key=connection.agent.atlas_key
         ),
@@ -527,6 +542,7 @@ MODEL_KEY_ANSWERS = (
     answered_by(MODEL_KEY_REMOVE_BACKGROUND, remove_background),
     answered_by(MODEL_KEY_USE_SUBSCRIPTION, use_subscription),
     answered_by(MODEL_KEY_LEAVE_SUBSCRIPTION, leave_subscription),
+    answered_by(MODEL_KEY_SET_EFFORT, set_effort),
     answered_by(MODEL_KEY_PROGRAMS, programs),
     answered_by(MODEL_KEY_LOCAL_SERVERS, local_servers),
 )

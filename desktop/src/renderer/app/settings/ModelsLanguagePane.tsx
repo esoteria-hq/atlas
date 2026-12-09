@@ -5,6 +5,7 @@ import type {
   ModelKeySaveParams,
   ModelKeyView,
   ModelProviderView,
+  ReasoningEffort,
   SignInFolder,
   SubscriptionName,
 } from "../../../contract/generated";
@@ -31,7 +32,7 @@ import { isModelServer, LEAST_KEY, typedAddress } from "./KeyForm";
 import { LocalServerRow, UsageSummary } from "./ModelsLocalServerCard";
 import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./ModelsTab";
 import { accountWords, chosenAccount, ForAtlasRow, PLAN_PROGRAM } from "./PlanAccount";
-import { BOX, Commands, Group, NotReady, ROWS, StatusDot } from "./settings-parts";
+import { BOX, Commands, Group, NotReady, ROWS, Segmented, StatusDot } from "./settings-parts";
 
 export function LanguagePane() {
   const engine = useEngine();
@@ -99,6 +100,13 @@ export function LanguagePane() {
   );
 }
 
+const EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+  { value: "max", label: "Max" },
+];
+
 function ActiveLanguageBar({ shown }: { shown: ModelKeyView }) {
   const engine = useEngine();
   const queries = useQueryClient();
@@ -122,6 +130,14 @@ function ActiveLanguageBar({ shown }: { shown: ModelKeyView }) {
   const remove = async () => {
     setBusy(true);
     const done = await attempt(engine.once("model_key.remove", {}));
+    setBusy(false);
+    if (!done.ok) toast(reason(done.error));
+    else settle(done.value);
+  };
+
+  const changeEffort = async (effort: ReasoningEffort) => {
+    setBusy(true);
+    const done = await attempt(engine.once("model_key.set_effort", { effort }));
     setBusy(false);
     if (!done.ok) toast(reason(done.error));
     else settle(done.value);
@@ -151,33 +167,54 @@ function ActiveLanguageBar({ shown }: { shown: ModelKeyView }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-sheet bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-hair)]">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[11px] font-bold tracking-[0.03em] text-ink-3 uppercase">
-          Active model
-        </span>
-        <span className="truncate text-body font-medium text-ink">{heading}</span>
-        {detail && <span className="text-faint text-ink-3">{detail}</span>}
+    <div className="overflow-hidden rounded-sheet bg-paper shadow-[inset_0_0_0_1px_var(--color-hair)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-[11px] font-bold tracking-[0.03em] text-ink-3 uppercase">
+            Active model
+          </span>
+          <span className="truncate text-body font-medium text-ink">{heading}</span>
+          {detail && <span className="text-faint text-ink-3">{detail}</span>}
+        </div>
+        <div className="flex items-center gap-2.5">
+          <StatusDot tone={tone}>
+            {tone === "ok" ? "Connected" : tone === "warn" ? "Needs key" : "Inactive"}
+          </StatusDot>
+          {shown.subscription && !shown.subscription.in_config && (
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={busy || offline}
+              onClick={() => void leave()}
+            >
+              Disconnect
+            </Button>
+          )}
+          {!shown.subscription && shown.provider && (
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={busy || offline}
+              onClick={() => void remove()}
+            >
+              Disconnect
+            </Button>
+          )}
+        </div>
       </div>
-      <div className="flex items-center gap-2.5">
-        <StatusDot tone={tone}>
-          {tone === "ok" ? "Connected" : tone === "warn" ? "Needs key" : "Inactive"}
-        </StatusDot>
-        {shown.subscription && !shown.subscription.in_config && (
-          <Button size="sm" variant="quiet" disabled={busy || offline} onClick={() => void leave()}>
-            Disconnect
-          </Button>
-        )}
-        {!shown.subscription && shown.provider && (
-          <Button
-            size="sm"
-            variant="quiet"
-            disabled={busy || offline}
-            onClick={() => void remove()}
-          >
-            Disconnect
-          </Button>
-        )}
+      <div
+        data-ui-anchor="reasoning-effort"
+        className="flex flex-wrap items-center justify-between gap-3 border-t border-hair-2 px-4 py-2.5"
+      >
+        <span className="text-meta font-medium text-ink-2">Reasoning effort</span>
+        <Segmented
+          label="Reasoning effort"
+          value={shown.effort ?? "high"}
+          options={EFFORT_OPTIONS}
+          size="sm"
+          disabled={busy || offline}
+          onChange={(effort) => void changeEffort(effort)}
+        />
       </div>
     </div>
   );

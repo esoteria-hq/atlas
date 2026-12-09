@@ -8819,6 +8819,8 @@ export type ModelUse =
 
 export type SubscriptionName = "claude" | "chatgpt";
 
+export type ReasoningEffort = "low" | "medium" | "high" | "max";
+
 export type ModelPlan = "atlas-key" | "own-key";
 
 export type ProgramState = "missing" | "signed-out" | "signed-in";
@@ -8939,6 +8941,7 @@ export interface ModelKeyView {
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
   background?: BackgroundModelView | null;
+  effort: ReasoningEffort;
   /**
    * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it
    * has no AI.
@@ -9022,6 +9025,15 @@ export interface ModelKeyUseSubscriptionParams {
 
 export interface ModelKeyLeaveSubscriptionParams {
   request_key?: string | null;
+}
+
+/**
+ * Set the reasoning effort used for interactive chats across subscriptions, API keys, and
+ * local servers.
+ */
+export interface ModelKeySetEffortParams {
+  request_key?: string | null;
+  effort: ReasoningEffort;
 }
 
 export type ModelKeyProgramsParams = Record<string, never>;
@@ -14418,6 +14430,11 @@ export interface RpcMethods {
    * upkeep) without changing the primary chat model or active subscription.
    */
   "model_key.save_background": { params: ModelKeySaveParams; result: ModelKeyView };
+  /**
+   * Set the reasoning effort used for interactive chats (Low, Medium, High, or Max) across
+   * subscriptions, API keys, and local servers.
+   */
+  "model_key.set_effort": { params: ModelKeySetEffortParams; result: ModelKeyView };
   /**
    * Ask the provider about the key typed, or the one saved for it, in the same free read Save
    * makes, and say in a sentence whether it works; for the user's own model server, check it again

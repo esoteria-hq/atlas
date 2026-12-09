@@ -13,7 +13,7 @@ from contextlib import aclosing, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Protocol, Self, cast
+from typing import TYPE_CHECKING, Any, Literal, Protocol, Self, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -42,7 +42,7 @@ from claude_agent_sdk.types import (
 )
 
 from atlas import paths
-from atlas.config import execution_policy
+from atlas.config import Effort, execution_policy
 from atlas.harness import (
     claude_subscription,
     conversation_notes,
@@ -547,6 +547,7 @@ class _Turn:
         ]
         return ClaudeAgentOptions(
             model=self._chosen_model,
+            effort=_claude_effort(self._run.effort),
             system_prompt={"type": "file", "path": str(instructions)},
             mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
             tools=[],
@@ -590,6 +591,18 @@ class _Turn:
             return PermissionResultAllow()
         logger.warning("refused Claude a tool that isn't Atlas's: %s", name)
         return PermissionResultDeny(message=NOT_ATLAS)
+
+
+def _claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "max"]:
+    if effort in ("none", "minimal", "low"):
+        return "low"
+    if effort == "medium":
+        return "medium"
+    if effort == "xhigh":
+        return "xhigh"
+    if effort == "max":
+        return "max"
+    return "high"
 
 
 def _function_tools(tools: object) -> list[JsonObject]:

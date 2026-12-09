@@ -938,6 +938,20 @@
       "link": "#atlas/settings/model",
       "rows": [
         {
+          "anchor": "reasoning-effort",
+          "label": "Reasoning effort",
+          "path": "Settings › Models › Language › Reasoning effort",
+          "about": "Choose Low, Medium, High, or Max reasoning effort for interactive chats across subscriptions, API keys, and local servers.",
+          "controls": [
+            "Low",
+            "Medium",
+            "High",
+            "Max"
+          ],
+          "link": "#atlas/settings/model/reasoning-effort",
+          "source": "settings/ModelsLanguagePane.tsx"
+        },
+        {
           "anchor": "plan",
           "label": "Subscriptions",
           "path": "Settings › Models › Language › Subscriptions",

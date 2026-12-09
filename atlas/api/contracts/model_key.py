@@ -29,6 +29,7 @@ type ModelUse = Literal[
 ]
 # The user's own subscriptions a chat can run on: Claude through Claude Code, ChatGPT through Codex.
 type SubscriptionName = Literal["claude", "chatgpt"]
+type ReasoningEffort = Literal["low", "medium", "high", "max"]
 type ModelPlan = Literal["atlas-key", "own-key"]
 # The program a subscription runs through on the engine's computer: not installed, installed but
 # not signed in to the plan (a key's sign-in counts as not), or signed in to it.
@@ -162,6 +163,7 @@ class ModelKeyView(BaseModel):
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
     background: BackgroundModelView | None = None
+    effort: ReasoningEffort = "high"
     recipients: list[DataRecipient] = Field(
         description="Every company that can get what Atlas reads, the AI it runs on first; none"
         " runs Atlas while it has no AI."
@@ -249,6 +251,15 @@ class ModelKeyUseSubscriptionParams(Keyed):
 
 class ModelKeyLeaveSubscriptionParams(Keyed):
     model_config = ConfigDict(extra="forbid")
+
+
+class ModelKeySetEffortParams(Keyed):
+    """Set the reasoning effort used for interactive chats across subscriptions, API keys, and
+    local servers."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    effort: ReasoningEffort
 
 
 class ModelKeyProgramsParams(BaseModel):

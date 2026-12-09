@@ -199,4 +199,24 @@ describe("Settings › Models › Language", () => {
     await user.click(within(providers).getByRole("button", { name: "Connect" }));
     expect(await within(providers).findByRole("alert")).toHaveTextContent(/refused/i);
   });
+
+  it("changes reasoning effort from Settings › Models › Language", async () => {
+    const engine = new FakeEngine();
+    const { user, section } = await openModels(engine);
+    const effort = within(await section.findByRole("radiogroup", { name: "Reasoning effort" }));
+
+    expect(effort.getByRole("radio", { name: "High" })).toHaveAttribute("aria-checked", "true");
+
+    await user.click(effort.getByRole("radio", { name: "Max" }));
+    await waitFor(() =>
+      expect(effort.getByRole("radio", { name: "Max" })).toHaveAttribute("aria-checked", "true"),
+    );
+    expect(engine.modelKey.effort).toBe("max");
+
+    await user.click(effort.getByRole("radio", { name: "Low" }));
+    await waitFor(() =>
+      expect(effort.getByRole("radio", { name: "Low" })).toHaveAttribute("aria-checked", "true"),
+    );
+    expect(engine.modelKey.effort).toBe("low");
+  });
 });

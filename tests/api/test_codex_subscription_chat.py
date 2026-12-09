@@ -435,3 +435,29 @@ def test_codex_that_wont_start_says_install_it(rpc: Rpc, fake_codex: FakeCodex) 
 
 def test_the_codex_turn_runner_needs_no_claude_extra() -> None:
     assert "claude_agent_sdk" not in codex_turns.__dict__
+
+
+def test_codex_subscription_applies_chosen_reasoning_effort(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    from atlas.harness.model_apis import OPENAI
+
+    assert OPENAI.effort("max") == "xhigh"
+    assert rpc.call("model_key.get")["effort"] == "high"
+    assert rpc.call("model_key.set_effort", {"effort": "max"})["effort"] == "max"
+
+    fake_codex.turn(Step(_said(ANSWER)))
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Think deeply about Dana")
+    started = fake_codex.runs[-1]
+    assert started.models is not None
+    assert started.models["models"][0]["default_reasoning_level"] == "xhigh"
+    assert 'model_reasoning_effort="xhigh"' in started.argv
+
+    assert rpc.call("model_key.set_effort", {"effort": "medium"})["effort"] == "medium"
+    fake_codex.turn(Step(_said(ANSWER)))
+    rpc.submit(session, "Medium check on Dana")
+    started_medium = fake_codex.runs[-1]
+    assert started_medium.models is not None
+    assert started_medium.models["models"][0]["default_reasoning_level"] == "medium"
+    assert 'model_reasoning_effort="medium"' in started_medium.argv

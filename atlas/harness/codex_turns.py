@@ -184,7 +184,11 @@ class _Turn:
         folder = codex_subscription.work_folder()
         try:
             async with codex_program.opened(
-                self._codex, Path(folder.name), sign_in, chosen_model=self._chosen_model
+                self._codex,
+                Path(folder.name),
+                sign_in,
+                chosen_model=self._chosen_model,
+                effort=self._run.effort,
             ) as codex:
                 ending = self._refused(codex, sign_in)
                 if ending is None:

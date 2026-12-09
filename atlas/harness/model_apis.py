@@ -27,7 +27,19 @@ class ModelApi:
 
 
 OPENAI = ModelApi(
-    "OpenAI", "https://api.openai.com/v1", config.API_KEYS["openai"], encrypted_reasoning=True
+    "OpenAI",
+    "https://api.openai.com/v1",
+    config.API_KEYS["openai"],
+    encrypted_reasoning=True,
+    efforts={
+        "none": "none",
+        "minimal": "minimal",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "xhigh",
+    },
 )
 # Kimi: reasoning comes back as summary text; tool_choice is auto alone
 # (platform.kimi.ai/docs/api/responses.md).

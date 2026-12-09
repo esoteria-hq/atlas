@@ -33,6 +33,8 @@ from atlas.store.vault import sealing_key
 type PlanKey = RunsOn
 type ModelUse = Literal["atlas-key", "own-key", "needs-key", "key-refused"]
 type SubscriptionName = Literal["claude", "chatgpt"]
+type ReasoningEffort = Literal["low", "medium", "high", "max"]
+EFFORTS: tuple[ReasoningEffort, ...] = ("low", "medium", "high", "max")
 # Where the chosen plan's program signs in from: its own folder, the login the user's terminal
 # uses too, or Atlas's own folder for it (`paths.plan_sign_in_dir`), an account for Atlas alone.
 type SignInFolder = Literal["program", "atlas"]
@@ -519,6 +521,42 @@ def leave_subscription(database: sqlite3.Connection) -> bool:
     """Forgets any token; whether the user was on a subscription."""
     with transaction(database):
         return database.execute("DELETE FROM model_subscription").rowcount > 0
+
+
+def effort(database: sqlite3.Connection) -> ReasoningEffort | None:
+    """The user's chosen reasoning effort for interactive chats, or None for the default."""
+    row = database.execute("SELECT effort FROM model_effort WHERE id = 1").fetchone()
+    if row is None or row[0] not in EFFORTS:
+        return None
+    return cast(ReasoningEffort, row[0])
+
+
+def set_effort(database: sqlite3.Connection, value: str, *, now: float) -> ReasoningEffort:
+    """Save the user's chosen reasoning effort for interactive chats."""
+    cleaned = value.strip().lower()
+    if cleaned not in EFFORTS:
+        raise KeyRefused("Choose Low, Medium, High, or Max effort.")
+    chosen: ReasoningEffort = cleaned
+    with transaction(database):
+        database.execute(
+            "INSERT INTO model_effort (id, effort, updated_at) VALUES (1, ?, ?)"
+            " ON CONFLICT (id) DO UPDATE SET effort = excluded.effort,"
+            " updated_at = excluded.updated_at",
+            (chosen, now),
+        )
+    return chosen
+
+
+def default_effort() -> ReasoningEffort:
+    """The default reasoning effort for interactive chats from models.yaml."""
+    configured = config.language_model().effort.run
+    if configured in ("none", "minimal", "low"):
+        return "low"
+    if configured == "medium":
+        return "medium"
+    if configured in ("xhigh", "max"):
+        return "max"
+    return "high"
 
 
 def _seal(key: bytes, provider_name: str, value: str) -> bytes:
