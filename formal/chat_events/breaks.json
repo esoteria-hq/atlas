@@ -53,5 +53,27 @@
       ]
     ],
     "fails": "CaughtUp"
+  },
+  {
+    "name": "the window stops draining incoming frames",
+    "code": "EngineClient frame reader stalled: published events sit queued on the wire and are never shown",
+    "edits": [
+      [
+        "Receive ==\n    /\\ wire # <<>>",
+        "Receive ==\n    /\\ FALSE"
+      ]
+    ],
+    "fails": "PublishedEventuallyShown"
+  },
+  {
+    "name": "the engine never answers session.events.since",
+    "code": "_session_events_since hanging after reconnect: the window never catches up",
+    "edits": [
+      [
+        "AnswerCatchUp ==\n    /\\ up /\\ asking # NoAsk",
+        "AnswerCatchUp ==\n    /\\ FALSE"
+      ]
+    ],
+    "fails": "WindowCatchesUp"
   }
 ]

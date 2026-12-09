@@ -1,0 +1,68 @@
+[
+  {
+    "name": "Forgetting.holds matches blank text",
+    "code": "Forgetting.holds omitting bool(text.strip()) guard",
+    "edits": [
+      [
+        "def forgettingHolds (nonBlank wordedMatch topicMatch : Bool) : Bool :=\n  nonBlank && (wordedMatch || topicMatch)",
+        "def forgettingHolds (nonBlank wordedMatch topicMatch : Bool) : Bool :=\n  wordedMatch || topicMatch"
+      ]
+    ],
+    "fails": "blankNeverHeldAndUnknownLabelPreserved"
+  },
+  {
+    "name": "_file_holds fails open on unreadable file",
+    "code": "_file_holds returning False when raw is None",
+    "edits": [
+      [
+        "def fileHolds (readable textMatches : Bool) : Bool :=\n  !readable || textMatches",
+        "def fileHolds (readable textMatches : Bool) : Bool :=\n  readable && textMatches"
+      ]
+    ],
+    "fails": "unreadableFileOrCopyAlwaysHeld"
+  },
+  {
+    "name": "_purge_file rewrites files containing unplaced outside text",
+    "code": "_purge_file omitting _outside(target, raw) check before rewriting",
+    "edits": [
+      [
+        "def purgeFileRewrites (readable hasOutside reconcileOk anyLineHeld : Bool) : Bool :=\n  readable && !hasOutside && reconcileOk && anyLineHeld",
+        "def purgeFileRewrites (readable hasOutside reconcileOk anyLineHeld : Bool) : Bool :=\n  readable && reconcileOk && anyLineHeld"
+      ]
+    ],
+    "fails": "outsideTextOrFailedReconcileNeverClobbered"
+  },
+  {
+    "name": "still_holding ignores backup copies holding forgotten words",
+    "code": "still_holding omitting _copies_hold check for USER.md backups",
+    "edits": [
+      [
+        "  !(userHolds || userCopiesHold || memHolds || memCopiesHold ||",
+        "  !(userHolds || memHolds || memCopiesHold ||"
+      ]
+    ],
+    "fails": "anyHeldStorePreventsCleanForget"
+  },
+  {
+    "name": "still_holding skips checking USER.md itself",
+    "code": "still_holding omitting _file_holds for USER.md",
+    "edits": [
+      [
+        "  !(userHolds || userCopiesHold || memHolds || memCopiesHold ||",
+        "  !(userCopiesHold || memHolds || memCopiesHold ||"
+      ]
+    ],
+    "fails": "unpurgedHoldingFileNeverReportedClean"
+  },
+  {
+    "name": "forget_all empties USER.md even when MEMORY.md is unreadable",
+    "code": "forget_all checking only the first file's readability before rewriting both",
+    "edits": [
+      [
+        "def forgetAllEmpties (userReadable memReadable : Bool) : Bool :=\n  userReadable && memReadable",
+        "def forgetAllEmpties (userReadable memReadable : Bool) : Bool :=\n  userReadable"
+      ]
+    ],
+    "fails": "forgetAllNeverPartiallyEmpties"
+  }
+]

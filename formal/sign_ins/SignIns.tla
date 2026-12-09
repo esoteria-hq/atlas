@@ -412,7 +412,26 @@ Next ==
     \/ Stop
     \/ Restart
 
-Spec == Init /\ [][Next]_vars
+AnswerStep(k) ==
+    \/ \E outcome \in {"typed", "missed", "lost", "refused"} : FillAnswers(k, outcome)
+    \/ Released(k)
+    \/ TakenOver(k)
+
+Fair ==
+    /\ \A k \in Asks : WF_vars(AnswerStep(k))
+    /\ WF_vars(Upkeep)
+    /\ WF_vars(Claim)
+
+Spec == Init /\ [][Next]_vars /\ Fair
+
+\* Liveness: every in-flight form answer finishes, held values for ended work are eventually
+\* dropped, and ready work is eventually claimed.
+AnswerInFlightFinishes == \A k \in Asks : (answering[k] # "idle") ~> (answering[k] = "idle")
+
+HeldValueDroppedAfterEnd ==
+    \A k \in Asks : (task \in {"stopped", "completed"} /\ held[k]) ~> ~held[k]
+
+ReadyWorkClaimed == (task = "ready") ~> (task # "ready")
 
 -----------------------------------------------------------------------------
 (* What the user is promised.                                              *)
