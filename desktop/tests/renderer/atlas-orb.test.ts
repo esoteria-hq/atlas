@@ -282,4 +282,18 @@ describe("detail level and alerting rotation", () => {
     expect(shift(xs(fullBefore), xs(fullAfter))).toBeGreaterThan(10);
     expect(shift(xs(smallBefore), xs(smallAfter))).toBeGreaterThan(5);
   });
+
+  it("switches ground palette live with setGround, even when paused", () => {
+    const drawn = fakeCanvas(72);
+    const orb = engine.createAtlasOrb(drawn.canvas, { size: 72, state: "idle", ground: "paper" });
+    screen.frames(1);
+    expect(drawn.frames.at(-1)?.some((dot) => dot.includes("rgba(18,17,23,"))).toBe(true);
+
+    orb.pause();
+    orb.setGround("ink");
+    expect(drawn.frames.at(-1)?.some((dot) => dot.includes("rgba(237,235,240,"))).toBe(true);
+
+    orb.setGround("paper");
+    expect(drawn.frames.at(-1)?.some((dot) => dot.includes("rgba(18,17,23,"))).toBe(true);
+  });
 });
