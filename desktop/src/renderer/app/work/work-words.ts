@@ -37,6 +37,7 @@ export const NOTHING_HERE = "Atlas has nothing to show here yet.";
 export const SECTION = {
   needs: "Needs you",
   noticed: "Atlas noticed",
+  chats: "Chats",
   start: "Start something",
   done: "Done",
 } as const;
@@ -86,10 +87,15 @@ export const WORK = {
   box: "Ask about a deal, a campaign, cash or what's still open",
   boxName: "Ask Atlas about your work",
   areas: "Areas",
+  studio: "Studio",
+  makeAbout: "Decks, documents, sheets, pictures, and tools across all areas.",
   open: "Open",
   onIt: "Atlas is on it",
   failed: "its work",
 } as const;
+
+export const makePieces = (n: number) =>
+  n === 1 ? "1 piece made across Work" : `${n} pieces made across Work`;
 
 /** Concise one-line subtitle for each area, shared by WorkOverview and WorkPage. */
 export const AREA_SUBTITLE: Readonly<Partial<Record<AreaId, string>>> = {
@@ -97,6 +103,17 @@ export const AREA_SUBTITLE: Readonly<Partial<Record<AreaId, string>>> = {
   marketing: "Plans, content, and competitor reads.",
   finance: "Cash forecast, spend tracking, and books.",
   operations: "Open items, vendors, scheduling, and routines.",
+};
+
+/** Day-one guidance under NOTHING_HERE explaining what automatically collects in each area. */
+export const AREA_GUIDE: Readonly<Partial<Record<AreaId, string>>> = {
+  sales: "Approvals, buyer follow-ups, call briefs, and chats filed under Sales collect here.",
+  marketing:
+    "Campaign drafts, competitor briefs, publishing approvals, and chats filed under Marketing collect here.",
+  finance:
+    "Cash forecasts, spend reads, invoice checks, and chats filed under Finance collect here.",
+  operations:
+    "Open items, vendor checks, scheduled routines, and chats filed under Operations collect here.",
 };
 
 const need = (n: number) => (n === 1 ? "1 needs you" : `${n} need you`);

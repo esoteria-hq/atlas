@@ -5,6 +5,7 @@ export {
   AREAS,
   areaById,
   areaLabel,
+  BUSINESS,
   DRAWN,
   isAreaId,
   type ListedStarter,

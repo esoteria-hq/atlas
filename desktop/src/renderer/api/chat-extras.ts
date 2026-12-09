@@ -32,11 +32,14 @@ export function useChatExtras(): ChatExtras {
  * the user before Atlas answers. */
 export function useSessionMarks(): {
   marks: Record<string, SessionMark> | null;
+  /** True until chatExtras has answered whether the engine serves session.marks. */
+  pending: boolean;
   /** The marks' reads have kept failing, so they may be out of date. */
   outOfDate: boolean;
 } {
   const sources = useSources();
-  const on = useChatExtras().marks;
+  const extras = useQuery({ queryKey: EXTRAS_KEY, queryFn: () => sources.chatExtras() });
+  const on = (extras.data ?? NO_EXTRAS).marks;
   const read = useQuery({
     queryKey: MARKS_KEY,
     queryFn: () => sources.sessionMarks(),
@@ -45,5 +48,9 @@ export function useSessionMarks(): {
     refetchInterval: on ? MARKS_EVERY_MS : false,
   });
   const outOfDate = useOutOfDate([read]);
-  return { marks: on ? (read.data ?? {}) : null, outOfDate: on && outOfDate };
+  return {
+    marks: on ? (read.data ?? {}) : null,
+    pending: extras.isPending,
+    outOfDate: on && outOfDate,
+  };
 }

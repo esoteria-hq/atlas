@@ -19,6 +19,7 @@ from atlas.store import (
     document_summaries,
     published_files,
 )
+from atlas.work_areas import WorkArea
 
 _DOCUMENT_ENDINGS = {
     *(".pdf", ".md", ".markdown", ".txt", ".csv", ".tsv", ".html", ".htm"),
@@ -121,12 +122,35 @@ def _made(
     database: sqlite3.Connection, zone: tzinfo | None, file_id: str | None = None
 ) -> list[DocumentSummary]:
     sent = published_files.delivered(database)
-    chats = [
-        _document(
-            database, made, "document", zone, read_at=sent.get(made.file.id) or made.file.created_at
-        )
+    chat_rows = [
+        made
         for made in published_files.made_in_chats(database, file_id, delivered_only=True)
         if _is_document(made.file)
+    ]
+    report_rows = [
+        made
+        for made in published_files.made_by_routines(database, file_id, delivered_only=True)
+        if _is_document(made.file)
+    ]
+    own_rows = [
+        made
+        for made in published_files.made_by_atlas(database, file_id, delivered_only=True)
+        if _is_document(made.file)
+    ]
+    areas = chat_areas.areas(
+        database,
+        (made.session_id for made in (*chat_rows, *report_rows, *own_rows) if made.session_id),
+    )
+    chats = [
+        _document(
+            database,
+            made,
+            "document",
+            zone,
+            read_at=sent.get(made.file.id) or made.file.created_at,
+            area=areas.get(made.session_id) if made.session_id else None,
+        )
+        for made in chat_rows
     ]
     reports = [
         _document(
@@ -135,16 +159,20 @@ def _made(
             "routine",
             zone,
             read_at=document_reads.read_at(database, made.file.id),
+            area=areas.get(made.session_id) if made.session_id else None,
         )
-        for made in published_files.made_by_routines(database, file_id, delivered_only=True)
-        if _is_document(made.file)
+        for made in report_rows
     ]
     own = [
         _document(
-            database, made, "atlas", zone, read_at=document_reads.read_at(database, made.file.id)
+            database,
+            made,
+            "atlas",
+            zone,
+            read_at=document_reads.read_at(database, made.file.id),
+            area=areas.get(made.session_id) if made.session_id else None,
         )
-        for made in published_files.made_by_atlas(database, file_id, delivered_only=True)
-        if _is_document(made.file)
+        for made in own_rows
     ]
     seen: set[str] = set()
     kept: list[DocumentSummary] = []
@@ -169,6 +197,7 @@ def _document(
     zone: tzinfo | None,
     *,
     read_at: float | None,
+    area: WorkArea | None,
 ) -> DocumentSummary:
     file = made.file
     inside = document_words.of_file(database, file)
@@ -192,7 +221,7 @@ def _document(
             "file_id": file.id,
             "routine_id": made.routine_id,
             "session_id": made.session_id,
-            "area": chat_areas.area_of(database, made.session_id),
+            "area": area,
         }
     )
 

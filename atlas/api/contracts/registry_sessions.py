@@ -27,6 +27,8 @@ from atlas.api.contracts.stored_sessions import (
     SessionRenameResult,
     SessionSearchParams,
     SessionSearchResult,
+    SessionSetAreaParams,
+    SessionSetAreaResult,
 )
 
 PING = MethodContract(
@@ -118,6 +120,12 @@ SESSION_RENAME = MethodContract(
     "Give a stored chat session the user's own title, which no automatic title replaces. Every"
     " client gets session.title after the answer.",
 )
+SESSION_SET_AREA = MethodContract(
+    "session.set_area",
+    SessionSetAreaParams,
+    SessionSetAreaResult,
+    "Move a stored chat session to a work area chosen by the user, or clear its area (null).",
+)
 SESSION_SEARCH = MethodContract(
     "session.search",
     SessionSearchParams,
@@ -145,6 +153,7 @@ SESSION_METHODS = (
     SESSION_LIST,
     SESSION_HISTORY,
     SESSION_RENAME,
+    SESSION_SET_AREA,
     SESSION_SEARCH,
     SESSION_DELETE,
 )

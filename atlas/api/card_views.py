@@ -61,6 +61,7 @@ from atlas.store.worth import Worth
 from atlas.tool_names import current_name
 from atlas.tools.routines import UPDATE_ROUTINE
 from atlas.tools.step_words import shown_summary
+from atlas.work_areas import WorkArea
 
 
 def _to_the_rep(problem: str | None) -> str | None:
@@ -216,6 +217,24 @@ def _title_input(card: Card, view: ApprovalCard) -> TitleInput:
     )
 
 
+def _session_meta(
+    database: sqlite3.Connection, cards: list[Card]
+) -> tuple[set[str], dict[str, sessions.Source], dict[str, WorkArea]]:
+    session_ids = sorted({card.session_id for card in cards})
+    return (
+        sessions.in_chats(database, session_ids),
+        sessions.sources(database, session_ids),
+        chat_areas.areas(database, [c.session_id for c in cards if c.area is None]),
+    )
+
+
+def _pending_meta(
+    database: sqlite3.Connection, cards: list[Card]
+) -> tuple[dict[str, dict[str, Any]], dict[str, tuple[float, str]]]:
+    pending = [c.id for c in cards if c.status == "pending"]
+    return card_redrafts.redrafted_from(database, pending), returned_cards.marks(database, pending)
+
+
 def _cards_viewed(
     database: sqlite3.Connection,
     cards: list[Card],
@@ -224,26 +243,22 @@ def _cards_viewed(
     now: float,
     in_play: dict[str, financial_accounting.InPlay] | None,
 ) -> list[ApprovalCard]:
-    worths = card_worth.worth_of_cards(database, [card.id for card in cards])
-    aside = approval_attention.until(database, [card.id for card in cards])
-    stuck = failed_cards.stuck(database, [card.id for card in cards if card.status == "failed"])
-    checking = checked_tries.checking(
-        database,
-        [card.id for card in cards if card.status in APPROVALS.group("sending_or_unknown")],
-    )
+    card_ids = [card.id for card in cards]
+    worths = card_worth.worth_of_cards(database, card_ids)
+    aside = approval_attention.until(database, card_ids)
+    stuck = failed_cards.stuck(database, [c.id for c in cards if c.status == "failed"])
+    sending = APPROVALS.group("sending_or_unknown")
+    checking = checked_tries.checking(database, [c.id for c in cards if c.status in sending])
     apps = _apps(connected)
     own = frozenset(c.address.lower() for c in connected if not c.atlas_supplied)
     named = _names(cards)
     quoting = any(card.kind == "sales.quote" for card in cards)
     paying = sales_quotes.paying_now(database, now) if quoting else None
     ready = atlas_mailboxes.readiness(database) if quoting else {}
-    figures = financial.views(database, ["approval:" + card.id for card in cards], in_play)
-    in_chats = sessions.in_chats(database, sorted({card.session_id for card in cards}))
-    redrafted = card_redrafts.redrafted_from(
-        database, [card.id for card in cards if card.status == "pending"]
-    )
+    figures = financial.views(database, ["approval:" + cid for cid in card_ids], in_play)
+    in_chats, session_sources, session_areas = _session_meta(database, cards)
+    redrafted, returned = _pending_meta(database, cards)
     withdrawn = card_outcomes.endings(database, cards)
-    returned = returned_cards.marks(database, [c.id for c in cards if c.status == "pending"])
     spoken_counts = spoken_approvals.counts(database) if cards else {}
     viewed: list[ApprovalCard] = []
     for card in cards:
@@ -283,7 +298,7 @@ def _cards_viewed(
                 else None,
                 "urgency": _card_urgency(database, owner, card, stuck, now),
                 "place": "chat" if card.session_id in in_chats else "approvals",
-                "area": card.area or chat_areas.area_of(database, card.session_id),
+                "area": (resolved_area := card.area or session_areas.get(card.session_id)),
                 "always_allowed": held_actions.always_allowed(database, card),
                 "allow_next_time": expired_cards.allow_next_time(database, card),
                 "review_problem": review_problem(database, card, now),
@@ -308,7 +323,9 @@ def _cards_viewed(
                 "problem": None if card.id in checking else view.problem,
                 "email": _email_with_mailbox(view, card, connected),
                 "link_app": _link_app(card, view, connected) if view.link else None,
-                "group": card_groups.group_of(database, card),
+                "group": card_groups.group_of(
+                    database, card, area=resolved_area, source=session_sources.get(card.session_id)
+                ),
                 **draft_fields(database, card),
                 **_routine_title(database, card),
             }

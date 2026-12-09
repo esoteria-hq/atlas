@@ -41,6 +41,11 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
     return sessionId;
   }
 
+  setArea(sessionId: string, area: WorkArea | null): void {
+    if (area) this.areas.set(sessionId, area);
+    else this.areas.delete(sessionId);
+  }
+
   /**
    * Stores a message and returns its id. A reply's parts default to its text alone, as the engine
    * stores a reply that called no tools.

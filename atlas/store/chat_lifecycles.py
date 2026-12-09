@@ -30,9 +30,28 @@ def _set_once(table: str) -> Lifecycle[WorkArea | Literal["unset"], Never]:
     )
 
 
-# A chat's work area (`chat_areas.started_from`, `chat_areas.place`); the same move writes
-# who chose it (`sessions.area_from`), so that is set once too.
-WORK_AREAS = _set_once("sessions")
+_ALL_AREA_STATES: tuple[WorkArea | Literal["unset"], ...] = (
+    "unset",
+    "make",
+    "sales",
+    "marketing",
+    "finance",
+    "operations",
+)
+
+
+# A chat's work area (`chat_areas.started_from`, `chat_areas.place`, `chat_areas.choose`):
+# automatic rules move only from "unset"; the user may reclassify a chat to any area or clear it.
+WORK_AREAS = Lifecycle[WorkArea | Literal["unset"], Never](
+    table="sessions",
+    column="area",
+    moves={state: _ALL_AREA_STATES for state in _ALL_AREA_STATES},
+    groups={},
+    starts=("unset",),
+    rests=_ALL_AREA_STATES,
+    literals=("atlas.work_areas.WorkArea",),
+    unset="unset",
+)
 # A card's own work area, as its rules give it when it is made (`work_area_rules.card_made`).
 CARD_WORK_AREAS = _set_once("approvals")
 
