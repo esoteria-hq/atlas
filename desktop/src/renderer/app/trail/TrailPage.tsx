@@ -6,7 +6,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import type { FinancialView } from "../../../contract/generated";
 import { useDismissedCards } from "../../api/executions";
 import { useFile } from "../../api/files";
-import { benefitsBehind, financialTally, moneyBasis, useFinancial } from "../../api/financial";
+import { benefitsBehind, financialTally, realizedBasis, useFinancial } from "../../api/financial";
 import { useSources } from "../../api/sources";
 import { type TrailRecord, useTrail } from "../../api/trail";
 import { bookWords, hasMoney, type Tally, useTally } from "../../api/worth";
@@ -64,7 +64,7 @@ export function TrailPage() {
   const dismissedCount = useDismissedCards().data?.cards.length ?? 0;
   const previous = useTally();
   const financial = useFinancial();
-  const basis = financial ? moneyBasis(financial) : null;
+  const basis = financial ? realizedBasis(financial) : null;
   const tally = financial ? financialTally(basis?.figures ?? [], previous?.answers ?? 0) : previous;
   const behind =
     financial && (tab === "grow" || tab === "save")

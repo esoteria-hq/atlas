@@ -303,7 +303,7 @@ def _day_words(day: datetime.date) -> str:
 
 
 def _renewals_closing_soon(database: sqlite3.Connection, now: float) -> Found | None:
-    """Open Save deals (a renewal, an expansion, a deal with a customer won before) whose close
+    """Open Save deals (a renewal, retention, or a deal with a customer won before) whose close
     date is today or up to `CLOSING_DAYS` ahead, soonest first, with their people and the largest
     one's worth."""
     today = user_day(now)

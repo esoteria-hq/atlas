@@ -280,8 +280,8 @@ The Rolodex's folder and its guardrails: who writes pages, Rolodex notes, `rolod
   them (`forget_old_tables`) after carrying them over, so whom they left out stays Left out.
   Legacy deal stakes (compatibility evidence, not canonical financial value) use `store.worth`,
   read from the deals on the Rolodex's company pages (`rolodex_people.deals`/`deals_of`), never the
-  old tables: `book_of` (Save for a deal whose name or CRM stage says renewal, expansion, upsell
-  and the like, or one whose company page has a won deal; Grow otherwise), `worth_of_people`
+  old tables: `book_of` (Grow for new business, expansion, upsell, upgrade, cross-sell or add-on;
+  Save for renewal or retention, or another deal whose company page has a won deal), `worth_of_people`
   (person pages' paths: their largest open deal with an amount, newest of equals, the newest being
   on the company page written last (in USD when any is, else within the newest deal's currency:
   amounts never compared across currencies), as a `Worth`: its `deal_id` the deal's key

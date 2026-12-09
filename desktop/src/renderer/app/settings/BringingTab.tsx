@@ -98,7 +98,7 @@ function BringingGroups({ page }: { page: BringingPage }) {
       </Group>
       <Group
         title="Dollar estimates"
-        sub="Extra background research that tags cards with Grow and Save amounts. Off by default on your own AI key or plan."
+        sub="Extra background research that tags cards with Grow and Save amounts. Turn off to skip valuation runs."
       >
         <ul className={ROWS}>
           <Row title="Estimate dollar impact on cards">

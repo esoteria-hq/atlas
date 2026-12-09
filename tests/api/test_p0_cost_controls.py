@@ -1,4 +1,4 @@
-"""P0 cost controls: card valuation default-off on own keys, low background effort, token counts."""
+"""P0 cost controls: card valuation toggleable on own keys, low background effort, token counts."""
 
 from contextlib import closing
 
@@ -13,27 +13,29 @@ from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI
 
 
-def test_card_valuation_defaults_off_on_own_key_and_toggles_via_bringing(
+def test_card_valuation_defaults_on_for_own_key_and_subscription_and_toggles_via_bringing(
     rpc: Rpc, clock: MovableClock
 ) -> None:
     now = clock().timestamp()
     with closing(connect()) as database:
         assert financial.valuation_enabled(database) is True
         model_keys.save(database, "openai", "gpt-5.4", SecretStr("sk-test-1234567890"), now=now)
-        assert financial.valuation_enabled(database) is False
+        assert financial.valuation_enabled(database) is True
+        model_keys.choose_subscription(database, "claude", now=now)
+        assert financial.valuation_enabled(database) is True
 
     page = rpc.call("bringing.read")
-    assert page["card_valuation"] is False
-
-    turned_on = rpc.call("bringing.set_card_valuation", {"enabled": True})
-    assert turned_on["card_valuation"] is True
-    with closing(connect()) as database:
-        assert financial.valuation_enabled(database) is True
+    assert page["card_valuation"] is True
 
     turned_off = rpc.call("bringing.set_card_valuation", {"enabled": False})
     assert turned_off["card_valuation"] is False
     with closing(connect()) as database:
         assert financial.valuation_enabled(database) is False
+
+    turned_on = rpc.call("bringing.set_card_valuation", {"enabled": True})
+    assert turned_on["card_valuation"] is True
+    with closing(connect()) as database:
+        assert financial.valuation_enabled(database) is True
 
 
 def test_background_runs_use_low_effort_while_chat_stays_high(

@@ -11,6 +11,7 @@ from atlas.connections import slack_conversations
 from atlas.connections.reach import NO_SLACK, NotConnected, Reach
 from atlas.connections.slack_conversations import Asked, Place, Read, ReadMessage
 from atlas.connections.slack_files import in_workspace
+from atlas.source_refs import record_source
 from atlas.tools.arguments import BadMoment, moment, text
 from atlas.tools.connected import reachable_from
 from atlas.tools.registry import Account, JsonObject, ToolContext, register, tool_error
@@ -44,6 +45,16 @@ async def slack_read(args: JsonObject, context: ToolContext) -> str:
     )
     if isinstance(page, str):
         return tool_error(page)
+    record_source(
+        connection_id=reach.connection.id,
+        provider=reach.connection.provider,
+        account=reach.account,
+        resource=(
+            f"{place.channel.channel_id}:{place.thread_ts}"
+            if place.thread_ts
+            else place.channel.channel_id
+        ),
+    )
     each = message_chars(len(page.messages))
     note = _note(page, place, reading_on=bool(cursor), ranged=bool(after or before))
     if any(len(message.text) > each for message in page.messages):

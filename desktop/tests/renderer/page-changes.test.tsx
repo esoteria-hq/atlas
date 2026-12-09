@@ -102,10 +102,10 @@ it("a page opened after the connection changed never first shows the state from 
   expect(screen.queryByText(/Connect a calendar and Atlas sees your day/)).toBeNull();
 });
 
-const inPlay = (cents: number): FinancialSummary => ({
+const realized = (cents: number): FinancialSummary => ({
   month: "2026-11",
-  in_play: [{ book: "grow", currency: "USD", amount_cents: cents }],
-  realized: [],
+  in_play: [],
+  realized: [{ book: "grow", currency: "USD", amount_cents: cents }],
 });
 
 const OWN_FIGURE: Worth = {
@@ -119,14 +119,16 @@ const OWN_FIGURE: Worth = {
   by: "rep",
 };
 
-it("Home's In play takes a card's new figure at once, whichever page the figure changed on", async () => {
+it("Home's realized line takes a new figure at once, whichever page it changed on", async () => {
   const engine = new FakeEngine();
-  engine.money.financial = inPlay(5_400_000);
+  engine.money.financial = realized(5_400_000);
   const { user } = await openMainWindow({ engine });
-  expect(await screen.findByRole("group", { name: /^In play · Grow \$54,000/ })).toBeVisible();
+  expect(
+    await screen.findByRole("group", { name: /^Realized this month · Grow \$54,000/ }),
+  ).toBeVisible();
   await railTo(user, /^Needs you/);
 
-  engine.money.financial = inPlay(4_400_000);
+  engine.money.financial = realized(4_400_000);
   const card = { ...structuredClone(PRICING_DRAFT), value: OWN_FIGURE };
   const asked = engine.requests.filter((r) => r.method === "financial.summary").length;
   await act(async () => engine.publish(card.session_id, "approval.update", { card }));
@@ -138,5 +140,5 @@ it("Home's In play takes a card's new figure at once, whichever page the figure 
   await settle();
   await railTo(user, "Home");
 
-  expect(screen.getByRole("group", { name: /^In play · Grow \$44,000/ })).toBeVisible();
+  expect(screen.getByRole("group", { name: /^Realized this month · Grow \$44,000/ })).toBeVisible();
 });

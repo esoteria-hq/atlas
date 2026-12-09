@@ -42,7 +42,7 @@ ANSWERED = (
     " THEN NOT EXISTS (SELECT 1 FROM financial_cards f"
     " JOIN financial_outcomes o ON o.id = f.outcome_id WHERE f.card_key = 'approval:' || a.id"
     " AND f.eligible = 1 AND o.book IN ('grow', 'save') AND o.amount_cents IS NOT NULL"
-    " AND o.currency IS NOT NULL)"
+    " AND o.amount_cents != 0 AND o.currency IS NOT NULL)"
     " ELSE NOT EXISTS (SELECT 1 FROM card_worth w WHERE w.card_id = a.id"
     f" AND {card_worth.shown_figure_condition('w')}) END"
 )

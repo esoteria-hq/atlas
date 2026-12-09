@@ -357,6 +357,7 @@ def views(
             amount_cents=amount.cents() if amount else None,
             currency=amount.currency if amount else None,
             cadence=amount.cadence if amount else None,
+            basis=amount.basis if amount else None,
             aggregate_cents=aggregate,
             remaining_cents=remaining,
             outcome_id=row["outcome_id"],
@@ -527,6 +528,13 @@ def context(database: sqlite3.Connection, key: str) -> dict[str, Any]:
         prepared_card=found["seed"], revision=found["revision"], eligible=bool(found["eligible"])
     )
     if found["kind"] == "approval":
+        approval = database.execute(
+            "SELECT status,decided_at FROM approvals WHERE id=?", (found["card_id"],)
+        ).fetchone()
+        if approval:
+            evidence["approval_status"] = approval[0]
+            if approval[1] is not None:
+                evidence["approval_decided_at"] = approval[1]
         evidence["legacy_statements"] = [
             dict(
                 zip(["by", "amount_cents", "currency", "book", "basis", "source"], row, strict=True)

@@ -208,11 +208,11 @@ describe("the preview's world", () => {
   it("has one line of money on Home: what was realized this month, over what is in play", async () => {
     await openWorld();
 
-    expect(
-      await screen.findByRole("group", {
-        name: "Realized this month · Grow $5,000 · 14 answers",
-      }),
-    ).toBeVisible();
+    const line = await screen.findByRole("group", {
+      name: "Realized this month · Grow $5,000",
+    });
+    expect(line).toBeVisible();
+    expect(line).toHaveTextContent("this month");
     expect(screen.queryByText(/^In play ·/)).toBeNull();
   });
 

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Grow: new business. Save: keeping a customer (a renewal, an expansion, a customer won before).
+# Grow: new business, expansions and upsells. Save: keeping a customer (a renewal or retention).
 type Book = Literal["grow", "save"]
 # Whose figure it is: Atlas's, worked out from a deal, or the user's own word (approval.value).
 type SaidBy = Literal["atlas", "rep"]
