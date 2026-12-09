@@ -250,7 +250,10 @@ class Delegations:
         previous = tasks.delegated(self.database, key)
         if previous:
             return json.dumps(self._view(parent, previous))
-        if len(children) >= policy.children_per_task:
+        if (
+            resumed is None
+            and len({child.session_id for child in children}) >= policy.children_per_task
+        ):
             return tool_error("This task has reached its child limit; use existing child results.")
         queued = task_counts.ready(self.database)
         if queued >= policy.queued_tasks:
