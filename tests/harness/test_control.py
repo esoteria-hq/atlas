@@ -68,6 +68,29 @@ async def test_a_correction_waits_for_a_model_thinking_quietly() -> None:
     assert correction.status == "steered"
 
 
+async def test_a_redirect_correction_cuts_short_an_answering_call_immediately() -> None:
+    run = RunControl()
+    answering: list[tuple[float, Silence]] = [(STUCK / 2, "idle")] * 6
+    calling = asyncio.create_task(_parts(run, answering, then=0.0))
+    await asyncio.sleep(0.01)
+    correction = run.correct("Globex first", redirect=True)
+
+    with pytest.raises(CallCancelled):
+        await asyncio.wait_for(calling, HANG_GUARD)
+    assert correction.status == "redirected"
+
+
+async def test_a_redirect_correction_cuts_short_a_model_thinking_quietly_immediately() -> None:
+    run = RunControl()
+    calling = asyncio.create_task(_parts(run, [(0.0, "thinking")], then=STUCK * 10))
+    await asyncio.sleep(0.01)
+    correction = run.correct("Globex first", redirect=True)
+
+    with pytest.raises(CallCancelled):
+        await asyncio.wait_for(calling, HANG_GUARD)
+    assert correction.status == "redirected"
+
+
 async def test_a_call_without_the_cut_waits_however_long_it_is_silent() -> None:
     run = RunControl()
 

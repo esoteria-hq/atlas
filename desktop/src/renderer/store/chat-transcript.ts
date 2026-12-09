@@ -77,6 +77,8 @@ export interface SentMessage {
   voiceMemo: boolean;
   /** The coding jobs it lists, by id, in order (SendToUser `coding_jobs`). */
   codingJobs: string[];
+  /** True while `message.sent_delta` chunks are arriving before the final `message.sent`. */
+  streaming?: boolean;
 }
 
 /** A message the user sent while Atlas worked on the reply, where the run took it in. */

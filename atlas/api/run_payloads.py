@@ -9,7 +9,9 @@ from atlas.api.contracts.events import (
     MessageDeltaPayload,
     MessageReactionPayload,
     MessageRetractPayload,
+    MessageSentDeltaPayload,
     MessageSentPayload,
+    MessageSentRetractPayload,
     ProviderWait,
     ReasoningThoughtPayload,
     RunUsage,
@@ -29,6 +31,8 @@ from atlas.harness.events import (
     MessageDelta,
     MessageRetract,
     MessageSent,
+    MessageSentDelta,
+    MessageSentRetract,
     Reacted,
     RunEvent,
     StatusLine,
@@ -51,6 +55,10 @@ def payload(event: RunEvent) -> BaseModel:
             return MessageDeltaPayload(text=text)
         case MessageRetract(text=text):
             return MessageRetractPayload(text=text)
+        case MessageSentDelta(call_id=call_id, text=text):
+            return MessageSentDeltaPayload(tool_call_id=call_id, text=text)
+        case MessageSentRetract(call_id=call_id):
+            return MessageSentRetractPayload(tool_call_id=call_id)
         case MessageSent(call_id=call_id, message=message):
             return MessageSentPayload(
                 tool_call_id=call_id,

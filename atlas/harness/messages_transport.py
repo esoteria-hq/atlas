@@ -35,7 +35,9 @@ from atlas.harness.openai_transport import (
     ReasoningThought,
     StreamPart,
     TextDelta,
+    ToolCallArgsDelta,
     ToolCallDone,
+    ToolCallStart,
 )
 from atlas.harness.pricing import Price
 from atlas.harness.request_size import input_tokens
@@ -302,11 +304,12 @@ class MessagesTransport:
         try:
             if traced is not None:
                 yield CallTraced(traced.id)
+            open_calls: dict[int, str] = {}
             async with self._client.messages.stream(**sent) as events:
                 async for event in _watched(events, limits, heard):
                     if first_token is None:
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
-                    for part in _parts(event):
+                    for part in _parts(event, open_calls):
                         match part:
                             case TextDelta(text=text):
                                 reply = replace(reply, text=reply.text + text)
@@ -404,13 +407,29 @@ async def _watched(events: AsyncIterator[Any], limits: Limits, heard: Heard) -> 
         yield event
 
 
-def _parts(event: Any) -> list[StreamPart]:
+def _parts(event: Any, open_calls: dict[int, str]) -> list[StreamPart]:
     match event.type:
         case "text":
             return [TextDelta(event.text)]
-        case "content_block_start" if event.content_block.type in _THINKING:
-            return [ReasoningStarted()]
+        case "content_block_start":
+            block = event.content_block
+            if block.type in _THINKING:
+                return [ReasoningStarted()]
+            if block.type == "tool_use":
+                open_calls[event.index] = block.id
+                return [ToolCallStart(block.id, block.name)]
+            return []
+        case "content_block_delta":
+            delta = event.delta
+            if (
+                delta.type == "input_json_delta"
+                and (call_id := open_calls.get(event.index)) is not None
+                and delta.partial_json
+            ):
+                return [ToolCallArgsDelta(call_id, delta.partial_json)]
+            return []
         case "content_block_stop":
+            open_calls.pop(event.index, None)
             block = event.content_block
             if block.type in _THINKING:
                 stored = cast(JsonObject, block.model_dump(mode="json", exclude_none=True))
