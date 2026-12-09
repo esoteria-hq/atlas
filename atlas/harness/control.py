@@ -46,6 +46,7 @@ class Correction:
     prepare: Callable[[], str | None] | None = None
     pictures: tuple[Picture, ...] = ()
     on_recorded: Callable[[int], None] | None = None
+    redirect: bool = False
 
 
 class RunControl:
@@ -134,6 +135,7 @@ class RunControl:
             prepare,
             pictures,
             on_recorded,
+            redirect=redirect,
         )
         self._corrections.append(correction)
         if redirect and self._in_call and self._cut_when_stuck:
@@ -156,6 +158,11 @@ class RunControl:
     def has_corrections(self) -> bool:
         """Corrections are waiting for the run to take them."""
         return bool(self._corrections)
+
+    @property
+    def has_redirect(self) -> bool:
+        """A chat correction asking to redirect the run is waiting."""
+        return any(correction.redirect for correction in self._corrections)
 
     def take_corrections(self) -> list[Correction]:
         """The corrections waiting, oldest first; the run stores each and resolves `taken`."""

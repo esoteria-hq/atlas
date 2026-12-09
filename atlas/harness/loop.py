@@ -615,7 +615,7 @@ async def _tool_round(
                 yield event
             yield MessageComplete("yielded", "", usage=total, restarting=True)
             return
-        if run.control.has_corrections:
+        if run.control.has_redirect:
             for event in stopped_calls.not_run(
                 run,
                 rest,

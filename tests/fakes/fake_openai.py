@@ -61,6 +61,7 @@ import itertools
 import json
 import re
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from time import monotonic
@@ -402,7 +403,7 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
             return _Failure(400, "scripted_reply_off_schema", problem).response()
         # A run's request names its session at a hold; a side call's holds no run of its own.
         holder = None if side_call or isolated else _session(body)
-        events = ResponseStream(body, reply, self._ids, holder).events()
+        events = ResponseStream(body, reply, self._ids, holder, now=lambda: time.time()).events()
         if not body.get("stream"):
             return httpx2.Response(200, json=await final_response(events))
         return httpx2.Response(

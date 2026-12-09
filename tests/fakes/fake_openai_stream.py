@@ -45,7 +45,7 @@ class ToolCall:
     name: str
     arguments: Json | str | Callable[[Json], Json] = field(default_factory=dict[str, Any])
     call_id: str | None = None
-    chunks: tuple[str | Hold, ...] = ()
+    chunks: tuple[str | Hold, ...] = field(default=(), kw_only=True)
 
 
 type Part = str | Json | Reasoning | ToolCall | Hold | Quiet
@@ -146,11 +146,19 @@ class _OpenMessage:
 
 
 class ResponseStream:
-    def __init__(self, request: Json, reply: Reply, ids: Iterator[int], holder: str | None) -> None:
+    def __init__(
+        self,
+        request: Json,
+        reply: Reply,
+        ids: Iterator[int],
+        holder: str | None,
+        now: Callable[[], float] = time.time,
+    ) -> None:
         self._request = request
         self._holder = holder
         self._reply = reply
         self._ids = ids
+        self._now = now
         self._id = self._new_id("resp")
         self._sequence = 0
         self._output: list[Json] = []
@@ -336,7 +344,7 @@ class ResponseStream:
         return {
             "id": self._id,
             "object": "response",
-            "created_at": time.time(),
+            "created_at": self._now(),
             "status": status,
             "model": request.get("model"),
             "output": list(self._output) if status == "completed" else [],
