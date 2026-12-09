@@ -1,6 +1,5 @@
 """Mixed AI models: keep subscription + companion key, and dedicated background work model."""
 
-import time
 from contextlib import closing
 from datetime import UTC, datetime
 
@@ -17,7 +16,7 @@ from atlas.store.run_kind import kind_of
 from tests.api.rpc import Json, Rpc
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, prompt_sent
 from tests.fakes.side_calls import is_side_call
-from tests.waits import HANG_GUARD
+from tests.waits import until
 
 NOW = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
 
@@ -172,12 +171,12 @@ def test_chat_subagent_is_not_hijacked_by_background_model_slot(
 
         session = rpc.call("session.create")["session_id"]
         rpc.submit(session, "Check Acme")
-        deadline = time.monotonic() + HANG_GUARD
-        while not bg_hits and not all(
-            t["status"] == "completed" for t in rpc.call("task.list")["tasks"]
-        ):
-            assert time.monotonic() < deadline
-            time.sleep(0.05)
+        until(
+            lambda: (
+                bool(bg_hits)
+                or all(t["status"] == "completed" for t in rpc.call("task.list")["tasks"])
+            )
+        )
 
         assert bg_hits == []
         child_reqs = [body for body in fake_openai.requests if is_child(body)]
