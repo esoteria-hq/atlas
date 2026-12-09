@@ -693,16 +693,17 @@ def test_videoreview_above_the_inline_limit_is_watched_in_bounded_parts(
 
     big = VIDEO * 4
     limit = len(VIDEO) * 2
-    monkeypatch.setattr(subagents, "MOST_ATTACHED_BYTES", limit)
-    monkeypatch.setattr(video_parts, "cuts", lambda: True)
-    monkeypatch.setattr(
-        video_parts,
-        "parts",
-        lambda _content, _ending, *, most_bytes: [
+
+    def fake_parts(_content: bytes, _ending: str, *, most_bytes: int) -> list[video_parts.Part]:
+        assert most_bytes == limit
+        return [
             video_parts.Part(0.0, 3.0, VIDEO),
             video_parts.Part(3.0, 6.0, VIDEO),
-        ],
-    )
+        ]
+
+    monkeypatch.setattr(subagents, "MOST_ATTACHED_BYTES", limit)
+    monkeypatch.setattr(video_parts, "cuts", lambda: True)
+    monkeypatch.setattr(video_parts, "parts", fake_parts)
     session = rpc.call("session.create")["session_id"]
     video = upload(rpc, session, "draft.mp4", big, "video/mp4", chunk=len(big))
     review = ToolCall(
