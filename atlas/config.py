@@ -746,6 +746,12 @@ def model_input_budget(model: str) -> int:
     defaults = {"gpt-6-luna": 512_000, "gpt-5.6-luna": 512_000}
     routes = _section(_section(_load(paths.models_file()), "llm"), "request_budgets")
     if model not in defaults and model not in routes:
+        from atlas import video_models
+        from atlas.model_providers import PROVIDERS
+
+        active_video = video_models.in_use()
+        if active_video is not None and active_video.model == model:
+            return PROVIDERS[active_video.provider.id].request_budget
         raise ValueError(f"No request budget configured for model {model!r}.")
     value = routes.get(model, defaults.get(model))
     if isinstance(value, bool) or not isinstance(value, int) or value <= 32_000:

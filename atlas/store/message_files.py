@@ -148,8 +148,11 @@ class MessageFile:
 
 def kind_of(name: str, media_type: str) -> Kind | None:
     """The kind a file is, by its ending first, then its media type; None when Atlas can't read
-    it."""
-    return _BY_ENDING.get(Path(name).suffix.lower()) or _BY_MEDIA_TYPE.get(media_type)
+    it. `.webm` carries both video and audio, so `video/webm` classifies as Video."""
+    ending = Path(name).suffix.lower()
+    if ending == ".webm" and media_type.lower().startswith("video/"):
+        return _BY_ENDING[".mp4"]
+    return _BY_ENDING.get(ending) or _BY_MEDIA_TYPE.get(media_type)
 
 
 def word_of(name: str, media_type: str) -> str:
@@ -162,6 +165,8 @@ def media_type_of(name: str, media_type: str) -> str:
     """The media type Atlas keeps the file as: its kind's, else the one the user's computer named,
     else the one its ending suggests, else plain bytes."""
     ending = Path(name).suffix.lower()
+    if ending == ".webm" and media_type.lower().startswith("video/"):
+        return "video/webm"
     if ending in _BY_ENDING:
         return _BY_ENDING[ending].endings[ending]
     if media_type in _BY_MEDIA_TYPE or (media_type and media_type != _BYTES):

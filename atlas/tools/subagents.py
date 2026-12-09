@@ -12,6 +12,7 @@ from typing import cast
 
 import httpx
 
+from atlas import video_models
 from atlas.connections.file_sources import SHAPE, Refused
 from atlas.integrations import video_links
 from atlas.pictures import Unreadable, prepared
@@ -84,7 +85,7 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
                     return tool_error(str(error))
                 if len(cut) > 1 or len(content) > MOST_ATTACHED_BYTES:
                     return await _watched_in_parts(args, cut, media_type, videos, context)
-        if any(
+        if video_models.in_use() is None and any(
             len(base64.b64decode(str(each["data"]))) > MOST_ATTACHED_BYTES
             for each in media
             if _is_video_file(str(each["media_type"]))

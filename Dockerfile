@@ -60,7 +60,7 @@ LABEL org.opencontainers.image.title="Atlas" \
 # No program keeps a setuid bit, so the capability Chrome's sandbox needs (--cap-add=SYS_ADMIN,
 # which Docker gives only to root) stays out of reach of Atlas's user.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates chromium curl fonts-liberation git nodejs tini \
+    && apt-get install -y --no-install-recommends ca-certificates chromium curl ffmpeg fonts-liberation git nodejs tini \
     && rm -rf /var/lib/apt/lists/* \
     && find / -xdev -perm /6000 -type f -exec chmod a-s {} + \
     && useradd --uid 1000 --home-dir /data --no-create-home --shell /bin/bash atlas \

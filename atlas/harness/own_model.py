@@ -19,7 +19,7 @@ from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import ModelError, ModelNotSetUp, ModelTooSlow, YourKeyNeeded
 from atlas.harness.pricing import Price
-from atlas.model_providers import Provider, ServerModel, provider
+from atlas.model_providers import Provider, ProviderName, ServerModel, provider
 from atlas.store import model_keys
 from atlas.store.model_keys import OpenedKey
 
@@ -234,18 +234,26 @@ class OwnModel:
             raise said from error
 
 
-def _transport(
-    opened: OpenedKey, profile: str, database: sqlite3.Connection, clock: Callable[[], datetime]
+def transport_for(
+    provider_name: ProviderName,
+    model: str,
+    key: str,
+    *,
+    profile: str,
+    database: sqlite3.Connection | None,
+    clock: Callable[[], datetime],
+    server: ServerModel | None = None,
 ) -> "OwnTransport":
+    """Build a direct provider transport (Responses, Messages, or generateContent) for a BYO
+    provider key or local model server, reusing the same client setup as Language."""
     from atlas.harness.generate_content_transport import GenerateContentTransport
     from atlas.harness.messages_transport import MessagesTransport
     from atlas.harness.openai_transport import OpenAITransport
 
-    chosen = provider(opened.own.provider)
+    chosen = provider(provider_name)
     assert chosen is not None
-    key, model, server = opened.key.get_secret_value(), opened.own.model, opened.own.server
     base_url = server.address if server else chosen.base_url
-    assert base_url is not None, "a model server is saved with its address (`model_keys.saved`)"
+    assert base_url is not None
     budget = server.window if server and server.window else chosen.request_budget
     policy = config.execution_policy()
     idle = policy.model_server_idle_seconds if server else policy.model_idle_seconds
@@ -296,6 +304,20 @@ def _transport(
         database=database,
         name=chosen.shown,
         clock=clock,
+    )
+
+
+def _transport(
+    opened: OpenedKey, profile: str, database: sqlite3.Connection, clock: Callable[[], datetime]
+) -> "OwnTransport":
+    return transport_for(
+        opened.own.provider,
+        opened.own.model,
+        opened.key.get_secret_value(),
+        profile=profile,
+        database=database,
+        clock=clock,
+        server=opened.own.server,
     )
 
 

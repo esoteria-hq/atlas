@@ -1,6 +1,9 @@
 """Gemini's own API for the two video Subagent types, which run on Gemini
 (docs/specs/2026-11-01-subagents.md)."""
 
+import asyncio
+import base64
+import contextlib
 import json
 import logging
 import sqlite3
@@ -13,6 +16,7 @@ import httpx
 
 from atlas import config
 from atlas.credential_values import remember
+from atlas.harness.model_apis import GEMINI
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import AllowanceUsedUp
 from atlas.harness.openai_transport import (
@@ -26,8 +30,9 @@ from atlas.harness.openai_transport import (
     TextDelta,
     missing_key,
 )
+from atlas.harness.own_model import NOTHING, OwnKeyRoute
 from atlas.harness.wall_clock import utc_now
-from atlas.pictures import YOUTUBE_LINK
+from atlas.pictures import YOUTUBE_LINK, Picture
 from atlas.store import allowances, traces
 from atlas.store.sessions import Message
 from atlas.store.usage import Usage
@@ -37,6 +42,10 @@ logger = logging.getLogger(__name__)
 
 # A call's reply may take a while: the model watches the whole video first.
 _WAIT_SECONDS = 300.0
+INLINE_MAX_BYTES = 20_000_000
+POLL_SECONDS = 1.0
+_POLL_ATTEMPTS = 90
+_GEMINI_UPLOAD = "https://generativelanguage.googleapis.com/upload/v1beta/files"
 _NOT_SET_UP = (
     "Atlas can't watch videos: it has no video model. Say so when a video matters, and never claim"
     " you watched one."
@@ -66,7 +75,14 @@ class GeminiTransport(OpenAITransport):
         self._key = key
         if key:
             remember(key)
-        super().__init__(None, model=model, profile=profile, database=database, clock=clock)
+        own: OwnKeyRoute | None = None
+        try:
+            super().__init__(None, model=model, profile=profile, database=database, clock=clock)
+        except ValueError:
+            own = OwnKeyRoute(GEMINI, NOTHING, 900_000)
+            super().__init__(
+                None, model=model, profile=profile, database=database, own=own, clock=clock
+            )
         self._own = None
 
     @property
@@ -85,7 +101,8 @@ class GeminiTransport(OpenAITransport):
         if not self._key:
             logger.error("no Gemini key on the server: %s is missing", self._api.key_name)
             raise ModelNotSetUp(_NOT_SET_UP, cause=missing_key(self._api))
-        body = _body(request)
+        uploaded: list[str] = []
+        uploaded_uris: dict[int, str] = {}
         scope = f"{self._profile}:{request.cache_scope}"
         reservation = self._reserve(self.estimated_cost(request))
         text, usage, first_token, actual, traced = "", Usage(), None, 0.0, None
@@ -93,18 +110,27 @@ class GeminiTransport(OpenAITransport):
         failure: tuple[int | None, str | None, str] | None = None
         try:
             started = time.time()  # noqa: TID251 - measures how long a real call took
-            traced = traces.begin(
-                self._database,
-                _recorded(body, self.model, scope),
-                model=self.model,
-                now=started,
-                runs_own=request.runs_own,
-            )
-            if traced is not None:
-                yield CallTraced(traced.id)
-            taken = self._clock()
-            actual = None
             async with client() as http:
+                try:
+                    uploaded, uploaded_uris = await _upload_large_media(
+                        http, self._key, request, self._api.base_url
+                    )
+                except httpx.HTTPError as error:
+                    logger.warning("Gemini upload failed: %s", error)
+                    failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
+                    raise ModelError("Atlas couldn't reach its video model.") from error
+                body = _body(request, uploaded_uris)
+                traced = traces.begin(
+                    self._database,
+                    _recorded(body, self.model, scope),
+                    model=self.model,
+                    now=started,
+                    runs_own=request.runs_own,
+                )
+                if traced is not None:
+                    yield CallTraced(traced.id)
+                taken = self._clock()
+                actual = None
                 try:
                     response = await http.post(
                         f"{self._api.base_url}/models/{self.model}:generateContent",
@@ -115,6 +141,13 @@ class GeminiTransport(OpenAITransport):
                     logger.warning("Gemini didn't answer: %s", error)
                     failure = (None, "unreachable", redact(f"Gemini didn't answer: {error}"))
                     raise ModelError("Atlas couldn't reach its video model.") from error
+                finally:
+                    for name in uploaded:
+                        with contextlib.suppress(httpx.HTTPError):
+                            await http.delete(
+                                f"{self._api.base_url}/{name}",
+                                headers={"x-goog-api-key": self._key},
+                            )
             first_token = time.time()  # noqa: TID251 - measures how long a real call took
             if response.status_code >= 400:
                 logger.warning(
@@ -190,25 +223,108 @@ def _refused(response: httpx.Response) -> tuple[int | None, str | None, str]:
     return status, str(code) if code else None, redact(f"Gemini error {status}: {message}")
 
 
-def _body(request: ModelRequest) -> dict[str, Any]:
+def _body(request: ModelRequest, uploaded_uris: dict[int, str] | None = None) -> dict[str, Any]:
+    uris = uploaded_uris or {}
     return {
         "systemInstruction": {"parts": [{"text": request.instructions}]},
-        "contents": [_content(message) for message in request.history if message.role != "tool"],
+        "contents": [
+            _content(message, uris) for message in request.history if message.role != "tool"
+        ],
         "generationConfig": {"maxOutputTokens": request.answer_tokens},
     }
 
 
-def _content(message: Message) -> dict[str, Any]:
+def _content(message: Message, uploaded_uris: dict[int, str]) -> dict[str, Any]:
     sent = redact(message.content if message.api_content is None else message.api_content)
     parts: list[dict[str, Any]] = [{"text": sent}] if sent else []
-    parts += [
-        # A YouTube link Gemini fetches itself.
-        {"file_data": {"file_uri": picture.data}}
-        if picture.media_type == YOUTUBE_LINK
-        else {"inline_data": {"mime_type": picture.media_type, "data": picture.data}}
-        for picture in message.pictures
-    ]
+    for picture in message.pictures:
+        if picture.media_type == YOUTUBE_LINK:
+            parts.append({"file_data": {"file_uri": picture.data}})
+        elif id(picture) in uploaded_uris:
+            parts.append(
+                {
+                    "file_data": {
+                        "mime_type": picture.media_type,
+                        "file_uri": uploaded_uris[id(picture)],
+                    }
+                }
+            )
+        else:
+            parts.append({"inline_data": {"mime_type": picture.media_type, "data": picture.data}})
     return {"role": "model" if message.role == "assistant" else "user", "parts": parts}
+
+
+async def _upload_large_media(
+    http: httpx.AsyncClient, key: str, request: ModelRequest, base_url: str
+) -> tuple[list[str], dict[int, str]]:
+    """Upload media attachments over `INLINE_MAX_BYTES` via Gemini's resumable Files API."""
+    names: list[str] = []
+    uris: dict[int, str] = {}
+    for message in request.history:
+        if message.role == "tool":
+            continue
+        for picture in message.pictures:
+            if picture.media_type == YOUTUBE_LINK:
+                continue
+            if not (
+                picture.media_type.startswith("video/") or picture.media_type.startswith("audio/")
+            ):
+                continue
+            raw = base64.b64decode(picture.data)
+            if len(raw) <= INLINE_MAX_BYTES:
+                continue
+            name, uri = await _upload_one(http, key, picture, raw, base_url)
+            if name:
+                names.append(name)
+            uris[id(picture)] = uri
+    return names, uris
+
+
+async def _upload_one(
+    http: httpx.AsyncClient, key: str, picture: Picture, raw: bytes, base_url: str
+) -> tuple[str, str]:
+    start = await http.post(
+        _GEMINI_UPLOAD,
+        headers={
+            "x-goog-api-key": key,
+            "X-Goog-Upload-Protocol": "resumable",
+            "X-Goog-Upload-Command": "start",
+            "X-Goog-Upload-Header-Content-Length": str(len(raw)),
+            "X-Goog-Upload-Header-Content-Type": picture.media_type,
+        },
+        json={"file": {"display_name": "atlas-media"}},
+    )
+    upload_url = start.headers.get("x-goog-upload-url")
+    if start.status_code >= 400 or not upload_url:
+        raise ModelError("Atlas couldn't upload this media file to Google Gemini.")
+    done = await http.post(
+        upload_url,
+        headers={
+            "Content-Length": str(len(raw)),
+            "X-Goog-Upload-Offset": "0",
+            "X-Goog-Upload-Command": "upload, finalize",
+        },
+        content=raw,
+    )
+    if done.status_code >= 400:
+        raise ModelError("Atlas couldn't finish uploading this media file to Google Gemini.")
+    payload = cast(dict[str, Any], done.json())
+    info = cast(dict[str, Any], payload.get("file") or {})
+    uri = str(info.get("uri") or "")
+    name = str(info.get("name") or "")
+    if not uri:
+        raise ModelError("Google Gemini returned no file URI for the uploaded media.")
+    state = str(info.get("state") or "ACTIVE")
+    for _ in range(_POLL_ATTEMPTS):
+        if state == "ACTIVE":
+            return name, uri
+        if state == "FAILED":
+            raise ModelError("Google Gemini couldn't process this media file.")
+        await asyncio.sleep(POLL_SECONDS)  # noqa: TID251 - polls external file processing
+        poll = await http.get(f"{base_url}/{name}", headers={"x-goog-api-key": key})
+        polled = cast(dict[str, Any], poll.json()) if poll.status_code < 400 else {}
+        state = str(polled.get("state") or "ACTIVE")
+    raise ModelError("Google Gemini took too long to process this media file.")
 
 
 def _text(answer: dict[str, Any]) -> str | None:

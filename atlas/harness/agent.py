@@ -5,10 +5,12 @@ import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from openai import AsyncOpenAI
 
+from atlas import provider_keys, video_models
 from atlas.config import LanguageModelConfig, rep_timezone, secret, subagent_models
 from atlas.harness import (
     app_act_reading,
@@ -17,6 +19,7 @@ from atlas.harness import (
     frozen_prompt,
     mcp_effects,
     memory_said,
+    own_model,
     request_scope,
     routine_reading,
     run_admission,
@@ -46,10 +49,12 @@ from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
 from atlas.harness.speaking import status_lined
 from atlas.harness.titles import TitleListener, Titler
+from atlas.harness.video_composite import CompositeVideoTransport
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
 from atlas.memory.context import MEMORY_CHANGED
 from atlas.memory.store import MemoryStore
+from atlas.model_providers import ServerModel
 from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
 from atlas.store import (
@@ -73,6 +78,7 @@ from atlas.store.sessions import (
 )
 from atlas.tools.registry import (
     SEND_TO_USER,
+    VIDEO_TYPES,
     ActionInspector,
     ActionReviewer,
     CardDesk,
@@ -493,7 +499,9 @@ class Agent:
             else self._language_model.effort.background_run
         )
         transport = (
-            self._bg_transport
+            self._video_transport(model)
+            if task.subagent_type in VIDEO_TYPES
+            else self._bg_transport
             if is_background and model == self._language_model.model
             else self._transport_for(model)
         )
@@ -768,11 +776,52 @@ class Agent:
 
     def _model_of(self, subagent_type: str | None) -> str:
         default = self._language_model.model
+        if subagent_type in VIDEO_TYPES and (chosen := video_models.in_use()) is not None:
+            return chosen.model
         model = subagent_models().get(subagent_type, default) if subagent_type else default
         api = api_of(model)
         if api is GEMINI or api == api_of(default) or secret(api.key_name):
             return model
         return default
+
+    def _video_transport(self, model: str) -> Any:
+        chosen = video_models.in_use()
+        if chosen is None:
+            return self._transport_for(model)
+        if chosen.provider.id == "gemini":
+            key = provider_keys.value("GEMINI_API_KEY")
+            return GeminiTransport(
+                key,
+                model=chosen.model,
+                profile=self._profile,
+                database=self._connection,
+                clock=self._clock,
+            )
+        if chosen.provider.id == "model-server":
+            local = video_models.server()
+            if local is None:
+                return self._transport_for(model)
+            key = provider_keys.value(video_models.SERVER_KEY_NAME) or ""
+            inner = own_model.transport_for(
+                "model-server",
+                chosen.model,
+                key,
+                profile=self._profile,
+                database=self._connection,
+                clock=self._clock,
+                server=ServerModel(address=local.address, window=None, acts=False, sees=True),
+            )
+            return CompositeVideoTransport(inner)
+        key = (provider_keys.value(chosen.key) if chosen.key else None) or ""
+        inner = own_model.transport_for(
+            chosen.provider.id,
+            chosen.model,
+            key,
+            profile=self._profile,
+            database=self._connection,
+            clock=self._clock,
+        )
+        return CompositeVideoTransport(inner)
 
     def _transport_for(self, model: str) -> OpenAITransport:
         if model not in self._transports:
