@@ -2,7 +2,6 @@
 import { useStore } from "@nanostores/react";
 import { financialWords, moneyLine, realizedBasis, useFinancial } from "../../api/financial";
 import { BOOK, BookMark } from "../../components/book-mark";
-import { useTally } from "../../api/worth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";
@@ -181,7 +180,6 @@ function HomeSay() {
 
 function FinancialLines() {
   const summary = useFinancial();
-  const answers = useTally()?.answers ?? 0;
   const navigator = useNavigator();
   const basis = summary ? realizedBasis(summary) : null;
   const books = basis
@@ -190,12 +188,10 @@ function FinancialLines() {
       )
     : [];
   if (!basis || !summary || books.length === 0) return null;
-  const answered = `${answers} ${answers === 1 ? "answer" : "answers"}`;
-  const said = [moneyLine(summary), answers ? answered : null].filter(Boolean);
   return (
     <p
       role="group"
-      aria-label={said.join(" · ")}
+      aria-label={moneyLine(summary) ?? undefined}
       className="m-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-meta text-ink-3 tabular-nums"
     >
       {books.map((book) => (
@@ -209,6 +205,7 @@ function FinancialLines() {
           <b className="font-medium text-ink">{financialWords(basis.figures, book)}</b>
         </button>
       ))}
+      <span aria-hidden="true">this month</span>
     </p>
   );
 }

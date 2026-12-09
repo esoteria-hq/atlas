@@ -56,9 +56,9 @@ describe("Home's line of money", () => {
     };
     const { user } = await openMainWindow({ engine });
 
-    expect(
-      await screen.findByRole("group", { name: "Realized this month · Save $500 · 14 answers" }),
-    ).toBeVisible();
+    const money = await screen.findByRole("group", { name: "Realized this month · Save $500" });
+    expect(money).toBeVisible();
+    expect(money).toHaveTextContent("this month");
     expect(screen.queryByText(/^In play/)).toBeNull();
     expect(screen.queryByText(/999,999/)).toBeNull();
     expect(engine.requests.filter((r) => r.method === "financial.summary")).toEqual([
@@ -87,7 +87,7 @@ describe("Home's line of money", () => {
     await openMainWindow({ engine });
 
     expect(
-      await screen.findByRole("group", { name: "Realized this month · Save €9,000 · 1 answer" }),
+      await screen.findByRole("group", { name: "Realized this month · Save €9,000" }),
     ).toBeVisible();
   });
 
@@ -157,9 +157,9 @@ describe("What makes it up", () => {
     };
     const { user } = await openMainWindow({ engine });
     const line = await screen.findByRole("group", {
-      name: "Realized this month · Grow $5,000 · 3 answers",
+      name: "Realized this month · Grow $5,000",
     });
-    expect(line).toHaveTextContent("Grow: Grow $5,000");
+    expect(line).toHaveTextContent("Grow: Grow $5,000this month");
     expect(within(line).getByText("$5,000").tagName).toBe("B");
     expect(line).not.toHaveTextContent("3 answers");
     await user.click(within(line).getByRole("button", { name: /Grow \$5,000/ }));

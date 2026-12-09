@@ -197,11 +197,11 @@ describe("the main window", () => {
       },
     });
     await screen.findByRole("heading", { level: 1, name: /\S/ });
-    expect(
-      await screen.findByRole("group", {
-        name: "Realized this month · Grow $31,200 · Save $22,500",
-      }),
-    ).toBeVisible();
+    const realized = await screen.findByRole("group", {
+      name: "Realized this month · Grow $31,200 · Save $22,500",
+    });
+    expect(realized).toBeVisible();
+    expect(realized).toHaveTextContent("this month");
     expect(screen.queryByText(/^In play/)).toBeNull();
     cleanup();
     await openMainWindow({ sources: { rep: async () => DANA } });
