@@ -96,7 +96,7 @@ export function SessionMenu({
             <AlertDialogCancel asChild>
               <Button variant="quiet">Keep it</Button>
             </AlertDialogCancel>
-            <Button variant="deny" disabled={deleting} onClick={() => void remove()}>
+            <Button variant="sever" disabled={deleting} onClick={() => void remove()}>
               Delete chat
             </Button>
           </div>
