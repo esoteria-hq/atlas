@@ -4,6 +4,7 @@ import json
 
 from atlas.connections.reach import NotConnected, Reach
 from atlas.integrations.errors import ProviderError
+from atlas.source_refs import record_source
 from atlas.tools.action_cards import ActionCard, AppCards, Line
 from atlas.tools.arguments import count, exact_text, text
 from atlas.tools.connected import acting, reachable_from
@@ -141,6 +142,15 @@ async def page_operation(args: JsonObject, context: ToolContext, operation: str)
                 if field in args:
                     body[field] = args[field]
             result = await client.query(reach, text(args, "data_source_id") or "", body)
+        if operation in ("read", "blocks", "query"):
+            resource = page or text(args, "block_id") or text(args, "data_source_id") or ""
+            if resource:
+                record_source(
+                    connection_id=reach.connection.id,
+                    provider=reach.connection.provider,
+                    account=reach.account,
+                    resource=resource,
+                )
         result = {
             **result,
             "connection": reach.connection.id,

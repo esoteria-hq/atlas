@@ -25,6 +25,7 @@ from atlas.integrations import file_text, google, google_drive
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.integrations.file_types import FileItem
 from atlas.integrations.slack_files import FileLink, SlackFile, slack_file
+from atlas.source_refs import record_source
 from atlas.store import published_files
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.published_files import PublishedFile
@@ -155,6 +156,12 @@ async def _read_slack(
         raise _Refused(NO_SLACK)
     reach, found = await slack_files.posted(connected, posted, text(args, "workspace"))
     content = await slack_files.readable_content(reach, found)
+    record_source(
+        connection_id=reach.connection.id,
+        provider=reach.connection.provider,
+        account=reach.account,
+        resource=found.file_id,
+    )
     return _posted_in(reach, found), found.name, found.mime_type, content
 
 
@@ -185,10 +192,22 @@ async def _read(args: JsonObject, context: ToolContext) -> tuple[Reach, str, str
             if thread_id and attachment_name
             else await email_attachment(reach, message_id or "", attachment_id or "")
         )
+        record_source(
+            connection_id=reach.connection.id,
+            provider=reach.connection.provider,
+            account=reach.account,
+            resource=thread_id or f"{message_id}:{attachment_id}",
+        )
         return reach, found.name, found.mime_type, found.content
     if not reach.allows("files"):
         raise _Refused(not_allowed([reach], "files"))
     item, read = await words_or_bytes(reach, file_id, sheet=text(args, "sheet"))
+    record_source(
+        connection_id=reach.connection.id,
+        provider=reach.connection.provider,
+        account=reach.account,
+        resource=item.file_id or file_id,
+    )
     return reach, item.name, item.mime_type, read
 
 

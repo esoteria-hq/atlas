@@ -80,11 +80,11 @@ const TALLY: Partial<AtlasSources> = {
   tally: async () => ({ grow: 31_200, save: 22_500, answers: 14 }),
   financial: async () => ({
     month: "2026-10",
-    in_play: [
+    in_play: [],
+    realized: [
       { book: "grow", currency: "USD", amount_cents: 3_120_000 },
       { book: "save", currency: "USD", amount_cents: 2_250_000 },
     ],
-    realized: [],
   }),
 };
 

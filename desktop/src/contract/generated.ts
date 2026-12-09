@@ -6111,6 +6111,8 @@ export interface FinancePicture {
 // atlas.api.contracts.financial: Prepared-card financial assessments and the two canonical Home
 // totals.
 
+export type FinancialBasis = "observed" | "estimated" | "user";
+
 export interface FinancialExplanation {
   reason: string;
   goal: string;
@@ -6147,6 +6149,7 @@ export interface FinancialView {
   aggregate_cents?: number | null;
   remaining_cents?: number | null;
   cadence: string | null;
+  basis?: FinancialBasis | null;
   outcome_id: string | null;
   assessment: FinancialExplanation | null;
   error: string | null;
