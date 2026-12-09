@@ -211,4 +211,19 @@ describe("Marketing's Going out", () => {
     await screen.findByRole("region", { name: /^Needs you/ });
     expect(screen.queryByRole("region", { name: /^Going out/ })).toBeNull();
   });
+
+  it("opens the approval card on Needs you by tab, not execution id", async () => {
+    const user = userEvent.setup();
+    const reads = emptyReads("marketing", { going: [cardNeed(BUFFER_POST)] });
+    const { navigator } = draw(
+      <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
+    );
+    const going = screen.getByRole("region", { name: /^Going out/ });
+    await user.click(within(going).getByRole("button", { name: /Post to Buffer/ }));
+    expect(navigator.$nav.get()).toMatchObject({
+      section: "approvals",
+      tab: BUFFER_POST.id,
+      id: null,
+    });
+  });
 });

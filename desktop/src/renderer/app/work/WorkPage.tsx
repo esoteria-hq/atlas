@@ -114,9 +114,9 @@ function AreaPage({ area }: { area: Area }) {
   const [box, setBox] = useState<BoxState>(EMPTY_BOX);
   const startHere = useStartHere(area);
   const chats = useStore(useChatStores().sessions.$sessions).sessions;
-  const boardReads = useBoardReads({ area, view });
-  const boardHolds = holdsOf(boardReads);
   const listId = useStore(navigator.$nav).view?.list || null;
+  const boardReads = useBoardReads({ area, view }, { drawn: !needsRead.failed && !listId });
+  const boardHolds = holdsOf(boardReads);
   const openList = listId ? (boardReads.prospectLists?.find((l) => l.id === listId) ?? null) : null;
   const closeList = () => {
     navigator.remember({ list: "" });
@@ -310,7 +310,7 @@ function AreaPage({ area }: { area: Area }) {
               />
               <Noticed area={area} openings={openings} columns={columns} />
               <UnderWay running={shelves.underWay} progress={boardReads.progress} />
-              <AreaBoard area={area} view={view} />
+              <AreaBoard area={area} view={view} reads={boardReads} shelves={shelves} />
             </div>
             {hasScheduleOrRoutines && (
               <div

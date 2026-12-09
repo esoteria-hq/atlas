@@ -54,15 +54,40 @@ describe("Routines", () => {
     expect(placed.map((r) => r.id)).toEqual(["builtin-pipeline", "r-cold"]);
   });
 
-  it("draws nothing with no record", () => {
+  it("draws nothing with no record and no routine in this area", () => {
     expect(boardShelves(emptyReads("sales", { routines: ROUTINES })).routines).toEqual([]);
+  });
+
+  it("places routines the engine files in this area, without duplicates against added-here", () => {
+    const engineSales = routine("r-engine-sales", "Weekly sales check", {
+      area: "sales",
+    });
+    const engineMarketing = routine("r-engine-mkt", "Competitor brief", {
+      area: "marketing",
+    });
+    const both = routine("r-both", "Deals gone cold", { area: "sales" });
+    const reads = emptyReads("sales", {
+      routines: [engineSales, engineMarketing, both],
+      added: [added("Deals gone cold")],
+    });
+    expect(boardShelves(reads).routines.map((r) => r.id)).toEqual(["r-both", "r-engine-sales"]);
+    expect(
+      boardShelves(
+        emptyReads("marketing", { routines: [engineSales, engineMarketing] }),
+      ).routines.map((r) => r.id),
+    ).toEqual(["r-engine-mkt"]);
   });
 
   it("says the cadence and the next run in the Routines page's words, and opens it there", async () => {
     const user = userEvent.setup();
     const navigator = createNavigator();
-    const reads = emptyReads("sales", { routines: ROUTINES, added: [added("Deals gone cold")] });
-    draw(<RoutinesSide routines={boardShelves(reads).routines} now={NOW} />, { navigator });
+    const reads = emptyReads("sales", {
+      routines: ROUTINES,
+      added: [added("Deals gone cold")],
+    });
+    draw(<RoutinesSide routines={boardShelves(reads).routines} now={NOW} />, {
+      navigator,
+    });
     const row = screen.getByRole("button", { name: "Deals gone cold" });
     const first = must(ROUTINES[0]);
     expect(row).toHaveTextContent(
@@ -70,7 +95,10 @@ describe("Routines", () => {
     );
     expect(row.querySelector('[data-icon="repeat"]')).not.toBeNull();
     await user.click(row);
-    expect(navigator.$nav.get()).toMatchObject({ section: "routines", id: "r-cold" });
+    expect(navigator.$nav.get()).toMatchObject({
+      section: "routines",
+      id: "r-cold",
+    });
   });
 
   it("says the next run on the user's own clock, not this computer's", async () => {
@@ -109,7 +137,10 @@ describe("Routines", () => {
   });
 
   it("is the page's right column's, never a shelf of the board", () => {
-    const reads = emptyReads("sales", { routines: ROUTINES, added: [added("Deals gone cold")] });
+    const reads = emptyReads("sales", {
+      routines: ROUTINES,
+      added: [added("Deals gone cold")],
+    });
     const { container } = draw(
       <BoardView reads={reads} shelves={boardShelves(reads)} offline={false} arrived={new Set()} />,
     );

@@ -168,7 +168,12 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     if (opened) return changeOpened();
     if (site) return changeSite(words);
     if (sentenceKind(kind)) {
-      if (!startSession(chat, navigator, askOf(kind, words))) return;
+      if (
+        !startSession(chat, navigator, askOf(kind, words), {
+          from: { area: "make", starter: null },
+        })
+      )
+        return;
       setWords("");
       setKind(ANY);
       return;

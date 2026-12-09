@@ -45,6 +45,9 @@ import { SalesBoard } from "./SalesBoard";
 export interface AreaBoardProps {
   area: Area;
   view: AreaView;
+  /** Pre-read board data and shelves when the caller (`WorkPage`) already read them. */
+  reads?: BoardReads;
+  shelves?: BoardShelves;
 }
 
 /** How many of each Rolodex list a board reads: a shelf shows a row of them and counts the rest. */
@@ -155,9 +158,17 @@ function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<strin
   );
 }
 
-export function AreaBoard(props: AreaBoardProps) {
-  const reads = useBoardReads(props, { drawn: true });
-  const shelves = boardShelves(reads);
+export function AreaBoard({ area, view, reads, shelves }: AreaBoardProps) {
+  if (reads && shelves) return <BoardDrawn reads={reads} shelves={shelves} />;
+  return <AreaBoardOwn area={area} view={view} />;
+}
+
+function AreaBoardOwn({ area, view }: { area: Area; view: AreaView }) {
+  const reads = useBoardReads({ area, view }, { drawn: true });
+  return <BoardDrawn reads={reads} shelves={boardShelves(reads)} />;
+}
+
+function BoardDrawn({ reads, shelves }: { reads: BoardReads; shelves: BoardShelves }) {
   const arrived = useArrived(shelves, reads);
   const offline = useReachNow() === "offline";
   if (onBoardCount(shelves) === 0) return null;
