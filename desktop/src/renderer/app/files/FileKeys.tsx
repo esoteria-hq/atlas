@@ -4,7 +4,7 @@ import { useStore } from "@nanostores/react";
 import { useEffect, useState } from "react";
 import type { DrivePlace, DriveRefusal, OpenFile } from "../../api/files";
 import { sessionFilesKey } from "../../api/session-files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -42,7 +42,7 @@ export function FileKeys({
   chatLink?: boolean;
   chat?: string | undefined;
 }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const offline = useStore(useReach().$reach) === "offline";
@@ -65,13 +65,13 @@ export function FileKeys({
 
   const download = async () => {
     setSaving(true);
-    const done = await downloadFile(sources, file);
+    const done = await downloadFile(filesApi, file);
     setSaving(false);
     if (done) setSaved(true);
   };
   const place = async () => {
     setPlacing(true);
-    const placed = await attempt(sources.saveFileToDrive(file.id));
+    const placed = await attempt(filesApi.saveFileToDrive(file.id));
     if (placed.ok) {
       const where = placed.value;
       setDrive(where);
@@ -135,13 +135,13 @@ export function FileKeys({
             Share
           </Button>
         )}
-        {removable && file.meta.retained && sources.deleteFile && (
+        {removable && file.meta.retained && filesApi.deleteFile && (
           <Button
             variant="ghost"
             size="sm"
             disabled={offline}
             onClick={() =>
-              void sources
+              void filesApi
                 .deleteFile?.(file.id)
                 .then(() => {
                   void queries.invalidateQueries({ queryKey: ["trail"] });

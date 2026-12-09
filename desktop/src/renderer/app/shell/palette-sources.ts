@@ -1,5 +1,5 @@
 // Where ⌘K's rows come from: one hook per kind of thing it finds.
-import { useSources } from "../../api/sources";
+import { useBacks } from "../../api/backs";
 import { useStore } from "@nanostores/react";
 import { useMeetings } from "../../api/meetings";
 import { useRolodexFind } from "../../api/rolodex-pages";
@@ -36,7 +36,7 @@ const ALSO: Partial<Record<string, string>> = {
 };
 
 function usePageRows(): PaletteRow[] {
-  const { backs } = useSources();
+  const backs = useBacks();
   const pages = EVERY_PAGE.filter(
     (page) => backs.proactivity || backs.briefs || page.section !== "documents",
   );

@@ -1,8 +1,8 @@
 // A fake of the Trail behind the sources: records dated from the fake's now, live first then newest
 // first.
-import type { AtlasSources } from "../../src/renderer/api/sources";
 import type {
   MonthBy,
+  TrailApi,
   TrailAttribution,
   TrailDisplay,
   TrailEntry,
@@ -123,7 +123,7 @@ export class FakeTrail {
       );
   }
 
-  get sources(): Pick<AtlasSources, "trail"> {
+  get sources(): Pick<TrailApi, "trail"> {
     return { trail: async (before) => this.page(before) };
   }
 

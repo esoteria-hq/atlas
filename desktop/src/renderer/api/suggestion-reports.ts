@@ -2,8 +2,8 @@
 // changes nothing.
 import { useEffect, useRef } from "react";
 import type { SuggestionPickedBy, SuggestionPlace } from "../../contract/generated";
+import { useChatApi } from "./chat-engine";
 import { type AskChip, type PageRef, placeOf } from "./page-ask";
-import { useSources } from "./sources";
 
 const APART = "\u0000";
 
@@ -21,7 +21,7 @@ export function usePlaceReports(
   { kind, id }: SuggestionPlace,
   left: readonly AskChip[],
 ): (chip: AskChip, how: SuggestionPickedBy, ask: (question: string) => void) => void {
-  const { reportSuggestions } = useSources();
+  const { reportSuggestions } = useChatApi();
   const shown = left.map((chip) => chip.label).join(APART);
   const reported = useRef<{ place: string; labels: Set<string> } | null>(null);
   useEffect(() => {

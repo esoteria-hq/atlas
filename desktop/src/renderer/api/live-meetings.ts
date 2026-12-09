@@ -1,16 +1,14 @@
 // The Calendar and meeting page's sources the engine serves: invites, busy times, transcripts and
 // write-ups.
-import { AlreadyDone, answerOf } from "../../shared/engine-client";
+import { AlreadyDone, answerOf, type EngineClient } from "../../shared/engine-client";
 import type {
   Meeting as WireMeeting,
   Recording,
   CalendarCreateParams,
 } from "../../contract/generated";
-import type { EngineClient } from "./index";
-import { livePageAsks } from "./live-page-asks";
+import { defineEngineApi, useEngineApi } from "./engine-api";
 import type { MeetingRecord } from "./meeting";
-import type { CalendarMeeting } from "./meetings";
-import type { AtlasSources } from "./sources";
+import type { CalendarMeeting, MeetingsApi, RecordingActionsApi } from "./meetings";
 import { sleep } from "../lib/timers";
 
 export function meetingRow(m: WireMeeting): CalendarMeeting {
@@ -114,42 +112,36 @@ const GUESTS_AT_ONCE = 20;
 const addressOf = (guest: string) => guest.trim().toLowerCase();
 const isAddress = (guest: string) => /^[^\s@]+@[^\s@]+$/.test(guest.trim());
 
-export type MeetingSources = Pick<
-  AtlasSources,
-  | "meetings"
-  | "freeTime"
-  | "selectCalendar"
-  | "createMeeting"
-  | "offerTimes"
-  | "sendLink"
-  | "meeting"
-  | "renameMeeting"
-  | "renameSpeaker"
-  | "downloadTranscript"
-  | "tellAtlas"
-  | "rateWriteUp"
-  | "rewriteWriteUp"
-  | "undoRewrite"
-  | "retryRecording"
-  | "retryBrief"
-  | "retryWriteUp"
-  | "pageAsks"
-  | "askAboutPage"
-  | "keptConversation"
-  | "suggestAsks"
-  | "reportSuggestions"
->;
+type MeetingSources = MeetingsApi & RecordingActionsApi;
 
 export function liveMeetingSources(engine: EngineClient): MeetingSources {
   return {
     ...calendarSources(engine),
-    ...recordingSources(engine),
-    ...livePageAsks(engine),
+    ...meetingRecordSources(engine),
+    ...recordingActionSources(engine),
   };
 }
 
+export const meetingsApi = defineEngineApi<MeetingsApi>("meetings", (engine) => ({
+  ...calendarSources(engine),
+  ...meetingRecordSources(engine),
+}));
+
+export function useMeetingsApi(): MeetingsApi {
+  return useEngineApi(meetingsApi);
+}
+
+export const recordingActionsApi = defineEngineApi<RecordingActionsApi>(
+  "recording-actions",
+  recordingActionSources,
+);
+
+export function useRecordingActionsApi(): RecordingActionsApi {
+  return useEngineApi(recordingActionsApi);
+}
+
 type CalendarSources = Pick<
-  AtlasSources,
+  MeetingsApi,
   "meetings" | "freeTime" | "selectCalendar" | "createMeeting" | "offerTimes" | "sendLink"
 >;
 
@@ -195,22 +187,18 @@ function calendarSources(engine: EngineClient): CalendarSources {
   };
 }
 
-type RecordingSources = Pick<
-  AtlasSources,
+type MeetingRecordSources = Pick<
+  MeetingsApi,
   | "meeting"
   | "renameMeeting"
   | "renameSpeaker"
-  | "downloadTranscript"
   | "tellAtlas"
   | "rateWriteUp"
   | "rewriteWriteUp"
   | "undoRewrite"
-  | "retryRecording"
-  | "retryBrief"
-  | "retryWriteUp"
 >;
 
-function recordingSources(engine: EngineClient): RecordingSources {
+function meetingRecordSources(engine: EngineClient): MeetingRecordSources {
   return {
     meeting: async (id) => {
       const { meeting, recording } = await engine.request("meeting.get", { meeting_id: id });
@@ -237,16 +225,6 @@ function recordingSources(engine: EngineClient): RecordingSources {
         to_name: to,
       });
     },
-    downloadTranscript: async (recordingId) => {
-      const result = await engine.request("transcript.download", { recording_id: recordingId });
-      if (
-        !(await window.atlas.files.saveToDownloads(
-          result.name,
-          new TextEncoder().encode(result.text),
-        ))
-      )
-        throw new Error("Atlas couldn't save the transcript to Downloads.");
-    },
     tellAtlas: async (recordingId, index, answer) =>
       (
         await engine
@@ -268,6 +246,21 @@ function recordingSources(engine: EngineClient): RecordingSources {
     },
     undoRewrite: async (recordingId) => {
       await engine.once("write_up.undo_rewrite", { recording_id: recordingId });
+    },
+  };
+}
+
+function recordingActionSources(engine: EngineClient): RecordingActionsApi {
+  return {
+    downloadTranscript: async (recordingId) => {
+      const result = await engine.request("transcript.download", { recording_id: recordingId });
+      if (
+        !(await window.atlas.files.saveToDownloads(
+          result.name,
+          new TextEncoder().encode(result.text),
+        ))
+      )
+        throw new Error("Atlas couldn't save the transcript to Downloads.");
     },
     retryRecording: async (recordingId) => {
       await engine.once("recording.retry", { recording_id: recordingId });

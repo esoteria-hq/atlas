@@ -1,10 +1,16 @@
 // The user's meetings, as the Calendar shows them (ported from old Atlas
 // apps/desktop/src/renderer/lib/today-meetings.ts `TodayMeeting`).
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import type {
+  CalendarAccount,
+  CalendarCreateParams,
+  CalendarOfferParams,
+  MeetingBriefState,
+} from "../../contract/generated";
 import { followed } from "./followed-pages";
+import { useMeetingsApi } from "./live-meetings";
+import type { MeetingView } from "./meeting";
 import { kept } from "./page-copy";
-import { type AtlasSources, useSources } from "./sources";
-import type { CalendarAccount, MeetingBriefState } from "../../contract/generated";
 
 /** A stretch of time someone is taken, as a calendar's free/busy answers it. */
 export interface Busy {
@@ -81,9 +87,60 @@ export interface MeetingsRead {
   calendar: "connected" | "off";
 }
 
+export interface MeetingsApi {
+  /** The user's meetings from `from` to `to` (ms); null when this Atlas can't read a calendar. */
+  meetings(from: number, to: number): Promise<MeetingsRead | null>;
+  /** One meeting with its recording; null when Atlas can't find it. */
+  meeting(id: string): Promise<MeetingView | null>;
+  /** Names a recorded meeting; the meeting the recording belongs to after, which is another one
+   * when Rename took it off a calendar meeting Atlas had filed it under by its time, or null
+   * where this Atlas can't say. */
+  renameMeeting(recordId: string, name: string): Promise<string | null>;
+  /** Every line from `from` says `to` from now on. */
+  renameSpeaker(recordId: string, from: string, to: string): Promise<void>;
+  /** Writes the write-up again from the transcript as it stands; Undo puts the earlier one back.
+   * Fails as "unavailable" where this Atlas can't rewrite. */
+  rewriteWriteUp(recordId: string): Promise<void>;
+  undoRewrite(recordId: string): Promise<void>;
+  /** Asks Atlas to do one of the user's commitments, with their answer to what it needs; "busy"
+   * when Atlas has too much queued. Null where the engine doesn't file them. */
+  tellAtlas:
+    ((recordId: string, commitment: number, answer: string) => Promise<"filed" | "busy">) | null;
+  /** The user's verdict on the write-up (null takes it back), and what was off. */
+  rateWriteUp(recordId: string, verdict: "up" | "down" | null, note?: string): Promise<void>;
+  /** The new meeting's id; null when the invite waits on its card in Needs you instead (a spoken
+   * invite the engine's floor holds: more than ten guests). */
+  createMeeting?: (params: CalendarCreateParams) => Promise<string | null>;
+  /** The user's and each guest's busy times between `from` and `to` (ms) on calendar `account` (the
+   * selected one when absent). Absent where no engine serves it. */
+  freeTime?: (
+    attendees: readonly string[],
+    from: number,
+    to: number,
+    account?: string,
+  ) => Promise<FreeBusyRead>;
+  /** Drafts the email offering two or three times as a card on Approvals, and has Atlas follow the
+   * thread. Rejects with why, and then no card waits. Absent where no engine serves it. */
+  offerTimes?: (offer: CalendarOfferParams) => Promise<void>;
+  /** Drafts the email with the meeting's join link to `people` as a card on Approvals
+   * (`calendar.send_link`). Rejects with why, and then no card waits. */
+  sendLink?: (meetingId: string, people: readonly string[]) => Promise<void>;
+  selectCalendar?: (connectionId: string) => Promise<void>;
+}
+
+/** Optional recording and brief retry actions served by the running engine. */
+export interface RecordingActionsApi {
+  downloadTranscript?: (recordingId: string) => Promise<void>;
+  retryRecording?: (recordingId: string) => Promise<void>;
+  /** Tries the meeting's brief again after Atlas couldn't write it (`brief.generate`). */
+  retryBrief?: (meetingId: string) => Promise<void>;
+  /** Tries the meeting's write-up again after Atlas couldn't write it (`write_up.rewrite`). */
+  retryWriteUp?: (recordingId: string) => Promise<void>;
+}
+
 /** The meetings from `from` to `to` (ms); null when this Atlas can't read a calendar. */
 export function useMeetings(from: number, to: number, enabled = true) {
-  return useQuery({ ...meetingsQuery(useSources(), from, to), enabled });
+  return useQuery({ ...meetingsQuery(useMeetingsApi(), from, to), enabled });
 }
 
 const REACH = 14 * 3_600_000;
@@ -103,7 +160,7 @@ function inThisMonth(from: number, to: number): boolean {
 /** The meetings in a window: this month's, or a day in it, followed; any other month read every 30
  * seconds while it shows. */
 export const meetingsQuery = (
-  sources: Pick<AtlasSources, "meetings" | "createMeeting">,
+  sources: Pick<MeetingsApi, "meetings" | "createMeeting">,
   from: number,
   to: number,
 ) => {

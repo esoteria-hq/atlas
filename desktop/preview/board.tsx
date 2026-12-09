@@ -10,7 +10,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { SourcesContext } from "../src/renderer/api/sources";
+import { EngineContext } from "../src/renderer/api/engine-context";
+import { createEngineClient } from "../src/renderer/api";
+import { applyTestSources, installNullSources } from "../tests/renderer/test-sources";
 import "../src/renderer/app/main-window.css";
 import type { AreaId } from "../src/renderer/app/work/areas";
 import { type BoardReads, boardShelves, BoardView } from "../src/renderer/app/work/board";
@@ -473,20 +475,20 @@ if (!root) throw new Error("board.html is missing #root");
 const FIXTURE_SOURCES = fakeSources(SHEETS, false, TEXTS).sources;
 /** `?hold` keeps every file read unanswered, so each waiting room stays in view to be looked at
  * beside its settled frame. */
-const HELD: ReadonlySet<PropertyKey> = new Set(["fileText", "fileSheets", "fileBytes"]);
 const hold = new URLSearchParams(location.search).has("hold");
-const SOURCES = new Proxy(FIXTURE_SOURCES, {
-  get: (target, name, receiver): unknown => {
-    if (name === "people") return async () => ({ people: GUESTS });
-    if (hold && HELD.has(name)) return () => new Promise(() => undefined);
-    return Reflect.get(target, name, receiver);
-  },
+const never = () => new Promise<never>(() => undefined);
+const engine = createEngineClient();
+installNullSources(engine);
+applyTestSources(engine, {
+  ...FIXTURE_SOURCES,
+  people: async () => ({ people: GUESTS, reading: null }),
+  ...(hold ? { fileText: never, fileSheets: never, fileBytes: never } : {}),
 });
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={client}>
-      <SourcesContext value={SOURCES}>
+      <EngineContext value={engine}>
         <NavigatorContext value={createNavigator()}>
           <JoinedContext value={createJoined()}>
             <main className="h-screen overflow-y-auto bg-paper py-10">
@@ -498,7 +500,7 @@ createRoot(root).render(
             </main>
           </JoinedContext>
         </NavigatorContext>
-      </SourcesContext>
+      </EngineContext>
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -14,7 +14,13 @@ import type {
 import type { DocSummary } from "../../src/renderer/api/documents";
 import { EngineContext } from "../../src/renderer/api/engine-context";
 import type { CalendarMeeting } from "../../src/renderer/api/meetings";
-import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
+import type { EngineClient } from "../../src/shared/engine-client";
+import {
+  applyTestSources,
+  installNullSources,
+  type TestSourcePatch,
+  type TestSources,
+} from "./test-sources";
 import { type Area, type AreaId, areaById } from "../../src/renderer/app/work/areas";
 import type { BoardReads } from "../../src/renderer/app/work/board";
 import type { AreaChat } from "../../src/renderer/app/work/board/board-data";
@@ -293,21 +299,28 @@ export function fakeSources(
   texts: Record<string, string> = {},
 ) {
   const asked: string[] = [];
-  const sources = new Proxy(
-    {},
-    {
-      get: (_, name: string) => async (id: string) => {
-        asked.push(`${name}:${id}`);
-        if (name === "fileSheets")
-          return { sheets: [{ name: "Sheet 1", rows: sheets[id] ?? [], truncated }] };
-        if (name === "fileText") return { text: texts[id] ?? "", truncated: false };
-        if (name === "fileBytes") throw new Error("no bytes in the tests");
-        if (name === "people") return { people: [] };
-        if (name === "rep") return { name: "Jordan Avery", addresses: ["jordan@acme.example"] };
-        return null;
-      },
+  const sources: TestSourcePatch = {
+    fileSheets: async (id) => {
+      asked.push(`fileSheets:${id}`);
+      return { sheets: [{ name: "Sheet 1", rows: sheets[id] ?? [], truncated }] };
     },
-  ) as AtlasSources;
+    fileText: async (id) => {
+      asked.push(`fileText:${id}`);
+      return { text: texts[id] ?? "", truncated: false };
+    },
+    fileBytes: async (id) => {
+      asked.push(`fileBytes:${id}`);
+      throw new Error("no bytes in the tests");
+    },
+    people: async () => {
+      asked.push("people:undefined");
+      return { people: [], reading: null };
+    },
+    /* allow-word: rep */ rep: async () => {
+      asked.push("rep:undefined"); // allow-word: rep
+      return { name: "Jordan Avery", addresses: ["jordan@acme.example"] };
+    },
+  };
   return { sources, asked };
 }
 
@@ -334,21 +347,21 @@ export function draw(
     navigator = createNavigator(),
     engine = fakeEngineReads({}).engine,
   }: {
-    sources?: AtlasSources;
+    sources?: TestSourcePatch;
     navigator?: Navigator;
     engine?: ReturnType<typeof fakeEngineReads>["engine"];
   } = {},
 ) {
+  installNullSources(engine as unknown as EngineClient);
+  applyTestSources(engine as unknown as EngineClient, sources);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const joined = createJoined();
   const wrapped = (inner: ReactNode) => (
     <QueryClientProvider client={client}>
       <EngineContext value={engine as never}>
-        <SourcesContext value={sources}>
-          <NavigatorContext value={navigator}>
-            <JoinedContext value={joined}>{inner}</JoinedContext>
-          </NavigatorContext>
-        </SourcesContext>
+        <NavigatorContext value={navigator}>
+          <JoinedContext value={joined}>{inner}</JoinedContext>
+        </NavigatorContext>
       </EngineContext>
     </QueryClientProvider>
   );
@@ -368,22 +381,20 @@ export function must<T>(value: T | null | undefined): T {
 
 /** Sources whose `name` read is held until the test releases or refuses it; every other read
  * as `base` answers it. */
-export function holding(name: string, base = fakeSources()) {
+export function holding<K extends keyof TestSources>(name: K, base = fakeSources()) {
   let release: (value: unknown) => void = () => undefined;
   let refuse: (error: Error) => void = () => undefined;
   const answer = new Promise((done, fail) => {
     release = done;
     refuse = fail;
   });
-  const sources = new Proxy(base.sources, {
-    get: (target, asked, receiver): unknown =>
-      asked === name
-        ? (id: string) => {
-            base.asked.push(`${name}:${id}`);
-            return answer;
-          }
-        : Reflect.get(target, asked, receiver),
-  });
+  const sources: TestSourcePatch = {
+    ...base.sources,
+    [name]: (id: string) => {
+      base.asked.push(`${String(name)}:${id}`);
+      return answer;
+    },
+  };
   return { sources, asked: base.asked, release, refuse };
 }
 

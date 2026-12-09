@@ -1,12 +1,12 @@
 // A fake of what Atlas remembers, behind the Memory sources; every change is recorded and kept.
 import type {
   AddableFile,
+  MemoryApi,
   MemoryFile,
   MemoryFiles,
   MemoryMarkerItem,
   MemoryPointItem,
 } from "../../src/renderer/api/memory";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 
 export class FakeMemory {
   /** Every change, in order. */
@@ -39,7 +39,7 @@ export class FakeMemory {
     }
   }
 
-  get sources(): Partial<AtlasSources> {
+  get sources(): Partial<MemoryApi> {
     const change = (name: string, call: string) => {
       const refusal = this.refuse.get(name);
       if (refusal) throw new Error(refusal);

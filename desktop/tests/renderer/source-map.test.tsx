@@ -1,11 +1,10 @@
-// Engine sources wiring (api/engine-sources.ts): shipped sources talk directly to EngineClient.
+// Domain EngineApi defaults (api/backs.ts, api/person.ts): shipped APIs talk directly to Engine.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { EngineClient } from "../../src/renderer/api";
-import { engineSources } from "../../src/renderer/api/engine-sources";
+import { backsApi } from "../../src/renderer/api/backs";
+import { remindersApi } from "../../src/renderer/api/person";
 import { DEV_SERVER, fakeBridge } from "./fake-bridge";
 import { FakeComputer } from "./fake-grants";
-
-const engine = {} as EngineClient;
 
 beforeEach(() => {
   window.atlas = fakeBridge({
@@ -15,17 +14,18 @@ beforeEach(() => {
   });
 });
 
-describe("engineSources", () => {
-  it("backs briefs directly from the engine and keeps proactivity off by default", () => {
-    expect(engineSources(engine).backs).toEqual({ proactivity: false, briefs: true });
-    expect(engineSources(engine, { proactivity: true }).backs).toEqual({
-      proactivity: true,
-      briefs: true,
-    });
+describe("domain engine APIs", () => {
+  it("backs briefs directly from the engine and allows per-engine proactivity overrides", () => {
+    const engine = {} as EngineClient;
+    expect(backsApi.of(engine)).toEqual({ proactivity: import.meta.env.DEV, briefs: true });
+    backsApi.override(engine, { proactivity: false });
+    expect(backsApi.of(engine)).toEqual({ proactivity: false, briefs: true });
+    backsApi.override(engine, { proactivity: true });
+    expect(backsApi.of(engine)).toEqual({ proactivity: true, briefs: true });
   });
 
   it("provides empty reminders until a backend exists", async () => {
-    const sources = engineSources(engine);
-    expect(await sources.reminders("person-1")).toEqual([]);
+    const engine = {} as EngineClient;
+    expect(await remindersApi.of(engine).reminders("person-1")).toEqual([]);
   });
 });

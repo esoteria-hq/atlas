@@ -1,10 +1,16 @@
 // What a card's money is worth as the app shows it; Home's totals come from financial.summary.
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { ApprovalCard, Worth as WireWorth, WorthEstimate } from "../../contract/generated";
+import type {
+  ApprovalCard,
+  FinancialSummary,
+  Worth as WireWorth,
+  WorthEstimate,
+} from "../../contract/generated";
 import type { Book } from "../components/book-mark";
 import { byCurrency, figureList, money, preciseMoney } from "../../shared/money";
+import { useWorthApi } from "./engine-worth";
+import type { WorkArea } from "./financial";
 import { followed } from "./followed-pages";
-import { type AtlasSources, useSources } from "./sources";
 
 /** Who supplied the figure: the user ("You said"), Atlas's own estimate (never summed), or a
  * Rolodex deal (deduplicated by deal id). */
@@ -143,18 +149,25 @@ export interface OtherFigure extends Money {
   book: Book;
 }
 
+export interface WorthApi {
+  /** This month's Grow and Save totals and answers; absent where nothing totals them. */
+  tally?: () => Promise<Tally>;
+  /** The month's money (`financial.summary`); with an area, only that work area's. */
+  financial?: (area?: WorkArea) => Promise<FinancialSummary>;
+}
+
 /** This month's tally; null until the engine totals the month, and while the month holds nothing
  * yet, so the user never reads a row of zeros. */
 export function useTally(): Tally | null {
-  const sources = useSources();
-  const tally = useQuery({ ...tallyQuery(sources), enabled: !!sources.tally }).data ?? null;
+  const api = useWorthApi();
+  const tally = useQuery({ ...tallyQuery(api), enabled: !!api.tally }).data ?? null;
   return tally && (tally.grow || tally.save || tally.answers || tally.other?.length) ? tally : null;
 }
 
 /** The month's tally (`worth.tally`). */
 export const TALLY_KEY = ["tally"] as const;
 
-export const tallyQuery = (sources: Pick<AtlasSources, "tally">) =>
+export const tallyQuery = (sources: Pick<WorthApi, "tally">) =>
   queryOptions({
     queryKey: TALLY_KEY,
     queryFn: () => sources.tally?.() ?? null,

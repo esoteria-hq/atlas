@@ -18,7 +18,7 @@ import { reason } from "../../api";
 import { HEALTH_KEY } from "../../api/health";
 import { MAIL_ACCOUNT_KEY } from "../../api/mail";
 import { useAccountView } from "../../api/plan";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { Drawer } from "../../components/drawer";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
@@ -288,7 +288,7 @@ function SignIn({
 }) {
   const notice = noticeOf(c);
   const recipient = useRecipient();
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const { stage, waiting, wait } = useSignInWait();
   const fields = how.fields ?? [];
@@ -314,7 +314,7 @@ function SignIn({
       ? Object.fromEntries(fields.map((f) => [f.id, (values[f.id] ?? "").trim()]))
       : undefined;
     wait(
-      (signal, shown) => sources.signInTo(c.id, signal, answers, as, shown),
+      (signal, shown) => connectorsApi.signInTo(c.id, signal, answers, as, shown),
       (account) => onDone(account ? `Connected as ${account}.` : "Connected."),
       (gaveUp, error) => {
         void queries.invalidateQueries({ queryKey: CONNECTORS_KEY });
@@ -396,13 +396,13 @@ function SignIn({
 }
 
 function SendToAdmin({ c }: { c: Connector }) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const [link, setLink] = useState<AdminLink | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const send = async () => {
     setBusy(true);
-    const made = await attempt(sources.inviteAdmin(c.id));
+    const made = await attempt(connectorsApi.inviteAdmin(c.id));
     if (made.ok) setLink(made.value);
     else toast(`Atlas couldn't make a link for your admin. ${reason(made.error)}`);
     setBusy(false);
@@ -462,7 +462,7 @@ function PastedKey({
   onDone: (said: string) => void;
   onStepLeft?: (() => void) | undefined;
 }) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const { values, setValues, busy, refusal, landed, ready, connect } = usePastedKeys(
     c,
     how,
@@ -487,7 +487,7 @@ function PastedKey({
         answers={{}}
         guesses={landed.guesses}
         onSave={async (answers) => {
-          await sources.saveAnswers(landed.id, answers);
+          await connectorsApi.saveAnswers(landed.id, answers);
           answered();
           onDone(landed.said);
         }}

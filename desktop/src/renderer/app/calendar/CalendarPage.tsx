@@ -4,7 +4,7 @@ import { useFromRest } from "../../components/use-roving-list";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSources } from "../../api/sources";
+import { useMeetingsApi } from "../../api/live-meetings";
 import { toast } from "../../components/toast";
 import { FindTime } from "./FindTime";
 import { NewMeetingForm } from "./NewMeetingForm";
@@ -330,12 +330,12 @@ function CalendarKeys({
   createKey: RefObject<HTMLButtonElement | null>;
   onCreate: () => void;
 }) {
-  const sources = useSources();
-  const hasActions = Boolean(sources.createMeeting);
+  const meetingsApi = useMeetingsApi();
+  const hasActions = Boolean(meetingsApi.createMeeting);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {sources.createMeeting && <RecordingKeys meetingId={null} />}
-      {sources.createMeeting && !noCalendar && (
+      {meetingsApi.createMeeting && <RecordingKeys meetingId={null} />}
+      {meetingsApi.createMeeting && !noCalendar && (
         <Button ref={createKey} size="sm" variant="quiet" disabled={!connected} onClick={onCreate}>
           <Icon name="plus" size="xs" />
           New meeting
@@ -363,7 +363,7 @@ function CalendarSettings({
   createKey: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const [byHand, setByHand] = useState(false);
   const queries = useQueryClient();
   const close = () => {
@@ -380,7 +380,7 @@ function CalendarSettings({
           <select
             value={read.connection_id ?? ""}
             onChange={(event) => {
-              void sources.selectCalendar?.(event.target.value).then(
+              void meetingsApi.selectCalendar?.(event.target.value).then(
                 () => queries.invalidateQueries({ queryKey: ["meetings"] }),
                 () => toast("Atlas couldn't switch calendars. Try again."),
               );

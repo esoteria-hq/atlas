@@ -1,8 +1,7 @@
 // Fakes behind Settings, as the engine would answer them, and main's update state; every change is
 // kept.
 import type { UpdateState } from "../../src/preload/bridge";
-import type { Device, SettingsRead } from "../../src/renderer/api/settings";
-import type { AtlasSources } from "../../src/renderer/api/sources";
+import type { AccountApi, Device, SettingsRead } from "../../src/renderer/api/settings";
 
 export class FakeSettings {
   /** Every change asked for, in order. */
@@ -15,7 +14,7 @@ export class FakeSettings {
   /** What Forget everything deletes. */
   sessions = 12;
 
-  get sources(): Partial<AtlasSources> {
+  get sources(): Partial<AccountApi> {
     const fail = () => {
       if (this.failing) throw new Error("Atlas can't be reached");
     };

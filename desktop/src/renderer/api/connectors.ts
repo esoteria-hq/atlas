@@ -9,9 +9,18 @@ import type {
 } from "../../contract/generated";
 import type { MacConnectorState } from "../../preload/bridge";
 import type { IconName } from "../components/icon";
+import {
+  SignInNotConnected,
+  signsInBuiltIn,
+  signsInNow,
+  useConnectorsApi,
+} from "./engine-connectors";
 import { followed } from "./followed-pages";
+import type { HealthAlert } from "./health";
+import type { ConnectedMailAccount } from "./mail";
 import { kept } from "./page-copy";
-import { type AtlasSources, useSources } from "./sources";
+
+export { SignInNotConnected, signsInBuiltIn, signsInNow };
 
 export const ADD_ACCOUNT = "add-account";
 
@@ -142,18 +151,6 @@ export interface OwnClientApp {
   /** This Atlas signs in through Esoteria's desktop app while no own app is saved (the Mac
    * download), so Connect works at once and the own app is an alternative. */
   builtIn: boolean;
-}
-
-/** Whether the sign-in goes through Esoteria's desktop app: it is there, and no own app's client
- * is saved in its place (a pasted token is a connection of its own, so it never is). */
-export function signsInBuiltIn(app: OwnApp): boolean {
-  return app.builtIn && (app.kind === "token" || app.clientId === null);
-}
-
-/** Whether Connect signs in at once: no own app is asked for, Esoteria's desktop app signs in, or
- * the user's own app's client is saved. */
-export function signsInNow(app: OwnApp | null): boolean {
-  return !app || signsInBuiltIn(app) || (app.kind === "client" && app.clientId !== null);
 }
 
 /** An own app made from Atlas's manifest, for a provider whose sign-in can't come back to this
@@ -298,9 +295,6 @@ export const connectorId = (c: Pick<Connector, "id" | "identity">): string =>
 export const forgetsWhatItRead = (c: Pick<Connector, "id" | "identity">): boolean =>
   connectorId(c) === "google";
 
-/** A sign-in the provider sent back without connecting: the connector's tiles carry why. */
-export class SignInNotConnected extends Error {}
-
 /** A kind of connector, shelved together on Add an app. */
 export interface ShelfMeta {
   id: string;
@@ -346,14 +340,61 @@ export interface Refused {
   refused: string;
 }
 
+export interface ConnectorsApi {
+  health(): Promise<HealthAlert | null>;
+  /** The mailbox Atlas is signed in to; null before the user connects one. */
+  mailAccount(): Promise<ConnectedMailAccount | null>;
+  /** Every tool Atlas can connect, by kind, and where each stands. */
+  connectors(): Promise<ConnectorsRead>;
+  /** Opens a connector's sign-in in the user's browser and resolves once the connection lands, with
+   * the account it reads as; `signal` gives up waiting. `answers`: what its drawer asks first, by
+   * id; `as`: the email to sign in as. Where the sign-in is a code to type on the provider's page,
+   * `shown` is handed the code before the wait, and without `shown` it rejects. */
+  signInTo(
+    id: string,
+    signal: AbortSignal,
+    answers?: Record<string, string>,
+    as?: string,
+    shown?: (code: SignInCode) => void,
+  ): Promise<string | null>;
+  /** Connects one with the key the user pasted (`values.key`, beside what else its drawer asks),
+   * once Atlas has checked it: the connection, or the connector's own words for why not. */
+  connectWithKey(id: string, values: Record<string, string>): Promise<KeyAnswer>;
+  /** A link the user sends their admin to sign in to a connector only an admin may connect. */
+  inviteAdmin(id: string): Promise<AdminLink>;
+  /** Keeps the client ID and secret of the user's own app with a connector's provider, which its
+   * sign-in then goes through; rejects with Atlas's words for why not. */
+  saveOwnApp(id: string, clientId: string, clientSecret: string): Promise<void>;
+  /** Forgets the user's own app with a connector's provider, while nothing is connected. */
+  removeOwnApp(id: string): Promise<void>;
+  /** Connects the account whose token the user's own app with a connector's provider showed,
+   * once Atlas has checked it: the account it reads as; rejects with Atlas's words for why not. */
+  connectOwnApp(id: string, token: string): Promise<string | null>;
+  /** Keeps the user's answers to what a connection asks, by question id. */
+  saveAnswers(id: string, answers: Record<string, string>): Promise<void>;
+  /** Points the user's mail at another account and resolves with it once the switch lands, then
+   * lets the old account go, with `delete` what Atlas read from it; nothing changes until it
+   * does. */
+  switchAccount(id: string, signal: AbortSignal, read: WhatItRead): Promise<string | null>;
+  /** Stops reading a connector and deletes its sign-in or key, and with `delete` what Atlas read
+   * from the account. */
+  disconnect(id: string, read: WhatItRead): Promise<void>;
+  /** The files Atlas takes directly, and the LinkedIn file it last read. */
+  waysIn(): Promise<WaysIn>;
+  /** Reads a CSV export from any CRM into the Rolodex: what landed, or why Atlas won't read it. */
+  addFromCsv(file: File): Promise<CsvRead | Refused>;
+  /** Reads the user's LinkedIn connections file (LinkedIn's zip, or the CSV inside it). */
+  addLinkedInConnections(file: File): Promise<LinkedInRead | Refused>;
+}
+
 /** The connectors' read, for what changes them to read again. */
 export const CONNECTORS_KEY = ["connectors"] as const;
 
 export function useConnectors() {
-  return useQuery(connectorsQuery(useSources()));
+  return useQuery(connectorsQuery(useConnectorsApi()));
 }
 
-export const connectorsQuery = (sources: Pick<AtlasSources, "connectors">) =>
+export const connectorsQuery = (sources: Pick<ConnectorsApi, "connectors">) =>
   queryOptions({
     queryKey: CONNECTORS_KEY,
     queryFn: () => sources.connectors(),
@@ -367,8 +408,8 @@ export const needsYou = (c: Connector) => c.status === "need";
 export const WAYS_IN_KEY = ["ways-in"] as const;
 
 export function useWaysIn() {
-  return useQuery(waysInQuery(useSources()));
+  return useQuery(waysInQuery(useConnectorsApi()));
 }
 
-export const waysInQuery = (sources: Pick<AtlasSources, "waysIn">) =>
+export const waysInQuery = (sources: Pick<ConnectorsApi, "waysIn">) =>
   queryOptions({ queryKey: WAYS_IN_KEY, queryFn: () => sources.waysIn(), ...kept });

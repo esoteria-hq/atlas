@@ -8,7 +8,7 @@ import {
   type MemoryFiles,
   type MemoryLineItem,
 } from "../../api/memory";
-import { useSources } from "../../api/sources";
+import { useMemoryApi } from "../../api/engine-memory";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -188,7 +188,7 @@ function LineEdit({
   file: "about" | "context" | "preferences";
   line: MemoryLineItem;
 }) {
-  const sources = useSources();
+  const memoryApi = useMemoryApi();
   const queries = useQueryClient();
   const offline = useOffline();
   const [draft, setDraft] = useState<string | null>(null);
@@ -202,7 +202,7 @@ function LineEdit({
       setError("This line couldn't be updated. Your words are still here. Refresh and try again.");
       setBusy(false);
     };
-    const fixed = await attempt(sources.fixLine(file, text, draft.trim()));
+    const fixed = await attempt(memoryApi.fixLine(file, text, draft.trim()));
     if (!fixed.ok) return failed();
     setDraft(null);
     const reread = await attempt(queries.invalidateQueries({ queryKey: MEMORY_KEY }));

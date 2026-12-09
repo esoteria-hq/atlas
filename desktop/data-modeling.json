@@ -1,7 +1,5 @@
 {
   "about": "Existing optional-field bags and shadow wire types in desktop/src/. Counts only go down (lint/data-modeling.mjs and scripts/check_changes.py).",
-  "optionalBags": {
-    "src/renderer/api/sources.ts": 1
-  },
+  "optionalBags": {},
   "shadowWireTypes": {}
 }

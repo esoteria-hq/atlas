@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ApprovalCard, CardFile } from "../../../contract/generated";
 import { cardFileId } from "../../api/card-file-sources";
 import { shownOf } from "../../api/engine-reads";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -75,7 +75,7 @@ export function CardFiles({
   off: FilesOff;
 }) {
   const inItsChat = useSessionId() === card.session_id;
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const [viewing, setViewing] = useState<number | null>(null);
   const on = files.flatMap((file, position) =>
     off.takenOff.includes(position) ? [] : [{ file, position }],
@@ -113,7 +113,7 @@ export function CardFiles({
       {viewing !== null && (
         <PictureViewer
           pictures={pictures.map(({ file, position }) =>
-            viewedPicture(sources, {
+            viewedPicture(filesApi, {
               id: cardFileId({ cardId: card.id, index: position, name: file.name }),
               name: file.name,
             }),

@@ -9,7 +9,8 @@ import { useMeetings } from "../../api/meetings";
 import { usePeople } from "../../api/people";
 
 import { TryAgain } from "./TryAgain";
-import { useSources } from "../../api/sources";
+import { useChatApi } from "../../api/chat-engine";
+import { useMeetingsApi, useRecordingActionsApi } from "../../api/live-meetings";
 import { AtlasLine, Page, ReadFailed, type Stat } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -139,7 +140,7 @@ function useMeetingMoves(
   field: RefObject<HTMLTextAreaElement | null>,
 ) {
   const navigator = useNavigator();
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const [tab, setTab] = useState<MeetingTab | null>(opened);
   const [note, setNote] = useState(false);
   const record = view.record;
@@ -161,7 +162,7 @@ function useMeetingMoves(
     takeNote: (words: string): Promise<boolean> | null => {
       if (!note || !record) return null;
       setNote(false);
-      return sources.rateWriteUp(record.id, "down", words).then(
+      return meetingsApi.rateWriteUp(record.id, "down", words).then(
         () => {
           toast("Thanks. Atlas keeps that with the write-up.");
           return true;
@@ -197,7 +198,7 @@ function Meeting({
   const today = useMeetings(todayFrom, todayTo).data?.meetings ?? [];
   const askField = useRef<HTMLTextAreaElement>(null);
   const askerRef = useRef<((words: string) => void) | null>(null);
-  const canAsk = useSources().askAboutPage !== null;
+  const canAsk = useChatApi().askAboutPage !== null;
   const moves = useMeetingMoves(view, opened, askField);
   const { inCall, join } = useJoin(now);
   const [chat, setChat] = useState<HTMLElement | null>(null);
@@ -572,7 +573,7 @@ function Document({
 }
 
 function RetryTranscript({ recordId, onChanged }: { recordId: string; onChanged: () => void }) {
-  const { retryRecording } = useSources();
+  const { retryRecording } = useRecordingActionsApi();
   return (
     <TryAgain
       retry={retryRecording ? () => retryRecording(recordId) : null}
@@ -585,7 +586,7 @@ function RetryTranscript({ recordId, onChanged }: { recordId: string; onChanged:
 }
 
 function RetryWriteUp({ recordId, onChanged }: { recordId: string; onChanged: () => void }) {
-  const { retryWriteUp } = useSources();
+  const { retryWriteUp } = useRecordingActionsApi();
   return (
     <TryAgain
       retry={retryWriteUp ? () => retryWriteUp(recordId) : null}

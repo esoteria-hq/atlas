@@ -2,9 +2,9 @@
 // from old
 // Atlas apps/desktop/src/renderer/lib/api/meetings.ts `MeetingDetail`).
 import { useQuery } from "@tanstack/react-query";
+import { useMeetingsApi } from "./live-meetings";
 import type { CalendarMeeting } from "./meetings";
 import { kept } from "./page-copy";
-import { useSources } from "./sources";
 
 /** One of the user's commitments from the call. */
 export interface Commitment {
@@ -142,10 +142,10 @@ export const RECHECK_MS = 30_000;
  * the page copy, so after a relaunch its page shows the meeting at once rather than "Reading your
  * calendar." for a round trip. */
 export function useMeeting(id: string, landing: (view: MeetingView) => boolean = () => false) {
-  const sources = useSources();
+  const meetings = useMeetingsApi();
   return useQuery({
     queryKey: ["meeting", id],
-    queryFn: () => sources.meeting(id),
+    queryFn: () => meetings.meeting(id),
     ...kept,
     staleTime: 0,
     refetchInterval: ({ state }) =>

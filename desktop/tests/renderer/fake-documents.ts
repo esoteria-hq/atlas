@@ -2,11 +2,11 @@
 import type {
   DocKind,
   DocSummary,
+  DocumentsApi,
   DocumentsList,
   OpenDocument,
   ReaderSection,
 } from "../../src/renderer/api/documents";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 
 export interface FakeDocument extends Partial<DocSummary> {
@@ -102,7 +102,7 @@ export class FakeDocuments {
     );
   }
 
-  get sources(): Pick<AtlasSources, "documents" | "document" | "markDocumentRead"> {
+  get sources(): DocumentsApi {
     return {
       documents: async () => this.list(),
       document: async (id) => this.open(id),

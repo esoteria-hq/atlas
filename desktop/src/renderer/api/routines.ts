@@ -11,17 +11,36 @@ import type {
   RoutineSuggestionView,
   RoutineTrigger,
   RoutineView,
-  RoutineWatch,
 } from "../../contract/generated";
-import { clockWords } from "../../shared/clock-words";
 import type { CardWorth } from "./worth";
 import { type Query, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
 import type { IconName } from "../components/icon";
 import { dateIn } from "../lib/time";
 import { cap, lower } from "../lib/words";
+import {
+  RoutineRefusal,
+  cronSaid,
+  eventSaid,
+  filtersSaid,
+  scheduleSaid,
+  triggerSaid,
+  useRoutinesApi,
+  watchingSaid,
+  zoneSaid,
+} from "./engine-routines";
 import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
-import { type AtlasSources, useSources } from "./sources";
+
+export {
+  RoutineRefusal,
+  cronSaid,
+  eventSaid,
+  filtersSaid,
+  scheduleSaid,
+  triggerSaid,
+  watchingSaid,
+  zoneSaid,
+};
 
 /** Why a run was skipped: the user had it off, the month's budget, no model key, one already
  * running, Atlas still reading the user's mail, a tool it needs isn't connected, or no words for
@@ -45,7 +64,7 @@ export interface RunOutput {
   /** The heading the run gave its card ("3 emails worth a look"); none when it gave none. */
   heading?: string | null;
   /** `said` is only the start of its words, as far as its row shows them closed; the row reads
-   * the rest when it opens (`AtlasSources.runWords`). */
+   * the rest when it opens (`RoutinesApi.runWords`). */
   cut?: boolean;
   /** It checked and found nothing new, so it stayed quiet. */
   quiet?: boolean;
@@ -267,9 +286,42 @@ export type RunAnswer =
   /** Nothing to run on, in Atlas's sentence, and the connector to connect when that is why. */
   | { nothing: string; connect?: string | null };
 
-/** Atlas refused a change to a routine, saying why in its own words (the engine's reason); any
- * other failure leaves it unknown whether the change landed. */
-export class RoutineRefusal extends Error {}
+export interface RoutinesApi {
+  /** The user's routines and the built-in ones, with this week's runs. */
+  routines(): Promise<RoutinesRead>;
+  /** What one run said, whole, as its row says it once open: a run whose listed words are only
+   * their start (`Run.cut`); absent where every run's words come whole. */
+  runWords?(routineId: string, taskId: string): Promise<string>;
+  /** Draft or Off. */
+  setRoutineOn(id: string, on: boolean): Promise<void>;
+  /** Fixes a stuck routine: its answer to the question it asked, or its fix made (Try again);
+   * it runs once. False when it was no longer stuck that way. */
+  fixRoutine?(id: string, answer?: string): Promise<boolean>;
+  stopRoutine?(id: string): Promise<void>;
+  /** Deletes one of the user's own routines; `restoreRoutine` is its Undo. */
+  deleteRoutine(id: string): Promise<void>;
+  restoreRoutine(id: string): Promise<void>;
+  /** Runs it once now, never beside a run already going; `dryRun` runs read-only without
+   * side effects. */
+  runRoutine(id: string, options?: { dryRun?: boolean }): Promise<RunAnswer>;
+  /** Clears the routine's remembered progress and baseline snapshot. */
+  resetRoutineMemory?(id: string): Promise<void>;
+  /** A routine said in a sentence, as Atlas reads it; with `routineId`, as the change to that
+   * saved routine (Edit), which Atlas reads against the instruction it keeps for it. */
+  readRoutine(sentence: string, routineId?: string): Promise<RoutineReading>;
+  /** Saves a routine of the user's own; null once Atlas has it, else what Atlas answered. */
+  saveRoutine(routine: RoutineToSave): Promise<string | null>;
+  /** The routines Atlas suggests; none from an Atlas that suggests none. */
+  routineSuggestions(): Promise<RoutineSuggestion[]>;
+  /** The routines to start from, with whether the apps each needs are connected. */
+  routineTemplates?(): Promise<RoutineTemplate[]>;
+  /** Makes a suggestion a routine of the user's own, as it was suggested or as they changed it
+   * first; a refusal is a RoutineRefusal in Atlas's words. */
+  addSuggestion(id: string, changed?: SuggestionChanges): Promise<void>;
+  /** Atlas won't suggest it again for 30 days; `restoreSuggestion` is its Undo. */
+  dismissSuggestion(id: string): Promise<void>;
+  restoreSuggestion(id: string): Promise<void>;
+}
 
 /** What a routine that can't run again says in place of "off". */
 export const ENDED_WORDS: Record<RoutineEnd, { word: string; line: string }> = {
@@ -291,10 +343,10 @@ const RUNNING_RECHECK_MS = 4_000;
 /** The routines, read again while the page is open (more often while a run the user started is
  * going), or only when an engine that follows them says they changed. */
 export function useRoutines() {
-  return useQuery(routinesQuery(useSources()));
+  return useQuery(routinesQuery(useRoutinesApi()));
 }
 
-export const routinesQuery = (sources: Pick<AtlasSources, "routines">) =>
+export const routinesQuery = (sources: Pick<RoutinesApi, "routines">) =>
   queryOptions({
     queryKey: ROUTINES_KEY,
     queryFn: () => sources.routines(),
@@ -310,13 +362,13 @@ export const routinesQuery = (sources: Pick<AtlasSources, "routines">) =>
   });
 
 /** A run's whole words once its row is `open`, for a row whose words came cut
- * (`AtlasSources.runWords`), else the words it has; `reading` while the rest is on its way. */
+ * (`RoutinesApi.runWords`), else the words it has; `reading` while the rest is on its way. */
 export function useRunWords(
   routineId: string,
   run: { taskId?: string; text: string; cut?: boolean },
   open: boolean,
 ) {
-  const { runWords } = useSources();
+  const { runWords } = useRoutinesApi();
   const { taskId, text } = run;
   const queryFn =
     open && run.cut && taskId && runWords ? () => runWords(routineId, taskId) : skipToken;
@@ -335,10 +387,10 @@ export function useRunWords(
 }
 
 export function useRoutineSuggestions() {
-  return useQuery(routineSuggestionsQuery(useSources()));
+  return useQuery(routineSuggestionsQuery(useRoutinesApi()));
 }
 
-export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSuggestions">) =>
+export const routineSuggestionsQuery = (sources: Pick<RoutinesApi, "routineSuggestions">) =>
   queryOptions({
     queryKey: SUGGESTIONS_KEY,
     queryFn: () => sources.routineSuggestions(),
@@ -347,143 +399,15 @@ export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSugg
 
 /** The templates Atlas lists; none from an Atlas that lists none. */
 export function useRoutineTemplates() {
-  return useQuery(routineTemplatesQuery(useSources()));
+  return useQuery(routineTemplatesQuery(useRoutinesApi()));
 }
 
-export const routineTemplatesQuery = (sources: Pick<AtlasSources, "routineTemplates">) =>
+export const routineTemplatesQuery = (sources: Pick<RoutinesApi, "routineTemplates">) =>
   queryOptions({
     queryKey: TEMPLATES_KEY,
     queryFn: async () => (await sources.routineTemplates?.()) ?? [],
     ...kept,
   });
-
-/** The zone a routine keeps, in the user's words: the place they named, else their own. */
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-/** "Monday", "weekday", "Monday and Thursday", "Monday, Wednesday and Friday"; null for a day
- * field it can't say plainly. */
-function daysSaid(field: string): string | null {
-  if (field === "*" || field === "0-6" || field === "1-7") return "day";
-  if (field === "1-5" || field === "MON-FRI") return "weekday";
-  const days: number[] = [];
-  for (const part of field.split(",")) {
-    const range = /^(\d)-(\d)$/.exec(part);
-    if (range) {
-      for (let d = Number(range[1]); d <= Number(range[2]); d++) days.push(d % 7);
-    } else if (/^\d$/.test(part)) days.push(Number(part) % 7);
-    else return null;
-  }
-  const named = [...new Set(days)]
-    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
-    .flatMap((d) => DAYS[d] ?? []);
-  return named.length ? listSaid(named, "and") : null;
-}
-
-/** A routine's five-field schedule in words ("Every Friday at 4 pm", "Every weekday at 8 am"); null
- * when it isn't one of those. */
-export function cronSaid(cron: string): string | null {
-  const [minute = "", hour = "", dom = "", month = "", dow = "", ...more] = cron
-    .trim()
-    .split(/\s+/);
-  if (more.length || !dow) return null;
-  if (/^\d+$/.test(minute) && hour === "*" && dom === "*" && month === "*" && dow === "*")
-    return Number(minute) === 0 ? "Every hour" : `Every hour at ${Number(minute)} past`;
-  if (!/^\d+$/.test(minute) || !/^\d+$/.test(hour) || month !== "*") return null;
-  const at = clockWords(Number(hour), Number(minute));
-  if (dom === "*") {
-    const days = daysSaid(dow.toUpperCase());
-    return days ? `Every ${days} at ${at}` : null;
-  }
-  if (/^\d+$/.test(dom) && dow === "*") {
-    const n = Number(dom);
-    const th =
-      n % 10 === 1 && n !== 11
-        ? "st"
-        : n % 10 === 2 && n !== 12
-          ? "nd"
-          : n % 10 === 3 && n !== 13
-            ? "rd"
-            : "th";
-    return `On the ${n}${th} of each month at ${at}`;
-  }
-  return null;
-}
-
-/** A schedule as the user reads it: in words, or "On its own schedule" for one Atlas can't say. */
-export const scheduleSaid = (cron: string) => cronSaid(cron) ?? "On its own schedule";
-
-export function zoneSaid(timezone: string | null | undefined): string {
-  return timezone ?? "your time zone, wherever you are";
-}
-
-/** What starts a routine an app event or GitHub starts, in the user's words, with who and what an
- * email or Slack routine waits for ("On a source change, from Kofi or acme.com, about “the field
- * visit”") and the pull request or Repository GitHub's events are in ("On GitHub, pull request
- * #12 in acme/site"); undefined for a timed one. */
-export function eventSaid(trigger: RoutineTrigger | null | undefined): string | undefined {
-  if (trigger?.kind === "github") {
-    return trigger.pr
-      ? `On GitHub, pull request #${trigger.pr} in ${trigger.repo}`
-      : `On GitHub events in ${trigger.repo}`;
-  }
-  if (trigger?.kind !== "event") return undefined;
-  if (trigger.source === "custom.webhook") return "On a verified webhook";
-  const filters = filtersSaid(trigger).map(({ term, value }) => `${term.toLowerCase()} ${value}`);
-  return ["On a source change", ...filters].join(", ");
-}
-
-/** An email or Slack routine's filters in words, each only when set: From "Kofi or acme.com",
- * About "“the field visit”"; none for any other trigger. */
-export function filtersSaid(
-  trigger: RoutineTrigger | null | undefined,
-): { term: "From" | "About"; value: string }[] {
-  if (trigger?.kind !== "event") return [];
-  const from = trigger.sent_by ?? [];
-  return [
-    ...(from.length ? [{ term: "From" as const, value: listSaid(from, "or") }] : []),
-    ...(trigger.about ? [{ term: "About" as const, value: `“${trigger.about}”` }] : []),
-  ];
-}
-
-/** Names as a sentence lists them: "A", "A or B", "A, B and C". */
-function listSaid(names: readonly string[], last: "and" | "or"): string {
-  return names.length > 1
-    ? `${names.slice(0, -1).join(", ")} ${last} ${names.at(-1)}`
-    : names.join("");
-}
-
-type WatchOfKind = { [W in RoutineWatch as W["kind"]]: W };
-
-const WATCH_SAID: { [K in keyof WatchOfKind]: (watch: WatchOfKind[K]) => string } = {
-  page: (watch) => watch.url.replace(/^https:\/\//, ""),
-  feed: () => "a feed",
-  hacker_news: (watch) => `Hacker News (${watch.value})`,
-  mail: (watch) =>
-    watch.sent_by?.length ? `mail from ${listSaid(watch.sent_by, "or")}` : "new mail",
-  web: (watch) => `the web for “${watch.query}”`,
-};
-
-function watchSaid<K extends keyof WatchOfKind>(kind: K, watch: WatchOfKind[K]): string {
-  return WATCH_SAID[kind](watch);
-}
-
-/** The pages, feeds, mailboxes and web topics a schedule watches, as "watching
- * acme.com/pricing and a feed"; empty for one that watches none. */
-export function watchingSaid(trigger: RoutineTrigger | null | undefined): string {
-  if (trigger?.kind !== "schedule" || !trigger.watches?.length) return "";
-  const named = trigger.watches.map((watch) => watchSaid(watch.kind, watch));
-  return `watching ${listSaid(named, "and")}`;
-}
-
-/** When a routine runs, as its row says it: "Every Friday at 4 pm (your time zone, wherever you
- * are)", with what it watches; "On a source change" or "Once" for the others. */
-export function triggerSaid(trigger: RoutineTrigger | null | undefined): string {
-  if (trigger?.kind === "schedule") {
-    const watching = watchingSaid(trigger);
-    return `${scheduleSaid(trigger.cron)} (${zoneSaid(trigger.timezone)})${watching ? `, ${watching}` : ""}`;
-  }
-  return eventSaid(trigger) ?? "Once";
-}
 
 /** A routine's end date in words ("Oct 31, 2026"), on the clock of `zone` when given, else this
  * computer's; null for one that doesn't end. */

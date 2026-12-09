@@ -8,7 +8,7 @@ import {
   refusedInWords,
   vaultSaid,
 } from "../../api/memory";
-import { useSources } from "../../api/sources";
+import { useMemoryApi } from "../../api/engine-memory";
 import { usePassingStatus } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
@@ -32,7 +32,7 @@ function failedWords(error: unknown): string {
 }
 
 export function useOverviewChanges() {
-  const sources = useSources();
+  const memoryApi = useMemoryApi();
   const queries = useQueryClient();
   const offline = useOffline();
   const [edit, setEdit] = useState<{ point: MemoryPointItem; text: string } | null>(null);
@@ -75,27 +75,27 @@ export function useOverviewChanges() {
     save: () =>
       change(async () => {
         if (!edit || !edit.text.trim()) return;
-        await sources.editMemory(edit.point.id, edit.text.trim());
+        await memoryApi.editMemory(edit.point.id, edit.text.trim());
         setEdit(null);
         setSaid("Memory updated.");
       }),
     remove: (point: MemoryPointItem) =>
       change(async () => {
-        const undo = await sources.removeMemory(point.id);
+        const undo = await memoryApi.removeMemory(point.id);
         setGone((all) => [...all, { point, undo }]);
         setSaid("Removed. Undo puts it back.");
         if (edit?.point.id === point.id) setEdit(null);
       }),
     undo: (removed: Removed) =>
       change(async () => {
-        await sources.restoreMemory(removed.undo);
+        await memoryApi.restoreMemory(removed.undo);
         setGone((all) => all.filter((g) => g !== removed));
         setSaid("Memory restored.");
       }),
     remember: async (where: "you" | "remembered", text: string) => {
       let kept = false;
       await change(async () => {
-        await sources.addLine(where === "you" ? "about" : "business", text);
+        await memoryApi.addLine(where === "you" ? "about" : "business", text);
         kept = true;
         setSaid("Remembered.");
       });

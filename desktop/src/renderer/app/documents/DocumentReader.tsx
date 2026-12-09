@@ -22,7 +22,7 @@ import { FileKeys } from "../files/FileKeys";
 import { FileBody } from "../files/FileView";
 import { PictureViewer } from "../files/PictureViewer";
 import { isPictureNamed, viewedPicture } from "../files/viewed-pictures";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { docIcon, headingOf, topLine } from "./documents-words";
 
 const GLYPH: Record<string, IconName> = {
@@ -336,7 +336,7 @@ function SectionFiles({
   files: DocFile[];
   onOpenFile: (file: DocFile) => void;
 }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const [viewing, setViewing] = useState<number | null>(null);
   const pictures = files.filter((file) => isPictureNamed(file.name));
   return (
@@ -361,7 +361,7 @@ function SectionFiles({
       </ul>
       {viewing !== null && (
         <PictureViewer
-          pictures={pictures.map((file) => viewedPicture(sources, file))}
+          pictures={pictures.map((file) => viewedPicture(filesApi, file))}
           at={viewing}
           onClose={() => setViewing(null)}
         />

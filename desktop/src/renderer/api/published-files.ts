@@ -1,12 +1,40 @@
 // Published files as the engine keeps them: metadata, bounded bytes, and a Drive file as it is now.
-import { answerOf } from "../../shared/engine-client";
-import type { EngineClient } from "../../shared/engine-client";
+import { answerOf, type EngineClient } from "../../shared/engine-client";
 import { queryOptions } from "@tanstack/react-query";
 import type { ArtifactView } from "../../contract/generated";
+import { normalPath } from "../lib/cloud-path";
+import { onTheWeb } from "../lib/platform";
+import { withCardFiles } from "./card-file-sources";
+import { defineEngineApi, useEngineApi } from "./engine-api";
+import type { Downloaded, FilesApi, OpenFile } from "./files";
+import { onThisMac, throughAtlas, withMacFiles } from "./mac-file-sources";
 import { kept } from "./page-copy";
-import type { AtlasSources } from "./sources";
-import type { Downloaded, OpenFile } from "./files";
-import { sessionFileOf } from "./session-files";
+import { withSentFiles } from "./sent-file-sources";
+import type { SessionFile } from "./session-files";
+
+/** A published file as a file card shows it. */
+export const sessionFileOf = (file: ArtifactView): SessionFile => ({
+  id: file.id,
+  name: file.name,
+  kind: file.kind,
+  bytes: file.size,
+  mediaType: file.media_type,
+  sourcePath: file.source_path ? normalPath(file.source_path) : null,
+  replyId: file.reply_id === null ? null : `s${file.reply_id}`,
+  madeAt: file.created_at,
+  driveFile: file.drive_file ?? null,
+  driveRemoved: file.drive_problem === "removed",
+  unfinished: unfinishedOf(file.verification ?? null),
+  plan: file.storyboard ?? false,
+});
+
+/** A file's checks as one outcome, as the engine counts them (`Verification.outcome`). */
+function unfinishedOf(checks: ArtifactView["verification"]): SessionFile["unfinished"] {
+  if (!checks) return null;
+  const statuses = [checks.structure, checks.content, checks.layout, checks.calculation];
+  if (statuses.includes("failed")) return "failed";
+  return statuses.includes("unavailable") ? "not_run" : null;
+}
 
 /** The chat a file belongs to: for a Subagent's file, the chat that started the Subagent. Make's
  * Change and Open the chat go there, and a Canvas's reply. */
@@ -32,7 +60,7 @@ export const openFile = (file: ArtifactView): OpenFile => ({
 
 const decoded = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
-export type PublishedFileKeys =
+type PublishedFileKeys =
   | "file"
   | "fileBytes"
   | "fileDownload"
@@ -51,9 +79,9 @@ export type PublishedFileKeys =
   | "saveFileToDrive"
   | "sessionFiles";
 
-/** The files group as the engine keeps them, before the Mac, sent and card routes
- * (`engine-sources.ts`) lay their ids over it. */
-export function publishedFileSources(engine: EngineClient): Pick<AtlasSources, PublishedFileKeys> {
+/** The files group as the engine keeps them, before the Mac, sent and card routes lay their ids
+ * over it. */
+export function publishedFileSources(engine: EngineClient): Pick<FilesApi, PublishedFileKeys> {
   const download = async (id: string): Promise<Downloaded> => {
     let chunk = await engine.request("artifact.read", { id, offset: 0 });
     const { size, digest, name, drive_state: drive } = chunk;
@@ -161,6 +189,20 @@ export function publishedFileSources(engine: EngineClient): Pick<AtlasSources, P
       };
     },
   };
+}
+
+export const filesApi = defineEngineApi<FilesApi>("files", (engine) =>
+  withCardFiles(
+    engine,
+    withSentFiles(
+      engine,
+      withMacFiles(publishedFileSources(engine), onTheWeb() ? throughAtlas(engine) : onThisMac),
+    ),
+  ),
+);
+
+export function useFilesApi(): FilesApi {
+  return useEngineApi(filesApi);
 }
 
 /** Every file Atlas published, across chats, and how full its file space is: Make's gallery. */

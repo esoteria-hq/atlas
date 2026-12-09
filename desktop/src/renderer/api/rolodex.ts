@@ -3,7 +3,7 @@
 import type { RolodexPageEntry, RolodexTab } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import type { Band, Person, PersonRelationship } from "./people";
-import type { AtlasSources } from "./sources";
+import type { RolodexApi } from "./rolodex-pages";
 
 const BANDS: Record<RolodexTab, Band> = {
   clients: "clients",
@@ -48,7 +48,7 @@ export function personOf(page: RolodexPageEntry): Person {
   };
 }
 
-export function rolodexSources(engine: EngineClient): Pick<AtlasSources, "people"> {
+export function rolodexSources(engine: EngineClient): Pick<RolodexApi, "people"> {
   return {
     people: async (named) => {
       const read = await engine.request("rolodex.pages", { named: [...named] });

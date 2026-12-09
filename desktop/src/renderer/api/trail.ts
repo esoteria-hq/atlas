@@ -8,8 +8,8 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useEngine } from "./engine-context";
+import { useTrailApi } from "./engine-trail";
 import { followed } from "./followed-pages";
-import { type AtlasSources, useSources } from "./sources";
 import type { FinancialView, TrailByKind, TrailKind, TrailUndo } from "../../contract/generated";
 import type { CardWorth } from "./worth";
 
@@ -136,11 +136,19 @@ export interface TrailPage {
   unreadable: string[];
 }
 
+export interface TrailApi {
+  /** The Trail, newest first; `before` reads the page that starts there; `words` narrows it to
+   * the records they find. */
+  trail(before: string | null, words?: string): Promise<TrailPage>;
+  /** The user has seen these Trail records (by id): they stop being raised. */
+  markTrailRead(ids: readonly string[]): Promise<void>;
+}
+
 /** The Trail, a page at a time; `fetchNextPage` reads further back. `words` narrows it to the
  * records they find, the last list shown while those are read. */
 export function useTrail(words = "") {
   useTrailFollowsCards();
-  return useInfiniteQuery(trailQuery(useSources(), words));
+  return useInfiniteQuery(trailQuery(useTrailApi(), words));
 }
 
 function useTrailFollowsCards() {
@@ -158,7 +166,7 @@ function useTrailFollowsCards() {
 
 /** The Trail's read; the whole Trail is kept in the page copy and followed (pages.changed
  * "trail"), a Find's records aren't. */
-export function trailQuery(sources: Pick<AtlasSources, "trail">, words = "") {
+export function trailQuery(sources: Pick<TrailApi, "trail">, words = "") {
   const find = words.trim();
   return infiniteQueryOptions({
     queryKey: ["trail", find],

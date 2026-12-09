@@ -1,7 +1,7 @@
 // The user's invite form, written to the selected account's primary calendar.
 import { type FormEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSources } from "../../api/sources";
+import { useMeetingsApi } from "../../api/live-meetings";
 import { OpenLayer } from "../../components/open-layer";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
@@ -26,7 +26,7 @@ interface NewMeetingProps {
   onClose: () => void;
 }
 function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const navigator = useNavigator();
   const queries = useQueryClient();
   const [first] = useState(() => firstStart(day, new Date()));
@@ -40,7 +40,7 @@ function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
   const [checked, setChecked] = useState("");
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!sources.createMeeting || submitting.current) return;
+    if (!meetingsApi.createMeeting || submitting.current) return;
     const fields = new FormData(event.currentTarget);
     const from = new Date(start),
       to = new Date(end);
@@ -64,7 +64,7 @@ function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
       setProblem(error instanceof Error ? error.message : "Atlas couldn't create this meeting.");
       done();
     };
-    const read = await attempt(sources.meetings(from.getTime(), to.getTime()));
+    const read = await attempt(meetingsApi.meetings(from.getTime(), to.getTime()));
     if (!read.ok) return failed(read.error);
     const overlaps =
       read.value?.meetings.filter(
@@ -95,7 +95,7 @@ function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
     if (submission.current.signature !== signature)
       submission.current = { signature, id: crypto.randomUUID() };
     const made = await attempt(
-      sources.createMeeting({ ...invite, request_id: submission.current.id }),
+      meetingsApi.createMeeting({ ...invite, request_id: submission.current.id }),
     );
     if (!made.ok) return failed(made.error);
     const reread = await attempt(queries.invalidateQueries({ queryKey: ["meetings"] }));

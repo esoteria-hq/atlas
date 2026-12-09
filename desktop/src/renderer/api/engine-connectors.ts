@@ -1,21 +1,6 @@
-// The Connectors page's sources the engine serves: its connectors and the user's connections
-// under each (connector.list) as the page's tiles, with the last sign-in that didn't connect
-// (connection.list's sign_in_problem); a sign-in started by the engine (connection.start, given
-// what its drawer asks first: an app at the user's own address, that address, and, while Atlas
-// runs on another computer, the port of main's sign-in relay), opened in the user's browser
-// through the bridge (at the one host the engine named, for an app at the user's own address),
-// or for a sign-in by a code to type on the provider's page (GitHub's) that code handed to the
-// drawer, and watched until it lands or comes back unconnected; a
-// key the engine tests and keeps (connection.add_key) and the answers a connection asks for
-// (connection.update); a link for the user's admin to sign in with instead (connection.invite);
-// the user's own app with a provider, for an Atlas with no app of Esoteria's there, saved or
-// removed (connector.own_app.save, connector.own_app.remove), or the token it showed pasted where
-// the provider's sign-in can't come back to this Atlas (connector.own_app.connect);
-// removing a connection (connection.remove); switching the user's one mailbox to another account
-// (a sign-in beside it, then the old one removed); and the health line: Atlas's AI model when it
-// can't be called (model.health), else the first connection that stopped working, else Atlas's
-// Chrome that can't start (browser.health).
-import { answerOf } from "../../shared/engine-client";
+// Engine-backed Connectors API: connector list, sign-in (OAuth, device code, API key, own app,
+// admin invite), connection updates/removal, account switching, mailbox lookup, and health alerts.
+import { answerOf, type EngineClient } from "../../shared/engine-client";
 import type {
   ConnectionAddKeyResult,
   ConnectionView,
@@ -31,39 +16,40 @@ import type {
 } from "../../contract/generated";
 import type { OwnSignIn } from "../../preload/bridge";
 import { heldOn, NO_AI } from "../../shared/no-ai";
-import type { EngineClient } from "./index";
-import {
-  type Connector,
-  type ShelfMeta,
-  type ConnectorsRead,
-  type HowItConnects,
-  type KeyAnswer,
-  type KeyField,
-  type KeyInstead,
-  type OwnApp,
-  type PastedKeys,
-  type SignInCode,
-  SignInNotConnected,
-  signsInBuiltIn,
-  signsInNow,
-  type WhatItRead,
+import type {
+  Connector,
+  ConnectorsApi,
+  ShelfMeta,
+  ConnectorsRead,
+  HowItConnects,
+  KeyAnswer,
+  KeyField,
+  KeyInstead,
+  OwnApp,
+  PastedKeys,
+  SignInCode,
+  WhatItRead,
 } from "./connectors";
-import type { AtlasSources, HealthAlert, ModelHealthAlert } from "./sources";
+import { csvSources } from "./csv-upload";
+import { defineEngineApi, useEngineApi } from "./engine-api";
+import type { HealthAlert, ModelHealthAlert } from "./health";
+import { linkedInSources } from "./linkedin-upload";
 import { every } from "../lib/timers";
 
-/** The sources that come from the engine in every build, sample data or not. */
-export type EngineServed =
-  | "connectors"
-  | "signInTo"
-  | "connectWithKey"
-  | "inviteAdmin"
-  | "saveOwnApp"
-  | "removeOwnApp"
-  | "connectOwnApp"
-  | "saveAnswers"
-  | "switchAccount"
-  | "disconnect"
-  | "health";
+/** Whether the sign-in goes through Esoteria's desktop app: it is there, and no own app's client
+ * is saved in its place (a pasted token is a connection of its own, so it never is). */
+export function signsInBuiltIn(app: OwnApp): boolean {
+  return app.builtIn && (app.kind === "token" || app.clientId === null);
+}
+
+/** Whether Connect signs in at once: no own app is asked for, Esoteria's desktop app signs in, or
+ * the user's own app's client is saved. */
+export function signsInNow(app: OwnApp | null): boolean {
+  return !app || signsInBuiltIn(app) || (app.kind === "client" && app.clientId !== null);
+}
+
+/** A sign-in the provider sent back without connecting: the connector's tiles carry why. */
+export class SignInNotConnected extends Error {}
 
 const SHELVES: Record<EngineShelf, Omit<ShelfMeta, "id">> = {
   mail_and_calendar: { name: "Mail and calendar", icon: "mail" },
@@ -289,7 +275,7 @@ export function engineConnectors({
   openSignIn: (url: string, own?: OwnSignIn) => Promise<void>;
   /** Where main's sign-in relay listens while Atlas runs on another computer; null otherwise. */
   signInRelay?: () => Promise<number | null>;
-}): Pick<AtlasSources, EngineServed> {
+}): Omit<ConnectorsApi, "waysIn" | "addFromCsv" | "addLinkedInConnections"> {
   const list = async () => (await engine.request("connector.list", {})).connectors;
   const remove = async (id: string, read: WhatItRead) => {
     await engine.once("connection.remove", {
@@ -411,9 +397,27 @@ export function engineConnectors({
       return account(landed);
     },
     disconnect: remove,
+    mailAccount: async () => {
+      const { mailbox } = await engine.request("rep.get", {});
+      return mailbox ? { provider: mailbox.provider, account: mailbox.address } : null;
+    },
     health: async () =>
       (await modelHealth(engine)) ?? healthOf(await list()) ?? (await browserHealth(engine)),
   };
+}
+
+export const connectorsApi = defineEngineApi<ConnectorsApi>("connectors", (engine) => ({
+  ...engineConnectors({
+    engine,
+    openSignIn: (...page) => window.atlas.openSignIn(...page),
+    signInRelay: () => window.atlas.signInRelay(),
+  }),
+  ...csvSources(engine),
+  ...linkedInSources(engine),
+}));
+
+export function useConnectorsApi(): ConnectorsApi {
+  return useEngineApi(connectorsApi);
 }
 
 function keyAnswer({ connection, refused, guesses, setup }: ConnectionAddKeyResult): KeyAnswer {

@@ -5,7 +5,7 @@ import type { AutoReviewSettings } from "../../../contract/generated";
 import { failureWords } from "../../../shared/engine-client";
 import { AUTO_REVIEW_KEY, useAutoReview, useAutoReviewChange } from "../../api/auto-review";
 import { useEngine } from "../../api/engine-context";
-import { useSources } from "../../api/sources";
+import { useTrailApi } from "../../api/engine-trail";
 import type { TrailEntry } from "../../api/trail";
 import {
   CardFoot,
@@ -145,10 +145,10 @@ function useSavedRule(words: string | null | undefined): string | null {
 }
 
 function useSeenOnOpening(id: string) {
-  const sources = useSources();
+  const trailApi = useTrailApi();
   useEffect(() => {
-    sources.markTrailRead([id]).catch(() => undefined);
-  }, [sources, id]);
+    trailApi.markTrailRead([id]).catch(() => undefined);
+  }, [trailApi, id]);
 }
 
 function AskFirst({ record }: { record: TrailEntry }) {

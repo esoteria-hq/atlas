@@ -4,7 +4,7 @@ import { atom } from "nanostores";
 import { type CSSProperties, use, useEffect, useRef, useState } from "react";
 import { useFile } from "../../api/files";
 import { useEngine } from "../../api/engine-context";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon, type IconName } from "../../components/icon";
 import { Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
@@ -227,11 +227,11 @@ function FileKeys({ file }: { file: PaneFile }) {
 }
 
 function SentFileKeys({ file }: { file: PaneFile }) {
-  const sources = useSources();
+  const files = useFilesApi();
   const [busy, setBusy] = useState(false);
   const download = async () => {
     setBusy(true);
-    await downloadFile(sources, file);
+    await downloadFile(files, file);
     setBusy(false);
   };
   return (
@@ -243,7 +243,7 @@ function SentFileKeys({ file }: { file: PaneFile }) {
 }
 
 function MacFileKeys({ path, name }: { path: string; name: string }) {
-  const mac = useSources().macFiles;
+  const mac = useFilesApi().macFiles;
   const open = async (how: "app" | "finder") => {
     if (!(await window.atlas.mac.openFile(path, how))) toast(`Atlas couldn't open ${name}.`);
   };
@@ -272,13 +272,13 @@ function MacFileKeys({ path, name }: { path: string; name: string }) {
 }
 
 function MadeFileKeys({ file }: { file: PaneFile }) {
-  const sources = useSources();
+  const files = useFilesApi();
   const opened = useFile(file.id).data;
   const [busy, setBusy] = useState(false);
   const downloading = downloadWords(opened ?? file);
   const download = async () => {
     setBusy(true);
-    await downloadFile(sources, opened ?? file);
+    await downloadFile(files, opened ?? file);
     setBusy(false);
   };
   return (

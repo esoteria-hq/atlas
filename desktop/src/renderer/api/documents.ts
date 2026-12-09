@@ -2,8 +2,9 @@
 // and
 // the read stamp (ported from old Atlas apps/desktop/src/renderer/lib/api/documents.ts).
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Backs, useBacks } from "./backs";
+import { useDocumentsApi } from "./engine-documents";
 import { followed } from "./followed-pages";
-import { type AtlasSources, useSources } from "./sources";
 import type { DocumentSummary } from "../../contract/generated";
 import type { Link } from "./trail";
 
@@ -133,34 +134,43 @@ export interface OpenDocument {
   briefId?: string;
 }
 
-export function useDocuments() {
-  return useQuery(documentsQuery(useSources()));
+export interface DocumentsApi {
+  documents(): Promise<DocumentsList>;
+  /** One document for the reader; null when it isn't kept any more. */
+  document(id: string): Promise<OpenDocument | null>;
+  /** Stamps it read; resolves with when (ISO). */
+  markDocumentRead(id: string): Promise<string>;
 }
 
-export const documentsQuery = (sources: Pick<AtlasSources, "documents" | "backs">) =>
+export function useDocuments() {
+  return useQuery(documentsQuery(useDocumentsApi(), useBacks()));
+}
+
+export const documentsQuery = (api: Pick<DocumentsApi, "documents">, backs: Backs) =>
   queryOptions({
     queryKey: ["documents"],
-    queryFn: () => sources.documents(),
-    ...followed("documents", sources.backs.briefs ? 5000 : false),
+    queryFn: () => api.documents(),
+    ...followed("documents", backs.briefs ? 5000 : false),
   });
 
 /** One document for the reader; null data when it isn't kept any more. */
 export function useDocument(id: string) {
-  const sources = useSources();
+  const api = useDocumentsApi();
+  const backs = useBacks();
   return useQuery({
     queryKey: ["document", id],
-    queryFn: () => sources.document(id),
-    refetchInterval: sources.backs.briefs ? 5000 : false,
+    queryFn: () => api.document(id),
+    refetchInterval: backs.briefs ? 5000 : false,
   });
 }
 
 /** Stamp a document read: every list says so at once, and Home lets it go. A stamp that fails
  * (offline) leaves it unread until it is opened again. */
 export function useMarkRead() {
-  const sources = useSources();
+  const api = useDocumentsApi();
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => sources.markDocumentRead(id),
+    mutationFn: (id: string) => api.markDocumentRead(id),
     onSuccess: (at, id) => {
       queries.setQueryData<DocumentsList>(["documents"], (list) => list && noteRead(list, id, at));
       queries.setQueryData<OpenDocument | null>(["document", id], (open) =>

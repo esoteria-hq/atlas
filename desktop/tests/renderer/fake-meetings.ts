@@ -1,7 +1,6 @@
 // A fake of the user's calendar behind the sources; every window read and every change is recorded.
 import type { MeetingView } from "../../src/renderer/api/meeting";
-import type { CalendarMeeting } from "../../src/renderer/api/meetings";
-import type { AtlasSources } from "../../src/renderer/api/sources";
+import type { CalendarMeeting, MeetingsApi } from "../../src/renderer/api/meetings";
 
 export class FakeMeetings {
   /** Every window asked for, as [from, to]. */
@@ -30,7 +29,7 @@ export class FakeMeetings {
     };
   }
 
-  get sources(): Partial<AtlasSources> {
+  get sources(): Partial<MeetingsApi> {
     const note = (call: string) => {
       this.calls.push(call);
     };

@@ -2,8 +2,9 @@
 // connected.
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { MailProvider } from "../../contract/generated";
+import type { ConnectorsApi } from "./connectors";
+import { useConnectorsApi } from "./engine-connectors";
 import { kept } from "./page-copy";
-import { type AtlasSources, useSources } from "./sources";
 
 export type { MailProvider };
 
@@ -16,8 +17,8 @@ export interface ConnectedMailAccount {
 export const MAIL_ACCOUNT_KEY = ["mail-account"] as const;
 
 export function useMailAccount() {
-  return useQuery(mailAccountQuery(useSources()));
+  return useQuery(mailAccountQuery(useConnectorsApi()));
 }
 
-export const mailAccountQuery = (sources: Pick<AtlasSources, "mailAccount">) =>
+export const mailAccountQuery = (sources: Pick<ConnectorsApi, "mailAccount">) =>
   queryOptions({ queryKey: MAIL_ACCOUNT_KEY, queryFn: () => sources.mailAccount(), ...kept });

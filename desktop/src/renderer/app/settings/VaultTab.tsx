@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useState } from "react";
 import type { ContactDetails, VaultEntry, VaultLogin } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
+import { useVaultApi } from "../../api/engine-vault";
 import { useSelfHosted } from "../../api/self-hosted";
-import { useSources } from "../../api/sources";
 import { DrawerField, DrawerFields, DrawerText } from "../../components/drawer";
 import { Empty, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -35,9 +35,9 @@ const entryName = (entry: VaultEntry) =>
       : (entry.contact?.label ?? "");
 
 export function VaultTab() {
-  const sources = useSources();
+  const vault = useVaultApi();
   const selfHosted = useSelfHosted();
-  const read = useQuery(vaultQuery(sources));
+  const read = useQuery(vaultQuery(vault));
   const offline = useOffline();
   const [sub, setSub] = useState<VaultSub>("logins");
   const [query, setQuery] = useState("");
@@ -317,7 +317,7 @@ function EntryDrawer({
   editing: Extract<Editing, { kind: "new" | "edit" }>;
   onClose: () => void;
 }) {
-  const sources = useSources();
+  const vault = useVaultApi();
   const saved = editing.kind === "edit" ? editing.contact : null;
   const [draft, setDraft] = useState(() => draftOf(saved));
   const details = detailsOf(draft);
@@ -327,8 +327,8 @@ function EntryDrawer({
       ready={savable(details)}
       write={() =>
         editing.kind === "edit"
-          ? sources.editVaultEntry({ id: editing.entry.id, details })
-          : sources.saveVaultEntry(details)
+          ? vault.editVaultEntry({ id: editing.entry.id, details })
+          : vault.saveVaultEntry(details)
       }
       done={`Saved ${details.label} in your Vault.`}
       onClose={onClose}
@@ -366,7 +366,7 @@ function ContactFields({
 }
 
 function RemoveEntry({ entry, onClose }: { entry: VaultEntry; onClose: () => void }) {
-  const sources = useSources();
+  const vault = useVaultApi();
   const offline = useOffline();
   const { busy, run } = useVaultWrite(onClose);
   return (
@@ -380,7 +380,7 @@ function RemoveEntry({ entry, onClose }: { entry: VaultEntry; onClose: () => voi
       onKeep={onClose}
       onGo={() =>
         void run({
-          write: () => sources.removeVaultEntry(entry.id),
+          write: () => vault.removeVaultEntry(entry.id),
           done: `Removed ${entryName(entry)} from your Vault.`,
           failed: "Atlas could not remove that. Nothing changed.",
         })

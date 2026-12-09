@@ -1,7 +1,7 @@
 // A web page Atlas made, running sealed (docs/adr/2026-10-12-web-page-previews-run-sealed.md).
 import { useQuery } from "@tanstack/react-query";
 import type { OpenFile } from "../../api/files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 
 export const isWebPage = (file: {
   name: string;
@@ -10,11 +10,11 @@ export const isWebPage = (file: {
 }) => (file.meta?.mediaType ?? file.mediaType) === "text/html" || /\.html?$/i.test(file.name);
 
 export function SealedPage({ file }: { file: OpenFile }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const served = useQuery({
     queryKey: ["sealed-page", file.id],
     queryFn: async () =>
-      window.atlas.pages.serve(new TextDecoder().decode(await sources.fileBytes(file.id))),
+      window.atlas.pages.serve(new TextDecoder().decode(await filesApi.fileBytes(file.id))),
     staleTime: Infinity,
     gcTime: 0,
   });

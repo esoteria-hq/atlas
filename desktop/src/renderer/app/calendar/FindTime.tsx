@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { Busy, FreeBusyRead, MeetingsRead } from "../../api/meetings";
 import type { Person } from "../../api/people";
-import { useSources } from "../../api/sources";
+import { useMeetingsApi } from "../../api/live-meetings";
 import { usd } from "../../api/worth";
 import { Icon } from "../../components/icon";
 import { OpenLayer } from "../../components/open-layer";
@@ -71,7 +71,7 @@ export function FindTime({
   onClose: () => void;
   onByHand: () => void;
 }) {
-  const sources = useSources();
+  const meetingsApi = useMeetingsApi();
   const navigator = useNavigator();
   const queries = useQueryClient();
   const [guests, setGuests] = useState<string[]>([]);
@@ -89,12 +89,12 @@ export function FindTime({
   const from = dayStart(now);
   const own = useQuery({
     queryKey: ["meetings", "find-time", from],
-    queryFn: () => sources.meetings(from, from + RANGE_MS),
+    queryFn: () => meetingsApi.meetings(from, from + RANGE_MS),
   });
   const theirs = useQuery({
     queryKey: ["free-time", from, guests, account?.id],
-    queryFn: () => sources.freeTime?.(guests, from, from + RANGE_MS, account?.id) ?? null,
-    enabled: !!sources.freeTime,
+    queryFn: () => meetingsApi.freeTime?.(guests, from, from + RANGE_MS, account?.id) ?? null,
+    enabled: !!meetingsApi.freeTime,
   });
   const busyRead = theirs.data ?? null;
 
@@ -103,7 +103,7 @@ export function FindTime({
   const fullName = (g: string) => byEmail(g)?.name ?? found[g] ?? null;
   const nameOf = (g: string) => firstName(fullName(g), g);
   const names = guests.map(nameOf);
-  const settled = !!sources.freeTime && !theirs.isPending;
+  const settled = !!meetingsApi.freeTime && !theirs.isPending;
   const seen = settled ? guests.filter((g) => busyRead?.guests[g]) : [];
   const unseen = settled ? guests.filter((g) => !busyRead?.guests[g]) : [];
   const seenNames = seen.map(nameOf);
@@ -147,7 +147,7 @@ export function FindTime({
 
   const book = async (by: DecisionBy) => {
     const block = picked[0];
-    if (!block || !sources.createMeeting || busy) return;
+    if (!block || !meetingsApi.createMeeting || busy) return;
     setBusy(true);
     setProblem("");
     const notMade = (error: unknown) => {
@@ -155,7 +155,7 @@ export function FindTime({
       setBusy(false);
     };
     const made = await attempt(
-      sources.createMeeting({
+      meetingsApi.createMeeting({
         title: title.trim() || defaultTitle,
         start: block.start.toISOString(),
         end: block.end.toISOString(),
@@ -185,11 +185,11 @@ export function FindTime({
     setBusy(false);
   };
   const offer = async () => {
-    if (!sources.offerTimes || offering) return;
+    if (!meetingsApi.offerTimes || offering) return;
     setOffering(true);
     setProblem("");
     const offered = await attempt(
-      sources.offerTimes({
+      meetingsApi.offerTimes({
         guests,
         blocks: picked.map((b) => ({ start: b.start.toISOString(), end: b.end.toISOString() })),
         duration_minutes: minutes,
@@ -266,7 +266,7 @@ export function FindTime({
               ? null
               : !guests.length
                 ? "Your free times. Pick one, or up to three to offer."
-                : !sources.freeTime
+                : !meetingsApi.freeTime
                   ? `Your free times. Atlas can't check ${listed(names)}'s calendar here yet.`
                   : !settled
                     ? `Your free times. Checking ${listed(names)}'s calendar…`
@@ -400,14 +400,14 @@ export function FindTime({
                   guests={guests.length}
                   onSend={send}
                   onSendSaid={() => void book("spoken")}
-                  onOffer={sources.offerTimes ? () => void offer() : null}
+                  onOffer={meetingsApi.offerTimes ? () => void offer() : null}
                 />
                 {one ? (
                   <Button
                     keepWidth
                     variant="quiet"
                     size="sm"
-                    disabled={busy || !account || !sources.createMeeting}
+                    disabled={busy || !account || !meetingsApi.createMeeting}
                     aria-busy={busy || undefined}
                     onClick={send}
                   >
@@ -417,7 +417,7 @@ export function FindTime({
                   <Button
                     variant="quiet"
                     size="sm"
-                    disabled={!guests.length || offering || !sources.offerTimes}
+                    disabled={!guests.length || offering || !meetingsApi.offerTimes}
                     aria-busy={offering || undefined}
                     onClick={() => void offer()}
                   >

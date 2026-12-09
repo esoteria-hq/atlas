@@ -46,20 +46,26 @@ import {
   sampleSignOut,
 } from "./sample-settings";
 import { notYet } from "./empty";
-import { onThisMac } from "../../src/renderer/api/mac-file-sources";
+import type { ChatApi } from "../../src/renderer/api/chat-engine";
+import type { DocumentsApi } from "../../src/renderer/api/documents";
 import type { AccountSources } from "../../src/renderer/api/engine-account";
-import type { RoutineSources } from "../../src/renderer/api/engine-routines";
-import type { MeetingSources } from "../../src/renderer/api/live-meetings";
-import type { PublishedFileKeys } from "../../src/renderer/api/published-files";
-import type { AtlasSources } from "../../src/renderer/api/sources";
+import type { FilesApi } from "../../src/renderer/api/files";
+import { onThisMac } from "../../src/renderer/api/mac-file-sources";
+import type { MeetingsApi } from "../../src/renderer/api/meetings";
+import type { RemindersApi } from "../../src/renderer/api/person";
+import type { RoutinesApi } from "../../src/renderer/api/routines";
 
 export const SAMPLES: {
-  meetings: MeetingSources;
+  meetings: MeetingsApi;
+  pageAsks: Pick<
+    ChatApi,
+    "askAboutPage" | "suggestAsks" | "reportSuggestions" | "keptConversation"
+  >;
   account: AccountSources;
-  files: Pick<AtlasSources, PublishedFileKeys | "macFiles" | "filePicture">;
-  routines: RoutineSources;
-  documents: Pick<AtlasSources, "documents" | "document" | "markDocumentRead">;
-  reminders: Pick<AtlasSources, "reminders" | "setReminder" | "cancelReminder">;
+  files: FilesApi;
+  routines: RoutinesApi;
+  documents: DocumentsApi;
+  reminders: RemindersApi;
 } = {
   meetings: {
     meetings: sampleMeetings,
@@ -70,13 +76,14 @@ export const SAMPLES: {
     undoRewrite: sampleUndoRewrite,
     tellAtlas: sampleTellAtlas,
     rateWriteUp: sampleRateWriteUp,
+  },
+  pageAsks: {
     askAboutPage: sampleAskAboutPage,
     suggestAsks: null,
     reportSuggestions: null,
     keptConversation: sampleKeptConversation,
   },
   account: {
-    mailAccount: async () => null,
     settings: sampleSettings,
     setMorningBrief: sampleSetMorningBrief,
     devices: sampleDevices,

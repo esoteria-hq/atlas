@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import type { ExecutionCard } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { sessionFileOf } from "../../api/session-files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { executionSettled, resultWords, useDiscussion } from "../../api/executions";
 import {
   CARD_KIND,
@@ -132,7 +132,7 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
 
 function WorkFiles({ work }: { work: ExecutionCard }) {
   const nav = useNavigator();
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const [viewing, setViewing] = useState<number | null>(null);
   const files = work.files ?? [];
   const prepared = files.filter((file) => work.prepared_files?.includes(file.id));
@@ -154,7 +154,7 @@ function WorkFiles({ work }: { work: ExecutionCard }) {
       ))}
       {viewing !== null && (
         <PictureViewer
-          pictures={pictures.map((picture) => viewedPicture(sources, picture))}
+          pictures={pictures.map((picture) => viewedPicture(filesApi, picture))}
           at={viewing}
           onClose={() => setViewing(null)}
         />

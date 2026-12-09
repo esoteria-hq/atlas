@@ -9,12 +9,22 @@ import {
 import type { EngineClient } from "../../shared/engine-client";
 import { atlasBalanceQuery } from "../api/atlas-balance";
 import { autoReviewQuery } from "../api/auto-review";
+import { backsApi } from "../api/backs";
 import { connectorsQuery, waysInQuery } from "../api/connectors";
 import { customMcpQuery, mcpCatalogQuery } from "../api/custom-mcp";
 import { publicFeedsQuery, publicSourcesQuery } from "../api/local-connectors";
 import { documentsQuery } from "../api/documents";
 import { chatPageQuery } from "../api/chat-pages";
+import { accountApi } from "../api/engine-account";
+import { connectorsApi } from "../api/engine-connectors";
 import { useEngine } from "../api/engine-context";
+import { documentsApi } from "../api/engine-documents";
+import { memoryApi } from "../api/engine-memory";
+import { routinesApi } from "../api/engine-routines";
+import { startsApi } from "../api/engine-starts";
+import { trailApi } from "../api/engine-trail";
+import { vaultApi } from "../api/engine-vault";
+import { worthApi } from "../api/engine-worth";
 import { executionCardsQuery } from "../api/executions";
 import { campaignsQuery } from "../api/campaigns";
 import { allPublishedQuery } from "../api/published-files";
@@ -22,6 +32,7 @@ import { skillsQuery } from "../api/skills";
 import { areaFinancialQuery, financialQuery, type WorkArea } from "../api/financial";
 import { firstDiscoveryQuery } from "../api/first-discovery";
 import { homeResultsQuery } from "../api/home-results";
+import { meetingsApi } from "../api/live-meetings";
 import { mailAccountQuery } from "../api/mail";
 import { openItemsQuery } from "../api/open-items";
 import { prospectListsQuery } from "../api/prospect-lists";
@@ -29,10 +40,9 @@ import { meetingsQuery } from "../api/meetings";
 import { peopleQuery } from "../api/people";
 import { memoryFilesQuery, memoryOverviewQuery } from "../api/memory";
 import { repQuery } from "../api/rep";
-import { rolodexListQuery } from "../api/rolodex-pages";
+import { rolodexApi, rolodexListQuery } from "../api/rolodex-pages";
 import { routineSuggestionsQuery, routineTemplatesQuery, routinesQuery } from "../api/routines";
 import { devicesQuery, settingsQuery, timeZoneQuery } from "../api/settings";
-import { type AtlasSources, useSources } from "../api/sources";
 import { trailQuery } from "../api/trail";
 import { secretsQuery, vaultQuery } from "../api/vault-reads";
 import { tallyQuery } from "../api/worth";
@@ -74,26 +84,39 @@ function pagesAhead<T, E, D, K extends QueryKey, P>(
   };
 }
 
-function monthAhead(sources: AtlasSources, today: Date): Ahead {
-  const meetings = meetingsQuery(sources, ...monthWindow(today.getFullYear(), today.getMonth()));
+function monthAhead(engine: EngineClient, today: Date): Ahead {
+  const meetings = meetingsQuery(
+    meetingsApi.of(engine),
+    ...monthWindow(today.getFullYear(), today.getMonth()),
+  );
+  const rolodex = rolodexApi.of(engine);
   return async (queries) => {
     await ahead(meetings)(queries);
     const read = queries.getQueryData(meetings.queryKey);
-    if (read) await ahead(peopleQuery(sources, namedIn(read.meetings)))(queries);
+    if (read) await ahead(peopleQuery(rolodex, namedIn(read.meetings)))(queries);
   };
 }
 
-export function pageReads(
-  sources: AtlasSources,
-  engine: EngineClient,
-  today = new Date(),
-): PageReads {
-  const rep = ahead(repQuery(sources));
+export function pageReads(engine: EngineClient, today = new Date()): PageReads {
+  const account = accountApi.of(engine);
+  const connectorsSource = connectorsApi.of(engine);
+  const documentsSource = documentsApi.of(engine);
+  const backs = backsApi.of(engine);
+  const trailSource = trailApi.of(engine);
+  const worth = worthApi.of(engine);
+  const routines = routinesApi.of(engine);
+  const starts = startsApi.of(engine);
+  const rolodex = rolodexApi.of(engine);
+  const meetings = meetingsApi.of(engine);
+  const vault = vaultApi.of(engine);
+  const memory = memoryApi.of(engine);
+
+  const userRep = ahead(repQuery(account));
   const cards = ahead(executionCardsQuery(engine));
-  const connectors = ahead(connectorsQuery(sources));
-  const documents = ahead(documentsQuery(sources));
-  const trail = pagesAhead(trailQuery(sources));
-  const money = [ahead(financialQuery(sources)), ahead(tallyQuery(sources))];
+  const connectors = ahead(connectorsQuery(connectorsSource));
+  const documents = ahead(documentsQuery(documentsSource, backs));
+  const trail = pagesAhead(trailQuery(trailSource));
+  const money = [ahead(financialQuery(worth)), ahead(tallyQuery(worth))];
   // The Work page reads what needs the user, the Trail, the suggestions, the skills and every
   // area's starts; an area page the money too, and its own money. Finance's money picture is never
   // read ahead: the money apps are read only as Finance opens
@@ -102,11 +125,11 @@ export function pageReads(
     cards,
     connectors,
     trail,
-    ahead(routineSuggestionsQuery(sources)),
+    ahead(routineSuggestionsQuery(routines)),
     ahead(skillsQuery(engine)),
-    ...AREAS.map((one) => ahead(startsQuery(sources, one.id))),
+    ...AREAS.map((one) => ahead(startsQuery(starts, one.id))),
   ];
-  const area = (id: WorkArea) => [...work, ...money, ahead(areaFinancialQuery(sources, id))];
+  const area = (id: WorkArea) => [...work, ...money, ahead(areaFinancialQuery(worth, id))];
   return {
     make: [ahead(allPublishedQuery(engine))],
     // Sales its campaigns and the lists Atlas fills, Operations Atlas's open items.
@@ -115,45 +138,45 @@ export function pageReads(
     finance: area("finance"),
     operations: [...area("operations"), ahead(openItemsQuery(engine))],
     // Everyone's first rows; the people the Calendar names come with its meetings.
-    rolodex: [pagesAhead(rolodexListQuery(sources, "all"))],
-    calendar: [monthAhead(sources, today)],
+    rolodex: [pagesAhead(rolodexListQuery(rolodex, "all"))],
+    calendar: [monthAhead(engine, today)],
     approvals: [cards],
     routines: [
-      ahead(routinesQuery(sources)),
-      ahead(routineSuggestionsQuery(sources)),
-      ahead(routineTemplatesQuery(sources)),
-      ahead(settingsQuery(sources)),
-      ahead(timeZoneQuery(sources)),
+      ahead(routinesQuery(routines)),
+      ahead(routineSuggestionsQuery(routines)),
+      ahead(routineTemplatesQuery(routines)),
+      ahead(settingsQuery(account)),
+      ahead(timeZoneQuery(account)),
       connectors,
     ],
     connectors: [
       connectors,
-      ahead(waysInQuery(sources)),
+      ahead(waysInQuery(connectorsSource)),
       ahead(customMcpQuery(engine)),
       ahead(mcpCatalogQuery(engine)),
       ahead(publicSourcesQuery(engine)),
       ahead(publicFeedsQuery(engine)),
     ],
     settings: [
-      rep,
-      ahead(settingsQuery(sources)),
-      ahead(devicesQuery(sources)),
-      ahead(timeZoneQuery(sources)),
-      ahead(atlasBalanceQuery(sources)),
+      userRep,
+      ahead(settingsQuery(account)),
+      ahead(devicesQuery(account)),
+      ahead(timeZoneQuery(account)),
+      ahead(atlasBalanceQuery(account)),
       ahead(autoReviewQuery(engine)),
-      ahead(mailAccountQuery(sources)),
-      ahead(vaultQuery(sources)),
+      ahead(mailAccountQuery(connectorsSource)),
+      ahead(vaultQuery(vault)),
       ahead(secretsQuery(engine)),
     ],
     documents: [documents],
     trail: [trail, ...money],
-    memory: [ahead(memoryOverviewQuery(sources)), ahead(memoryFilesQuery(sources))],
+    memory: [ahead(memoryOverviewQuery(memory)), ahead(memoryFilesQuery(memory))],
     home: [
-      rep,
+      userRep,
       cards,
       ahead(homeResultsQuery(engine)),
       ahead(firstDiscoveryQuery(engine)),
-      ahead(meetingsQuery(sources, ...dayWindow(today))),
+      ahead(meetingsQuery(meetings, ...dayWindow(today))),
       documents,
       trail,
       ...money,
@@ -225,12 +248,11 @@ export function readChatsAhead(
 }
 
 export function useReadPageAhead(): (section: Section) => void {
-  const sources = useSources();
   const engine = useEngine();
   const queries = useQueryClient();
   return (section) => {
     void loadPageAhead(pageView(section));
     if (engine.state !== "open") return;
-    for (const read of pageReads(sources, engine)[section]) void read(queries);
+    for (const read of pageReads(engine)[section]) void read(queries);
   };
 }

@@ -7,27 +7,9 @@ import type {
   MemoryMarker as WireMarker,
 } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
-import type { MemoryFiles, MemoryLineItem, MemoryMarkerItem } from "./memory";
+import { defineEngineApi, useEngineApi } from "./engine-api";
+import type { MemoryApi, MemoryFiles, MemoryLineItem, MemoryMarkerItem } from "./memory";
 import { emptyPageCopy } from "./page-copy";
-import type { AtlasSources } from "./sources";
-
-export type MemoryFromEngine =
-  | "memoryOverview"
-  | "memoryFiles"
-  | "editMemory"
-  | "removeMemory"
-  | "restoreMemory"
-  | "addLine"
-  | "fixLine"
-  | "removeLine"
-  | "forgetEverywhere"
-  | "memoryMarkers"
-  | "removeMarker"
-  | "restoreLine"
-  | "saveSelling"
-  | "keepHeard"
-  | "dismissHeard"
-  | "refreshVoice";
 
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const isoOrNull = (seconds: number | null) => (seconds === null ? null : iso(seconds));
@@ -43,7 +25,7 @@ const lineOf = (line: WireLine): MemoryLineItem => ({
   at: isoOrNull(line.at),
 });
 
-export function memorySources(engine: EngineClient): Pick<AtlasSources, MemoryFromEngine> {
+export function memorySources(engine: EngineClient): MemoryApi {
   return {
     memoryOverview: async () => {
       const { points, unavailable } = await engine.request("memory.overview", {});
@@ -100,6 +82,12 @@ export function memorySources(engine: EngineClient): Pick<AtlasSources, MemoryFr
     },
     refreshVoice: async () => (await engine.once("memory.refresh_voice", {}).then(answerOf)).status,
   };
+}
+
+export const memoryApi = defineEngineApi<MemoryApi>("memory", memorySources);
+
+export function useMemoryApi(): MemoryApi {
+  return useEngineApi(memoryApi);
 }
 
 function filesOf(files: MemoryFilesResult): MemoryFiles {

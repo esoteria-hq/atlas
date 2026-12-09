@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard, CalendarChange, SlackMessage } from "../../src/contract/generated";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CONNECTORS_KEY, type Connector } from "../../src/renderer/api/connectors";
-import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
+import { EngineContext } from "../../src/renderer/api/engine-context";
+import type { EngineClient } from "../../src/shared/engine-client";
+import { installNullSources } from "./test-sources";
 import { CalendarShown } from "../../src/renderer/app/approvals/CalendarCard";
 import { FinanceShown, PurchaseShown } from "../../src/renderer/app/approvals/FinanceCard";
 import { AppActionShown, CostInPlace } from "../../src/renderer/app/approvals/CostCard";
@@ -22,13 +24,14 @@ const folded = (label: string) => {
   return !!field && !!field.closest("[hidden]");
 };
 
-const NO_READS = new Proxy({}, { get: () => async () => null }) as AtlasSources;
+const NO_READS = {} as EngineClient;
+installNullSources(NO_READS);
 const draw = (face: ReactElement) => {
   const client = new QueryClient();
   if (connectors.now) client.setQueryData(CONNECTORS_KEY, { connectors: connectors.now });
   return render(
     <QueryClientProvider client={client}>
-      <SourcesContext value={NO_READS}>{face}</SourcesContext>
+      <EngineContext value={NO_READS}>{face}</EngineContext>
     </QueryClientProvider>,
   );
 };

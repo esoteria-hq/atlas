@@ -22,7 +22,7 @@ import { AlreadyDone } from "../../api";
 import { UNDER_WAY, useCodingJobCards, useKeepCodingJob } from "../../api/coding-jobs";
 import { shownOf } from "../../api/engine-reads";
 import { useEngine } from "../../api/engine-context";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import {
   CARD_KIND,
   CardFoot,
@@ -345,7 +345,7 @@ function Artifacts({
   where: CodingJobPlace;
   computer?: CodingJobComputer | null | undefined;
 }) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const [viewing, setViewing] = useState<number | null>(null);
   if (where === "mac")
     return (
@@ -390,7 +390,7 @@ function Artifacts({
       {viewing !== null && viewing >= 0 && (
         <PictureViewer
           pictures={pictures.map((each) =>
-            viewedPicture(sources, { id: each.file_id, name: each.name }),
+            viewedPicture(filesApi, { id: each.file_id, name: each.name }),
           )}
           at={viewing}
           onClose={() => setViewing(null)}

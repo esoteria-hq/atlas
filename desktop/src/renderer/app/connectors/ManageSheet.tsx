@@ -13,7 +13,7 @@ import {
 } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { HEALTH_KEY } from "../../api/health";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -216,7 +216,7 @@ function Repositories({ connectionId }: { connectionId: string }) {
 }
 
 function Answers({ c }: { c: Connector }) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const asks = c.connect?.kind === "key" ? (c.connect.asks ?? []) : [];
   if (!asks.length) return null;
@@ -226,7 +226,7 @@ function Answers({ c }: { c: Connector }) {
         asks={asks}
         answers={c.access?.answers ?? {}}
         onSave={async (answers) => {
-          await sources.saveAnswers(c.id, answers);
+          await connectorsApi.saveAnswers(c.id, answers);
           toast("Saved.");
           void queries.invalidateQueries({ queryKey: CONNECTORS_KEY });
         }}
@@ -236,13 +236,13 @@ function Answers({ c }: { c: Connector }) {
 }
 
 function useSwitchAccount(c: Connector) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const landed = useLanded(() => undefined);
   const { waiting, wait } = useSignInWait();
   const run = (read: WhatItRead) => {
     toast(`Pick the ${c.name} account you want Atlas to read. Nothing changes until you do.`);
     wait(
-      (signal) => sources.switchAccount(c.id, signal, read),
+      (signal) => connectorsApi.switchAccount(c.id, signal, read),
       (account) => landed(account ? `Connected as ${account}.` : "Connected."),
       (gaveUp) => {
         if (!gaveUp) toast(`Atlas could not start that sign-in. ${c.name} is unchanged.`);

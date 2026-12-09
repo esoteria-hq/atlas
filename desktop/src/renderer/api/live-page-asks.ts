@@ -7,8 +7,8 @@ import {
   LONGEST_SUGGESTION_LABEL,
   MOST_PAGE_LINES,
 } from "../../contract/generated";
+import type { ChatApi } from "./chat-engine";
 import type { EngineClient } from "./index";
-import type { AtlasSources } from "./sources";
 import { sleep } from "../lib/timers";
 
 type Kept = { meeting: string } | { page: AskedPage };
@@ -29,7 +29,7 @@ function keptBy(key: string): Kept {
 export function livePageAsks(
   engine: EngineClient,
 ): Pick<
-  AtlasSources,
+  ChatApi,
   "pageAsks" | "askAboutPage" | "keptConversation" | "suggestAsks" | "reportSuggestions"
 > {
   return {

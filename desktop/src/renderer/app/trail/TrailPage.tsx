@@ -5,9 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { FinancialView } from "../../../contract/generated";
 import { useDismissedCards } from "../../api/executions";
+import { useTrailApi } from "../../api/engine-trail";
 import { useFile } from "../../api/files";
 import { benefitsBehind, financialTally, realizedBasis, useFinancial } from "../../api/financial";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { type TrailEntry, useTrail } from "../../api/trail";
 import { bookWords, hasMoney, type Tally, useTally } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
@@ -54,7 +55,7 @@ export function TrailPage() {
   const tab: TrailTab = isTrailTab(named) ? named : "all";
   const openFile = fileOnTrail(nav.id);
   useTrailCrumbs(openFile);
-  const sources = useSources();
+  const files = useFilesApi();
   const opened = useFile(openFile);
   const picture = opened.data?.kind === "image" ? opened.data : null;
   const fileBeside = openFile !== null && !opened.isPending && !picture ? openFile : null;
@@ -175,11 +176,7 @@ export function TrailPage() {
           </div>
           {fileBeside && <Beside id={fileBeside} onClose={closeFile} />}
           {picture && (
-            <PictureViewer
-              pictures={[viewedPicture(sources, picture)]}
-              at={0}
-              onClose={closeFile}
-            />
+            <PictureViewer pictures={[viewedPicture(files, picture)]} at={0} onClose={closeFile} />
           )}
           {!openFile && receiptOf && (
             <div
@@ -537,7 +534,7 @@ function useSettled(value: string, ms: number): string {
 }
 
 function useSeenOnLeaving(shown: readonly TrailEntry[]) {
-  const sources = useSources();
+  const trail = useTrailApi();
   const queries = useQueryClient();
   const seen = useRef(new Set<string>());
   useEffect(() => {
@@ -547,12 +544,12 @@ function useSeenOnLeaving(shown: readonly TrailEntry[]) {
     const ids = seen.current;
     return () => {
       if (!ids.size) return;
-      sources
+      trail
         .markTrailRead([...ids])
         .then(() => queries.invalidateQueries({ queryKey: ["trail"] }))
         .catch(() => undefined);
     };
-  }, [sources, queries]);
+  }, [trail, queries]);
 }
 
 function useMatchesSaid(find: string, count: number): string {

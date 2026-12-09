@@ -4,9 +4,11 @@
 import type { ConnectFirst } from "./ConnectToRun";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useRoutinesApi } from "../../api/engine-routines";
 import {
   type Routine,
   RoutineRefusal,
+  type RoutinesApi,
   ROUTINES_KEY,
   type RoutineSuggestion,
   type RoutineToSave,
@@ -15,7 +17,6 @@ import {
   TEMPLATES_KEY,
 } from "../../api/routines";
 import { SETTINGS_KEY } from "../../api/settings";
-import { type AtlasSources, useSources } from "../../api/sources";
 import { toast, toastWithUndo } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
@@ -44,7 +45,7 @@ function useReread() {
 }
 
 export function useRoutineSwitches() {
-  const sources = useSources();
+  const routines = useRoutinesApi();
   const reread = useReread();
   const offline = useOffline();
   const [pending, setPending] = useState<Record<string, Pending>>({});
@@ -68,8 +69,9 @@ export function useRoutineSwitches() {
   };
 
   const restore = (r: Routine) =>
-    void change(r.id, { deleted: false }, () => sources.restoreRoutine(r.id));
-  const unshow = (r: Routine) => change(r.id, { deleted: true }, () => sources.deleteRoutine(r.id));
+    void change(r.id, { deleted: false }, () => routines.restoreRoutine(r.id));
+  const unshow = (r: Routine) =>
+    change(r.id, { deleted: true }, () => routines.deleteRoutine(r.id));
 
   return {
     shown: (rows: readonly Routine[]) =>
@@ -80,11 +82,11 @@ export function useRoutineSwitches() {
           return typeof on === "boolean" ? { ...r, on } : r;
         }),
     set: (r: Routine, on: boolean) =>
-      void change(r.id, { on }, () => sources.setRoutineOn(r.id, on)),
-    stop: sources.stopRoutine
+      void change(r.id, { on }, () => routines.setRoutineOn(r.id, on)),
+    stop: routines.stopRoutine
       ? (r: Routine) =>
           void change(r.id, { on: false }, async () => {
-            if (sources.stopRoutine) await sources.stopRoutine(r.id);
+            if (routines.stopRoutine) await routines.stopRoutine(r.id);
           })
       : undefined,
     remove: (r: Routine) =>
@@ -97,7 +99,7 @@ export function useRoutineSwitches() {
 }
 
 export function useRunNow() {
-  const sources = useSources();
+  const routines = useRoutinesApi();
   const reread = useReread();
   const offline = useOffline();
   const pressing = useRef(new Set<string>());
@@ -112,7 +114,7 @@ export function useRunNow() {
       return;
     }
     pressing.current.add(key);
-    const answer = await sources
+    const answer = await routines
       .runRoutine(r.id, options)
       .catch((problem: unknown) => ({ problem }));
     if (typeof answer === "string") {
@@ -148,7 +150,7 @@ export function useRunNow() {
 }
 
 export function useResetRoutineMemory() {
-  const sources = useSources();
+  const routines = useRoutinesApi();
   const reread = useReread();
   const offline = useOffline();
   return async (r: Pick<Routine, "id" | "name">) => {
@@ -156,8 +158,8 @@ export function useResetRoutineMemory() {
       toast("Atlas hasn't answered yet, so nothing changed. Try again when it's back.");
       return;
     }
-    if (!sources.resetRoutineMemory) return;
-    const done = await attempt(sources.resetRoutineMemory(r.id));
+    if (!routines.resetRoutineMemory) return;
+    const done = await attempt(routines.resetRoutineMemory(r.id));
     if (!done.ok) {
       toast(whyNot(done.error, `Atlas couldn't reset ${r.name}'s memory. Try again.`));
       return;
@@ -168,10 +170,10 @@ export function useResetRoutineMemory() {
 }
 
 export function useFixRoutine() {
-  const sources = useSources();
+  const routines = useRoutinesApi();
   const reread = useReread();
   return async (r: Pick<Routine, "id" | "name">, answer?: string) => {
-    const took = await sources.fixRoutine?.(r.id, answer).catch(() => false);
+    const took = await routines.fixRoutine?.(r.id, answer).catch(() => false);
     const fixed =
       answer === undefined
         ? `${r.name} runs again now.`
@@ -196,7 +198,7 @@ export function runSaid(name: string, answer: Exclude<RunAnswer, object>, brief 
 
 /** New routine and Edit: null once Atlas has it, else what it answered. */
 export function useSaveRoutine(onSaved: (id: string) => void) {
-  const sources = useSources();
+  const routines = useRoutinesApi();
   const reread = useReread();
   const offline = useOffline();
   return async (routine: RoutineToSave): Promise<string | null> => {
@@ -204,8 +206,8 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
       return "Atlas hasn't answered yet, so nothing was saved. Try again when it's back.";
     const saved = await attempt(
       routine.suggestion
-        ? addChanged(sources, routine.suggestion, routine)
-        : sources.saveRoutine(routine),
+        ? addChanged(routines, routine.suggestion, routine)
+        : routines.saveRoutine(routine),
     );
     if (!saved.ok) return "Atlas couldn't save that routine just now. Try again.";
     if (saved.value) return saved.value;
@@ -220,12 +222,12 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
 
 /** A suggestion added as the user changed it first; null once Atlas has it, else its refusal. */
 async function addChanged(
-  sources: AtlasSources,
+  routines: RoutinesApi,
   id: string,
   routine: RoutineToSave,
 ): Promise<string | null> {
   try {
-    await sources.addSuggestion(id, {
+    await routines.addSuggestion(id, {
       name: routine.name,
       instruction: routine.task,
       description: routine.description,
@@ -239,7 +241,7 @@ async function addChanged(
 }
 
 export function useSuggestionMoves() {
-  const sources = useSources();
+  const routines = useRoutinesApi();
   const reread = useReread();
   const offline = useOffline();
   const [busy, setBusy] = useState<string | null>(null);
@@ -254,11 +256,11 @@ export function useSuggestionMoves() {
     setBusy(null);
   };
   const dismiss = async (s: RoutineSuggestion) => {
-    await sources.dismissSuggestion(s.id);
+    await routines.dismissSuggestion(s.id);
     toastWithUndo(`Dismissed ${s.name}. Atlas won't suggest it again for 30 days.`, {
       label: `Dismiss ${s.name}`,
       run: () =>
-        void sources
+        void routines
           .restoreSuggestion(s.id)
           .then(reread, () => toast("Atlas couldn't bring that back.")),
     });
@@ -269,7 +271,7 @@ export function useSuggestionMoves() {
       void press(
         s,
         async () => {
-          await sources.addSuggestion(s.id);
+          await routines.addSuggestion(s.id);
           if (s.turnsOn) toast(`${s.name} is on: it runs ${s.cadence}.`);
         },
         `Atlas couldn't add ${s.name}. Try again.`,

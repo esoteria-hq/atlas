@@ -2,8 +2,8 @@
 import { answerOf } from "../../shared/engine-client";
 import type { DocumentSummary as WireDocument } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
-import type { DocSummary } from "./documents";
-import type { AtlasSources } from "./sources";
+import type { DocSummary, DocumentsApi } from "./documents";
+import { defineEngineApi, useEngineApi } from "./engine-api";
 
 const iso = (at: number) => new Date(at * 1000).toISOString();
 const summary = (d: WireDocument): DocSummary => {
@@ -48,9 +48,7 @@ const summary = (d: WireDocument): DocSummary => {
   };
 };
 
-export function engineDocuments(
-  engine: EngineClient,
-): Pick<AtlasSources, "documents" | "document" | "markDocumentRead"> {
+export function engineDocuments(engine: EngineClient): DocumentsApi {
   return {
     documents: async () => {
       const read = await engine.request("document.list", {});
@@ -78,4 +76,10 @@ export function engineDocuments(
     markDocumentRead: async (id) =>
       iso((await engine.once("document.read", { id }).then(answerOf)).read_at),
   };
+}
+
+export const documentsApi = defineEngineApi<DocumentsApi>("documents", engineDocuments);
+
+export function useDocumentsApi(): DocumentsApi {
+  return useEngineApi(documentsApi);
 }

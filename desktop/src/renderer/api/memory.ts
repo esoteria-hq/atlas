@@ -17,8 +17,8 @@ import {
   type VoiceRefreshStatus,
 } from "../../contract/generated";
 import { EngineError } from "../../shared/engine-client";
+import { useMemoryApi } from "./engine-memory";
 import { kept } from "./page-copy";
-import { type AtlasSources, useSources } from "./sources";
 
 /** Where a line came from: a chat or Compose run that wrote it (by the chat's title, when it has
  * one), or the user's own words. */
@@ -193,14 +193,51 @@ export function refusedInWords(error: unknown): string | null {
     : null;
 }
 
+export interface MemoryApi {
+  /** What Atlas keeps in mind: About you, and what it remembers. */
+  memoryOverview(): Promise<MemoryOverview>;
+  /** Changes a memory wherever Atlas keeps it; a refusal rejects with a `MemoryRefusal`. */
+  editMemory(id: string, text: string): Promise<void>;
+  /** Removes a memory wherever Atlas keeps it; resolves with what puts it back. */
+  removeMemory(id: string): Promise<string>;
+  restoreMemory(undo: string): Promise<void>;
+  /** Every memory file, line by line. */
+  memoryFiles(): Promise<MemoryFiles>;
+  /** Adds a line; "already" when the file has it. A refusal rejects with a `MemoryRefusal`. */
+  addLine(file: AddableFile, text: string): Promise<"added" | "already">;
+  /** Corrects a line in its file; resolves with what puts the old line back, where it can be (Your
+   * voice). A refusal rejects with a `MemoryRefusal`. */
+  fixLine(file: MemoryFile, from: string, to: string): Promise<string | null>;
+  /** Removes a line from its file (Your voice's "Not me"); resolves with what puts it back, or
+   * null when the line was already gone. */
+  removeLine(file: MemoryFile, text: string): Promise<string | null>;
+  /** Forgets a line's words everywhere Atlas keeps them, keeping a "don't relearn" marker; no
+   * Undo. */
+  forgetEverywhere(text: string): Promise<Forgot>;
+  /** The "don't relearn" markers Forget kept. */
+  memoryMarkers(): Promise<MemoryMarkerItem[]>;
+  /** Removes a marker: Atlas may learn that topic again. */
+  removeMarker(id: number): Promise<void>;
+  restoreLine(file: MemoryFile, undo: string): Promise<void>;
+  /** One of How you sell's answers; empty clears it. */
+  saveSelling(key: string, value: string): Promise<void>;
+  /** Keeps a line Atlas heard from someone else (by its key): it enters its file, still theirs.
+   * A refusal rejects with a `MemoryRefusal`. */
+  keepHeard(key: string): Promise<void>;
+  /** Takes a line Atlas heard off Heard, not yet kept. */
+  dismissHeard(key: string): Promise<void>;
+  /** Refreshes Your voice on demand from sent mail and draft edits. */
+  refreshVoice(): Promise<VoiceRefreshStatus>;
+}
+
 /** The Memory reads, for what changes them to read again. */
 export const MEMORY_KEY = ["memory"] as const;
 
 export function useMemoryOverview() {
-  return useQuery(memoryOverviewQuery(useSources()));
+  return useQuery(memoryOverviewQuery(useMemoryApi()));
 }
 
-export const memoryOverviewQuery = (sources: Pick<AtlasSources, "memoryOverview">) =>
+export const memoryOverviewQuery = (sources: Pick<MemoryApi, "memoryOverview">) =>
   queryOptions({
     queryKey: [...MEMORY_KEY, "overview"],
     queryFn: () => sources.memoryOverview(),
@@ -208,10 +245,10 @@ export const memoryOverviewQuery = (sources: Pick<AtlasSources, "memoryOverview"
   });
 
 export function useMemoryFiles() {
-  return useQuery(memoryFilesQuery(useSources()));
+  return useQuery(memoryFilesQuery(useMemoryApi()));
 }
 
-export const memoryFilesQuery = (sources: Pick<AtlasSources, "memoryFiles">) =>
+export const memoryFilesQuery = (sources: Pick<MemoryApi, "memoryFiles">) =>
   queryOptions({
     queryKey: [...MEMORY_KEY, "files"],
     queryFn: () => sources.memoryFiles(),
@@ -236,10 +273,10 @@ export interface Forgot {
 }
 
 export function useMemoryMarkers() {
-  return useQuery(memoryMarkersQuery(useSources()));
+  return useQuery(memoryMarkersQuery(useMemoryApi()));
 }
 
-export const memoryMarkersQuery = (sources: Pick<AtlasSources, "memoryMarkers">) =>
+export const memoryMarkersQuery = (sources: Pick<MemoryApi, "memoryMarkers">) =>
   queryOptions({
     queryKey: [...MEMORY_KEY, "markers"],
     queryFn: () => sources.memoryMarkers(),

@@ -3,12 +3,12 @@
 // Drawing PDF pages needs a real browser, so these tests stop where the PDF arrives.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OpenFile } from "../../src/renderer/api/files";
-import type { AtlasSources } from "../../src/renderer/api/sources";
+import type { FilesApi, OpenFile } from "../../src/renderer/api/files";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
 import { FakeComputer } from "./fake-grants";
 import { FakeTrail } from "./fake-trail";
 import { openMainWindow, searchTo, statuses } from "./open-main-window";
+import type { TestSourcePatch } from "./test-sources";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 
@@ -78,7 +78,7 @@ const FILES: Record<string, OpenFile> = {
 
 const never = () => new Promise<never>(() => undefined);
 
-function files(more: Partial<AtlasSources> = {}): Partial<AtlasSources> {
+function files(more: TestSourcePatch = {}): TestSourcePatch {
   return {
     ...new FakeDocuments([REPORT], NOW).sources,
     file: async (id) => FILES[id] ?? null,
@@ -90,7 +90,7 @@ function files(more: Partial<AtlasSources> = {}): Partial<AtlasSources> {
   };
 }
 
-async function openFile(name: string, sources: Partial<AtlasSources>, computer?: FakeComputer) {
+async function openFile(name: string, sources: TestSourcePatch, computer?: FakeComputer) {
   const page = await openMainWindow({ sources, ...(computer !== undefined ? { computer } : {}) });
   await page.user.click(
     within(await screen.findByRole("region", { name: "Updates" })).getByRole("button", {
@@ -113,7 +113,7 @@ afterEach(() => vi.useRealTimers());
 describe("a file Atlas made", () => {
   it("opens beside the Trail's list, says what it is and who it was for, and Back returns", async () => {
     const filePdf = vi
-      .fn<AtlasSources["filePdf"]>()
+      .fn<FilesApi["filePdf"]>()
       .mockRejectedValueOnce(new Error("damaged"))
       .mockImplementation(never);
     const { user } = await openFile("pipeline-check.pdf", files({ filePdf }));

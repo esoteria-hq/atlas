@@ -1,10 +1,10 @@
 // The world meeting.test.tsx opens a meeting's page in.
 import { screen, within } from "@testing-library/react";
+import type { ChatApi } from "../../src/renderer/api/chat-engine";
 import type { MeetingRecord } from "../../src/renderer/api/meeting";
 import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import type { PageAnsweredAsk, PageRef } from "../../src/renderer/api/page-ask";
 import type { Person } from "../../src/renderer/api/people";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 import { FakeDocuments } from "./fake-documents";
 import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
@@ -137,7 +137,7 @@ export const chat = () => screen.getByRole("region", { name: "What you asked abo
 
 export function keptAsks(answer = "Priya leads procurement.") {
   const kept = new Map<string, PageAnsweredAsk[]>();
-  const sources: Partial<AtlasSources> = {
+  const sources: Partial<ChatApi> = {
     askAboutPage: async (page: PageRef, question: string) => {
       if (page.conversation)
         kept.set(page.conversation, [...(kept.get(page.conversation) ?? []), { question, answer }]);

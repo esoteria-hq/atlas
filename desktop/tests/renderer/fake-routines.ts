@@ -2,11 +2,11 @@
 import type {
   Routine,
   RoutineReading,
+  RoutinesApi,
   RoutineSuggestion,
   RoutineTemplate,
   RunAnswer,
 } from "../../src/renderer/api/routines";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 
 export class FakeRoutines {
   /** Every change, in order. */
@@ -35,7 +35,7 @@ export class FakeRoutines {
     public templates: readonly RoutineTemplate[] = [],
   ) {}
 
-  get sources(): Partial<AtlasSources> {
+  get sources(): Partial<RoutinesApi> {
     const note = (call: string) => {
       this.calls.push(call);
     };

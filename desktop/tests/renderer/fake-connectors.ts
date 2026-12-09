@@ -5,9 +5,9 @@ import type {
   ConnectorCopy,
   ConnectorIdentity,
   ConnectorIssue,
+  ConnectorsApi,
   ShelfMeta,
 } from "../../src/renderer/api/connectors";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 
 export const SHELVES: ShelfMeta[] = [
   { id: "mail_and_calendar", name: "Mail", icon: "mail" },
@@ -116,7 +116,7 @@ export class FakeConnectors {
     this.landing?.(account);
   }
 
-  get sources(): Partial<AtlasSources> {
+  get sources(): Partial<ConnectorsApi> {
     return {
       connectors: async () => {
         if (this.failing) throw new Error("Atlas can't be reached");

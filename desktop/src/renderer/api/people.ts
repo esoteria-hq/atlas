@@ -6,7 +6,7 @@ import { type QueryClient, queryOptions, useQuery, useQueryClient } from "@tanst
 import type { Relationship as PageRelationship } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import { followed } from "./followed-pages";
-import { type AtlasSources, useSources } from "./sources";
+import { PEOPLE_KEY, readPeopleAgain, type RolodexApi, useRolodexApi } from "./rolodex-pages";
 
 /** What someone is to the user, as their page says it. Unplaced (null) until Atlas can tell. */
 export type PersonRelationship = Exclude<PageRelationship, "unsure"> | null;
@@ -86,9 +86,7 @@ export interface PeopleRead {
   truncated?: boolean;
 }
 
-/** The Rolodex's reads (the people, its pages, a page, a source note, History), for what changes
- * them to read again. */
-export const PEOPLE_KEY = ["people"] as const;
+export { PEOPLE_KEY, readPeopleAgain };
 
 /** Reads the Rolodex again whenever the engine says it changed: Atlas wrote or changed a page, or
  * the user undid a change. Returns the stop. */
@@ -96,16 +94,11 @@ export function readPeopleAgainOnChange(engine: EngineClient, queries: QueryClie
   return engine.onProfileEvent("rolodex.changed", () => readPeopleAgain(queries));
 }
 
-/** Reads everything about the user's people again. */
-export function readPeopleAgain(queries: QueryClient): void {
-  void queries.invalidateQueries({ queryKey: PEOPLE_KEY });
-}
-
 /** The people the guests `named` are, as the pages that name people read them; until its own read
  * lands, a page draws them from a read the window holds that named them all. */
 export function usePeople(named: readonly string[]) {
   const queries = useQueryClient();
-  const options = peopleQuery(useSources(), named);
+  const options = peopleQuery(useRolodexApi(), named);
   return useQuery({ ...options, placeholderData: () => namedBefore(queries, askedOf(named)) });
 }
 
@@ -122,7 +115,7 @@ function namedBefore(queries: QueryClient, asked: readonly string[]): PeopleRead
 const askedOf = (named: readonly string[]): string[] =>
   [...new Set(named.map((guest) => guest.trim()).filter(Boolean))].sort();
 
-export function peopleQuery(sources: Pick<AtlasSources, "people">, named: readonly string[]) {
+export function peopleQuery(sources: Pick<RolodexApi, "people">, named: readonly string[]) {
   const asked = askedOf(named);
   return queryOptions({
     queryKey: [...PEOPLE_KEY, "named", asked],

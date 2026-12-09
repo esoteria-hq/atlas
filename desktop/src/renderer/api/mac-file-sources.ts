@@ -4,8 +4,7 @@ import { MESSAGE_FILES } from "../../contract/generated";
 import type { MacFileBytes, MacFileHere } from "../../preload/bridge";
 import { kindOf, MOST_PREVIEWED } from "../../shared/mac-file-kinds";
 import type { EngineClient } from "../../shared/engine-client";
-import type { AtlasSources } from "./sources";
-import type { OpenFile } from "./files";
+import type { FilesApi, OpenFile } from "./files";
 
 /** Where the window reads a file on the user's Mac. */
 export interface MacFiles {
@@ -126,12 +125,12 @@ export function previewOf(name: string): Previewed | null {
   return dot < 0 ? null : (BY_EXTENSION[name.slice(dot + 1).toLowerCase()] ?? null);
 }
 
-type MacRoutes = Pick<AtlasSources, "file" | "fileBytes" | "fileDownload" | "filePdf" | "fileText">;
+type MacRoutes = Pick<FilesApi, "file" | "fileBytes" | "fileDownload" | "filePdf" | "fileText">;
 
 export function withMacFiles<S extends MacRoutes>(
   sources: S,
   mac: MacFiles = onThisMac,
-): S & Pick<AtlasSources, "macFiles"> {
+): S & Pick<FilesApi, "macFiles"> {
   const read = async (path: string): Promise<Uint8Array> => {
     const file = await mac.read(path);
     if (!file) throw new Error("This file isn't on your Mac, or it's too big to show here.");

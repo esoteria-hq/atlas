@@ -1,7 +1,9 @@
 // Empty fallback sources for preview scenes and renderer tests.
-import type { RoutineSources } from "../../src/renderer/api/engine-routines";
-import type { MeetingSources } from "../../src/renderer/api/live-meetings";
-import type { AtlasSources } from "../../src/renderer/api/sources";
+import type { ChatApi } from "../../src/renderer/api/chat-engine";
+import type { DocumentsApi } from "../../src/renderer/api/documents";
+import type { MeetingsApi } from "../../src/renderer/api/meetings";
+import type { RemindersApi } from "../../src/renderer/api/person";
+import type { RoutinesApi } from "../../src/renderer/api/routines";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 
 /** Empty fallback action for preview and test scenes. */
@@ -10,10 +12,14 @@ export const notYet = async (): Promise<never> => {
 };
 
 export const EMPTY: {
-  meetings: MeetingSources;
-  routines: RoutineSources;
-  documents: Pick<AtlasSources, "documents" | "document" | "markDocumentRead">;
-  reminders: Pick<AtlasSources, "reminders" | "setReminder" | "cancelReminder">;
+  meetings: MeetingsApi;
+  pageAsks: Pick<
+    ChatApi,
+    "askAboutPage" | "suggestAsks" | "reportSuggestions" | "keptConversation"
+  >;
+  routines: RoutinesApi;
+  documents: DocumentsApi;
+  reminders: RemindersApi;
 } = {
   meetings: {
     meetings: async () => null,
@@ -24,6 +30,8 @@ export const EMPTY: {
     undoRewrite: notYet,
     tellAtlas: null,
     rateWriteUp: notYet,
+  },
+  pageAsks: {
     askAboutPage: null,
     suggestAsks: null,
     reportSuggestions: null,

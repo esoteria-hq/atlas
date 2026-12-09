@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useWaysIn, WAYS_IN_KEY } from "../../api/connectors";
 import { PEOPLE_KEY } from "../../api/people";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { Icon } from "../../components/icon";
 import { Section } from "../../components/page";
 import { toast } from "../../components/toast";
@@ -115,7 +115,7 @@ export function OtherWaysIn() {
 }
 
 function useTake(log: (handed: Handed) => void) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const navigator = useNavigator();
   const offline = useOffline();
@@ -133,7 +133,7 @@ function useTake(log: (handed: Handed) => void) {
     const at = clockOf(new Date());
     try {
       if (kind === "linkedIn") {
-        const r = await sources.addLinkedInConnections(f);
+        const r = await connectorsApi.addLinkedInConnections(f);
         if ("refused" in r) {
           toast(`${f.name}: ${r.refused}`);
           return;
@@ -148,7 +148,7 @@ function useTake(log: (handed: Handed) => void) {
         void queries.invalidateQueries({ queryKey: PEOPLE_KEY });
         return;
       }
-      const r = await sources.addFromCsv(f);
+      const r = await connectorsApi.addFromCsv(f);
       if ("refused" in r) {
         toast(`${f.name}: ${r.refused}`);
         return;

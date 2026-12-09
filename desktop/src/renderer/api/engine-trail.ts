@@ -1,9 +1,10 @@
 // What Atlas did, read from the engine: the Trail's records as the page's view models.
 import type { TrailBy, TrailRecord as WireRecord } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
-import type { AtlasSources } from "./sources";
+import { defineEngineApi, useEngineApi } from "./engine-api";
 import type {
   Link,
+  TrailApi,
   TrailAttribution,
   TrailDisplay,
   TrailEntry,
@@ -12,8 +13,6 @@ import type {
   TrailValue,
 } from "./trail";
 import { worthFrom } from "./worth";
-
-export type TrailFromEngine = "trail" | "markTrailRead";
 
 const PAGE = 50;
 const READ_AT_ONCE = 500;
@@ -87,7 +86,7 @@ export function recordOf(wire: WireRecord): TrailEntry {
   };
 }
 
-export function trailSources(engine: EngineClient): Pick<AtlasSources, TrailFromEngine> {
+export function trailSources(engine: EngineClient): TrailApi {
   return {
     trail: async (before, words) => {
       const page = await engine.request("trail.list", {
@@ -109,4 +108,10 @@ export function trailSources(engine: EngineClient): Pick<AtlasSources, TrailFrom
         await engine.once("trail.read", { ids: ids.slice(from, from + READ_AT_ONCE) });
     },
   };
+}
+
+export const trailApi = defineEngineApi<TrailApi>("trail", trailSources);
+
+export function useTrailApi(): TrailApi {
+  return useEngineApi(trailApi);
 }
