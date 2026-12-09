@@ -29,6 +29,7 @@ from atlas.api.desktop_beat_handlers import DESKTOP_ANSWERS
 from atlas.api.desktop_glance_handlers import GLANCE_ANSWERS
 from atlas.api.discovery_handlers import DISCOVERY_ANSWERS
 from atlas.api.docs import DOC_ANSWERS
+from atlas.api.embedding_handlers import EMBEDDING_ANSWERS
 from atlas.api.feedback_handlers import FEEDBACK_ANSWERS
 from atlas.api.feeds import FEED_ANSWERS
 from atlas.api.file_reads import FILE_READ_ANSWERS
@@ -112,6 +113,7 @@ AREA_ANSWERS = (
     *FEEDBACK_ANSWERS,
     *GLANCE_ANSWERS,
     *DISCOVERY_ANSWERS,
+    *EMBEDDING_ANSWERS,
     *DOC_ANSWERS,
     *FEED_ANSWERS,
     *FILE_READ_ANSWERS,

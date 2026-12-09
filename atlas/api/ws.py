@@ -157,6 +157,7 @@ from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.webhook_config import WebhookSettings
+from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
 from atlas.side_model import SideModel
 from atlas.store import (
@@ -198,6 +199,8 @@ class Accounts:
     startup_webhooks: WebhookSettings | None = None
     # This engine's local speech model downloads, shared with voice routes and the model loop.
     speech_downloads: LocalModels = field(default_factory=LocalModels)
+    # This engine's local embedding model downloads, for Settings › Models › Embeddings.
+    embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
 
 
 @dataclass
