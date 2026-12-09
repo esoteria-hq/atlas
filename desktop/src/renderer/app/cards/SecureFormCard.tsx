@@ -376,7 +376,7 @@ function FormFields({
           </Button>
         )}
         <CardMainKey type="submit" disabled={busy || cancel?.busy || !complete}>
-          Submit
+          {busy ? "Filling…" : "Submit"}
         </CardMainKey>
       </CardFoot>
     </form>

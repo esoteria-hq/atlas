@@ -154,8 +154,9 @@ function MonthsChoice({
   label: string;
   contentRevision: number;
 }) {
-  const { choose, problem } = useQuoteMonths(cardId, contentRevision);
-  const offered = (MONTHS as readonly number[]).includes(months);
+  const { choose, pending, problem } = useQuoteMonths(cardId, contentRevision);
+  const shown = pending ?? months;
+  const offered = (MONTHS as readonly number[]).includes(shown);
   return (
     <div className="flex flex-col gap-1.5">
       <div
@@ -170,11 +171,11 @@ function MonthsChoice({
               key={each}
               type="button"
               data-raw="chip"
-              aria-pressed={each === months}
-              disabled={!choose}
-              onClick={() => each !== months && choose?.(each)}
+              aria-pressed={each === shown}
+              disabled={!choose || pending !== null}
+              onClick={() => each !== shown && choose?.(each)}
               className={`rounded-full px-2.5 py-1 text-meta font-medium transition-colors disabled:opacity-50 ${
-                each === months
+                each === shown
                   ? "bg-paper-2 text-ink shadow-(--shadow-card)"
                   : "text-ink-3 hover:text-ink"
               }`}
@@ -183,7 +184,7 @@ function MonthsChoice({
             </button>
           ))}
         </span>
-        {!offered && <span>{monthsWords(months)}</span>}
+        {!offered && <span>{monthsWords(shown)}</span>}
       </div>
       {problem && (
         <p role="alert" className="m-0 text-meta font-medium text-ink">

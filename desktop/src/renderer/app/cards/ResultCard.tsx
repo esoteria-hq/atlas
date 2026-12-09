@@ -75,6 +75,7 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
       {asking && (
         <AskAbout
           work={work}
+          onCancel={() => setAsking(false)}
           onAsked={(text, taskId) => {
             setSent({ text, taskId });
             setAsking(false);
@@ -202,9 +203,11 @@ function Discussion({ work, sent }: { work: ExecutionCard; sent: string | null }
 
 function AskAbout({
   work,
+  onCancel,
   onAsked,
 }: {
   work: ExecutionCard;
+  onCancel: () => void;
   onAsked: (text: string, taskId: string) => void;
 }) {
   const engine = useEngine();
@@ -227,11 +230,15 @@ function AskAbout({
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && text.trim() && !busy) void ask();
+            if (event.key === "Escape" && !busy) onCancel();
           }}
           className="h-8 min-w-0 flex-1 bg-transparent text-row leading-[1.55] text-ink outline-none placeholder:text-ink-3"
         />
+        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+          Cancel
+        </Button>
         <CardMainKey disabled={busy || !text.trim()} onClick={() => void ask()}>
-          Ask
+          {busy ? "Asking…" : "Ask"}
         </CardMainKey>
       </div>
       {problem && <CardProblem>{problem}</CardProblem>}

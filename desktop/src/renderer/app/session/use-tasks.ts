@@ -12,6 +12,7 @@ import type { TaskListResult, TaskView } from "../../../contract/generated";
 import { MARKS_KEY, type SessionMark } from "../../api/chat-extras";
 import { ANSWERED_QUESTIONS } from "../../api/chat-pages";
 import { useEngine } from "../../api/engine-context";
+import { EXECUTIONS } from "../../api/executions";
 import { keepNow, kept } from "../../api/page-copy";
 import { useOutOfDate } from "../../components/out-of-date";
 import { isRecord } from "../../../shared/narrow";
@@ -109,6 +110,7 @@ export async function answeredNow(queries: QueryClient, session: string, task: s
     const [kind, owner] = query.queryKey;
     if (kind === "task-questions") return owner === task;
     if (kind === ANSWERED_QUESTIONS) return owner === session;
+    if (kind === EXECUTIONS[0]) return true;
     return tasksOf(query) || marks(query);
   };
   await queries.invalidateQueries({ predicate: reread });

@@ -129,6 +129,7 @@ export function ApprovalCardView({
   const shown = useApprovalCard(part, worth, from);
   const { card, voice, waiting, stuck, inLink, inPlace, recipients, decide } = shown;
   const { editing, spoken, own } = voice;
+  const counting = !!spoken && undoFor(spoken) > 0;
   const outcome = settles ? settledOutcome(card) : null;
   const state = useCardState(card);
   const reminder = useFailedBefore(card);
@@ -199,7 +200,7 @@ export function ApprovalCardView({
         <KeptYours kept={voice.keptOver} filesOff={voice.takenOff.length > 0} />
       )}
       <VoiceBars voice={voice} waiting={waiting} />
-      {waiting && inLink && !spoken && <WaitingInLink cardId={card.id} deciding={deciding} />}
+      {waiting && inLink && !counting && <WaitingInLink card={card} deciding={deciding} />}
       {(waiting || stuck) && !deciding && (
         <PasskeyBar card={card} enrollment={part.addPasskey} onDecide={shown.onDecide} />
       )}
@@ -211,8 +212,8 @@ export function ApprovalCardView({
         editing={voice.edited}
         inLink={inLink}
       />
-      {waiting && !spoken && <Warnings warnings={risksOf(card)} />}
-      {waiting && !spoken && (
+      {waiting && !counting && <Warnings warnings={risksOf(card)} />}
+      {waiting && !counting && (
         <WaitingKeys
           card={card}
           face={shown.face}

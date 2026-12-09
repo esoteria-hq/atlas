@@ -5,6 +5,7 @@ import type {
   HumanControlRequest,
 } from "../../../contract/generated";
 import { useStore } from "@nanostores/react";
+import { useState } from "react";
 import {
   CardFoot,
   CardFrame,
@@ -46,8 +47,8 @@ export function CloudComputerCard({ reply, newest }: { reply: Reply; newest: boo
         browser={state.browser}
         problem={state.problem}
         sessionId={sessionId}
-        onTakeOver={() => void screen.takeOver(true, step)}
-        onHandBack={(ending) => void screen.handBack(ending, step)}
+        onTakeOver={() => screen.takeOver(true, step)}
+        onHandBack={(ending) => screen.handBack(ending, step)}
         onOpen={() => pane.open(sessionId, SCREEN_ITEM)}
       />
     );
@@ -83,8 +84,8 @@ export function SignInCard({
       problem={here ? state.problem : null}
       sessionId={sessionId}
       taskId={request?.task_id ?? taskId}
-      onTakeOver={() => void screen.takeOver(true, step)}
-      onHandBack={(ending) => void screen.handBack(ending, step)}
+      onTakeOver={() => screen.takeOver(true, step)}
+      onHandBack={(ending) => screen.handBack(ending, step)}
       onOpen={() => screen.signIn(sessionId, request?.task_id)}
     />
   );
@@ -117,10 +118,16 @@ function AskCard({
   problem: string | null;
   sessionId: string | null;
   taskId?: string | null;
-  onTakeOver: () => void;
-  onHandBack: (ending: HandBackEnding) => void;
+  onTakeOver: () => Promise<void>;
+  onHandBack: (ending: HandBackEnding) => Promise<void>;
   onOpen: () => void;
 }) {
+  const [busy, setBusy] = useState(false);
+  const run = (work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    void work().finally(() => setBusy(false));
+  };
   const title = controlWords(purpose).title;
   const words = placeWords(browser);
   const head = (
@@ -159,7 +166,7 @@ function AskCard({
             sessionId={sessionId}
             taskId={taskId}
             inControl={inControl}
-            onTakeOver={onTakeOver}
+            onTakeOver={() => run(onTakeOver)}
           />
         ) : (
           <p className="m-0 text-faint text-ink-3">
@@ -168,17 +175,31 @@ function AskCard({
         )}
         {problem && <CardProblem>{problem}</CardProblem>}
         <CardFoot>
-          <Button variant="ghost" size="sm" onClick={() => onHandBack("skipped")}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => run(() => onHandBack("skipped"))}
+          >
             Skip
           </Button>
           {inControl ? (
-            <CardMainKey onClick={() => onHandBack("done")}>I&apos;m done</CardMainKey>
+            <CardMainKey disabled={busy} onClick={() => run(() => onHandBack("done"))}>
+              I&apos;m done
+            </CardMainKey>
           ) : (
             <>
-              <Button variant="quiet" size="sm" onClick={() => onHandBack("done")}>
+              <Button
+                variant="quiet"
+                size="sm"
+                disabled={busy}
+                onClick={() => run(() => onHandBack("done"))}
+              >
                 I&apos;m done
               </Button>
-              <CardMainKey onClick={onTakeOver}>{words.takeOver}</CardMainKey>
+              <CardMainKey disabled={busy} onClick={() => run(onTakeOver)}>
+                {words.takeOver}
+              </CardMainKey>
             </>
           )}
         </CardFoot>

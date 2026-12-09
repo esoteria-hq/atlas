@@ -52,7 +52,8 @@ export function useRevision(
       );
   };
   const undo = () => {
-    if (!engine) return;
+    if (!engine || revision?.working) return;
+    setRevision((now) => now && { ...now, working: true, problem: null });
     engine
       .once("approval.revise_undo", {
         approval_id: cardId,

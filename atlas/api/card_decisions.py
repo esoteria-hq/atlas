@@ -72,7 +72,7 @@ def told_as_it_stands(connection: RpcConnection, card_id: str) -> None:
 
 def _decided_alike(database: sqlite3.Connection, card_id: str, request: str) -> bool:
     asked = _without_by(request)
-    if asked["decision"] == "try_again":
+    if asked["decision"] in {"try_again", "not_now", "back_now"}:
         return False
     return any(
         decision.problem is None and _without_by(decision.request) == asked

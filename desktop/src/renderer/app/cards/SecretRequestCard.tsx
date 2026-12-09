@@ -53,14 +53,15 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
       );
     }, "Atlas couldn't save it.");
   };
-  const dismiss = () =>
-    send(async () => {
-      setValue("");
+  const dismiss = () => {
+    setValue("");
+    return send(async () => {
       kept(
         (await engine.once("secret_request.dismiss", { request_id: request.id }).then(answerOf))
           .request,
       );
     }, "Atlas couldn't take that.");
+  };
   return (
     <CardFrame label={request.label} compact>
       <div className="flex flex-col gap-3">
@@ -95,7 +96,7 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
                 Dismiss
               </Button>
               <Button type="submit" size="sm" variant="primary" disabled={busy || !value}>
-                Submit
+                {busy ? "Saving…" : "Submit"}
               </Button>
             </CardFoot>
           </form>

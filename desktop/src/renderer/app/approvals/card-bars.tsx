@@ -223,7 +223,7 @@ const alwaysAllowWords = (card: ApprovalCard): string =>
   card.text_message ? `Always allow ${card.text_message.to}` : "Always allow";
 
 /** Link asks the user itself: here its purchase can only be cancelled. */
-export function WaitingInLink({ cardId, deciding }: { cardId: string; deciding: boolean }) {
+export function WaitingInLink({ card, deciding }: { card: ApprovalCard; deciding: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3 pt-1">
       <span className="text-meta text-ink-3">Allow or deny it in Link</span>
@@ -231,7 +231,7 @@ export function WaitingInLink({ cardId, deciding }: { cardId: string; deciding: 
         size="sm"
         variant="ghost"
         disabled={deciding}
-        onClick={() => press(cardId, "dismiss", "Cancel")}
+        onClick={() => press(card.id, "dismiss", "Cancel", undefined, card)}
       >
         Cancel
       </Button>

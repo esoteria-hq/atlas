@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type {
   ExecutionCard,
+  ExecutionListResult,
   McpConnectionView,
   StuckFix,
   TaskView,
@@ -218,13 +219,26 @@ function useFix(work: ExecutionCard, task: TaskView) {
   const request = (go: () => Promise<boolean>, failed: string) =>
     card.request(async () => {
       if (!(await go())) throw new Error("It changed in the meantime. Look again.");
-      await refresh();
+      queries.setQueryData<ExecutionListResult>(EXECUTIONS, (now) =>
+        now
+          ? {
+              ...now,
+              cards: now.cards.map((each) =>
+                each.id === work.id ? { ...each, stuck_reason: null, needs_you: false } : each,
+              ),
+            }
+          : now,
+      );
+      void refresh();
     }, failed);
   const run = (fix: Fix) => {
     if (fix === "connect") return nav.go("connectors", { id: connectsTo(work, customs) });
     if (fix === "take_over") {
       screen.signIn(task.session_id);
-      return void screen.takeOver(true);
+      void card.request(async () => {
+        await screen.takeOver(true);
+      }, "Atlas couldn't hand over the browser.");
+      return;
     }
     void request(
       async () =>

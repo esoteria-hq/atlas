@@ -8,18 +8,23 @@ import { useEngine } from "./engine-context";
 
 export function useDraftMenu(cardId: string): {
   sendWithoutDraft: () => void;
+  /** True while Atlas is switching the card off draft mode. */
+  switching: boolean;
   /** Why the last choice didn't land; null once one does. */
   problem: string | null;
 } {
   const engine = useEngine();
+  const [switching, setSwitching] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const sendWithoutDraft = () => {
     setProblem(null);
+    setSwitching(true);
     engine
       .once("approval.drafts_off", { approval_id: cardId })
-      .catch((error: unknown) => setProblem(`Atlas couldn't change that. ${reason(error)}`));
+      .catch((error: unknown) => setProblem(`Atlas couldn't change that. ${reason(error)}`))
+      .finally(() => setSwitching(false));
   };
-  return { sendWithoutDraft, problem };
+  return { sendWithoutDraft, switching, problem };
 }
 
 /** The sentence Allow these recipients would save for `card` sent to the recipients the user typed

@@ -16,11 +16,10 @@ import {
   CardRuleBox,
   CardStatePill,
 } from "../../components/card-frame";
-import { toast, toastWithUndo } from "../../components/toast";
+import { toast, toastWithUndo, UNDO_MS } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { useNavigator } from "../../store/nav";
-import { UNDO_MS } from "../../store/voice";
 import {
   askFirstRuleOf,
   letGoOf,

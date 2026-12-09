@@ -21,6 +21,7 @@ import { Button } from "../../components/ui/button";
 import { Icon } from "../../components/icon";
 import type { ApprovalCard } from "../../../contract/generated";
 import { useTimer } from "../../lib/timers";
+import { ApprovalsContext } from "../../store/approvals";
 import { draftSubmission } from "../../store/card-drafts";
 import { askWhy } from "../../store/dismiss-reasons";
 import { ReasonPlaceContext } from "../cards/DismissReasons";
@@ -51,6 +52,7 @@ export function CardGroupView({
   lit?: boolean;
 }) {
   const engine = useEngine();
+  const approvals = use(ApprovalsContext);
   const place = use(ReasonPlaceContext);
   const [open, setOpen] = useState<string | null>(null);
   const [pressing, setPressing] = useState(false);
@@ -93,6 +95,7 @@ export function CardGroupView({
       })
       .then(
         ({ cards, left }) => {
+          approvals?.apply(cards);
           const own = cards.filter((card) => card.status === "dismissed" && card.own_work);
           if (decision === "dismiss" && place && own.length)
             askWhy({ card: "approval", ids: own.map((card) => card.id), heading: title, place });

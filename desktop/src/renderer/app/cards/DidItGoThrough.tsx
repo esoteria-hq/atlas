@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { TaskStepView, TaskView } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
+import { EXECUTIONS } from "../../api/executions";
 import {
   CARD_KIND,
   CardFoot,
@@ -68,6 +69,7 @@ export function DidItGoThrough({
       if (!result.accepted) throw new Error("It changed in the meantime. Look again.");
       refresh?.();
       void queries.invalidateQueries({ queryKey: ["durable-tasks"] });
+      void queries.invalidateQueries({ queryKey: EXECUTIONS });
     }, "Atlas couldn't take that just now.");
   const heading = `Did this go through: ${task.parent_id ? task.instruction : step.doing}?`;
   const asked = {

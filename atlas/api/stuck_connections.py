@@ -185,6 +185,17 @@ def _lost(account: connections.Connection) -> tuple[str, str]:
     )
 
 
+def check_again_for_task(database: sqlite3.Connection, task_id: str, now: float) -> bool:
+    """Trigger an immediate re-check for the watched connection behind `task_id` on Try again."""
+    row = database.execute(
+        "SELECT key FROM watched_stuck_cards WHERE task_id = ?", (task_id,)
+    ).fetchone()
+    if row is None or not str(row[0]).startswith(_KEY):
+        return False
+    _check_again(database, str(row[0]).removeprefix(_KEY), now)
+    return True
+
+
 def _check_again(database: sqlite3.Connection, connection_id: str, now: float) -> None:
     quiet_sources.read_now(database, connection_id, now)
     with transaction(database):
