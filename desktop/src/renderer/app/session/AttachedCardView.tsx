@@ -46,7 +46,7 @@ export function AttachedCardInvite() {
       aria-label="Ask Atlas about this card"
       className="mx-auto flex w-full max-w-[580px] flex-col items-center gap-3.5 px-5 py-16 text-center"
     >
-      <Orb size={56} state="idle" />
+      <Orb size={48} state="idle" />
       <h2 className="m-0 font-display text-[22px] leading-7 text-ink">Ask Atlas about this</h2>
     </section>
   );
