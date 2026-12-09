@@ -31,7 +31,7 @@ describe("the Session page", () => {
     expect(screen.getByText("You asked Atlas")).toBeInTheDocument();
     expect(within(sessionLog()).getByText("Today 9:30 am")).toBeInTheDocument();
     expect(within(sessionLog()).getByText("You asked")).toHaveClass("sr-only");
-    expect(messageBox()).toHaveAttribute("placeholder", "Follow up");
+    expect(messageBox()).toHaveAttribute("placeholder", "Add a note, or Esc to stop");
 
     await engineDoes(() => engine.title(run.sessionId, "Acme account health"));
     const named = await screen.findByRole("heading", { level: 1, name: "Acme account health" });
@@ -115,7 +115,9 @@ describe("the Session page", () => {
     await user.clear(messageBox());
 
     await user.keyboard("{Escape}");
-    expect(await within(sessionLog()).findByText("Stopped before it answered.")).toBeVisible();
+    expect(
+      await within(sessionLog()).findByText("You stopped this before Atlas answered."),
+    ).toBeVisible();
     expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("New chat");
   });
 

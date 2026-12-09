@@ -13,6 +13,7 @@ import {
   useSessionFiles,
 } from "../../api/session-files";
 import { useSources } from "../../api/sources";
+import { Icon } from "../../components/icon";
 import { usePlace } from "../../components/long-list";
 import { mediaPaths, withoutMedia } from "../../components/media-lines";
 import { normalPath } from "../../lib/cloud-path";
@@ -49,6 +50,7 @@ export function ReplyView({
   litGroup = null,
   onGroup,
   working = false,
+  stopping = false,
   jobLine = null,
   rating,
   askAgain,
@@ -60,6 +62,7 @@ export function ReplyView({
   litGroup?: string | null;
   onGroup?: (group: string) => void;
   working?: boolean;
+  stopping?: boolean;
   jobLine?: string | null;
   plan?: ReactNode;
   asks?: ReactNode;
@@ -109,7 +112,11 @@ export function ReplyView({
         {comeback && <NextLook at={comeback.nextLook} />}
         {permission && <MacPermissionCard wait={permission} />}
         {newest && working && (
-          <StatusLine line={streaming ? (reply.statusLine ?? null) : jobLine} note={note} />
+          <StatusLine
+            line={streaming ? (reply.statusLine ?? null) : jobLine}
+            note={note}
+            stopping={stopping}
+          />
         )}
         <InfoCards cards={infoCards} />
         <AskedCardsFor sessionId={sessionId} callIds={callIds} />
@@ -132,10 +139,12 @@ export function ReplyView({
   );
 }
 
-const ratable = (reply: Reply) =>
-  reply.parts.some(
+const ratable = (reply: Reply) => {
+  if (reply.status === "interrupted" && !wordsOf(reply).trim()) return false;
+  return reply.parts.some(
     (part) => part.kind === "text" || part.kind === "tool" || part.kind === "message",
   );
+};
 
 function ReplyEnding({
   reply,
@@ -149,8 +158,18 @@ function ReplyEnding({
   return (
     <>
       {reply.status === "interrupted" && (
-        <p className="m-0 text-faint text-ink-3">
-          {words.trim() ? "Stopped." : "Stopped before it answered."}
+        <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
+          <span
+            aria-hidden="true"
+            className="grid size-4 flex-none place-items-center rounded-[4px] bg-paper text-ink-2"
+          >
+            <Icon name="stop" size="xs" />
+          </span>
+          <span>
+            {words.trim()
+              ? "You stopped this response."
+              : "You stopped this before Atlas answered."}
+          </span>
         </p>
       )}
       {reply.error &&
@@ -322,14 +341,21 @@ function SentMessageView({
 }
 
 function CorrectionView({ correction }: { correction: Correction }) {
+  const queued = correction.messageId === null && !correction.problem;
   return (
     <div className="flex max-w-[90%] flex-col items-end gap-1 self-end">
       <SentFiles files={correction.files ?? []} />
-      <Bubble>{correction.text}</Bubble>
+      <div className={cn("contents", queued && "block opacity-80 transition-opacity duration-200")}>
+        <Bubble>{correction.text}</Bubble>
+      </div>
       {correction.reaction && <ReactionPill emoji={correction.reaction} />}
-      {correction.messageId === null && !correction.problem && (
-        <p role="status" className="m-0 text-faint text-ink-3">
-          Waiting for Atlas to read this message.
+      {queued && (
+        <p role="status" className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
+          <span
+            aria-hidden="true"
+            className="size-1.5 flex-none rounded-full bg-ink-3 animate-[working-dot_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
+          />
+          Atlas will read this next
         </p>
       )}
       {correction.problem && (

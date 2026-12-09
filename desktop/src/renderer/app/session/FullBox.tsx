@@ -15,6 +15,7 @@ export const stoppedOn = (n: number) => `Atlas is stopped on ${n} ${n === 1 ? "t
 export function FullBox({
   waiting,
   working,
+  stopping = false,
   jobLine,
   onShow,
   onBeside,
@@ -22,6 +23,7 @@ export function FullBox({
 }: {
   waiting: number;
   working: boolean;
+  stopping?: boolean;
   jobLine: string | null;
   onShow: () => void;
   onBeside: () => void;
@@ -53,7 +55,7 @@ export function FullBox({
       <div className={cn(READ_COLUMN, "flex flex-col gap-2 empty:hidden")}>
         {working && (
           <div className="px-1">
-            <StatusLine line={jobLine} note={null} />
+            <StatusLine line={jobLine} note={null} stopping={stopping} />
           </div>
         )}
         {waiting > 0 && (
