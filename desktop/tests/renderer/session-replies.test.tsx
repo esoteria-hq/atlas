@@ -243,7 +243,7 @@ describe("the Session page's replies", () => {
     ).toBeInTheDocument();
     expect(log.getByRole("button", { name: "Try again" })).toBeEnabled();
     await user.click(log.getByRole("button", { name: "Language settings" }));
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("a reply held while the model is off says Atlas will answer it later, not that it failed", async () => {
