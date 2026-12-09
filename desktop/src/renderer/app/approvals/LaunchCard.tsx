@@ -5,8 +5,8 @@ import type {
   EmailVariant,
   SequenceEmail,
 } from "../../../contract/generated";
-import { CardDetails } from "../../components/card-frame";
-import { CameBack, Lines, RunsOn, QUIET } from "./card-parts";
+import { CardFolded } from "../../components/card-frame";
+import { CameBack, Lines, runsOnLines, QUIET } from "./card-parts";
 
 function people(count: number): string {
   return count === 1 ? "1 person" : `${count.toLocaleString("en-US")} people`;
@@ -98,10 +98,10 @@ export function LaunchShown({
             : "its yes sends nothing until you remove them from the campaign in Instantly."}
         </p>
       )}
-      <CardDetails>
+      <CardFolded>
         <Emails emails={campaign.emails} />
-      </CardDetails>
-      {done && campaign.outcome && <p className="mt-2">{campaign.outcome}</p>}
+      </CardFolded>
+      {done && campaign.outcome && <p className="m-0 mt-1">{campaign.outcome}</p>}
     </div>
   );
 }
@@ -114,7 +114,7 @@ function capitalised(word: string): string {
 export function AppLaunchShown({ launch, done }: { launch: AppLaunch; done: boolean }) {
   const outcome = launch.outcome;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <Lines
         lines={[
           ["Action", actionWords(launch.action)],
@@ -123,10 +123,10 @@ export function AppLaunchShown({ launch, done }: { launch: AppLaunch; done: bool
             "People",
             launch.people === null ? `everyone in the ${launch.called}` : people(launch.people),
           ],
+          ...runsOnLines(launch.runs_on),
         ]}
       />
-      <RunsOn runsOn={launch.runs_on} />
-      {done && outcome && <p className="mt-2">{outcome.said}</p>}
+      {done && outcome && <p className="m-0 mt-1">{outcome.said}</p>}
       {done && outcome?.answer && <CameBack answer={outcome.answer} />}
     </div>
   );

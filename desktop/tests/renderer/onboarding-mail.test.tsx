@@ -58,17 +58,16 @@ describe("Connect your mail and calendar", () => {
     const engine = new FakeEngine();
     engine.modelKey.noKeyFile();
     const { user } = await onboarding({ engine });
-    await heading("Which AI should Atlas use?");
+    await heading("Choose your AI");
 
-    await user.click(
-      await within(rowOf("My Claude plan")).findByRole("button", { name: "Use it" }),
-    );
+    await user.click(await within(rowOf("Claude")).findByRole("button", { name: "Continue" }));
 
     expect(await heading("Connect your mail and calendar")).toBeVisible();
     expect(
-      screen.getByText(
-        "Atlas reads them to find the emails and meetings that need you. Signing in goes straight to Google or Microsoft and back to this Mac.",
-      ),
+      screen.getByText("Atlas reads them to find the emails and meetings that need you."),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Signing in goes straight to Google or Microsoft and back to this Mac."),
     ).toBeVisible();
     expect(rows()).toEqual(["Google", "Microsoft"]);
     expect(within(rowOf("Google")).getByText("Gmail and Google Calendar")).toBeVisible();
@@ -77,8 +76,7 @@ describe("Connect your mail and calendar", () => {
     expect(
       within(rowOf("Microsoft")).getByRole("button", { name: "Connect Microsoft" }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Not now" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Next" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Skip for now" })).toBeVisible();
   });
 
   it("Connect starts the provider's own sign-in in the browser, and the row says Connected once it lands", async () => {
@@ -120,11 +118,11 @@ describe("Connect your mail and calendar", () => {
     expect(within(rowOf("Google")).getByRole("button", { name: "Connect Google" })).toBeVisible();
   });
 
-  it.each(["Not now", "Next"])("%s goes on to Let Atlas in, connecting nothing", async (key) => {
+  it("Skip for now goes on to Let Atlas in, connecting nothing", async () => {
     const { user, engine } = await onboarding();
     await heading("Connect your mail and calendar");
 
-    await user.click(screen.getByRole("button", { name: key }));
+    await user.click(screen.getByRole("button", { name: "Skip for now" }));
 
     expect(await heading("Let Atlas in on this Mac.")).toBeVisible();
     expect(engine.connections).toEqual([]);
@@ -143,17 +141,17 @@ describe("Connect your mail and calendar", () => {
     expect(await heading("Connect your mail and calendar")).toBeVisible();
     expect(
       await screen.findByText(
-        "Atlas reads them to find the emails and meetings that need you. Signing in goes straight to Google or Microsoft and back to this PC.",
+        "Signing in goes straight to Google or Microsoft and back to this PC.",
       ),
     ).toBeVisible();
   });
 
-  it("on Linux, Next goes straight on to Home, as Linux asks for no permission", async () => {
+  it("on Linux, Skip for now goes straight on to Home, as Linux asks for no permission", async () => {
     const { user, computer } = await onboarding({ platform: "linux" });
     await heading("Connect your mail and calendar");
     expect(document.body.textContent).not.toMatch(/Mac/);
 
-    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Skip for now" }));
 
     expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
     expect(computer.onboarded).toBe(true);

@@ -91,21 +91,13 @@ describe("the CRM card", () => {
     expect(within(shown).queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
-  it("a click on its words changes the new values, the stage among the deal's own, and its yes sends only those changed", async () => {
+  it("is clean and read-only, with no hidden Fix box on click, and Update approves as proposed", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
 
     await user.click(within(card()).getByText("Priya signs Thursday."));
-    const stage = within(card()).getByRole("combobox", { name: "Stage" });
-    expect(
-      within(stage)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(STAGES);
-    await user.selectOptions(stage, "Closed won");
-    const note = within(card()).getByRole("textbox", { name: "Note" });
-    await user.clear(note);
-    await user.type(note, "Signed.");
+    expect(within(card()).queryByRole("combobox")).toBeNull();
+    expect(within(card()).queryByRole("textbox")).toBeNull();
     await user.click(within(card()).getByRole("button", { name: "Update" }));
 
     await waitFor(() =>
@@ -114,12 +106,8 @@ describe("the CRM card", () => {
           approval_id: "card-1",
           decision: "approve",
           by: "pressed",
-          edits: { stage: "Closed won", note: "Signed." },
         },
       ]),
-    );
-    await waitFor(() =>
-      expect(card()).toHaveTextContent("Stage Presentation scheduled → Closed won"),
     );
   });
 

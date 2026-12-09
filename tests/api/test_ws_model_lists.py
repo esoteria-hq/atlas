@@ -273,19 +273,89 @@ def test_a_model_the_provider_wont_run_for_another_reason_is_refused_in_its_word
 
 
 @pytest.mark.parametrize("provider", list(KEYS))
-def test_a_model_that_refuses_a_chats_reasoning_settings_is_refused_at_save(
+def test_a_model_that_refuses_reasoning_effort_falls_back_and_saves(
     rpc: Rpc, providers: FakeProviders, provider: str
 ) -> None:
     providers.unthinking.add("a-model-that-thinks-not")
 
-    with pytest.raises(RpcError, match="won't run a-model-that-thinks-not for Atlas") as refused:
-        rpc.call(
-            "model_key.save",
-            {"provider": provider, "model": "a-model-that-thinks-not", "key": KEYS[provider]},
-        )
+    saved = rpc.call(
+        "model_key.save",
+        {"provider": provider, "model": "a-model-that-thinks-not", "key": KEYS[provider]},
+    )
 
-    assert refused.value.code == RpcErrorCode.INVALID_PARAMS
-    assert rpc.call("model_key.get", {})["provider"] is None
+    assert (saved["use"], saved["provider"], saved["model"]) == (
+        "own-key",
+        provider,
+        "a-model-that-thinks-not",
+    )
+
+
+def test_save_uses_chosen_effort_and_steps_down_max_when_capped_at_high(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    rpc.call("model_key.set_effort", {"effort": "max"})
+    seen: list[str | None] = []
+
+    class _CapAtHigh(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            if request.method == "POST" and request.url.path.endswith("/responses"):
+                body: dict[str, Any] = json.loads(request.content)
+                reasoning: dict[str, Any] = body.get("reasoning") or {}
+                raw: object = reasoning.get("effort")
+                effort: str | None = raw if isinstance(raw, str) else None
+                seen.append(effort)
+                if effort == "xhigh":
+                    return httpx2.Response(
+                        400,
+                        json={
+                            "error": {
+                                "message": (
+                                    "Invalid value: 'xhigh'. 'reasoning.effort' must be"
+                                    " low, medium, or high."
+                                ),
+                                "type": "invalid_request_error",
+                            }
+                        },
+                    )
+            return await providers.handle_async_request(request)
+
+    own_model.use_http(_CapAtHigh())
+    saved = rpc.call(
+        "model_key.save",
+        {"provider": "openai", "model": "gpt-6-luna", "key": KEYS["openai"]},
+    )
+
+    assert saved["model"] == "gpt-6-luna"
+    assert seen == ["xhigh", "high"]
+
+
+def test_openrouter_keeps_multimodal_text_audio_models_and_skips_image_generators(
+    rpc: Rpc, providers: FakeProviders
+) -> None:
+    openrouter_list = dict(lists.OPENROUTER_LIST)
+    openrouter_list["data"] = [
+        *lists.OPENROUTER_LIST["data"],
+        {
+            "id": "openai/gpt-audio-chat",
+            "canonical_slug": "openai/gpt-audio-chat",
+            "name": "OpenAI: GPT Audio Chat",
+            "created": 1_795_000_000,
+            "context_length": 128_000,
+            "architecture": {
+                "modality": "text->text+audio",
+                "input_modalities": ["text"],
+                "output_modalities": ["text", "audio"],
+                "tokenizer": "Other",
+            },
+            "supported_parameters": ["tools", "tool_choice"],
+        },
+    ]
+    providers.lists["openrouter.ai/api/v1/models/user"] = openrouter_list
+
+    names = _names(_listed(rpc, "openrouter", KEYS["openrouter"]))
+
+    assert "openai/gpt-audio-chat" in names
+    assert "google/gemini-3.1-flash-image" not in names
 
 
 @pytest.mark.parametrize(
@@ -472,7 +542,10 @@ def test_a_refusal_of_the_key_the_moment_or_atlass_own_tool_leaves_the_list_as_i
 def test_a_listed_model_that_refuses_a_chats_settings_is_left_out_of_the_list_after(
     rpc: Rpc, providers: FakeProviders, provider: str, model: str
 ) -> None:
-    providers.unthinking.add(model)
+    providers.refusals[model] = httpx2.Response(
+        400,
+        json={"error": {"message": "This model does not support structured outputs."}},
+    )
     before = _names(_listed(rpc, provider, KEYS[provider]))
 
     with pytest.raises(RpcError, match=f"won't run {model} for Atlas"):

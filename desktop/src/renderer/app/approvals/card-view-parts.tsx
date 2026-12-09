@@ -111,7 +111,7 @@ export function ApprovalHead({
         </p>
       )}
       <CardWhy state={state} />
-      {card.acts_from && card.kind !== "email.send" && (
+      {!letter && card.acts_from && card.kind !== "email.send" && card.kind !== "slack.send" && (
         <p className="m-0 text-meta text-ink-3 [overflow-wrap:anywhere]">In {card.acts_from}</p>
       )}
     </header>

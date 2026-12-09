@@ -7,10 +7,6 @@ import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 const workRow = () => within(rail()).getByRole("button", { name: /^Work/ });
-const chevron = () => within(rail()).getByRole("button", { name: "Show or hide the areas" });
-const areas = () => within(rail()).queryByRole("group", { name: "Work areas" });
-const areaRow = (name: string) =>
-  within(rail()).getByRole("button", { name: new RegExp(`^${name}(,|$)`) });
 const accountRow = () => within(rail()).getByRole("button", { name: /account and settings/ });
 const menu = (name: string) => screen.findByRole("menu", { name });
 const FIVE = ["Sales", "Marketing", "Finance", "Operations", "Make"];
@@ -44,108 +40,90 @@ function stoppedInSales(engine: FakeEngine) {
 }
 
 describe("the Work row", () => {
-  it("stands between Needs you and Calendar with the areas shown under it", async () => {
-    await openMainWindow({ engine: new FakeEngine() });
+  it("stands between Needs you and Calendar and opens its menu to the right without inline area rows", async () => {
+    const { user } = await openMainWindow({ engine: new FakeEngine() });
     const rows = [...rail().querySelectorAll("[data-rail-pages] button")].map(
       (row) => row.getAttribute("aria-label") ?? row.textContent,
     );
-    expect(rows).toEqual([
-      "Home",
-      "Needs you",
-      "Work",
-      "Show or hide the areas",
-      ...FIVE,
-      "Calendar",
-      "Rolodex",
-      "Routines",
-    ]);
-    expect(workRow()).not.toHaveAttribute("aria-haspopup");
-    expect(chevron()).toHaveAttribute("aria-expanded", "true");
-    const group = areas();
-    if (!group) throw new Error("no areas");
+    expect(rows).toEqual(["Home", "Needs you", "Work", "Calendar", "Rolodex", "Routines"]);
+    expect(workRow()).toHaveAttribute("aria-haspopup", "menu");
+    expect(workRow().querySelector("[data-icon='chev']")).not.toBeNull();
+    for (const area of FIVE)
+      expect(within(rail()).queryByRole("button", { name: area })).toBeNull();
+
+    await user.click(workRow());
+    const open = await menu("Work");
+    expect(open).toHaveAttribute("data-side", "right");
     expect(
-      within(group)
-        .getAllByRole("button")
-        .map((row) => row.textContent),
-    ).toEqual(FIVE);
+      within(open)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["All work", ...FIVE]);
   });
 
-  it("opens the Work page, and reads as current there", async () => {
+  it("opens the Work overview page from All work, and reads as current there", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
     expect(workRow()).not.toHaveAttribute("aria-current");
     await user.click(workRow());
+    await user.click(within(await menu("Work")).getByRole("menuitem", { name: "All work" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Work" })).toBeVisible();
     expect(workRow()).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("menu", { name: "Work" })).toBeNull();
   });
 
-  it("opens each area's page from its row, which reads as current there", async () => {
+  it("opens each area's page from its menu item, and marks both the Work row and that item current", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
     for (const area of FIVE) {
-      await user.click(areaRow(area));
+      await user.click(workRow());
+      await user.click(within(await menu("Work")).getByRole("menuitem", { name: area }));
       expect(await screen.findByRole("heading", { level: 1, name: area })).toBeVisible();
-      expect(areaRow(area)).toHaveAttribute("aria-current", "page");
-      expect(workRow()).not.toHaveAttribute("aria-current");
+      expect(workRow()).toHaveAttribute("aria-current", "page");
+      await user.click(workRow());
+      const open = await menu("Work");
+      expect(within(open).getByRole("menuitem", { name: area })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      expect(within(open).getByRole("menuitem", { name: "All work" })).not.toHaveAttribute(
+        "aria-current",
+      );
+      await user.keyboard("{Escape}");
     }
   });
 
-  it("hides the areas by its chevron and shows them again, and keeps the choice", async () => {
+  it("reaches the menu by the keyboard: Right arrow opens it to the right, Escape returns focus to Work", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
-    await user.click(chevron());
-    expect(chevron()).toHaveAttribute("aria-expanded", "false");
-    expect(areas()).toBeNull();
-    for (const area of FIVE)
-      expect(within(rail()).queryByRole("button", { name: area })).toBeNull();
-    cleanup();
-    const again = await openMainWindow({ engine: new FakeEngine() });
-    expect(chevron()).toHaveAttribute("aria-expanded", "false");
-    await again.user.click(chevron());
-    expect(chevron()).toHaveAttribute("aria-expanded", "true");
-    expect(areas()).not.toBeNull();
-  });
-
-  it("with the areas hidden, reads as current on an area's page", async () => {
-    const { user } = await openMainWindow({ engine: new FakeEngine() });
-    await user.click(areaRow("Finance"));
-    await screen.findByRole("heading", { level: 1, name: "Finance" });
-    await user.click(chevron());
-    expect(workRow()).toHaveAttribute("aria-current", "page");
-  });
-
-  it("reaches the areas by the keyboard: Right arrow shows them and goes to the first, Left comes back", async () => {
-    const { user } = await openMainWindow({ engine: new FakeEngine() });
-    await user.click(chevron());
     workRow().focus();
     await user.keyboard("{ArrowRight}");
-    expect(chevron()).toHaveAttribute("aria-expanded", "true");
-    expect(areaRow("Sales")).toHaveFocus();
-    await user.keyboard("{ArrowLeft}");
+    const open = await menu("Work");
+    expect(open).toHaveAttribute("data-side", "right");
+    expect(within(open).getByRole("menuitem", { name: "All work" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(within(open).getByRole("menuitem", { name: "Sales" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu", { name: "Work" })).toBeNull();
     expect(workRow()).toHaveFocus();
-    await user.keyboard("{ArrowRight}{Enter}");
+    await user.keyboard("{ArrowRight}{ArrowDown}{Enter}");
     expect(await screen.findByRole("heading", { level: 1, name: "Sales" })).toBeVisible();
-    workRow().focus();
-    await user.keyboard("{Enter}");
-    expect(await screen.findByRole("heading", { level: 1, name: "Work" })).toBeVisible();
   });
 
-  it("counts what needs the user in each area, and says when Atlas is stopped there with no pause mark", async () => {
+  it("counts what needs the user in each area in the menu, and says when Atlas is stopped there with no pause mark", async () => {
     const { user } = await openMainWindow({ engine: stoppedInSales(new FakeEngine()) });
-    const sales = await within(rail()).findByRole("button", {
+    await waitFor(() =>
+      expect(workRow()).toHaveAccessibleDescription("Atlas is stopped on something here"),
+    );
+    expect(workRow().querySelector("[data-icon='pause']")).toBeNull();
+    await user.click(workRow());
+    const open = await menu("Work");
+    const sales = within(open).getByRole("menuitem", {
       name: "Sales, 1 needs you",
       description: "Atlas is stopped on something here",
     });
     expect(sales.querySelector("[data-icon='pause']")).toBeNull();
     expect(sales.querySelector("[data-rail-badge]")).toHaveTextContent(/^1$/);
-    const finance = areaRow("Finance");
+    const finance = within(open).getByRole("menuitem", { name: "Finance" });
     expect(finance).toHaveAccessibleName("Finance");
     expect(finance.querySelector("[data-icon='pause']")).toBeNull();
-    // Shown, the area says it; the Work row says it only while the areas are hidden.
-    expect(workRow().querySelector("[data-icon='pause']")).toBeNull();
-    await user.click(chevron());
-    await waitFor(() =>
-      expect(workRow()).toHaveAccessibleDescription("Atlas is stopped on something here"),
-    );
-    expect(workRow().querySelector("[data-icon='pause']")).toBeNull();
   });
 });
 
@@ -368,17 +346,17 @@ describe("the account row", () => {
 });
 
 describe("the folded rail", () => {
-  it("reaches the areas by their icons under the Work icon and the foot's pages from the account mark", async () => {
+  it("reaches the areas from the Work mark's menu and the foot's pages from the account mark", async () => {
     const { user } = await openMainWindow({ engine: lostSlack() });
     await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
     for (const name of [/^Activity/, /^Connectors/, /^Settings$/])
       expect(within(rail()).queryByRole("button", { name })).toBeNull();
     expect(workRow()).toHaveAttribute("title", "Work");
     expect(workRow().textContent).toBe("");
-    // Folded, the areas are icons under Work, as they were left, with no chevron.
-    expect(within(rail()).queryByRole("button", { name: "Show or hide the areas" })).toBeNull();
-    expect(areaRow("Operations")).toHaveAttribute("title", "Operations");
-    await user.click(areaRow("Operations"));
+    await user.click(workRow());
+    const work = await menu("Work");
+    expect(work).toHaveAttribute("data-side", "right");
+    await user.click(within(work).getByRole("menuitem", { name: "Operations" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Operations" })).toBeVisible();
 
     const mark = await within(rail()).findByRole("button", {

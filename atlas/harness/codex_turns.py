@@ -35,7 +35,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import model_holds, runs, task_progress, tasks, waits
+from atlas.store import model_holds, model_keys, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.model_keys import SignInFolder
@@ -160,7 +160,11 @@ class _Turn:
         self._thread = ""
         self._turn = ""
         self._words = ""
-        self._model = codex_program.model()
+        chosen_sub = model_keys.subscription(run.connection)
+        self._chosen_model: str | None = (
+            chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
+        )
+        self._model = codex_program.model(self._chosen_model)
         self._usage: list[Usage] = []
         self._error: str | None = None
         self._sign_in: SignInFolder = "program"
@@ -175,11 +179,26 @@ class _Turn:
         ending: MessageComplete | None = None
         sign_in = self._sign_in = codex_subscription.signed_in_with(self._run.connection)
         if subscription_choice.atlas_folder_gone("chatgpt", sign_in):
-            yield self._failed(codex_subscription.SIGN_IN_WORDS["atlas-signed-out"], "your_key")
+            words = codex_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+            model_holds.noted(
+                self._run.connection,
+                words,
+                cause="chatgpt sign-in",
+                now=self._run.now(),
+                raises=True,
+                kind="subscription_auth",
+            )
+            yield self._failed(words, "your_key")
             return
         folder = codex_subscription.work_folder()
         try:
-            async with codex_program.opened(self._codex, Path(folder.name), sign_in) as codex:
+            async with codex_program.opened(
+                self._codex,
+                Path(folder.name),
+                sign_in,
+                chosen_model=self._chosen_model,
+                effort=self._run.effort,
+            ) as codex:
                 ending = self._refused(codex, sign_in)
                 if ending is None:
                     self._connection = codex.connection
@@ -198,6 +217,14 @@ class _Turn:
             ending = self._failed(NOT_FINISHED, "other")
         except OSError:
             said = codex_subscription.not_installed(sign_in)
+            model_holds.noted(
+                self._run.connection,
+                said,
+                cause="chatgpt sign-in",
+                now=self._run.now(),
+                raises=True,
+                kind="subscription_auth",
+            )
             ending = self._failed(said, "your_key")
         except CodexBroke as broke:
             logger.warning("the Codex thread failed: %s", broke)
@@ -213,6 +240,14 @@ class _Turn:
         if (words := refused_words(codex.account, sign_in)) is None:
             return None
         logger.warning("Codex isn't signed in with ChatGPT: %s", codex.account)
+        model_holds.noted(
+            self._run.connection,
+            words,
+            cause="chatgpt sign-in",
+            now=self._run.now(),
+            raises=True,
+            kind="subscription_auth",
+        )
         return self._failed(words, "your_key")
 
     async def _start(self, codex: codex_program.Opened, body: dict[str, object]) -> None:
@@ -418,13 +453,33 @@ class _Turn:
         if status != "completed":
             error = turn.get("error")
             kind = error_kind(cast(JsonObject, error)) if isinstance(error, dict) else None
-            if (kind or self._error) in AT_THE_PLANS_LIMIT and (
-                waiting := plan_limit.waits(self._run, self.total, self._resets_at)
-            ):
-                logger.info("ChatGPT's plan is at its Codex usage limit until %s", self._resets_at)
-                return [self._end(waiting)]
-            said, why = failure(kind or self._error, self._sign_in)
-            logger.warning("Codex's turn failed: %s %s", status, kind or self._error)
+            err = kind or self._error
+            if err in AT_THE_PLANS_LIMIT:
+                model_holds.noted(
+                    self._run.connection,
+                    AT_ITS_LIMIT,
+                    cause="chatgpt plan limit",
+                    now=self._run.now(),
+                    raises=True,
+                    kind="plan_limit",
+                    resets_at=self._resets_at,
+                )
+                if waiting := plan_limit.waits(self._run, self.total, self._resets_at):
+                    logger.info(
+                        "ChatGPT's plan is at its Codex usage limit until %s", self._resets_at
+                    )
+                    return [self._end(waiting)]
+            said, why = failure(err, self._sign_in)
+            if why == "your_key":
+                model_holds.noted(
+                    self._run.connection,
+                    said,
+                    cause="chatgpt sign-in",
+                    now=self._run.now(),
+                    raises=True,
+                    kind="subscription_auth",
+                )
+            logger.warning("Codex's turn failed: %s %s", status, err)
             return [self._failed(said, why)]
         if self._run.control.has_corrections and not self._run.control.stop_requested:
             self._ended = True

@@ -17,7 +17,7 @@ async function openVault(engine = new FakeEngine()) {
 }
 
 describe("Settings › Vault key status & CSV import", () => {
-  it("shows Vault key health, source, fingerprint, and copies the local backup command", async () => {
+  it("shows Vault key health, source, and copies the local backup command", async () => {
     const engine = new FakeEngine();
     engine.vault.statusOverride = {
       available: true,
@@ -30,9 +30,7 @@ describe("Settings › Vault key status & CSV import", () => {
     };
     const { user, section } = await openVault(engine);
     expect(await section.findByText("Unlocked")).toBeInTheDocument();
-    expect(section.getByText("macOS login Keychain")).toBeInTheDocument();
-    expect(section.getByText("Key fingerprint: 9f8e7d6c5b4a")).toBeInTheDocument();
-    expect(section.getByText("3 Vault items and 2 sealed credential files.")).toBeInTheDocument();
+    expect(section.getByText("macOS Keychain")).toBeInTheDocument();
 
     await user.click(section.getByRole("button", { name: "Copy command" }));
     expect(await navigator.clipboard.readText()).toBe(
@@ -55,7 +53,6 @@ describe("Settings › Vault key status & CSV import", () => {
 
     const { section } = await openVault(engine);
     expect(await section.findByText("Needs attention")).toBeInTheDocument();
-    expect(section.getByText("1 Vault items could not open with this key.")).toBeInTheDocument();
     expect(section.queryByRole("button", { name: "Copy command" })).toBeNull();
   });
 

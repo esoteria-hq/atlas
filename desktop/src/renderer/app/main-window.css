@@ -55,11 +55,13 @@
   --color-answer: #6e6b76;
   --color-warn: #b4361f;
   --color-warn-soft: rgba(180, 54, 31, 0.08);
-  /* A settled card's pill when it went; denied or failed is warn.
-     The brand retires green (esoteria-brand v5); done is ink on chalk, as the brand's done
-     glow is chalk. One token, so another colour is a one-line change. */
+  /* Done is ink on chalk everywhere; card-state settled/answered pills use --color-settled. */
   --color-done: var(--color-ink);
   --color-done-soft: var(--color-paper);
+  --color-settled: #15803d;
+  --color-settled-soft: rgba(21, 128, 61, 0.1);
+  --color-paused: #b45309;
+  --color-paused-soft: rgba(217, 119, 6, 0.11);
   --color-deny: #121117;
   --color-deny-soft: rgba(18, 17, 23, 0.06);
 
@@ -235,6 +237,12 @@
   --color-answer: #8e8b97;
   --color-warn: #ff5a44;
   --color-warn-soft: rgba(255, 90, 68, 0.16);
+  --color-done: var(--color-ink);
+  --color-done-soft: var(--color-paper);
+  --color-settled: #4ade80;
+  --color-settled-soft: rgba(74, 222, 128, 0.14);
+  --color-paused: #fbbf24;
+  --color-paused-soft: rgba(251, 191, 36, 0.15);
   --color-deny: #f3f2f4;
   --color-deny-soft: rgba(243, 242, 244, 0.1);
   --surface-elevated: color-mix(in srgb, var(--color-paper-3) 46%, var(--color-paper-2));

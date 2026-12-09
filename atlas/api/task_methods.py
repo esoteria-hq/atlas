@@ -2,9 +2,17 @@
 
 import json
 import sqlite3
+from functools import partial
 from typing import Any, Protocol
 
-from atlas.api import chat_wakes, coding_job_stops, event_choices, mac_shell_stops, question_notes
+from atlas.api import (
+    chat_wakes,
+    coding_job_stops,
+    event_choices,
+    mac_shell_stops,
+    question_notes,
+    stuck_connections,
+)
 from atlas.api.approval_cards import ApprovalDesk
 from atlas.api.contracts.compose import AskedQuestion
 from atlas.api.contracts.message_files import MessageFileView
@@ -42,7 +50,7 @@ from atlas.api.contracts.tasks import (
     TaskView,
 )
 from atlas.api.live_sessions import LiveSessions
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import after_the_answer, answered_by
 from atlas.api.routines import Connection, RoutineAccounts
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_cleanup import delete_task, revoke_stopped
@@ -196,6 +204,8 @@ async def continue_task(
     """Continue recoverable work after protected decisions and uncertain effects are resolved.
     On an Atlas card stuck with Try again, it is that fix (`try_again`)."""
     if (tried := _try_again(connection, params.task_id)) is not None:
+        if tried.accepted:
+            after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
         return tried
     task = tasks.find(connection.database, params.task_id)
     if task is None or task.wait_reason in {*waits.ENDED_BY_THE_REP, *waits.ON_ITS_WAY}:
@@ -231,6 +241,9 @@ async def continue_task(
                 tasks.continue_task(
                     connection.database, child.id, now=connection.accounts.clock().timestamp()
                 )
+    if accepted:
+        stuck_connections.check_again_for_task(connection.database, params.task_id, now)
+        after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
     return TaskContinueResult(accepted=accepted)
 
 
@@ -342,6 +355,7 @@ async def resolve(connection: TaskConnection, params: TaskResolveParams) -> Task
             saw=params.receipt,
             now=connection.accounts.clock().timestamp(),
         )
+        after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
     return TaskContinueResult(accepted=accepted)
 
 
@@ -410,6 +424,8 @@ async def dismiss_question(
         ).fetchone()[0]
         if ended and last is not None:
             stored.add_note(database, last, stored.StoredNote(trusted=told), now=now)
+    if ended:
+        after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
     return TaskContinueResult(accepted=bool(ended))
 
 
@@ -537,6 +553,8 @@ async def _answer(connection: TaskConnection, params: TaskAnswerParams) -> TaskC
                     now,
                 ),
             )
+    if accepted:
+        after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
     return TaskContinueResult(accepted=accepted)
 
 

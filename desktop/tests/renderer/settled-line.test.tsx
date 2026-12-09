@@ -417,7 +417,7 @@ describe("other settled cards in a chat", () => {
       });
       const shown = within(card);
       const outcome = await outcomeOf(shown);
-      expect(outcome.pill).toBe("Your answer");
+      expect(outcome.pill).toBe("Answered");
       expect(outcome.tone).toBe("success");
       expect(outcome.said).toContain("Enterprise renewals");
       const asked = within(sessionLog()).getByText("Which list?").closest("article") as HTMLElement;
@@ -437,7 +437,7 @@ describe("other settled cards in a chat", () => {
         name: cardOf("Which list should I add these 40 leads to?"),
       });
       const reloaded = await outcomeOf(within(again));
-      expect(reloaded.pill).toBe("Your answer");
+      expect(reloaded.pill).toBe("Answered");
       expect(reloaded.said).toContain("Enterprise renewals");
       const askedAgain = within(sessionLog()).getByText("Which list?").closest("article");
       expect(askedAgain).toContainElement(again);

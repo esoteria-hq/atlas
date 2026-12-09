@@ -81,10 +81,12 @@ const done: SpendOutcome = {
 };
 
 describe("the cost card", () => {
-  it("shows the list, the estimate and the balance on one line, with Deny and its yes", async () => {
+  it("shows the list, an inline count stepper, and the estimate with balance, with Deny and its yes", async () => {
     await proposed(new FakeEngine());
 
-    expect(card()).toHaveTextContent("Sustainability heads · about 200 credits of your 1,250");
+    expect(card()).toHaveTextContent("List Sustainability heads");
+    expect(within(card()).getByRole("spinbutton", { name: "How many" })).toHaveValue(200);
+    expect(card()).toHaveTextContent("Estimate about 200 credits of your 1,250");
     expect(card()).not.toHaveTextContent("Action Get work emails");
     for (const name of ["Spend credits", "Deny"])
       expect(within(card()).getByRole("button", { name })).toBeEnabled();
@@ -107,17 +109,17 @@ describe("the cost card", () => {
       },
     });
 
-    expect(card()).toHaveTextContent("Sustainability heads · about 200 credits");
+    expect(card()).toHaveTextContent("List Sustainability heads");
+    expect(card()).toHaveTextContent("Estimate about 200 credits");
     expect(card()).not.toHaveTextContent("of your");
     const warnings = within(card()).getByRole("list", { name: "Before you say yes" });
     expect(warnings).toHaveTextContent("Apollo didn't say how many credits you have left.");
   });
 
-  it("a click on its words changes how many, the estimate following, and its yes sends just the count", async () => {
+  it("changes how many inline, the estimate following, and its yes sends just the count", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine);
 
-    await user.click(within(card()).getByText(/^Sustainability heads · about/));
     const howMany = within(card()).getByRole("spinbutton", { name: "How many" });
     await user.clear(howMany);
     await user.type(howMany, "20");
@@ -140,7 +142,6 @@ describe("the cost card", () => {
       spend: { ...EMAILS, balance: 50 },
     });
 
-    await user.click(within(card()).getByText(/^Sustainability heads · about/));
     const howMany = within(card()).getByRole("spinbutton", { name: "How many" });
     await user.clear(howMany);
     await user.type(howMany, "201");
@@ -201,9 +202,8 @@ describe("the cost card", () => {
     const { user } = await proposed(engine, research);
     const researchCard = () => screen.getByRole("region", { name: research.summary });
 
-    expect(researchCard()).toHaveTextContent(
-      "Sustainability heads · about 360 credits of your 1,250",
-    );
+    expect(researchCard()).toHaveTextContent("List Sustainability heads");
+    expect(researchCard()).toHaveTextContent("Estimate about 360 credits of your 1,250");
     await user.click(within(researchCard()).getByRole("button", { name: "Spend credits" }));
 
     await waitFor(() => expect(engine.decisions).toHaveLength(1));

@@ -96,7 +96,8 @@ describe("a card that spends", () => {
   it("says what it spends once, with no shop, amount or payment lines, with its yes and Deny", async () => {
     await proposed(new FakePasskeyBridge());
 
-    expect(card()).toHaveTextContent("Sustainability heads · about 200 credits of your 1,250");
+    expect(card()).toHaveTextContent("List Sustainability heads");
+    expect(card()).toHaveTextContent("Estimate about 200 credits of your 1,250");
     expect(card()).not.toHaveTextContent("Shop Apollo");
     expect(card()).not.toHaveTextContent("Pay with Your Apollo credits");
     expect(within(card()).getByRole("button", { name: "Spend credits" })).toBeVisible();

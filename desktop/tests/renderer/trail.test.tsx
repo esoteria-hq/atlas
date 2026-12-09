@@ -445,7 +445,7 @@ describe("What Atlas did", () => {
     );
     await user.click(screen.getByRole("button", { name: /^Atlas went over what it brought/ }));
     expect(
-      await screen.findByRole("region", { name: "What Atlas brings you", hidden: true }),
+      await screen.findByRole("region", { name: "What Atlas brings", hidden: true }),
     ).toBeInTheDocument();
   });
 

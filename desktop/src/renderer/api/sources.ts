@@ -3,6 +3,7 @@
 import type {
   AtlasBalance,
   AtlasMailbox,
+  ModelProblemKind,
   RolodexChange,
   RolodexCreateResult,
   RolodexMergeResult,
@@ -119,9 +120,13 @@ export interface HealthAlert {
   /** The model is held because an invited guest's free week's AI allowance is used up: the line's
    * key starts a plan, which lifts it. */
   startsPlan?: boolean;
-  /** The model is held on the user's own AI: the line's key opens Settings › Language, which fixes
+  /** The model is held on the user's own AI: the line's key opens Settings › Models, which fixes
    * it. */
   opensModel?: boolean;
+  /** What class of model blocker stopped Atlas, when `kind === "model"`. */
+  modelKind?: ModelProblemKind | null;
+  /** Unix seconds when a usage limit resets, when known (`modelKind === "plan_limit"`). */
+  resetsAt?: number | null;
 }
 
 export interface AtlasSources extends VaultSources, FeedbackSources {

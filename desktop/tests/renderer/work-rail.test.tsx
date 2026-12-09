@@ -9,20 +9,22 @@ import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
-it("reads the day, the work areas and the records as groups, the Work row before the areas", async () => {
+it("reads the day and the records as groups, with the Work row between them", async () => {
   await openMainWindow({ engine: new FakeEngine() });
-  const groups = ["Today", "Work areas", "Records"].map((name) =>
+  const groups = ["Today", "Records"].map((name) =>
     within(rail()).getByRole("group", { name }).querySelectorAll("button"),
   );
   expect(groups.map((buttons) => [...buttons].map((b) => b.textContent))).toEqual([
     ["Home", "Needs you"],
-    ["Sales", "Marketing", "Finance", "Operations", "Make"],
     ["Calendar", "Rolodex", "Routines"],
   ]);
   const work = within(rail()).getByRole("button", { name: "Work" });
-  expect(
-    work.compareDocumentPosition(within(rail()).getByRole("group", { name: "Work areas" })),
-  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(within(rail()).getByRole("group", { name: "Today" }).compareDocumentPosition(work)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(work.compareDocumentPosition(within(rail()).getByRole("group", { name: "Records" }))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
   const words = rail().textContent ?? "";
   for (const absent of ["Documents", "All chats", "Activity"]) expect(words).not.toContain(absent);
 });

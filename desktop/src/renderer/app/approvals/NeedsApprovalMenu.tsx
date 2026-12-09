@@ -43,11 +43,15 @@ export function NeedsApprovalMenu({
   cantAllow?: string | null;
   onAllowRecipients: (allow: boolean) => void;
 }) {
-  const { sendWithoutDraft, problem } = useDraftMenu(card.id);
+  const { sendWithoutDraft, switching, problem } = useDraftMenu(card.id);
   const navigator = use(NavigatorContext);
   const offered = offersRecipients(card);
   const mode: Mode =
-    card.draft_mode === "send" ? "send" : allowRecipients && offered ? "allow" : "needs";
+    card.draft_mode === "send" || switching
+      ? "send"
+      : allowRecipients && offered
+        ? "allow"
+        : "needs";
   const words: Record<Mode, string> = {
     allow: ALLOW_RECIPIENTS,
     needs: NEEDS_APPROVAL,
@@ -61,7 +65,7 @@ export function NeedsApprovalMenu({
     <span className="flex min-w-0 flex-wrap items-center gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger
-          disabled={deciding}
+          disabled={deciding || switching}
           className={buttonVariants({ variant: "ghost", size: "sm" })}
         >
           {words[mode]}

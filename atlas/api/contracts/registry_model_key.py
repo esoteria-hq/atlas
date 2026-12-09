@@ -12,6 +12,7 @@ from atlas.api.contracts.model_key import (
     ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
+    ModelKeySetEffortParams,
     ModelKeyTestParams,
     ModelKeyTestView,
     ModelKeyUseSubscriptionParams,
@@ -115,6 +116,13 @@ MODEL_KEY_REMOVE_BACKGROUND = MethodContract(
     ModelKeyView,
     "Forget the dedicated background model so background runs use the primary model again.",
 )
+MODEL_KEY_SET_EFFORT = MethodContract(
+    "model_key.set_effort",
+    ModelKeySetEffortParams,
+    ModelKeyView,
+    "Set the reasoning effort used for interactive chats (Low, Medium, High, or Max) across"
+    " subscriptions, API keys, and local servers.",
+)
 
 MODEL_KEY_METHODS = (
     MODEL_KEY_GET,
@@ -126,6 +134,7 @@ MODEL_KEY_METHODS = (
     MODEL_KEY_REMOVE_BACKGROUND,
     MODEL_KEY_USE_SUBSCRIPTION,
     MODEL_KEY_LEAVE_SUBSCRIPTION,
+    MODEL_KEY_SET_EFFORT,
     MODEL_KEY_PROGRAMS,
     MODEL_KEY_LOCAL_SERVERS,
 )

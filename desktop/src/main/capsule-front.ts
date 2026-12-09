@@ -25,6 +25,7 @@ const TAKES_THE_USER_ELSEWHERE: Record<CapsuleAction["kind"], boolean> = {
   "retry-dictation": false,
   decide: false,
   copy: false,
+  insert: false,
   answers: false,
   height: false,
   glass: false,

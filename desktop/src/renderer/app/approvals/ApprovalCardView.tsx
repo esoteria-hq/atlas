@@ -64,7 +64,6 @@ import {
 } from "../../store/card-drafts";
 import { type Decide, DecideContext } from "./decide-context";
 import { useEditingHold } from "./editing-hold";
-import { LastsTheRequest } from "./MacAppCard";
 import { ApprovalHead, ICON, lineSource, RequestShown, risksOf, titleOf } from "./card-view-parts";
 import { Warnings } from "./card-parts";
 
@@ -113,6 +112,7 @@ export function ApprovalCardView({
   const shown = useApprovalCard(part, worth, from);
   const { card, voice, waiting, stuck, inLink, inPlace, recipients, decide } = shown;
   const { editing, spoken, own } = voice;
+  const counting = !!spoken && undoFor(spoken) > 0;
   const outcome = settles ? settledOutcome(card) : null;
   const state = useCardState(card);
   const reminder = useFailedBefore(card);
@@ -128,6 +128,7 @@ export function ApprovalCardView({
       book={bookOf(shown.money)}
       aimable={waiting}
       compact={compact}
+      nested={letter}
       roving={roving}
       settled={
         outcome && {
@@ -182,7 +183,7 @@ export function ApprovalCardView({
         <KeptYours kept={voice.keptOver} filesOff={voice.takenOff.length > 0} />
       )}
       <VoiceBars voice={voice} waiting={waiting} />
-      {waiting && inLink && !spoken && <WaitingInLink cardId={card.id} deciding={deciding} />}
+      {waiting && inLink && !counting && <WaitingInLink card={card} deciding={deciding} />}
       {(waiting || stuck) && !deciding && (
         <PasskeyBar card={card} enrollment={part.addPasskey} onDecide={shown.onDecide} />
       )}
@@ -194,8 +195,8 @@ export function ApprovalCardView({
         editing={voice.edited}
         inLink={inLink}
       />
-      {waiting && !spoken && <Warnings warnings={risksOf(card)} />}
-      {waiting && !spoken && (
+      {waiting && !counting && <Warnings warnings={risksOf(card)} />}
+      {waiting && !counting && (
         <WaitingKeys
           card={card}
           face={shown.face}
@@ -491,8 +492,6 @@ function WaitingKeys({
             cantAllow={recipients.cantAllow}
             onAllowRecipients={recipients.choose}
           />
-        ) : card.kind === "mac_app.use" ? (
-          <LastsTheRequest />
         ) : undefined
       }
       onYes={onYes}

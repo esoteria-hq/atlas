@@ -335,15 +335,14 @@ it("shows useful event communication without leaking background model text", asy
       checkpoint: "PRIVATE internal checkpoint",
     },
   );
-  const { user } = await openMainWindow({ engine });
+  await openMainWindow({ engine });
   const card = await region("Pilot handoff");
   expect(card.getByText("The customer handoff is ready for your review.")).toBeVisible();
-  expect(screen.getByRole("button", { name: actOf("Pilot handoff") })).toHaveTextContent("Answer");
+  expect(screen.getByRole("button", { name: actOf("Pilot handoff") })).not.toHaveTextContent(
+    "Answer",
+  );
   expect(card.queryByText(/A successful pilot can advance the relationship/)).toBeNull();
-  await user.click(card.getByText("Why"));
-  expect(
-    card.getByText("The customer requested the pilot handoff in today’s email."),
-  ).toBeVisible();
+  expect(card.queryByText("Why")).toBeNull();
   expect(screen.queryByText(/PRIVATE/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Approve$/ })).not.toBeInTheDocument();
 });
@@ -368,11 +367,10 @@ it("labels each result by its own category, on the card and on its line", async 
       title,
       scheduled_at: Math.floor(Date.now() / 1000) - (id === "pilot" ? 0 : 1),
     });
-  const { user } = await openMainWindow({ engine });
+  await openMainWindow({ engine });
   const shown = await region("Pilot proposal");
   expect(screen.getByRole("button", { name: actOf("Pilot proposal") })).toHaveTextContent("Grow");
-  await user.click(shown.getByText("Why"));
-  expect(shown.getAllByText("Same fact.")).toHaveLength(2);
+  expect(shown.queryByText("Why")).toBeNull();
   expect(screen.getByRole("button", { name: actOf("Invoice fee") })).toHaveTextContent("Save");
   const pilot = engine.executions.get("pilot");
   if (!pilot) throw new Error("Expected the pilot card");
@@ -393,8 +391,11 @@ it("Not now sets a result aside through its own work without approving an action
   });
   const { user } = await openMainWindow({ engine });
   const card = await region("Invoice review");
-  expect(screen.getByRole("button", { name: actOf("Invoice review") })).toHaveTextContent("Answer");
-  await user.click(card.getByRole("button", { name: "Not now" }));
+  expect(screen.getByRole("button", { name: actOf("Invoice review") })).not.toHaveTextContent(
+    "Answer",
+  );
+  await user.click(card.getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Not now" }));
   await waitFor(() =>
     expect(screen.queryByText("The invoice is ready for your review.")).not.toBeInTheDocument(),
   );
@@ -439,7 +440,7 @@ it("an event card's review is its own card on Home, with the work's about line, 
   expect(review.getByText(/Here is the pricing we discussed/)).toBeVisible();
   expect(review.queryByText(/From something in your apps/)).toBeNull();
   expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
-  expect(review.getByRole("textbox", { name: /Subject/i })).toBeVisible();
+  expect(review.getByText(PRICING_DRAFT.email?.subject ?? "")).toBeVisible();
   await user.click(await review.findByRole("button", { name: "Send" }));
   await waitFor(() =>
     expect(engine.decisions).toMatchObject([
@@ -501,7 +502,7 @@ it("Home shows a routine's blocker as holding Atlas's work up and its finished r
   const needs = within(await screen.findByRole("region", { name: "Stopping Atlas" }));
   expect(await needs.findByRole("region", { name: "CRM sign-in needed" })).toBeVisible();
   expect(screen.getByText(/^Atlas is stopped on 1 thing\./)).toBeInTheDocument();
-  const output = within(screen.getByRole("region", { name: "Today" }));
+  const output = within(screen.getByRole("region", { name: "Updates" }));
   expect(output.getByRole("button", { name: actOf("Monday pipeline") })).toBeVisible();
   expect(await shownCard("Monday pipeline")).toBeVisible();
   expect(screen.queryByText("Price watch")).not.toBeInTheDocument();

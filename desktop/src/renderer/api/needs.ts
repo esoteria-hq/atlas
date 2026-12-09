@@ -20,7 +20,13 @@ import { cardGroups, groupOf, groupTitle } from "./card-groups";
 import { type Connector, useConnectors } from "./connectors";
 import { useCustomMcp } from "./custom-mcp";
 import { groupWorth, type Worth, worthOf } from "./worth";
-import { liveTasks, type NeedingCard, needingCardsOf, useExecutionCards } from "./executions";
+import {
+  isUrgentAlert,
+  liveTasks,
+  type NeedingCard,
+  needingCardsOf,
+  useExecutionCards,
+} from "./executions";
 
 export type NeedKind = "yes" | "answer" | "unblock";
 
@@ -29,6 +35,8 @@ export type NeedKind = "yes" | "answer" | "unblock";
  * it.
  */
 export const $openNeed = atom<string | null>(null);
+/** The `Need.key` currently open on Needs you, so the queue stepper reflects the open item. */
+export const $openNeedKey = atom<string | null>(null);
 export type NeedWhen = "now" | "today" | "whenever";
 
 export type Need =
@@ -188,10 +196,13 @@ export function needsOf({
   const items: Need[] = [];
   for (const work of works) {
     const cards = needingCardsOf(work);
-    if (!cards.length) continue;
+    const urgent = !cards.length && isUrgentAlert(work);
+    if (!cards.length && !urgent) continue;
     items.push({
       key: `work:${work.id}`,
-      ...workKind(cards, work.urgency),
+      ...(cards.length
+        ? workKind(cards, work.urgency)
+        : { kind: "unblock" as const, when: "now" as const }),
       at: work.scheduled_at,
       from: "work",
       work,

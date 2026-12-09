@@ -5,18 +5,17 @@ import { OPEN_BESIDE } from "./view-words";
 
 export function ViewHead({
   server,
-  raised,
   onOpenBeside,
 }: {
   server: string;
-  raised: boolean;
+  raised?: boolean;
   onOpenBeside?: () => void;
 }) {
   return (
-    <header className="flex h-8 flex-none items-center gap-2 px-3 text-meta text-ink-2 forced-colors:border-b forced-colors:border-[CanvasText]">
+    <header className="flex h-9 flex-none items-center gap-2 border-b border-hair-2 px-3 text-meta text-ink-2 forced-colors:border-[CanvasText]">
       <Icon name="plug" size="xs" className="size-3.5 text-ink-3" />
-      <span className="min-w-0 flex-1 truncate">{server}</span>
-      {raised && onOpenBeside && (
+      <span className="min-w-0 flex-1 truncate font-medium text-ink">{server}</span>
+      {onOpenBeside && (
         <Button
           variant="ghost"
           size="icon-sm"

@@ -11,7 +11,7 @@ import { use, useState } from "react";
 import { answerOf } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { letGo } from "../../store/found-today";
-import type { ApprovalCard, ExecutionCard } from "../../../contract/generated";
+import type { ApprovalCard, ExecutionCard, ExecutionListResult } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { DISMISSED, EXECUTIONS } from "../../api/executions";
 import { useRepZone } from "../../api/settings";
@@ -83,6 +83,7 @@ export function useCardAttention(work: ExecutionCard | null) {
       await queries.invalidateQueries({ queryKey: EXECUTIONS });
     };
     await request(async () => {
+      const before = queries.getQueryData<ExecutionListResult>(EXECUTIONS);
       const { accepted, until_at } = await attend(action);
       if (!accepted) throw new Error(notTaken);
       if (action === "dismiss" && place && work.own_work)
@@ -91,16 +92,30 @@ export function useCardAttention(work: ExecutionCard | null) {
       const current = nav.$nav.get();
       if (current.section === "approvals" && current.id === work.id) nav.replace("approvals");
       if (until_at) toastSetAside(until_at, zone, bringBack);
+      if (before) {
+        queries.setQueryData<ExecutionListResult>(EXECUTIONS, {
+          ...before,
+          cards: before.cards.filter((card) => card.id !== work.id),
+        });
+      }
       if (action === "dismiss") {
         approvals.refresh();
         void queries.invalidateQueries({ queryKey: DISMISSED });
       }
-      await queries.invalidateQueries({ queryKey: EXECUTIONS });
+      void queries.invalidateQueries({ queryKey: EXECUTIONS });
     }, notTaken);
   }
   async function track(action: keyof typeof TRACKED) {
     if (!work) return;
     const notTaken = "Atlas couldn't do that. The card stays as it was.";
+    const nextTracking =
+      action === "pause_tracking"
+        ? "paused"
+        : action === "stop_tracking"
+          ? "stopped"
+          : action === "resume_tracking"
+            ? "active"
+            : null;
     await request(async () => {
       const { accepted } = await engine
         .once("execution.attention", {
@@ -109,8 +124,20 @@ export function useCardAttention(work: ExecutionCard | null) {
         })
         .then(answerOf);
       if (!accepted) throw new Error(notTaken);
+      if (nextTracking) {
+        queries.setQueryData<ExecutionListResult>(EXECUTIONS, (now) =>
+          now
+            ? {
+                ...now,
+                cards: now.cards.map((card) =>
+                  card.id === work.id ? { ...card, tracking: nextTracking } : card,
+                ),
+              }
+            : now,
+        );
+      }
       toast(TRACKED[action]);
-      await queries.invalidateQueries({ queryKey: EXECUTIONS });
+      void queries.invalidateQueries({ queryKey: EXECUTIONS });
     }, notTaken);
   }
   return {

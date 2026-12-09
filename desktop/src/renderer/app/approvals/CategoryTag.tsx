@@ -60,7 +60,7 @@ interface Shown {
 
 export function CategoryTag(of: CategoryOf): ReactNode {
   const shown = shownFigure(of);
-  if (!shown) return of.figureOnly ? null : <AnswerTag />;
+  if (!shown) return null;
   const { book, amount, mark } = shown;
   if (of.figureOnly)
     return (
@@ -91,12 +91,12 @@ export function CategoryTag(of: CategoryOf): ReactNode {
   );
 }
 
-export function pillWorth(of: CategoryOf): PillWorth {
+export function pillWorth(of: CategoryOf): PillWorth | null {
   const shown = shownFigure(of);
-  return shown ? { amount: shown.amount, word: BOOK[shown.book].word } : { word: "Answer" };
+  return shown ? { amount: shown.amount, word: BOOK[shown.book].word } : null;
 }
 
-export function workPillWorth(work: WorkWorth): PillWorth {
+export function workPillWorth(work: WorkWorth): PillWorth | null {
   const money = moneyOf(work);
   return pillWorth({
     financial: money.financial,
@@ -139,14 +139,6 @@ export function WorkCategoryTag({
       estimate={money.estimate}
       category={work.category ?? "answer"}
     />
-  );
-}
-
-function AnswerTag() {
-  return (
-    <span className="inline-block rounded-full bg-paper px-2 py-0.5 text-faint font-medium text-answer">
-      Answer
-    </span>
   );
 }
 

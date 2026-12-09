@@ -91,8 +91,8 @@ describe("one flag", () => {
     expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(
       "Atlas has no AI to run on yet. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Language.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Open Settings › Language" }));
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings › Models" }));
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("on a Claude subscription that can't run, the line names it and what fixes it", async () => {
@@ -118,7 +118,72 @@ describe("one flag", () => {
       "Claude Code isn't signed in. Run `claude` once to sign in, or choose another in Settings › Language.",
     );
     expect(screen.queryByText(/AI key/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Open Settings › Language" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Settings › Models" })).toBeInTheDocument();
+  });
+
+  it("when a ChatGPT subscription hits its usage limit, Home shows the inline banner under the greeting and TopBar avoids duplicating it", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    engine.modelKey.view = {
+      ...engine.modelKey.view,
+      use: "chatgpt-subscription",
+      subscription: { name: "chatgpt", since: 1, sign_in: "program", in_config: false, note: null },
+    };
+    const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+    engine.modelProblem = {
+      problem:
+        "Your ChatGPT plan has reached its Codex usage limit for now. Send this again once it resets.",
+      since: 1,
+      fix: "yours",
+      kind: "plan_limit",
+      resets_at: resetsAt,
+    };
+    const { user } = await openMainWindow({ engine });
+
+    expect(
+      await screen.findByText("Your ChatGPT subscription hit its usage limit."),
+    ).toBeInTheDocument();
+    expect(document.querySelector("[data-model-banner]")).not.toBeNull();
+    expect(document.querySelector("[data-bar-line]")).toBeNull();
+    expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(/Resets /);
+    expect(screen.getByRole("button", { name: "Switch model" })).toBeInTheDocument();
+
+    // Navigating away from Home hands the compact line back to TopBar.
+    await searchTo(user, "Documents");
+    expect(await screen.findByRole("heading", { level: 1, name: "Documents" })).toBeInTheDocument();
+    expect(document.querySelector("[data-model-banner]")).toBeNull();
+    expect(document.querySelector("[data-bar-line]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Switch model" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch model" }));
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
+  });
+
+  it("when a Claude subscription hits its usage limit without a reset time, Home shows the banner cleanly", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    engine.modelKey.view = {
+      ...engine.modelKey.view,
+      use: "claude-subscription",
+      subscription: { name: "claude", since: 1, sign_in: "program", in_config: false, note: null },
+    };
+    engine.modelProblem = {
+      problem:
+        "Your Claude plan has reached its usage limit for now. Send this again once it resets.",
+      since: 1,
+      fix: "yours",
+      kind: "plan_limit",
+      resets_at: null,
+    };
+    await openMainWindow({ engine });
+
+    expect(
+      await screen.findByText("Your Claude subscription hit its usage limit."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Atlas's health" })).toHaveTextContent(
+      "Background work is paused until then, or switch models in Settings › Models.",
+    );
+    expect(screen.getByRole("status", { name: "Atlas's health" })).not.toHaveTextContent(/Resets /);
   });
 });
 

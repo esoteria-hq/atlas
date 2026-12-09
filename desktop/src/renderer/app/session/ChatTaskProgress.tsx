@@ -16,6 +16,8 @@ import {
   CardHead,
   CardHeading,
   CardMainKey,
+  CardProblem,
+  CardStatePill,
 } from "../../components/card-frame";
 import { DidItGoThrough } from "../cards/DidItGoThrough";
 import { controlWords } from "../screen";
@@ -193,14 +195,21 @@ function PauseCard({ task, refresh }: { task: TaskView; refresh: () => void }) {
   const { busy, problem, act } = useJobAct(task, refresh);
   const said = waitWords(task.wait_reason);
   return (
-    <CardFrame id={task.id} label={said}>
-      <CardHead icon="info" kind={CARD_KIND.stuck} />
-      <CardHeading>{said}</CardHeading>
-      <p className="m-0 text-ink-2">
-        {task.wait_reason === "budget"
-          ? "Keep going lets Atlas spend more on this."
-          : "Write in the chat to tell Atlas how to go on, or carry on as it was."}
-      </p>
+    <CardFrame id={task.id} label={said} compact>
+      <CardHead
+        icon="info"
+        kind={CARD_KIND.stuck}
+        tag={<CardStatePill state={{ word: "Paused", tone: "stopped" }} />}
+      />
+      <div className="flex flex-col gap-0.5">
+        <CardHeading>{said}</CardHeading>
+        <p className="m-0 text-meta text-ink-2">
+          {task.wait_reason === "budget"
+            ? "Keep going lets Atlas spend more on this."
+            : "Write in the chat to tell Atlas how to go on, or carry on as it was."}
+        </p>
+      </div>
+      {problem && <CardProblem>{problem}</CardProblem>}
       <CardFoot>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act("stop")}>
           Dismiss
@@ -209,11 +218,6 @@ function PauseCard({ task, refresh }: { task: TaskView; refresh: () => void }) {
           {STUCK_WAITS.has(task.wait_reason ?? "") ? "Try again" : "Keep going"}
         </CardMainKey>
       </CardFoot>
-      {problem && (
-        <p role="alert" className="m-0 text-faint text-ink">
-          {problem}
-        </p>
-      )}
     </CardFrame>
   );
 }

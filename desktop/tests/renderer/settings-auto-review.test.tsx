@@ -31,30 +31,22 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Settings → Auto-review", () => {
-  it("is always on, with no switch and no rules for a new user, and says Ask first wins", async () => {
+  it("is always on, with no switch and no rules for a new user", async () => {
     const { section } = await openAutoReview();
 
     expect(within(section).queryByRole("switch", { name: /Auto/ })).not.toBeInTheDocument();
     expect(within(section).getByText("No rules yet.")).toBeInTheDocument();
-    expect(
-      within(section).getByText("When an Allow and an Ask first rule both match, Atlas asks."),
-    ).toBeInTheDocument();
-    expect(within(section).getByRole("textbox", { name: "New rule" })).toHaveAttribute(
-      "placeholder",
-      "e.g. Allow updating deal stages in HubSpot",
-    );
+    expect(within(section).getByRole("textbox", { name: "New rule" })).toBeInTheDocument();
     expect(within(section).queryByRole("region", { name: "Its hands" })).toBeNull();
   });
 
-  // The floor keeps its card whatever a rule says, and an
-  // action set to Always allow on its connector skips the check in code, so no rule sees it.
-  it("names the whole floor as tags, and points to each app's own actions in Connectors", async () => {
+  it("names the whole floor as tags inside the disclosure, and points to Connectors", async () => {
     const { user, section } = await openAutoReview();
 
-    const always = within(section).getByRole("list", { name: "Always asks you" });
+    const always = within(section).getByRole("list", { name: "Always asks you", hidden: true });
     expect(
       within(always)
-        .getAllByRole("listitem")
+        .getAllByRole("listitem", { hidden: true })
         .map((tag) => tag.textContent),
     ).toEqual([
       "Payments and purchases",
@@ -64,9 +56,6 @@ describe("Settings → Auto-review", () => {
       "Sends to more than 10 people",
       "Attachments and private links",
     ]);
-    expect(section).toHaveTextContent(
-      "Each app's own actions are in Connectors → the app → Manage. An action set to Always allow there goes without your rules, except a send in a routine, a Wake-up or a chat where Atlas has read what others wrote, such as an email, a web page or a Slack message.",
-    );
 
     await user.click(within(section).getByRole("button", { name: "Connectors" }));
     expect(
@@ -74,7 +63,7 @@ describe("Settings → Auto-review", () => {
     ).toBeInTheDocument();
   });
 
-  it("orders its parts: your rules, what always asks, texts, then apps on your Mac", async () => {
+  it("orders its parts: rules, texts, then apps on your Mac", async () => {
     const { section } = await openAutoReview();
     await within(section).findByRole("region", { name: "Apps on your Mac" });
 
@@ -82,7 +71,7 @@ describe("Settings → Auto-review", () => {
       within(section)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Your rules", "Always asks you", "Texts", "Apps on your Mac"]);
+    ).toEqual(["Rules", "Texts", "Apps on your Mac"]);
   });
 
   it("shows the rules saved before, each tagged with its list", async () => {

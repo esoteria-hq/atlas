@@ -49,15 +49,15 @@ The Settings page and its sections, the Vault's contact details and the Account'
   everywhere from `lib/platform.ts`), a key's notices and their fix under the box; Sound, the
   Microphone row and Sounds in one box (`MicrophoneSettings.tsx`, `SoundsRow.tsx`), Advanced audio
   under it, the group hidden where the computer has no microphone settings; Capsule, Show the
-  capsule in recordings (`CapsuleRecordingsGroup.tsx`, off by default;
+  capsule in recordings (`KeysTab.tsx`, off by default;
   `main/capsule-recordings.ts` keeps it in `desktop-state.json` and tells the capsule window, which
   then stops hiding from screen recordings, screenshots and screen shares); and Startup, Open Atlas
-  at login (`OpenAtLoginGroup.tsx`), its one place in Settings. Each group whose rows the computer
+  at login (`KeysTab.tsx`), its one place in Settings. Each group whose rows the computer
   can't offer doesn't show. Billing: Your plan, then Atlas balance (Available, big) and History,
   then Payment method, Invoices and Cancel. Invite (`InviteTab.tsx` through `api/invite.ts`, `window.atlas.account.invite`, the gateway's `GET /account/invite`, which no profile can answer), three groups: Your invite link, its places left beside the heading (`10 places left`), and in its box the user's own invite link as a QR code drawn in the window from the link (uqr, dark on white in any look), `Scan to get Atlas free for a week`, the link itself and Copy link (`Invite link copied.`); with every place taken, the note `Every place on your invite is taken: everyone it had room for has joined.` in place of the box, and no On your phone, as the phone page drops its code too. On your phone, one row with Put it on my phone, which shows a second, smaller code of the invite's phone page (`QR code to open your invite on your phone`) with `Scan this with your phone's camera, then Add to Home Screen.`, a line that it isn't for guests, and Email it to me (`window.atlas.account.emailInvite`, the gateway's `POST /account/invite/email`, which only records the ask for the builder's next sweep: `Atlas emails it to you within a minute. Open it on your phone.` or the gateway's reason). Who joined, each guest a row by name or email, when they joined, and `Week not started` or `Free week started <day>`, read again every minute while it shows. Where no gateway answers (development) or the server has no invites (a 404): `Invites aren't open on this server.` under Your invite link; a read that fails any other way (out of reach, a server error) is `Atlas couldn't read your invite link.` with Try again, and a minute's read that fails keeps what it showed.
-  Language (`LanguageTab.tsx`, `LanguageSheets.tsx`, `PlanAccount.tsx`, `api/model-key.ts`), the
-  language model Atlas thinks with, on the shared provider cards (`provider-card.tsx`,
-  `key-sheet.tsx`) as Speech lists what hears the user. Runs on, one row: Atlas's AI ("Included in
+  Models (`ModelsTab.tsx`, `ModelsLanguagePane.tsx`, `ModelsSpeechPane.tsx`, `ModelsImagePane.tsx`,
+  `PlanAccount.tsx`, `api/model-key.ts`), the language, speech and image models Atlas uses, on the
+  shared provider cards (`provider-card.tsx`, `key-sheet.tsx`). Runs on, one row: Atlas's AI ("Included in
   your plan.", or where no gateway names a Plan "On the AI key this Atlas was set up with."); Your
   own key with its provider, model and day saved; Your own model with its model, address, day saved
   and the engine's notes on what Atlas can't do on it, with Remove; No key yet on the Own-key plan
@@ -72,7 +72,7 @@ The Settings page and its sections, the Vault's contact details and the Account'
   what Atlas sends goes. Your plan, shown where no gateway names a Plan or once one is chosen:
   Claude and ChatGPT, each naming the account its program is signed in to, Use checking Claude Code
   or Codex is signed in (`model_key.use_subscription`), Test asking the program without a turn
-  (`model_key.programs`), and Change opening the plan's sheet (`PlanSheet`, for Claude always and
+  (`model_key.programs`), and Change opening the plan's controls (`PlanSection.tsx`, for Claude always and
   for ChatGPT on this computer): Use my plan, An account for Atlas alone (`PlanAccount.tsx`, on
   this computer only, running Claude Code's or Codex's own sign-in into `plans/claude/` or
   `plans/chatgpt/` via `window.atlas.selfHosting.signInPlan`, keeping the terminal's own sign-in as

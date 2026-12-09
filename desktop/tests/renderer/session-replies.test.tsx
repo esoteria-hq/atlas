@@ -243,7 +243,7 @@ describe("the Session page's replies", () => {
     ).toBeInTheDocument();
     expect(log.getByRole("button", { name: "Try again" })).toBeEnabled();
     await user.click(log.getByRole("button", { name: "Language settings" }));
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("a reply held while the model is off says Atlas will answer it later, not that it failed", async () => {
@@ -319,7 +319,7 @@ describe("the Session page's replies", () => {
       /^Atlas has no AI to run on yet\. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Language\.$/,
     );
     await user.click(log.getByRole("button", { name: "Open Settings › Language" }));
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("on a self-hosted Atlas whose saved key was refused, a held reply still names the subscriptions and the key", async () => {
@@ -390,7 +390,7 @@ describe("the Session page's replies", () => {
     await user.click(
       await within(sessionLog()).findByRole("button", { name: "Open Settings › Language" }),
     );
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("on a Claude subscription that can't run, a failed reply names it and what fixes it, and opens Settings › Language", async () => {
@@ -405,7 +405,7 @@ describe("the Session page's replies", () => {
     const log = within(sessionLog());
     expect((await log.findByRole("alert")).textContent).toBe(CLAUDE_SIGNED_OUT);
     await user.click(log.getByRole("button", { name: "Open Settings › Language" }));
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("a reply held on a Claude subscription that can't run names it, not a key", async () => {

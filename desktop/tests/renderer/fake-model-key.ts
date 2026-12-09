@@ -24,6 +24,7 @@ import {
   type ModelProviderName,
   type ModelProviderView,
   type PlanAccountView,
+  type ReasoningEffort,
   RPC_ERROR_CODES,
   type SignIn,
   type SubscriptionName,
@@ -41,6 +42,7 @@ type Method =
   | "model_key.remove_background"
   | "model_key.use_subscription"
   | "model_key.leave_subscription"
+  | "model_key.set_effort"
   | "model_key.programs"
   | "model_key.local_servers";
 
@@ -160,6 +162,7 @@ export class FakeModelKey {
   readonly lists = new Map<ModelProviderName, ModelListView>();
   /** Models no provider has: Save's try refuses them. */
   readonly missing = new Set<string>();
+  effort: ReasoningEffort = "high";
   view: ModelKeyView = this.atlasKey();
 
   private atlasKey(): ModelKeyView {
@@ -175,6 +178,7 @@ export class FakeModelKey {
       notes: [],
       providers: PROVIDERS,
       subscription: null,
+      effort: this.effort,
       recipients: waits ? [] : recipientsOf("deepseek"),
     };
   }
@@ -373,7 +377,7 @@ export class FakeModelKey {
       this.view = { ...this.atlasKey(), ...(on && this.onSubscription(on)) };
       answer(structuredClone(this.view));
     },
-    "model_key.use_subscription": ({ name, token, sign_in }, { answer, refuse }) => {
+    "model_key.use_subscription": ({ name, token, sign_in, model }, { answer, refuse }) => {
       const kept = this.view.subscription?.name === name ? this.signIn : "program";
       const from: SignIn = token ? "token" : (sign_in ?? kept);
       const forAtlas = name === "claude" ? this.claudeForAtlas : this.codexForAtlas;
@@ -388,7 +392,7 @@ export class FakeModelKey {
       if (words) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: words });
       this.token = name === "claude" && from === "token" ? (token ?? this.token) : null;
       this.signIn = from;
-      this.view = { ...this.view, ...this.onSubscription(name) };
+      this.view = { ...this.view, ...this.onSubscription(name, model ?? null) };
       answer(structuredClone(this.view));
     },
     "model_key.programs": (_params, { answer }) =>
@@ -404,6 +408,7 @@ export class FakeModelKey {
           atlas: this.claudeForAtlas,
           install: "curl -fsSL https://claude.ai/install.sh | bash",
           sign_in: "claude setup-token",
+          models: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
         },
         chatgpt: {
           state: this.codex === "api-key" ? "signed-out" : this.codex,
@@ -411,10 +416,16 @@ export class FakeModelKey {
           atlas: this.codexForAtlas,
           install: "curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release 0.172.0",
           sign_in: "codex login --device-auth",
+          models: ["gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna"],
         },
       }),
     "model_key.local_servers": (_, { answer }) =>
       answer({ servers: structuredClone(this.localServers) }),
+    "model_key.set_effort": ({ effort }, { answer }) => {
+      this.effort = effort;
+      this.view = { ...this.view, effort };
+      answer(structuredClone(this.view));
+    },
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
       this.signIn = "program";
@@ -443,6 +454,7 @@ export class FakeModelKey {
 
   private onSubscription(
     name: SubscriptionName,
+    model: string | null = null,
   ): Pick<ModelKeyView, "use" | "subscription" | "recipients"> {
     return {
       use: name === "claude" ? "claude-subscription" : "chatgpt-subscription",
@@ -453,6 +465,7 @@ export class FakeModelKey {
         sign_in: this.signIn,
         in_config: false,
         note: name === "chatgpt" ? this.codexNote : null,
+        model,
       },
     };
   }

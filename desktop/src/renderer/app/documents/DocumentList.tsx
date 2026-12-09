@@ -1,6 +1,7 @@
-// The Documents list: the kind tabs, then Today, Earlier today and the earlier days.
-import { useEffect, useRef } from "react";
+// The Documents list: kind tabs, inline filter, Today, and earlier days in elevated cards.
+import { useEffect, useRef, useState } from "react";
 import type { DocSummary, DocumentsList } from "../../api/documents";
+import { Icon } from "../../components/icon";
 import { usePassingStatus } from "../../components/toast";
 import { Section, Tabs } from "../../components/page";
 import { isLong, KeepsPlace } from "../../components/long-list";
@@ -15,12 +16,21 @@ import {
   type DocTab,
   dayGroups,
   groupOf,
+  headingOf,
   inTab,
   shownAt,
+  topLine,
 } from "./documents-words";
 import { useRovingList } from "../../components/use-roving-list";
 
-const TODAY_ROWS = 3;
+function matchesFilter(doc: DocSummary, needle: string): boolean {
+  if (!needle) return true;
+  const hay = [headingOf(doc), doc.title, doc.line, doc.from, topLine(doc)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(needle);
+}
 
 export function DocumentList({
   list,
@@ -35,10 +45,13 @@ export function DocumentList({
 }) {
   const said = useArrivals(list.documents);
   const now = useMinute();
-  const today = list.documents
-    .filter((doc) => doc.forDate === list.today && inTab(doc, tab))
-    .slice(0, TODAY_ROWS);
-  const earlier = list.documents.filter((doc) => !today.includes(doc));
+  const [filter, setFilter] = useState("");
+  const needle = filter.trim().toLowerCase();
+  const matched = needle
+    ? list.documents.filter((doc) => matchesFilter(doc, needle))
+    : list.documents;
+  const today = matched.filter((doc) => doc.forDate === list.today && inTab(doc, tab));
+  const earlier = matched.filter((doc) => doc.forDate !== list.today);
   const tabs = DOC_TABS.map((t) => ({
     ...t,
     count: list.documents.filter((doc) => inTab(doc, t.key)).length,
@@ -48,47 +61,84 @@ export function DocumentList({
     onKeyDown: onRowKey,
     onFocus: onRowFocus,
   } = useRovingList<HTMLDivElement>({ fromRest: true });
-  const long = isLong(tab === "all" ? earlier.length : groupOf(earlier, tab).docs.length);
+  const long =
+    !needle && isLong(tab === "all" ? earlier.length : groupOf(earlier, tab).docs.length);
+  const filteredEmpty =
+    needle.length > 0 &&
+    today.length === 0 &&
+    (tab === "all" ? earlier.length === 0 : groupOf(earlier, tab).docs.length === 0);
+
   return (
     <>
       <p className="sr-only" role="status" aria-live="polite">
         {said}
       </p>
-      <Tabs tabs={tabs} current={tab} onPick={onTab} label="Kinds of document" />
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <Tabs tabs={tabs} current={tab} onPick={onTab} label="Kinds of document" />
+        <label className="flex h-8 w-52 max-w-full items-center gap-2 rounded-[10px] border border-hair-2 bg-paper-2 px-2.5 text-meta text-ink transition-colors focus-within:border-ink/30">
+          <Icon name="search" size="xs" className="flex-none text-ink-3" />
+          <input
+            type="search"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder="Filter documents"
+            aria-label="Filter documents"
+            className="min-w-0 flex-1 border-0 bg-transparent text-meta text-ink outline-none placeholder:text-ink-3"
+          />
+          {filter && (
+            <button
+              type="button"
+              data-raw="chip"
+              aria-label="Clear filter"
+              onClick={() => setFilter("")}
+              className="grid size-4 flex-none place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink"
+            >
+              <Icon name="x" size="xs" />
+            </button>
+          )}
+        </label>
+      </div>
       <div ref={rowsRef} onKeyDown={onRowKey} onFocus={onRowFocus} className="contents">
-        <Section label="Today">
-          {today.length === 0 ? (
-            <p className="m-0 text-faint text-ink-3">Nothing landed today yet.</p>
-          ) : (
-            <Rows docs={today} when={(doc) => shortWhenOf(new Date(doc.at), now)} onOpen={onOpen} />
-          )}
-        </Section>
-        <KeepsPlace long={long}>
-          {long ? (
-            <DocumentsLong list={list} earlier={earlier} tab={tab} now={now} onOpen={onOpen} />
-          ) : tab === "all" ? (
-            <>
-              {dayGroups(earlier, list.today).map((group) => (
-                <Section
-                  key={group.day}
-                  label={group.day === list.today ? "Earlier today" : group.label}
-                >
-                  <Rows
-                    docs={group.docs}
-                    when={(doc) => clockOf(new Date(shownAt(doc)))}
-                    onOpen={onOpen}
-                  />
-                </Section>
-              ))}
-              {earlier.length === 0 && (
-                <p className="m-0 text-faint text-ink-3">Nothing before today yet.</p>
+        {filteredEmpty ? (
+          <p className="m-0 py-6 text-faint text-ink-3">No documents match “{filter.trim()}”.</p>
+        ) : (
+          <>
+            <Section label="Today">
+              {today.length === 0 ? (
+                <p className="m-0 text-faint text-ink-3">Nothing landed today yet.</p>
+              ) : (
+                <Rows
+                  docs={today}
+                  when={(doc) => shortWhenOf(new Date(doc.at), now)}
+                  onOpen={onOpen}
+                />
               )}
-              <Keeps tab="all" text={list.keeps} />
-            </>
-          ) : (
-            <KindGroup list={list} earlier={earlier} tab={tab} now={now} onOpen={onOpen} />
-          )}
-        </KeepsPlace>
+            </Section>
+            <KeepsPlace long={long}>
+              {long ? (
+                <DocumentsLong list={list} earlier={earlier} tab={tab} now={now} onOpen={onOpen} />
+              ) : tab === "all" ? (
+                <>
+                  {dayGroups(earlier, list.today).map((group) => (
+                    <Section key={group.day} label={group.label}>
+                      <Rows
+                        docs={group.docs}
+                        when={(doc) => clockOf(new Date(shownAt(doc)))}
+                        onOpen={onOpen}
+                      />
+                    </Section>
+                  ))}
+                  {earlier.length === 0 && !needle && (
+                    <p className="m-0 text-faint text-ink-3">Nothing before today yet.</p>
+                  )}
+                  <Keeps tab="all" text={list.keeps} />
+                </>
+              ) : (
+                <KindGroup list={list} earlier={earlier} tab={tab} now={now} onOpen={onOpen} />
+              )}
+            </KeepsPlace>
+          </>
+        )}
       </div>
     </>
   );
@@ -149,10 +199,12 @@ function Rows({
   onOpen: (id: string) => void;
 }) {
   return (
-    <HomeRows>
-      {docs.map((doc) => (
-        <DocRow key={doc.id} doc={doc} when={when(doc)} onOpen={onOpen} />
-      ))}
-    </HomeRows>
+    <div className="overflow-hidden rounded-[14px] border border-hair-2 bg-paper-2 shadow-(--shadow-card)">
+      <HomeRows>
+        {docs.map((doc) => (
+          <DocRow key={doc.id} doc={doc} when={when(doc)} onOpen={onOpen} />
+        ))}
+      </HomeRows>
+    </div>
   );
 }

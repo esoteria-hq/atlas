@@ -50,6 +50,19 @@ def dismiss(database: sqlite3.Connection, card_id: str, now: float) -> Card | No
     return gone
 
 
+def undismiss(database: sqlite3.Connection, card_id: str) -> Card | None:
+    """Bring a dismissed failed card back in front of the user; None when it isn't dismissed."""
+    with transaction(database):
+        changed = database.execute(
+            "DELETE FROM failed_card_dismissals WHERE card_id = ?",
+            (card_id,),
+        ).rowcount
+        if not changed:
+            return None
+        card_dismissals.forget(database, card_id)
+    return find_card(database, card_id)
+
+
 def try_again(
     database: sqlite3.Connection,
     card_id: str,

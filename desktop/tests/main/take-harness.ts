@@ -6,6 +6,7 @@ import type { Front } from "../../src/main/listening";
 import {
   type CapsuleView,
   type InsertResult,
+  type PasteResult,
   TakeController,
   type VoiceHandlers,
 } from "../../src/main/dictate/take";
@@ -15,6 +16,7 @@ export class FakeHelper {
   /** Answered in order; the last one repeats. */
   apps: (string | null)[] = ["Mail"];
   insertResult: InsertResult = "typed";
+  pasteResult: PasteResult = "pasted";
   pasteWorks = true;
   readonly inserted: string[] = [];
   pastes = 0;
@@ -34,9 +36,9 @@ export class FakeHelper {
     this.inserted.push(text);
     return this.insertResult;
   };
-  paste = async (): Promise<boolean> => {
+  paste = async (): Promise<PasteResult> => {
     this.pastes += 1;
-    return this.pasteWorks;
+    return this.pasteWorks ? this.pasteResult : "failed";
   };
 }
 

@@ -56,7 +56,8 @@ it("a stuck card whose work failed, or that has no run of its own, is stopped by
     await screen.findByRole("region", { name: "Atlas can't keep reading your inbox" }),
   );
   expect(card.queryByRole("button", { name: "Dismiss" })).toBeNull();
-  await user.click(card.getByRole("button", { name: "Stop" }));
+  await user.click(card.getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Stop" }));
   await waitFor(() =>
     expect(engine.requests.find((r) => r.method === "execution.attention")?.params).toEqual({
       task_id: "inbox-job",

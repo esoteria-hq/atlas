@@ -92,6 +92,7 @@ describe("the text card", () => {
     const { user } = await proposed(engine);
 
     expect(within(card()).queryByRole("button", { name: "Edit" })).toBeNull();
+    await user.click(within(card()).getByRole("textbox", { name: "Text" }));
     const words = within(card()).getByRole("textbox", { name: "Text" });
     await user.clear(words);
     await user.type(words, "Pricing is on its way.");
@@ -175,6 +176,7 @@ describe("the text card", () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine, WITH_FILES);
 
+    await user.click(within(card()).getByRole("textbox", { name: "Text" }));
     await user.clear(within(card()).getByRole("textbox", { name: "Text" }));
     const send = within(card()).getByRole("button", { name: "Send" });
     expect(send).toBeEnabled();

@@ -118,7 +118,8 @@ export function BarLine() {
   const words = alert ? `${alert.text}. ${alert.detail}` : null;
   const { dismissed, dismiss } = useHealthLineDismissed(health.isSuccess && words === null);
   if (out) return <TopBarLine name={out.name} text={out.words} />;
-  if (alert?.kind === "model")
+  if (alert?.kind === "model") {
+    if (section === "home") return null;
     return (
       <TopBarLine
         text={`${alert.text}.`}
@@ -128,13 +129,15 @@ export function BarLine() {
             ? { label: "Start a plan", run: () => void window.atlas.account.startPlan() }
             : alert.opensModel
               ? {
-                  label: "Open Settings › Language",
+                  label:
+                    alert.modelKind === "plan_limit" ? "Switch model" : "Open Settings › Models",
                   run: () => navigator.go("settings", { tab: "model" }),
                 }
               : undefined
         }
       />
     );
+  }
   if (keys)
     return (
       <TopBarLine

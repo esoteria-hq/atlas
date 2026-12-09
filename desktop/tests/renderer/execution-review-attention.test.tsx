@@ -11,7 +11,8 @@ it("Not now sets a result aside and leaves the approval card its work prepared w
   const { user } = await openMainWindow({ engine });
   const result = within(await shownCard("Pricing follow-up"));
   expect(await shownCard(PRICING_DRAFT.summary)).toBeVisible();
-  await user.click(result.getByRole("button", { name: "Not now" }));
+  await user.click(result.getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Not now" }));
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "Pricing follow-up" })).not.toBeInTheDocument(),
   );

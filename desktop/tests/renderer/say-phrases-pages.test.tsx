@@ -341,7 +341,7 @@ describe("a page ask's suggestion, said", () => {
   it("asks it on the page at once, as its click does: a document's foot box", async () => {
     const atlas = answering();
     const { user, say } = await openMainWindow({ sources: atlas.sources });
-    const written = await screen.findByRole("region", { name: "Today" });
+    const written = await screen.findByRole("region", { name: "Updates" });
     await user.click(within(written).getByRole("button", { name: /^Your Friday brief, / }));
     await screen.findByRole("button", { name: "“What is due today?”" });
 

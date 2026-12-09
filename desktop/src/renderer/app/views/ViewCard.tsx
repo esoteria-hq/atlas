@@ -139,7 +139,7 @@ export function NearView({
     return (
       <section
         aria-label={viewLabel(card.server)}
-        className="rounded-[10px] bg-paper-2 shadow-(--shadow-line)"
+        className="rounded-[14px] bg-paper-2 shadow-(--shadow-card)"
       >
         <div ref={holder} className="h-40" />
       </section>
@@ -182,7 +182,7 @@ function CardView({
         surface.current?.querySelector<HTMLIFrameElement>("iframe[data-view]")?.focus();
       }}
       className={cn(
-        "flex flex-col overflow-hidden rounded-[10px] bg-paper-2 shadow-(--shadow-line) forced-colors:outline forced-colors:outline-1",
+        "flex flex-col overflow-hidden rounded-[14px] bg-paper-2 shadow-(--shadow-card) forced-colors:outline forced-colors:outline-1",
         raised && "raise",
       )}
     >

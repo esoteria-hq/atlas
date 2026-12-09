@@ -35,14 +35,13 @@ export function AutoReviewSection() {
   const read = useAutoReview();
   const offline = useOffline();
   return (
-    <Group title="Your rules" anchor="rules">
+    <Group title="Rules" anchor="rules">
       {read.data ? (
         <AutoReviewControls settings={read.data} offline={offline} />
       ) : (
         <NotReady failed={read.isError} onRetry={() => void read.refetch()} />
       )}
       <p className={NOTE}>
-        <span>When an Allow and an Ask first rule both match, Atlas asks.</span>{" "}
         <AutoReviewNumbers />
       </p>
       {offline && read.data && <OffNote waits="Changing your rules waits" />}
@@ -61,10 +60,12 @@ function AutoReviewControls({
     (a, b) => a.created_at - b.created_at,
   );
   return (
-    <>
+    <div className={cn(CARD, "overflow-hidden")}>
+      <div className="border-b border-hair-2 bg-paper px-3 py-2.5">
+        <NewRule offline={offline} />
+      </div>
       <RulesTable rules={rules} offline={offline} />
-      <NewRule offline={offline} />
-    </>
+    </div>
   );
 }
 
@@ -77,9 +78,10 @@ function RulesTable({ rules, offline }: { rules: readonly AutoReviewRule[]; offl
         rules.find((rule) => rule.text === asked)
       )?.id ?? null,
   );
-  if (rules.length === 0) return <p className="m-0 text-meta text-ink-3">No rules yet.</p>;
+  if (rules.length === 0)
+    return <p className="m-0 px-4 py-3 text-meta text-ink-3">No rules yet.</p>;
   return (
-    <table aria-label="Your rules" className={cn(CARD, "w-full border-collapse text-meta")}>
+    <table aria-label="Your rules" className="w-full border-collapse text-meta">
       <thead className="sr-only">
         <tr>
           <th scope="col">List</th>
@@ -240,12 +242,12 @@ function NewRule({ offline }: { offline: boolean }) {
     <form onSubmit={(event) => void add(event)} className="flex flex-wrap items-center gap-2.5">
       <input
         aria-label="New rule"
-        placeholder="e.g. Allow updating deal stages in HubSpot"
+        placeholder="Add a rule (e.g. Allow updating deal stages in Linear)"
         value={text}
         maxLength={1000}
         readOnly={offline}
         onChange={(event) => setText(event.target.value)}
-        className={FIELD}
+        className="min-w-0 flex-1 rounded-[10px] bg-paper-2 px-3 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink"
       />
       <KindChoice kind={kind} onChoose={setKind} />
       <Button

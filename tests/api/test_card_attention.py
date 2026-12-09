@@ -376,3 +376,14 @@ def test_dismissing_a_chats_question_stops_the_run_waiting_for_it(
 
     [task] = [each for each in rpc.call("task.list")["tasks"] if each["id"] == asking]
     assert task["status"] == "stopped"
+
+
+def test_tracking_actions_are_refused_on_a_chats_question(rpc: Rpc, clock: MovableClock) -> None:
+    asking = _chat_question(clock.now)
+
+    for action in ("pause_tracking", "stop_tracking", "resume_tracking"):
+        with pytest.raises(RpcError):
+            attend(rpc, {"task_id": asking, "action": action})
+
+    [task] = [each for each in rpc.call("task.list")["tasks"] if each["id"] == asking]
+    assert task["status"] == "waiting"

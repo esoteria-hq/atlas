@@ -5,9 +5,15 @@
 // the free search. A hosted Atlas has no Search page: it searches on its server's keys.
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import type { ServerConnection } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo } from "./open-main-window";
-import { ELSEWHERE } from "./settings-language-page";
+
+const ELSEWHERE: ServerConnection = {
+  serverUrl: "https://atlas.example.com",
+  token: "engine-token",
+  selfHosted: true,
+};
 
 const EXA_KEY = "exa-the-users-own-key-0123";
 
@@ -99,7 +105,7 @@ describe("Settings › Search", () => {
     await railTo(page.user, "Settings");
 
     const sections = within(screen.getByRole("navigation", { name: "Settings" }));
-    expect(sections.getByRole("button", { name: "Language" })).toBeVisible();
+    expect(sections.getByRole("button", { name: "Models" })).toBeVisible();
     expect(sections.queryByRole("button", { name: "Search" })).toBeNull();
   });
 

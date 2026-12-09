@@ -23,7 +23,7 @@ import { RailIcon } from "./RailIcon";
 import { RailCount, railPlace } from "./RailRow";
 import { UPDATING, useInstallUpdate, useUpdateFoot } from "./use-update";
 
-class MenuChoice {
+export class MenuChoice {
   private key: HTMLButtonElement | null = null;
   private chosen: (() => void) | null = null;
 

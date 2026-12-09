@@ -27,6 +27,7 @@ from atlas.api.contracts.model_key import (
     ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
+    ModelKeySetEffortParams,
     ModelKeyTestParams,
     ModelKeyTestView,
     ModelKeyUseSubscriptionParams,
@@ -48,6 +49,7 @@ from atlas.api.contracts.registry_model_key import (
     MODEL_KEY_REMOVE_BACKGROUND,
     MODEL_KEY_SAVE,
     MODEL_KEY_SAVE_BACKGROUND,
+    MODEL_KEY_SET_EFFORT,
     MODEL_KEY_TEST,
     MODEL_KEY_USE_SUBSCRIPTION,
 )
@@ -206,6 +208,18 @@ async def remove_background(connection: RpcConnection, _: ModelKeyRemoveParams) 
     return view(connection)
 
 
+async def set_effort(connection: RpcConnection, params: ModelKeySetEffortParams) -> ModelKeyView:
+    try:
+        model_keys.set_effort(
+            connection.database,
+            params.effort,
+            now=connection.accounts.clock().timestamp(),
+        )
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
+    return view(connection)
+
+
 async def _checked_key(chosen: Provider, key: SecretStr) -> None:
     match await own_model.check_key(chosen, key):
         case "refused":
@@ -273,8 +287,12 @@ async def _tried(connection: RpcConnection, chosen: Provider, model: str, key: S
     """Raises RpcError, in the user's words, unless `model` takes a small call with a tool. What
     the try found of the model itself is kept for the list (`tried_models`)."""
     now = connection.accounts.clock().timestamp()
+    chosen_effort = model_keys.effort(connection.database)
     try:
-        await model_tries.try_model(chosen, model, key)
+        if chosen_effort is not None:
+            await model_tries.try_model(chosen, model, key, effort=chosen_effort)
+        else:
+            await model_tries.try_model(chosen, model, key)
     except ModelCantRun as error:
         tried_models.remember(connection.database, chosen.name, model, runs=False, now=now)
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
@@ -316,6 +334,7 @@ async def _use_claude(
     database = connection.database
     try:
         token = model_keys.checked_sign_in(params.token, params.sign_in)
+        chosen_model = model_keys.checked_model(params.model)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     if params.sign_in == "atlas":
@@ -334,6 +353,7 @@ async def _use_claude(
             "claude",
             token,
             sign_in=params.sign_in,
+            model=chosen_model,
             now=connection.accounts.clock().timestamp(),
         )
     except VaultUnavailable as error:
@@ -347,6 +367,10 @@ async def _use_chatgpt(
 ) -> ModelKeyView:
     if params.token is not None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Only a Claude subscription takes a token.")
+    try:
+        chosen_model = model_keys.checked_model(params.model)
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     if params.sign_in == "atlas":
         subscription_choice.signed_in_again("chatgpt")
     sign_in = params.sign_in or codex_subscription.signed_in_with(connection.database)
@@ -363,6 +387,7 @@ async def _use_chatgpt(
         "chatgpt",
         sign_in=sign_in,
         version=checked.version,
+        model=chosen_model,
         now=connection.accounts.clock().timestamp(),
     )
     _works(connection)
@@ -370,13 +395,18 @@ async def _use_chatgpt(
 
 
 def _works(connection: RpcConnection) -> None:
-    model_holds.works(connection.database, now=connection.accounts.clock().timestamp())
+    model_holds.works(
+        connection.database,
+        now=connection.accounts.clock().timestamp(),
+        release_plan_limit=True,
+    )
 
 
 async def leave_subscription(
     connection: RpcConnection, _: ModelKeyLeaveSubscriptionParams
 ) -> ModelKeyView:
     model_keys.leave_subscription(connection.database)
+    _works(connection)
     return view(connection)
 
 
@@ -402,6 +432,7 @@ async def programs(connection: RpcConnection, _: ModelKeyProgramsParams) -> Mode
             atlas=_account(claude_atlas),
             install=plan_installs.install("claude", on),
             sign_in=plan_installs.sign_in("claude", claude_subscription.users_claude(), on),
+            models=list(PROVIDERS["anthropic"].models),
         ),
         chatgpt=SubscriptionProgramView(
             state=subscription_choice.state(chatgpt),
@@ -409,6 +440,7 @@ async def programs(connection: RpcConnection, _: ModelKeyProgramsParams) -> Mode
             atlas=_account(chatgpt_atlas),
             install=plan_installs.install("chatgpt", on),
             sign_in=plan_installs.sign_in("chatgpt", codex_subscription.users_codex(), on),
+            models=list(dict.fromkeys([codex_program.model(), *PROVIDERS["openai"].models])),
         ),
     )
 
@@ -447,6 +479,7 @@ def view(connection: RpcConnection) -> ModelKeyView:
         ],
         subscription=_subscription(database),
         background=_background(database),
+        effort=model_keys.effort(database) or model_keys.default_effort(),
         recipients=data_recipients.recipients(
             database, on=on, atlas_key=connection.agent.atlas_key
         ),
@@ -487,6 +520,7 @@ def _subscription(database: sqlite3.Connection) -> SubscriptionView | None:
         sign_in=chosen.sign_in if chosen else "program",
         in_config=in_config is not None,
         note=codex_program.version_note(chosen.version) if chosen else None,
+        model=chosen.model if chosen else None,
     )
 
 
@@ -517,6 +551,7 @@ MODEL_KEY_ANSWERS = (
     answered_by(MODEL_KEY_REMOVE_BACKGROUND, remove_background),
     answered_by(MODEL_KEY_USE_SUBSCRIPTION, use_subscription),
     answered_by(MODEL_KEY_LEAVE_SUBSCRIPTION, leave_subscription),
+    answered_by(MODEL_KEY_SET_EFFORT, set_effort),
     answered_by(MODEL_KEY_PROGRAMS, programs),
     answered_by(MODEL_KEY_LOCAL_SERVERS, local_servers),
 )

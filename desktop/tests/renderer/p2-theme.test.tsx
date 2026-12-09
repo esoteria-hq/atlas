@@ -1,14 +1,28 @@
 // P2-D1: Dark mode theme selector (System / Light / Dark), DOM data-theme sync, and dark lockup.
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { appTheme } from "../../src/renderer/lib/app-theme";
-import { setTheme } from "../../src/renderer/store/theme";
+import { $themeChoice, initTheme } from "../../src/renderer/store/theme";
 import { FakeSettings } from "./fake-settings";
 import { openMainWindow, railTo } from "./open-main-window";
 
 afterEach(() => {
-  setTheme("system");
+  vi.unstubAllGlobals();
   localStorage.removeItem("atlas.appearance.theme");
+  initTheme();
+});
+
+it("defaults to Light when no theme is saved, even when the OS prefers dark", () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(prefers-color-scheme: dark)",
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  localStorage.removeItem("atlas.appearance.theme");
+  initTheme();
+  expect($themeChoice.get()).toBe("light");
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(appTheme()).toBe("light");
 });
 
 it("switches between Light, Dark, and System in Settings › Account and updates the lockup", async () => {

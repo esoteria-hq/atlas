@@ -7,8 +7,8 @@
 // the card came from, which main sends to the user's browser (`main/window-guards.ts`). The
 // product's tile is an icon: the renderer never loads a picture from the web.
 import type { HeadlineCard, ProductCard, ShipmentCard } from "../../../contract/generated";
-import { CardFoot, CardFrame, CardHead, CardHeading, CardSub } from "../../components/card-frame";
-import { Icon } from "../../components/icon";
+import { CardFrame, CardHeading, CardSub } from "../../components/card-frame";
+import { Icon, type IconName } from "../../components/icon";
 import { buttonVariants } from "../../components/ui/button";
 import { agoOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
@@ -31,61 +31,84 @@ function Headline({ card }: { card: HeadlineCard }) {
   const now = useMinute();
   const when = card.published_at === null ? null : agoOf(card.published_at * 1000, now);
   return (
-    <CardFrame label={card.title}>
-      <CardHead icon="globe" kind="Headlines" />
-      <CardHeading>{card.title}</CardHeading>
-      <CardSub>{said(card.source, when, card.why)}</CardSub>
-      <OpenPage url={card.url}>Open</OpenPage>
-    </CardFrame>
+    <InfoRow
+      icon="globe"
+      kind="Headlines"
+      title={card.title}
+      sub={said(card.source, when, card.why)}
+      url={card.url}
+      action="Open"
+    />
   );
 }
 
 function Product({ card }: { card: ProductCard }) {
   const rating = card.rating === null ? null : `Rated ${card.rating}`;
   return (
-    <CardFrame label={card.name}>
-      <CardHead icon="finance" kind="Product" />
-      <div className="flex min-w-0 items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="grid size-16 flex-none place-items-center rounded-inset bg-paper text-ink-3"
-        >
-          <Icon name="finance" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <CardHeading>{card.name}</CardHeading>
-          <CardSub>{said(card.price, card.seller, rating, card.availability)}</CardSub>
-        </div>
-      </div>
-      <OpenPage url={card.url}>Open</OpenPage>
-    </CardFrame>
+    <InfoRow
+      icon="finance"
+      kind="Product"
+      title={card.name}
+      sub={said(card.price, card.seller, rating, card.availability)}
+      url={card.url}
+      action="Open"
+    />
   );
 }
 
 function Shipment({ card }: { card: ShipmentCard }) {
   const arrival = card.arrival === null ? null : `arrives ${card.arrival}`;
   return (
-    <CardFrame label={card.item}>
-      <CardHead icon="layers" kind="Shipment" />
-      <CardHeading>{card.item}</CardHeading>
-      <CardSub>{said(card.carrier, card.status, arrival)}</CardSub>
-      <OpenPage url={card.url}>Track package</OpenPage>
-    </CardFrame>
+    <InfoRow
+      icon="layers"
+      kind="Shipment"
+      title={card.item}
+      sub={said(card.carrier, card.status, arrival)}
+      url={card.url}
+      action="Track package"
+    />
   );
 }
 
-function OpenPage({ url, children }: { url: string; children: string }) {
+function InfoRow({
+  icon,
+  kind,
+  title,
+  sub,
+  url,
+  action,
+}: {
+  icon: IconName;
+  kind: string;
+  title: string;
+  sub: string;
+  url: string;
+  action: string;
+}) {
   return (
-    <CardFoot>
-      <a
-        href={url}
-        target="_blank"
-        rel="noreferrer"
-        className={buttonVariants({ variant: "quiet", size: "sm" })}
-      >
-        {children}
-      </a>
-    </CardFoot>
+    <CardFrame label={title} compact>
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-10 flex-none place-items-center rounded-[10px] border border-hair-2 bg-paper text-ink-2"
+        >
+          <Icon name={icon} size="s" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-faint text-ink-3">{kind}</span>
+          <CardHeading>{title}</CardHeading>
+          {sub && <CardSub>{sub}</CardSub>}
+        </div>
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ variant: "quiet", size: "sm", className: "flex-none" })}
+        >
+          {action}
+        </a>
+      </div>
+    </CardFrame>
   );
 }
 

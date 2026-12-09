@@ -159,9 +159,10 @@ export async function openFromSearch(user: User, words: string, group: string) {
   await user.keyboard("{Meta>}k{/Meta}");
   await user.type(screen.getByRole("combobox", { name: "Search" }), words);
   const results = screen.getByRole("listbox", { name: "Results" });
-  await user.click(
-    await within(results).findByRole("option", { name: new RegExp(`${words}.*${group}$`) }),
-  );
+  const options = await within(results).findAllByRole("option", { name: new RegExp(words) });
+  const match = options.find((opt) => new RegExp(`^${group}`, "i").test(opt.dataset.group ?? ""));
+  if (!match) throw new Error(`no ${group} search option matching ${words}`);
+  await user.click(match);
 }
 
 export type User = Awaited<ReturnType<typeof openMainWindow>>["user"];

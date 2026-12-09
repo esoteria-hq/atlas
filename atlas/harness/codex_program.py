@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Literal, cast
 
 from atlas import config, paths
+from atlas.config import Effort
 from atlas.harness import codex_app_server
 from atlas.harness.codex_app_server import Connection
 from atlas.store.model_keys import SignInFolder
@@ -70,6 +71,7 @@ MODEL_ENTRY: JsonObject = {
         {"effort": "low", "description": "Fast responses with lighter reasoning"},
         {"effort": "medium", "description": "Balances speed and reasoning depth"},
         {"effort": "high", "description": "Greater reasoning depth for complex problems"},
+        {"effort": "xhigh", "description": "Maximum reasoning depth for the hardest problems"},
     ],
     "shell_type": "disabled",
     "visibility": "list",
@@ -197,14 +199,32 @@ def plan_words(plan: str | None) -> str | None:
     return _PLANS.get(plan) if plan else None
 
 
-def model() -> str:
-    """The model a chat on the ChatGPT subscription runs on: config.yaml's `chatgpt_model:`, else
-    the one Atlas was proven with."""
+def model(override: str | None = None) -> str:
+    """The model a chat on the ChatGPT subscription runs on: the chosen Settings override, else
+    config.yaml's `chatgpt_model:`, else the one Atlas was proven with."""
+    if isinstance(override, str) and override.strip():
+        return override.strip()
     named = config.setting("chatgpt_model")
     return str(named).strip() if isinstance(named, str) and named.strip() else MODEL
 
 
-def arguments(codex: Path, models: Path) -> list[str]:
+def reasoning_effort(effort: Effort | None) -> Literal["low", "medium", "high", "xhigh"]:
+    """Map Atlas's Effort into Codex's supported reasoning effort levels."""
+    if effort in (None, "none", "minimal", "low"):
+        return "low"
+    if effort == "medium":
+        return "medium"
+    if effort in ("xhigh", "max"):
+        return "xhigh"
+    return "high"
+
+
+def arguments(
+    codex: Path,
+    models: Path,
+    chosen_model: str | None = None,
+    effort: Effort | None = None,
+) -> list[str]:
     """`codex app-server` with Codex's own tools off, reading the model entry at `models`."""
     argv = [str(codex), "app-server"]
     for feature in SWITCHED_OFF:
@@ -212,17 +232,24 @@ def arguments(codex: Path, models: Path) -> list[str]:
     settings = {
         **_SETTINGS,
         "model_catalog_json": json.dumps(str(models)),
-        "model": json.dumps(model()),
+        "model": json.dumps(model(chosen_model)),
+        "model_reasoning_effort": json.dumps(reasoning_effort(effort)),
     }
     for name, value in settings.items():
         argv += ["-c", f"{name}={value}"]
     return argv
 
 
-def write_models(folder: Path) -> Path:
+def write_models(
+    folder: Path, chosen_model: str | None = None, effort: Effort | None = None
+) -> Path:
     """The model entry Codex reads, written in `folder`."""
     models = folder / "models.json"
-    entry = {"slug": model(), **MODEL_ENTRY}
+    entry = {
+        "slug": model(chosen_model),
+        **MODEL_ENTRY,
+        "default_reasoning_level": reasoning_effort(effort),
+    }
     models.write_text(json.dumps({"models": [entry]}), encoding="utf-8")
     return models
 
@@ -293,14 +320,21 @@ async def start_thread(
 
 
 @asynccontextmanager
-async def opened(codex: Path, folder: Path, sign_in: SignInFolder) -> AsyncGenerator[Opened]:
+async def opened(
+    codex: Path,
+    folder: Path,
+    sign_in: SignInFolder,
+    *,
+    chosen_model: str | None = None,
+    effort: Effort | None = None,
+) -> AsyncGenerator[Opened]:
     """The user's Codex started with its own tools off, its work folder an empty one in `folder`,
     signed in from the folder `sign_in` names, and asked who it is signed in as; ended on leaving.
     Raises OSError when it can't be started and CodexBroke when it ends or refuses before it
     answers."""
     work = folder / "work"
     work.mkdir(exist_ok=True)
-    argv = arguments(codex, write_models(folder))
+    argv = arguments(codex, write_models(folder, chosen_model, effort), chosen_model, effort)
     server = await codex_app_server.start(argv, environment(sign_in), work)
     connection = Connection(server)
     try:

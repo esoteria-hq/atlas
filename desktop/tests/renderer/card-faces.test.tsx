@@ -237,11 +237,11 @@ describe("a redrafted card", () => {
     const card = within(cardNamed("Email to priya@acme.com: Pricing, shorter"));
 
     expect(card.getByText("Changed in this revision: Subject, Body")).toBeVisible();
-    for (const field of ["Subject", "Body"])
-      expect(card.getByRole("textbox", { name: field })).toHaveAccessibleDescription(
-        "Changed in this revision",
-      );
-    expect(card.getByRole("combobox", { name: "To" })).not.toHaveAccessibleDescription();
+    expect(card.getByRole("textbox", { name: "Body" })).toHaveAccessibleDescription(
+      "Changed in this revision",
+    );
+    expect(card.getByText("Pricing, shorter").closest("mark")).not.toBeNull();
+    expect(card.getByText("priya@acme.com").closest("mark")).toBeNull();
   });
 
   it("names a changed file list by its card's label", async () => {
@@ -321,7 +321,7 @@ describe("a money card", () => {
     const spend = cardNamed("Get emails for 200 people");
 
     expect(within(spend).getByRole("button", { name: /Spend credits/ })).toBeDisabled();
-    expect(spend).toHaveTextContent("more than your balance");
+    expect(spend).toHaveTextContent("More than the 50 credits you have left.");
   });
 
   it("a spoken yes on a Link purchase points to Link", async () => {
@@ -359,7 +359,7 @@ describe("a money card", () => {
 });
 
 describe("a website card", () => {
-  it("edits a one-line field as one line", async () => {
+  it("shows each filled field cleanly as read-only metadata with no hidden editor", async () => {
     const { user } = await shown([
       {
         ...BASE,
@@ -379,10 +379,10 @@ describe("a website card", () => {
     ]);
     const inmail = cardNamed("InMail to Rosa");
     expect(within(inmail).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(inmail).toHaveTextContent("Subject Q4");
+    expect(inmail).toHaveTextContent("Message Hi Rosa");
     await user.click(within(inmail).getByText("Hi Rosa"));
-
-    expect(within(inmail).getByRole("textbox", { name: "Subject" }).tagName).toBe("INPUT");
-    expect(within(inmail).getByRole("textbox", { name: "Message" }).tagName).toBe("TEXTAREA");
+    expect(within(inmail).queryByRole("textbox")).toBeNull();
   });
 });
 

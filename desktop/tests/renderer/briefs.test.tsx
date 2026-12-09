@@ -24,7 +24,7 @@ it("opens the engine morning brief from Home and stamps it read", async () => {
     read_at: null,
   });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const wrote = await screen.findByRole("region", { name: "Today" });
+  const wrote = await screen.findByRole("region", { name: "Updates" });
   await user.click(await within(wrote).findByRole("button", { description: /^Morning brief/ }));
   expect((await screen.findAllByText("Call Acme today.")).length).toBeGreaterThan(0);
   expect(engine.calls).toContain("document.get");
@@ -115,7 +115,7 @@ it("Documents over the engine says how long each kind stays in the list", async 
     read_at: null,
   });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  await screen.findByRole("region", { name: "Today" });
+  await screen.findByRole("region", { name: "Updates" });
   await searchTo(user, "Documents");
   const fold = await screen.findByRole("button", { name: "How long documents stay" });
   expect(fold).toHaveAttribute("aria-expanded", "false");
@@ -183,7 +183,7 @@ it("a file a routine made is an unread Routine report, on Home too, and opens wi
     routine_id: "pipeline",
   });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const wrote = await screen.findByRole("region", { name: "Today" });
+  const wrote = await screen.findByRole("region", { name: "Updates" });
   await user.click(await within(wrote).findByRole("button", { name: /Pipeline check\.md/ }));
   expect(await screen.findByText("bytes of Pipeline check.md")).toBeVisible();
   expect(screen.getByText("Routine report · Pipeline check")).toBeVisible();
@@ -257,7 +257,7 @@ it("Home's Today's output lists the six newest unread, two of one kind as well, 
   report(engine, "Oldest.md", "Oldest", 6);
   report(engine, "Earliest.md", "Earliest", 7);
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const wrote = await screen.findByRole("region", { name: "Today" });
+  const wrote = await screen.findByRole("region", { name: "Updates" });
   const shown = () =>
     within(wrote)
       .getAllByRole("button", { name: /\.md, unread$/ })
@@ -293,9 +293,9 @@ it("Documents shows today's three newest as tiles and lists the rest of today be
     expect.stringContaining("Pipeline check.md"),
     expect.stringContaining("Renewals.md"),
     expect.stringContaining("Hiring signals.md"),
+    expect.stringContaining("Quiet deals.md"),
   ]);
-  const rest = screen.getByRole("region", { name: "Earlier today" });
-  expect(within(rest).getByRole("button", { name: /Quiet deals\.md/ })).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Earlier today" })).toBeNull();
 });
 
 it("a meeting offer's Open brief opens the meeting on its brief", async () => {

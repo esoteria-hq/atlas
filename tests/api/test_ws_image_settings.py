@@ -140,3 +140,18 @@ def test_removing_the_key_in_use_leaves_pictures_to_whoever_else_is_set_up(
     beside = rpc.call("image.remove_key", {"provider": "xai"})
 
     assert beside["chosen"] == "openai-gpt-image-2"
+
+
+def test_image_provider_accepts_custom_model_and_model_switch_with_saved_key(
+    rpc: Rpc, xai: list[str]
+) -> None:
+    saved = rpc.call("image.save_key", {"provider": "xai", "key": KEY, "model": "grok-2-image"})
+    assert saved["works"] is True
+    assert saved["image"]["chosen"] == "xai:grok-2-image"
+    xai_view = next(m for m in saved["image"]["models"] if m["provider"]["id"] == "xai")
+    assert xai_view["model"] == "grok-2-image"
+    assert "grok-imagine-image-2.0" in xai_view["models"]
+
+    switched = rpc.call("image.save_key", {"provider": "xai", "model": "grok-3-image"})
+    assert switched["works"] is True
+    assert switched["image"]["chosen"] == "xai:grok-3-image"

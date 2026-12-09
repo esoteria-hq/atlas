@@ -70,12 +70,19 @@ function preview(list: readonly MemoryPoint[]): MemoryPoint[] {
   return out;
 }
 
+const FILTER_SHORT: Record<Group, string> = {
+  you: "About you",
+  remembered: "Remembered",
+  briefs: "Briefs",
+};
+
 export function MemoryOverview() {
   const read = useMemoryOverview();
   const navigator = useNavigator();
   const offline = useOffline();
   const changes = useOverviewChanges();
   const [find, setFind] = useState("");
+  const [filter, setFilter] = useState<Group | "all">("all");
   const points = read.data?.points ?? [];
   const spec = memoryAsk({
     section: "Memory",
@@ -88,6 +95,7 @@ export function MemoryOverview() {
   const question = useMemoryQuestion(asking);
   const notice = "m-0 text-ink-3";
   const nothing = !!read.data && points.length === 0 && changes.gone.length === 0;
+  const visibleGroups = filter === "all" ? GROUPS : GROUPS.filter(([group]) => group === filter);
   const {
     ref: walkRef,
     onKeyDown: walkKeys,
@@ -96,7 +104,23 @@ export function MemoryOverview() {
     fromRest: true,
   });
   return (
-    <Page title="What Atlas knows" measure="read">
+    <Page
+      title="What Atlas knows"
+      measure="read"
+      right={
+        !nothing ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={changes.edit !== null}
+            onClick={() => navigator.go("memory", { tab: "you" })}
+          >
+            Everything Atlas knows
+            <Icon name="chev" size="xs" />
+          </Button>
+        ) : undefined
+      }
+    >
       {asking.asks.length > 0 && (
         <Answers
           asks={asking.asks}
@@ -130,25 +154,52 @@ export function MemoryOverview() {
           {changes.error}
         </p>
       )}
+      <RememberBox changes={changes} onAsk={question} />
       {nothing && (
         <p className="m-0 text-row text-ink-2">Atlas hasn&apos;t learned anything yet.</p>
       )}
       {points.length > 0 && (
-        <fieldset disabled={changes.edit !== null} className="m-0 min-w-0 border-0 p-0">
-          <SearchField
-            label="Find a memory"
-            placeholder="Find a memory"
-            value={find}
-            search={false}
-            onValue={setFind}
-          />
-        </fieldset>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div role="tablist" aria-label="Filter memories" className="flex flex-wrap gap-1.5">
+            <FilterPill
+              active={filter === "all"}
+              label="All"
+              count={points.length}
+              onClick={() => setFilter("all")}
+            />
+            {GROUPS.map(([group]) => {
+              const count = points.filter((p) => p.group === group).length;
+              if (count === 0) return null;
+              return (
+                <FilterPill
+                  key={group}
+                  active={filter === group}
+                  label={FILTER_SHORT[group]}
+                  count={count}
+                  onClick={() => setFilter(group)}
+                />
+              );
+            })}
+          </div>
+          <fieldset
+            disabled={changes.edit !== null}
+            className="m-0 min-w-[180px] flex-1 max-w-[260px] border-0 p-0"
+          >
+            <SearchField
+              label="Find a memory"
+              placeholder="Find a memory"
+              value={find}
+              search={false}
+              onValue={setFind}
+            />
+          </fieldset>
+        </div>
       )}
       {changes.edit && !points.some((p) => p.id === changes.edit?.point.id) && (
         <Detached changes={changes} />
       )}
-      <div ref={walkRef} onKeyDown={walkKeys} onFocus={walkFocus} className="flex flex-col gap-8">
-        {GROUPS.map(([group, label]) => (
+      <div ref={walkRef} onKeyDown={walkKeys} onFocus={walkFocus} className="flex flex-col gap-6">
+        {visibleGroups.map(([group, label]) => (
           <Panel
             key={group}
             label={label}
@@ -160,18 +211,40 @@ export function MemoryOverview() {
             changes={changes}
           />
         ))}
-        <RememberBox changes={changes} onAsk={question} />
         <DontRelearn />
-        <div hidden={nothing}>
-          <QuietRow
-            disabled={changes.edit !== null}
-            onClick={() => navigator.go("memory", { tab: "you" })}
-          >
-            Everything Atlas knows
-          </QuietRow>
-        </div>
       </div>
     </Page>
+  );
+}
+
+function FilterPill({
+  active,
+  label,
+  count,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  count: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      data-raw="tab"
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-faint font-medium transition-colors",
+        active
+          ? "bg-ink text-paper-2"
+          : "bg-paper-2 text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)] hover:text-ink",
+      )}
+    >
+      <span>{label}</span>
+      <span className={cn("tabular-nums", active ? "text-paper-2/70" : "text-ink-3")}>{count}</span>
+    </button>
   );
 }
 
@@ -239,7 +312,7 @@ function Panel({
       ) : (
         <>
           {(shown.length > 0 || changes.gone.some((g) => g.point.group === group)) && (
-            <ul className="m-0 flex list-none flex-col p-0">
+            <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)">
               {shown.map((p) => (
                 <PointRow
                   key={p.id}
@@ -280,11 +353,10 @@ function Panel({
 }
 
 const ROW = cn(
-  "group/point relative rounded-[10px] [&+li>div]:border-t",
-  "[:root[data-keyboard]_&:has([data-roving]:focus-visible)]:z-[1] [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:-mx-3 [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:bg-paper-2 [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:px-3 [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:[box-shadow:var(--shadow-raise)]",
-  "[:root[data-keyboard]_&:has([data-roving]:focus-visible)>div]:border-transparent [:root[data-keyboard]_&:has([data-roving]:focus-visible)+li>div]:border-transparent",
+  "group/point relative [&+li>div]:border-t",
+  "[:root[data-keyboard]_&:has([data-roving]:focus-visible)]:z-[1] [:root[data-keyboard]_&:has([data-roving]:focus-visible)]:bg-paper",
 );
-const ROW_INNER = "border-hair-2 py-3";
+const ROW_INNER = "border-hair-2 px-4 py-3";
 
 function PointRow({
   point,
@@ -317,15 +389,22 @@ function PointRow({
         <div className="min-w-0">
           <button
             type="button"
-            aria-expanded={open}
-            onClick={() => onOpen(!open)}
+            aria-expanded={open || editing}
+            onClick={() => {
+              if (point.kind !== "brief_meetings" && !resting && !editing) {
+                onOpen(true);
+                changes.open(point);
+              } else {
+                onOpen(!open);
+              }
+            }}
             {...ROVING_ROW}
             className="w-full rounded-[6px] text-left leading-[1.55] outline-offset-4 [overflow-wrap:anywhere]"
           >
             {point.shown}
             {fresh && <span className="sr-only"> (new this week)</span>}
           </button>
-          <div className="mt-0.5 flex flex-wrap gap-x-2 text-faint text-ink-3">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-faint text-ink-3">
             {[
               labelOf(point) !== section ? <span key="kind">{labelOf(point)}</span> : null,
               cite ? (
@@ -334,7 +413,10 @@ function PointRow({
                 </cite>
               ) : null,
               fresh ? (
-                <span key="new" className="font-medium text-ink">
+                <span
+                  key="new"
+                  className="rounded-full bg-paper px-1.5 py-0.5 text-[11px] font-medium text-ink"
+                >
                   New this week
                 </span>
               ) : null,

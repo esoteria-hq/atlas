@@ -24,7 +24,7 @@ import {
 import type { AtlasWindowPort, HandOver } from "../../src/main/compose/atlas-window";
 import type { CapsuleView, Refusal } from "../../src/main/listening";
 import type { NoticeAct, CueKind, HeardOutcome } from "../../src/preload/bridge";
-import type { InsertResult } from "../../src/main/dictate/take";
+import type { InsertResult, PasteResult } from "../../src/main/dictate/take";
 import { FakeClipboard, FakeEscape, FakeVoice } from "./take-harness";
 
 /** 8am on Oct 17, 2026, this computer's clock. */
@@ -57,7 +57,7 @@ export class FakeComposeHelper {
     this.inserted.push(text);
     return this.insertResult;
   };
-  paste = async (): Promise<boolean> => true;
+  paste = async (): Promise<PasteResult> => "pasted";
 }
 
 export class FakeComposeCapsule {

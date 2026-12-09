@@ -1,9 +1,12 @@
 // Question cards in chat and on Approvals: lettered options, the user's own words, and dismissal.
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
+import { answerOf } from "../../api";
 import type { AskedQuestion, TaskQuestionsResult, TaskView } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
+import { EXECUTIONS } from "../../api/executions";
 import { kept } from "../../api/page-copy";
+import { answeredNow } from "../session/use-tasks";
 import { useRepZone } from "../../api/settings";
 import { useNow } from "../../lib/use-now";
 import {
@@ -117,7 +120,7 @@ export function AnsweredQuestionCard({
       settled={{
         icon: "help",
         source: CARD_KIND.question,
-        outcome: "Your answer",
+        outcome: "Answered",
         tone: "success",
         detail: answers.map(answerWords).join(" · "),
       }}
@@ -387,15 +390,29 @@ function QuestionKeys({
   onMain: () => void;
 }) {
   const engine = useEngine();
+  const queries = useQueryClient();
+  const [dismissing, setDismissing] = useState(false);
   const { questions, questionId, disabled, steps } = asking;
   const { step, several, last, question } = steps;
   const dismissInChat =
     inChat && !notNow && questionId
-      ? () =>
-          void engine.once("task.dismiss_question", {
-            task_id: task.id,
-            question_id: questionId,
-          })
+      ? () => {
+          if (dismissing) return;
+          setDismissing(true);
+          void engine
+            .once("task.dismiss_question", {
+              task_id: task.id,
+              question_id: questionId,
+            })
+            .then(answerOf)
+            .then(async ({ accepted }) => {
+              if (!accepted) return;
+              await answeredNow(queries, task.session_id, task.id);
+              void queries.invalidateQueries({ queryKey: EXECUTIONS });
+            })
+            .catch(() => undefined)
+            .finally(() => setDismissing(false));
+        }
       : undefined;
   const mainWord =
     several && !last
@@ -442,7 +459,12 @@ function QuestionKeys({
         </>
       )}
       {dismissInChat && (
-        <Button size="sm" variant="decline" disabled={disabled} onClick={dismissInChat}>
+        <Button
+          size="sm"
+          variant="decline"
+          disabled={disabled || dismissing}
+          onClick={dismissInChat}
+        >
           {several ? "Dismiss" : "Skip"}
         </Button>
       )}

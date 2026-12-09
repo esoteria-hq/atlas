@@ -664,6 +664,11 @@ export class ComposeController extends ComposeBase {
     } else this.ports.engine.interrupt(working.sessionId);
   }
 
+  /** Clicked Insert on an insertable answer: same delivery as Tab. */
+  insertPressed(): void {
+    void this.insert();
+  }
+
   /**
    * Tab: the answer typed where the user was, or left on the clipboard. Disarmed before anything is
    * awaited, so a held Tab the system repeats finds nothing to do. */

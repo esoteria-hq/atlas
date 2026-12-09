@@ -141,7 +141,7 @@ describe("what a card is worth", () => {
       "Grow: €12,000 Grow",
     );
     const lunch = await openCard(user, "Email to dana@umbrella.com: Lunch");
-    expect(within(lunch).getByText("Answer")).toBeVisible();
+    expect(within(lunch).queryByText("Answer")).toBeNull();
     expect(within(lunch).queryByRole("button", { name: /^(Grow|Save):/ })).not.toBeInTheDocument();
     expect(lunch).not.toHaveTextContent("$");
   });
@@ -226,8 +226,11 @@ describe("a meeting carries no money", () => {
       served: { meetings: "engine" },
     });
     await railTo(user, "Home");
-    expect(await screen.findByRole("button", { name: /Pilot review/ })).not.toHaveTextContent("$");
-    expect(screen.getByRole("button", { name: /Team lunch/ })).not.toHaveTextContent("$");
+    const meetings = await screen.findByRole("region", { name: "Meetings" });
+    expect(within(meetings).getByRole("button", { name: /Pilot review/ })).not.toHaveTextContent(
+      "$",
+    );
+    expect(within(meetings).getByRole("button", { name: /Team lunch/ })).not.toHaveTextContent("$");
 
     await railTo(user, "Calendar");
     const row = await screen.findByRole("button", {

@@ -201,3 +201,30 @@ def test_a_local_model_downloads_with_its_progress_and_the_one_in_use_cant_be_de
     assert rpc.call("speech.choose", {"model": PARAKEET_V2.id})["chosen"] == PARAKEET_V2.id
     with pytest.raises(RpcError, match="Choose another model before deleting it"):
         rpc.call("speech.delete", {"model": PARAKEET_V2.id})
+
+
+def test_cloud_speech_saves_and_switches_custom_model_without_repasting_key(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[str, str]] = []
+
+    async def ok(model: speech_models.CloudModel, key: str) -> cloud_speech.KeyCheck:
+        seen.append((model.model, key))
+        return cloud_speech.KeyCheck(True, f"Your {model.provider.name} key works.")
+
+    monkeypatch.setattr(cloud_speech, "check_key", ok)
+
+    saved = rpc.call(
+        "speech.save_key",
+        {"provider": "deepgram", "key": "dg-test-key-1234567890", "model": "nova-2"},
+    )
+    assert saved["works"] is True
+    assert saved["speech"]["chosen"] == "deepgram:nova-2"
+    deepgram_view = next(c for c in saved["speech"]["cloud"] if c["provider"]["id"] == "deepgram")
+    assert deepgram_view["model"] == "nova-2"
+    assert "nova-3" in deepgram_view["models"]
+
+    switched = rpc.call("speech.save_key", {"provider": "deepgram", "model": "flux"})
+    assert switched["works"] is True
+    assert switched["speech"]["chosen"] == "deepgram:flux"
+    assert seen == [("nova-2", "dg-test-key-1234567890"), ("flux", "dg-test-key-1234567890")]

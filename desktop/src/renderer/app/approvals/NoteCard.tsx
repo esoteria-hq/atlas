@@ -1,17 +1,8 @@
-// A note card's body: the note others can see that Atlas would add to, and the words it adds.
+// A note card's body: the words Atlas would add (editable on click while waiting) and who sees it.
 import type { NoteAddition, WordsEdits } from "../../../contract/generated";
-import { Lines, WordsEditor, QUIET, Warnings } from "./card-parts";
-
-function Where({ note }: { note: NoteAddition }) {
-  return (
-    <Lines
-      lines={[
-        ["Note", `${note.title} (${note.folder}, ${note.account})`],
-        ["On", note.mac],
-      ]}
-    />
-  );
-}
+import { useDraftFields } from "../../store/card-drafts";
+import { QUIET, Warnings } from "./card-parts";
+import { ClickToEditWords, type InPlaceProps, sendsOnModEnter, useReport } from "./in-place";
 
 function Warning({ note }: { note: NoteAddition }) {
   if (note.shared === false) return <p className={QUIET}>Added at the end of the note</p>;
@@ -28,34 +19,35 @@ function Warning({ note }: { note: NoteAddition }) {
 
 export function NoteShown({ note }: { note: NoteAddition }) {
   return (
-    <div className="flex flex-col gap-1">
-      <p className="whitespace-pre-wrap">{note.text}</p>
+    <div className="flex flex-col gap-2.5">
+      <p className="m-0 border-l-2 border-hair pl-3.5 text-body leading-[1.6] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
+        {note.text}
+      </p>
       <Warning note={note} />
     </div>
   );
 }
 
-/** The words as the user edits them; Approve sends them only when changed. */
-export function NoteEditor({
+/** The words editable on click while waiting; Approve sends them only when changed. */
+export function NoteInPlace({
   note,
-  yes,
-  ...decide
-}: {
-  note: NoteAddition;
-  disabled: boolean;
-  yes: string;
-  onYes: (edits: WordsEdits) => void;
-  onCancel: () => void;
-}) {
+  report,
+  onSend,
+  marked,
+}: InPlaceProps & { note: NoteAddition }) {
+  const [text, setText] = useDraftFields(note.text);
+  const edits: WordsEdits = text === note.text ? {} : { text };
+  useReport({ edits, ready: !!text.trim() }, report);
   return (
-    <WordsEditor
-      label="Words to add"
-      action={yes}
-      words={note.text}
-      rows={6}
-      where={<Where note={note} />}
-      after={<Warning note={note} />}
-      {...decide}
-    />
+    <div className="flex flex-col gap-2.5" onKeyDown={sendsOnModEnter(onSend)}>
+      <ClickToEditWords
+        label="Words to add"
+        rows={6}
+        value={text}
+        changed={marked.includes("Message")}
+        onChange={setText}
+      />
+      <Warning note={note} />
+    </div>
   );
 }

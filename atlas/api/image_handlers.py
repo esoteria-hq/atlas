@@ -57,15 +57,23 @@ async def choose(_: RpcConnection, params: ImageModelParams) -> ImageView:
 
 
 async def save_key(_: RpcConnection, params: ImageSaveKeyParams) -> ImageKeyResult:
-    model = image_models.of_provider(params.provider)
-    try:
-        key = provider_keys.checked(params.key.get_secret_value())
-    except provider_keys.KeyRefused as refused:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(refused)) from None
+    model = image_models.for_provider(params.provider, params.model)
+    typed_key = params.key.get_secret_value() if params.key is not None else None
+    if typed_key is not None:
+        try:
+            key = provider_keys.checked(typed_key)
+        except provider_keys.KeyRefused as refused:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(refused)) from None
+    else:
+        existing = provider_keys.value(model.key)
+        if existing is None:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, f"Paste your {model.provider.name} key.")
+        key = existing
     check = await image_providers.check_key(model.provider, key)
     if check.works:
-        provider_keys.save(model.key, key)
-        if image_models.in_use() is None:
+        if typed_key is not None:
+            provider_keys.save(model.key, key)
+        if params.model is not None or image_models.in_use() is None:
             image_models.choose(model)
     return ImageKeyResult(works=check.works, said=check.said, image=view())
 
@@ -96,22 +104,26 @@ def view() -> ImageView:
     in_use = image_models.in_use()
     return ImageView(
         chosen=in_use.id if in_use else None,
-        models=[_model(model) for model in image_models.CHOICES],
+        models=[_model(model, in_use) for model in image_models.CHOICES],
     )
 
 
-def _model(model: ImageModel) -> ImageModelView:
+def _model(model: ImageModel, active: ImageModel | None) -> ImageModelView:
+    selected = active if active is not None and active.provider.id == model.provider.id else model
     provider = model.provider
+    choices = list(dict.fromkeys([selected.model, *provider.models]))
     return ImageModelView(
-        id=model.id,
-        name=model.name,
+        id=selected.id,
+        name=selected.name,
         provider=ImageProviderView(
             id=provider.id,
             name=provider.name,
             keys_at=provider.keys_at,
             key_from=provider_keys.where(provider.key),
         ),
-        cannot=model.cannot,
+        cannot=selected.cannot,
+        model=selected.model,
+        models=choices,
     )
 
 

@@ -87,6 +87,7 @@ it("waits past 30 seconds for the check of the user's own model server", async (
     notes: [],
     providers: [],
     subscription: null,
+    effort: "high",
     recipients: [
       {
         name: "model-server",

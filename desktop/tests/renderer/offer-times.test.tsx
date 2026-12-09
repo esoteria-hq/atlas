@@ -73,7 +73,7 @@ it("offers two picked times: the engine drafts the email, and it waits on Approv
   expect(screen.getByRole("heading", { level: 1, name: /October 2026/ })).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Find a time" })).toBeNull();
   await railTo(user, /^Needs you/);
-  expect(await screen.findByDisplayValue("Times for a 30-minute call")).toBeInTheDocument();
+  expect(await screen.findByText("Times for a 30-minute call")).toBeInTheDocument();
 }, 15_000);
 
 it("with several guests the rep may name one to pick the time for everyone", async () => {

@@ -1,4 +1,5 @@
-// Settings › What Atlas brings you: the user's one place for what Atlas brings them unasked.
+// Settings › What Atlas brings: compact cadence, hours, watching list, learned items, and advanced
+// routing tucked out of the way.
 import { type FormEvent, useState } from "react";
 import type {
   BringingLesson,
@@ -13,9 +14,10 @@ import {
   type WritingHours,
 } from "../../api/bringing";
 import { Icon } from "../../components/icon";
-import { Switch } from "../../components/ui/switch";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
+import { Chip } from "../../components/ui/chip";
+import { Switch } from "../../components/ui/switch";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
@@ -24,6 +26,7 @@ import { areaLabel } from "../work";
 import { EventFilterGroup, WebhooksGroup } from "./BringingRouting";
 import { SettingsFrame } from "./SettingsFrame";
 import {
+  CARD,
   Group,
   NOTE,
   NotReady,
@@ -31,27 +34,25 @@ import {
   OffNote,
   Row,
   ROWS,
+  Segmented,
   useOneChange,
   VALUE,
 } from "./settings-parts";
 
 const FIELD =
-  "h-8 min-w-0 rounded-[10px] bg-paper-3 px-3 text-meta text-ink tabular-nums outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
+  "h-8 min-w-0 rounded-[10px] bg-paper-2 px-2.5 text-meta text-ink tabular-nums shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60";
 
 export const LEVELS: readonly (readonly [level: BringingLevel, name: string, line: string])[] = [
-  ["quiet", "Quiet", "Only what clearly needs you. The rest arrives quietly or not at all."],
+  ["quiet", "Quiet", "Only what clearly needs you."],
   ["balanced", "Balanced", "What Atlas judges worth your time."],
-  ["eager", "Eager", "Anything that might help, even when it's a long shot."],
+  ["eager", "Eager", "Anything that might help."],
 ];
 
-const SECTIONS: Readonly<Record<BringingLesson["section"], string>> = {
-  bring_less: "Bring less or quietly",
-  keep_bringing: "Keep bringing",
-  how_to_bring: "How to bring it",
-};
+const LEVEL_OPTIONS: readonly { value: BringingLevel; label: string }[] = LEVELS.map(
+  ([value, label]) => ({ value, label }),
+);
 
-export const NOTHING_NOTICED =
-  "Atlas hasn't noticed anything yet. It looks once a week at what you do with its cards.";
+export const NOTHING_NOTICED = "Nothing learned yet.";
 
 type Change = ReturnType<typeof useBringingChange>;
 
@@ -79,29 +80,40 @@ export function BringingTab() {
       ) : (
         <BringingGroups page={page} />
       )}
-      {offline && page && <OffNote waits="Changing what Atlas brings you waits" />}
+      {offline && page && <OffNote waits="Changing what Atlas brings waits" />}
     </SettingsFrame>
   );
 }
 
 function BringingGroups({ page }: { page: BringingPage }) {
   const { run, locked } = useOneBringingChange();
+  const navigator = useNavigator();
   const tried = (made: Promise<void>) => void attempt(made);
   return (
     <>
-      <Group anchor="bringing-level" title="How much Atlas brings">
-        <LevelChoice
-          level={page.level}
-          locked={locked}
-          onChoose={(level) => tried(run("bringing.set_level", { level }))}
-        />
-      </Group>
-      <Group
-        title="Dollar estimates"
-        sub="Extra background research that tags cards with Grow and Save amounts. Turn off to skip valuation runs."
-      >
+      <div data-ui-anchor="bringing-level" className="flex flex-col gap-2">
         <ul className={ROWS}>
-          <Row title="Estimate dollar impact on cards">
+          <Row title="Cadence">
+            <Segmented
+              label="How much Atlas brings"
+              value={page.level}
+              options={LEVEL_OPTIONS}
+              size="sm"
+              disabled={locked}
+              onChange={(level) => tried(run("bringing.set_level", { level }))}
+            />
+          </Row>
+          <WritingFirstRow
+            key={JSON.stringify([
+              page.hours,
+              page.notifications_a_day,
+              page.default_notifications_a_day,
+            ])}
+            page={page}
+            locked={locked}
+            run={run}
+          />
+          <Row title="Dollar estimates on cards">
             <Switch
               on={page.card_valuation ?? true}
               label="Estimate dollar impact on cards"
@@ -113,14 +125,7 @@ function BringingGroups({ page }: { page: BringingPage }) {
               }
             />
           </Row>
-        </ul>
-      </Group>
-      <Group
-        title="Automated alerts"
-        sub="Let automated CI failures, monitoring errors and security alerts wake Atlas without a standing check."
-      >
-        <ul className={ROWS}>
-          <Row title="Wake on automated problem alerts">
+          <Row title="Automated problem alerts">
             <Switch
               on={page.automated_alerts ?? false}
               label="Wake on automated problem alerts"
@@ -135,77 +140,47 @@ function BringingGroups({ page }: { page: BringingPage }) {
             />
           </Row>
         </ul>
+      </div>
+
+      <Group anchor="bringing-checks" title={`Watching (${page.standing_checks.length})`}>
+        <StandingChecks checks={page.standing_checks} locked={locked} run={run} />
       </Group>
-      <Group anchor="bringing-writing-first" title="When Atlas may write to you">
-        <WritingFirstRows
-          key={JSON.stringify([
-            page.hours,
-            page.notifications_a_day,
-            page.default_notifications_a_day,
-          ])}
-          page={page}
+
+      <Group
+        anchor="bringing-lessons"
+        title="Learned"
+        action={
+          <Button variant="link" onClick={() => navigator.go("memory")}>
+            Open Memory
+          </Button>
+        }
+      >
+        <Lessons
+          lessons={page.lessons}
+          preferences={page.preferences}
+          changes={page.changes}
           locked={locked}
           run={run}
         />
       </Group>
-      <Group
-        anchor="bringing-checks"
-        title="What Atlas watches for you"
-        sub="Atlas looks for each one every hour"
-      >
-        <StandingChecks checks={page.standing_checks} locked={locked} run={run} />
-      </Group>
-      <Group anchor="bringing-preferences" title="What you told Atlas">
-        <Preferences preferences={page.preferences} />
-      </Group>
-      <Group anchor="bringing-lessons" title="What Atlas noticed">
-        <Lessons lessons={page.lessons} locked={locked} run={run} />
-      </Group>
-      <Group anchor="bringing-week" title="This week">
-        <ThisWeek page={page} locked={locked} run={run} />
-      </Group>
-      <EventFilterGroup decision={page.decision} locked={locked} run={run} />
-      <WebhooksGroup webhooks={page.webhooks} locked={locked} run={run} />
-    </>
-  );
-}
 
-function LevelChoice({
-  level,
-  locked,
-  onChoose,
-}: {
-  level: BringingLevel;
-  locked: boolean;
-  onChoose: (level: BringingLevel) => void;
-}) {
-  return (
-    <ul role="radiogroup" aria-label="How much Atlas brings" className={ROWS}>
-      {LEVELS.map(([value, name, line]) => (
-        <li key={value}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={level === value}
-            disabled={locked}
-            onClick={() => level !== value && onChoose(value)}
-            className="flex min-h-[52px] w-full items-center gap-4 px-5 py-3 text-left disabled:opacity-60"
-          >
-            <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
-              <b className="text-body font-medium text-ink">{name}</b>
-              <span className="text-faint text-ink-3">{line}</span>
-            </span>
-            {level === value && <Icon name="check" size="s" />}
-          </button>
-        </li>
-      ))}
-    </ul>
+      <details className={`${CARD} overflow-hidden`}>
+        <summary className="flex cursor-pointer list-none items-center justify-between bg-paper px-4 py-3 text-meta font-medium text-ink-2">
+          <span>Advanced (event filter &amp; webhooks)</span>
+          <Icon name="chev" size="xs" className="text-ink-4" />
+        </summary>
+        <div className="flex flex-col gap-5 border-t border-hair-2 p-4">
+          <EventFilterGroup decision={page.decision} locked={locked} run={run} />
+          <WebhooksGroup webhooks={page.webhooks} locked={locked} run={run} />
+        </div>
+      </details>
+    </>
   );
 }
 
 const timeOf = (hours: WritingHours | null, end: "start" | "end") => hours?.[end] ?? "";
 
-function WritingFirstRows({
+function WritingFirstRow({
   page,
   locked,
   run,
@@ -223,6 +198,7 @@ function WritingFirstRows({
   const hoursChanged = start !== timeOf(page.hours, "start") || end !== timeOf(page.hours, "end");
   const count = Number(number);
   const countChanged = number !== "" && count !== (theirs ?? page.default_notifications_a_day);
+  const dirty = hoursChanged || countChanged;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save(
@@ -231,20 +207,17 @@ function WritingFirstRows({
     );
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <ul className={ROWS}>
-        <Row
-          anchor="writing-hours"
-          title="Hours"
-          sub="Outside them, Atlas's notifications wait until they open. Its work still runs."
-        >
+    <li data-ui-anchor="bringing-writing-first" className="px-5 py-3">
+      <form onSubmit={submit} className="flex flex-wrap items-center justify-between gap-2.5">
+        <span className="text-body font-medium text-ink">Hours &amp; daily cap</span>
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="time"
             aria-label="From"
             value={start}
             disabled={locked}
             onChange={(event) => setStart(event.target.value)}
-            className={cn(FIELD, "w-[7.5rem]")}
+            className={cn(FIELD, "w-[6.75rem]")}
           />
           <span className={VALUE}>to</span>
           <input
@@ -253,31 +226,8 @@ function WritingFirstRows({
             value={end}
             disabled={locked}
             onChange={(event) => setEnd(event.target.value)}
-            className={cn(FIELD, "w-[7.5rem]")}
+            className={cn(FIELD, "w-[6.75rem]")}
           />
-          {page.hours ? (
-            <Button
-              size="sm"
-              variant="quiet"
-              type="button"
-              disabled={locked}
-              onClick={() => save(null, theirs)}
-            >
-              Any hour
-            </Button>
-          ) : (
-            !hoursChanged && <span className={VALUE}>No hours set</span>
-          )}
-        </Row>
-        <Row
-          anchor="writing-number"
-          title="Notifications a day"
-          sub={
-            theirs === null
-              ? "Atlas's default for your level. Past it, cards arrive quietly."
-              : "Your number. Past it, cards arrive quietly."
-          }
-        >
           <input
             type="number"
             min={0}
@@ -286,34 +236,44 @@ function WritingFirstRows({
             value={number}
             disabled={locked}
             onChange={(event) => setNumber(event.target.value)}
-            className={cn(FIELD, "w-[4.5rem]")}
+            className={cn(FIELD, "w-[4rem]")}
           />
-          {theirs !== null && (
+          <span className={VALUE}>/day</span>
+          {page.hours && !dirty && (
             <Button
               size="sm"
-              variant="quiet"
+              variant="ghost"
+              type="button"
+              disabled={locked}
+              onClick={() => save(null, theirs)}
+            >
+              Any hour
+            </Button>
+          )}
+          {theirs !== null && !dirty && (
+            <Button
+              size="sm"
+              variant="ghost"
               type="button"
               disabled={locked}
               onClick={() => save(page.hours, null)}
             >
-              Use the default
+              Default
             </Button>
           )}
-        </Row>
-      </ul>
-      {(hoursChanged || countChanged) && (
-        <span className="flex justify-end">
-          <Button
-            size="sm"
-            variant="primary"
-            type="submit"
-            disabled={locked || (hoursChanged && !(start && end))}
-          >
-            Save
-          </Button>
-        </span>
-      )}
-    </form>
+          {dirty && (
+            <Button
+              size="sm"
+              variant="primary"
+              type="submit"
+              disabled={locked || (hoursChanged && !(start && end))}
+            >
+              Save
+            </Button>
+          )}
+        </div>
+      </form>
+    </li>
   );
 }
 
@@ -335,19 +295,39 @@ function StandingChecks({
     if (added.ok) setWords("");
   };
   return (
-    <>
+    <div className={cn(CARD, "overflow-hidden")}>
+      <form
+        onSubmit={(event) => void add(event)}
+        className="flex items-center gap-2 border-b border-hair-2 bg-paper px-3 py-2.5"
+      >
+        <input
+          aria-label="Something to watch for"
+          placeholder="Add something to watch…"
+          value={words}
+          maxLength={300}
+          disabled={locked}
+          onChange={(event) => setWords(event.target.value)}
+          className={cn(FIELD, "flex-1")}
+        />
+        <Button size="sm" variant="primary" type="submit" disabled={locked || !words.trim()}>
+          Add
+        </Button>
+      </form>
       {checks.length === 0 ? (
-        <p className={NOTE}>Nothing yet.</p>
+        <p className="m-0 px-4 py-3 text-meta text-ink-3">Nothing watched yet.</p>
       ) : (
-        <ul aria-label="What Atlas watches for you" className={ROWS}>
+        <ul
+          aria-label="What Atlas watches for you"
+          className="m-0 flex list-none flex-col p-0 [&>li+li]:border-t [&>li+li]:border-hair-2"
+        >
           {checks.map(({ check, area }) => {
-            // An area's check is what the user asked its page's Tune to bring them.
             const where = area ? areaLabel(area) : undefined;
             return (
-              <Row key={`${area ?? ""}:${check}`} title={check} sub={where}>
+              <Row key={`${area ?? ""}:${check}`} title={check}>
+                {where && <Chip tone="plain">{where}</Chip>}
                 <Button
                   size="sm"
-                  variant="quiet"
+                  variant="ghost"
                   aria-label={where ? `Remove ${check}, in ${where}` : `Remove ${check}`}
                   disabled={locked}
                   onClick={() =>
@@ -361,66 +341,40 @@ function StandingChecks({
           })}
         </ul>
       )}
-      <form onSubmit={(event) => void add(event)} className="flex flex-wrap items-center gap-2.5">
-        <input
-          aria-label="Something to watch for"
-          placeholder="e.g. Watch for any charge over $100"
-          value={words}
-          maxLength={300}
-          disabled={locked}
-          onChange={(event) => setWords(event.target.value)}
-          className={cn(FIELD, "flex-1")}
-        />
-        <Button size="sm" variant="primary" type="submit" disabled={locked || !words.trim()}>
-          Add
-        </Button>
-      </form>
-    </>
-  );
-}
-
-function Preferences({ preferences }: { preferences: readonly string[] | null }) {
-  const navigator = useNavigator();
-  return (
-    <>
-      {preferences === null ? (
-        <p className={NOTE}>Atlas can't read what you told it right now.</p>
-      ) : preferences.length === 0 ? (
-        <p className={NOTE}>You haven't told Atlas what to bring or skip yet.</p>
-      ) : (
-        <ul aria-label="What you told Atlas" className={ROWS}>
-          {preferences.map((line) => (
-            <Row key={line} title={line} />
-          ))}
-        </ul>
-      )}
-      <p className={NOTE}>
-        What you tell Atlas always comes before what it noticed.{" "}
-        <Button variant="link" onClick={() => navigator.go("memory")}>
-          Change in What Atlas knows
-        </Button>
-      </p>
-    </>
+    </div>
   );
 }
 
 function Lessons({
   lessons,
+  preferences,
+  changes,
   locked,
   run,
 }: {
   lessons: readonly BringingLesson[] | null;
+  preferences: readonly string[] | null;
+  changes: readonly LessonChange[];
   locked: boolean;
   run: Change;
 }) {
   const [correcting, setCorrecting] = useState<string | null>(null);
+  const undoable = changes.filter((c) => c.undoable);
+  const hasPrefs = (preferences?.length ?? 0) > 0;
+  const hasLessons = (lessons?.length ?? 0) > 0;
+
   if (lessons === null) return <p className={NOTE}>Atlas can't read what it noticed right now.</p>;
-  if (lessons.length === 0) return <p className={NOTE}>{NOTHING_NOTICED}</p>;
+  if (!hasLessons && !hasPrefs && undoable.length === 0)
+    return <p className={NOTE}>{NOTHING_NOTICED}</p>;
+
   return (
     <ul aria-label="What Atlas noticed" className={ROWS}>
+      {preferences?.map((line) => (
+        <Row key={`pref:${line}`} title={line} sub="Your preference" />
+      ))}
       {lessons.map((lesson) =>
         correcting === lesson.words ? (
-          <li key={lesson.words} className="px-5 py-3">
+          <li key={lesson.words} className="px-4 py-3">
             <Correcting
               lesson={lesson}
               locked={locked}
@@ -429,23 +383,19 @@ function Lessons({
             />
           </li>
         ) : (
-          <Row
-            key={lesson.words}
-            title={lesson.shown}
-            sub={`${SECTIONS[lesson.section]} (${lesson.record}${lesson.worded_by_user ? "; worded by you" : ""})`}
-          >
+          <Row key={lesson.words} title={lesson.shown}>
             <Button
               size="sm"
-              variant="quiet"
+              variant="ghost"
               aria-label={`Correct ${lesson.shown}`}
               disabled={locked}
               onClick={() => setCorrecting(lesson.words)}
             >
-              Correct
+              Edit
             </Button>
             <Button
               size="sm"
-              variant="quiet"
+              variant="ghost"
               aria-label={`Remove ${lesson.shown}`}
               disabled={locked}
               onClick={() => void attempt(run("bringing.remove_lesson", { line: lesson.words }))}
@@ -455,6 +405,19 @@ function Lessons({
           </Row>
         ),
       )}
+      {undoable.map((change) => (
+        <Row key={change.id} title={change.shown} sub="Changed this week">
+          <Button
+            size="sm"
+            variant="quiet"
+            aria-label={`Undo ${change.shown}`}
+            disabled={locked}
+            onClick={() => void attempt(run("bringing.undo", { change_id: change.id }))}
+          >
+            Undo
+          </Button>
+        </Row>
+      ))}
     </ul>
   );
 }
@@ -486,8 +449,8 @@ function Correcting({
         aria-label="What Atlas noticed, in your words"
         value={words}
         maxLength={200}
-        disabled={locked}
         autoFocus
+        disabled={locked}
         onChange={(event) => setWords(event.target.value)}
         className={cn(FIELD, "flex-1")}
       />
@@ -507,58 +470,4 @@ export function weekSentence({ brought, seen, acted_on, dismissed }: BringingPag
   if (brought === 0) return "Atlas brought you no cards of its own this week.";
   const left = dismissed ? `, and dismissed ${dismissed}` : "";
   return `Atlas brought ${counted(brought, "card", "cards")}; you saw ${seen} and acted on ${acted_on}${left}.`;
-}
-
-function changeWords({ op, by }: LessonChange): string {
-  const who = by === "review" ? "Atlas" : by === "chat" ? "You, in chat" : "You";
-  switch (op) {
-    case "add":
-      return `${who === "Atlas" ? "Atlas noticed this" : `${who} added this`}`;
-    case "update":
-      return `${who} reworded this`;
-    case "remove":
-      return `${who} removed this`;
-    case "undo":
-      return `${who} undid a change`;
-    default: {
-      const _exhaustive: never = op;
-      return _exhaustive;
-    }
-  }
-}
-
-const dayOf = (at: number) =>
-  new Date(at * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-
-function ThisWeek({ page, locked, run }: { page: BringingPage; locked: boolean; run: Change }) {
-  return (
-    <>
-      <p className="m-0 px-1 text-body text-ink-2">{weekSentence(page.week)}</p>
-      {page.changes.length === 0 ? (
-        <p className={NOTE}>Nothing Atlas noticed changed this week.</p>
-      ) : (
-        <ul aria-label="Changes this week" className={ROWS}>
-          {page.changes.map((change) => (
-            <Row
-              key={change.id}
-              title={change.shown}
-              sub={`${changeWords(change)}, ${dayOf(change.at)}${change.was_shown ? `. It said: ${change.was_shown}` : ""}`}
-            >
-              {change.undoable && (
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  aria-label={`Undo ${change.shown}`}
-                  disabled={locked}
-                  onClick={() => void attempt(run("bringing.undo", { change_id: change.id }))}
-                >
-                  Undo
-                </Button>
-              )}
-            </Row>
-          ))}
-        </ul>
-      )}
-    </>
-  );
 }

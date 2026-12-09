@@ -8,7 +8,7 @@ import { CONNECTORS_KEY, type Connector } from "../../src/renderer/api/connector
 import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
 import { CalendarShown } from "../../src/renderer/app/approvals/CalendarCard";
 import { FinanceShown, PurchaseShown } from "../../src/renderer/app/approvals/FinanceCard";
-import { AppActionShown, CostEditor } from "../../src/renderer/app/approvals/CostCard";
+import { AppActionShown, CostInPlace } from "../../src/renderer/app/approvals/CostCard";
 import { SlackShown } from "../../src/renderer/app/approvals/SlackCard";
 
 const connectors: { now: Connector[] | undefined } = { now: undefined };
@@ -196,29 +196,16 @@ describe("what a spend or booking card may fold", () => {
     outcome: null,
   };
   const editor = (spend: typeof SPEND) =>
-    draw(
-      <CostEditor
-        spend={spend}
-        disabled={false}
-        yes="Spend"
-        onYes={() => {}}
-        onCancel={() => {}}
-      />,
-    );
+    draw(<CostInPlace spend={spend} report={() => {}} onSend={() => {}} marked={[]} />);
 
-  it("a spend keeps action, list, how many and the estimate in sight; a covered balance folds", () => {
+  it("a spend keeps list, how many and the estimate in sight inline", () => {
     editor(SPEND);
-    for (const label of ["Action", "List", "How many", "Estimate"])
-      expect(inSight(label)).toBe(true);
-    expect(folded("Balance")).toBe(true);
+    for (const label of ["List", "How many", "Estimate"]) expect(inSight(label)).toBe(true);
   });
 
-  it("a spend over its balance, or with none, keeps the balance in sight", () => {
+  it("a spend over its balance warns inline and shows remaining balance", () => {
     editor({ ...SPEND, balance: 150 });
-    expect(inSight("Balance")).toBe(true);
-    document.body.innerHTML = "";
-    editor({ ...SPEND, balance: null });
-    expect(inSight("Balance")).toBe(true);
+    expect(screen.getByText(/More than the 150 credits you have left/)).toBeVisible();
   });
 
   it("an app action keeps action and estimate in sight; a covered balance folds, an unknown one doesn't", () => {

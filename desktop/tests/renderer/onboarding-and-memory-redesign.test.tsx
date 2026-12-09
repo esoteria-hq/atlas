@@ -1,0 +1,166 @@
+// End-to-end verification for the redesigned Onboarding (model, effort, official brand marks, and
+// clean permissions without infinite polling) and Memory (top add bar, filter pills, row edit).
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { MemoryPoint } from "../../src/renderer/api/memory";
+import type { ServerConnection } from "../../src/preload/bridge";
+import { FakeEngine } from "./fake-engine";
+import { FakeComputer } from "./fake-grants";
+import { FakeMemory, NO_FILES } from "./fake-memory";
+import { FakeSelfHosting } from "./fake-self-hosting";
+import { openMainWindow, searchTo } from "./open-main-window";
+
+const SELF_HOSTED: ServerConnection = {
+  serverUrl: "http://127.0.0.1:8700",
+  token: "engine-token",
+  selfHosted: true,
+};
+
+describe("Onboarding redesign", () => {
+  it("lets a Claude subscription user choose a custom model and Low effort before advancing", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    const computer = new FakeComputer({ onboarded: false });
+    const { user } = await openMainWindow({
+      server: SELF_HOSTED,
+      engine,
+      computer,
+      platform: "darwin",
+      bridge: { selfHosting: new FakeSelfHosting().bridge },
+    });
+
+    await screen.findByRole("heading", { level: 1, name: "Choose your AI" });
+    const claude = screen.getByRole("listitem", { name: "Claude" });
+    expect(claude.querySelector('path[fill="#D97757"]')).not.toBeNull();
+    const chatgpt = screen.getByRole("listitem", { name: "ChatGPT" });
+    expect(chatgpt.querySelector("svg")).not.toBeNull();
+
+    await user.click(await within(claude).findByRole("button", { name: "Configure" }));
+    await user.selectOptions(within(claude).getByLabelText("Claude model"), "__custom__");
+    await user.type(within(claude).getByLabelText("Claude custom model"), "claude-opus-4-6");
+    await user.click(within(claude).getByRole("radio", { name: "Low" }));
+    await user.click(within(claude).getByRole("button", { name: "Continue" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Let Atlas in on this Mac." }),
+    ).toBeVisible();
+    expect(engine.modelKey.view.use).toBe("claude-subscription");
+    expect(engine.modelKey.view.effort).toBe("low");
+    expect(
+      engine.requests.find((r) => r.method === "model_key.use_subscription")?.params,
+    ).toMatchObject({
+      name: "claude",
+      sign_in: "program",
+      model: "claude-opus-4-6",
+    });
+    expect(engine.requests.find((r) => r.method === "model_key.set_effort")?.params).toEqual({
+      effort: "low",
+    });
+  });
+
+  it("persists reasoning effort alongside an API key saved in onboarding", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.noKeyFile();
+    engine.modelKey.takes.add("sk-onboarding-test-key-9999");
+    const { user } = await openMainWindow({
+      server: SELF_HOSTED,
+      engine,
+      computer: new FakeComputer({ onboarded: false }),
+      platform: "darwin",
+      bridge: { selfHosting: new FakeSelfHosting().bridge },
+    });
+
+    await screen.findByRole("heading", { level: 1, name: "Choose your AI" });
+    await user.click(screen.getByRole("button", { name: "Add key" }));
+    await user.type(screen.getByLabelText("OpenAI key"), "sk-onboarding-test-key-9999");
+    await user.click(screen.getByRole("radio", { name: "Max" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Let Atlas in on this Mac." }),
+    ).toBeVisible();
+    expect(engine.modelKey.view.use).toBe("own-key");
+    expect(engine.modelKey.view.effort).toBe("max");
+  });
+
+  it("keeps permission icons without replacing them with checkmarks and avoids infinite grant reads", async () => {
+    const computer = new FakeComputer({ onboarded: false });
+    const grants = computer.bridge.grants;
+    const readSpy = vi.fn(grants.read);
+    const { user } = await openMainWindow({
+      computer,
+      platform: "darwin",
+      bridge: { grants: { ...grants, read: readSpy } },
+    });
+
+    await screen.findByRole("heading", { level: 1, name: "Let Atlas in on this Mac." });
+    await screen.findByText("0 of 4 allowed");
+    // Initial mount makes two batched reads (core grants + browser_calls), never an infinite loop.
+    expect(readSpy.mock.calls.length).toBeLessThanOrEqual(4);
+
+    const list = screen.getByRole("list", { name: "Permissions" });
+    const micRow = within(list)
+      .getAllByRole("listitem")
+      .find((item) => item.textContent?.includes("Microphone")) as HTMLElement;
+    await user.click(within(micRow).getByRole("button", { name: "Allow: Microphone" }));
+    expect(await within(micRow).findByText("Allowed")).toBeVisible();
+    expect(micRow.querySelector('[data-icon="mic"]')).not.toBeNull();
+  });
+
+  it("renders official Google and Microsoft marks on Mail and switches Skip for now to Continue once connected", async () => {
+    const engine = new FakeEngine();
+    engine.offerBuiltInApp("google");
+    engine.offerBuiltInApp("microsoft");
+    engine.connect("vivek@esoteria.ai");
+    await openMainWindow({
+      server: SELF_HOSTED,
+      engine,
+      computer: new FakeComputer({ onboarded: false }),
+      platform: "darwin",
+      bridge: { selfHosting: new FakeSelfHosting().bridge },
+    });
+
+    await screen.findByRole("heading", { level: 1, name: "Connect your mail and calendar" });
+    const google = screen.getByRole("listitem", { name: "Google" });
+    const microsoft = screen.getByRole("listitem", { name: "Microsoft" });
+    expect(google.querySelector('path[fill="#4285F4"]')).not.toBeNull();
+    expect(microsoft.querySelector("i")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
+  });
+});
+
+describe("Memory overview redesign", () => {
+  it("places RememberBox above the list, filters by category pills, and edits a row on click", async () => {
+    const points: MemoryPoint[] = [
+      {
+        id: "about:1",
+        group: "you",
+        kind: "about",
+        text: "Based in Bangalore.",
+        shown: "Based in Bangalore.",
+      },
+      {
+        id: "business:1",
+        group: "remembered",
+        kind: "business",
+        text: "Acme pilot is 20 seats.",
+        shown: "Acme pilot is 20 seats.",
+      },
+    ];
+    const fake = new FakeMemory(points, NO_FILES);
+    const { user } = await openMainWindow({ sources: fake.sources });
+    await searchTo(user, "What Atlas knows");
+    await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
+
+    const box = screen.getByLabelText("Tell Atlas something to remember");
+    const aboutRow = await screen.findByRole("button", { name: "Based in Bangalore." });
+    expect(box.compareDocumentPosition(aboutRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.click(screen.getByRole("tab", { name: /Remembered/ }));
+    expect(screen.queryByRole("region", { name: "You and how you work" })).toBeNull();
+    expect(screen.getByRole("region", { name: "What Atlas remembers" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Acme pilot is 20 seats." }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Edit Fact" })).toBeVisible());
+  });
+});
