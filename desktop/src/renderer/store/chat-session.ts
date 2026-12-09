@@ -1,5 +1,6 @@
 // The chat store's open session: following its events, opening a stored one, starting a fresh one.
 import {
+  type AttachedCard,
   RPC_ERROR_CODES,
   type SessionEvent,
   type SessionHistoryResult,
@@ -66,7 +67,13 @@ export function createOpenSession(
     soughtThisVisit = new Map();
     stopSessionEvents?.();
     stopSessionEvents = sessionId ? engine.onSession(sessionId, onEvent) : undefined;
-    update(() => ({ sessionId, refreshWhenBack: false, startedFrom: null, ...state }));
+    update(() => ({
+      sessionId,
+      refreshWhenBack: false,
+      startedFrom: null,
+      attachedCard: null,
+      ...state,
+    }));
   };
 
   const load = async (sessionId: string) => {
@@ -139,9 +146,18 @@ export function createOpenSession(
       for (const card of seeking) soughtThisVisit.set(card, (soughtThisVisit.get(card) ?? 0) + 1);
       await showOlderOnce();
     },
-    startNew(from: StartedFrom | null = null) {
+    startNew(from: StartedFrom | null = null, card: AttachedCard | null = null) {
       keep();
-      switchTo(null, { messages: [], opening: false, older: null, startedFrom: from });
+      switchTo(null, {
+        messages: [],
+        opening: false,
+        older: null,
+        startedFrom: from,
+        attachedCard: card,
+      });
+    },
+    detachCard() {
+      update(() => ({ attachedCard: null }));
     },
     /** Follow the engine while the store is observed; returns the way to stop. */
     listen(): () => void {

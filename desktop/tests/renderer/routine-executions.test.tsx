@@ -47,71 +47,22 @@ it("a finished routine's result is a result card on Home with Ask Atlas, never a
   const card = await region("Monday pipeline");
   expect(card.getByText("Three quiet deals.")).toBeVisible();
   expect(card.queryByRole("button", { name: /^Approve$/ })).toBeNull();
-  await user.click(card.getByRole("button", { name: "Ask Atlas" }));
-  await user.type(card.getByRole("textbox", { name: "Ask Atlas about this result" }), "Why?");
-  await user.click(card.getByRole("button", { name: "Ask" }));
+  const ask = card.getByRole("button", { name: "Ask Atlas" });
+  expect(ask).toHaveClass("btn-primary");
+  await user.click(ask);
+  const box = await screen.findByRole("textbox", { name: "Message Atlas" });
+  await user.type(box, "Why?{Enter}");
+  const run = await engine.nextRun();
+  run.complete("Two deals went quiet.");
   await waitFor(() =>
-    expect(engine.requests.find((r) => r.method === "execution.ask")?.params).toEqual({
-      task_id: "monday-run",
+    expect(engine.requests.find((r) => r.method === "prompt.submit")?.params).toMatchObject({
       text: "Why?",
+      execution_id: "monday-run",
     }),
   );
   await railTo(user, /^Needs you/);
   expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
   expect(screen.queryByText(/questions? for you/)).not.toBeInTheDocument();
-});
-
-it("a question asked of a result shows at once with Atlas's working line until its answer lands", async () => {
-  const engine = new FakeEngine();
-  const work = routineRun(
-    engine,
-    "monday-run",
-    "Monday pipeline",
-    { title: "Monday pipeline" },
-    { result: "Three quiet deals." },
-  );
-  const { user } = await openMainWindow({ engine });
-  const card = await region("Monday pipeline");
-  const ask = card.getByRole("button", { name: "Ask Atlas" });
-  expect(ask).toHaveClass("btn-primary");
-  await user.click(ask);
-  await user.type(card.getByRole("textbox", { name: "Ask Atlas about this result" }), "Why?");
-  await user.click(card.getByRole("button", { name: "Ask" }));
-
-  expect(await card.findByText("Why?")).toBeVisible();
-  expect(card.getByRole("status")).toHaveTextContent("Reading your ask.");
-  expect(card.queryByRole("button", { name: "Ask Atlas" })).toBeNull();
-
-  const message = (id: number, role: "rep" | "atlas", text: string) => ({
-    id,
-    role,
-    text,
-    created_at: 1,
-    parts: [],
-    interrupted: false,
-    compacted: false,
-  });
-  const followup = {
-    ...work.task,
-    id: "followup-monday-run",
-    status: "running" as const,
-  };
-  engine.executions.set("monday-run", {
-    ...work,
-    followups: [followup],
-    discussion: [message(1, "rep", "Why?")],
-  });
-  await waitFor(() => expect(card.getAllByText("Why?")).toHaveLength(1));
-  expect(card.getByRole("status")).toHaveTextContent("Reading your ask.");
-
-  engine.executions.set("monday-run", {
-    ...work,
-    followups: [{ ...followup, status: "completed" }],
-    discussion: [message(1, "rep", "Why?"), message(2, "atlas", "Two deals went quiet.")],
-  });
-  expect(await card.findByText("Two deals went quiet.")).toBeVisible();
-  expect(card.queryByRole("status")).toBeNull();
-  expect(card.getByRole("button", { name: "Ask Atlas" })).toBeVisible();
 });
 
 it("says so when Atlas couldn't answer a question asked of a result", async () => {

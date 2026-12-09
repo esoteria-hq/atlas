@@ -48,6 +48,7 @@ export function SessionMessages({
   working = false,
   stopping = false,
   jobLine = null,
+  hasAttachedCard = false,
   children,
 }: {
   sessionId?: string | null;
@@ -65,6 +66,7 @@ export function SessionMessages({
   working?: boolean;
   stopping?: boolean;
   jobLine?: string | null;
+  hasAttachedCard?: boolean;
   children?: ReactNode;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
@@ -226,7 +228,8 @@ export function SessionMessages({
         ) : (
           <div data-log-column="" className={cn(READ_COLUMN, "flex flex-col gap-3.5")}>
             {above}
-            {messages.length === 0 && (opening ? <Opening /> : <NewChatInvite />)}
+            {messages.length === 0 &&
+              (opening ? <Opening /> : !hasAttachedCard && <NewChatInvite />)}
             {messages.map(drawMessage)}
             {after}
           </div>
