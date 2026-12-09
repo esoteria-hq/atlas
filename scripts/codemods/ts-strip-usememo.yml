@@ -1,0 +1,6 @@
+id: ts-strip-usememo
+language: tsx
+message: Unwrap `useMemo(() => expr, deps)` (React Compiler handles memoization).
+rule:
+  pattern: useMemo(() => $EXPR, $DEPS)
+fix: $EXPR

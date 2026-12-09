@@ -1,0 +1,13 @@
+id: py-no-unsafe-deserialization
+language: python
+severity: error
+message: Avoid `pickle.load(s)`, bare `yaml.load`, `eval`, or `exec` under `atlas/`.
+files:
+  - atlas/**/*.py
+rule:
+  any:
+    - pattern: pickle.loads($$$)
+    - pattern: pickle.load($$$)
+    - pattern: yaml.load($ARG)
+    - pattern: eval($$$)
+    - pattern: exec($$$)

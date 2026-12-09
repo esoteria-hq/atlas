@@ -1,0 +1,15 @@
+id: py-no-direct-lifecycle-status-sql
+language: python
+severity: error
+message: Keep `approvals.status` and `tasks.status` updates inside `atlas/store/` via `Lifecycle.move()` instead of raw SQL in tools, harness, connections, or integrations.
+files:
+  - atlas/tools/**/*.py
+  - atlas/harness/**/*.py
+  - atlas/connections/**/*.py
+  - atlas/integrations/**/*.py
+ignores:
+  - atlas/harness/run_admission.py
+  - atlas/harness/task_endings.py
+rule:
+  kind: string
+  regex: "(?i)\\bUPDATE\\s+(approvals|tasks)\\s+SET\\s+status\\s*="

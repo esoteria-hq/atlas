@@ -72,6 +72,7 @@ packages = ["atlas"]
 pr-checks = ["markdown-it-py>=4.2,<5"]
 dev = [
     { include-group = "pr-checks" },
+    "ast-grep-cli>=0.51.3,<0.52",
     "claude-agent-sdk>=0.2.189,<0.3",
     "http-message-signatures>=3.0.0,<4",
     "hypothesis>=6.170.15,<7",

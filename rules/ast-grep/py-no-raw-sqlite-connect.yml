@@ -1,0 +1,17 @@
+id: py-no-raw-sqlite-connect
+language: python
+severity: error
+message: Open SQLite through `atlas.store.db.connect()` so WAL, foreign keys, and migrations stay configured.
+files:
+  - atlas/**/*.py
+ignores:
+  - atlas/store/db.py
+  - atlas/store/compaction.py
+  - atlas/store/rolodex_page_index.py
+  - atlas/memory/learnings.py
+  - atlas/tools/trail_read.py
+  - atlas/rerun_run.py
+  - atlas/trace_profiles.py
+  - atlas/vault_key_needed.py
+rule:
+  pattern: sqlite3.connect($$$)
