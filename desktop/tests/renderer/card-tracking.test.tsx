@@ -105,10 +105,11 @@ it("a card of Atlas's own work that follows no Open item offers Stop bringing th
 it("a card of work the user asked for offers no Stop bringing these", async () => {
   const engine = new FakeEngine();
   atlasWork(engine, "brief", { title: "Morning brief", communication: "Three meetings today." });
-  await openMainWindow({ engine });
+  const { user } = await openMainWindow({ engine });
   const card = within(await shownCard("Morning brief"));
 
-  expect(card.queryByRole("button", { name: "More" })).toBeNull();
+  await user.click(card.getByRole("button", { name: "More" }));
+  expect(screen.queryByRole("menuitem", { name: "Stop bringing these" })).toBeNull();
   for (const name of ["Pause", "Resume", "Stop"])
-    expect(card.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name })).toBeNull();
 });

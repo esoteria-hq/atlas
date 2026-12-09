@@ -232,8 +232,8 @@ export function HomeOutput() {
   );
 }
 
-function RowTime({ at }: { at: string }) {
-  return <span className={ROW_TIME}>{at}</span>;
+function RowTime({ at, shown = false }: { at: string; shown?: boolean }) {
+  return <span className={shown ? "tabular-nums opacity-100" : ROW_TIME}>{at}</span>;
 }
 
 function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
@@ -286,7 +286,7 @@ function Did({
       line={ownWordsMarked(byWords(record.by)) || undefined}
       end={
         <>
-          {at && <RowTime at={at} />}
+          {at && <RowTime at={at} shown={open} />}
           <CategoryTag
             figureOnly={!open}
             financial={record.financial}
@@ -305,7 +305,7 @@ function Did({
       seen={resultSeen(record)}
       body={
         open && (
-          <div className="animate-open py-2.5 pr-3 pl-12 motion-reduce:animate-none">
+          <div className="animate-open px-4 pt-1 pb-3.5 motion-reduce:animate-none">
             <HomeResult record={record} bare />
           </div>
         )
@@ -357,7 +357,7 @@ function Finding({
       }
       end={
         <>
-          <RowTime at={at} />
+          <RowTime at={at} shown={open} />
           <WorkCategoryTag work={work} figureOnly={!open} />
         </>
       }
@@ -372,7 +372,7 @@ function Finding({
       seen={[{ card_id: work.id, card: "atlas" }]}
       body={
         open && (
-          <div className="animate-open py-2.5 pr-3 pl-12 motion-reduce:animate-none">
+          <div className="animate-open px-4 pt-1 pb-3.5 motion-reduce:animate-none">
             <ReasonPlace place={{ list: "found", work }}>
               <ResultCard work={work} bare />
             </ReasonPlace>

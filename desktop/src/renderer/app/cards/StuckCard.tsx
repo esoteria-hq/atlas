@@ -145,6 +145,17 @@ export function StuckCard({
       <TaskDetails work={work} />
       <CardFoot
         lit
+        menu={
+          <CardMore
+            align="start"
+            items={[
+              { label: "Stop", run: attention.dismiss, disabled: attention.busy },
+              ...(work.own_work
+                ? [{ label: STOP_BRINGING, run: attention.stopBringing, disabled: attention.busy }]
+                : []),
+            ]}
+          />
+        }
         say={[
           ...(fix === "take_over" && holding
             ? []
@@ -152,18 +163,8 @@ export function StuckCard({
           { words: "Not now", run: attention.notNow, doing: "Setting it aside" },
         ]}
       >
-        <CardMore
-          items={
-            work.own_work
-              ? [{ label: STOP_BRINGING, run: attention.stopBringing, disabled: attention.busy }]
-              : []
-          }
-        />
         <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.notNow}>
           Not now
-        </Button>
-        <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.dismiss}>
-          Stop
         </Button>
         {!(fix === "take_over" && holding) && (
           <CardMainKey disabled={act.busy} onClick={() => act.run(fix)}>

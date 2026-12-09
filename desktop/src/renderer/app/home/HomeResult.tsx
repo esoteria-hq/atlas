@@ -77,7 +77,7 @@ export function HomeResult({ record, bare = false }: { record: TrailRecord; bare
   );
   if (bare)
     return (
-      <div data-open-row="" className="flex flex-col gap-2">
+      <div data-open-row="" className="flex flex-col gap-2.5">
         {body}
       </div>
     );

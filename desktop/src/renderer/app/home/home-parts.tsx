@@ -95,7 +95,8 @@ const OPEN_ITEM = cn(
   "relative my-5 rounded-[14px] [&+li>button>div]:border-transparent",
   "[&>button]:relative [&>button]:z-[1] [&>button]:bg-transparent! [&>button]:shadow-none! [&>button>div]:border-transparent",
 );
-const OPEN_SURFACE = "raise pointer-events-none absolute! inset-0 z-0! rounded-[14px]";
+const OPEN_SURFACE =
+  "raise pointer-events-none absolute! inset-0 z-0! rounded-[14px] border border-hair-2";
 
 const INSET_LINE =
   "flex min-w-0 flex-1 items-center gap-3 self-stretch border-t border-hair-2 [li:first-child_&]:border-t-0";
@@ -282,6 +283,7 @@ export function HomeRow({
         onClick={onOpen}
         className={cn(
           ROW_BUTTON,
+          open && "px-4 pt-1",
           unread && "unread-rest [&>div]:border-transparent",
           open &&
             lit &&

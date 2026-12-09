@@ -141,7 +141,7 @@ describe("what a card is worth", () => {
       "Grow: €12,000 Grow",
     );
     const lunch = await openCard(user, "Email to dana@umbrella.com: Lunch");
-    expect(within(lunch).getByText("Answer")).toBeVisible();
+    expect(within(lunch).queryByText("Answer")).toBeNull();
     expect(within(lunch).queryByRole("button", { name: /^(Grow|Save):/ })).not.toBeInTheDocument();
     expect(lunch).not.toHaveTextContent("$");
   });

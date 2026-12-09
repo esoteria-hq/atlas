@@ -43,16 +43,15 @@ describe("a result card", () => {
     expect(result.queryByRole("heading")).toBeNull();
     expect(result.getByText(/haven't replied in two weeks/)).toBeVisible();
     expect(result.getByRole("group", { name: "Quiet deals.md" })).toBeVisible();
-    expect(row("Three deals went quiet")).toHaveTextContent("Answer");
+    expect(row("Three deals went quiet")).not.toHaveTextContent("Answer");
     expect(row("Three deals went quiet")).not.toHaveTextContent("Grow");
     expect(result.queryByText(/Each quiet deal is pipeline at risk/)).toBeNull();
-    expect(result.queryByText("Contoso last replied 15 days ago.")).not.toBeVisible();
-    await user.click(result.getByText("Why"));
-    expect(result.getByText("Contoso last replied 15 days ago.")).toBeVisible();
+    expect(result.queryByText("Why")).toBeNull();
     expect(result.queryByText(/^(Completed|Done|Latest progress|Working|Needs you)$/)).toBeNull();
     expect(screen.queryByText("PRIVATE run words")).not.toBeInTheDocument();
-    expect(result.getByRole("button", { name: "Not now" })).toBeVisible();
     expect(result.getByRole("button", { name: "Dismiss" })).toBeVisible();
+    await user.click(result.getByRole("button", { name: "More" }));
+    expect(await screen.findByRole("menuitem", { name: "Not now" })).toBeVisible();
   });
 
   it("opens its file like a chat's file card, on What Atlas did", async () => {
@@ -176,7 +175,7 @@ describe("a result card", () => {
       for (const shown of seats.queryAllByText(words)) expect(shown).not.toBeVisible();
     await user.click(screen.getByRole("button", { name: actOf("Acme's security review is done") }));
     const faq = await card("Acme's security review is done");
-    expect(row("Acme's security review is done")).toHaveTextContent("Answer");
+    expect(row("Acme's security review is done")).not.toHaveTextContent("Answer");
     expect(faq.queryByText(/Answers your question about Acme/)).toBeNull();
     expect(faq.queryByText(/\$/)).toBeNull();
   });
@@ -306,15 +305,16 @@ describe("a stuck card", () => {
     );
   });
 
-  it("Not now, Stop, then its fix rightmost, and Stop stops the work", async () => {
+  it("Not now and its fix rightmost, with Stop behind More stopping the work", async () => {
     const engine = new FakeEngine();
     stuck(engine, "try_again");
     const { user } = await openMainWindow({ engine });
     const stuckCard = await card("The pipeline read is stuck");
     const keys = stuckCard.getAllByRole("button").map((button) => button.textContent);
-    expect(keys.slice(-3)).toEqual(["Not now", "Stop", "Try again"]);
+    expect(keys.slice(-2)).toEqual(["Not now", "Try again"]);
     expect(stuckCard.queryByRole("button", { name: "Dismiss" })).toBeNull();
-    await user.click(stuckCard.getByRole("button", { name: "Stop" }));
+    await user.click(stuckCard.getByRole("button", { name: "More" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Stop" }));
     await waitFor(() =>
       expect(engine.requests.find((r) => r.method === "execution.attention")?.params).toEqual({
         task_id: "pipeline-run",
@@ -481,7 +481,7 @@ describe("an approval card a routine prepared", () => {
     await railTo(user, /^Needs you/);
     const shown = await card(PRICING_DRAFT.summary);
     expect(shown.getByText("Weekly prospects routine")).toBeVisible();
-    expect(shown.getByText("Answer")).toBeVisible();
+    expect(shown.queryByText("Answer")).toBeNull();
     expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
   });
 
@@ -540,7 +540,7 @@ describe("an approval card a routine prepared", () => {
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
     const shown = await card(PRICING_DRAFT.summary);
-    expect(shown.getByText("Answer")).toBeVisible();
+    expect(shown.queryByText("Answer")).toBeNull();
     expect(shown.queryByText(/No deal behind it/)).toBeNull();
     expect(shown.queryByText(/ routine$/)).toBeNull();
   });

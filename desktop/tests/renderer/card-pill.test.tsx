@@ -26,10 +26,13 @@ const researched = (category: "grow" | "save"): FinancialView => ({
   error: null,
 });
 
-const MONEY: Record<ProductivityCategory, { financial: FinancialView | null; said: string }> = {
+const MONEY: Record<
+  ProductivityCategory,
+  { financial: FinancialView | null; said: string | null }
+> = {
   grow: { financial: researched("grow"), said: "$14,000 Grow" },
   save: { financial: researched("save"), said: "$14,000 Save" },
-  answer: { financial: null, said: "Answer" },
+  answer: { financial: null, said: null },
 };
 
 const STATES: Record<CardStateTone, { word: string; money: boolean }> = {
@@ -44,7 +47,8 @@ const STATES: Record<CardStateTone, { word: string; money: boolean }> = {
 describe("a card's pill", () => {
   for (const [tone, { word, money: saysMoney }] of Object.entries(STATES)) {
     for (const [category, { financial, said }] of Object.entries(MONEY)) {
-      it(`${tone} with ${category} money says ${saysMoney ? `${word} · ${said}` : word}`, () => {
+      const expected = saysMoney && said ? `${word} · ${said}` : word;
+      it(`${tone} with ${category} money says ${expected}`, () => {
         const { container } = render(
           <CardStatePill
             state={{ tone: tone as CardStateTone, word }}
@@ -52,20 +56,21 @@ describe("a card's pill", () => {
           />,
         );
 
-        expect(container.textContent).toBe(saysMoney ? `${word} · ${said}` : word);
+        expect(container.textContent).toBe(expected);
       });
     }
   }
 
   for (const [category, { financial, said }] of Object.entries(MONEY)) {
-    it(`waiting with ${category} money shows ${said}`, () => {
+    it(`waiting with ${category} money shows ${said ?? "nothing"}`, () => {
       render(
         <span data-testid="tag">
           <CategoryTag financial={financial} category={category as ProductivityCategory} />
         </span>,
       );
 
-      expect(screen.getByTestId("tag").textContent).toContain(said);
+      if (said) expect(screen.getByTestId("tag").textContent).toContain(said);
+      else expect(screen.getByTestId("tag").textContent).toBe("");
     });
   }
 });

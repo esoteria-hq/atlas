@@ -42,7 +42,7 @@ export function aboutLine(about?: CardAbout | null, origin?: ExecutionOriginKind
   const { routine, on, own, whole, link, app } = said;
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      {routine && <span className="truncate">{routine}</span>}
+      {routine && <span className="truncate font-medium text-ink-2">{routine}</span>}
       {own && <span className="truncate">{own}</span>}
       {routine && on && <span aria-hidden="true">·</span>}
       {on && (
@@ -56,7 +56,7 @@ export function aboutLine(about?: CardAbout | null, origin?: ExecutionOriginKind
           target="_blank"
           rel="noreferrer"
           aria-label={`Open in ${app}`}
-          className="flex-none text-ink underline decoration-hair underline-offset-[3px] hover:decoration-ink"
+          className="flex-none font-medium text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink hover:decoration-ink"
         >
           Open
         </a>

@@ -66,13 +66,13 @@ const EMAIL: ApprovalCard = {
   proposed_at: NOW - 600,
 };
 
-it("rows carry no Answer; the open card keeps it; a row with no figure still says its kind", async () => {
+it("neither rows nor unpriced open cards carry an Answer badge; a row still says its kind", async () => {
   const engine = new FakeEngine();
   for (const card of [INVITE, EMAIL]) engine.cards.set(card.id, structuredClone(card));
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
   const open = await screen.findByRole("region", { name: INVITE.summary });
-  expect(open.querySelector("[data-card-top]")).toHaveTextContent("Answer");
+  expect(open.querySelector("[data-card-top]")).not.toHaveTextContent("Answer");
 
   act(() => open.focus());
   await user.keyboard("{Escape}");

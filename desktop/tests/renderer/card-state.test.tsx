@@ -625,8 +625,8 @@ describe("Atlas's paused work", () => {
 describe("a Result on Home", () => {
   it.each([
     ["email_draft", "Emailed Dana: Following up on the pilot", /\$22,500.*Grow/, GROW],
-    ["slack_send", "Posted in #deals: Globex renewal", /Answer/, null],
-    ["calendar_change", "Booked Acme pricing with Dana", /Answer/, null],
+    ["slack_send", "Posted in #deals: Globex renewal", null, null],
+    ["calendar_change", "Booked Acme pricing with Dana", null, null],
   ] as const)(
     "from %s wears What Atlas did's mark for the same act and its tag: %s",
     async (origin, text, words, value) => {
@@ -654,7 +654,8 @@ describe("a Result on Home", () => {
       const mark = within(row).getByRole("img", { name: "Done" });
       expect(mark).toHaveClass("bg-ink", "text-paper-2");
       expect(row.querySelector(".bg-done-soft, .text-done")).toBeNull();
-      expect(row).toHaveTextContent(words);
+      if (words) expect(row).toHaveTextContent(words);
+      else expect(row).not.toHaveTextContent("Answer");
     },
   );
 

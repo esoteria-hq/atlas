@@ -427,14 +427,12 @@
   }
   .dotlight {
     --dl: 18, 17, 23;
-    --dl-near-held: 1;
-    --dl-near-held-scale: 1.03;
-    --dl-far-held: 0.3;
-    --dl-far-held-scale: 0.97;
     position: relative;
-    isolation: isolate;
-    overflow: clip;
-    overflow-clip-margin: 38px;
+    box-shadow:
+      0 0 0 1px rgba(var(--dl), 0.14),
+      0 8px 24px -6px rgba(var(--dl), 0.1),
+      0 2px 6px -2px rgba(18, 17, 23, 0.05);
+    transition: box-shadow 180ms var(--ease-paper);
   }
   .dotlight-working {
     --dl: 91, 42, 99;
@@ -445,56 +443,10 @@
   .dotlight-save {
     --dl: 90, 31, 34;
   }
-  .dotlight::before,
-  .dotlight::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    pointer-events: none;
-    border-radius: inherit;
-  }
-  .dotlight::before {
-    inset: -14px -16px;
-    background-image: radial-gradient(circle, rgba(var(--dl), 0.92) 1.7px, transparent 2.2px);
-    background-size: 6px 6px;
-    mask-image: radial-gradient(closest-side, #000 70%, transparent 100%);
-    animation: dotlight-near 3.2s var(--ease-paper) 2.5 forwards;
-  }
-  .dotlight::after {
-    inset: -30px -38px;
-    background-image: radial-gradient(circle, rgba(var(--dl), 0.7) 1px, transparent 1.4px);
-    background-size: 6px 6px;
-    background-position: 3px 3px;
-    mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
-    animation: dotlight-far 3.2s var(--ease-paper) 2.5 forwards;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dotlight::before {
-      animation: none;
-      opacity: var(--dl-near-held);
-      transform: scale(var(--dl-near-held-scale));
-    }
-    .dotlight::after {
-      animation: none;
-      opacity: var(--dl-far-held);
-      transform: scale(var(--dl-far-held-scale));
-    }
-  }
-  .dotlight-held::before {
-    animation: none;
-    opacity: var(--dl-near-held);
-    transform: scale(var(--dl-near-held-scale));
-  }
-  .dotlight-held::after {
-    animation: none;
-    opacity: var(--dl-far-held);
-    transform: scale(var(--dl-far-held-scale));
-  }
-  [data-pressing] .dotlight::before,
-  [data-pressing] .dotlight::after {
-    opacity: 1;
-    animation: none;
-    transition: opacity 150ms var(--ease-paper);
+  [data-pressing] .dotlight {
+    box-shadow:
+      0 0 0 1.5px rgba(var(--dl), 0.34),
+      0 10px 28px -6px rgba(var(--dl), 0.16);
   }
   [data-capsule-holds] :is([data-card-say], p:has(> [data-say-lead])) {
     visibility: hidden;
@@ -544,27 +496,5 @@
     box-shadow:
       0 0 0 1px var(--color-hair),
       0 1px 0 rgba(0, 0, 0, 0.45);
-  }
-}
-@keyframes dotlight-near {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.98);
-  }
-  50% {
-    opacity: var(--dl-near-held);
-    transform: scale(var(--dl-near-held-scale));
-  }
-}
-@keyframes dotlight-far {
-  0%,
-  100% {
-    opacity: 0.9;
-    transform: scale(1.04);
-  }
-  50% {
-    opacity: var(--dl-far-held);
-    transform: scale(var(--dl-far-held-scale));
   }
 }

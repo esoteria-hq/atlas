@@ -24,7 +24,7 @@ export const STATE_LOOK: Record<CardStateTone, { icon: IconName; className: stri
   working: { icon: "clock", className: "bg-paper text-answer" },
   success: { icon: "check", className: "bg-done-soft text-done" },
   failure: { icon: "alert", className: "bg-warn-soft text-warn" },
-  stopped: { icon: "pause", className: "bg-paper text-ink" },
+  stopped: { icon: "pause", className: "bg-paper-3 text-ink" },
   quiet: { icon: "x", className: "bg-paper text-answer" },
   handed: { icon: "hand", className: "bg-paper text-answer" },
 };

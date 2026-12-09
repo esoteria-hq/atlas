@@ -145,20 +145,27 @@ export function AutoReviewKeys({
   const notNow = notNowOf(card, deciding);
   const foldNotNow = !!notNow.key && !!block.rule;
   return (
-    <CardFoot lit={lit} card={card.id} say={[{ words: card.yes_word, run: allow }, ...notNow.say]}>
-      <CardMore
-        items={
-          foldNotNow
-            ? [
-                {
-                  label: NOT_NOW,
-                  run: () => press(card.id, "not_now", NOT_NOW, undefined, card),
-                  disabled: deciding,
-                },
-              ]
-            : []
-        }
-      />
+    <CardFoot
+      lit={lit}
+      card={card.id}
+      menu={
+        <CardMore
+          align="start"
+          items={
+            foldNotNow
+              ? [
+                  {
+                    label: NOT_NOW,
+                    run: () => press(card.id, "not_now", NOT_NOW, undefined, card),
+                    disabled: deciding,
+                  },
+                ]
+              : []
+          }
+        />
+      }
+      say={[{ words: card.yes_word, run: allow }, ...notNow.say]}
+    >
       {!foldNotNow && notNow.key}
       <Button
         size="sm"

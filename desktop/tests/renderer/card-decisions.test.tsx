@@ -19,12 +19,16 @@ it.each(["Not now", "Dismiss"])(
     const card = within(await shownCard("Pricing follow-up"));
     engine.tasks.delete("pricing-review");
 
-    const own = () => card.getAllByRole("button", { name: key }).at(-1) as HTMLElement;
-    await card.findAllByRole("button", { name: key });
-    await user.click(own());
+    if (key === "Not now") {
+      await user.click(card.getByRole("button", { name: "More" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Not now" }));
+    } else {
+      await user.click(card.getByRole("button", { name: key }));
+    }
 
     expect(await card.findByRole("alert")).toHaveTextContent("This card is no longer kept.");
-    expect(own()).toBeEnabled();
+    if (key === "Dismiss") expect(card.getByRole("button", { name: "Dismiss" })).toBeEnabled();
+    else expect(card.getByRole("button", { name: "More" })).toBeEnabled();
     expect(screen.getByRole("button", { name: actOf("Pricing follow-up") })).toHaveAttribute(
       "aria-expanded",
       "true",

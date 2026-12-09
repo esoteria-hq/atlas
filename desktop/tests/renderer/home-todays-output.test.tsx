@@ -577,9 +577,9 @@ describe("Home's Today's output", () => {
     expect(body).not.toHaveTextContent("Wingtip is hiring 40 sales reps"); // allow-word: rep
     expect(body).not.toHaveTextContent("Found");
     expect(body.querySelector("[data-card]")).toBeNull();
-    for (const key of ["Not now", "Dismiss", "Ask Atlas"])
+    for (const key of ["Dismiss", "Ask Atlas"])
       expect(within(body).getByRole("button", { name: key })).toBeVisible();
-    expect(within(body).queryByRole("button", { name: "More" })).toBeNull();
+    expect(within(body).getByRole("button", { name: "More" })).toBeVisible();
     const surface = row.closest("li");
     expect([...document.querySelectorAll(".dotlight")]).toEqual([surface]);
     expect(surface?.querySelector("[data-open-surface]")).toHaveClass("raise");
