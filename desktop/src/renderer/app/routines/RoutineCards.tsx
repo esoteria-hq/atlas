@@ -2,7 +2,7 @@
 // screen reader, never the instruction Atlas keeps for its runs.
 import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { useConnectors } from "../../api/connectors";
+import { connectorId, useConnectors } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { createScreen, type Screen } from "../../store/screen";
 import { createSidePane } from "../../store/side-pane";
@@ -43,7 +43,7 @@ export function RoutineRow({
 }) {
   const said = useId();
   const stuck = r.on ? r.stuck : null;
-  const ended = r.on || !r.ended ? null : ENDED_WORDS[r.ended];
+  const ended = r.on || !r.schedule?.ended ? null : ENDED_WORDS[r.schedule.ended];
   const when = [
     howOften(r),
     r.on && !stuck && next ? `next ${next}` : null,
@@ -80,7 +80,7 @@ export function RoutineRow({
           >
             {r.name}
           </button>
-          <AreaTag area={r.area} />
+          <AreaTag area={r.display?.area} />
           {stuck && <Tag warn>Stuck</Tag>}
         </div>
         <span id={said} className="flex flex-col gap-1">
@@ -169,7 +169,7 @@ function StuckLine({
       </form>
     );
   if (stuck.fix === "take_over") return <TakeOverLine reason={stuck.reason} onFix={onFix} />;
-  const app = connectors?.find((each) => (each.connector ?? each.id) === stuck.connector);
+  const app = connectors?.find((each) => connectorId(each) === stuck.connector);
   const fix =
     stuck.fix === "connect"
       ? `Reconnect ${app?.name ?? stuck.connector ?? "the app"}`

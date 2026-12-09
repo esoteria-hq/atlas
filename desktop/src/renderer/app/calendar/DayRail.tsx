@@ -143,14 +143,16 @@ function MeetingRow({
           ))}
         </span>
         <span data-content="" className="meeting-name">
-          {m.offCalendar && <Icon name="mic" size="xs" className="mr-1 inline" />}
+          {m.flags?.offCalendar && <Icon name="mic" size="xs" className="mr-1 inline" />}
           {meetingName(m)}
         </span>
         <Icon name="down" size="xs" className="meeting-chev" />
       </button>
       {open && (
         <div className="meeting-docs">
-          {m.offCalendar && <p className="m-0 px-3 text-meta text-ink-3">Not on your calendar</p>}
+          {m.flags?.offCalendar && (
+            <p className="m-0 px-3 text-meta text-ink-3">Not on your calendar</p>
+          )}
           <div className="px-3 text-meta empty:hidden">
             <ManyGuests attendees={m.attendees} organizer={m.organizer} people={people} />
           </div>

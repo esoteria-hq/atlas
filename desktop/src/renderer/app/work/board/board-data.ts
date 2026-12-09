@@ -279,7 +279,7 @@ export const ofCategory = (apps: readonly Connector[], category: string) =>
   apps.filter((app) => connectorCategory(app) === category);
 
 const whyFirst = (apps: readonly Connector[]) =>
-  [...apps].sort((a, b) => Number(!!b.why) - Number(!!a.why));
+  [...apps].sort((a, b) => Number(!!b.copy?.why) - Number(!!a.copy?.why));
 
 function channelsOf(reads: Pick<BoardReads, "connected" | "notConnected">): Connector[] {
   const on = ofCategory(reads.connected, "marketing");
@@ -291,7 +291,9 @@ export function boardShelves(reads: BoardReads): BoardShelves {
   const order: readonly ShelfKey[] = reads.area.id === "make" ? [] : SHELF_ORDER[reads.area.id];
   const holds = (key: ShelfKey) => order.includes(key);
   const placedReads = holds("reads") ? readsFor(reads) : [];
-  const readFiles = new Set(placedReads.flatMap((doc) => (doc.file ? [doc.file] : [])));
+  const readFiles = new Set(
+    placedReads.flatMap((doc) => (doc.attachment?.file ? [doc.attachment.file] : [])),
+  );
   const pieces = piecesOf(reads, readFiles);
   const lists = holds("lists") ? pieces.lists : [];
   const made = (holds("lists") ? pieces.made : [...pieces.made, ...pieces.lists]).sort(
@@ -312,7 +314,7 @@ export function boardShelves(reads: BoardReads): BoardShelves {
     deals: holds("deals") ? dealsOf(reads.pages, reads.now, reads.zone) : [],
     made: holds("made") ? made : [],
     goingOut: holds("goingOut") ? [...reads.going].sort((a, b) => a.at - b.at) : [],
-    reads: placedReads.filter((doc) => !doc.file || !shown.has(doc.file)),
+    reads: placedReads.filter((doc) => !doc.attachment?.file || !shown.has(doc.attachment.file)),
     channels: holds("channels") ? channelsOf(reads) : [],
     money: holds("money") ? [...picturesOf(reads.picture), ...figuresOf(reads.money)] : [],
     // With no money app connected, the not-connected ones lead the shelf as connect tiles (7).

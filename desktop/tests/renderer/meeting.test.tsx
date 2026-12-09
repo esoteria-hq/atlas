@@ -204,7 +204,12 @@ describe("a meeting's page", () => {
     const meetings = calendar();
     const renameMeeting = async (recordId: string, name: string) => {
       meetings.calls.push(`rename ${recordId} ${name}`);
-      meetings.meetings.push({ ...ACME, id: "recording-rec-acme", title: name, offCalendar: true });
+      meetings.meetings.push({
+        ...ACME,
+        id: "recording-rec-acme",
+        title: name,
+        flags: { offCalendar: true },
+      });
       meetings.pages.set("recording-rec-acme", { record: { ...RECORD, title: name } });
       meetings.pages.set("acme", { record: null });
       return "recording-rec-acme";
@@ -342,8 +347,7 @@ describe("a meeting's page", () => {
 
   it("says the holes in the recording, and folds what the check took out", async () => {
     const meetings = acmeWith({
-      endedBy: "schedule",
-      micSilent: true,
+      capture: { endedBy: "schedule", micSilent: true },
       unbacked: [
         { section: "decisions", line: "Acme signs this quarter." },
         { section: "keyPoints", line: "Seats double next year." },
@@ -372,7 +376,7 @@ describe("a meeting's page", () => {
   it("after a call on the speakers, suggests headphones by the transcript, folded or shown", async () => {
     const headphones =
       "Atlas heard your speakers in your microphone on this call. Headphones next time give a cleaner transcript.";
-    const { user } = await openAcme(acmeWith({ speakerBleed: true }));
+    const { user } = await openAcme(acmeWith({ capture: { speakerBleed: true } }));
     await user.click(screen.getByRole("tab", { name: "Transcript" }));
     const transcript = document.getElementById("meeting-transcript");
     if (!transcript) throw new Error("the meeting page has no transcript section");
@@ -400,7 +404,7 @@ describe("a meeting's page", () => {
       shouldAdvanceTime: true,
     });
     vi.setSystemTime(NOW);
-    const meetings = acmeWith({ summary: "", writing: true });
+    const meetings = acmeWith({ summary: "", writeUp: { writing: true } });
     await openAcme(meetings);
     expect(
       within(panel("Write-up")).getByText("Atlas is writing it up from the recording."),
@@ -434,7 +438,7 @@ describe("a meeting's page", () => {
   });
 
   it("a recording no longer on the calendar says so, without its scheduled times", async () => {
-    await openAcme(acmeWith({ calendarGone: true }));
+    await openAcme(acmeWith({ calendar: { gone: true } }));
     const details = screen.getByRole("group", { name: "Meeting details" });
     expect(
       within(details).getByText("This recording’s calendar event is no longer available."),
@@ -465,7 +469,7 @@ describe("a meeting's page", () => {
   });
 
   it("a rewritten write-up can be put back", async () => {
-    const meetings = acmeWith({ rewritten: true });
+    const meetings = acmeWith({ review: { rewritten: true } });
     const { user } = await openAcme(meetings);
     expect(
       within(panel("Write-up")).getByText("Atlas rewrote this from the corrected transcript."),
@@ -483,7 +487,7 @@ describe("a meeting's page", () => {
     await waitFor(() => expect(meetings.calls).toContain("verdict rec-acme up"));
     expect(good).toHaveAttribute("aria-pressed", "true");
 
-    meetings.pages.set("acme", { record: { ...RECORD, verdict: "down" } });
+    meetings.pages.set("acme", { record: { ...RECORD, review: { verdict: "down" } } });
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);

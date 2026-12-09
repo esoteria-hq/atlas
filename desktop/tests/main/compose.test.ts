@@ -66,14 +66,14 @@ describe("a Compose press", () => {
 
   it("keeps the context captured at the press when the user switches apps while speaking", async () => {
     const compose = composeHarness();
-    compose.helper.capture = { app: "Google Chrome", selection: "The Gmail message." };
+    compose.helper.capture = { app: "Google Chrome", page: { selection: "The Gmail message." } };
     compose.voice.final = async () => "Rewrite this";
     compose.controller.handle({ kind: "prepare" });
     await settle();
     expect(compose.helper.captures).toBe(1);
 
     compose.controller.handle({ kind: "begin", latched: false });
-    compose.helper.capture = { app: "Slack", selection: "An unrelated message." };
+    compose.helper.capture = { app: "Slack", page: { selection: "An unrelated message." } };
     compose.controller.handle({ kind: "finish" });
     await settle();
 
@@ -84,7 +84,10 @@ describe("a Compose press", () => {
 
   it("sends the words and the front window, shows the Status line, then its answer", async () => {
     const compose = composeHarness();
-    compose.helper.capture = { ...compose.helper.capture, selection: "Any time Thursday?" };
+    compose.helper.capture = {
+      ...compose.helper.capture,
+      page: { ...compose.helper.capture.page, selection: "Any time Thursday?" },
+    };
 
     await press(compose, "reply saying Thursday works");
     const working = compose.capsule.view;
@@ -209,7 +212,7 @@ describe("a Compose press", () => {
 
   it("takes no Tab when capture cannot identify a destination, and Copy still copies it", async () => {
     const compose = composeHarness({ platform: "win32" });
-    delete compose.helper.capture.target;
+    delete compose.helper.capture.targets;
     await press(compose, "Write a reply");
     compose.engine.answer("A draft.");
     expect(compose.tab.armed).toBe(false);
@@ -241,10 +244,13 @@ describe("a Compose press", () => {
 
   it("refinements and answers to questions retain the original context", async () => {
     const compose = composeHarness();
-    compose.helper.capture.selection = "The original message.";
+    compose.helper.capture = {
+      ...compose.helper.capture,
+      page: { ...compose.helper.capture.page, selection: "The original message." },
+    };
     await press(compose, "Draft a reply");
     compose.engine.answer("Version one.");
-    compose.helper.capture = { app: "Slack", selection: "Unrelated context." };
+    compose.helper.capture = { app: "Slack", page: { selection: "Unrelated context." } };
     await press(compose, "Shorter");
     expect(compose.engine.presses[1]?.screen.selection).toBe("The original message.");
     compose.engine.send("questions.asked", {
@@ -396,7 +402,11 @@ describe("a Compose press", () => {
 
   it("says once per run of the app that Screen Recording is off, and answers from the words", async () => {
     const compose = composeHarness();
-    compose.helper.capture = { app: "Mail", title: "Inbox", noImage: "screen_recording_denied" };
+    compose.helper.capture = {
+      app: "Mail",
+      page: { title: "Inbox" },
+      picture: { kind: "none", reason: "screen_recording_denied" },
+    };
 
     await press(compose, "reply yes");
     await vi.advanceTimersByTimeAsync(HEARD_MS);
@@ -488,7 +498,7 @@ describe("a Compose press", () => {
     await press(aloud, "reply to Priya");
     aloud.engine.send("questions.asked", { tool_call_id: "ask-1", questions });
     aloud.engine.answer("");
-    aloud.helper.capture = { app: "Slack", selection: "Unrelated context." };
+    aloud.helper.capture = { app: "Slack", page: { selection: "Unrelated context." } };
     await press(aloud, "the pricing one");
     expect(aloud.engine.presses[1]?.screen).toEqual(aloud.engine.presses[0]?.screen);
     expect(aloud.helper.captures).toBe(1);
@@ -631,12 +641,19 @@ describe("a Compose press", () => {
     const pictured = composeHarness();
     pictured.helper.capture = {
       ...pictured.helper.capture,
-      bounds: { x: 120, y: 80, width: 1200, height: 760 },
+      picture: {
+        kind: "image",
+        image: { media_type: "image/jpeg", data: "/9j/picture" },
+        bounds: { x: 120, y: 80, width: 1200, height: 760 },
+      },
     };
     await press(pictured, "what is she asking?");
 
     const blind = composeHarness();
-    blind.helper.capture = { app: "1Password 8", noImage: "blocked_app" };
+    blind.helper.capture = {
+      app: "1Password 8",
+      picture: { kind: "none", reason: "blocked_app" },
+    };
     await press(blind, "what is this?");
 
     expect(pictured.rings).toEqual([{ x: 120, y: 80, width: 1200, height: 760 }]);

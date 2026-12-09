@@ -21,7 +21,7 @@ const ESOTERIAS_APP: OwnClientApp = {
 function googleTile(id: string, ownApp: OwnClientApp): Connector {
   return {
     id,
-    ...(id !== "google" && { connector: "google" }),
+    ...(id !== "google" && { identity: { connector: "google" } }),
     name: "Google",
     monogram: "GO",
     shelf: "mail",
@@ -55,7 +55,7 @@ describe("Connect your mail and calendar", () => {
     const connected: Connector = {
       ...googleTile("google", { ...ESOTERIAS_APP, builtIn: false, clientId: "users-own-client" }),
       status: "on",
-      account: "ada@example.com",
+      identity: { account: "ada@example.com" },
     };
 
     expect(step([connected])).toEqual({

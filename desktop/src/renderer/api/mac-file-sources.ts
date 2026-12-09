@@ -150,9 +150,8 @@ export function withMacFiles<S extends MacRoutes>(
         id,
         name: file.name,
         kind: shown.kind,
-        mediaType: shown.mediaType,
-        bytes: file.size,
         at: new Date().toISOString(),
+        meta: { mediaType: shown.mediaType, bytes: file.size },
       };
     },
     fileBytes: (id) => {

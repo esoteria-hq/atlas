@@ -1,10 +1,26 @@
 // A fake of the Trail behind the sources: records dated from the fake's now, live first then newest
 // first.
 import type { AtlasSources } from "../../src/renderer/api/sources";
-import type { MonthBy, TrailPage, TrailEntry } from "../../src/renderer/api/trail";
+import type {
+  MonthBy,
+  TrailAttribution,
+  TrailDisplay,
+  TrailEntry,
+  TrailFlags,
+  TrailPage,
+  TrailReceipt,
+  TrailValue,
+} from "../../src/renderer/api/trail";
 import { dayKeyOf } from "../../src/renderer/lib/time";
 
-export interface FakeRecord extends Omit<TrailEntry, "at"> {
+export interface FakeRecord
+  extends
+    Omit<TrailEntry, "at">,
+    TrailDisplay,
+    TrailFlags,
+    TrailAttribution,
+    TrailReceipt,
+    TrailValue {
   /** Hours before the fake's now; null when the record says no time. */
   hoursAgo: number | null;
 }
@@ -21,12 +37,89 @@ export class FakeTrail {
     private readonly pageSize = 50,
   ) {
     this.records = records
-      .map(({ hoursAgo, ...record }) => ({
-        ...record,
-        at: hoursAgo === null ? null : new Date(now.getTime() - hoursAgo * 3_600_000).toISOString(),
-      }))
+      .map(
+        ({
+          hoursAgo,
+          detail,
+          live,
+          from,
+          covers,
+          link,
+          ack,
+          out,
+          wentWithoutCard,
+          doneForYou,
+          unseen,
+          by,
+          inboxRun,
+          yes,
+          undo,
+          area,
+          sent,
+          opens,
+          changed,
+          worth,
+          financial,
+          display,
+          flags,
+          attribution,
+          receipt,
+          value,
+          ...record
+        }): TrailEntry => {
+          const mergedDisplay: TrailDisplay = {
+            ...(detail !== undefined ? { detail } : {}),
+            ...(live !== undefined ? { live } : {}),
+            ...(from !== undefined ? { from } : {}),
+            ...(covers !== undefined ? { covers } : {}),
+            ...(link !== undefined ? { link } : {}),
+            ...display,
+          };
+          const mergedFlags: TrailFlags = {
+            ...(ack !== undefined ? { ack } : {}),
+            ...(out !== undefined ? { out } : {}),
+            ...(wentWithoutCard !== undefined ? { wentWithoutCard } : {}),
+            ...(doneForYou !== undefined ? { doneForYou } : {}),
+            ...(unseen !== undefined ? { unseen } : {}),
+            ...flags,
+          };
+          const mergedAttribution: TrailAttribution = {
+            ...(by !== undefined ? { by } : {}),
+            ...(inboxRun !== undefined ? { inboxRun } : {}),
+            ...(yes !== undefined ? { yes } : {}),
+            ...(undo !== undefined ? { undo } : {}),
+            ...(area !== undefined ? { area } : {}),
+            ...attribution,
+          };
+          const mergedReceipt: TrailReceipt = {
+            ...(sent !== undefined ? { sent } : {}),
+            ...(opens !== undefined ? { opens } : {}),
+            ...(changed !== undefined ? { changed } : {}),
+            ...receipt,
+          };
+          const mergedValue: TrailValue = {
+            ...(worth !== undefined ? { worth } : {}),
+            ...(financial !== undefined ? { financial } : {}),
+            ...value,
+          };
+          return {
+            ...record,
+            at:
+              hoursAgo === null
+                ? null
+                : new Date(now.getTime() - hoursAgo * 3_600_000).toISOString(),
+            ...(Object.keys(mergedDisplay).length ? { display: mergedDisplay } : {}),
+            ...(Object.keys(mergedFlags).length ? { flags: mergedFlags } : {}),
+            ...(Object.keys(mergedAttribution).length ? { attribution: mergedAttribution } : {}),
+            ...(Object.keys(mergedReceipt).length ? { receipt: mergedReceipt } : {}),
+            ...(Object.keys(mergedValue).length ? { value: mergedValue } : {}),
+          };
+        },
+      )
       .sort(
-        (a, b) => Number(!!b.live) - Number(!!a.live) || (b.at ?? "").localeCompare(a.at ?? ""),
+        (a, b) =>
+          Number(!!b.display?.live) - Number(!!a.display?.live) ||
+          (b.at ?? "").localeCompare(a.at ?? ""),
       );
   }
 
@@ -59,9 +152,10 @@ export class FakeTrail {
     const first = new Date(this.now.getFullYear(), this.now.getMonth(), 1).getTime();
     const month = new Map<string, MonthBy>();
     for (const r of this.records) {
-      if (!r.out || !r.at || Date.parse(r.at) < first) continue;
-      const key = JSON.stringify(r.by ?? null);
-      month.set(key, { ...(r.by ? { by: r.by } : {}), count: (month.get(key)?.count ?? 0) + 1 });
+      if (!r.flags?.out || !r.at || Date.parse(r.at) < first) continue;
+      const by = r.attribution?.by;
+      const key = JSON.stringify(by ?? null);
+      month.set(key, { ...(by ? { by } : {}), count: (month.get(key)?.count ?? 0) + 1 });
     }
     return [...month.values()];
   }

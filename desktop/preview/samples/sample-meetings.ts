@@ -12,7 +12,7 @@ const MEETINGS: () => CalendarMeeting[] = () => [
     start: on(0, 10),
     end: on(0, 10, 30),
     attendees: ["Sam Okafor", ME],
-    internal: true,
+    flags: { internal: true },
     brief: { state: "absent" },
   },
   {
@@ -31,8 +31,10 @@ const MEETINGS: () => CalendarMeeting[] = () => [
     end: on(-1, 15, 45),
     attendees: ["Priya Shah", ME],
     brief: { state: "ready", documentId: "pre-acme" },
-    writeUp: { state: "ready", documentId: "post-acme" },
-    transcript: { state: "ready" },
+    recording: {
+      writeUp: { state: "ready", documentId: "post-acme" },
+      transcript: { state: "ready" },
+    },
   },
   {
     id: "m-northwind",
@@ -58,7 +60,7 @@ const MEETINGS: () => CalendarMeeting[] = () => [
     end: on(7, 0),
     allDay: { from: dayOf(5), to: dayOf(7) },
     attendees: [],
-    internal: true,
+    flags: { internal: true },
     brief: { state: "absent" },
   },
 ];

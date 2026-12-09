@@ -560,7 +560,7 @@ describe("the banners for a lost connection", () => {
       ...SLACK,
       status: "need" as const,
       reads: "channels",
-      note: "needs reconnecting",
+      issue: { note: "needs reconnecting" },
     };
     await openConnectors(new FakeConnectors([GOOGLE, lost]));
     const card = await within(await screen.findByRole("region", { name: "Connected" })).findByRole(

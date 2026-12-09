@@ -47,7 +47,7 @@ export function WriteUpTab({
       <p className="m-0 text-ink-3">
         Recorded from {timeOfDay(record.startedAt)} to {timeOfDay(record.endedAt)}.
       </p>
-      {record.rewritten && <PutBack recordId={record.id} onChanged={onChanged} />}
+      {record.review?.rewritten && <PutBack recordId={record.id} onChanged={onChanged} />}
       <h2 className={LABEL}>Summary</h2>
       <Markdown text={record.summary} />
       {record.decisions.length > 0 && (
@@ -104,7 +104,7 @@ export function WriteUpTab({
           </details>
         </>
       )}
-      <Verdict key={record.verdict ?? "none"} record={record} onVerdict={onVerdict} />
+      <Verdict key={record.review?.verdict ?? "none"} record={record} onVerdict={onVerdict} />
     </>
   );
 }
@@ -365,7 +365,7 @@ function Verdict({
   onVerdict: (v: "up" | "down" | null) => void;
 }) {
   const sources = useSources();
-  const [shown, setShown] = useState(record.verdict ?? null);
+  const [shown, setShown] = useState(record.review?.verdict ?? null);
   const rate = (verdict: "up" | "down") => {
     const was = shown;
     const next = was === verdict ? null : verdict;

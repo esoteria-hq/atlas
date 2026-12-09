@@ -10,8 +10,8 @@ const record = (id: string, from: string, more: Partial<TrailEntry> = {}): Trail
   kind: "did",
   at: null,
   text: id,
-  from,
   ...more,
+  display: { from, ...more.display },
 });
 
 describe("behind the scenes, closed", () => {
@@ -19,10 +19,10 @@ describe("behind the scenes, closed", () => {
     expect(
       behindSaid([
         record("Updated Tushar Vora's page", "rolodex", { kind: "learned" }),
-        record("Updated 141 more pages", "rolodex", { kind: "learned", covers: 141 }),
+        record("Updated 141 more pages", "rolodex", { kind: "learned", display: { covers: 141 } }),
         record("Read what's new into your Rolodex", "inbox-sweep"),
         record("Weekday unread mail digest", "cron:digest", {
-          by: { kind: "routine", name: "mail digest" },
+          attribution: { by: { kind: "routine", name: "mail digest" } },
         }),
         record("Red CI on main", "atlas:check"),
         record("Prefers short answers", "memory", { kind: "learned" }),
@@ -39,8 +39,8 @@ describe("behind the scenes, closed", () => {
     const digest = { kind: "routine", name: "mail digest" } as const;
     expect(
       behindSaid([
-        record("a", "cron:digest", { by: digest }),
-        record("b", "cron:digest", { by: digest }),
+        record("a", "cron:digest", { attribution: { by: digest } }),
+        record("b", "cron:digest", { attribution: { by: digest } }),
       ]),
     ).toBe("Ran your mail digest routine 2 times");
     expect(behindSaid([record("a", "cron:digest"), record("b", "cron:recap")])).toBe(
@@ -48,7 +48,9 @@ describe("behind the scenes, closed", () => {
     );
     expect(
       behindSaid([
-        record("Couldn't read", "inbox-sweep", { inboxRun: { status: "failed", count: 1 } }),
+        record("Couldn't read", "inbox-sweep", {
+          attribution: { inboxRun: { status: "failed", count: 1 } },
+        }),
       ]),
     ).toBe("Couldn't read what's new into your Rolodex");
   });

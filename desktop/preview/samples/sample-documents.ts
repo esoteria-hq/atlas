@@ -13,6 +13,11 @@ interface SampleDoc extends Omit<DocSummary, "at" | "forDate" | "readAt"> {
   read?: boolean;
   sections: ReaderSection[];
   briefId?: string;
+  from?: string;
+  taskId?: string;
+  meetingId?: string | null;
+  startsAt?: string;
+  notAMeeting?: boolean;
 }
 
 const SAMPLES: SampleDoc[] = [
@@ -223,6 +228,7 @@ const summaryOf = (sample: SampleDoc): DocSummary => {
     title,
     line,
     points,
+    from,
     startsAt,
     notAMeeting,
     meetingId,
@@ -232,8 +238,19 @@ const summaryOf = (sample: SampleDoc): DocSummary => {
     read,
   } = sample;
   const at = new Date(Date.now() - hoursAgo * 3_600_000);
+  const meeting = {
+    ...(meetingId !== undefined ? { id: meetingId } : {}),
+    ...(startsAt !== undefined ? { startsAt } : {}),
+    ...(notAMeeting !== undefined ? { notAMeeting } : {}),
+  };
+  const origin = {
+    ...(from !== undefined ? { from } : {}),
+    ...(taskId !== undefined ? { taskId } : {}),
+  };
   return {
-    ...{ id, kind, title, line, points, startsAt, notAMeeting, meetingId, sources, taskId },
+    ...{ id, kind, title, line, points, sources },
+    ...(Object.keys(meeting).length ? { meeting } : {}),
+    ...(Object.keys(origin).length ? { origin } : {}),
     at: at.toISOString(),
     forDate: dayKeyOf(at),
     readAt: read ? at.toISOString() : null,

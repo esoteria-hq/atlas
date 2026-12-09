@@ -12,9 +12,9 @@ const GUESSED_TYPE: Partial<Record<OpenFile["kind"], string>> = {
 };
 
 export function MediaPreview({ file }: { file: OpenFile }) {
-  const type = file.mediaType ?? GUESSED_TYPE[file.kind] ?? "video/mp4";
+  const type = file.meta.mediaType ?? GUESSED_TYPE[file.kind] ?? "video/mp4";
   const sources = useSources();
-  const { read, attach } = useLocalSource(file.id, type, file.preparedPicture);
+  const { read, attach } = useLocalSource(file.id, type, file.meta.preview?.preparedPicture);
   const [viewing, setViewing] = useState(false);
   if (read.isError) return <p role="alert">Preview unavailable. Download the original file.</p>;
   if (!read.data) return <p role="status">Opening the preview</p>;

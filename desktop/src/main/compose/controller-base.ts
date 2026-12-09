@@ -84,9 +84,9 @@ export abstract class ComposeBase {
   }
 
   protected failWith(notice: string, act?: NoticeAct): PressOutcome {
-    this.ports.beat?.(
+    this.ports.beat(
       "compose.failed",
-      this.phase.kind === "working" ? (this.phase.sessionId ?? null) : null,
+      this.phase.kind === "working" ? this.phase.sessionId : null,
       notice,
     );
     this.ports.capsule.cue("error");
@@ -154,7 +154,7 @@ export abstract class ComposeBase {
   }
 
   protected endWith(view: CapsuleView): void {
-    if (this.phase.kind === "working") clearTimeout(this.phase.still);
+    if (this.phase.kind === "working") clearTimeout(this.phase.timers.still);
     this.leaveShown();
     this.reading = false;
     this.phase = { kind: "idle" };
@@ -304,12 +304,12 @@ export abstract class ComposeBase {
   protected showSeen(working: Working): void {
     const phase = this.phase;
     const seen = working.seen;
-    if (phase.kind !== "answer" || !seen) return;
-    phase.seen = seenRow(seen, true);
-    if (seen.state !== "unseen" || seen.why !== "no_window" || !this.ports.accessibilityOn) return;
+    if (phase.kind !== "answer" || seen.state === "none") return;
+    phase.sheet.seen = seenRow(seen, true);
+    if (seen.state !== "unseen" || seen.why !== "no_window") return;
     void this.ports.accessibilityOn().then((on) => {
       if (on || this.phase !== phase) return;
-      phase.seen = seenRow(seen, false);
+      phase.sheet.seen = seenRow(seen, false);
       this.showAnswer();
     });
   }
@@ -321,23 +321,23 @@ export abstract class ComposeBase {
     if (phase.kind !== "answer" || !phase.openable || phase.sessionId === null) return;
     const session = phase.sessionId;
     this.close("fast");
-    this.ports.openSession?.(session);
+    this.ports.openSession(session);
   }
 
   /** The Connect card's key: the capsule goes, fast, and Atlas's window opens on Connectors. */
   connectPressed(): void {
-    if (this.phase.kind !== "answer" || !this.phase.connect) return;
+    if (this.phase.kind !== "answer" || !this.phase.sheet.connect) return;
     this.close("fast");
-    this.ports.openConnectors?.();
+    this.ports.openConnectors();
   }
 
   /** The look row's `Allow`: the capsule goes, fast, and main opens that settings page. */
   seenActPressed(): void {
     const phase = this.phase;
-    const act = phase.kind === "answer" ? phase.seen?.act : undefined;
+    const act = phase.kind === "answer" ? phase.sheet.seen?.act : undefined;
     if (!act) return;
     this.close("fast");
-    this.ports.openSettings?.(act);
+    this.ports.openSettings(act);
   }
 
   protected teachAskMore(): void {

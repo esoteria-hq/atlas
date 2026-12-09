@@ -27,12 +27,8 @@ export type Link =
   | { to: "card"; id: string }
   | { to: "settings"; tab?: string };
 
-export interface TrailEntry {
-  id: string;
-  kind: TrailKind;
-  /** When it happened (ISO); null when nothing on the record says. */
-  at: string | null;
-  text: string;
+/** Display copy, live badge, origin marker, collapse count, and link for a Trail record. */
+export interface TrailDisplay {
   /** What it was, or where it came from, in a few words. */
   detail?: string;
   /** A document being written now, or paused while being written. */
@@ -40,40 +36,35 @@ export interface TrailEntry {
   /** What made or did it: a document's kind ("document:morning"), "file", "meeting", or the job
    * an action came from ("inbox-sweep", "calendar", "cron:…"). Picks its mark. */
   from?: string;
+  /** How many things the one record stands for, when more than one (the rest of a day's Rolodex
+   * pages, in one row). */
+  covers?: number;
   link?: Link;
+}
+
+/** Boolean status flags for a Trail record. */
+export interface TrailFlags {
   /** A "Got it" or a read: listed under Everything only. */
   ack?: boolean;
-  /** An inbox read's result, read on the Trail itself. */
-  inboxRun?: { status: "success" | "failed" | "skipped"; count: number };
   /** It reached someone else in the user's name: an email sent, an invite, a reply. */
   out?: boolean;
-  /** Whose say-so it went on: the user's yes or question, one of their routines (by name), Atlas
-   * alone, or for work that went with no card, an Auto Review rule, Always allow or Auto Review. */
-  by?: { kind: TrailByKind; name?: string };
   /** Work that went with nobody deciding it: a Result, in Home's Today's output until the user
    * has seen it. */
   wentWithoutCard?: boolean;
   /** A card that went and changed only what the user keeps with Atlas (a Rolodex delete, a skill
    * saved): it reached no one, and opens its receipt, headed Done for you. */
   doneForYou?: boolean;
-  /** The other pages such a change rewrote (a delete's ties), by name: its receipt's Also
-   * changed. */
-  changed?: string[];
-  /** Its door: the dollar it put in play in a book, as on the card the user said yes to, or an
-   * answer, which carries none. Absent until the engine says. */
-  worth?: CardWorth | "answer";
-  financial?: FinancialView;
-  /** What went out, as it went: who to, the subject, the words (an email, an invite's note, an
-   * answer). Shown on its receipt. */
-  sent?: { to?: string[]; subject?: string; body: string };
-  /** Where a card that went shows in its own app (its https link and the app's name), for the
-   * receipt's "Open in Gmail": the card itself has left Home. */
-  opens?: { url: string; app: string };
   /** Not yet seen on What Atlas did: raised until the user has seen it. */
   unseen?: boolean;
-  /** How many things the one record stands for, when more than one (the rest of a day's Rolodex
-   * pages, in one row). */
-  covers?: number;
+}
+
+/** Say-so attribution, inbox run result, yes word, undo handle, and work area. */
+export interface TrailAttribution {
+  /** Whose say-so it went on: the user's yes or question, one of their routines (by name), Atlas
+   * alone, or for work that went with no card, an Auto Review rule, Always allow or Auto Review. */
+  by?: { kind: TrailByKind; name?: string };
+  /** An inbox read's result, read on the Trail itself. */
+  inboxRun?: { status: "success" | "failed" | "skipped"; count: number };
   /** The yes word a card's yes said, where the engine's Trail knows it (an invite's "Accept"):
    * its Result says it gone through. */
   yes?: string;
@@ -85,6 +76,40 @@ export interface TrailEntry {
    * know.
    */
   area?: string;
+}
+
+/** Receipt payload shown when opening a sent or done-for-you Trail record. */
+export interface TrailReceipt {
+  /** What went out, as it went: who to, the subject, the words (an email, an invite's note, an
+   * answer). Shown on its receipt. */
+  sent?: { to?: string[]; subject?: string; body: string };
+  /** Where a card that went shows in its own app (its https link and the app's name), for the
+   * receipt's "Open in Gmail": the card itself has left Home. */
+  opens?: { url: string; app: string };
+  /** The other pages such a change rewrote (a delete's ties), by name: its receipt's Also
+   * changed. */
+  changed?: string[];
+}
+
+/** Worth and financial figures attached to a Trail record. */
+export interface TrailValue {
+  /** Its door: the dollar it put in play in a book, as on the card the user said yes to, or an
+   * answer, which carries none. Absent until the engine says. */
+  worth?: CardWorth | "answer";
+  financial?: FinancialView;
+}
+
+export interface TrailEntry {
+  id: string;
+  kind: TrailKind;
+  /** When it happened (ISO); null when nothing on the record says. */
+  at: string | null;
+  text: string;
+  display?: TrailDisplay;
+  flags?: TrailFlags;
+  attribution?: TrailAttribution;
+  receipt?: TrailReceipt;
+  value?: TrailValue;
 }
 
 /** How many of this month's actions in the user's name went on one say-so (none recorded: no
@@ -146,7 +171,7 @@ export function trailQuery(sources: Pick<AtlasSources, "trail">, words = "") {
 }
 
 export const isQuiet = (record: TrailEntry): boolean =>
-  !record.live &&
-  !record.out &&
-  !record.worth &&
-  (record.kind === "learned" || record.kind === "did" || !!record.ack);
+  !record.display?.live &&
+  !record.flags?.out &&
+  !record.value?.worth &&
+  (record.kind === "learned" || record.kind === "did" || !!record.flags?.ack);

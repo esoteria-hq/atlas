@@ -35,15 +35,16 @@ const NOT_SAVED = "Atlas couldn't save that rule. Nothing changed.";
 export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?: boolean }) {
   const navigator = useNavigator();
   useSeenOnOpening(record.id);
-  const worth = typeof record.worth === "object" ? record.worth : undefined;
-  const letGo = letGoOf(record.by);
-  const rule = useSavedRule(record.by?.kind === "rule" ? record.by.name : null);
-  const opens = record.opens;
-  const byRule = bare && record.by?.kind === "rule";
+  const worth = typeof record.value?.worth === "object" ? record.value.worth : undefined;
+  const by = record.attribution?.by;
+  const letGo = letGoOf(by);
+  const rule = useSavedRule(by?.kind === "rule" ? by.name : null);
+  const opens = record.receipt?.opens;
+  const byRule = bare && by?.kind === "rule";
   const body = (
     <>
-      <FigureSource of={{ financial: record.financial, worth }} />
-      {record.sent && <Sent sent={record.sent} />}
+      <FigureSource of={{ financial: record.value?.financial, worth }} />
+      {record.receipt?.sent && <Sent sent={record.receipt.sent} />}
       {letGo && (
         <CardRuleBox
           label={byRule ? "Went without asking, by your rule." : letGo.label}
@@ -62,7 +63,7 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
           {byRule ? undefined : ownWordsMarked(letGo.words)}
         </CardRuleBox>
       )}
-      <CardFoot menu={offersAskFirst(record.by) ? <AskFirst record={record} /> : undefined}>
+      <CardFoot menu={offersAskFirst(by) ? <AskFirst record={record} /> : undefined}>
         <Button size="sm" variant="ghost" onClick={() => navigator.go("trail", { id: record.id })}>
           Open the record
         </Button>
@@ -81,14 +82,14 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
       </div>
     );
   return (
-    <CardFrame label={record.text} book={bookOf({ financial: record.financial, worth })}>
+    <CardFrame label={record.text} book={bookOf({ financial: record.value?.financial, worth })}>
       <CardHead
         icon={iconOf(record)}
         kind={resultTopLine(record)}
         tag={
           <CardStatePill
             state={{ tone: "success", word: resultOutcome(record) }}
-            worth={pillWorth({ financial: record.financial, worth })}
+            worth={pillWorth({ financial: record.value?.financial, worth })}
           />
         }
       />
@@ -110,7 +111,7 @@ export function ownWordsMarked(words: string | null | undefined) {
   );
 }
 
-function Sent({ sent }: { sent: NonNullable<TrailEntry["sent"]> }) {
+function Sent({ sent }: { sent: NonNullable<NonNullable<TrailEntry["receipt"]>["sent"]> }) {
   const to = sent.to?.join(", ");
   return (
     <>

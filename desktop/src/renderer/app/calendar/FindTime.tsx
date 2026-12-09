@@ -121,9 +121,9 @@ export function FindTime({
   ];
   const pick = bestBlock(days, allBusy, now);
   const biggestDeal = guests.reduce((n, g) => {
-    const p = byEmail(g);
-    return p?.openAmount && (!p.openCurrency || p.openCurrency.toUpperCase() === "USD")
-      ? Math.max(n, p.openAmount)
+    const deal = byEmail(g)?.profile?.openDeal;
+    return deal?.amount && (!deal.currency || deal.currency.toUpperCase() === "USD")
+      ? Math.max(n, deal.amount)
       : n;
   }, 0);
   const defaultTitle = names.length ? `Call with ${listed(names)}` : "Call";

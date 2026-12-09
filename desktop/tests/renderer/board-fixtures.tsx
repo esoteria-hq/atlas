@@ -69,7 +69,58 @@ export function file(
   } as ArtifactView;
 }
 
-export function doc(id: string, extra: Partial<DocSummary> = {}): DocSummary {
+export type DocOverrides = Partial<DocSummary> & {
+  from?: string;
+  taskId?: string;
+  routine?: { id: string; name: string };
+  skillId?: string;
+  area?: NonNullable<NonNullable<DocSummary["origin"]>["area"]>;
+  file?: string;
+  session?: string;
+  page?: boolean;
+  meetingId?: string | null;
+  startsAt?: string;
+  notAMeeting?: boolean;
+};
+
+export function doc(id: string, extra: DocOverrides = {}): DocSummary {
+  const {
+    from,
+    taskId,
+    routine,
+    skillId,
+    area,
+    file,
+    session,
+    page,
+    meetingId,
+    startsAt,
+    notAMeeting,
+    meeting,
+    origin,
+    attachment,
+    ...rest
+  } = extra;
+  const mergedMeeting = {
+    ...(meetingId !== undefined ? { id: meetingId } : {}),
+    ...(startsAt !== undefined ? { startsAt } : {}),
+    ...(notAMeeting !== undefined ? { notAMeeting } : {}),
+    ...meeting,
+  };
+  const mergedOrigin = {
+    ...(from !== undefined ? { from } : {}),
+    ...(taskId !== undefined ? { taskId } : {}),
+    ...(routine !== undefined ? { routine } : {}),
+    ...(skillId !== undefined ? { skillId } : {}),
+    ...(area !== undefined ? { area } : {}),
+    ...origin,
+  };
+  const mergedAttachment = {
+    ...(file !== undefined ? { file } : {}),
+    ...(session !== undefined ? { session } : {}),
+    ...(page !== undefined ? { page } : {}),
+    ...attachment,
+  };
   return {
     id,
     kind: "document",
@@ -78,7 +129,10 @@ export function doc(id: string, extra: Partial<DocSummary> = {}): DocSummary {
     at: new Date(NOW - 3_600_000).toISOString(),
     forDate: "2026-11-13",
     readAt: null,
-    ...extra,
+    ...rest,
+    ...(Object.keys(mergedMeeting).length ? { meeting: mergedMeeting } : {}),
+    ...(Object.keys(mergedOrigin).length ? { origin: mergedOrigin } : {}),
+    ...(Object.keys(mergedAttachment).length ? { attachment: mergedAttachment } : {}),
   };
 }
 

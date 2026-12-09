@@ -17,8 +17,11 @@ async function press(compose: Harness, words: string): Promise<void> {
 
 const ATLAS_WINDOW = {
   app: "Atlas",
-  title: "Approvals",
-  image: { media_type: "image/jpeg" as const, data: "/9j/atlas" },
+  page: { title: "Approvals" },
+  picture: {
+    kind: "image" as const,
+    image: { media_type: "image/jpeg" as const, data: "/9j/atlas" },
+  },
 };
 
 describe("a Compose press over Atlas's own window", () => {
@@ -111,7 +114,14 @@ describe("a Compose press over Atlas's own window", () => {
     expect(compose.engine.presses).toEqual([
       {
         instruction: "what does Marcus want?",
-        screen: { ...ATLAS_WINDOW, url: null, selection: null, unseen: null },
+        screen: {
+          app: "Atlas",
+          title: "Approvals",
+          image: { media_type: "image/jpeg", data: "/9j/atlas" },
+          url: null,
+          selection: null,
+          unseen: null,
+        },
       },
     ]);
     expect(compose.capsule.view).toMatchObject({ kind: "answer", text: "A call on Thursday." });

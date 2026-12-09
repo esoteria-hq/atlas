@@ -192,7 +192,7 @@ function FilePreview({ id }: { id: string }) {
   );
   const pages = file.data?.kind === "pdf" || file.data?.kind === "office";
   const fills =
-    !!file.data && (isCanvas(file.data) || (file.data.retained && isWebPage(file.data)));
+    !!file.data && (isCanvas(file.data) || (file.data.meta.retained && isWebPage(file.data)));
   return (
     <div
       className={cn(
@@ -289,8 +289,8 @@ function MadeFileKeys({ file }: { file: PaneFile }) {
           {downloading}
         </Button>
       )}
-      {opened?.driveFile && (
-        <DriveFileKey driveFile={opened.driveFile} removed={opened.driveRemoved} />
+      {opened?.drive && (
+        <DriveFileKey driveFile={opened.drive.file} removed={opened.drive.removed} />
       )}
     </>
   );

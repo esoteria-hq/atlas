@@ -182,10 +182,7 @@ function SecureFormRow({
   const about = from ? aboutWords(from) : null;
   return (
     <section aria-label={form.reason} className={ROW}>
-      <ConnectorMark
-        c={{ id: site, connector: site, monogram: site.slice(0, 1).toUpperCase() }}
-        small
-      />
+      <ConnectorMark c={{ id: site, monogram: site.slice(0, 1).toUpperCase() }} small />
       <div className="flex min-w-[12rem] flex-1 flex-col">
         <span className="text-body font-medium text-ink">{form.reason}</span>
         <span className="text-meta text-ink-3 [overflow-wrap:anywhere]">

@@ -29,17 +29,18 @@ import { type AtlasSources, useSources } from "./sources";
 export type SkipReason =
   "off" | "budget" | "noModelKey" | "alreadyRunning" | "readingMail" | "waitsOnTool" | "other";
 
-/** One run a routine started. */
-export interface Run {
+/** References linking a routine run to its task, document, and session. */
+export interface RunRefs {
   taskId?: string;
   /** The document the run wrote (a brief's), which its result opens. */
   documentId?: string;
   sessionId?: string;
-  /** When it finished, or was skipped (ISO). */
-  at: string;
-  status: "ran" | "failed" | "skipped" | "ready" | "running" | "waiting" | "stopped";
+}
+
+/** Output summary carried by an executed routine run. */
+export interface RunOutput {
   /** What it said, in its own words: its card's words or its result ("Read 6 new emails; none
-   * needed a draft"), or why it was skipped. */
+   * needed a draft"). */
   said?: string | null;
   /** The heading the run gave its card ("3 emails worth a look"); none when it gave none. */
   heading?: string | null;
@@ -50,14 +51,42 @@ export interface Run {
   quiet?: boolean;
   /** How many things it made. */
   made?: number;
-  skipped?: SkipReason | null;
+}
+
+/** Why a routine run was skipped and which connector it waits on. */
+export interface RunSkip {
+  reason?: SkipReason | null;
   /** The tool it waits on, in a few words ("a CRM"), when it was skipped for want of one. */
   tool?: string | null;
   /** The Connectors shelf that tool is on ("crm"). */
   shelf?: string | null;
 }
 
-export interface Routine {
+/** A skipped routine run. */
+export interface SkippedRun {
+  status: "skipped";
+  /** When it was skipped (ISO). */
+  at: string;
+  refs?: RunRefs;
+  /** Why it was skipped, in its own words. */
+  said?: string | null;
+  skip: RunSkip;
+}
+
+/** A routine run that started, is waiting, or finished. */
+export interface ExecutedRun {
+  status: "ran" | "failed" | "ready" | "running" | "waiting" | "stopped";
+  /** When it finished or started (ISO). */
+  at: string;
+  refs?: RunRefs;
+  output?: RunOutput;
+}
+
+/** One run a routine started or skipped. */
+export type Run = SkippedRun | ExecutedRun;
+
+/** Schedule, automation, and end-date configuration of a routine. */
+export interface RoutineSchedule {
   automation?: RoutineAutomation | null;
   /** Why switching it on can't make it run again: a one-off that ran is finished, a goal that
    * stopped, expired or completed is ended. */
@@ -69,23 +98,34 @@ export interface Routine {
   endsAt?: number | null;
   /** The clock the engine currently uses, including when the trigger follows the user. */
   timezone?: string;
-  memory?: RoutineMemoryView;
+}
+
+/** Editable instruction, revision, and memory snapshot of a routine. */
+export interface RoutineEditing {
+  /** The full instruction Atlas runs on each occurrence, inspectable and editable in the drawer. */
+  instruction?: string;
   revision?: number;
+  memory?: RoutineMemoryView;
+}
+
+/** Display placement and icon metadata for a routine. */
+export interface RoutineDisplay {
+  /** The work area it serves, as the engine says; none for one it hasn't placed. */
+  area?: RoutineView["area"];
+  /** A built-in's mark. */
+  icon?: IconName | null;
+}
+
+export interface Routine {
   id: string;
   name: string;
   /** What it does, said to the user (its description, which Edit starts from); empty until
    * Atlas has written one. */
   does: string;
-  /** The full instruction Atlas runs on each occurrence, inspectable and editable in the drawer. */
-  instruction?: string;
   /** How often it runs, as its row says it: "every weekday at 5 pm". */
   cadence: string;
-  /** The work area it serves, as the engine says; none for one it hasn't placed. */
-  area?: RoutineView["area"];
   /** Built into Atlas, rather than one of the user's own. */
   builtIn: boolean;
-  /** A built-in's mark. */
-  icon?: IconName | null;
   /** Draft: it works and drafts. Off: it reads nothing. */
   on: boolean;
   /** When it runs next (ISO); null when it is off or runs on no clock (after meetings). */
@@ -103,6 +143,9 @@ export interface Routine {
    * (the engine's count: each deal once), largest first; empty or missing for a routine whose
    * work is Answer (a brief, a summary). */
   worth?: readonly CardWorth[];
+  schedule?: RoutineSchedule;
+  editing?: RoutineEditing;
+  display?: RoutineDisplay;
 }
 
 export interface RoutinesRead {
@@ -112,6 +155,17 @@ export interface RoutinesRead {
   worth?: readonly CardWorth[];
   /** Atlas couldn't read the week's runs, so none are listed. */
   runsUnread?: boolean;
+}
+
+/** Custom-routine draft fields on a suggestion that creates a new routine. */
+export interface RoutineSuggestionDraft {
+  /** The instruction its Add saves, which Change it first opens with; none for one that switches
+   * a built-in back on, whose words aren't the user's to change. */
+  instruction?: string | null;
+  /** Its five-field cron, in the user's time zone. */
+  schedule?: string | null;
+  /** When it would first run, added now (ISO). */
+  next?: string | null;
 }
 
 /** A routine Atlas suggests, from something it saw. */
@@ -130,13 +184,8 @@ export interface RoutineSuggestion {
   subjects?: readonly RoutineSuggestionSubject[];
   /** What is at stake: the largest open deal behind the evidence; none when no deal is. */
   figure?: FinancialFigure | null;
-  /** The instruction its Add saves, which Change it first opens with; none for one that switches
-   * a built-in back on, whose words aren't the user's to change. */
-  instruction?: string | null;
-  /** Its five-field cron, in the user's time zone. */
-  schedule?: string | null;
-  /** When it would first run, added now (ISO). */
-  next?: string | null;
+  /** Custom routine draft details when not switching on a built-in routine. */
+  draft?: RoutineSuggestionDraft;
 }
 
 /** A routine to start from, as Atlas lists them for the say box's + menu and chips, New routine's
@@ -184,14 +233,21 @@ export interface RoutineReading {
   problem?: string | null;
 }
 
-/** A routine of the user's own to save, new or changed (`id`). */
-export interface RoutineToSave {
-  id?: string;
+/** Identity and revision metadata when saving changes to an existing routine. */
+export interface RoutineToEdit {
+  id: string;
   /** The edited routine's revision as the sheet read it: a routine changed since isn't
    * overwritten. */
   revision?: number;
   /** Whether the edited routine is on: an edit keeps it on or off as it is. */
   on?: boolean;
+  /** Keep remembered progress when editing the instruction without changing watched triggers. */
+  preserveMemory?: boolean;
+}
+
+/** A routine of the user's own to save, new or changed (`editing`). */
+export interface RoutineToSave {
+  editing?: RoutineToEdit;
   name: string;
   task: string;
   description: string;
@@ -201,8 +257,6 @@ export interface RoutineToSave {
   cadence: string;
   /** The suggestion it was changed from: saving adds that suggestion in these words. */
   suggestion?: string;
-  /** Keep remembered progress when editing the instruction without changing watched triggers. */
-  preserveMemory?: boolean;
 }
 
 /** What Run it now did: started, one already going, the routine is off, Atlas has too much
@@ -439,13 +493,14 @@ export function endsSaid(endsAt: number | null | undefined, zone?: string | null
     : dateIn(endsAt * 1000, zone, { month: "short", day: "numeric", year: "numeric" });
 }
 
-export function sentenceOf(r: Pick<Routine, "cadence" | "does" | "endsAt" | "timezone">): string {
+export function sentenceOf(r: Pick<Routine, "cadence" | "does" | "schedule">): string {
   const sentence = r.does ? `${cap(r.cadence)}, ${lower(r.does)}` : cap(r.cadence);
-  if (r.endsAt == null) return sentence;
-  const end = new Date(r.endsAt * 1000).toLocaleString("en-US", {
+  const endsAt = r.schedule?.endsAt;
+  if (endsAt == null) return sentence;
+  const end = new Date(endsAt * 1000).toLocaleString("en-US", {
     dateStyle: "long",
     timeStyle: "short",
-    timeZone: r.timezone,
+    timeZone: r.schedule?.timezone,
   });
   return `${sentence.replace(/[.\s]+$/, "")}. Stop on ${end}.`;
 }

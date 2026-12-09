@@ -19,9 +19,11 @@ const QUARTER: RoutineSuggestion = {
   what: "list the deals due to close this quarter",
   cadence: "every Monday at 9 am",
   evidence: "You asked about the quarter's deals four times this month.",
-  instruction: "List the deals due to close this quarter.",
-  schedule: "0 9 * * 1",
-  next: at(12, 9),
+  draft: {
+    instruction: "List the deals due to close this quarter.",
+    schedule: "0 9 * * 1",
+    next: at(12, 9),
+  },
 };
 
 function sideBySide(): { main: HTMLElement[]; side: HTMLElement[] } {

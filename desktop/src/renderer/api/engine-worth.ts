@@ -34,7 +34,7 @@ export function monthWorths(figures: readonly MonthFigure[] | undefined): CardWo
       usd: usd ? amount : 0,
       book: f.book,
       basis: f.basis,
-      how: f.how,
+      ...(f.how ? { note: { how: f.how } } : {}),
       ...(usd ? {} : { other: { amount, currency: f.currency } }),
     };
   });

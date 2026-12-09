@@ -170,7 +170,9 @@ export function AppsSide({
         {apps.map((app) => {
           const connected = app.status === "on" || app.status === "need";
           const stopped = app.status === "need";
-          const line = connected ? app.found || app.reads || null : app.why || app.what || null;
+          const line = connected
+            ? app.access?.found || app.reads || null
+            : app.copy?.why || app.what || null;
           const state = connected ? statusOf(app, offline, new Date(now)) : CONNECT;
           return (
             <li key={app.id} className="min-w-0">

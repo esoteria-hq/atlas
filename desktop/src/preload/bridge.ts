@@ -118,25 +118,25 @@ export interface UpdateState {
   tooOld: boolean;
   /** Why it must: older than the oldest build the server talks to ("minimum"), or at least
    * MAX_BUILD_AGE_DAYS old with a newer build out ("age"); null while it needn't. */
-  tooOldBecause?: "minimum" | "age" | null;
+  tooOldBecause: "minimum" | "age" | null;
   checks: boolean;
   canUpdate: boolean;
   /** Where the update stands (`shared/update-phase.ts`); "idle" for a build that can't update. */
   phase: UpdatePhase;
   /** Release channel this computer checks ("stable" or "canary"). */
-  channel?: ReleaseChannel;
-  progress?: number | null;
-  error?: string | null;
-  minVersion?: string | null;
-  currentBuild?: string | null;
-  targetBuild?: string | null;
+  channel: ReleaseChannel;
+  progress: number | null;
+  error: string | null;
+  minVersion: string | null;
+  currentBuild: string | null;
+  targetBuild: string | null;
   /** What is new in `latest`, as the feed says it (`shared/release-notes.ts`); null when the
    * feed says nothing, or nothing main could read. */
-  latestNotes?: ReleaseNotes | null;
+  latestNotes: ReleaseNotes | null;
   /** What is new in this build, as its package carries it; null when it has none. */
-  currentNotes?: ReleaseNotes | null;
+  currentNotes: ReleaseNotes | null;
   /** This launch is the first of a build the updater installed. */
-  justUpdated?: boolean;
+  justUpdated: boolean;
 }
 
 const NOT_MAC_APPS = ["obsidian", "mac_glances"] as const;

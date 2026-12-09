@@ -1,5 +1,12 @@
 // A fake of what Atlas can reach, behind the Connectors sources; every change is recorded and kept.
-import type { Connector, ShelfMeta } from "../../src/renderer/api/connectors";
+import type {
+  Connector,
+  ConnectorAccess,
+  ConnectorCopy,
+  ConnectorIdentity,
+  ConnectorIssue,
+  ShelfMeta,
+} from "../../src/renderer/api/connectors";
 import type { AtlasSources } from "../../src/renderer/api/sources";
 
 export const SHELVES: ShelfMeta[] = [
@@ -9,17 +16,80 @@ export const SHELVES: ShelfMeta[] = [
   { id: "crm", name: "CRM", icon: "crm" },
 ];
 
+export type ConnectorSeed = Partial<Connector> &
+  Pick<Connector, "id" | "name" | "shelf"> &
+  ConnectorCopy &
+  ConnectorIdentity &
+  ConnectorAccess &
+  ConnectorIssue;
+
 /** A connector to add, signed in to by its own name, unless the test says otherwise. */
-export const connector = (
-  over: Partial<Connector> & Pick<Connector, "id" | "name" | "shelf">,
-): Connector => ({
-  monogram: over.name.slice(0, 2).toUpperCase(),
-  what: `${over.name}, read by Atlas.`,
-  reads: "what you share",
-  status: "off",
-  connect: { kind: "signIn", provider: over.name },
-  ...over,
-});
+export const connector = ({
+  glyph,
+  why,
+  purpose,
+  mayDraft,
+  connector: connectorKey,
+  account,
+  connectedBy,
+  workspace,
+  member,
+  products,
+  answers,
+  readAt,
+  found,
+  spine,
+  note,
+  problem,
+  signInProblem,
+  copy,
+  identity,
+  access,
+  issue,
+  ...over
+}: ConnectorSeed): Connector => {
+  const mergedCopy: ConnectorCopy = {
+    ...copy,
+    ...(glyph !== undefined ? { glyph } : {}),
+    ...(why !== undefined ? { why } : {}),
+    ...(purpose !== undefined ? { purpose } : {}),
+    ...(mayDraft !== undefined ? { mayDraft } : {}),
+  };
+  const mergedIdentity: ConnectorIdentity = {
+    ...identity,
+    ...(connectorKey !== undefined ? { connector: connectorKey } : {}),
+    ...(account !== undefined ? { account } : {}),
+    ...(connectedBy !== undefined ? { connectedBy } : {}),
+    ...(workspace !== undefined ? { workspace } : {}),
+    ...(member !== undefined ? { member } : {}),
+  };
+  const mergedAccess: ConnectorAccess = {
+    ...access,
+    ...(products !== undefined ? { products } : {}),
+    ...(answers !== undefined ? { answers } : {}),
+    ...(readAt !== undefined ? { readAt } : {}),
+    ...(found !== undefined ? { found } : {}),
+    ...(spine !== undefined ? { spine } : {}),
+  };
+  const mergedIssue: ConnectorIssue = {
+    ...issue,
+    ...(note !== undefined ? { note } : {}),
+    ...(problem !== undefined ? { problem } : {}),
+    ...(signInProblem !== undefined ? { signInProblem } : {}),
+  };
+  return {
+    monogram: over.name.slice(0, 2).toUpperCase(),
+    what: `${over.name}, read by Atlas.`,
+    reads: "what you share",
+    status: "off",
+    connect: { kind: "signIn", provider: over.name },
+    ...over,
+    ...(Object.keys(mergedCopy).length ? { copy: mergedCopy } : {}),
+    ...(Object.keys(mergedIdentity).length ? { identity: mergedIdentity } : {}),
+    ...(Object.keys(mergedAccess).length ? { access: mergedAccess } : {}),
+    ...(Object.keys(mergedIssue).length ? { issue: mergedIssue } : {}),
+  };
+};
 
 export class FakeConnectors {
   /** Every connect, disconnect and file asked for, in order. */
@@ -32,10 +102,14 @@ export class FakeConnectors {
   takesFiles = true;
   private landing: ((account: string | null) => void) | null = null;
 
+  connectors: Connector[];
+
   constructor(
-    public connectors: Connector[],
+    connectors: ConnectorSeed[],
     public shelves: ShelfMeta[] = SHELVES,
-  ) {}
+  ) {
+    this.connectors = connectors.map(connector);
+  }
 
   /** The sign-in under way finishes in the user's browser, as the account given, if any. */
   land(account: string | null = null) {
@@ -63,7 +137,14 @@ export class FakeConnectors {
       disconnect: async (id, read) => {
         this.calls.push(read === "delete" ? `disconnect ${id} and delete` : `disconnect ${id}`);
         this.connectors = this.connectors.map((c) =>
-          c.id === id ? { ...c, status: "off", account: null, readAt: null } : c,
+          c.id === id
+            ? {
+                ...c,
+                status: "off",
+                identity: { ...c.identity, account: null },
+                access: { ...c.access, readAt: null },
+              }
+            : c,
         );
       },
       ...(this.takesFiles ? {} : { waysIn: async () => ({ csv: false, linkedIn: null }) }),
@@ -83,7 +164,14 @@ export class FakeConnectors {
 
   private connected(id: string, account: string | null) {
     this.connectors = this.connectors.map((c) =>
-      c.id === id ? { ...c, status: "on", note: null, account: account ?? c.account } : c,
+      c.id === id
+        ? {
+            ...c,
+            status: "on",
+            issue: { ...c.issue, note: null },
+            identity: { ...c.identity, account: account ?? c.identity?.account },
+          }
+        : c,
     );
   }
 }

@@ -2,7 +2,7 @@
 // thing it was and the app it acted in ("Email · Gmail"), what happened there ("Sent"), what let
 // it go (without asking, or because the user asked for it), whether the user can ask to be asked
 // first next time, and the Ask first rule that key saves, naming the action and whom it reached.
-import type { TrailEntry } from "../../api/trail";
+import type { TrailAttribution, TrailEntry } from "../../api/trail";
 import { wentThrough } from "../../../shared/yes-word";
 import { letGoBy } from "../trail";
 
@@ -34,17 +34,19 @@ const WORK: readonly WorkKind[] = [
 ];
 
 const kindOf = (record: TrailEntry) =>
-  WORK.find((kind) => kind.origin.test(record.from ?? "")) ?? null;
+  WORK.find((kind) => kind.origin.test(record.display?.from ?? "")) ?? null;
 
 export const resultTopLine = (record: TrailEntry): string => {
   const kind = kindOf(record);
-  return [kind?.kind, record.opens?.app ?? kind?.app].filter(Boolean).join(" · ");
+  return [kind?.kind, record.receipt?.opens?.app ?? kind?.app].filter(Boolean).join(" · ");
 };
 
 export const resultOutcome = (record: TrailEntry): string =>
-  wentThrough(record.yes ?? kindOf(record)?.yes ?? (record.out ? "Send" : "Do"));
+  wentThrough(
+    record.attribution?.yes ?? kindOf(record)?.yes ?? (record.flags?.out ? "Send" : "Do"),
+  );
 
-export function letGoOf(by: TrailEntry["by"]): { label: string; words?: string } | null {
+export function letGoOf(by: TrailAttribution["by"]): { label: string; words?: string } | null {
   if (!by) return null;
   const went = (words: string) => ({ label: "Went without asking", words });
   switch (by.kind) {
@@ -67,11 +69,11 @@ export function letGoOf(by: TrailEntry["by"]): { label: string; words?: string }
   }
 }
 
-export const offersAskFirst = (by: TrailEntry["by"]): boolean =>
+export const offersAskFirst = (by: TrailAttribution["by"]): boolean =>
   by?.kind === "rule" || by?.kind === "always_allow" || by?.kind === "auto_review";
 
 export function askFirstRuleOf(record: TrailEntry): string {
-  const to = record.sent?.to?.join(" or ");
+  const to = record.receipt?.sent?.to?.join(" or ");
   const doing = kindOf(record)?.doing;
   if (to && doing) return `Ask me before ${doing} ${to}.`;
   if (to) return `Ask me before sending anything to ${to}.`;

@@ -31,9 +31,19 @@ export const CURRENT: UpdateState = {
   latest: null,
   available: false,
   tooOld: false,
+  tooOldBecause: null,
   checks: false,
   canUpdate: false,
   phase: "idle",
+  channel: "stable",
+  progress: null,
+  error: null,
+  minVersion: null,
+  currentBuild: null,
+  targetBuild: null,
+  latestNotes: null,
+  currentNotes: null,
+  justUpdated: false,
 };
 
 type Hears = Parameters<AtlasBridge["compose"]["onHeard"]>[0];

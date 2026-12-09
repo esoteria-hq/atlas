@@ -27,18 +27,24 @@ export function personOf(page: RolodexPageEntry): Person {
     id: page.path,
     email: page.emails[0] ?? "",
     name: page.name,
-    band: page.tab ? BANDS[page.tab] : "everyoneElse",
     title: page.title,
     company: page.company_name,
     relationship: relationshipOf(page.relationship),
-    pitch: page.pitch,
-    colleague: page.colleague,
-    doNotContact: page.left_out !== null,
     also: page.emails.slice(1),
-    tags: page.labels,
-    lastTouch: page.last_touch,
-    openAmount: page.open_deal?.amount ?? null,
-    openCurrency: page.open_deal?.currency ?? null,
+    profile: {
+      band: page.tab ? BANDS[page.tab] : "everyoneElse",
+      tags: page.labels,
+      lastTouch: page.last_touch,
+      openDeal: {
+        amount: page.open_deal?.amount ?? null,
+        currency: page.open_deal?.currency ?? null,
+      },
+      flags: {
+        pitch: page.pitch,
+        colleague: page.colleague,
+        doNotContact: page.left_out !== null,
+      },
+    },
   };
 }
 

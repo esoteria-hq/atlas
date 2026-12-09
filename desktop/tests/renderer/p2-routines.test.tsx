@@ -9,10 +9,12 @@ const ROUTINE: Routine = {
   id: "r-1",
   name: "Morning follow-ups",
   does: "Checks unanswered client threads every weekday.",
-  instruction: "Read inbox for unanswered client threads older than 2 days and summarize them.",
   cadence: "every weekday at 8 am",
-  trigger: { kind: "schedule", cron: "0 8 * * 1-5", timezone: "UTC" },
-  revision: 3,
+  schedule: { trigger: { kind: "schedule", cron: "0 8 * * 1-5", timezone: "UTC" } },
+  editing: {
+    instruction: "Read inbox for unanswered client threads older than 2 days and summarize them.",
+    revision: 3,
+  },
   builtIn: false,
   on: false,
   next: null,
@@ -22,15 +24,14 @@ const ROUTINE: Routine = {
     {
       at: "2026-10-09T08:00:00.000Z",
       status: "skipped",
-      skipped: "budget",
+      skip: { reason: "budget" },
       said: "Over monthly budget.",
     },
     {
-      taskId: "t-1",
+      refs: { taskId: "t-1" },
       at: "2026-10-08T08:00:00.000Z",
       status: "ran",
-      quiet: true,
-      said: "",
+      output: { quiet: true, said: "" },
     },
   ],
 };
@@ -76,9 +77,8 @@ describe("P2-6 routine inspector, dry run, reset memory, and skipped runs", () =
     await waitFor(() =>
       expect(saveRoutine).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: "r-1",
+          editing: expect.objectContaining({ id: "r-1", preserveMemory: true }),
           task: "Check unanswered threads older than 3 days.",
-          preserveMemory: true,
         }),
       ),
     );

@@ -19,7 +19,7 @@ describe("Operations' Today", () => {
     const late = meeting("late", 17);
     const soon = meeting("soon", new Date(NOW).getHours() + 1);
     const over = meeting("over", new Date(NOW).getHours() - 2);
-    const declined = meeting("declined", 16, { declined: true });
+    const declined = meeting("declined", 16, { flags: { declined: true } });
     expect(meetingsToday([late, tomorrow, declined, over, soon], NOW).map((m) => m.id)).toEqual([
       "soon",
       "late",

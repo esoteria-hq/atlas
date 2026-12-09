@@ -395,6 +395,7 @@ describe("reaching Atlas", () => {
           detail: "Reconnect it so Atlas can keep drafting replies.",
           others: 1,
           kind: "connection",
+          connector: null,
         }),
       },
     });

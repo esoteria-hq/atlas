@@ -16,6 +16,17 @@ export interface FakeDocument extends Partial<DocSummary> {
   /** Hours before the fake's now that Atlas wrote it. */
   hoursAgo?: number;
   sections?: ReaderSection[];
+  from?: string;
+  taskId?: string;
+  routine?: { id: string; name: string };
+  skillId?: string;
+  area?: NonNullable<NonNullable<DocSummary["origin"]>["area"]>;
+  file?: string;
+  session?: string;
+  page?: boolean;
+  meetingId?: string | null;
+  startsAt?: string;
+  notAMeeting?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -33,13 +44,62 @@ export class FakeDocuments {
     docs: FakeDocument[],
     private readonly now: Date,
   ) {
-    this.docs = docs.map(({ hoursAgo = 1, sections, ...doc }) => {
-      const at = new Date(now.getTime() - hoursAgo * 3_600_000);
-      return {
-        summary: { line: "", readAt: null, at: at.toISOString(), forDate: dayKeyOf(at), ...doc },
-        sections: sections ?? [{ key: "body", label: "The document", md: `${doc.title}.` }],
-      };
-    });
+    this.docs = docs.map(
+      ({
+        hoursAgo = 1,
+        sections,
+        from,
+        taskId,
+        routine,
+        skillId,
+        area,
+        file,
+        session,
+        page,
+        meetingId,
+        startsAt,
+        notAMeeting,
+        meeting,
+        origin,
+        attachment,
+        ...doc
+      }) => {
+        const at = new Date(now.getTime() - hoursAgo * 3_600_000);
+        const mergedMeeting = {
+          ...(meetingId !== undefined ? { id: meetingId } : {}),
+          ...(startsAt !== undefined ? { startsAt } : {}),
+          ...(notAMeeting !== undefined ? { notAMeeting } : {}),
+          ...meeting,
+        };
+        const mergedOrigin = {
+          ...(from !== undefined ? { from } : {}),
+          ...(taskId !== undefined ? { taskId } : {}),
+          ...(routine !== undefined ? { routine } : {}),
+          ...(skillId !== undefined ? { skillId } : {}),
+          ...(area !== undefined ? { area } : {}),
+          ...origin,
+        };
+        const mergedAttachment = {
+          ...(file !== undefined ? { file } : {}),
+          ...(session !== undefined ? { session } : {}),
+          ...(page !== undefined ? { page } : {}),
+          ...attachment,
+        };
+        return {
+          summary: {
+            line: "",
+            readAt: null,
+            at: at.toISOString(),
+            forDate: dayKeyOf(at),
+            ...doc,
+            ...(Object.keys(mergedMeeting).length ? { meeting: mergedMeeting } : {}),
+            ...(Object.keys(mergedOrigin).length ? { origin: mergedOrigin } : {}),
+            ...(Object.keys(mergedAttachment).length ? { attachment: mergedAttachment } : {}),
+          },
+          sections: sections ?? [{ key: "body", label: "The document", md: `${doc.title}.` }],
+        };
+      },
+    );
   }
 
   get sources(): Pick<AtlasSources, "documents" | "document" | "markDocumentRead"> {

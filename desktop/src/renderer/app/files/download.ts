@@ -19,7 +19,13 @@ export function downloadWords(file: { kind?: string } | null | undefined): strin
 /** Where the copy is once it is in Downloads; null when it isn't. */
 export async function downloadFile(
   sources: AtlasSources,
-  file: { id: string; name: string; kind?: string; driveFile?: DriveFileView | null },
+  file: {
+    id: string;
+    name: string;
+    kind?: string;
+    driveFile?: DriveFileView | null;
+    drive?: { file: DriveFileView } | null;
+  },
 ): Promise<string | null> {
   if (isCanvas(file)) return downloadCanvas(sources, file.id);
   if (file.kind === "doc") return downloadDoc(sources, file.id);
@@ -27,7 +33,8 @@ export async function downloadFile(
   const saved = got
     ? await window.atlas.files.saveToDownloads(got.name || file.name, got.bytes).catch(() => null)
     : null;
-  toast(saved && got ? savedWords(got, file.driveFile) : "Atlas couldn't save it to Downloads.");
+  const driveFile = file.drive?.file ?? file.driveFile;
+  toast(saved && got ? savedWords(got, driveFile) : "Atlas couldn't save it to Downloads.");
   return saved;
 }
 

@@ -59,17 +59,8 @@ async function inWords<T>(sent: Promise<T>): Promise<T> {
 function routineOf(r: RoutineView): Routine {
   return {
     id: r.id,
-    automation: r.automation,
-    ended: r.ended,
-    trigger: r.trigger,
-    endsAt: r.ends_at,
-    timezone: r.timezone,
-    revision: r.revision,
-    memory: r.memory,
     name: r.name,
-    area: r.area ?? null,
     does: BUILT_IN_DOES[r.id] ?? r.description ?? "",
-    instruction: r.instruction,
     cadence: r.cadence ?? triggerSaid(r.trigger),
     builtIn: r.built_in ?? false,
     on: r.enabled,
@@ -78,22 +69,40 @@ function routineOf(r: RoutineView): Routine {
     stuck: r.stuck ?? null,
     hasRuns: true,
     worth: monthWorths(r.worth),
+    display: { area: r.area ?? null },
+    schedule: {
+      automation: r.automation,
+      ended: r.ended,
+      trigger: r.trigger,
+      endsAt: r.ends_at,
+      timezone: r.timezone,
+    },
+    editing: {
+      instruction: r.instruction,
+      revision: r.revision,
+      memory: r.memory,
+    },
     runs: [
       ...(r.runs ?? []).map((t) => ({
-        taskId: t.id,
-        documentId: r.documents?.[t.id],
-        sessionId: t.session_id,
+        refs: {
+          taskId: t.id,
+          documentId: r.documents?.[t.id],
+          sessionId: t.session_id,
+        },
         at: new Date(t.created_at * 1000).toISOString(),
         status: t.status === "completed" ? ("ran" as const) : t.status,
-        quiet: r.checks?.find((check) => check.task_id === t.id)?.outcome === "quiet",
-        heading: r.run_words?.[t.id]?.heading ?? null,
-        said: runWords(r.id, t, r.run_words?.[t.id]?.text),
-        cut: cutWords(r.id, r.run_words?.[t.id]),
+        output: {
+          quiet: r.checks?.find((check) => check.task_id === t.id)?.outcome === "quiet",
+          heading: r.run_words?.[t.id]?.heading ?? null,
+          said: runWords(r.id, t, r.run_words?.[t.id]?.text),
+          cut: cutWords(r.id, r.run_words?.[t.id]),
+        },
       })),
       ...(r.skipped ?? []).map((skip) => ({
         at: new Date(skip.at * 1000).toISOString(),
         status: "skipped" as const,
         said: skip.reason,
+        skip: {},
       })),
     ].sort((a, b) => b.at.localeCompare(a.at)),
   };
@@ -110,9 +119,11 @@ const suggestionOf = (s: RoutineSuggestionView): RoutineSuggestion => ({
   turnsOn: s.turns_on ?? null,
   subjects: s.subjects ?? [],
   figure: s.figure ?? null,
-  instruction: s.instruction ?? null,
-  schedule: s.schedule ?? null,
-  next: s.next_at == null ? null : new Date(s.next_at * 1000).toISOString(),
+  draft: {
+    instruction: s.instruction ?? null,
+    schedule: s.schedule ?? null,
+    next: s.next_at == null ? null : new Date(s.next_at * 1000).toISOString(),
+  },
 });
 
 function readingOf(result: RoutineReadResult) {
@@ -176,15 +187,15 @@ export function engineRoutines(engine: EngineClient): RoutineSources {
       try {
         await inWords(
           engine.once("routine.save", {
-            id: draft.id,
-            expected_revision: draft.revision,
+            id: draft.editing?.id,
+            expected_revision: draft.editing?.revision,
             name: draft.name,
             instruction: draft.task,
             description: draft.description || null,
             trigger,
             ends_at: draft.endsAt ?? null,
-            enabled: draft.id ? (draft.on ?? null) : null,
-            preserve_memory: draft.preserveMemory ?? false,
+            enabled: draft.editing ? (draft.editing.on ?? null) : null,
+            preserve_memory: draft.editing?.preserveMemory ?? false,
           }),
         );
       } catch (refused) {

@@ -157,7 +157,6 @@ describe("one lost connection is one blocker", () => {
   const engine = new FakeEngine();
   const lostTile = (id: string, connector: string, name: string, account: string): Connector => ({
     id,
-    connector,
     name,
     monogram: name.slice(0, 2).toUpperCase(),
     shelf: "messaging",
@@ -165,7 +164,7 @@ describe("one lost connection is one blocker", () => {
     reads: "",
     status: "need",
     connect: null,
-    account,
+    identity: { connector, account },
   });
   const slack = lostTile("conn-slack", "slack", "Slack", "dana@northwind.io in Northwind");
   const google = lostTile("conn-google", "google", "Google", "dana@northwind.io");
@@ -326,7 +325,6 @@ describe("one lost connection is one blocker", () => {
 describe("a card returned after its yes failed", () => {
   const slack: Connector = {
     id: "connection-9",
-    connector: "slack",
     name: "Slack",
     monogram: "SL",
     shelf: "messaging",
@@ -334,6 +332,7 @@ describe("a card returned after its yes failed", () => {
     reads: "",
     status: "on",
     connect: null,
+    identity: { connector: "slack" },
   };
   it("is a yes for today, never an unblock or held, its line the reminder", () => {
     const returned = draft("post", 1, {

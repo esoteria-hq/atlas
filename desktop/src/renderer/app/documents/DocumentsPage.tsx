@@ -87,7 +87,7 @@ function OneDocument({ id }: { id: string }) {
   useScreenMeta({
     crumbs: fromHome ? [["Home", ["home"]], [title]] : [["Documents", ["documents"]], [title]],
   });
-  const fileWords = useFileText(open?.document.file ?? null);
+  const fileWords = useFileText(open?.document.attachment?.file ?? null);
   const markRead = useMarkRead().mutate;
   const unread = open ? open.document.readAt === null : false;
   useEffect(() => {

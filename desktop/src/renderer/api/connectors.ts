@@ -173,55 +173,41 @@ export interface OwnTokenApp {
   builtIn: boolean;
 }
 
-export interface Connector {
-  /** The connector's own id, or for one of the user's connections to it, that connection's. */
-  id: string;
-  /** Which connector a connection's tile is for ("google"); absent where the id says it. */
-  connector?: string | null;
-  name: string;
-  /** Two capitals, the mark a connector wears where its logo isn't in hand. */
-  monogram: string;
+/** Tile and drawer copy plus icon glyph overrides for a connector. */
+export interface ConnectorCopy {
   /** The set's glyph for what it is, worn where its vendor has no logo of its own: an app on
    * this Mac (Mail, Contacts), the browsing through this Mac. */
   glyph?: IconName;
-  /** The shelf it sits on (a `ConnectorShelf` id). */
-  shelf: string;
-  /** What it is for, in a line on its tile: "Only the channels you pick". */
-  what: string;
   /** Why it is worth connecting, for an app not connected whose site the user had in front on
    * their Mac on enough days lately, counted by the engine: "Open on 6 days in the past month.",
    * under its name. An area page's connect tile says it in place of `what`. */
   why?: string | null;
   /** What it is for, in full, as its drawer says it before connecting; its line when absent. */
   purpose?: string | null;
-  /** What Atlas reads there, as a phrase: "Gmail, Calendar, Drive", "the channels you pick". */
-  reads: string;
   /** What Atlas may draft through it, each draft waiting for the user's yes; none for one it only
    * reads. */
   mayDraft?: string | null;
-  status: ConnectorStatus;
-  /** How it connects; null when there is nothing to press here (found on this computer). */
-  connect: HowItConnects | null;
-  /** Needs the user: what stopped. Unavailable: why it can't be connected here. On: what the user
-   * should know of it, said on its tile. */
-  note?: string | null;
+}
+
+/** Connected account, workspace, member, and connector-family identity for a connection tile. */
+export interface ConnectorIdentity {
+  /** Which connector a connection's tile is for ("google"); absent where the id says it. */
+  connector?: string | null;
   /** Who it reads as, once connected: an address, a workspace. */
   account?: string | null;
   /** Who connected it through the user's admin link, as the app says them: "finance@acme.com". */
   connectedBy?: string | null;
-  /** Needs the user: why it stopped, in the engine's words. */
-  problem?: string | null;
   /** The Slack workspace a connection is in, "Acme, acme.slack.com", and the user as it knows
    * them, "Priya · priya@acme.com". */
   workspace?: string | null;
   member?: string | null;
+}
+
+/** Connected products, saved settings answers, last read time, and mailbox spine flag. */
+export interface ConnectorAccess {
   /** The products the user allowed on this connection's sign-in ("Gmail", "Calendar"); absent for
    * a provider with none to tick. */
   products?: string[] | null;
-  /** The last sign-in to this connector that didn't connect, until the next one starts: why, in
-   * the provider's words, and the link to pass to the company's IT admin when they must approve
-   * Atlas first (Microsoft's admin consent). */
-  signInProblem?: ConnectorSignInProblem | null;
   /** The user's answers to what it asks once connected, by question id. */
   answers?: Record<string, string> | null;
   /** When it last read (ISO), for one Atlas reads on a schedule. */
@@ -231,6 +217,40 @@ export interface Connector {
   /** The user's one connected mailbox, which most of Atlas's work hangs on: switched to another
    * account, or disconnected with a confirm that says what stops. */
   spine?: boolean;
+}
+
+/** Tile status note, connection problem, and last sign-in problem. */
+export interface ConnectorIssue {
+  /** Needs the user: what stopped. Unavailable: why it can't be connected here. On: what the user
+   * should know of it, said on its tile. */
+  note?: string | null;
+  /** Needs the user: why it stopped, in the engine's words. */
+  problem?: string | null;
+  /** The last sign-in to this connector that didn't connect, until the next one starts: why, in
+   * the provider's words, and the link to pass to the company's IT admin when they must approve
+   * Atlas first (Microsoft's admin consent). */
+  signInProblem?: ConnectorSignInProblem | null;
+}
+
+export interface Connector {
+  /** The connector's own id, or for one of the user's connections to it, that connection's. */
+  id: string;
+  name: string;
+  /** Two capitals, the mark a connector wears where its logo isn't in hand. */
+  monogram: string;
+  /** The shelf it sits on (a `ConnectorShelf` id). */
+  shelf: string;
+  /** What it is for, in a line on its tile: "Only the channels you pick". */
+  what: string;
+  /** What Atlas reads there, as a phrase: "Gmail, Calendar, Drive", "the channels you pick". */
+  reads: string;
+  status: ConnectorStatus;
+  /** How it connects; null when there is nothing to press here (found on this computer). */
+  connect: HowItConnects | null;
+  copy?: ConnectorCopy;
+  identity?: ConnectorIdentity;
+  access?: ConnectorAccess;
+  issue?: ConnectorIssue;
   /** One Atlas reaches without a sign-in or key (`local-connectors.ts`), with what its drawer
    * switches; absent for the engine's. */
   local?: LocalConnector | null;
@@ -272,8 +292,11 @@ export interface SignInCode {
  * (Google's alone: `forgetsWhatItRead`). */
 export type WhatItRead = "keep" | "delete";
 
-export const forgetsWhatItRead = (c: Pick<Connector, "id" | "connector">): boolean =>
-  (c.connector ?? c.id) === "google";
+export const connectorId = (c: Pick<Connector, "id" | "identity">): string =>
+  c.identity?.connector ?? c.id;
+
+export const forgetsWhatItRead = (c: Pick<Connector, "id" | "identity">): boolean =>
+  connectorId(c) === "google";
 
 /** A sign-in the provider sent back without connecting: the connector's tiles carry why. */
 export class SignInNotConnected extends Error {}

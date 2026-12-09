@@ -145,9 +145,9 @@ export function TrailPage() {
                 isOpen={(record) =>
                   record.id === asked ||
                   record.id === receipt ||
-                  (record.link?.to === "file" && record.link.id === openFile)
+                  (record.display?.link?.to === "file" && record.display.link.id === openFile)
                 }
-                canOpen={(record) => hasReceipt(record) || links.leads(record.link)}
+                canOpen={(record) => hasReceipt(record) || links.leads(record.display?.link)}
                 onOpen={open}
                 onCloseRun={closeRun}
                 inView={asked}
@@ -212,7 +212,7 @@ function useTrailRead(find: string, offline: boolean) {
     first: pages?.[0],
     failed: trail.isError,
     refetchFailed: trail.isRefetchError,
-    writing: records.filter((record) => record.live === "writing").length,
+    writing: records.filter((record) => record.display?.live === "writing").length,
     offline,
   });
   return { trail, records, said };
@@ -259,9 +259,12 @@ function NotRead({
 }
 
 const hasReceipt = (record: TrailEntry) =>
-  (!!record.out || !!record.worth || !!record.wentWithoutCard || !!record.doneForYou) &&
-  record.link?.to !== "document" &&
-  record.link?.to !== "file";
+  (!!record.flags?.out ||
+    !!record.value?.worth ||
+    !!record.flags?.wentWithoutCard ||
+    !!record.flags?.doneForYou) &&
+  record.display?.link?.to !== "document" &&
+  record.display?.link?.to !== "file";
 
 function useOpening(tab: TrailTab, records: readonly TrailEntry[]) {
   const navigator = useNavigator();
@@ -274,14 +277,14 @@ function useOpening(tab: TrailTab, records: readonly TrailEntry[]) {
     if (row) document.getElementById(rowId(row))?.focus();
   };
   const open = (record: TrailEntry) => {
-    if (record.inboxRun) setOpenRun(openRun === record.id ? null : record.id);
+    if (record.attribution?.inboxRun) setOpenRun(openRun === record.id ? null : record.id);
     else if (hasReceipt(record)) {
       openedFrom.current = record;
       navigator.go("trail", { id: receipt === record.id ? undefined : record.id, tab });
-    } else if (record.link?.to === "file") {
+    } else if (record.display?.link?.to === "file") {
       openedFrom.current = record;
-      navigator.go("trail", { id: trailIdOfFile(record.link.id), tab });
-    } else if (record.link) links.follow(record.link);
+      navigator.go("trail", { id: trailIdOfFile(record.display.link.id), tab });
+    } else if (record.display?.link) links.follow(record.display.link);
   };
   const closeFile = () => {
     navigator.go("trail", { tab });
@@ -538,7 +541,7 @@ function useSeenOnLeaving(shown: readonly TrailEntry[]) {
   const queries = useQueryClient();
   const seen = useRef(new Set<string>());
   useEffect(() => {
-    for (const record of shown) if (record.unseen) seen.current.add(record.id);
+    for (const record of shown) if (record.flags?.unseen) seen.current.add(record.id);
   });
   useEffect(() => {
     const ids = seen.current;

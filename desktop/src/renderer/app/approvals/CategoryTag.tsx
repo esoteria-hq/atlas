@@ -157,7 +157,12 @@ function shownFigure({ financial, worth, estimate, category }: CategoryOf): Show
   return {
     book: value.book,
     amount: figure(value),
-    mark: value.yours ? "You said" : value.estimate ? "Estimate" : undefined,
+    mark:
+      value.by?.kind === "user"
+        ? "You said"
+        : value.by?.kind === "estimate"
+          ? "Estimate"
+          : undefined,
   };
 }
 

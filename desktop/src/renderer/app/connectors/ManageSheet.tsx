@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   type Connector,
+  connectorId,
   CONNECTORS_KEY,
   forgetsWhatItRead,
   needsYou,
@@ -75,24 +76,27 @@ export function ManageSheet({
   const products = allowed(c);
   const lost = needsYou(c);
   const now = useMinute();
+  const account = c.identity?.account;
   const facts: Fact[] = [
     ["check", "Status", statusOf(c, offline, now)],
-    ...(c.status === "on" && c.note ? [["info", "Note", c.note] as const] : []),
-    ...(c.found ? [["spark", "Found", c.found] as const] : []),
+    ...(c.status === "on" && c.issue?.note ? [["info", "Note", c.issue.note] as const] : []),
+    ...(c.access?.found ? [["spark", "Found", c.access.found] as const] : []),
     ["eye", "Reads", products ?? cap(c.reads)],
-    ...(c.workspace
-      ? [["hash", c.shelf === "crm" ? "CRM account" : "Workspace", c.workspace] as const]
+    ...(c.identity?.workspace
+      ? [["hash", c.shelf === "crm" ? "CRM account" : "Workspace", c.identity.workspace] as const]
       : []),
-    ...(c.member || c.account ? [["people", "Account", c.member || c.account] as const] : []),
-    ...(c.connectedBy ? [["key", "Connected by", c.connectedBy] as const] : []),
-    ...(c.mayDraft ? [["doc", "When you ask", c.mayDraft] as const] : []),
+    ...(c.identity?.member || account
+      ? [["people", "Account", c.identity?.member || account] as const]
+      : []),
+    ...(c.identity?.connectedBy ? [["key", "Connected by", c.identity.connectedBy] as const] : []),
+    ...(c.copy?.mayDraft ? [["doc", "When you ask", c.copy.mayDraft] as const] : []),
     ["lock", "Always asks", ALWAYS_ASKS],
   ];
   const signIn = c.connect?.kind === "signIn" ? c.connect : null;
   const savedOwnApp =
     signIn?.ownApp?.kind === "client" && signIn.ownApp.clientId ? signIn.ownApp : null;
   const opens = OPENS[c.shelf];
-  const purpose = c.purpose || c.what;
+  const purpose = c.copy?.purpose || c.what;
   return (
     <ManagePanel
       title={c.name}
@@ -100,7 +104,7 @@ export function ManageSheet({
       status={
         lost
           ? { words: "Needs reconnecting", health: "lost" }
-          : { words: c.account ? `Connected as ${c.account}` : CONNECTED, health: "ok" }
+          : { words: account ? `Connected as ${account}` : CONNECTED, health: "ok" }
       }
       purpose={
         purpose && purpose.trim().toLowerCase() !== (products ?? c.reads ?? "").trim().toLowerCase()
@@ -110,7 +114,7 @@ export function ManageSheet({
       onClose={onClose}
       foot={
         <>
-          {c.spine && !switching && (
+          {c.access?.spine && !switching && (
             <SwitchAccount
               waiting={switchAccount.waiting}
               onSwitch={notice ? () => setSwitching(true) : () => switchAccount.run("keep")}
@@ -161,13 +165,13 @@ export function ManageSheet({
           {checking ? "Checking…" : "Check connection"}
         </Button>
       </div>
-      {!changing && c.signInProblem && <SignInProblemNote problem={c.signInProblem} />}
+      {!changing && c.issue?.signInProblem && <SignInProblemNote problem={c.issue.signInProblem} />}
       {changing && c.connect && (
         <PanelGroup label={signIn ? "Add another account" : "Change how it connects"}>
           {signIn && (
             <p className="m-0 text-meta text-ink-2">
               Sign in with another {signIn.provider} account to add it beside this one.
-              {c.account && ` Signing in again as ${c.account} changes what Atlas may use there.`}
+              {account && ` Signing in again as ${account} changes what Atlas may use there.`}
             </p>
           )}
           <ConnectFlow c={c} how={c.connect} onDone={landed} onBack={() => setChanging(false)} />
@@ -186,11 +190,11 @@ export function ManageSheet({
           />
         </PanelGroup>
       )}
-      <ConnectorSkills connectorId={c.connector ?? c.id} connected />
+      <ConnectorSkills connectorId={connectorId(c)} connected />
       <ConnectorActions connectionId={c.id} />
       <SourceMonitoring connectionId={c.id} />
       <Answers c={c} />
-      {c.connector === "github" && (
+      {c.identity?.connector === "github" && (
         <PanelGroup label="Repositories">
           <Repositories connectionId={c.id} />
         </PanelGroup>
@@ -220,7 +224,7 @@ function Answers({ c }: { c: Connector }) {
     <PanelGroup label="Its questions" aside="Atlas works by your answers">
       <ConnectorAsks
         asks={asks}
-        answers={c.answers ?? {}}
+        answers={c.access?.answers ?? {}}
         onSave={async (answers) => {
           await sources.saveAnswers(c.id, answers);
           toast("Saved.");
@@ -283,17 +287,17 @@ function SwitchNotice({
     <div className="flex flex-col gap-3">
       <p className="m-0 text-meta text-ink-2">
         Pick the {notice.provider} account you want Atlas to read instead of{" "}
-        {c.account ?? "this one"}.
+        {c.identity?.account ?? "this one"}.
       </p>
       <NoticeWords notice={notice} recipient={recipient} />
       {forgetsWhatItRead(c) && (
         <>
           <p className="m-0 text-meta text-ink-2">
             Once you've switched, what should Atlas do with what it already read from{" "}
-            {c.account ?? "this account"}?
+            {c.identity?.account ?? "this account"}?
           </p>
           <WhatItReadChoice
-            label={`What Atlas already read from ${c.account ?? "this account"}`}
+            label={`What Atlas already read from ${c.identity?.account ?? "this account"}`}
             read={read}
             onChoose={setRead}
           />
@@ -343,7 +347,7 @@ export function DisconnectSheet({
       {forgets && (
         <WhatItReadChoice label="What Atlas already read" read={read} onChoose={setRead} />
       )}
-      {c.spine && (
+      {c.access?.spine && (
         <p className="m-0 text-body">
           It's your only email: until you connect one again, Atlas can't look for work in your inbox
           or calendar.

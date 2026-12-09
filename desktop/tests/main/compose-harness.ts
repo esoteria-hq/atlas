@@ -36,10 +36,10 @@ export class FakeComposeHelper {
   /** Answered in order; the last one repeats. */
   apps: (string | null)[] = ["Google Chrome"];
   capture: Capture = {
-    target: "compose-target",
     app: "Google Chrome",
-    title: "Pricing for Q4 - rowan@example.com - Gmail",
-    image: { media_type: "image/jpeg", data: "/9j/picture" },
+    page: { title: "Pricing for Q4 - rowan@example.com - Gmail" },
+    targets: { insert: "compose-target" },
+    picture: { kind: "image", image: { media_type: "image/jpeg", data: "/9j/picture" } },
   };
   insertResult: InsertResult = "typed";
   readonly inserted: string[] = [];

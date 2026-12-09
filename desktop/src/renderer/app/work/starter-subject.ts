@@ -39,7 +39,7 @@ export function subjectOf(starterId: string, reads: SubjectReads): Subject | nul
   if (kind === "time") {
     if (!reads.meetings) return null;
     const next = meetingsToday(reads.meetings, reads.now).find(
-      (m) => !m.internal && m.attendees.length > 0 && startOf(m) >= reads.now,
+      (m) => !m.flags?.internal && m.attendees.length > 0 && startOf(m) >= reads.now,
     );
     return next ? { kind, time: clockOf(startOf(next)), title: meetingName(next) } : null;
   }

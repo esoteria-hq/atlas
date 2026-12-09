@@ -4,7 +4,7 @@
 // and the user's Agree, which alone opens the provider's page.
 import { useQuery } from "@tanstack/react-query";
 import type { DataRecipient } from "../../../contract/generated";
-import type { Connector } from "../../api/connectors";
+import { type Connector, connectorId } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { modelKeyQuery } from "../../api/model-key";
 import { useEngineComputer } from "../../api/self-hosted";
@@ -36,8 +36,8 @@ const NOTICES: Partial<Record<string, DataNotice>> = {
   },
 };
 
-export const noticeOf = (c: Pick<Connector, "id" | "connector">): DataNotice | null =>
-  NOTICES[c.connector ?? c.id] ?? null;
+export const noticeOf = (c: Pick<Connector, "id" | "identity">): DataNotice | null =>
+  NOTICES[connectorId(c)] ?? null;
 
 /** Every company that can get some of what Atlas reads, as the engine's Settings › Language read
  * names them with what each gets: the one slot a rule about a provider would change. */

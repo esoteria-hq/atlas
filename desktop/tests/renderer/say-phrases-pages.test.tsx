@@ -297,7 +297,7 @@ describe("a phrase said on Connectors", () => {
     const stopped = {
       ...GOOGLE,
       status: "need" as const,
-      note: "stopped accepting Atlas's sign-in",
+      issue: { note: "stopped accepting Atlas's sign-in" },
     };
     const { say } = await openConnectors(new FakeConnectors([stopped, GONG], SHELVES));
     await screen.findByRole("button", { name: "Reconnect Google" });

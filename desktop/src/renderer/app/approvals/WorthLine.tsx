@@ -11,7 +11,8 @@ import { FoldLayer } from "../../components/open-layer";
 export function WorthLine({ worth }: { worth: CardWorth }) {
   const [open, setOpen] = useState(false);
   const how = useRef<HTMLButtonElement>(null);
-  const yours = !!worth.yours;
+  const yours = worth.by?.kind === "user";
+  const estimate = worth.by?.kind === "estimate";
   return (
     <div className="flex flex-col gap-1.5 rounded-[10px] bg-paper px-3 py-2 text-meta">
       <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -24,9 +25,9 @@ export function WorthLine({ worth }: { worth: CardWorth }) {
         {yours ? (
           <span className="font-medium text-ink-2">· You said</span>
         ) : (
-          worth.estimate && <span className="text-ink-3">· Atlas&apos;s estimate</span>
+          estimate && <span className="text-ink-3">· Atlas&apos;s estimate</span>
         )}
-        {(worth.how || worth.source) && (
+        {(worth.note?.how || worth.note?.source) && (
           <button
             ref={how}
             type="button"
@@ -46,24 +47,25 @@ export function WorthLine({ worth }: { worth: CardWorth }) {
 
 /** How the figure was worked out, where it was read, and whether it counts. */
 export function WorthHow({ worth }: { worth: CardWorth }) {
-  const yours = !!worth.yours;
+  const yours = worth.by?.kind === "user";
+  const estimate = worth.by?.kind === "estimate";
   return (
     <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-t border-hair-2 pt-1.5 first:border-t-0 first:pt-0">
-      {worth.how && (
+      {worth.note?.how && (
         <>
           <dt className="text-ink-3">Worked out</dt>
           <dd className="m-0 min-w-0 text-ink tabular-nums [overflow-wrap:anywhere]">
-            {worth.how}
+            {worth.note.how}
           </dd>
         </>
       )}
-      {worth.source && !yours && (
+      {worth.note?.source && !yours && (
         <>
           <dt className="text-ink-3">From</dt>
-          <dd className="m-0 min-w-0 text-ink-2 [overflow-wrap:anywhere]">{worth.source}</dd>
+          <dd className="m-0 min-w-0 text-ink-2 [overflow-wrap:anywhere]">{worth.note.source}</dd>
         </>
       )}
-      {worth.estimate && !yours && (
+      {estimate && (
         <>
           <dt className="text-ink-3">Counts</dt>
           <dd className="m-0 min-w-0 text-ink-2 [overflow-wrap:anywhere]">

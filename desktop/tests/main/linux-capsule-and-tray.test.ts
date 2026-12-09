@@ -4,6 +4,7 @@ import type { CapsuleView } from "../../src/preload/bridge";
 import { capsuleMouseMode } from "../../src/main/capsule";
 import { microphoneAllowed } from "../../src/main/mic-ask";
 import { trayStatus, type TrayState } from "../../src/main/tray";
+import { withoutUpdater } from "../../src/main/updater";
 import { defaultKeys } from "../../src/shared/keys";
 import { HEALTHY } from "../../src/shared/key-health";
 
@@ -54,15 +55,7 @@ describe("Linux microphone and tray readiness (P0.6)", () => {
       keys: defaultKeys("linux"),
       keysHealth: HEALTHY,
       meeting: { state: "idle" },
-      update: {
-        current: "0.1.11",
-        latest: null,
-        available: false,
-        tooOld: false,
-        checks: false,
-        canUpdate: false,
-        phase: "idle",
-      },
+      update: withoutUpdater("0.1.11"),
     };
     expect(trayStatus(state)).toBe("Atlas · Connected");
   });

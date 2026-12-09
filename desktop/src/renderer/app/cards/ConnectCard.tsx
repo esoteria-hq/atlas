@@ -128,7 +128,6 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
         <ConnectorMark
           c={{
             id: card.connector,
-            connector: card.connector,
             monogram: card.name.slice(0, 2).toUpperCase(),
           }}
           small

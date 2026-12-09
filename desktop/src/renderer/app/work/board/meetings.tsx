@@ -17,7 +17,9 @@ export function meetingsToday(
   const night = new Date(now);
   night.setHours(24, 0, 0, 0);
   return meetings
-    .filter((m) => !m.declined && !isAllDay(m) && endOf(m) > now && startOf(m) < night.getTime())
+    .filter(
+      (m) => !m.flags?.declined && !isAllDay(m) && endOf(m) > now && startOf(m) < night.getTime(),
+    )
     .sort((a, b) => startOf(a) - startOf(b));
 }
 

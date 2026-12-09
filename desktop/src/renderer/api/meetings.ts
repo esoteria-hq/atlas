@@ -29,10 +29,26 @@ export interface MeetingDoc {
   documentId?: string | null;
 }
 
-export interface CalendarMeeting {
+/** Boolean classification flags for a calendar meeting. */
+interface CalendarMeetingFlags {
   transcriptOnly?: boolean;
   retainedChat?: boolean;
   offCalendar?: boolean;
+  /** Only the user's own team is on it. */
+  internal?: boolean;
+  /** The user declined it: on their calendar, but their time stays free. */
+  declined?: boolean;
+}
+
+/** Recording, write-up, and transcript state for a calendar meeting. */
+interface CalendarMeetingRecording {
+  writeUp?: MeetingDoc | null;
+  transcript?: MeetingDoc | null;
+  /** Why a recorded call has no write-up. */
+  unwritten?: "failed" | "no_speech" | "no_words" | null;
+}
+
+export interface CalendarMeeting {
   id: string;
   /** Empty when the event has no title: the page names it by who is on it. */
   title: string;
@@ -46,23 +62,16 @@ export interface CalendarMeeting {
   /** Who organizes it, as the calendar names them (an address); absent when it names no one. */
   organizer?: string | null;
   joinUrl?: string | null;
-  /** Only the user's own team is on it. */
-  internal?: boolean;
-  /** The user declined it: on their calendar, but their time stays free. */
-  declined?: boolean;
   brief: MeetingDoc & {
     /** Why Atlas writes no brief for it (a hold, no one else on it, declined). */
     skip?: string | null;
   };
-  writeUp?: MeetingDoc | null;
-  transcript?: MeetingDoc | null;
-  /** Why a recorded call has no write-up. */
-  unwritten?: "failed" | "no_speech" | "no_words" | null;
+  flags?: CalendarMeetingFlags;
+  recording?: CalendarMeetingRecording;
 }
 
 export interface MeetingsRead {
   transcriptOnly?: boolean;
-  retainedChat?: boolean;
   accounts?: CalendarAccount[];
   connection_id?: string | null;
   incomplete?: boolean;

@@ -39,7 +39,7 @@ const FILES: Record<string, OpenFile> = {
     name: "pipeline-check.pdf",
     kind: "pdf",
     at: new Date(2026, 9, 9, 7, 30).toISOString(),
-    bytes: 48_000,
+    meta: { bytes: 48_000 },
     madeBy: { routine: "Pipeline check" },
   },
   "f-xlsx": {
@@ -47,6 +47,7 @@ const FILES: Record<string, OpenFile> = {
     name: "pipeline.xlsx",
     kind: "office",
     at: new Date(2026, 9, 9, 7, 30).toISOString(),
+    meta: {},
     madeBy: { routine: "Pipeline check" },
   },
   "f-md": {
@@ -54,22 +55,23 @@ const FILES: Record<string, OpenFile> = {
     name: "notes.md",
     kind: "markdown",
     at: new Date(2026, 9, 8, 16, 10).toISOString(),
+    meta: {},
     madeBy: { askSession: "session-acme" },
   },
   "f-rocket": {
     id: "f-rocket",
     name: "rocket.png",
     kind: "image",
-    mediaType: "image/png",
     at: new Date(2026, 9, 9, 7, 30).toISOString(),
+    meta: { mediaType: "image/png" },
     madeBy: { routine: "Pipeline check" },
   },
   "f-moon": {
     id: "f-moon",
     name: "moon.png",
     kind: "image",
-    mediaType: "image/png",
     at: new Date(2026, 9, 9, 7, 30).toISOString(),
+    meta: { mediaType: "image/png" },
     madeBy: { routine: "Pipeline check" },
   },
 };

@@ -23,11 +23,11 @@ export function pageLine(
         allDay: null,
       }
     : named;
-  if (isAllDay(m) || !isOver(m, now) || m.writeUp?.state === "drafting")
+  if (isAllDay(m) || !isOver(m, now) || m.recording?.writeUp?.state === "drafting")
     return meetingLine(m, now, live);
-  if (record?.skipped === "no_speech")
+  if (record?.writeUp?.skipped === "no_speech")
     return { text: `${endedSaid(m, now, live)}. It was recorded, but nobody spoke.` };
-  if (m.writeUp?.state === "ready") {
+  if (m.recording?.writeUp?.state === "ready") {
     const yours = record?.yours ?? [];
     const open = yours.find((c) => commitmentState(c, false) !== "done");
     if (open) {

@@ -185,13 +185,16 @@ describe("a Result opened on Home", () => {
   });
 
   it("names a Result's kind with its app on its card's top line, and the kind alone when no app is known", () => {
-    const record = (from: string, opens?: TrailEntry["opens"]): TrailEntry => ({
+    const record = (
+      from: string,
+      opens?: NonNullable<TrailEntry["receipt"]>["opens"],
+    ): TrailEntry => ({
       id: from,
       kind: "did",
       at: null,
       text: "",
-      from,
-      opens,
+      display: { from },
+      ...(opens ? { receipt: { opens } } : {}),
     });
     expect(resultTopLine(record("slack"))).toBe("Message · Slack");
     expect(resultTopLine(record("email_draft"))).toBe("Email");

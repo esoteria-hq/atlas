@@ -43,7 +43,7 @@ export interface DocRow {
   label: string;
 }
 
-export const outside = (m: CalendarMeeting) => !m.internal;
+export const outside = (m: CalendarMeeting) => !m.flags?.internal;
 
 const NAME: Record<DocKey, string> = {
   brief: "The brief",
@@ -68,28 +68,32 @@ function briefRow(m: CalendarMeeting, now: number): DocRow | null {
   return docRow("brief", "later", "beforeCall");
 }
 
-const UNWRITTEN: Record<NonNullable<CalendarMeeting["unwritten"]>, DocWhy> = {
+const UNWRITTEN: Record<
+  NonNullable<NonNullable<CalendarMeeting["recording"]>["unwritten"]>,
+  DocWhy
+> = {
   failed: "failed",
   no_speech: "noSpeech",
   no_words: "noWords",
 };
 
 function afterRow(m: CalendarMeeting, now: number, key: "writeUp" | "transcript"): DocRow {
-  const doc = key === "writeUp" ? m.writeUp : m.transcript;
+  const doc = key === "writeUp" ? m.recording?.writeUp : m.recording?.transcript;
   if (doc?.state === "ready") return docRow(key, "ready", "ready");
   if (doc?.state === "drafting") return docRow(key, "drafting", "drafting");
   if (doc?.state === "failed") return docRow(key, "later", "failed");
   if (!isOver(m, now)) return docRow(key, "later", "afterCall");
-  if (m.unwritten) {
+  const unwritten = m.recording?.unwritten;
+  if (unwritten) {
     const why =
-      m.unwritten === "failed" && key === "transcript" ? "notAvailable" : UNWRITTEN[m.unwritten];
+      unwritten === "failed" && key === "transcript" ? "notAvailable" : UNWRITTEN[unwritten];
     return docRow(key, "later", why);
   }
   return docRow(key, "later", now - endOf(m) < LANDING_MS ? "landing" : "notRecorded");
 }
 
 export function docsOf(m: CalendarMeeting, now: number): DocRow[] {
-  if (m.transcriptOnly) return isAllDay(m) ? [] : [afterRow(m, now, "transcript")];
+  if (m.flags?.transcriptOnly) return isAllDay(m) ? [] : [afterRow(m, now, "transcript")];
   if (isAllDay(m)) return [];
   const brief = briefRow(m, now);
   const write = afterRow(m, now, "writeUp");

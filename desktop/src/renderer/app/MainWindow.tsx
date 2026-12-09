@@ -131,7 +131,8 @@ export function MainWindow({
   useStartUpdates(update);
   useEffect(() => {
     setDecideOffScreen((heard) => {
-      if (!heard.reviewedCard) return;
+      const reviewedCard = heard.submission?.reviewedCard;
+      if (!reviewedCard) return;
       if (heard.verb === "revise" || heard.verb === "value") return;
       const decision = heard.verb;
       const by = heard.pressed ? "pressed" : "spoken";
@@ -139,11 +140,11 @@ export function MainWindow({
         heard.target,
         decision,
         by,
-        heard.edits,
-        heard.reviewedCard?.content_revision ?? 1,
+        heard.submission?.edits,
+        reviewedCard.content_revision ?? 1,
         undefined,
-        heard.draft,
-        heard.allowRecipients,
+        heard.submission?.draft,
+        heard.submission?.allowRecipients,
         spokenOf(heard),
       );
     });

@@ -76,13 +76,14 @@ export class FakeRoutines {
         return this.read(sentence);
       },
       saveRoutine: async (draft) => {
-        note(`save ${draft.id ?? "new"} ${draft.name}: ${draft.cadence}`);
-        const id = draft.id ?? `own-${this.routines.length + 1}`;
+        const editId = draft.editing?.id;
+        note(`save ${editId ?? "new"} ${draft.name}: ${draft.cadence}`);
+        const id = editId ?? `own-${this.routines.length + 1}`;
         const saved: Routine = {
           id,
           name: draft.name,
           does: draft.description,
-          instruction: draft.task,
+          editing: { instruction: draft.task },
           cadence: draft.cadence,
           builtIn: false,
           on: true,
@@ -91,7 +92,7 @@ export class FakeRoutines {
           hasRuns: true,
           runs: [],
         };
-        this.routines = draft.id
+        this.routines = editId
           ? this.routines.map((r) => (r.id === id ? { ...r, ...saved, runs: r.runs } : r))
           : [saved, ...this.routines];
         return null;
@@ -114,7 +115,7 @@ export class FakeRoutines {
           {
             id: `own-${id}`,
             name: changed?.name ?? offer.name,
-            area: offer.area ?? null,
+            display: { area: offer.area ?? null },
             does: changed?.description ?? offer.what,
             cadence: offer.cadence,
             builtIn: false,

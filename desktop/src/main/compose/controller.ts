@@ -197,9 +197,9 @@ export class ComposeController extends ComposeBase {
     const phase = this.phase;
     if (phase.kind === "working") {
       this.ports.resetGesture();
-      clearTimeout(phase.still);
-      phase.still = setTimeout(() => {
-        delete phase.still;
+      clearTimeout(phase.timers.still);
+      phase.timers.still = setTimeout(() => {
+        delete phase.timers.still;
         if (this.phase === phase) this.showWorking(phase);
       }, STILL_MS);
       this.showWorking(phase);
@@ -267,15 +267,20 @@ export class ComposeController extends ComposeBase {
         if (
           (current === phase ||
             (current.kind === "working" && current.context === phase.context)) &&
-          capture.image &&
-          capture.bounds
+          capture.picture?.kind === "image" &&
+          capture.picture.bounds
         )
-          this.ports.ring.show(capture.bounds);
+          this.ports.ring.show(capture.picture.bounds);
         return capture;
       })
       .catch((): Capture => ({}))
       .then((capture) =>
-        kept && !isNeverLookCapture(capture) && !capture.image && !capture.target ? kept : capture,
+        kept &&
+        !isNeverLookCapture(capture) &&
+        capture.picture?.kind !== "image" &&
+        !capture.targets?.insert
+          ? kept
+          : capture,
       );
   }
 
@@ -290,27 +295,33 @@ export class ComposeController extends ComposeBase {
       held: new HeldLine(null, (line) => {
         if (this.phase !== working) return;
         working.line = line === null ? null : shownLine(line);
-        const wait = working.heardUntil - Date.now();
-        clearTimeout(working.heardTimer);
+        const wait = working.heard.until - Date.now();
+        clearTimeout(working.timers.heard);
         if (working.line !== null && wait > 0)
-          working.heardTimer = setTimeout(() => {
+          working.timers.heard = setTimeout(() => {
             if (this.phase === working) this.showWorking(working);
           }, wait);
         else this.showWorking(working);
       }),
-      heard: heard?.trim() || null,
-      heardUntil: Date.now() + HEARD_MS,
+      timers: {},
+      heard: { text: heard?.trim() || null, until: Date.now() + HEARD_MS },
       going: false,
       app,
+      sessionId: null,
       early: [],
       stopRequested: false,
+      questions: [],
       drafted: [],
       stopHearing: () => undefined,
       context,
+      follow: false,
+      hasTarget: false,
+      seen: { state: "none" },
+      reviewed: false,
     };
     this.phase = working;
     this.syncKeys();
-    this.ports.capsule.show(thinking(working.heard));
+    this.ports.capsule.show(thinking(working.heard.text));
     return working;
   }
 
@@ -327,7 +338,7 @@ export class ComposeController extends ComposeBase {
     context?: Promise<Capture>;
     follow?: boolean;
   }): Promise<PressOutcome> {
-    if (!inAtlas && this.ports.needsNow && asksWhatNeedsMe(text)) return this.whatNeedsMe(app);
+    if (!inAtlas && asksWhatNeedsMe(text)) return this.whatNeedsMe(app);
     const working = this.working({ app, context, heard: text });
     working.follow = follow;
     const workingAt = Date.now();
@@ -337,33 +348,43 @@ export class ComposeController extends ComposeBase {
     if (!working.reviewed && !(await this.review(working, text))) return STOPPED;
     const stopLost = this.ports.engine.onLost(() => this.lost(working));
     working.stopHearing = stopLost;
-    const capture = onlyTheName({
-      ...(await (inAtlas ? this.ports.helper.captureScreen(app).catch(() => ({})) : context)),
-    });
+    const raw = await (inAtlas
+      ? this.ports.helper.captureScreen(app).catch((): Capture => ({}))
+      : context);
+    const capture = onlyTheName({ ...raw, ...(raw.page && { page: { ...raw.page } }) });
     if (this.phase !== working) return STOPPED;
     working.app = capture.app ?? app;
-    const selectionTarget = capture.selectionTarget ?? capture.target;
-    if (selectionTarget && !capture.selection) {
+    const selectionTarget = capture.targets?.selection ?? capture.targets?.insert;
+    if (selectionTarget && !capture.page?.selection) {
       const selection = await this.ports.helper
         .captureSelection(selectionTarget)
         .catch(() => undefined);
-      if (selection !== undefined) capture.selection = selection;
+      if (selection !== undefined) capture.page = { ...capture.page, selection };
       if (this.phase !== working) return STOPPED;
     }
     working.context = Promise.resolve(capture);
-    working.hasTarget = capture.target !== undefined;
-    if (capture.noImage === "screen_recording_denied" && !this.toldCantSee) {
+    working.hasTarget = capture.targets?.insert !== undefined;
+    if (
+      capture.picture?.kind === "none" &&
+      capture.picture.reason === "screen_recording_denied" &&
+      !this.toldCantSee
+    ) {
       this.toldCantSee = true;
       working.line = CANT_SEE;
     }
-    working.seen = inAtlas ? null : seenOf(capture);
-    if (working.seen?.state === "seen" && working.line === null)
+    working.seen = inAtlas ? { state: "none" } : (seenOf(capture) ?? { state: "none" });
+    if (working.seen.state === "seen" && working.line === null)
       working.line = lookingAt(working.seen.name);
     working.going = true;
-    const wait = working.heardUntil - Date.now();
-    if (working.line !== null && working.heard && wait > 0) {
-      this.ports.capsule.show({ kind: "working", going: true, line: null, heard: working.heard });
-      working.heardTimer = setTimeout(() => {
+    const wait = working.heard.until - Date.now();
+    if (working.line !== null && working.heard.text && wait > 0) {
+      this.ports.capsule.show({
+        kind: "working",
+        going: true,
+        line: null,
+        heard: working.heard.text,
+      });
+      working.timers.heard = setTimeout(() => {
         if (this.phase === working) this.showWorking(working);
       }, wait);
     } else this.showWorking(working);
@@ -391,17 +412,17 @@ export class ComposeController extends ComposeBase {
       pressedDetail({
         where: "app",
         look:
-          working.seen == null
+          working.seen.state === "none"
             ? "none"
             : working.seen.state === "seen"
               ? "picture"
               : working.seen.why,
-        follow: working.follow === true,
+        follow: working.follow,
         app: working.app,
       }),
     );
-    this.ports.beat?.("compose.working", sessionId, "", workingAt);
-    this.ports.beat?.("compose.sent", sessionId);
+    this.ports.beat("compose.working", sessionId, "", workingAt);
+    this.ports.beat("compose.sent", sessionId);
     for (const event of working.early.splice(0)) this.event(working, event);
     return { went: "press" };
   }
@@ -496,7 +517,7 @@ export class ComposeController extends ComposeBase {
 
   private event(working: Working, event: SessionEvent): void {
     if (this.phase !== working) return;
-    if (working.sessionId === undefined) {
+    if (working.sessionId === null) {
       working.early.push(event);
       return;
     }
@@ -506,12 +527,12 @@ export class ComposeController extends ComposeBase {
   }
 
   private finish(working: Working, done: MessageCompletePayload): void {
-    this.ports.beat?.(
+    this.ports.beat(
       "compose.answered",
-      working.sessionId ?? null,
+      working.sessionId,
       answeredDetail({
         status: done.status,
-        shown: working.questions?.length
+        shown: working.questions.length
           ? "questions"
           : // A card waits in Needs you, not here, with Atlas's window in front.
             working.drafted.some(stillWaiting) && !this.ports.atlasWindow.inFront()
@@ -535,7 +556,7 @@ export class ComposeController extends ComposeBase {
     const waiting = working.drafted.filter(stillWaiting);
     const proposed = working.drafted.length > 0;
     const line = draftedLine(working.drafted.length, waiting.length);
-    if (working.questions?.length) {
+    if (working.questions.length) {
       this.phase = {
         kind: "questions",
         app: working.app,
@@ -555,27 +576,31 @@ export class ComposeController extends ComposeBase {
       working.connect === undefined &&
       !done.acted &&
       !done.checked_in &&
-      working.hasTarget === true &&
+      working.hasTarget &&
       toTypeOf(done) !== false;
     const first = this.ports.atlasWindow.inFront() ? undefined : waiting[0];
     const timer = this.clock(first ? CARD_MS : readingMs(text || (line ?? "")));
-    const answer = {
-      kind: "answer" as const,
-      sessionId: working.sessionId ?? null,
+    const connect = working.connect && { name: working.connect.name, why: working.connect.why };
+    const visual = visualOf(done);
+    const answer: Answer = {
+      kind: "answer",
+      sessionId: working.sessionId,
       text,
       insertable,
       app: working.app,
       timer,
       line,
       context: working.context,
+      settled: false,
+      askMore: false,
+      openable: openableOf(done) && working.sessionId !== null,
+      sheet: {
+        ...(visual && { visual: { content: visual, bigger: biggerOf(done) } }),
+        ...(!first && connect && { connect }),
+      },
+      ...(first && { card: this.draftedCard(first, true) }),
     };
-    const connect = working.connect && { name: working.connect.name, why: working.connect.why };
-    const visual = visualOf(done);
-    if (visual) Object.assign(answer, { visual, ...(biggerOf(done) && { bigger: true as const }) });
-    if (openableOf(done) && answer.sessionId !== null) Object.assign(answer, { openable: true });
-    this.phase = first
-      ? { ...answer, card: this.draftedCard(first, true) }
-      : { ...answer, ...(connect && { connect }) };
+    this.phase = answer;
     this.showSeen(working);
     this.teachAskMore();
     this.armTab();
@@ -585,7 +610,7 @@ export class ComposeController extends ComposeBase {
 
   private async whatNeedsMe(app: string | null): Promise<PressOutcome> {
     const working = this.working({ app, context: Promise.resolve({}) });
-    const summary = this.ports.needsNow?.() ?? { count: 0, now: 0, items: [] };
+    const summary = this.ports.needsNow();
     const head = needsHead(summary);
     const first = summary.items[0];
     let card: ApprovalCard | null | undefined;
@@ -599,8 +624,8 @@ export class ComposeController extends ComposeBase {
     this.ports.capsule.cue("success");
     const text = card ? "" : needsText(first);
     const timer = this.clock(card ? CARD_MS : readingMs(`${head} ${text}`));
-    const answer = {
-      kind: "answer" as const,
+    const answer: Answer = {
+      kind: "answer",
       sessionId: null,
       text,
       insertable: false,
@@ -608,8 +633,13 @@ export class ComposeController extends ComposeBase {
       timer,
       line: head,
       context: Promise.resolve({}),
+      settled: false,
+      askMore: false,
+      openable: false,
+      sheet: {},
+      ...(card && { card: this.draftedCard(card, false) }),
     };
-    this.phase = card ? { ...answer, card: this.draftedCard(card, false) } : answer;
+    this.phase = answer;
     this.syncKeys();
     this.showAnswer();
     return { went: "press" };
@@ -646,7 +676,7 @@ export class ComposeController extends ComposeBase {
 
   private lost(working: Working): void {
     if (this.phase !== working) return;
-    if (working.sessionId !== undefined) {
+    if (working.sessionId !== null) {
       this.ports.capsule.show({ kind: "working", going: working.going, line: RECONNECTING });
       return;
     }
@@ -656,7 +686,7 @@ export class ComposeController extends ComposeBase {
 
   private stop(working: Working): void {
     if (working.dropWords) working.dropWords();
-    else if (working.sessionId === undefined) {
+    else if (working.sessionId === null) {
       working.stopRequested = true;
       working.stopHearing();
       this.ports.capsule.cue("cancel");
@@ -688,7 +718,7 @@ export class ComposeController extends ComposeBase {
       helper: this.ports.helper,
       clipboard: this.ports.clipboard,
       paste: this.ports.pasteKey,
-      target: capture.target ?? null,
+      target: capture.targets?.insert ?? null,
       active: () => this.phase === idle,
     });
     if (this.phase !== idle || !delivery) return;
@@ -705,7 +735,7 @@ export class ComposeController extends ComposeBase {
       return;
     }
     const where = phase.app ? ` in ${phase.app}` : "";
-    this.ports.beat?.("compose.typed", phase.sessionId, `${delivery.outcome}${where}`);
+    this.ports.beat("compose.typed", phase.sessionId, `${delivery.outcome}${where}`);
     this.ports.capsule.cue(delivery.outcome === "left_on_clipboard" ? "clipboard" : "success");
     this.ports.capsule.show(deliveredView(delivery, this.ports.pasteKey));
   }

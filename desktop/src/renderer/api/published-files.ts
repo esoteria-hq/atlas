@@ -17,14 +17,17 @@ export const openFile = (file: ArtifactView): OpenFile => ({
   id: file.id,
   name: file.name,
   kind: file.kind,
-  bytes: file.size,
-  mediaType: file.media_type,
-  retained: true,
-  verification: file.verification,
   at: new Date(file.created_at * 1000).toISOString(),
+  meta: {
+    bytes: file.size,
+    mediaType: file.media_type,
+    retained: true,
+    verification: file.verification,
+  },
   madeBy: { askSession: chatOf(file) },
-  driveFile: file.drive_file ?? null,
-  driveRemoved: file.drive_problem === "removed",
+  drive: file.drive_file
+    ? { file: file.drive_file, removed: file.drive_problem === "removed" }
+    : null,
 });
 
 const decoded = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));

@@ -58,10 +58,12 @@ describe("canary release channel", () => {
       current: "0.1.12",
       build: "b".repeat(40),
       builtAt: null,
-      channel: active,
-      onChannelChange: (next) => {
-        active = next;
-        persisted.push(next);
+      channel: {
+        current: active,
+        onChange: (next) => {
+          active = next;
+          persisted.push(next);
+        },
       },
       driver: {
         check: async () => {

@@ -569,7 +569,6 @@ describe("a failure whose reason has a fix", () => {
   it("never names an app the card didn't act through, though it shares the card's address", () => {
     const slack: Connector = {
       id: "connection-2",
-      connector: "slack",
       name: "Slack",
       monogram: "SL",
       shelf: "messaging",
@@ -577,15 +576,14 @@ describe("a failure whose reason has a fix", () => {
       reads: "",
       status: "need",
       connect: null,
-      account: "rowan@example.com in Esoteria",
+      identity: { connector: "slack", account: "rowan@example.com in Esoteria" },
     };
     const google: Connector = {
       ...slack,
       id: "connection-1",
-      connector: "google",
       name: "Google",
       status: "on",
-      account: "rowan@example.com",
+      identity: { connector: "google", account: "rowan@example.com" },
     };
     expect(lostAppOf(EMAIL.card, [google, slack])).toBeNull();
     expect(lostAppOf(CALENDAR.card, [google, slack])).toBeNull();
@@ -595,14 +593,15 @@ describe("a failure whose reason has a fix", () => {
     });
     expect(lostAppOf(EMAIL.card, [{ ...google, status: "need" }, slack])?.app.name).toBe("Google");
     expect(
-      lostAppOf(EMAIL.card, [{ ...google, status: "need", account: "dana@acme.com" }]),
+      lostAppOf(EMAIL.card, [
+        { ...google, status: "need", identity: { ...google.identity, account: "dana@acme.com" } },
+      ]),
     ).toBeNull();
   });
 
   it("offers Connect for an app with no connection left, never Try again alone", () => {
     const slackTile: Connector = {
       id: "slack",
-      connector: "slack",
       name: "Slack",
       monogram: "SL",
       shelf: "messaging",
@@ -610,14 +609,14 @@ describe("a failure whose reason has a fix", () => {
       reads: "",
       status: "off",
       connect: null,
+      identity: { connector: "slack" },
     };
     const google: Connector = {
       ...slackTile,
       id: "connection-1",
-      connector: "google",
       name: "Google",
       status: "on",
-      account: "rowan@example.com",
+      identity: { connector: "google", account: "rowan@example.com" },
     };
     expect(lostAppOf(SLACK.card, [google, slackTile])).toMatchObject({
       app: { name: "Slack" },

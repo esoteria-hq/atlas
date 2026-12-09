@@ -11,19 +11,6 @@ import { type AtlasSources, useSources } from "./sources";
 /** What someone is to the user, as their page says it. Unplaced (null) until Atlas can tell. */
 export type PersonRelationship = Exclude<PageRelationship, "unsure"> | null;
 
-/** Atlas's guess at what someone is, without proof, and the words behind it: a one-tap suggestion
- * while nobody says what they are. */
-export interface Guess {
-  relationship: Exclude<PersonRelationship, null>;
-  quote: string | null;
-}
-
-/** What a relationship rests on, and where it was found: your CRM among them. */
-export interface Evidence {
-  kind: "invoice" | "payment" | "contract" | "deal" | "thread" | "crm";
-  from?: "mail" | "meeting" | "file" | "record" | "crm";
-}
-
 /** Where the Rolodex files someone: a relationship's tab, one of the tabs sorting everyone else,
  * or (everyoneElse) no tab but Everyone. */
 export type Band =
@@ -40,65 +27,41 @@ export type Band =
   | "team"
   | "everyoneElse";
 
+/** Boolean flags classifying a person in the Rolodex. */
+interface PersonFlags {
+  colleague?: boolean;
+  /** Left out of every draft. */
+  doNotContact?: boolean;
+  /** Someone pitching the user. */
+  pitch?: boolean;
+}
+
+/** Rolodex placement, labels, activity, and open-deal summary for a person. */
+interface PersonProfile {
+  /** Where Atlas filed them, when it says: the page shows them there and works out nothing. */
+  band?: Band;
+  /** The last time they and the user were in touch (ISO). */
+  lastTouch?: string | null;
+  /** The user's own labels. */
+  tags?: string[];
+  openDeal?: { amount: number | null; currency: string | null };
+  flags?: PersonFlags;
+}
+
 export interface Person {
   /** Who they are in Atlas: links name them by it (a person may have no email). */
   id: string;
   /** Their main address, for showing ("" when they have none). */
   email: string;
   name: string | null;
-  /** Where Atlas filed them, when it says: the page shows them there and works out nothing. */
-  band?: Band;
+  relationship: PersonRelationship;
   title?: string | null;
   company?: string | null;
   companyDomain?: string | null;
-  relationship: PersonRelationship;
-  /** How it stands: a deal being negotiated, a former client, a deal won or lost, dead, a
-   * relationship gone dormant. */
-  status?: "active" | "negotiating" | "former" | "won" | "lost" | "dead" | "dormant" | null;
-  /** Atlas's first read of them, for a pitch. */
-  summary?: string | null;
-  /** Who owes what next, in Atlas's words: "You owe the pilot scope". */
-  openLoop?: string | null;
-  /** The last time they and the user were in touch (ISO). */
-  lastTouch?: string | null;
-  /** When they last met (a meeting that was held; ISO). */
-  lastMetAt?: string | null;
-  /** Quiet twelve days or more after both had written, when Atlas says; else worked out here. */
-  goingCold?: boolean;
-  /** Atlas met them but can't yet tell what they are. */
-  met?: boolean;
-  /** Someone who wrote in with something live to answer, whom Atlas can't place yet. */
-  actionable?: boolean;
-  unsorted?: boolean;
-  /** False when Atlas isn't sure of the relationship it found. */
-  relationshipConfident?: boolean;
-  /** The user said what they are. */
-  relationshipByRep?: boolean;
-  /** Atlas's guess while nobody says what they are, until the user takes it or says no. */
-  guess?: Guess | null;
-  evidence?: Evidence[];
-  nextStep?: string | null;
-  /** YYYY-MM-DD. */
-  nextStepDue?: string | null;
-  /** Whose move the next step is. */
-  nextStepWhose?: "user" | "them" | null;
-  openAmount?: number | null;
-  openCurrency?: string | null;
-  strength?: number | null;
-  colleague?: boolean;
-  teammate?: boolean;
-  /** Left out of every draft. */
-  doNotContact?: boolean;
   /** Their other addresses. */
   also?: string[];
-  /** The user's own labels. */
-  tags?: string[];
-  /** False when only one side has written. */
-  twoWay?: boolean | null;
-  lastOutreachAt?: string | null;
-  lastEngagedAt?: string | null;
-  /** Someone pitching the user. */
-  pitch?: boolean;
+  /** Rolodex tab, last touch, labels, open deal, and flags. */
+  profile?: PersonProfile;
 }
 
 export interface Reading {

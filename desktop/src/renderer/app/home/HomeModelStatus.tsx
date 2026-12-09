@@ -11,14 +11,15 @@ export function HomeModelStatus() {
   const navigator = useNavigator();
   if (alert?.kind !== "model") return null;
 
-  const action = alert.startsPlan
-    ? { label: "Start a plan", run: () => void window.atlas.account.startPlan() }
-    : alert.opensModel
-      ? {
-          label: alert.modelKind === "plan_limit" ? "Switch model" : "Open Settings › Models",
-          run: () => navigator.go("settings", { tab: "model" }),
-        }
-      : undefined;
+  const action =
+    alert.action === "start_plan"
+      ? { label: "Start a plan", run: () => void window.atlas.account.startPlan() }
+      : alert.action === "open_model"
+        ? {
+            label: alert.modelKind === "plan_limit" ? "Switch model" : "Open Settings › Models",
+            run: () => navigator.go("settings", { tab: "model" }),
+          }
+        : undefined;
 
   return (
     <div

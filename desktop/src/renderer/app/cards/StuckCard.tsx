@@ -23,7 +23,7 @@ import type {
   TaskView,
 } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
-import { useConnectors } from "../../api/connectors";
+import { connectorId, useConnectors } from "../../api/connectors";
 import { customLost, useCustomMcp } from "../../api/custom-mcp";
 import { EXECUTIONS } from "../../api/executions";
 import {
@@ -77,7 +77,7 @@ function useKind(work: ExecutionCard, fix: Fix): string {
   const customs = useCustomMcp().data?.connections ?? [];
   if (fix !== "connect") return FIX_KIND[fix];
   const connector = work.stuck?.fix === "connect" ? work.stuck.connector : null;
-  const app = connectors?.find((each) => (each.connector ?? each.id) === connector);
+  const app = connectors?.find((each) => connectorId(each) === connector);
   const had =
     work.origin.kind === "connection" ||
     app?.status === "on" ||

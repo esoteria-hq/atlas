@@ -13,7 +13,13 @@ const LINK_DAYS = [1, 7, 30] as const;
 
 export const sharesKey = (fileId: string) => ["shares", fileId] as const;
 
-type SharedFile = { id: string; name: string; kind?: string; driveFile?: DriveFileView | null };
+type SharedFile = {
+  id: string;
+  name: string;
+  kind?: string;
+  driveFile?: DriveFileView | null;
+  drive?: { file: DriveFileView } | null;
+};
 
 export function SharePanel({ file }: { file: SharedFile }) {
   const { id: fileId, name } = file;

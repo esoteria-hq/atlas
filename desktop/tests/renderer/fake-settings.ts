@@ -68,9 +68,19 @@ export const NO_UPDATER: UpdateState = {
   latest: null,
   available: false,
   tooOld: false,
+  tooOldBecause: null,
   checks: false,
   canUpdate: false,
   phase: "idle",
+  channel: "stable",
+  progress: null,
+  error: null,
+  minVersion: null,
+  currentBuild: null,
+  targetBuild: null,
+  latestNotes: null,
+  currentNotes: null,
+  justUpdated: false,
 };
 
 /** Main's update state behind the bridge, and the installs asked for. */

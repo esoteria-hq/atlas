@@ -151,7 +151,9 @@ function useArrived(shelves: BoardShelves, reads: BoardReads): ReadonlySet<strin
     setLast(runningNow);
   }
   return new Set(
-    reads.documents.flatMap((doc) => (doc.session && ended.has(doc.session) ? [doc.id] : [])),
+    reads.documents.flatMap((doc) =>
+      doc.attachment?.session && ended.has(doc.attachment.session) ? [doc.id] : [],
+    ),
   );
 }
 

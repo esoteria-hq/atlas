@@ -51,7 +51,7 @@ export function FileKeys({
   const showingShares = useStore($sharingNext) === file.id;
   const [placing, setPlacing] = useState(false);
   const [drive, setDrive] = useState<DrivePlace>();
-  const driveFile = file.driveFile;
+  const driveFile = file.drive?.file ?? null;
   const made = file.madeBy;
   const askSession = chat ?? (made && "askSession" in made ? made.askSession : undefined);
   const canvas = isCanvas(file);
@@ -99,7 +99,7 @@ export function FileKeys({
           </Button>
         )}
         {driveFile ? (
-          <DriveFileKey driveFile={driveFile} removed={file.driveRemoved} />
+          <DriveFileKey driveFile={driveFile} removed={file.drive?.removed} />
         ) : drive ? (
           <>
             <Button variant="ghost" size="sm" onClick={() => window.atlas.links.open(drive.url)}>
@@ -123,7 +123,7 @@ export function FileKeys({
             {placing ? "Saving to Drive…" : "Save to Drive"}
           </Button>
         )}
-        {file.retained && (
+        {file.meta.retained && (
           <Button
             variant="ghost"
             size="sm"
@@ -135,7 +135,7 @@ export function FileKeys({
             Share
           </Button>
         )}
-        {removable && file.retained && sources.deleteFile && (
+        {removable && file.meta.retained && sources.deleteFile && (
           <Button
             variant="ghost"
             size="sm"
@@ -166,7 +166,7 @@ export function FileKeys({
           </Button>
         )}
       </div>
-      {showingShares && file.retained && <SharePanel file={file} />}
+      {showingShares && file.meta.retained && <SharePanel file={file} />}
       {offline && !drive && !driveFile && (
         <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
           <Icon name="globe" size="xs" />

@@ -96,21 +96,21 @@ export function DocumentReader({
             <Pager step={open.later} word="Later" icon="right" onStep={onStep} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {doc.meetingId && (
+            {doc.meeting?.id && (
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => onOpenMeeting(doc.meetingId ?? "", !!doc.notAMeeting)}
+                onClick={() => onOpenMeeting(doc.meeting?.id ?? "", !!doc.meeting?.notAMeeting)}
               >
                 <Icon name="cal" size="xs" />
-                {doc.notAMeeting ? "Open in Calendar" : "Open the meeting"}
+                {doc.meeting.notAMeeting ? "Open in Calendar" : "Open the meeting"}
               </Button>
             )}
-            {doc.routine && (
+            {doc.origin?.routine && (
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigator.go("routines", { id: doc.routine?.id ?? "" })}
+                onClick={() => navigator.go("routines", { id: doc.origin?.routine?.id ?? "" })}
               >
                 <Icon name="repeat" size="xs" />
                 Open the routine
@@ -137,8 +137,12 @@ export function DocumentReader({
         </h1>
         {doc.line && <p className="m-0 text-row leading-[1.55] text-ink-3">{doc.line}</p>}
       </div>
-      {doc.file ? (
-        <DocumentFile id={doc.file} fromRoutine={!!doc.routine} session={doc.session} />
+      {doc.attachment?.file ? (
+        <DocumentFile
+          id={doc.attachment.file}
+          fromRoutine={!!doc.origin?.routine}
+          session={doc.attachment.session}
+        />
       ) : sections.length === 0 ? (
         <p className="m-0 text-faint text-ink-3">Atlas filed this document with no words in it.</p>
       ) : (

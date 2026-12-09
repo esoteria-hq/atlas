@@ -108,11 +108,15 @@ export function withEngineFiles<F extends { name: string }, S extends EngineRout
         id,
         name: file.name,
         kind: shown.kind,
-        mediaType: shown.mediaType,
-        ...(files.size ? { bytes: files.size(file) } : {}),
-        noPdfCopy: true,
-        preparedPicture: shown.preparedPicture,
         at: new Date().toISOString(),
+        meta: {
+          mediaType: shown.mediaType,
+          ...(files.size ? { bytes: files.size(file) } : {}),
+          preview: {
+            noPdfCopy: true,
+            ...(shown.preparedPicture ? { preparedPicture: true } : {}),
+          },
+        },
       };
       return opened;
     },

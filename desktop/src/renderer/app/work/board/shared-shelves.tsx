@@ -9,12 +9,12 @@ import { ReadTile } from "./ReadTile";
 import { Shelf } from "./Shelf";
 
 /** Opens a piece as Make's gallery does; a file Make leaves out opens its document or its chat. */
-export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "file">[] = []) {
+export function useOpenPiece(documents: readonly Pick<DocSummary, "id" | "attachment">[] = []) {
   const navigator = useNavigator();
   return (piece: Pick<Piece, "id" | "versions">) => {
     const face = piece.versions[0];
     if (!face || pieceKindOf(face)) return openPiece(navigator, piece.id);
-    const doc = documents.find((one) => one.file === face.id);
+    const doc = documents.find((one) => one.attachment?.file === face.id);
     if (doc) navigator.go("documents", { id: doc.id });
     else navigator.go("session", { id: face.session_id });
   };

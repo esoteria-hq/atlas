@@ -65,7 +65,7 @@ export function TranscriptTab({
           </Button>
         </div>
       )}
-      {record.transcriptOnly && record.turns.length === 0 && (
+      {record.transcript?.only && record.turns.length === 0 && (
         <p>No speech was found in this recording.</p>
       )}
       {captureCaveats(record, false).map((caveat) => (
@@ -90,7 +90,7 @@ export function TranscriptTab({
               {turn.speaker && (
                 <button
                   type="button"
-                  disabled={record.transcriptOnly && turn.speaker === "You"}
+                  disabled={record.transcript?.only && turn.speaker === "You"}
                   title={`Not ${turn.speaker}? Say who`}
                   onClick={() => setEdit({ from: turn.speaker ?? "", to: "" })}
                   className="text-left underline decoration-ink-4 decoration-dotted underline-offset-[3px] [@media(hover:hover)]:hover:decoration-ink"

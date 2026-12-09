@@ -97,37 +97,56 @@ export interface Backs {
   briefs?: boolean;
 }
 
-/** The one thing most in need of fixing, in the user's words. */
-export interface HealthAlert {
+/** What broke when Atlas's AI model can't run: its message, recovery action, and reset time. */
+export interface ModelHealthAlert {
+  kind: "model";
+  /** What broke: "Your free week's AI allowance is used up". */
+  text: string;
+  /** What it means or what to do. */
+  detail: string;
+  /** How many more need fixing besides it. */
+  others: number;
+  /** Recovery action offered on the banner: start a plan, open Settings › Models, or none. */
+  action: "start_plan" | "open_model" | null;
+  /** What class of model blocker stopped Atlas. */
+  modelKind: ModelProblemKind | null;
+  /** Unix seconds when a usage limit resets, when known (`modelKind === "plan_limit"`). */
+  resetsAt: number | null;
+}
+
+/** What broke when a connected app's sign-in stopped: Reconnect opens its drawer. */
+export interface ConnectionHealthAlert {
+  kind: "connection";
   /** What broke: "Atlas lost access to your Google mail". */
   text: string;
   /** What it means or what to do. */
   detail: string;
   /** How many more need fixing besides it. */
   others: number;
-  /** The connector whose sign-in stopped, when that is what broke: Reconnect opens it. */
-  connector?: string | null;
-  /** The app whose connection stopped, by its name ("Slack"), when that is what broke. */
+  /** The connector whose sign-in stopped: Reconnect opens it. */
+  connector: string | null;
+  /** The app whose connection stopped, by its name ("Slack"). */
   app?: string;
   /** As whom that connection worked ("dana@northwind.io in Northwind"): said in the line's
    * title and description, not drawn. */
   account?: string | null;
-  /** What broke: Atlas's AI model can't be called (`model`), a connection stopped (`connection`),
-   * or a Self-hosted Atlas's own Chrome can't start (`browser`). */
-  kind: "model" | "connection" | "browser";
+}
+
+/** What broke when a Self-hosted Atlas's own Chrome can't start. */
+export interface BrowserHealthAlert {
+  kind: "browser";
+  /** What broke: "Atlas can't browse here: ...". */
+  text: string;
+  /** What it means or what to do. */
+  detail: string;
+  /** How many more need fixing besides it. */
+  others: number;
   /** The command that fixes it, for the user to run on this computer: the line's key copies it. */
   command?: string;
-  /** The model is held because an invited guest's free week's AI allowance is used up: the line's
-   * key starts a plan, which lifts it. */
-  startsPlan?: boolean;
-  /** The model is held on the user's own AI: the line's key opens Settings › Models, which fixes
-   * it. */
-  opensModel?: boolean;
-  /** What class of model blocker stopped Atlas, when `kind === "model"`. */
-  modelKind?: ModelProblemKind | null;
-  /** Unix seconds when a usage limit resets, when known (`modelKind === "plan_limit"`). */
-  resetsAt?: number | null;
 }
+
+/** The one thing most in need of fixing, in the user's words. */
+export type HealthAlert = ModelHealthAlert | ConnectionHealthAlert | BrowserHealthAlert;
 
 export interface AtlasSources extends VaultSources, FeedbackSources {
   demonstrations(sessionId?: string | null): Promise<TeachingListResult>;

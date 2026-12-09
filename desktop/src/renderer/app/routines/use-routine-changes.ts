@@ -206,9 +206,9 @@ export function useSaveRoutine(onSaved: (id: string) => void) {
     );
     if (!saved.ok) return "Atlas couldn't save that routine just now. Try again.";
     if (saved.value) return saved.value;
-    if (routine.id) {
+    if (routine.editing?.id) {
       toast(`Saved ${routine.name}.`);
-      onSaved(routine.id);
+      onSaved(routine.editing.id);
     }
     await reread();
     return null;

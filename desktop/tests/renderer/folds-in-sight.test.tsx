@@ -152,8 +152,17 @@ const SLACK = {
   body: { kind: "slack.send", slack: MESSAGE },
 } as ApprovalCard;
 
-const slack = (id: string, status: Connector["status"]): Connector =>
-  ({ id, connector: "slack", name: "Slack", status, account: `${id}@x in W` }) as Connector;
+const slack = (id: string, status: Connector["status"]): Connector => ({
+  id,
+  name: "Slack",
+  monogram: "SL",
+  shelf: "chat",
+  what: "",
+  reads: "",
+  status,
+  connect: null,
+  identity: { connector: "slack", account: `${id}@x in W` },
+});
 
 const drawSlack = () =>
   draw(<SlackShown card={SLACK} slack={MESSAGE} off={{ takenOff: [], takeOff: null }} />);

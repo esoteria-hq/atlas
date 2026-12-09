@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MenuItemConstructorOptions } from "electron";
 import type { TrayPorts, TrayState } from "../../src/main/tray";
 import { createTray } from "../../src/main/tray";
+import { withoutUpdater } from "../../src/main/updater";
 import { SignInState } from "../../src/main/sign-in";
 import type { SocketConnectionState } from "../../src/shared/chat-socket";
 import { DEFAULT_KEYS } from "../../src/shared/keys";
@@ -84,15 +85,7 @@ function menu() {
     dictate: "idle",
     compose: "idle",
     meeting: { state: "idle" },
-    update: {
-      current: "0.1.0",
-      latest: null,
-      available: false,
-      tooOld: false,
-      checks: false,
-      canUpdate: false,
-      phase: "idle",
-    },
+    update: withoutUpdater("0.1.0"),
   };
   const ports: TrayPorts = {
     state: () => state,

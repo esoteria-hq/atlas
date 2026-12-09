@@ -6,6 +6,19 @@ import { byCurrency, figureList, money, preciseMoney } from "../../shared/money"
 import { followed } from "./followed-pages";
 import { type AtlasSources, useSources } from "./sources";
 
+/** Who supplied the figure: the user ("You said"), Atlas's own estimate (never summed), or a
+ * Rolodex deal (deduplicated by deal id). */
+type CardWorthBy =
+  { kind: "user"; deal?: string } | { kind: "estimate" } | { kind: "deal"; deal: string };
+
+/** How a figure was worked out and where the numbers came from. */
+interface CardWorthNote {
+  /** How it was worked out, in plain arithmetic: "120 seats x $187.50 a year". */
+  how?: string;
+  /** Where the numbers came from: "the Globex contract in Drive, signed Mar 2025". */
+  source?: string;
+}
+
 export interface CardWorth {
   /** The figure in dollars; 0 for a figure in another currency (`other`), so no total adds it. */
   usd: number;
@@ -15,18 +28,12 @@ export interface CardWorth {
   book: Book;
   /** What the figure rests on, in a few words: "the Globex renewal". */
   basis: string;
-  /** How it was worked out, in plain arithmetic: "120 seats x $187.50 a year". */
-  how?: string;
-  /** Where the numbers came from: "the Globex contract in Drive, signed Mar 2025". */
-  source?: string;
+  /** How it was worked out and where the numbers came from. */
+  note?: CardWorthNote;
   /** A figure in another currency (a deal in euros): its amount and ISO code, shown as it is. */
   other?: Money;
-  /** The user's own figure, which replaced Atlas's: the card says "You said". */
-  yours?: boolean;
-  /** The Rolodex deal it rests on, so a total counts each deal once. */
-  deal?: string;
-  /** Atlas's own estimate, with no open deal behind it: the line says so, and no total adds it. */
-  estimate?: boolean;
+  /** Provenance of the figure: user override, Atlas's estimate, or deal-backed. */
+  by?: CardWorthBy;
 }
 
 export interface Money {
@@ -38,15 +45,23 @@ export interface Money {
 export function worthFrom(wire: WireWorth): CardWorth {
   const amount = wire.amount_cents / 100;
   const usd = wire.currency.toUpperCase() === "USD";
+  const note: CardWorthNote = {
+    ...(wire.how ? { how: wire.how } : {}),
+    ...(wire.source ? { source: wire.source } : {}),
+  };
+  const by: CardWorthBy | undefined =
+    wire.by === "rep"
+      ? { kind: "user", ...(wire.deal_id ? { deal: wire.deal_id } : {}) }
+      : wire.deal_id
+        ? { kind: "deal", deal: wire.deal_id }
+        : undefined;
   return {
     usd: usd ? amount : 0,
     book: wire.book,
     basis: wire.basis,
-    how: wire.how,
-    ...(wire.source ? { source: wire.source } : {}),
+    ...(note.how || note.source ? { note } : {}),
     ...(usd ? {} : { other: { amount, currency: wire.currency.toUpperCase() } }),
-    ...(wire.by === "rep" ? { yours: true } : {}),
-    ...(wire.deal_id ? { deal: wire.deal_id } : {}),
+    ...(by ? { by } : {}),
   };
 }
 
@@ -54,14 +69,17 @@ export function worthFrom(wire: WireWorth): CardWorth {
 export function worthFromEstimate(estimate: WorthEstimate, book: Book): CardWorth {
   const amount = estimate.amount_cents / 100;
   const usd = estimate.currency.toUpperCase() === "USD";
+  const note: CardWorthNote = {
+    ...(estimate.how ? { how: estimate.how } : {}),
+    ...(estimate.source ? { source: estimate.source } : {}),
+  };
   return {
     usd: usd ? amount : 0,
     book,
     basis: estimate.basis,
-    how: estimate.how,
-    ...(estimate.source ? { source: estimate.source } : {}),
+    ...(note.how || note.source ? { note } : {}),
     ...(usd ? {} : { other: { amount, currency: estimate.currency.toUpperCase() } }),
-    estimate: true,
+    by: { kind: "estimate" },
   };
 }
 
@@ -88,8 +106,8 @@ export function worthOf(card: ApprovalCard): CardWorth | undefined {
           ? null
           : f.remaining_cents / 100,
       cadence: f.cadence ?? "once",
-      how: f.assessment?.reason,
-      deal: f.outcome_id ?? card.id,
+      ...(f.assessment?.reason ? { note: { how: f.assessment.reason } } : {}),
+      by: { kind: "deal", deal: f.outcome_id ?? card.id },
       ...(f.currency === "USD"
         ? {}
         : { other: { amount: f.amount_cents / 100, currency: f.currency } }),
@@ -162,13 +180,18 @@ export const hasMoney = (tally: Tally, book: Book): boolean =>
 /** "$22,500", "$1,172.50": dollars to the cent. */
 export const usd = (n: number) => preciseMoney(Math.round(n * 100), "USD");
 
+function dealOf(w: CardWorth): string | undefined {
+  return w.by && "deal" in w.by ? w.by.deal : undefined;
+}
+
 function eachDealOnce(worths: readonly (CardWorth | undefined)[]): CardWorth[] {
   const seen = new Set<string>();
   return worths.filter((w): w is CardWorth => {
     if (!w) return false;
-    if (!w.deal) return true;
-    if (seen.has(w.deal)) return false;
-    seen.add(w.deal);
+    const deal = dealOf(w);
+    if (!deal) return true;
+    if (seen.has(deal)) return false;
+    seen.add(deal);
     return true;
   });
 }
@@ -195,7 +218,7 @@ export function groupWorth(cards: readonly ApprovalCard[]): CardWorth | undefine
     basis: "",
     ...(first.cadence ? { cadence: first.cadence } : {}),
     ...(first.other ? { other: { amount, currency: first.other.currency } } : {}),
-    ...(worths.every((w) => w.yours) ? { yours: true } : {}),
+    ...(worths.every((w) => w.by?.kind === "user") ? { by: { kind: "user" } } : {}),
   };
 }
 

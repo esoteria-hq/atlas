@@ -61,8 +61,7 @@ it("labels Home sections Updates and Meetings without eye icons, and starts a ch
       end: soonEnd,
       attendees: ["akash@esoteria.ai"],
       brief: { state: "ready" },
-      writeUp: { state: "absent" },
-      transcript: { state: "absent" },
+      recording: { writeUp: { state: "absent" }, transcript: { state: "absent" } },
     },
   ]);
 

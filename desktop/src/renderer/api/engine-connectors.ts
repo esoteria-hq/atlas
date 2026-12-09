@@ -48,7 +48,7 @@ import {
   signsInNow,
   type WhatItRead,
 } from "./connectors";
-import type { AtlasSources, HealthAlert } from "./sources";
+import type { AtlasSources, HealthAlert, ModelHealthAlert } from "./sources";
 import { every } from "../lib/timers";
 
 /** The sources that come from the engine in every build, sample data or not. */
@@ -439,8 +439,9 @@ async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
       detail: "Start a plan and Atlas carries on where it left off.",
       others: 0,
       kind: "model",
+      action: "start_plan",
       modelKind: "allowance_used",
-      startsPlan: true,
+      resetsAt: null,
     };
   if (kind === "plan_limit") {
     const view = await engine.request("model_key.get", {}).catch(() => null);
@@ -451,9 +452,9 @@ async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
       detail: `${resetLine}Background work is paused until then, or switch models in Settings › Models.`,
       others: 0,
       kind: "model",
+      action: fix === "yours" ? "open_model" : null,
       modelKind: "plan_limit",
       resetsAt: resets_at ?? null,
-      opensModel: fix === "yours",
     };
   }
   if (fix === "yours")
@@ -462,13 +463,16 @@ async function modelHealth(engine: EngineClient): Promise<HealthAlert | null> {
       others: 0,
       kind: "model",
       modelKind: kind ?? null,
+      resetsAt: null,
     };
   return {
     text: "Atlas can't reach its AI model",
     detail: `${problem} Atlas holds its work meanwhile and carries on by itself once it's fixed.`,
     others: 0,
     kind: "model",
+    action: null,
     modelKind: kind ?? "model_error",
+    resetsAt: null,
   };
 }
 
@@ -517,19 +521,19 @@ async function browserHealth(engine: EngineClient): Promise<HealthAlert | null> 
 async function heldOnYours(
   engine: EngineClient,
   problem: string,
-): Promise<Pick<HealthAlert, "text" | "detail" | "opensModel">> {
+): Promise<Pick<ModelHealthAlert, "text" | "detail" | "action">> {
   const view = await engine.request("model_key.get", {}).catch(() => null);
   const on = view ? heldOn(view) : "key";
   const carriesOn = "Atlas holds its work meanwhile and carries on by itself once it can.";
   if (on === "no-ai")
-    return { text: NO_AI.title, detail: `${NO_AI.choices} ${carriesOn}`, opensModel: true };
+    return { text: NO_AI.title, detail: `${NO_AI.choices} ${carriesOn}`, action: "open_model" };
   const [named, why] = problem.split(/: (.*)/s);
   if (on === "subscription" && why)
-    return { text: named ?? problem, detail: `${why} ${carriesOn}`, opensModel: true };
+    return { text: named ?? problem, detail: `${why} ${carriesOn}`, action: "open_model" };
   return {
     text: "Atlas needs your AI key",
     detail: `${problem} Atlas holds its work meanwhile and carries on by itself once a key works.`,
-    opensModel: true,
+    action: "open_model",
   };
 }
 
@@ -571,37 +575,48 @@ export function connectorsRead(
   return {
     shelves,
     connectors: connectors.flatMap((c): Connector[] => {
+      const signInProblem =
+        problem?.provider === c.id ? { text: problem.text, adminLink: problem.admin_link } : null;
       const tile = {
-        signInProblem:
-          problem?.provider === c.id ? { text: problem.text, adminLink: problem.admin_link } : null,
         name: c.name,
         monogram: c.name.slice(0, 2).toUpperCase(),
         shelf: c.shelf,
         what: c.what,
-        why: c.why ?? null,
         reads: c.reads,
-        mayDraft: c.may_draft,
         connect: howItConnects(c, relayPort),
+        copy: {
+          why: c.why ?? null,
+          mayDraft: c.may_draft,
+        },
+        issue: { signInProblem },
       };
       const offered = c.offered || (c.connects_by !== "key" && !!c.own_app);
       if (!c.connections.length) return offered ? [{ ...tile, id: c.id, status: "off" }] : [];
       return c.connections.map((connection) => ({
         ...tile,
         id: connection.id,
-        connector: c.id,
         status: connection.state === "connected" ? "on" : "need",
-        note: connection.state === "connected" ? connection.notice : "needs reconnecting",
-        account: account(connection),
-        connectedBy: connection.connected_by,
-        problem: connection.problem,
-        workspace: place(connection),
-        member:
-          connection.workspace || connection.crm_account
-            ? [connection.name, connection.address].filter(Boolean).join(" · ")
-            : null,
-        products: c.connects_by === "sign_in" && SIGN_INS[c.id].ticks ? connection.products : null,
-        answers: connection.settings,
-        spine: mailboxes.length === 1 && mailboxes[0]?.id === connection.id,
+        identity: {
+          connector: c.id,
+          account: account(connection),
+          connectedBy: connection.connected_by,
+          workspace: place(connection),
+          member:
+            connection.workspace || connection.crm_account
+              ? [connection.name, connection.address].filter(Boolean).join(" · ")
+              : null,
+        },
+        access: {
+          products:
+            c.connects_by === "sign_in" && SIGN_INS[c.id].ticks ? connection.products : null,
+          answers: connection.settings,
+          spine: mailboxes.length === 1 && mailboxes[0]?.id === connection.id,
+        },
+        issue: {
+          signInProblem,
+          note: connection.state === "connected" ? connection.notice : "needs reconnecting",
+          problem: connection.problem,
+        },
       }));
     }),
   };

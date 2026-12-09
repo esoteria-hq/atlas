@@ -381,7 +381,7 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
   const { open, setOpen, asking, setAsking, switches } = page;
   const close = () => setOpen(null);
   const runsOf = open?.what === "runs" ? page.rows?.find((r) => r.id === open.id) : undefined;
-  const runsTrigger = runsOf?.trigger ?? null;
+  const runsTrigger = runsOf?.schedule?.trigger ?? null;
   return (
     <>
       {runsOf && (
@@ -401,16 +401,18 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
             !runsOf.builtIn && runsTrigger
               ? (instruction) =>
                   page.save({
-                    id: runsOf.id,
-                    revision: runsOf.revision,
-                    on: runsOf.on,
+                    editing: {
+                      id: runsOf.id,
+                      revision: runsOf.editing?.revision,
+                      on: runsOf.on,
+                      preserveMemory: true,
+                    },
                     name: runsOf.name,
                     task: instruction,
                     description: runsOf.does,
                     trigger: runsTrigger,
-                    endsAt: runsOf.endsAt ?? null,
+                    endsAt: runsOf.schedule?.endsAt ?? null,
                     cadence: runsOf.cadence,
-                    preserveMemory: true,
                   })
               : undefined
           }

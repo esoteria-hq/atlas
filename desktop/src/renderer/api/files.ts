@@ -11,12 +11,34 @@ import { EngineError } from "../../shared/engine-client";
 import { useQuery } from "@tanstack/react-query";
 import { type AtlasSources, useSources } from "./sources";
 
+/** A file's Drive file and whether Atlas last found it removed from the user's drive. */
+interface OpenFileDrive {
+  file: DriveFileView;
+  removed: boolean;
+}
+
+/** Preview hints for files read directly rather than from a retained PDF/image copy. */
+interface OpenFilePreview {
+  /** Atlas has no PDF copy of it (a file the user sent, a card file): a workbook whose sheets the
+   * engine can't read shows its words instead. */
+  noPdfCopy?: boolean;
+  /** The pane draws it from the engine's copy of it (`filePicture`): a picture Chromium can't
+   * draw from its bytes, an iPhone's HEIC or HEIF, a TIFF. Download still saves its bytes. */
+  preparedPicture?: boolean;
+}
+
+/** Format, size, retention, verification, and preview metadata for an open file. */
+interface OpenFileMeta {
+  mediaType?: string;
+  bytes?: number;
+  retained?: boolean;
+  verification?: ArtifactVerification | null;
+  preview?: OpenFilePreview;
+}
+
 export interface OpenFile {
   id: string;
   name: string;
-  mediaType?: string;
-  retained?: boolean;
-  verification?: ArtifactVerification | null;
   /** What its preview draws: its pages, an Office file's PDF, its words, a picture, a player
    * (video, or a recording), or nothing. */
   kind:
@@ -30,22 +52,14 @@ export interface OpenFile {
     | "canvas"
     | "doc"
     | "other";
-  /** Atlas has no PDF copy of it (a file the user sent, a card file): a workbook whose sheets the
-   * engine can't read shows its words instead. */
-  noPdfCopy?: boolean;
-  /** The pane draws it from the engine's copy of it (`filePicture`): a picture Chromium can't
-   * draw from its bytes, an iPhone's HEIC or HEIF, a TIFF. Download still saves its bytes. */
-  preparedPicture?: boolean;
   /** When Atlas made it (ISO). */
   at: string;
-  bytes?: number;
+  meta: OpenFileMeta;
   /** For an ask the user made (the session it was asked in), or by a routine (its name). */
   madeBy?: { askSession: string } | { routine: string };
   /** Its Drive file, the user's own in their Atlas folder, when it was placed as one: its keys open
    * it there instead of Save to Drive. */
-  driveFile?: DriveFileView | null;
-  /** Atlas last found its Drive file removed from the user's drive: its keys say so. */
-  driveRemoved?: boolean;
+  drive?: OpenFileDrive | null;
 }
 
 /** A file as Download saves it: its bytes, the name it saves as when not the file's own (a Google

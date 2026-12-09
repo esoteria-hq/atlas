@@ -2,7 +2,15 @@
 import type { TrailBy, TrailRecord as WireRecord } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import type { AtlasSources } from "./sources";
-import type { Link, TrailEntry } from "./trail";
+import type {
+  Link,
+  TrailAttribution,
+  TrailDisplay,
+  TrailEntry,
+  TrailFlags,
+  TrailReceipt,
+  TrailValue,
+} from "./trail";
 import { worthFrom } from "./worth";
 
 export type TrailFromEngine = "trail" | "markTrailRead";
@@ -19,29 +27,33 @@ function linkOf(link: WireRecord["link"]): Link | undefined {
   return link.id ? { to: link.to, id: link.id } : undefined;
 }
 
-function byOf(by: TrailBy): NonNullable<TrailEntry["by"]> {
+function byOf(by: TrailBy): NonNullable<TrailAttribution["by"]> {
   return { kind: by.kind, ...(by.name ? { name: by.name } : {}) };
 }
 
 export function recordOf(wire: WireRecord): TrailEntry {
-  return {
-    id: wire.id,
-    kind: wire.kind,
-    at: wire.at === null ? null : new Date(wire.at * 1000).toISOString(),
-    text: wire.text,
+  const link = linkOf(wire.link);
+  const display: TrailDisplay = {
     ...(wire.detail ? { detail: wire.detail } : {}),
     ...(wire.live ? { live: wire.live } : {}),
     ...(wire.origin ? { from: wire.origin } : {}),
-    ...(linkOf(wire.link) ? { link: linkOf(wire.link) } : {}),
-    ...(wire.run ? { inboxRun: wire.run } : {}),
+    ...(link ? { link } : {}),
+    ...(wire.covers && wire.covers > 1 ? { covers: wire.covers } : {}),
+  };
+  const flags: TrailFlags = {
     ...(wire.out ? { out: true } : {}),
+    ...(wire.seen ? {} : { unseen: true }),
+    ...(wire.went_without_card ? { wentWithoutCard: true } : {}),
+    ...(wire.done_for_you ? { doneForYou: true } : {}),
+  };
+  const attribution: TrailAttribution = {
     ...(wire.by ? { by: byOf(wire.by) } : {}),
-    ...(wire.financial ? { financial: wire.financial } : {}),
-    ...(wire.answer
-      ? { worth: "answer" as const }
-      : wire.value && !wire.financial
-        ? { worth: worthFrom(wire.value) }
-        : {}),
+    ...(wire.run ? { inboxRun: wire.run } : {}),
+    ...(wire.yes_word ? { yes: wire.yes_word } : {}),
+    ...(wire.undo ? { undo: wire.undo } : {}),
+    ...(wire.area ? { area: wire.area } : {}),
+  };
+  const receipt: TrailReceipt = {
     ...(wire.sent
       ? {
           sent: {
@@ -52,14 +64,26 @@ export function recordOf(wire: WireRecord): TrailEntry {
         }
       : {}),
     ...(wire.opens ? { opens: wire.opens } : {}),
-    ...(wire.seen ? {} : { unseen: true }),
-    ...(wire.went_without_card ? { wentWithoutCard: true } : {}),
-    ...(wire.done_for_you ? { doneForYou: true } : {}),
     ...(wire.changed?.length ? { changed: wire.changed } : {}),
-    ...(wire.covers && wire.covers > 1 ? { covers: wire.covers } : {}),
-    ...(wire.yes_word ? { yes: wire.yes_word } : {}),
-    ...(wire.undo ? { undo: wire.undo } : {}),
-    ...(wire.area ? { area: wire.area } : {}),
+  };
+  const value: TrailValue = {
+    ...(wire.financial ? { financial: wire.financial } : {}),
+    ...(wire.answer
+      ? { worth: "answer" as const }
+      : wire.value && !wire.financial
+        ? { worth: worthFrom(wire.value) }
+        : {}),
+  };
+  return {
+    id: wire.id,
+    kind: wire.kind,
+    at: wire.at === null ? null : new Date(wire.at * 1000).toISOString(),
+    text: wire.text,
+    ...(Object.keys(display).length ? { display } : {}),
+    ...(Object.keys(flags).length ? { flags } : {}),
+    ...(Object.keys(attribution).length ? { attribution } : {}),
+    ...(Object.keys(receipt).length ? { receipt } : {}),
+    ...(Object.keys(value).length ? { value } : {}),
   };
 }
 

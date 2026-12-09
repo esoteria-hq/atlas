@@ -189,7 +189,7 @@ export function meetingAsk(page: {
 }
 
 function afterTheCall(record: MeetingRecord): { asks?: readonly AskChip[] } {
-  return record.read ? {} : { asks: [] };
+  return record.review?.read ? {} : { asks: [] };
 }
 
 const saysNothing = (line: string, name: string): boolean => {

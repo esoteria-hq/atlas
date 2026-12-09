@@ -6,36 +6,47 @@ import type { DocSummary } from "./documents";
 import type { AtlasSources } from "./sources";
 
 const iso = (at: number) => new Date(at * 1000).toISOString();
-const summary = (d: WireDocument): DocSummary => ({
-  id: d.id,
-  kind: d.kind,
-  title: d.title,
-  line: d.preview ?? "",
-  ...(d.made_in ? { from: d.made_in } : {}),
-  ...(d.page ? { page: true } : {}),
-  at: iso(d.created_at),
-  forDate: d.for_date,
-  readAt: d.read_at == null ? null : iso(d.read_at),
-  meetingId: d.meeting_id,
-  taskId: d.task_id,
-  startsAt: d.starts_at ?? undefined,
-  ...(d.file_id ? { file: d.file_id } : {}),
-  ...(d.session_id ? { session: d.session_id } : {}),
-  ...(d.area ? { area: d.area } : {}),
-  ...(d.skill_id ? { skillId: d.skill_id } : {}),
-  ...(d.routine_id ? { routine: { id: d.routine_id, name: d.made_in ?? "" } } : {}),
-  ...(d.sources?.length
-    ? {
-        sources: {
-          records: d.sources.map((s) => ({
-            title: s.title,
-            ...(s.detail ? { detail: s.detail } : {}),
-          })),
-          more: d.more_sources ?? 0,
-        },
-      }
-    : {}),
-});
+const summary = (d: WireDocument): DocSummary => {
+  const meeting = {
+    ...(d.meeting_id != null ? { id: d.meeting_id } : {}),
+    ...(d.starts_at ? { startsAt: d.starts_at } : {}),
+  };
+  const origin = {
+    ...(d.made_in ? { from: d.made_in } : {}),
+    ...(d.task_id ? { taskId: d.task_id } : {}),
+    ...(d.area ? { area: d.area } : {}),
+    ...(d.skill_id ? { skillId: d.skill_id } : {}),
+    ...(d.routine_id ? { routine: { id: d.routine_id, name: d.made_in ?? "" } } : {}),
+  };
+  const attachment = {
+    ...(d.file_id ? { file: d.file_id } : {}),
+    ...(d.session_id ? { session: d.session_id } : {}),
+    ...(d.page ? { page: true } : {}),
+  };
+  return {
+    id: d.id,
+    kind: d.kind,
+    title: d.title,
+    line: d.preview ?? "",
+    at: iso(d.created_at),
+    forDate: d.for_date,
+    readAt: d.read_at == null ? null : iso(d.read_at),
+    ...(Object.keys(meeting).length ? { meeting } : {}),
+    ...(Object.keys(origin).length ? { origin } : {}),
+    ...(Object.keys(attachment).length ? { attachment } : {}),
+    ...(d.sources?.length
+      ? {
+          sources: {
+            records: d.sources.map((s) => ({
+              title: s.title,
+              ...(s.detail ? { detail: s.detail } : {}),
+            })),
+            more: d.more_sources ?? 0,
+          },
+        }
+      : {}),
+  };
+};
 
 export function engineDocuments(
   engine: EngineClient,

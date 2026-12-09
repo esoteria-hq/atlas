@@ -11,6 +11,43 @@ import type { Link } from "./trail";
  * document from a chat. */
 export type DocKind = "morning" | "document" | "routine" | "atlas" | "pre" | "post";
 
+/** Meeting metadata on a meeting brief or write-up document. */
+interface DocMeeting {
+  /** The meeting a brief or write-up is for (its calendar entry, for one that was no meeting). */
+  id?: string | null;
+  /** A meeting document's meeting start (ISO). */
+  startsAt?: string;
+  /** A brief Atlas wrote for something that turned out to be no meeting: it reads as a Document. */
+  notAMeeting?: boolean;
+}
+
+/** Where a document came from: its chat, routine, work area, task, or skill. */
+interface DocOrigin {
+  /** Where it came from, as the user knows it: its chat's name, its routine's, or the heading of
+   * the card of Atlas's own work that made it. */
+  from?: string;
+  /** The work that wrote it (a brief's run), whose result card carries it. */
+  taskId?: string;
+  /** The routine whose run made a routine report. */
+  routine?: { id: string; name: string };
+  /** The skill that wrote it, as the engine names it: an area page places the document by it. Never
+   * shown. */
+  skillId?: string;
+  /** The work area of that work's chat, as the engine says; absent for none. */
+  area?: NonNullable<DocumentSummary["area"]>;
+}
+
+/** Published file or session attachment carried by a document. */
+interface DocAttachment {
+  /** The published file behind a chat or routine document, previewed in the reader. */
+  file?: string;
+  /** The session of the work a file document belongs to: a chat document's chat, which Open the
+   * chat opens even when a Subagent of that chat made the file. */
+  session?: string;
+  /** A web page or a Canvas (a dashboard), which has its own icon. */
+  page?: boolean;
+}
+
 export interface DocSummary {
   id: string;
   kind: DocKind;
@@ -18,11 +55,6 @@ export interface DocSummary {
   title: string;
   /** One line under the title on what it says; may be empty. */
   line: string;
-  /** Where it came from, as the user knows it: its chat's name, its routine's, or the heading of
-   * the card of Atlas's own work that made it. */
-  from?: string;
-  /** A web page or a Canvas (a dashboard), which has its own icon. */
-  page?: boolean;
   /** Up to three points Home's card shows. */
   points?: string[];
   /** When Atlas wrote it (ISO). */
@@ -31,26 +63,12 @@ export interface DocSummary {
   forDate: string;
   /** When the user first opened it (ISO); null while unread. */
   readAt: string | null;
-  /** A meeting document's meeting start (ISO). */
-  startsAt?: string;
-  /** A brief Atlas wrote for something that turned out to be no meeting: it reads as a Document. */
-  notAMeeting?: boolean;
-  /** The meeting a brief or write-up is for (its calendar entry, for one that was no meeting). */
-  meetingId?: string | null;
-  /** The work that wrote it (a brief's run), whose result card carries it. */
-  taskId?: string;
-  /** The published file a document from a chat, or a routine's report, is: the reader previews it. */
-  file?: string;
-  /** The session of the work a file document belongs to: a chat document's chat, which Open the
-   * chat opens even when a Subagent of that chat made the file. */
-  session?: string;
-  /** The work area of that work's chat, as the engine says; absent for none. */
-  area?: NonNullable<DocumentSummary["area"]>;
-  /** The routine whose run made a routine report. */
-  routine?: { id: string; name: string };
-  /** The skill that wrote it, as the engine names it: an area page places the document by it. Never
-   * shown. */
-  skillId?: string;
+  /** Meeting metadata when the document is a meeting brief or write-up. */
+  meeting?: DocMeeting;
+  /** Origin metadata: source label, task, routine, skill, and work area. */
+  origin?: DocOrigin;
+  /** Published file, chat session, and page flag for file-backed documents. */
+  attachment?: DocAttachment;
   /** Where Atlas read it from, how many more besides, and when it last checked. */
   sources?: { records: SourceRecord[]; more: number; checkedAt?: string };
 }

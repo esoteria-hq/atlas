@@ -21,7 +21,7 @@ export function DocRow({
 }) {
   const read = doc.readAt !== null;
   const heading = headingOf(doc);
-  const line = doc.line || doc.from || "";
+  const line = doc.line || doc.origin?.from || "";
   return (
     <HomeRow
       listKey={`doc:${doc.id}`}
@@ -35,7 +35,7 @@ export function DocRow({
       line={line || undefined}
       end={<span className="text-faint text-ink-3 tabular-nums">{when}</span>}
       label={unreadName(heading, !read)}
-      description={[topLine(doc), doc.from, doc.line, when].filter(Boolean).join(", ")}
+      description={[topLine(doc), doc.origin?.from, doc.line, when].filter(Boolean).join(", ")}
       onOpen={() => onOpen(doc.id)}
     />
   );

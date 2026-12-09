@@ -75,7 +75,6 @@ const sayingNotWent = (card: ApprovalCard, notWent: string): ApprovalCard => {
 
 const connector = (id: string, name: string, status: Connector["status"] = "on"): Connector => ({
   id,
-  connector: name.toLowerCase(),
   name,
   monogram: name.slice(0, 2).toUpperCase(),
   shelf: "messaging",
@@ -83,6 +82,7 @@ const connector = (id: string, name: string, status: Connector["status"] = "on")
   reads: "",
   status,
   connect: null,
+  identity: { connector: name.toLowerCase() },
 });
 
 function slackEngine({ lost = false } = {}) {

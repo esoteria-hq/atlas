@@ -25,7 +25,9 @@ let routines: Routine[] = [
     does: "Reads the six market sources and writes the market page.",
     cadence: "every Monday at 7 am",
     next: on(untilNext(1), 7),
-    runs: [{ at: on(sinceLast(1), 7, 2), status: "ran", said: "Wrote the market page" }],
+    runs: [
+      { at: on(sinceLast(1), 7, 2), status: "ran", output: { said: "Wrote the market page" } },
+    ],
   }),
   routine({
     id: "own-pipeline",
@@ -33,7 +35,7 @@ let routines: Routine[] = [
     does: "Checks the pipeline for deals with no next step, and writes it up.",
     cadence: "every weekday at 7 am",
     next: on(1, 7),
-    runs: [{ at: on(0, 7), status: "ran", said: "Four deals with no next step" }],
+    runs: [{ at: on(0, 7), status: "ran", output: { said: "Four deals with no next step" } }],
   }),
   routine({
     id: "own-team",
@@ -41,7 +43,13 @@ let routines: Routine[] = [
     does: "Sends your team the week's numbers.",
     cadence: "every Friday at 4 pm",
     next: on(untilNext(5), 16),
-    runs: [{ at: on(sinceLast(5), 17), status: "ran", said: "Sent the team the week's numbers" }],
+    runs: [
+      {
+        at: on(sinceLast(5), 17),
+        status: "ran",
+        output: { said: "Sent the team the week's numbers" },
+      },
+    ],
   }),
   routine({
     id: "own-cold",
@@ -54,17 +62,23 @@ let routines: Routine[] = [
   routine({
     id: "brief",
     name: "Morning brief",
-    icon: "cal",
+    display: { icon: "cal" },
     builtIn: true,
     does: "Reads the night, then tells you what actually needs you.",
     cadence: "every morning",
     next: on(1, 7),
-    runs: [{ at: on(0, 7, 2), status: "ran", said: "Morning brief: 3 waiting for your yes" }],
+    runs: [
+      {
+        at: on(0, 7, 2),
+        status: "ran",
+        output: { said: "Morning brief: 3 waiting for your yes" },
+      },
+    ],
   }),
   routine({
     id: "replies",
     name: "Inbox replies",
-    icon: "mail",
+    display: { icon: "mail" },
     builtIn: true,
     does: "Sorts the new mail and drafts every reply worth sending.",
     cadence: "every 10 min, 6 am to 10 pm",
@@ -74,19 +88,23 @@ let routines: Routine[] = [
         ? new Date(Date.now() + 10 * 60_000).toISOString()
         : on(1, 6),
     runs: [
-      { at: on(0, 9, 21), status: "ran", said: "No new mail; nothing to draft" },
-      { at: on(0, 9, 11), status: "ran", said: "No new mail; nothing to draft" },
-      { at: on(0, 9, 1), status: "ran", said: "Read 6 new emails; 2 needed a draft" },
+      { at: on(0, 9, 21), status: "ran", output: { said: "No new mail; nothing to draft" } },
+      { at: on(0, 9, 11), status: "ran", output: { said: "No new mail; nothing to draft" } },
+      {
+        at: on(0, 9, 1),
+        status: "ran",
+        output: { said: "Read 6 new emails; 2 needed a draft" },
+      },
     ],
   }),
   routine({
     id: "follow-up",
     name: "Quiet-thread follow-up",
-    icon: "sales",
+    display: { icon: "sales" },
     builtIn: true,
     does: "Notices when someone who replied goes quiet, and drafts the follow-up.",
     cadence: "with the inbox",
-    runs: [{ at: on(0, 9, 21), status: "ran", said: "Drafted 1 follow-up" }],
+    runs: [{ at: on(0, 9, 21), status: "ran", output: { said: "Drafted 1 follow-up" } }],
     worth: [
       { usd: 18_000, book: "grow", basis: "follow-ups on four quiet threads" },
       { usd: 4_200, book: "save", basis: "a renewal thread picked back up" },
@@ -95,7 +113,7 @@ let routines: Routine[] = [
   routine({
     id: "commitments",
     name: "Commitment tracker",
-    icon: "check",
+    display: { icon: "check" },
     builtIn: true,
     does: "Keeps what was promised in a meeting, by you and to you, on the write-up and your brief.",
     cadence: "after meetings",
@@ -161,14 +179,15 @@ export async function sampleReadRoutine(sentence: string): Promise<RoutineReadin
 }
 
 export async function sampleSaveRoutine(draft: RoutineToSave) {
+  const editId = draft.editing?.id;
   const saved = routine({
-    id: draft.id ?? `own-${Date.now()}`,
+    id: editId ?? `own-${Date.now()}`,
     name: draft.name,
     does: draft.description,
     cadence: draft.cadence,
   });
-  routines = draft.id
-    ? routines.map((r) => (r.id === draft.id ? { ...r, ...saved, runs: r.runs } : r))
+  routines = editId
+    ? routines.map((r) => (r.id === editId ? { ...r, ...saved, runs: r.runs } : r))
     : [saved, ...routines];
   return null;
 }

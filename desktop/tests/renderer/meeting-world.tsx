@@ -31,8 +31,7 @@ export const ACME: CalendarMeeting = {
   end: at(8, 15, 45).toISOString(),
   attendees: ["Priya Shah"],
   brief: { state: "absent" },
-  writeUp: { state: "ready" },
-  transcript: { state: "ready" },
+  recording: { writeUp: { state: "ready" }, transcript: { state: "ready" } },
 };
 export const RECORD: MeetingRecord = {
   id: "rec-acme",

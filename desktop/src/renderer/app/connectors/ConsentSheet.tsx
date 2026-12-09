@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   type AdminLink,
   type Connector,
+  connectorId,
   CONNECTORS_KEY,
   type HowItConnects,
   type PastedKeys,
@@ -120,13 +121,16 @@ export function ConsentSheet({
   const landed = useLanded(onDone);
   const verb = needsYou(c) ? "Reconnect" : "Connect";
   const account = useAccountView().data;
-  const as = needsYou(c) ? undefined : loginHint({ connector: c.connector ?? c.id, account });
+  const as = needsYou(c) ? undefined : loginHint({ connector: connectorId(c), account });
   const facts: Fact[] = [
     ["eye", "Reads", cap(c.reads)],
-    ...(c.mayDraft ? [["doc", "When you ask", c.mayDraft] as const] : []),
+    ...(c.copy?.mayDraft ? [["doc", "When you ask", c.copy.mayDraft] as const] : []),
     ["lock", "Always asks", ALWAYS_ASKS],
   ];
-  const lost = needsYou(c) && c.note ? `${cap(c.note)}${c.problem ? `: ${c.problem}` : "."}` : "";
+  const lost =
+    needsYou(c) && c.issue?.note
+      ? `${cap(c.issue.note)}${c.issue.problem ? `: ${c.issue.problem}` : "."}`
+      : "";
   const sub = needsYou(c) ? (
     <StatusWords status={{ words: "Needs reconnecting", health: "lost" }} className="text-meta" />
   ) : (
@@ -144,7 +148,7 @@ export function ConsentSheet({
       ) : (
         <p className="m-0 text-body">
           {lost && `${lost} `}
-          {c.purpose || c.what}
+          {c.copy?.purpose || c.what}
         </p>
       )}
       {offline && (
@@ -154,7 +158,7 @@ export function ConsentSheet({
       )}
       {c.status === "unavailable" || !c.connect ? (
         <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
-          <Icon name="info" size="xs" /> {c.note || NOT_SWITCHED_ON}
+          <Icon name="info" size="xs" /> {c.issue?.note || NOT_SWITCHED_ON}
         </p>
       ) : (
         <ConnectFlow
@@ -166,7 +170,7 @@ export function ConsentSheet({
           onBack={onClose}
         />
       )}
-      <ConnectorSkills connectorId={c.connector ?? c.id} connected={false} />
+      <ConnectorSkills connectorId={connectorId(c)} connected={false} />
       {!noticeOf(c) && (
         <PanelGroup label="Information">
           <FactRows rows={facts} />
@@ -285,7 +289,7 @@ function SignIn({
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       fields.flatMap((f) => {
-        const value = c.answers?.[f.id] ?? f.value;
+        const value = c.access?.answers?.[f.id] ?? f.value;
         return value ? [[f.id, value]] : [];
       }),
     ),
@@ -325,7 +329,7 @@ function SignIn({
   return (
     <div className="flex flex-col gap-3">
       <SignInWords reads={how.reads} never={how.never} />
-      {!waiting && c.signInProblem && <SignInProblemNote problem={c.signInProblem} />}
+      {!waiting && c.issue?.signInProblem && <SignInProblemNote problem={c.issue.signInProblem} />}
       {how.beforehand && <p className="m-0 text-meta text-ink-2">{how.beforehand}</p>}
       {ownApp?.kind === "client" && !builtIn && !waiting && <OwnAppSaved c={c} app={ownApp} />}
       {!waiting &&

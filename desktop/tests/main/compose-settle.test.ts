@@ -150,16 +150,17 @@ describe("a follow-up looks again", () => {
     "a %s refusal replaces the previous public context and cannot read a lazy highlight",
     async (noImage) => {
       const compose = composeHarness();
-      compose.helper.capture.selection = "V12_OLD_PUBLIC_SELECTION";
+      compose.helper.capture = {
+        ...compose.helper.capture,
+        page: { ...compose.helper.capture.page, selection: "V12_OLD_PUBLIC_SELECTION" },
+      };
       await press(compose, "what is this?");
       compose.engine.answer("The public page.");
       compose.helper.capture = {
         app: "Safari",
-        noImage,
-        title: "V12_PRIVATE_TITLE",
-        selectionTarget: "V12_PRIVATE_TARGET",
-        target: "V12_INSERT_TARGET",
-        image: { media_type: "image/jpeg", data: "/9j/V12_PRIVATE_PICTURE" },
+        page: { title: "V12_PRIVATE_TITLE" },
+        targets: { insert: "V12_INSERT_TARGET", selection: "V12_PRIVATE_TARGET" },
+        picture: { kind: "none", reason: noImage },
       };
       const read = vi.spyOn(compose.helper, "captureSelection");
       await press(compose, "and this window?");
@@ -181,8 +182,8 @@ describe("a follow-up looks again", () => {
     compose.engine.answer("Signups by week.");
     compose.helper.capture = {
       app: "Google Chrome",
-      target: "t2",
-      image: { media_type: "image/jpeg", data: "/9j/second" },
+      targets: { insert: "t2" },
+      picture: { kind: "image", image: { media_type: "image/jpeg", data: "/9j/second" } },
     };
     await press(compose, "and this one?");
     expect(compose.helper.captures).toBe(2);
@@ -196,8 +197,8 @@ describe("a follow-up looks again", () => {
     compose.engine.answer("It's waiting.");
     compose.helper.capture = {
       app: "Slack",
-      target: "t2",
-      image: { media_type: "image/jpeg", data: "/9j/second" },
+      targets: { insert: "t2" },
+      picture: { kind: "image", image: { media_type: "image/jpeg", data: "/9j/second" } },
     };
     await press(compose, "summarize this thread");
     expect(compose.helper.captures).toBe(2);
@@ -208,7 +209,10 @@ describe("a follow-up looks again", () => {
 
   it("keeps the first press's context when the new capture saw nothing", async () => {
     const compose = composeHarness();
-    compose.helper.capture.selection = "The original message.";
+    compose.helper.capture = {
+      ...compose.helper.capture,
+      page: { ...compose.helper.capture.page, selection: "The original message." },
+    };
     await press(compose, "Draft a reply");
     compose.engine.answer("Version one.");
     compose.helper.capture = {};

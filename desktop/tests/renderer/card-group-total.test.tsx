@@ -52,7 +52,7 @@ describe("a group's total", () => {
     const total = groupWorth([PRIYA, SAM]);
     expect(total?.usd).toBe(32_500);
     expect(total?.book).toBe("grow");
-    expect(total?.yours).toBe(true);
+    expect(total?.by?.kind).toBe("user");
   });
 
   it("adds nothing for a card with no figure, and is the one figure when one card has it", () => {

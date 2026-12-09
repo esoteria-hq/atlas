@@ -79,7 +79,7 @@ const vaultConnector = (
   reads: "the notes in your vault",
   status: connected ? (problem ? "need" : "on") : "off",
   connect: null,
-  account: connected ? vault : null,
+  identity: { account: connected ? vault : null },
   local: { kind: "vault", state: { connected, vault, problem } },
 });
 

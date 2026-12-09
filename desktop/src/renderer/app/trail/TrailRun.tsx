@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 const STATUS = { success: "Completed", failed: "Failed", skipped: "Skipped" };
 
 export function TrailRun({ record, onClose }: { record: TrailEntry; onClose: () => void }) {
-  const result = record.inboxRun;
+  const result = record.attribution?.inboxRun;
   return (
     <section
       id={resultId(record)}

@@ -92,7 +92,7 @@ describe("Routines", () => {
   it("leads with the next run, then the Routines page's short schedule, so a cut drops the schedule", () => {
     const cold = routine("r-cold", "Deals gone cold", {
       cadence: "Every Monday at 9 am (your time zone, wherever you are)",
-      trigger: { kind: "schedule", cron: "0 9 * * 1", timezone: null },
+      schedule: { trigger: { kind: "schedule", cron: "0 9 * * 1", timezone: null } },
     });
     draw(<RoutinesSide routines={[cold]} now={NOW} />);
     const row = screen.getByRole("button", { name: "Deals gone cold" });

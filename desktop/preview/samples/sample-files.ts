@@ -16,7 +16,7 @@ const FILES: (OpenFile & { lines: string[] })[] = [
     name: "pipeline-check.pdf",
     kind: "pdf",
     at: new Date(Date.now() - 4 * HOUR_MS).toISOString(),
-    bytes: 48_211,
+    meta: { bytes: 48_211 },
     madeBy: { routine: "Pipeline check" },
     lines: [
       "Pipeline check",
@@ -31,7 +31,7 @@ const FILES: (OpenFile & { lines: string[] })[] = [
     name: "pipeline-check.xlsx",
     kind: "office",
     at: new Date(Date.now() - 4 * HOUR_MS).toISOString(),
-    bytes: 12_480,
+    meta: { bytes: 12_480 },
     madeBy: { routine: "Pipeline check" },
     lines: ["Deal, Days quiet, Next step", "Northwind, 9, none", "Fabrikam, 4, demo"],
   },
@@ -40,7 +40,7 @@ const FILES: (OpenFile & { lines: string[] })[] = [
     name: "acme-call-notes.md",
     kind: "markdown",
     at: new Date(Date.now() - 22 * HOUR_MS).toISOString(),
-    bytes: 640,
+    meta: { bytes: 640 },
     madeBy: { askSession: "sample-acme" },
     lines: [
       "# Acme call notes",
@@ -64,8 +64,8 @@ function kept(id: string) {
 export async function sampleFile(id: string): Promise<OpenFile | null> {
   const found = find(id);
   if (!found) return null;
-  const { id: fileId, name, kind, at, bytes, madeBy } = found;
-  return { id: fileId, name, kind, at, bytes, madeBy };
+  const { id: fileId, name, kind, at, meta, madeBy } = found;
+  return { id: fileId, name, kind, at, meta, madeBy };
 }
 
 export async function sampleFilePdf(id: string): Promise<PdfRead> {

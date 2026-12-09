@@ -22,35 +22,53 @@ export type SpokenVerb =
   | "revise"
   | "value";
 
-export interface Heard {
-  target: string;
-  verb: SpokenVerb;
-  /** The user's words, as said ("send it", "not now"). */
-  words: string;
-  /** A revision: the change asked for, in the user's words ("make it shorter"). */
-  change?: string;
-  /** The user's own figure for a draft: the amount, its currency only when their words named one,
-   * and the book when they said one; null forgets the figure they gave. */
-  figure?: { amount: number; currency: string | null; book: Book | null } | null;
-  /** When it was heard (ms), for the undo's countdown. */
-  at: number;
-  /**
-   * Pressed, not said: on a card Atlas proposed, a click waits for Undo just as a spoken yes does.
-   */
-  pressed?: boolean;
+/** Payload carried with a pressed or spoken approval card decision. */
+export interface HeardSubmission {
   /** A yes pressed in the card's editor: the user's edits, sent with it. */
   edits?: CardEdits;
   reviewedCard?: ApprovalCard;
   draft?: DraftSubmission;
   /** A draft's Send pressed with Allow these recipients chosen in its menu. */
   allowRecipients?: boolean;
+}
+
+/** Confirmation metadata for a second spoken yes on a card. */
+export interface HeardConfirm {
+  /** The engine's confirm id for a second yes it asked about. */
+  id?: string;
+  /** The second yes to a question the card asked. */
+  confirming?: boolean;
+}
+
+/** Detail carried with a spoken revision or figure verb. */
+export interface HeardDetail {
+  /** A revision: the change asked for, in the user's words ("make it shorter"). */
+  change?: string;
+  /** The user's own figure for a draft: the amount, its currency only when their words named one,
+   * and the book when they said one; null forgets the figure they gave. */
+  figure?: { amount: number; currency: string | null; book: Book | null } | null;
+}
+
+export interface Heard {
+  target: string;
+  verb: SpokenVerb;
+  /** The user's words, as said ("send it", "not now"). */
+  words: string;
+  /** When it was heard (ms), for the undo's countdown. */
+  at: number;
+  /**
+   * Pressed, not said: on a card Atlas proposed, a click waits for Undo just as a spoken yes does.
+   */
+  pressed?: boolean;
   /** Spoken, on a card whose engine holds the first-three count: how its lit card was lit when the
    * words landed. Never on a pressed one. */
   lit?: CardLitBy;
-  /** The engine's confirm id for a second yes it asked about. */
-  confirmId?: string;
-  /** The second yes to a question the card asked. */
-  confirming?: boolean;
+  /** Edits, reviewed card snapshot, draft submission, and recipient rule flag for a decision. */
+  submission?: HeardSubmission;
+  /** Second-yes confirmation state for a spoken approval. */
+  confirm?: HeardConfirm;
+  /** Revision words or figure value for a `revise` or `value` verb. */
+  detail?: HeardDetail;
 }
 
 /** How long a spoken yes on a card Atlas proposed waits for Undo before it goes. */
@@ -133,8 +151,9 @@ export const $heard = atom<Readonly<Record<string, Heard>>>({});
 export const hear = (heard: Heard) => {
   if ($asking.get()?.target === heard.target) dropAsking();
   if ($needsClick.get() === heard.target) $needsClick.set(null);
-  const reviewedCard = heard.reviewedCard ?? actableCard(heard.target)?.reviewedCard;
-  if (reviewedCard && heard.reviewedCard !== reviewedCard) heard = { ...heard, reviewedCard };
+  const reviewedCard = heard.submission?.reviewedCard ?? actableCard(heard.target)?.approval?.card;
+  if (reviewedCard && heard.submission?.reviewedCard !== reviewedCard)
+    heard = { ...heard, submission: { ...heard.submission, reviewedCard } };
   $heard.set({ ...$heard.get(), [heard.target]: heard });
   if (heard.verb === "revise" || undoFor(heard) === 0) return;
   pushUndo({
@@ -167,8 +186,8 @@ export const spokenOf = (heard: Heard): SpokenDecide | undefined =>
   heard.lit && !heard.pressed
     ? {
         lit: heard.lit,
-        ...(heard.confirmId ? { confirmId: heard.confirmId } : {}),
-        ...(heard.confirming ? { confirming: true } : {}),
+        ...(heard.confirm?.id ? { confirmId: heard.confirm.id } : {}),
+        ...(heard.confirm?.confirming ? { confirming: true } : {}),
       }
     : undefined;
 
@@ -254,9 +273,10 @@ const UNDO_SEND_KINDS = new Set(["email.send", "slack.send", "imessage.send", "b
 /** How long `heard` waits for Undo: outbound send approvals keep the brief grace window so a
  * misclick can be pulled back before the message goes out; other approval decisions act at once. */
 export const undoFor = (heard: Heard) => {
-  if (heard.reviewedCard) {
+  const reviewedCard = heard.submission?.reviewedCard;
+  if (reviewedCard) {
     const isSend =
-      heard.pressed && heard.verb === "approve" && UNDO_SEND_KINDS.has(heard.reviewedCard.kind);
+      heard.pressed && heard.verb === "approve" && UNDO_SEND_KINDS.has(reviewedCard.kind);
     return isSend ? pressedUndoMs : 0;
   }
   return heard.pressed ? pressedUndoMs : UNDO_MS;
@@ -304,24 +324,41 @@ export const press = (
   reviewedCard?: ApprovalCard,
   draft?: DraftSubmission,
   allowRecipients = false,
-) =>
-  hear({
+) => {
+  const submission: HeardSubmission = {
+    ...(edits ? { edits } : {}),
+    ...(reviewedCard ? { reviewedCard } : {}),
+    ...(draft ? { draft } : {}),
+    ...(allowRecipients ? { allowRecipients } : {}),
+  };
+  return hear({
     target,
     verb,
     words,
     at: Date.now(),
     pressed: true,
-    ...(edits ? { edits } : {}),
-    ...(reviewedCard ? { reviewedCard } : {}),
-    ...(draft ? { draft } : {}),
-    ...(allowRecipients ? { allowRecipients } : {}),
+    ...(Object.keys(submission).length ? { submission } : {}),
   });
+};
+
+/** Approval-card metadata carried by an actable approval draft. */
+export interface ActableApproval {
+  card?: ApprovalCard;
+  /** Its Not now dismisses it, not sets it aside: a card the user's own Ask first rule paused,
+   * whose decline reads Not now (`paused_by_rule`). A spoken "not now" then dismisses it too. */
+  notNowDismisses?: boolean;
+  /** What the engine says of a spoken yes on it: an approval card's, "absent" on any other. */
+  rule?: SpokenRule;
+  /** Its content revision, which a question is asked of. */
+  revision?: number;
+}
 
 /** What a spoken verb needs to know of a waiting card on screen before it lands. */
 export interface Actable {
   /** An approval card: only a draft takes the user's own figure or a change in words. */
   draft: boolean;
-  reviewedCard?: ApprovalCard;
+  /** Approval-specific snapshot, spoken rule, revision, and dismiss behavior. */
+  approval?: ActableApproval;
   /**
    * The app whose lost connection the yes acts through: a spoken yes is refused until it
    * reconnects.
@@ -340,13 +377,6 @@ export interface Actable {
   /** Whether "not now" puts it aside, as its own Not now or Dismiss does: a promise from a
    * meeting offers neither. */
   putsAside: boolean;
-  /** Its Not now dismisses it, not sets it aside: a card the user's own Ask first rule paused,
-   * whose decline reads Not now (`paused_by_rule`). A spoken "not now" then dismisses it too. */
-  notNowDismisses?: boolean;
-  /** What the engine says of a spoken yes on it: an approval card's, "absent" on any other. */
-  rule?: SpokenRule;
-  /** Its content revision, which a question is asked of. */
-  revision?: number;
   /** What it is, for the chat its words go to: an approval's kind ("email.send"), or what Atlas
    * put forward ("Routine"). */
   kind: string;

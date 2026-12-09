@@ -346,9 +346,7 @@ function toSave(
   const trigger = reading.trigger;
   if (!trigger) throw new Error("Say when this routine should run.");
   return {
-    id: edit?.id,
-    revision: edit?.revision,
-    on: edit?.on,
+    ...(edit ? { editing: { id: edit.id, revision: edit.editing?.revision, on: edit.on } } : {}),
     name: name.trim(),
     task: reading.task,
     description: reading.description,

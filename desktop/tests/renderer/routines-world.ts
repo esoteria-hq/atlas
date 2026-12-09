@@ -114,7 +114,7 @@ export const MARKET = routine({
   does: "Reads the six market sources and writes the market page.",
   cadence: "every Monday at 7 am",
   next: at(12, 7),
-  runs: [{ at: at(5, 7, 2), status: "ran", said: "Wrote the market page" }],
+  runs: [{ at: at(5, 7, 2), status: "ran", output: { said: "Wrote the market page" } }],
 });
 export const COLD = routine({
   id: "own-cold",
@@ -126,28 +126,34 @@ export const BUILT_INS = [
   routine({
     id: "brief",
     name: "Morning brief",
-    icon: "cal",
+    display: { icon: "cal" },
     builtIn: true,
-    runs: [{ at: at(9, 7, 2), status: "ran", said: "Morning brief: 3 waiting for your yes" }],
+    runs: [
+      {
+        at: at(9, 7, 2),
+        status: "ran",
+        output: { said: "Morning brief: 3 waiting for your yes" },
+      },
+    ],
   }),
   routine({
     id: "replies",
     name: "Inbox replies",
-    icon: "mail",
+    display: { icon: "mail" },
     builtIn: true,
     cadence: "every 10 min, 6 am to 10 pm",
   }),
   routine({
     id: "follow",
     name: "Quiet-thread follow-up",
-    icon: "sales",
+    display: { icon: "sales" },
     builtIn: true,
     on: false,
   }),
   routine({
     id: "tracker",
     name: "Commitment tracker",
-    icon: "check",
+    display: { icon: "check" },
     builtIn: true,
     cadence: "after meetings",
     hasRuns: false,

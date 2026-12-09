@@ -1,7 +1,7 @@
 // What Home offers under its ask for the user's email, while no mailbox is connected, as onboarding
 // connects nothing (docs/adr/2026-11-05-onboarding-connects-nothing.md).
 import type { AccountProvider } from "../../../contract/generated";
-import { useConnectors } from "../../api/connectors";
+import { connectorId, useConnectors } from "../../api/connectors";
 import { useAccountView } from "../../api/plan";
 import { CardMainKey } from "../../components/card-frame";
 import { MarkTile } from "../../components/mark";
@@ -111,7 +111,7 @@ function ConnectEmail({ main = false }: { main?: boolean }) {
   const navigator = useNavigator();
   const own = useAccountView().data?.signed_in_with;
   const mail = (useConnectors().data?.connectors ?? [])
-    .map((c) => c.connector ?? c.id)
+    .map(connectorId)
     .filter((id) => id === "google" || id === "microsoft");
   const id = own && mail.includes(own) ? own : mail[0];
   return (

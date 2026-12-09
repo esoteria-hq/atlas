@@ -5,7 +5,7 @@
 // below `Start something`, never mixed inside the starter cards.
 import { useState } from "react";
 import type { ArtifactView, SessionListEntry } from "../../../contract/generated";
-import type { Connector } from "../../api/connectors";
+import { type Connector, connectorId } from "../../api/connectors";
 import type { DocSummary } from "../../api/documents";
 import { SectionLabel, SKELETON_AFTER_MS, Tabs } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -85,7 +85,7 @@ export function StartGallery({
   const canToggle = found.length > CUT_STARTS;
   const cut = canToggle && !all ? found.slice(0, CUT_STARTS) : found;
   const appOf = (one: ListedStarter): Connector | null => {
-    if (one.app) return connectors.find((c) => (c.connector ?? c.id) === one.app) ?? null;
+    if (one.app) return connectors.find((c) => connectorId(c) === one.app) ?? null;
     if (!one.needs) return null;
     const ofKindApps = connectors.filter((c) => connectorCategory(c) === one.needs);
     return (

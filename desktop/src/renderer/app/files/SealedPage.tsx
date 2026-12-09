@@ -3,8 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import type { OpenFile } from "../../api/files";
 import { useSources } from "../../api/sources";
 
-export const isWebPage = (file: Pick<OpenFile, "name" | "mediaType">) =>
-  file.mediaType === "text/html" || /\.html?$/i.test(file.name);
+export const isWebPage = (file: {
+  name: string;
+  mediaType?: string;
+  meta?: { mediaType?: string };
+}) => (file.meta?.mediaType ?? file.mediaType) === "text/html" || /\.html?$/i.test(file.name);
 
 export function SealedPage({ file }: { file: OpenFile }) {
   const sources = useSources();

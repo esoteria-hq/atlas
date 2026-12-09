@@ -211,8 +211,9 @@ function Meeting({
     title: nameOf(view),
     briefOnPage: allDocs.some((d) => d.key === "brief" && d.state === "ready"),
   });
-  const keysAbove = phase === "during" && !m.transcriptOnly;
-  const recordKey = keysAbove || ((m.transcriptOnly || m.retainedChat) && !isAllDay(m));
+  const keysAbove = phase === "during" && !m.flags?.transcriptOnly;
+  const recordKey =
+    keysAbove || ((m.flags?.transcriptOnly || m.flags?.retainedChat) && !isAllDay(m));
   const joined = inCall.has(m.id);
   const canJoin =
     webLink(m.joinUrl) && !isOver(m, now) && (joined || joinable(m, now, nextToday(today, now)));
@@ -254,7 +255,9 @@ function Meeting({
           </p>
         )}
         <MeetingAttendees meeting={m} who={who} me={me.name} />
-        {(m.transcriptOnly || m.retainedChat) && !isAllDay(m) && <OnTheInvite view={view} />}
+        {(m.flags?.transcriptOnly || m.flags?.retainedChat) && !isAllDay(m) && (
+          <OnTheInvite view={view} />
+        )}
         {allDocs.length > 0 && activeRow && (
           <div className="mt-1 flex flex-col gap-4">
             <div
@@ -291,28 +294,29 @@ function Meeting({
               className="flex scroll-mt-4 flex-col gap-3"
             >
               <h2 className="sr-only">{SHORT[activeRow.key]}</h2>
-              {activeRow.key === "transcript" && (record?.speakerBleed || recordUsable(record)) && (
-                <div className="flex items-center justify-between gap-3">
-                  {record?.speakerBleed ? (
-                    <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
-                  ) : (
-                    <span />
-                  )}
-                  {recordUsable(record) && (
-                    <button
-                      type="button"
-                      aria-expanded={transcriptOpen}
-                      onClick={() => setTranscriptOpen(!transcriptOpen)}
-                      className="text-meta text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink"
-                    >
-                      {transcriptOpen ? "Hide" : "Show"}
-                    </button>
-                  )}
-                </div>
-              )}
+              {activeRow.key === "transcript" &&
+                (record?.capture?.speakerBleed || recordUsable(record)) && (
+                  <div className="flex items-center justify-between gap-3">
+                    {record?.capture?.speakerBleed ? (
+                      <p className="m-0 text-meta text-ink-3">{headphonesNextTime}</p>
+                    ) : (
+                      <span />
+                    )}
+                    {recordUsable(record) && (
+                      <button
+                        type="button"
+                        aria-expanded={transcriptOpen}
+                        onClick={() => setTranscriptOpen(!transcriptOpen)}
+                        className="text-meta text-ink-3 underline decoration-hair underline-offset-[3px] hover:text-ink"
+                      >
+                        {transcriptOpen ? "Hide" : "Show"}
+                      </button>
+                    )}
+                  </div>
+                )}
               {activeRow.key === "transcript" && recordUsable(record) && !transcriptOpen ? (
                 <TranscriptHint
-                  moment={record.moments?.[0]}
+                  moment={record.review?.moments?.[0]}
                   ask={canAsk ? (words) => askerRef.current?.(words) : null}
                 />
               ) : (
@@ -335,9 +339,11 @@ function Meeting({
           className="flex flex-col gap-2.5 empty:hidden"
         />
       </div>
-      {(m.transcriptOnly || m.retainedChat) && <MeetingTaskProgress meetingId={m.id} />}
+      {(m.flags?.transcriptOnly || m.flags?.retainedChat) && (
+        <MeetingTaskProgress meetingId={m.id} />
+      )}
       <MeetingAsk
-        key={m.transcriptOnly || m.retainedChat ? m.id : record ? record.id : m.id}
+        key={m.flags?.transcriptOnly || m.flags?.retainedChat ? m.id : record ? record.id : m.id}
         view={view}
         who={who}
         now={now}
@@ -359,7 +365,7 @@ function MeetingAttendees({
   who: readonly Who[];
   me: string | null;
 }) {
-  return meeting.offCalendar ? (
+  return meeting.flags?.offCalendar ? (
     <p className="m-0 text-ink-3">
       Not on your calendar. Recorded by Atlas; no invite guest list is available.
     </p>
@@ -372,14 +378,16 @@ function KeptRecordingIdentity({ view, onChanged }: { view: MeetingView; onChang
   const { record, meeting: m } = view;
   return (
     <>
-      {record && (!m.transcriptOnly || m.offCalendar) && (
+      {record && (!m.flags?.transcriptOnly || m.flags?.offCalendar) && (
         <MeetingIdentity
           key={record.id}
           meetingId={m.id}
           record={record}
           title={record.title ?? m.title}
           scheduled={
-            m.offCalendar || record.calendarGone ? null : { start: startOf(m), end: endOf(m) }
+            m.flags?.offCalendar || record.calendar?.gone
+              ? null
+              : { start: startOf(m), end: endOf(m) }
           }
           onChanged={onChanged}
         />
@@ -432,7 +440,7 @@ function MeetingAsk({
   const { meeting: m, record } = view;
   const { at, when } = timesOf(view);
   const key =
-    m.transcriptOnly || m.retainedChat
+    m.flags?.transcriptOnly || m.flags?.retainedChat
       ? `meeting-page:${m.id}`
       : record
         ? `meeting-page:record:${record.id}`
@@ -539,11 +547,13 @@ function Document({
           onChanged={onChanged}
           onVerdict={onVerdict}
         />
-      ) : row.key === "writeUp" && view.meeting.writeUp?.documentId ? (
-        <BriefDocument id={view.meeting.writeUp.documentId} meetingId={view.meeting.id} />
+      ) : row.key === "writeUp" && view.meeting.recording?.writeUp?.documentId ? (
+        <BriefDocument id={view.meeting.recording.writeUp.documentId} meetingId={view.meeting.id} />
       ) : !usable || !record ? (
         <p
-          className={row.state === "drafting" || record?.writing ? "working m-0" : "m-0 text-ink-3"}
+          className={
+            row.state === "drafting" || record?.writeUp?.writing ? "working m-0" : "m-0 text-ink-3"
+          }
         >
           {row.key === "writeUp" ? writeUpSaid(row, record) : transcriptSaid(row, record)}
         </p>
@@ -551,10 +561,10 @@ function Document({
         <TranscriptTab record={record} onChanged={onChanged} />
       )}
       {(row.key === "transcript" || row.key === "writeUp") &&
-        record?.transcriptState === "failed" && (
+        record?.transcript?.state === "failed" && (
           <RetryTranscript recordId={record.id} onChanged={onChanged} />
         )}
-      {row.key === "writeUp" && row.why === "failed" && record && !record.failed && (
+      {row.key === "writeUp" && row.why === "failed" && record && !record.writeUp?.failed && (
         <RetryWriteUp recordId={record.id} onChanged={onChanged} />
       )}
     </section>

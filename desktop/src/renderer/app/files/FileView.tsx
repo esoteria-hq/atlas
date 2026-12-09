@@ -57,17 +57,21 @@ export function FileView({ id, onClose }: { id: string; onClose: () => void }) {
     );
   }
   const made = whenOf(new Date(open.at), now);
-  const when = [made.charAt(0).toUpperCase() + made.slice(1), open.bytes && sizeOf(open.bytes)]
+  const when = [
+    made.charAt(0).toUpperCase() + made.slice(1),
+    open.meta.bytes && sizeOf(open.meta.bytes),
+  ]
     .filter(Boolean)
     .join(" · ");
   return (
     <Card titleId={titleId} label={fileHead(open)} title={open.name} when={when} onClose={onClose}>
       <FileKeys file={open} />
       <FileBody file={open} />
-      {open.verification && (
+      {open.meta.verification && (
         <p role="status">
-          Checks: content {open.verification.content}, layout {open.verification.layout},
-          calculation {open.verification.calculation}. {open.verification.warnings.join(" ")}
+          Checks: content {open.meta.verification.content}, layout {open.meta.verification.layout},
+          calculation {open.meta.verification.calculation}.{" "}
+          {open.meta.verification.warnings.join(" ")}
         </p>
       )}
     </Card>
@@ -124,7 +128,7 @@ export function FileBody({ file, zoom = true }: { file: OpenFile; zoom?: boolean
     return <MediaPreview file={file} />;
   if (isCanvas(file)) return <CanvasFrame file={file} />;
   if (file.kind === "doc") return <DocPane file={file} />;
-  if (file.retained && isWebPage(file)) return <SealedPage file={file} />;
+  if (file.meta.retained && isWebPage(file)) return <SealedPage file={file} />;
   if (file.kind === "office" && isWorkbook(file.name)) return <WorkbookPreview file={file} />;
   if (file.kind === "pdf" || file.kind === "office") {
     return (
@@ -155,7 +159,7 @@ function WorkbookPreview({ file }: { file: OpenFile }) {
     );
   }
   if (sheets.isError) {
-    if (file.noPdfCopy) return <TextPreview file={file} />;
+    if (file.meta.preview?.noPdfCopy) return <TextPreview file={file} />;
     return (
       <div className="file-preview-stage">
         <PdfPreview file={file} />
@@ -178,7 +182,7 @@ function DriveLine({ file, state }: { file: OpenFile; state?: DriveState | null 
     void client.invalidateQueries({ queryKey: ["file", file.id] });
   }, [state, client, file.id]);
   if (state !== "stale" && state !== "removed") return null;
-  const drive = file.driveFile?.provider === "microsoft" ? "OneDrive" : "Drive";
+  const drive = file.drive?.file.provider === "microsoft" ? "OneDrive" : "Drive";
   return (
     <p role="status" className="m-0 text-meta text-ink-2">
       {state === "stale"
@@ -200,7 +204,7 @@ function PdfPreview({ file, zoom = true }: { file: OpenFile; zoom?: boolean }) {
   if (pdf.isFetching && !(pdf.data && !refused))
     return <PreviewWaiting office={file.kind === "office"} />;
   if (pdf.isError || refused || !pdf.data) {
-    const words = file.kind === "office" && file.retained;
+    const words = file.kind === "office" && file.meta.retained;
     const drawn = isDeck(file.name) ? "these slides" : "these pages";
     return (
       <div className="flex flex-col items-start gap-3">

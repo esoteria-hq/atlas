@@ -56,7 +56,7 @@ export function laterThan(
 ): CalendarMeeting | null {
   return (
     meetings
-      .filter((m) => !m.transcriptOnly && !isAllDay(m) && startOf(m) > now)
+      .filter((m) => !m.flags?.transcriptOnly && !isAllDay(m) && startOf(m) > now)
       .sort((a, b) => startOf(a) - startOf(b))[0] ?? null
   );
 }

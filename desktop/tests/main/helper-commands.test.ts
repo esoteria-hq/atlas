@@ -46,8 +46,7 @@ describe("the helper's commands", () => {
       no_image: "screen_recording_denied",
     });
     await expect(seen).resolves.toMatchObject({
-      target: "captured-field",
-      selectionTarget: "captured-context",
+      targets: { insert: "captured-field", selection: "captured-context" },
     });
     const inserted = commands.insertText({ text: "Synthetic text", target: "captured-field" });
     child.reply({ ok: false, error: "target_changed" });
@@ -132,11 +131,16 @@ describe("the helper's commands", () => {
     await expect(seen).resolves.toEqual({
       app: "Google Chrome",
       bundleId: "com.google.Chrome",
-      title: "Pricing for Q4 - Gmail",
-      url: "https://mail.google.com/mail/u/0/#inbox",
-      selection: "Any time Thursday?",
-      image: { media_type: "image/jpeg", data: "/9j/picture" },
-      bounds: { x: 120, y: 80, width: 1200, height: 760 },
+      page: {
+        title: "Pricing for Q4 - Gmail",
+        url: "https://mail.google.com/mail/u/0/#inbox",
+        selection: "Any time Thursday?",
+      },
+      picture: {
+        kind: "image",
+        image: { media_type: "image/jpeg", data: "/9j/picture" },
+        bounds: { x: 120, y: 80, width: 1200, height: 760 },
+      },
     });
   });
 
@@ -148,7 +152,10 @@ describe("the helper's commands", () => {
     const failed = commands.captureScreen();
     child.reply({ ok: false, error: "no_frontmost_app" });
 
-    await expect(blocked).resolves.toEqual({ app: "1Password 8", noImage: "blocked_app" });
+    await expect(blocked).resolves.toEqual({
+      app: "1Password 8",
+      picture: { kind: "none", reason: "blocked_app" },
+    });
     await expect(failed).resolves.toEqual({});
   });
 
@@ -352,7 +359,7 @@ describe("the helper's commands", () => {
       bounds: { x: 240, y: 160, width: 2400, height: 1520 },
     });
     await expect(seen).resolves.toMatchObject({
-      bounds: { x: 120, y: 80, width: 1200, height: 760 },
+      picture: { bounds: { x: 120, y: 80, width: 1200, height: 760 } },
     });
   });
 });

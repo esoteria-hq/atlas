@@ -19,30 +19,34 @@ export function meetingRow(m: WireMeeting): CalendarMeeting {
   return {
     id: m.id,
     title: m.title,
-    offCalendar: m.off_calendar,
     start: m.start,
     end: m.end,
     attendees: m.attendees,
     organizer: m.organizer || null,
     joinUrl: m.join_url,
-    transcriptOnly: !m.briefs_enabled,
-    retainedChat: true,
     allDay: m.all_day ? { from: day(m.start), to: day(m.end) } : null,
-    declined: m.declined,
     brief: {
       state: m.brief_state ?? "absent",
       documentId: m.brief_id,
       skip: m.declined ? "Declined" : "",
     },
-    writeUp: { state: m.write_up_state ?? "absent", documentId: m.write_up_id },
-    unwritten: m.unwritten ?? null,
-    transcript: {
-      state:
-        m.transcript_state === "ready"
-          ? "ready"
-          : ["pending", "transcribing"].includes(m.transcript_state)
-            ? "drafting"
-            : "absent",
+    flags: {
+      offCalendar: m.off_calendar,
+      transcriptOnly: !m.briefs_enabled,
+      retainedChat: true,
+      declined: m.declined,
+    },
+    recording: {
+      writeUp: { state: m.write_up_state ?? "absent", documentId: m.write_up_id },
+      unwritten: m.unwritten ?? null,
+      transcript: {
+        state:
+          m.transcript_state === "ready"
+            ? "ready"
+            : ["pending", "transcribing"].includes(m.transcript_state)
+              ? "drafting"
+              : "absent",
+      },
     },
   };
 }
@@ -54,17 +58,23 @@ function recordingRow(r: Recording): MeetingRecord {
     title: r.title,
     startedAt: Date.parse(r.started_at),
     endedAt: Date.parse(r.ended_at),
-    transcriptOnly: true,
-    transcriptState: r.state,
-    problem: r.problem,
-    writing: r.state === "pending" || r.state === "transcribing",
-    failed: r.state === "failed",
-    skipped: r.skipped ?? null,
-    endedBy: r.ended_by,
-    captureLossMs: r.capture_loss_ms,
-    stalledMs: r.stalled_ms,
-    micSilent: r.mic_silent,
-    speakerBleed: r.speaker_bleed,
+    transcript: {
+      only: true,
+      state: r.state,
+      problem: r.problem,
+    },
+    writeUp: {
+      writing: r.state === "pending" || r.state === "transcribing",
+      failed: r.state === "failed",
+      skipped: r.skipped ?? null,
+    },
+    capture: {
+      endedBy: r.ended_by,
+      lossMs: r.capture_loss_ms,
+      stalledMs: r.stalled_ms,
+      micSilent: r.mic_silent,
+      speakerBleed: r.speaker_bleed,
+    },
     summary: parts?.summary ?? "",
     decisions: parts?.decisions ?? [],
     risks: parts?.risks ?? [],
@@ -87,10 +97,12 @@ function recordingRow(r: Recording): MeetingRecord {
       .filter((p) => p.whose === "unclear")
       .map((p) => ({ task: p.task, quote: p.quote, due: p.due, condition: p.condition })),
     unbacked: parts?.unbacked ?? [],
-    rewritten: parts?.rewritten ?? false,
-    verdict: parts?.verdict ?? null,
-    moments: parts?.moments ?? [],
-    read: !!parts,
+    review: {
+      rewritten: parts?.rewritten ?? false,
+      verdict: parts?.verdict ?? null,
+      moments: parts?.moments ?? [],
+      read: !!parts,
+    },
     turns: r.turns?.map((t) => ({ atSec: t.at_sec, speaker: t.speaker, text: t.text })) ?? [],
   };
 }

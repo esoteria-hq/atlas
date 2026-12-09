@@ -27,7 +27,7 @@ const STANDUP: CalendarMeeting = {
   start: at(9, 8, 30),
   end: at(9, 9),
   attendees: ["Sam Okafor"],
-  internal: true,
+  flags: { internal: true },
   brief: { state: "absent" },
 };
 const GLOBEX: CalendarMeeting = {
@@ -46,8 +46,10 @@ const KEEL: CalendarMeeting = {
   end: at(6, 11, 30),
   attendees: ["Dana Kim"],
   brief: { state: "ready", documentId: "pre-keel" },
-  writeUp: { state: "ready", documentId: "post-keel" },
-  transcript: { state: "ready" },
+  recording: {
+    writeUp: { state: "ready", documentId: "post-keel" },
+    transcript: { state: "ready" },
+  },
 };
 const OFFSITE: CalendarMeeting = {
   id: "offsite",
@@ -56,7 +58,7 @@ const OFFSITE: CalendarMeeting = {
   end: at(16, 0),
   allDay: { from: "2026-10-14", to: "2026-10-16" },
   attendees: [],
-  internal: true,
+  flags: { internal: true },
   brief: { state: "absent" },
 };
 

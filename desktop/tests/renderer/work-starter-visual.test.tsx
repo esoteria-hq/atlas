@@ -212,7 +212,7 @@ describe("what a start last made", () => {
     line,
     points: ["A point"],
     at,
-    session,
+    attachment: { session },
   });
   const picture = (session: string, created: number) => ({
     id: `f-${session}`,
@@ -315,8 +315,8 @@ describe("a start's true subject", () => {
   it("shows the next meeting today with someone outside the team, never one inside or past", () => {
     const meetings = [
       meeting("past", 8),
-      meeting("team", 10, { internal: true }),
-      meeting("declined", 10, { declined: true }),
+      meeting("team", 10, { flags: { internal: true } }),
+      meeting("declined", 10, { flags: { declined: true } }),
       meeting("outside", 11),
       meeting("later", 15),
     ];

@@ -10,7 +10,7 @@ import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { useChatExtras } from "../../api/chat-extras";
-import type { Connector } from "../../api/connectors";
+import { type Connector, connectorId } from "../../api/connectors";
 import { useModelOff } from "../../api/health";
 import { type Need, needWords, useNeeds } from "../../api/needs";
 import { AskFrame, AskSend } from "../../components/ask-frame";
@@ -372,7 +372,7 @@ function Apps({ apps }: { apps: readonly Connector[] }) {
 }
 
 function AppLogo({ app }: { app: Connector }) {
-  const logo = logoOf(app.connector ?? app.id);
+  const logo = logoOf(connectorId(app));
   return (
     <span
       aria-hidden="true"

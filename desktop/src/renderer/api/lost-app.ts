@@ -1,6 +1,6 @@
 // Pure connection-matching helpers for failed approval cards, shared by api/ and app/.
 import { type ApprovalCard, KIND_FACTS, type McpConnectionView } from "../../contract/generated";
-import type { Connector } from "./connectors";
+import { type Connector, connectorId } from "./connectors";
 import { customLost } from "./custom-mcp";
 
 export function appOf(card: ApprovalCard): string | undefined {
@@ -44,9 +44,9 @@ export function appOf(card: ApprovalCard): string | undefined {
 function actsThrough(card: ApprovalCard, connector: Connector): boolean {
   const providers = KIND_FACTS[card.kind].accountProviders;
   if (providers.length > 0) {
-    const account = connector.account ?? "";
+    const account = connector.identity?.account ?? "";
     return (
-      providers.includes(connector.connector ?? connector.id) &&
+      providers.includes(connectorId(connector)) &&
       (account === card.account || account.startsWith(`${card.account} in `))
     );
   }
@@ -68,7 +68,7 @@ export interface LostConnection {
 
 const tileOf = (connector: Connector): LostConnection => ({
   id: connector.id,
-  connector: connector.connector ?? connector.id,
+  connector: connectorId(connector),
   name: connector.name,
 });
 
@@ -77,7 +77,7 @@ function goneApp(card: ApprovalCard, connectors: readonly Connector[]): Connecto
   const byProvider = providers.length > 0;
   const ofKind = (connector: Connector) =>
     byProvider
-      ? providers.includes(connector.connector ?? connector.id)
+      ? providers.includes(connectorId(connector))
       : connector.name.toLowerCase() === appOf(card)?.toLowerCase();
   if (!byProvider && !appOf(card)) return null;
   const mine = connectors.filter(ofKind);
