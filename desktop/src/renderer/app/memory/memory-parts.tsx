@@ -15,7 +15,7 @@ export const LINE =
 export const SECOND = "col-start-2 row-span-2 row-start-1";
 export const THIRD = "col-start-3 row-span-2 row-start-1";
 export const CARD =
-  "flex min-w-0 flex-col gap-4 rounded-paper-2 bg-paper-2 px-6 py-[22px] shadow-[inset_0_0_0_1px_var(--color-hair-2)]";
+  "flex min-w-0 flex-col gap-4 rounded-[14px] bg-paper-2 px-6 py-5 shadow-(--shadow-card)";
 export const EMPTY = "m-0 max-w-[62ch] text-body text-ink-3";
 
 export function SectionHead({ title, children }: { title: string; children?: ReactNode }) {
@@ -115,12 +115,7 @@ export function StruckLine({
 }
 
 export function Cite({ children }: { children: ReactNode }) {
-  return (
-    <cite className="col-start-1 flex items-center gap-1.5 text-faint text-ink-3 not-italic">
-      <Icon name="eye" size="xs" />
-      {children}
-    </cite>
-  );
+  return <cite className="col-start-1 text-faint text-ink-3 not-italic">{children}</cite>;
 }
 
 export function Unread({

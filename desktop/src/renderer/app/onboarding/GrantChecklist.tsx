@@ -1,5 +1,5 @@
 // The permission checklist: one row each, its own key asking for it, ticked once allowed.
-import { useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import { GRANT_KEYS, type GrantKey, type GrantStates } from "../../../preload/bridge";
 import { Icon } from "../../components/icon";
 import { Mark } from "../../components/mark";
@@ -20,34 +20,43 @@ const READS: readonly (readonly GrantKey[])[] = [
 const only = (states: GrantStates, keys: readonly GrantKey[]): Partial<GrantStates> =>
   Object.fromEntries(keys.map((key) => [key, states[key]]));
 
+function readInto(
+  setStates: Dispatch<SetStateAction<GrantStates | null>>,
+  setAnswered: Dispatch<SetStateAction<ReadonlySet<GrantKey>>>,
+) {
+  for (const keys of READS)
+    window.atlas.grants.read(keys).then(
+      (got) => {
+        setStates((was) => {
+          const patch = only(got, keys);
+          if (was && keys.every((key) => was[key] === patch[key])) return was;
+          return { ...(was ?? got), ...patch };
+        });
+        setAnswered((was) =>
+          keys.every((key) => was.has(key)) ? was : new Set([...was, ...keys]),
+        );
+      },
+      () => undefined,
+    );
+}
+
 export function useGrantChecklist() {
   const [states, setStates] = useState<GrantStates | null>(null);
   const [asking, setAsking] = useState<GrantKey | null>(null);
   const [asked, setAsked] = useState<ReadonlySet<GrantKey>>(new Set());
   const [answered, setAnswered] = useState<ReadonlySet<GrantKey>>(new Set());
-  const read = () => {
-    for (const keys of READS)
-      window.atlas.grants.read(keys).then(
-        (read) => {
-          setStates((was) => ({ ...(was ?? read), ...only(read, keys) }));
-          setAnswered((was) =>
-            keys.every((key) => was.has(key)) ? was : new Set([...was, ...keys]),
-          );
-        },
-        () => undefined,
-      );
-  };
   useEffect(() => {
-    read();
+    const refresh = () => readInto(setStates, setAnswered);
+    refresh();
     const stop = every(READ_EVERY_MS, () => {
-      if (document.visibilityState === "visible") read();
+      if (document.visibilityState === "visible") refresh();
     });
-    window.addEventListener("focus", read);
+    window.addEventListener("focus", refresh);
     return () => {
       stop();
-      window.removeEventListener("focus", read);
+      window.removeEventListener("focus", refresh);
     };
-  }, [read]);
+  }, []);
   const askEach = async (keys: readonly GrantKey[]) => {
     const [row] = keys;
     if (!row) return;
@@ -62,7 +71,7 @@ export function useGrantChecklist() {
     }
     setAsking(null);
     setAsked((was) => new Set(was).add(row));
-    read();
+    readInto(setStates, setAnswered);
   };
   return {
     states,
@@ -93,7 +102,7 @@ export function GrantRows({
   return (
     <ul
       aria-label={label}
-      className="m-0 flex list-none flex-col overflow-hidden rounded-paper-2 bg-paper-2 p-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+      className="m-0 flex list-none flex-col overflow-hidden rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)"
     >
       {rows.map((row) => {
         // A row of two waits for both reads: macOS takes seconds to answer for the browsers'
@@ -107,7 +116,7 @@ export function GrantRows({
             key={row.key}
             className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2 px-4 py-3.5 [&+&]:border-t [&+&]:border-hair-2"
           >
-            <Mark icon={allowed ? "check" : row.icon} done={allowed} />
+            <Mark icon={row.icon} />
             <span className="flex min-w-0 flex-col gap-0.5">
               <b className="truncate text-body">{row.title}</b>
               <span className="text-faint text-ink-3">{row.body}</span>

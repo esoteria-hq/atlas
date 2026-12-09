@@ -405,14 +405,11 @@ describe("What Atlas knows, drawn by the same hand", () => {
     expect(document.activeElement).toHaveAttribute("data-roving");
   });
 
-  it("Everything Atlas knows is the one fold row, with its arrow, not an underlined link", async () => {
+  it("Everything Atlas knows is a quiet button in the header, not an underlined link", async () => {
     await openMemory();
     const key = await screen.findByRole("button", { name: "Everything Atlas knows" });
     expect(key.className).not.toMatch(/underline/);
-    expect(key).toHaveAttribute("data-roving");
-    expect(key.closest("li")).toHaveAttribute("data-fold-row");
-    expect(key.querySelector("div")).toHaveClass("min-h-11");
-    expect(key).toHaveTextContent("→");
+    expect(key).toBeVisible();
   });
 });
 

@@ -64,7 +64,7 @@ export function FileDetails({ section }: { section: MemorySection }) {
       <p className="sr-only" role="status" aria-live="polite">
         {changes.said || landed}
       </p>
-      <div className="grid grid-cols-[230px_minmax(0,1fr)] items-start gap-[18px] max-[760px]:grid-cols-1">
+      <div className="grid grid-cols-[196px_minmax(0,1fr)] items-start gap-5 max-[760px]:grid-cols-1">
         <SectionNav current={section} counts={counts} pending={read.isPending} onGo={go} />
         <article aria-label={name} className={CARD}>
           <Unread
@@ -260,17 +260,16 @@ function SectionNav({
             aria-current={on ? "page" : undefined}
             onClick={() => onGo(s.key)}
             className={cn(
-              "flex w-full items-center gap-2.5 rounded-inset px-2.5 py-[9px] text-left text-ink-3 max-[760px]:w-auto max-[760px]:flex-none",
+              "flex w-full items-center gap-2 rounded-inset px-2.5 py-2 text-left text-ink-3 max-[760px]:w-auto max-[760px]:flex-none",
               on
                 ? "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-                : "[@media(hover:hover)]:hover:bg-paper-2",
+                : "[@media(hover:hover)]:hover:bg-paper-2/70 [@media(hover:hover)]:hover:text-ink-2",
             )}
           >
             <Icon name={s.icon} size="s" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <b className={cn("text-meta font-medium", on && "text-ink")}>{s.name}</b>
-              <span className="text-faint max-[760px]:hidden">{s.from}</span>
-            </span>
+            <b className={cn("min-w-0 flex-1 truncate text-meta font-medium", on && "text-ink")}>
+              {s.name}
+            </b>
             <em className="text-faint not-italic tabular-nums">
               {counts[s.key] ??
                 (pending ? <i className="inline-block h-2.5 w-4 rounded-[6px] bg-paper-3" /> : "")}

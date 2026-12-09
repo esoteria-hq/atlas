@@ -56,7 +56,8 @@ export const BRAND = new Set(
 // mark keeps its owner's colours; the capsule and answer visuals are their own glass and chart
 // sets; main-window.css holds the app's tokens. A new colour anywhere fails.
 const COLOUR_AS_IS = new Map([
-  ["renderer/components/provider-mark.tsx", 8],
+  // Google (4), Microsoft (4), and Claude (1) official brand mark colours.
+  ["renderer/components/provider-mark.tsx", 9],
   ["renderer/app/main-window.css", 7],
   ["renderer/components/answer-visual/answer-visual.css", 3],
   ["renderer/components/orb/atlas-orb.js", 3],
