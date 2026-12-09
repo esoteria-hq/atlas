@@ -152,7 +152,7 @@ describe("the examples need the model", () => {
     });
     await searchTo(user, "Documents");
     await screen.findByRole("heading", { level: 1, name: "Documents" });
-    await waitFor(() => expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(1));
+    await screen.findByRole("button", { name: "“What files do I have?”" });
     expect(phrasesSaid("What files do I have?")).toHaveLength(1);
   });
 
@@ -166,7 +166,7 @@ describe("the examples need the model", () => {
     await searchTo(user, "Documents");
     const title = await screen.findByRole("heading", { level: 1, name: "Documents" });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).not.toBeNull());
-    expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
+    expect(screen.queryByRole("group", { name: "Things to say" })).toBeNull();
     expect(phrasesSaid("What files do I have?")).toHaveLength(0);
 
     // The engine's next try works: a fresh read (the window's focus) clears the flag with no reload.
@@ -176,7 +176,7 @@ describe("the examples need the model", () => {
       focusManager.setFocused(true);
     });
     await waitFor(() => expect(document.querySelector("[data-model-off]")).toBeNull());
-    await waitFor(() => expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(1));
+    await screen.findByRole("button", { name: "“What files do I have?”" });
     expect(screen.getByRole("heading", { level: 1, name: "Documents" })).toBe(title);
   });
 

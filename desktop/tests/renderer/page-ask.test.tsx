@@ -201,33 +201,13 @@ describe("the page ask in a list's Atlas line", () => {
       },
     });
     await searchTo(user, "Documents");
-    const line = await screen.findByRole("button", { name: /^Atlas wrote 1 document/ });
-    expect(line).toHaveAccessibleName(
-      "Atlas wrote 1 document for you today. Ask about your documents",
-    );
-    expect(line.querySelector("[data-ask-cue]")).toBeNull();
-    const cues = document.querySelectorAll("[data-ask-cue]");
-    expect(cues).toHaveLength(1);
-    await waitFor(() =>
-      expect(cues[0]).toHaveTextContent(/^Hold\s*⌥\s*Space\s*and ask\s*“What is new\?”$/),
-    );
-    expect(cues[0]).not.toHaveClass("opacity-0");
-    expect(cues[0]?.parentElement?.contains(line)).toBe(true);
-    expect(cues[0]?.className).not.toMatch(/(^|\s)hidden(\s|$)/);
-
-    await user.click(line);
-    const box = screen.getByRole("textbox", { name: LIST_BOX });
-    expect(box).toHaveFocus();
+    const box = await screen.findByRole("textbox", { name: LIST_BOX });
     expect(box).toHaveAttribute("placeholder", LIST_BOX);
-    await user.click(screen.getByRole("button", { name: "“What is new?”" }));
+    expect(document.querySelector("[data-ask-cue]")).toBeNull();
+    const say = await screen.findByRole("group", { name: "Things to say" });
+    await user.click(await within(say).findByRole("button", { name: "“What is new?”" }));
     expect(await within(answers()).findByText("Your Friday brief is new.")).toBeInTheDocument();
     expect(atlas.asks[0]?.question).toBe("What is new in my unread documents?");
-
-    await user.click(screen.getByRole("textbox", { name: LIST_BOX }));
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: LIST_BOX })).toBeNull());
-    expect(screen.getByRole("button", { name: /^Atlas wrote 1 document/ })).toHaveFocus();
-    expect(within(answers()).getByText("Your Friday brief is new.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Documents" })).toBeInTheDocument();
   });
 });
@@ -278,14 +258,10 @@ describe("the one example sentence on a list's Atlas line", () => {
     });
     await searchTo(user, "Documents");
     await screen.findByRole("heading", { level: 1, name: "Documents" });
-    const cue = await waitFor(() => {
-      const found = document.querySelector("[data-ask-cue]");
-      expect(found).not.toBeNull();
-      return found as HTMLElement;
-    });
-    expect(cue).toHaveTextContent(/^Hold\s*⌥\s*Space\s*and ask\s*“What files do I have\?”$/);
+    const say = await screen.findByRole("group", { name: "Things to say" });
+    expect(document.querySelector("[data-ask-cue]")).toBeNull();
 
-    await user.click(within(cue).getByRole("button", { name: "“What files do I have?”" }));
+    await user.click(within(say).getByRole("button", { name: "“What files do I have?”" }));
 
     expect((await engine.nextRun()).prompt).toBe("What files do I have?");
     expect(within(sessionLog()).getByText("What files do I have?")).toBeInTheDocument();
@@ -295,7 +271,7 @@ describe("the one example sentence on a list's Atlas line", () => {
     const { user } = await openMainWindow({ sources: new FakeDocuments([], NOW).sources });
     await searchTo(user, "Documents");
     await screen.findByRole("heading", { level: 1, name: "Documents" });
-    expect(document.querySelector("[data-ask-cue]")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Things to say" })).toBeNull();
     expect(phrasesSaid("What files do I have?")).toHaveLength(0);
   });
 });

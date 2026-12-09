@@ -97,7 +97,7 @@ describe("a phrase said on a person's page", () => {
     engine.cards.set(DRAFT.id, structuredClone(DRAFT));
     engine.reader.reads("Do it", { verb: "approve" });
     const { say } = await openPerson(engine, "Dana Kim");
-    await screen.findByText(/Send the renewal terms, due today\./);
+    await screen.findByRole("button", { name: "Do it" });
 
     expect(await say("Do it")).toMatchObject({
       kind: "acted",
@@ -117,7 +117,7 @@ describe("a phrase said on a person's page", () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([DANA]);
     const { user, say } = await openPerson(engine, "Dana Kim");
-    await screen.findByText(/Send the renewal terms, due today\./);
+    await screen.findByRole("button", { name: "Do it" });
 
     await say("Do it, please.");
     expect(statuses()).toContain("Heard “Do it, please”. Handing it to Atlas in 5 sUndo");
@@ -132,7 +132,7 @@ describe("a phrase said on a person's page", () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([ELENA]);
     const { say } = await openPerson(engine, "Elena Novak");
-    await screen.findByText(/^Elena has been quiet since/);
+    await screen.findByRole("button", { name: "Draft a check-in" });
 
     expect(await say("draft a check in")).toMatchObject({
       kind: "acted",
@@ -207,9 +207,7 @@ describe("a phrase said on a person's page", () => {
 
     engine.rolodexPages.failing = false;
     expect(await say("Try again!")).toMatchObject({ kind: "acted", notice: "Trying again." });
-    expect(await screen.findByText(/Send the renewal terms, due today\./)).toHaveTextContent(
-      "Next: Send the renewal terms, due today.",
-    );
+    expect(await screen.findByRole("button", { name: "Do it" })).toBeInTheDocument();
   });
 });
 

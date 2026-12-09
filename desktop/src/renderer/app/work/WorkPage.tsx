@@ -62,6 +62,7 @@ import { useAreaBrief } from "./area-brief";
 import { MOST_NEEDS, useArea } from "./use-area";
 import { useStartOrder } from "./use-start-order";
 import { WorkLine } from "./WorkLine";
+import { useSaid } from "../../components/say";
 import { accountSentences, ALL_DONE, FIRST_RUN, allOf, SECTION, TUNE, workOf } from "./work-words";
 
 /** The most acts `Done` shows. */
@@ -253,21 +254,19 @@ function AreaPage({ area }: { area: Area }) {
         )
       }
     >
-      <WorkLine
-        area={area}
-        sentences={sentences}
-        money={moneyOnBoard ? null : view.money}
-        quiet={!dayOne}
-      />
-      <AreaBox
-        area={area}
-        choices={choices}
-        box={box}
-        onBox={setBox}
-        disabled={disabled}
-        rest={!lit}
-        fieldRef={field}
-      />
+      <WorkLine sentences={sentences} money={moneyOnBoard ? null : view.money} quiet={!dayOne} />
+      <div className="flex flex-col gap-2">
+        <AreaBox
+          area={area}
+          choices={choices}
+          box={box}
+          onBox={setBox}
+          disabled={disabled}
+          rest={!lit}
+          fieldRef={field}
+        />
+        <AreaPrompt area={area} disabled={disabled} />
+      </div>
       {firstRun && (
         <div
           data-first-run=""
@@ -415,6 +414,39 @@ function useDayOneFocus(field: { current: HTMLTextAreaElement | null }, wanted: 
     if (comingBackTo !== null && rowLeftDrawn(main)) return;
     if (focusFree(main)) into.focus({ preventScroll: true });
   });
+}
+
+function AreaPrompt({ area, disabled }: { area: Area; disabled: boolean }) {
+  const modelOff = useModelOff();
+  const start = useStartHere(area);
+  const ask = area.ask;
+  const run = () => {
+    if (ask) start(ask, null);
+  };
+  useSaid(
+    ask && !modelOff && !disabled
+      ? [{ words: ask, run, effect: "goes", doing: `Asking “${ask}”` }]
+      : [],
+  );
+  if (!ask || modelOff) return null;
+  return (
+    <div
+      role="group"
+      aria-label="Things to say"
+      className="flex flex-wrap items-center gap-x-1 text-meta text-ink-3"
+    >
+      <span className="mr-1">Say</span>
+      <button
+        data-raw="word"
+        type="button"
+        disabled={disabled}
+        onClick={run}
+        className="rounded-[6px] px-1 py-0.5 font-medium text-ink transition-colors hover:bg-paper disabled:text-ink-3"
+      >
+        “{ask}”
+      </button>
+    </div>
+  );
 }
 
 export const SalesPage = () => <WorkPage area="sales" />;

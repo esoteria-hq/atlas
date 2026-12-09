@@ -440,15 +440,17 @@ it("History shows the page's older changes past its newest fifty when asked", as
   expect(within(history).queryByRole("button", { name: "Show older changes" })).toBeNull();
 });
 
-it("the page's line prints no cue, its key still named Fix: the box at the foot invites", async () => {
+it("the page's line prints no cue and omits repetitive top status: the box at the foot invites", async () => {
   const engine = engineWithPages();
   await openPriya(engine, { served: { meetings: "engine" } });
 
-  expect(await screen.findByRole("button", { name: /Fix Priya's page/ })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("textbox", { name: "Ask about Priya, or fix this page" }),
+  ).toBeInTheDocument();
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("a step lapsed after weeks of quiet is never pushed: the line offers a check-in", async () => {
+it("a step lapsed after weeks of quiet is never pushed: header and Say row offer Draft a check-in without a redundant orb block", async () => {
   const engine = engineWithPages();
   engine.rolodexPages.add(
     pageOf(
@@ -477,26 +479,30 @@ it("a step lapsed after weeks of quiet is never pushed: the line offers a check-
     }),
   );
 
+  expect(await screen.findByRole("button", { name: "Draft a check-in" })).toHaveAttribute(
+    "data-variant",
+    "quiet",
+  );
   expect(
-    await screen.findByText("Still open from then: name times for a scoping call.", {
-      exact: false,
+    within(screen.getByRole("group", { name: "Things to say" })).getByRole("button", {
+      name: "“Draft a check-in”",
     }),
-  ).toHaveTextContent("Quiet since Aug 8. Still open from then: name times for a scoping call.");
+  ).toBeVisible();
+  expect(screen.queryByText(/Still open from then:/)).toBeNull();
   expect(screen.queryByText(/^Next:/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Do it" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Draft a check-in" })).toBeInTheDocument();
 });
 
-it("Fix sends the user's words to Atlas on the Rolodex page", async () => {
+it("the bottom ask box sends the user's words to Atlas on the Rolodex page", async () => {
   const engine = engineWithPages();
   engine.pageAsks.reply = "Changed: Priya is now Chief Revenue Officer.";
   const { user } = await openPriya(engine, { served: { meetings: "engine" } });
 
   expect(screen.queryByRole("button", { name: "Fix" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: /Fix Priya's page/ }));
   const box = screen.getByRole("textbox", {
     name: "Ask about Priya, or fix this page",
   });
+  await user.click(box);
   expect(box).toHaveFocus();
   await user.type(box, "She is CRO now{Enter}");
 

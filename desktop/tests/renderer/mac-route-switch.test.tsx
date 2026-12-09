@@ -67,11 +67,7 @@ describe("Connectors → browsing through this Mac", () => {
         name: "Connected 1",
       }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /^1 connected\. Nothing needs you\. (Start with your email|Add the apps you sell with)/,
-      ),
-    ).toBeVisible();
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("1 connected");
     expect(screen.queryByText(/Nothing is connected yet/)).toBeNull();
     expect(screen.queryByText(/is reading/)).toBeNull();
   });
@@ -98,7 +94,7 @@ describe("Connectors → browsing through this Mac", () => {
         name: "Connected 2",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("2 connected. Nothing needs you.")).toBeVisible();
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("2 connected");
   });
 
   it("isn't shown on a computer that isn't a Mac", async () => {

@@ -11,11 +11,11 @@ import { NewMeetingForm } from "./NewMeetingForm";
 import { type Meeting, type MeetingsRead, useMeetings } from "../../api/meetings";
 import { type Person, usePeople } from "../../api/people";
 import { Icon } from "../../components/icon";
-import { Page, type Stat } from "../../components/page";
+import { AtlasLine, Page, type Stat } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useNow } from "../../lib/use-now";
 import { useNavigator } from "../../store/nav";
-import { LineAsk } from "../page-ask/LineAsk";
+import { PageAsk } from "../page-ask/PageAsk";
 import { calendarAsk } from "../page-ask/page-asks";
 import { useScreenMeta } from "../shell/screen-meta";
 import { calendarLine } from "./calendar-line";
@@ -141,6 +141,24 @@ export function CalendarPage() {
   );
   useScreenMeta({ crumbs: [["Calendar"]], title: `${monthName(y, mo)} ${y}` });
 
+  const showTopLine =
+    !noCalendar &&
+    (!isThisMonth ||
+      thisMonth.isError ||
+      month.isError ||
+      thisMonth.isPending ||
+      (!thisMonth.data && !month.data));
+  const askSpec = {
+    ...calendarAsk({
+      month: `${monthName(y, mo)} ${y}`,
+      today: todays.map((m) => `${timeOf(m)} ${meetingName(m)}`),
+      next: nextUp ? meetingName(nextUp) : null,
+      connected: thisMonth.data?.calendar === "connected",
+    }),
+    ...(line.ask && { example: line.ask }),
+    ...((month.isError || thisMonth.isError) && { example: undefined }),
+  };
+
   return (
     <Page
       title={
@@ -148,6 +166,7 @@ export function CalendarPage() {
           <span className="sr-only">Calendar,</span> {monthName(y, mo)} {y}
         </>
       }
+      docked={!noCalendar}
       stats={
         thisMonth.data && !noCalendar
           ? thisMonth.data.transcriptOnly || line.ask
@@ -167,22 +186,12 @@ export function CalendarPage() {
         />
       }
       line={
-        noCalendar ? undefined : (
-          <LineAsk
+        showTopLine ? (
+          <AtlasLine
             text={withContent(line.text, [...data.list, ...current].map(meetingName))}
             acts={line.acts}
-            spec={{
-              ...calendarAsk({
-                month: `${monthName(y, mo)} ${y}`,
-                today: todays.map((m) => `${timeOf(m)} ${meetingName(m)}`),
-                next: nextUp ? meetingName(nextUp) : null,
-                connected: thisMonth.data?.calendar === "connected",
-              }),
-              ...(line.ask && { example: line.ask }),
-              ...((month.isError || thisMonth.isError) && { example: undefined }),
-            }}
           />
-        )
+        ) : undefined
       }
     >
       <CalendarSettings
@@ -207,6 +216,7 @@ export function CalendarPage() {
         noCalendar={noCalendar}
         onConnect={() => navigator.go("connectors")}
       />
+      {!noCalendar && <PageAsk spec={askSpec} chatFallback />}
     </Page>
   );
 }

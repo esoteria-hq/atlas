@@ -16,14 +16,13 @@ import {
   useMcpCatalog,
 } from "../../api/custom-mcp";
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Connector, needsYou, useConnectors } from "../../api/connectors";
-import { type LineAct, Page, ReadFailed, Skeleton } from "../../components/page";
+import { AtlasLine, Page, ReadFailed, Skeleton, type Stat } from "../../components/page";
+import { useSaid } from "../../components/say";
 import { useConnectorsStore } from "../../store/connectors";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
-import { LineAsk } from "../page-ask/LineAsk";
-import { connectorsAsk, type PageAskSpec } from "../page-ask/page-asks";
 import { useScreenMeta } from "../shell/screen-meta";
 import { AddAnApp, type SectionPick, sectionOf } from "./AddAnApp";
 import { cardKey, ConnectedList, labelOf, showConnectedCard } from "./ConnectedList";
@@ -108,10 +107,31 @@ export function ConnectorsPage() {
       ]
     : [];
   const open = (c: Connector) => setSheet({ id: c.id, mode: "connect" });
+  const firstMail =
+    need.length === 0 && customs.length === 0 && !list.some((c) => c.status === "on" && reads(c))
+      ? list.find(
+          (c) => c.status === "off" && ["google", "microsoft"].includes(c.connector ?? c.id),
+        )
+      : undefined;
+  useSaid(
+    firstMail && !read.isPending && !read.isError
+      ? [
+          {
+            words: "Connect",
+            run: () => open(firstMail),
+            effect: "goes",
+            doing: `Opening ${firstMail.name}`,
+          },
+        ]
+      : [],
+  );
+  const headerStats: Stat[] =
+    !read.isPending && !read.isError && count > 0 ? [["plug", count, "connected"]] : [];
   return (
     <Page
       title="Connectors"
       right={<AddCustomConnector />}
+      stats={headerStats}
       line={
         read.isError && !local.length ? undefined : (
           <ConnectorsLine
@@ -120,11 +140,6 @@ export function ConnectorsPage() {
             loading={read.isPending}
             failed={read.isError}
             offline={offline}
-            spec={connectorsAsk({
-              on: list.filter((c) => c.status === "on").map((c) => c.name),
-              need: [...need, ...lostCustom].map((c) => c.name),
-            })}
-            onOpen={open}
             onRetry={() => void read.refetch()}
           />
         )
@@ -263,8 +278,6 @@ function ConnectorsLine({
   loading,
   failed,
   offline,
-  spec,
-  onOpen,
   onRetry,
 }: {
   list: readonly Connector[];
@@ -272,47 +285,29 @@ function ConnectorsLine({
   loading: boolean;
   failed: boolean;
   offline: boolean;
-  spec: PageAskSpec;
-  onOpen: (c: Connector) => void;
   onRetry: () => void;
 }) {
-  const say = (text: ReactNode, acts: readonly LineAct[] = []) => (
-    <LineAsk text={text} acts={acts} spec={spec} />
-  );
-  const opening = (label: string, c: Connector): LineAct => ({
-    label,
-    run: () => onOpen(c),
-    primary: true,
-    effect: "goes",
-    doing: `Opening ${c.name}`,
-  });
   if (failed) {
-    return say("Atlas can't reach your connectors right now, so it can't say what is connected.", [
-      { label: "Try again", run: onRetry },
-    ]);
-  }
-  if (loading) return say("Reading what Atlas is connected to.");
-  if (list.length === 0 && custom.length === 0) return say("Atlas lists nothing to connect yet.");
-  const count = connectedCount(list, custom);
-  const need = lostIds(list, custom).length;
-  const counts = count > 0 ? countsLine(count, need) : "Nothing is connected yet.";
-  if (need === 0 && custom.length === 0 && !list.some((c) => c.status === "on" && reads(c))) {
-    const firstMail = list.find(
-      (c) => c.status === "off" && ["google", "microsoft"].includes(c.connector ?? c.id),
-    );
-    if (!firstMail) {
-      return say(
-        `${counts} Add the apps you sell with below: Atlas reads them, and drafts what you ask.`,
-      );
-    }
-    return say(
-      `${counts} Start with your email: Atlas reads it, and sends or drafts what you ask.`,
-      [opening("Connect", firstMail)],
+    return (
+      <AtlasLine
+        text="Atlas can't reach your connectors right now, so it can't say what is connected."
+        acts={[{ label: "Try again", run: onRetry }]}
+      />
     );
   }
-  return say(
-    offline
-      ? `${counts} Atlas hasn't answered yet: what it reads catches up once it's back.`
-      : counts,
-  );
+  if (loading) return <AtlasLine text="Reading what Atlas is connected to." />;
+  if (list.length === 0 && custom.length === 0) {
+    return <AtlasLine text="Atlas lists nothing to connect yet." />;
+  }
+  if (offline) {
+    const count = connectedCount(list, custom);
+    const need = lostIds(list, custom).length;
+    const counts = count > 0 ? countsLine(count, need) : "Nothing is connected yet.";
+    return (
+      <AtlasLine
+        text={`${counts} Atlas hasn't answered yet: what it reads catches up once it's back.`}
+      />
+    );
+  }
+  return null;
 }

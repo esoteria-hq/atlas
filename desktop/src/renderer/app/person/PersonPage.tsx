@@ -8,11 +8,12 @@ import { pageRefOf, type RolodexPage, useRolodexPage } from "../../api/rolodex-p
 import { useRepZone } from "../../api/settings";
 import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
-import { AtlasLine, type LineAct, Page, Skeleton } from "../../components/page";
+import { AtlasLine, Page, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
 import { PageAsk } from "../page-ask/PageAsk";
+import type { PageAction } from "../page-ask/PageAnswers";
 import { rolodexPageAsk } from "../page-ask/page-asks";
 import { askInBackground, useBackground } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
@@ -79,6 +80,9 @@ const addressOf = (page: RolodexPage | null) =>
 
 function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   const page = read.data ?? null;
+  const navigator = useNavigator();
+  const background = useBackground();
+  const zone = useRepZone();
   const offline = useStore(useReach().$reach) === "offline";
   const open = useOpenPage();
   const sources = useSources();
@@ -89,12 +93,51 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   const email = addressOf(page);
   const reminds = sources.backs.proactivity && !!email;
   const remind = useReminder(reminds ? email : null, short, offline);
+  const meeting = useMeetingWith(page, now);
   const follow = (href: string) => {
     const place = placeOfLink(href);
     if (!place) return null;
     return "page" in place ? () => open(place.page) : () => setBeside({ source: place.source });
   };
   const fix = () => askField.current?.focus();
+  const resolved = page
+    ? pageLine(
+        { page, short, reminder: remind.reminder, meeting, now, zone },
+        {
+          cancelReminder: remind.cancelSet,
+          doIt: (what) =>
+            askInBackground(
+              background,
+              `${what} (${page.entry.name}, Rolodex page ${page.entry.path})`,
+              "Atlas is on it. A message it drafts waits in Needs you unless one of your rules lets it go.",
+            ),
+          openMeeting: (m) => navigator.go("meeting", { id: m.id }),
+        },
+      )
+    : null;
+  const topLine =
+    read.isError && !page ? (
+      <AtlasLine
+        text="Atlas can't reach this page right now. Nothing on it changed."
+        acts={[
+          {
+            label: "Try again",
+            run: () => void read.refetch(),
+            primary: true,
+            effect: "goes",
+            doing: "Trying again",
+          },
+        ]}
+      />
+    ) : !page ? (
+      <AtlasLine text="Atlas is opening this page." />
+    ) : resolved?.text ? (
+      <AtlasLine
+        text={resolved.text}
+        acts={resolved.acts}
+        ask={{ cue: `Fix ${short}'s page`, seen: "ask for a fix", run: fix }}
+      />
+    ) : undefined;
   return (
     <Page
       docked={!!page}
@@ -103,6 +146,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
         <PageHead page={page} now={now} onOpen={open}>
           <HeadKeys
             ready={!!page}
+            action={resolved?.action ?? null}
             onRemind={reminds ? () => setBeside("remind") : null}
             reminded={remind.reminder ? `A reminder is already set for ${short}` : null}
             onMerge={
@@ -114,7 +158,7 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
           />
         </PageHead>
       }
-      line={<PageLine read={read} short={short} remind={remind} now={now} onFix={fix} />}
+      line={topLine}
     >
       {!page ? (
         read.isError ? null : (
@@ -127,6 +171,8 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
         <PageAsk
           key={page.entry.path}
           field={askField}
+          actions={resolved?.action ? [resolved.action] : []}
+          chatFallback
           take={(words) =>
             reminds && email && isReminderAsk(words) ? remind.set({ email, text: words }) : null
           }
@@ -165,12 +211,14 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
 
 function HeadKeys({
   ready,
+  action,
   onRemind,
   reminded,
   onMerge,
   onHistory,
 }: {
   ready: boolean;
+  action: PageAction | null;
   onRemind: (() => void) | null;
   reminded: string | null;
   onMerge: (() => void) | null;
@@ -178,6 +226,11 @@ function HeadKeys({
 }) {
   return (
     <>
+      {action && (
+        <Button variant="quiet" size="sm" onClick={action.run} disabled={!ready}>
+          {action.label}
+        </Button>
+      )}
       {onRemind && (
         <Button
           variant="ghost"
@@ -299,58 +352,6 @@ function useMeetingWith(page: RolodexPage | null, now: number) {
       (m) => endOf(m) > now && m.attendees.some((name) => theirs.has(name.trim().toLowerCase())),
     ) ?? null
   );
-}
-
-function PageLine({
-  read,
-  short,
-  remind,
-  now,
-  onFix,
-}: {
-  read: ReturnType<typeof useRolodexPage>;
-  short: string;
-  remind: ReturnType<typeof useReminder>;
-  now: number;
-  onFix: () => void;
-}) {
-  const navigator = useNavigator();
-  const background = useBackground();
-  const zone = useRepZone();
-  const page = read.data ?? null;
-  const meeting = useMeetingWith(page, now);
-  if (read.isError && !page) {
-    const again: LineAct = {
-      label: "Try again",
-      run: () => void read.refetch(),
-      primary: true,
-      effect: "goes",
-      doing: "Trying again",
-    };
-    return (
-      <AtlasLine
-        text="Atlas can't reach this page right now. Nothing on it changed."
-        acts={[again]}
-      />
-    );
-  }
-  if (!page) return <AtlasLine text="Atlas is opening this page." />;
-  const fixKey = { cue: `Fix ${short}'s page`, seen: "ask for a fix", run: onFix };
-  const line = pageLine(
-    { page, short, reminder: remind.reminder, meeting, now, zone },
-    {
-      cancelReminder: remind.cancelSet,
-      doIt: (what) =>
-        askInBackground(
-          background,
-          `${what} (${page.entry.name}, Rolodex page ${page.entry.path})`,
-          "Atlas is on it. A message it drafts waits in Needs you unless one of your rules lets it go.",
-        ),
-      openMeeting: (m) => navigator.go("meeting", { id: m.id }),
-    },
-  );
-  if (line.text === null) return null;
-  return <AtlasLine text={line.text} acts={line.acts} ask={fixKey} />;
 }
 
 function Body({

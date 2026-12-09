@@ -288,7 +288,7 @@ async function openConnectors(fake: FakeConnectors) {
 describe("a phrase said on Connectors", () => {
   it("“Connect” opens the email sign-in's drawer at once", async () => {
     const { say } = await openConnectors(new FakeConnectors([GOOGLE], SHELVES));
-    await screen.findByRole("button", { name: "Connect" });
+    await screen.findByRole("button", { name: "Connect Google" });
 
     expect(await say("connect")).toMatchObject({ kind: "acted", notice: "Opening Google." });
     expect(screen.getByRole("dialog", { name: "Connect Google" })).toBeInTheDocument();
@@ -356,11 +356,10 @@ describe("a page ask's suggestion, said", () => {
     ]);
   });
 
-  it("asks the question behind a short suggestion in a list's line: “What is new?”", async () => {
+  it("asks the question behind a short suggestion in a list's bottom Say row: “What is new?”", async () => {
     const atlas = answering();
     const { user, say } = await openMainWindow({ sources: atlas.sources });
     await searchTo(user, "Documents");
-    await user.click(await screen.findByRole("button", { name: /^Atlas wrote 1 document/ }));
     await screen.findByRole("button", { name: "“What is new?”" });
 
     expect(await say("what is new")).toMatchObject({

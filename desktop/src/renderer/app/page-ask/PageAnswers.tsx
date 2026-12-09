@@ -6,7 +6,7 @@ import { CopyKey } from "../../components/copy-key";
 import { Icon, type IconName } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { withoutMedia } from "../../components/media-lines";
-import { type Sayable, useSaid } from "../../components/say";
+import { type Sayable, SayingBars, useSaid } from "../../components/say";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
@@ -78,32 +78,81 @@ export function PageAskBox({
   );
 }
 
+export interface PageAction {
+  label: string;
+  run: () => void;
+  effect?: Sayable["effect"];
+  doing?: string;
+}
+
 export function Suggestions({
   page,
   chips,
+  actions = [],
   asks,
   disabled,
   onAsk,
 }: {
   page: PageRef;
   chips: readonly AskChip[];
+  actions?: readonly PageAction[];
   asks: readonly Ask[];
   disabled: boolean;
   onAsk: (question: string) => void;
 }) {
   const asked = new Set(asks.map((one) => one.question.toLowerCase()));
-  const left = chips.filter((chip) => !asked.has(chip.ask.toLowerCase())).slice(0, 3);
+  const actionNames = new Set(actions.map((a) => a.label.toLowerCase()));
+  const left = chips
+    .filter(
+      (chip) => !asked.has(chip.ask.toLowerCase()) && !actionNames.has(chip.label.toLowerCase()),
+    )
+    .slice(0, Math.max(0, 3 - actions.length));
+  const total = actions.length + left.length;
   const line = useRef<HTMLDivElement>(null);
   const fit = useMeasuredFitting(
     line,
-    left.length,
+    total,
     "[data-say-chip]",
-    left.map((chip) => chip.label).join("\n"),
+    [...actions.map((a) => a.label), ...left.map((chip) => chip.label)].join("\n"),
   );
-  const shown = left.slice(0, Math.max(1, fit ?? left.length));
-  const pick = useSuggestionReports(page, fit === null ? [] : shown);
-  useSaid(disabled ? [] : shown.map((chip) => chipPhrase(chip, () => pick(chip, "voice", onAsk))));
-  if (left.length === 0) return null;
+  const shownCount = Math.max(1, fit ?? total);
+  const shownActions = actions.slice(0, shownCount);
+  const shownChips = left.slice(0, Math.max(0, shownCount - shownActions.length));
+  const pick = useSuggestionReports(page, fit === null ? [] : shownChips);
+  const waiting = useSaid(
+    disabled
+      ? []
+      : [
+          ...shownActions.map((action) => ({
+            words: action.label,
+            run: action.run,
+            effect: action.effect ?? ("goes" as const),
+            doing: action.doing ?? action.label,
+          })),
+          ...shownChips.map((chip) => chipPhrase(chip, () => pick(chip, "voice", onAsk))),
+        ],
+  );
+  if (waiting.length > 0) return <SayingBars waiting={waiting} />;
+  if (total === 0) return null;
+  const items: readonly {
+    key: string;
+    label: string;
+    title: string;
+    onClick: () => void;
+  }[] = [
+    ...actions.map((action) => ({
+      key: `act:${action.label}`,
+      label: action.label,
+      title: action.label,
+      onClick: action.run,
+    })),
+    ...left.map((chip) => ({
+      key: chip.ask,
+      label: chip.label,
+      title: chip.ask,
+      onClick: () => pick(chip, "click", onAsk),
+    })),
+  ];
   return (
     <div
       ref={line}
@@ -112,11 +161,11 @@ export function Suggestions({
       className="relative flex flex-nowrap items-center gap-x-1 overflow-clip text-meta text-ink-3 [overflow-clip-margin:4px]"
     >
       <span className="mr-1 flex-none">Say</span>
-      {left.map((chip, i) => {
-        const cut = i >= shown.length;
+      {items.map((item, i) => {
+        const cut = i >= shownCount;
         return (
           <span
-            key={chip.ask}
+            key={item.key}
             data-say-chip=""
             aria-hidden={cut || undefined}
             inert={cut}
@@ -130,12 +179,12 @@ export function Suggestions({
             <button
               data-raw="word"
               type="button"
-              title={chip.ask}
+              title={item.title}
               disabled={disabled}
-              onClick={() => pick(chip, "click", onAsk)}
+              onClick={item.onClick}
               className="min-w-0 truncate rounded-[6px] px-1 py-0.5 font-medium text-ink transition-colors hover:bg-paper disabled:text-ink-3"
             >
-              “{chip.label}”
+              “{item.label}”
             </button>
           </span>
         );

@@ -229,15 +229,8 @@ const DOC_ENTRY = {
   hoursAgo: 2,
 };
 
-describe("a list's Atlas line offers the page's top suggestion", () => {
+describe("a list's bottom Say row offers the page's top suggestion", () => {
   const NOW = new Date(2026, 9, 9, 9, 30);
-  const cueNow = () => document.querySelector("[data-ask-cue]");
-  const cue = () =>
-    waitFor(() => {
-      const found = cueNow();
-      expect(found).not.toBeNull();
-      return found as HTMLElement;
-    });
 
   it("by its label, and clicked it asks the whole question in a new chat", async () => {
     const engine = new FakeEngine();
@@ -258,12 +251,11 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
       },
     });
     await searchTo(user, "Documents");
-    await waitFor(() =>
-      expect(cueNow()).toHaveTextContent(/and ask\s*“Check Priya got the answers”$/),
-    );
+    const say = await screen.findByRole("group", { name: "Things to say" });
+    const chip = await within(say).findByRole("button", { name: "“Check Priya got the answers”" });
     expect(suggests.asked[0]?.subject).toBeUndefined();
 
-    await user.click(screen.getByRole("button", { name: "“Check Priya got the answers”" }));
+    await user.click(chip);
 
     expect((await engine.nextRun()).prompt).toBe("Did Priya reply to the security answers I sent?");
   });
@@ -274,7 +266,8 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
     });
     await searchTo(user, "Documents");
 
-    expect(await cue()).toHaveTextContent(/“What files do I have\?”$/);
+    const say = await screen.findByRole("group", { name: "Things to say" });
+    expect(within(say).getByRole("button", { name: "“What files do I have?”" })).toBeVisible();
   });
 });
 
