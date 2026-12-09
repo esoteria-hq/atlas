@@ -13,6 +13,7 @@ from contextlib import suppress
 from atlas import paths
 
 _MB = 1024 * 1024
+_BACKGROUND_NICE = 10
 
 
 class Family:
@@ -49,6 +50,9 @@ async def started(
         start_new_session=_NEW_SESSION,
         creationflags=_CREATION,
     )
+    if sys.platform != "win32":
+        with suppress(OSError, PermissionError):
+            os.setpriority(os.PRIO_PROCESS, process.pid, _BACKGROUND_NICE)
     return process, _gathered(process.pid, memory_mb)
 
 

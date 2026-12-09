@@ -9,12 +9,15 @@ def running(
     now: float,
     excluding: str | None = None,
     subagents: bool = False,
+    background: bool = False,
 ) -> int:
-    """Running tasks whose lease still holds at `now`; with `subagents`, only delegated ones."""
+    """Running tasks whose lease still holds at `now`; with `subagents`, only delegated ones;
+    with `background`, only non-interactive root tasks (outside chat and compose)."""
     return database.execute(
         "SELECT COUNT(*) FROM tasks WHERE status='running' AND lease_until>? AND id IS NOT ? "
-        "AND (NOT ? OR parent_id IS NOT NULL)",
-        (now, excluding, subagents),
+        "AND (NOT ? OR parent_id IS NOT NULL) "
+        "AND (NOT ? OR (parent_id IS NULL AND trigger NOT IN ('chat','compose')))",
+        (now, excluding, subagents, background),
     ).fetchone()[0]
 
 
