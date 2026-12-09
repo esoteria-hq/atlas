@@ -120,8 +120,10 @@ def messages_request(
             pass
     if output_config:
         request["output_config"] = output_config
-    if summaries and effort is not None:
-        request["thinking"] = {"type": "adaptive", "display": "summarized"}
+    if effort is not None:
+        request["thinking"] = (
+            {"type": "adaptive", "display": "summarized"} if summaries else {"type": "adaptive"}
+        )
     if isinstance(user := body.get("user"), str):
         request["metadata"] = {"user_id": user}
     return request

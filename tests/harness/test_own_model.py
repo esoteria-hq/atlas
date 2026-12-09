@@ -545,6 +545,23 @@ async def test_failed_tool_results_carry_is_error_on_messages_transport(
     assert "is_error" not in results["c-ok"]
 
 
+def test_messages_request_keeps_adaptive_thinking_when_summaries_are_off() -> None:
+    body = {
+        "model": "claude-opus-5-5",
+        "max_output_tokens": 16_000,
+        "instructions": "Help the user.",
+        "input": [{"type": "message", "role": "user", "content": "Hi."}],
+    }
+
+    without_summaries = messages_request(body, effort="high", summaries=False)
+    with_summaries = messages_request(body, effort="high", summaries=True)
+    without_effort = messages_request(body, effort=None, summaries=False)
+
+    assert without_summaries["thinking"] == {"type": "adaptive"}
+    assert with_summaries["thinking"] == {"type": "adaptive", "display": "summarized"}
+    assert "thinking" not in without_effort
+
+
 @pytest.mark.parametrize(
     ("name", "key", "said"),
     [
