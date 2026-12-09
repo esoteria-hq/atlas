@@ -1,72 +1,92 @@
-// A Rolodex page read short first: At a glance, then the page as folded rows
-// (docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md).
+// A Rolodex page's At a glance overview and open editorial sections (Option A1).
 import { useState } from "react";
 import type { RolodexPage } from "../../api/rolodex-pages";
-import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { Button } from "../../components/ui/button";
 import { namesOf, withAccountsAsWords, withPageLinks } from "./page-links";
 import { PageSection } from "./record-parts";
-import { ROVING_ROW } from "../../components/use-roving-list";
 
 type Overview = NonNullable<RolodexPage["overview"]>;
-type Section = RolodexPage["sections"][number];
+export type PageBodySection = RolodexPage["sections"][number];
 
-const SECTIONS_LABEL: Record<RolodexPage["entry"]["kind"], string> = {
-  person: "The page",
-  company: "The company",
-  deal: "The deal",
-  topic: "The topic",
-};
-
-const MOVE_WORDS: Record<Overview["standing"][number]["move"], string> = {
-  user: "Your move",
-  them: "Waiting on them",
-  none: "Standing",
-};
 const TOUCHES_SHOWN = 3;
 
-export function AtGlance({ overview }: { overview: Overview }) {
+export function isHistorySection(heading: string): boolean {
+  const lower = heading.trim().toLowerCase();
   return (
-    <PageSection label="At a glance">
-      <p data-content="" className="m-0 text-[15px] leading-[1.55] text-ink">
-        {overview.who}
-      </p>
-      {overview.standing.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-meta">
-          {overview.standing.map((point) => (
-            <li key={point.text} className="flex items-baseline gap-2">
-              <span
-                className={
-                  point.move === "user"
-                    ? "shrink-0 font-medium text-ink"
-                    : "shrink-0 font-medium text-ink-3"
-                }
-              >
-                {MOVE_WORDS[point.move]}
-              </span>
-              <span data-content="" className={point.move === "user" ? "text-ink" : "text-ink-2"}>
-                {point.text}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {overview.next && (
-        <p className="m-0 text-meta text-ink">
-          <span className="font-medium">Next: </span>
-          <span data-content="">{overview.next}</span>
-        </p>
-      )}
-    </PageSection>
+    lower.startsWith("touches") ||
+    lower.startsWith("what happened") ||
+    lower.startsWith("history") ||
+    lower.startsWith("timeline") ||
+    lower.startsWith("meetings")
   );
 }
 
-export function FoldedPage({
+export function AtGlance({ overview }: { overview: Overview }) {
+  const userMoves = overview.standing.filter((point) => point.move === "user");
+  const theirMoves = overview.standing.filter((point) => point.move === "them");
+  const standingNotes = overview.standing.filter((point) => point.move === "none");
+  return (
+    <div className="flex flex-col gap-5">
+      <PageSection label="At a glance">
+        <p data-content="" className="m-0 text-[15px] leading-[1.6] text-ink">
+          {overview.who}
+        </p>
+      </PageSection>
+      {userMoves.length > 0 && (
+        <section
+          aria-label="Your move"
+          className="flex flex-col gap-1.5 rounded-[10px] bg-paper px-4 py-3"
+        >
+          <h3 className="m-0 text-meta font-semibold text-ink">Your move</h3>
+          {userMoves.map((point) => (
+            <p key={point.text} data-content="" className="m-0 text-body leading-[1.55] text-ink">
+              {point.text}
+            </p>
+          ))}
+        </section>
+      )}
+      {theirMoves.length > 0 && (
+        <section
+          aria-label="Waiting on them"
+          className="flex flex-col gap-1.5 rounded-[10px] bg-paper px-4 py-3"
+        >
+          <h3 className="m-0 text-meta font-semibold text-ink">Waiting on them</h3>
+          {theirMoves.map((point) => (
+            <p key={point.text} data-content="" className="m-0 text-body leading-[1.55] text-ink-2">
+              {point.text}
+            </p>
+          ))}
+        </section>
+      )}
+      {standingNotes.length > 0 && (
+        <PageSection label="Where it stands">
+          <ul className="m-0 flex flex-col gap-1.5 pl-4 text-body leading-[1.55] text-ink-2">
+            {standingNotes.map((point) => (
+              <li key={point.text} data-content="">
+                {point.text}
+              </li>
+            ))}
+          </ul>
+        </PageSection>
+      )}
+      {overview.next && (
+        <p className="m-0 text-body leading-[1.55] text-ink">
+          <span className="font-semibold">Next: </span>
+          <span data-content="">{overview.next}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function OpenSections({
   page,
+  sections,
   follow,
 }: {
   page: RolodexPage;
+  sections: readonly PageBodySection[];
   follow: (href: string) => (() => void) | null;
 }) {
   const names = namesOf([
@@ -74,56 +94,27 @@ export function FoldedPage({
     ...page.linked_from,
     ...page.deals.flatMap((d) => d.people),
   ]);
-  const all = sectionIds(page.sections);
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(page.overview ? [] : all));
-  const everyOpen = all.length > 0 && all.every((id) => open.has(id));
-  const toggle = (id: string) =>
-    setOpen((was) => {
-      const next = new Set(was);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const label = SECTIONS_LABEL[page.entry.kind];
-  if (page.sections.length === 0) {
-    return (
-      <PageSection label={label} aside={null}>
-        <p className="m-0 text-meta text-ink-3">Atlas hasn't written this page yet.</p>
-      </PageSection>
-    );
-  }
-  const foldAll = all.length >= 3 && (
-    <Button variant="ghost" size="sm" onClick={() => setOpen(new Set(everyOpen ? [] : all))}>
-      {everyOpen ? "Fold it all" : "Show the full page"}
-    </Button>
-  );
+  if (sections.length === 0) return null;
   return (
-    <PageSection label={label} aside={foldAll || null}>
-      <ul className="m-0 flex list-none flex-col divide-y divide-hair-2 p-0">
-        {page.sections.map((section, i) => (
-          <Row
-            key={idOf(section, page.sections, i)}
-            section={section}
-            open={open.has(idOf(section, page.sections, i))}
-            onToggle={() => toggle(idOf(section, page.sections, i))}
-            text={(markdown) => withPageLinks(markdown, names)}
-            follow={follow}
-          />
-        ))}
-      </ul>
-    </PageSection>
+    <div className="flex flex-col divide-y divide-hair-2">
+      {sections.map((section, i) => (
+        <OpenSection
+          key={idOf(section, sections, i)}
+          section={section}
+          text={(markdown) => withPageLinks(markdown, names)}
+          follow={follow}
+        />
+      ))}
+    </div>
   );
 }
 
-function Row({
+function OpenSection({
   section,
-  open,
-  onToggle,
   text,
   follow,
 }: {
-  section: Section;
-  open: boolean;
-  onToggle: () => void;
+  section: PageBodySection;
   text: (markdown: string) => string;
   follow: (href: string) => (() => void) | null;
 }) {
@@ -131,50 +122,36 @@ function Row({
   const [allTouches, setAllTouches] = useState(false);
   const { shown, more } = touches && !allTouches ? firstItems(section.markdown) : whole(section);
   return (
-    <li className="py-2.5">
-      <h3 className="m-0 text-[14px] font-medium text-ink">
-        <button
-          type="button"
-          {...ROVING_ROW}
-          aria-expanded={open}
-          onClick={onToggle}
-          data-fold-head=""
-          className="-mx-1 inline-flex w-fit max-w-full items-baseline gap-2 rounded-[6px] px-1 text-left"
-        >
-          <Icon name="chev" size="xs" className={open ? "shrink-0 rotate-90" : "shrink-0"} />
-          <span data-content="">{section.heading}</span>
-        </button>
-      </h3>
-      {!open && section.preview && (
-        <p data-content="" className="m-0 mt-0.5 truncate pl-5 text-meta text-ink-3">
-          {section.preview}
-        </p>
-      )}
-      {open && (
-        <div data-content="" className="mt-2 pl-5">
-          <Markdown
-            text={text(touches ? withAccountsAsWords(shown) : shown)}
-            variant="document"
-            follow={follow}
-          />
-          {more > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setAllTouches(true)}>
-              Show all touches ({more} more)
-            </Button>
-          )}
-        </div>
-      )}
-    </li>
+    <section
+      aria-label={section.heading}
+      className="flex flex-col gap-2.5 py-5 first:pt-0 last:pb-0"
+    >
+      <h2
+        data-content=""
+        className="m-0 text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink"
+      >
+        {section.heading}
+      </h2>
+      <div data-content="" className="text-body leading-[1.6] text-ink-2">
+        <Markdown
+          text={text(touches ? withAccountsAsWords(shown) : shown)}
+          variant="document"
+          follow={follow}
+        />
+        {more > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => setAllTouches(true)}>
+            Show all touches ({more} more)
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
 
-const whole = (section: Section) => ({ shown: section.markdown, more: 0 });
+const whole = (section: PageBodySection) => ({ shown: section.markdown, more: 0 });
 
-const idOf = (section: Section, sections: readonly Section[], i: number) =>
+const idOf = (section: PageBodySection, sections: readonly PageBodySection[], i: number) =>
   `${sections.slice(0, i).filter((s) => s.heading === section.heading).length}:${section.heading}`;
-
-const sectionIds = (sections: readonly Section[]) =>
-  sections.map((section, i) => idOf(section, sections, i));
 
 function firstItems(markdown: string): { shown: string; more: number } {
   const lines = markdown.split("\n");

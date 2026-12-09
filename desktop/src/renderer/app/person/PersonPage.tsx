@@ -19,11 +19,12 @@ import { askInBackground, useBackground } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { PageHistory, SourceNote } from "./PageDrawers";
 import { MergePageSheet } from "./MergePageSheet";
-import { FactsBar } from "./PageFacts";
-import { AtGlance, FoldedPage } from "./PageGlance";
+import { InlineHandles, Owes, PageDetails } from "./PageFacts";
+import { AtGlance, isHistorySection, OpenSections } from "./PageGlance";
 import { pageLine } from "./page-line";
 import { placeOfLink } from "./page-links";
 import { useRovingList } from "../../components/use-roving-list";
+import { cn } from "../../lib/utils";
 import { ReminderSheet, useReminder } from "./Reminder";
 import { isReminderAsk } from "./reminder-words";
 import { dayWindow, endOf } from "../calendar";
@@ -233,7 +234,7 @@ function HeadKeys({
       )}
       {onRemind && (
         <Button
-          variant="ghost"
+          variant="quiet"
           size="sm"
           onClick={onRemind}
           disabled={!!reminded}
@@ -244,12 +245,12 @@ function HeadKeys({
         </Button>
       )}
       {onMerge && (
-        <Button variant="ghost" size="sm" onClick={onMerge} disabled={!ready}>
+        <Button variant="quiet" size="sm" onClick={onMerge} disabled={!ready}>
           <Icon name="people" size="xs" />
           Merge
         </Button>
       )}
-      <Button variant="ghost" size="sm" onClick={onHistory} disabled={!ready}>
+      <Button variant="quiet" size="sm" onClick={onHistory} disabled={!ready}>
         <Icon name="layers" size="xs" />
         History
       </Button>
@@ -334,8 +335,9 @@ function PageHead({
             ))}
           </span>
         )}
+        {page && <InlineHandles page={page} now={now} />}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">{children}</div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }
@@ -354,6 +356,14 @@ function useMeetingWith(page: RolodexPage | null, now: number) {
   );
 }
 
+type ProfileTab = "overview" | "history" | "details";
+
+const PROFILE_TABS: readonly { key: ProfileTab; label: string }[] = [
+  { key: "overview", label: "Overview" },
+  { key: "history", label: "History & touches" },
+  { key: "details", label: "Details & notes" },
+];
+
 function Body({
   page,
   now,
@@ -365,12 +375,79 @@ function Body({
   follow: (href: string) => (() => void) | null;
   onOpen: (path: string) => void;
 }) {
+  const [tab, setTab] = useState<ProfileTab>("overview");
+  const zone = useRepZone();
   const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({ fromRest: true });
+  const historySections = page.sections.filter((section) => isHistorySection(section.heading));
+  const detailSections = page.sections.filter((section) => !isHistorySection(section.heading));
+  const overviewFallback = detailSections.length > 0 ? detailSections : historySections;
   return (
-    <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className="flex min-w-0 flex-col gap-8">
-      <FactsBar page={page} now={now} onOpen={onOpen} />
-      {page.overview && <AtGlance overview={page.overview} />}
-      <FoldedPage page={page} follow={follow} />
+    <div ref={ref} onKeyDown={onKeyDown} onFocus={onFocus} className="flex min-w-0 flex-col gap-6">
+      <div
+        role="tablist"
+        aria-label="Profile sections"
+        className="flex flex-wrap items-center gap-5 border-b border-hair-2 pb-1"
+      >
+        {PROFILE_TABS.map((item) => {
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              data-raw="tab"
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.key)}
+              className={cn(
+                "relative inline-flex items-center px-0 pt-1.5 pb-2.5 text-body transition-colors",
+                active
+                  ? "font-medium text-ink after:absolute after:inset-x-0 after:-bottom-[5px] after:h-[2px] after:rounded-full after:bg-ink"
+                  : "font-normal text-ink-3 hover:text-ink",
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "overview" && (
+        <div role="tabpanel" aria-label="Overview" className="flex min-w-0 flex-col gap-6">
+          {page.overview ? (
+            <AtGlance overview={page.overview} />
+          ) : (
+            <>
+              <Owes owes={page.owes} now={now} zone={zone} />
+              {overviewFallback.length > 0 ? (
+                <OpenSections page={page} sections={overviewFallback} follow={follow} />
+              ) : (
+                <p className="m-0 text-meta text-ink-3">Atlas hasn't written this page yet.</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {tab === "history" && (
+        <div role="tabpanel" aria-label="History & touches" className="flex min-w-0 flex-col gap-6">
+          {historySections.length > 0 ? (
+            <OpenSections page={page} sections={historySections} follow={follow} />
+          ) : (
+            <p className="m-0 text-meta text-ink-3">No recorded touches or history yet.</p>
+          )}
+        </div>
+      )}
+
+      {tab === "details" && (
+        <div role="tabpanel" aria-label="Details & notes" className="flex min-w-0 flex-col gap-6">
+          <PageDetails page={page} now={now} onOpen={onOpen} />
+          {detailSections.length > 0 && (
+            <div className="border-t border-hair-2 pt-6">
+              <OpenSections page={page} sections={detailSections} follow={follow} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -95,8 +95,6 @@ async function openIn(engine: FakeEngine) {
   return window;
 }
 
-const fold = (name: string) => screen.getByRole("button", { name });
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
@@ -104,61 +102,52 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-it("leads with At a glance: who they are, where things stand by whose move, and what's next", async () => {
+it("leads with At a glance: bold headings, Your move callout, Where it stands, and Next", async () => {
   await open(priya());
 
-  const glance = await screen.findByRole("region", { name: "At a glance" });
-  expect(glance).toHaveTextContent(OVERVIEW.who);
-  expect(glance).toHaveTextContent(`Your move${OVERVIEW.standing[0]?.text}`);
-  expect(glance).toHaveTextContent(`Waiting on them${OVERVIEW.standing[1]?.text}`);
-  expect(glance).toHaveTextContent(`Standing${OVERVIEW.standing[2]?.text}`);
-  expect(glance).toHaveTextContent(`Next: ${OVERVIEW.next}`);
+  const overview = await screen.findByRole("tabpanel", { name: "Overview" });
+  expect(within(overview).getByRole("heading", { level: 2, name: "At a glance" })).toBeVisible();
+  expect(overview).toHaveTextContent(OVERVIEW.who);
+  expect(within(overview).getByRole("region", { name: "Your move" })).toHaveTextContent(
+    OVERVIEW.standing[0]?.text ?? "",
+  );
+  expect(within(overview).getByRole("region", { name: "Waiting on them" })).toHaveTextContent(
+    OVERVIEW.standing[1]?.text ?? "",
+  );
+  expect(within(overview).getByRole("region", { name: "Where it stands" })).toHaveTextContent(
+    OVERVIEW.standing[2]?.text ?? "",
+  );
+  expect(overview).toHaveTextContent(`Next: ${OVERVIEW.next}`);
+  expect(screen.getByRole("button", { name: "Merge" })).toHaveAttribute("data-variant", "quiet");
+  expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("data-variant", "quiet");
+  expect(screen.queryByRole("button", { name: /^On this page/ })).toBeNull();
 });
 
-it("folds the page into rows with previews, each opening to its section word for word", async () => {
+it("organizes profile sections cleanly into History & touches and Details & notes tabs without dropdowns", async () => {
   const { user } = await open(priya());
 
-  const page = await screen.findByRole("region", { name: "The page" });
-  expect(within(page).getByRole("heading", { level: 2, name: "The page" })).toBeVisible();
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
+  const details = await screen.findByRole("tabpanel", { name: "Details & notes" });
+  expect(within(details).getByRole("heading", { level: 2, name: "About them" })).toBeVisible();
+  expect(within(details).getByRole("heading", { level: 2, name: "Deals" })).toBeVisible();
   expect(
-    within(page).getByRole("heading", { level: 2, name: "The page" }).parentElement,
-  ).toContainElement(within(page).getByRole("button", { name: "Show the full page" }));
-  expect(fold("Deals")).toHaveAttribute("aria-expanded", "false");
-  expect(page).toHaveTextContent("The pilot, negotiating at $30,000");
-  expect(screen.queryByText("The pilot: negotiating, $30,000, closing in November.")).toBeNull();
-
-  await user.click(fold("Deals"));
-
-  expect(fold("Deals")).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByText("The pilot: negotiating, $30,000, closing in November.")).toBeVisible();
-});
-
-it("Show the full page opens every row and Fold it all closes them", async () => {
-  const { user } = await open(priya());
-
-  await user.click(await screen.findByRole("button", { name: "Show the full page" }));
-  for (const section of SECTIONS)
-    expect(fold(section.heading)).toHaveAttribute("aria-expanded", "true");
-
-  await user.click(screen.getByRole("button", { name: "Fold it all" }));
-  for (const section of SECTIONS)
-    expect(fold(section.heading)).toHaveAttribute("aria-expanded", "false");
-});
-
-it("draws no fold-all key for fewer than three sections, and no line when there is nothing to say", async () => {
-  await open(priya({ sections: SECTIONS.slice(0, 2), owes: [] }));
-  await screen.findByRole("region", { name: "The page" });
+    within(details).getByText("The pilot: negotiating, $30,000, closing in November."),
+  ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Show the full page" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Fold it all" })).toBeNull();
+});
+
+it("draws no ask cue and no repetitive top line when nothing urgent waits", async () => {
+  await open(priya({ sections: SECTIONS.slice(0, 2), owes: [] }));
+  await screen.findByRole("tabpanel", { name: "Overview" });
   expect(screen.queryByText("Atlas keeps this page from every touch.")).toBeNull();
   expect(screen.queryByRole("button", { name: /^Fix Priya's page/ })).toBeNull();
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("shows the newest three touches, and all of them on Show all touches", async () => {
+it("shows the newest three touches open on History & touches, and all on Show all touches", async () => {
   const { user } = await open(priya());
 
-  await user.click(await screen.findByRole("button", { name: "Touches from mail and calendar" }));
+  await user.click(screen.getByRole("tab", { name: "History & touches" }));
   expect(screen.queryByText(/The Northwind kickoff\./)).toBeNull();
   expect(screen.getByText(/She shared the pilot's goals\./)).toBeVisible();
 
@@ -180,12 +169,12 @@ it("a touch's account, the user's own mailbox, is words, never a link to write t
     }),
   );
 
-  await user.click(await screen.findByRole("button", { name: "Touches" }));
+  await user.click(screen.getByRole("tab", { name: "History & touches" }));
   expect(screen.getByText(/last from Priya Shah · dana@verification\.example/)).toBeVisible();
   expect(screen.queryByRole("link", { name: "dana@verification.example" })).toBeNull();
 });
 
-it("folds the page's facts into one bar, its line a summary of them, opened by its key", async () => {
+it("shows contact handles inline in the header and full facts open on Details & notes", async () => {
   const { user } = await open(
     priya({
       entry: entryOf({
@@ -202,67 +191,24 @@ it("folds the page's facts into one bar, its line a summary of them, opened by i
     }),
   );
 
-  const bar = await screen.findByRole("button", { name: /^On this page/ });
-  expect(bar).toHaveAttribute("aria-expanded", "false");
-  expect(bar).toHaveTextContent(
-    "priya@northwind.com · They wrote last and wait on you · You owe 3 · They owe 1 · Tied to 2 people",
-  );
-  expect(bar).toHaveTextContent(/Show$/);
-  expect(screen.queryByRole("region", { name: "Who owes what" })).toBeNull();
-  expect(screen.queryByText("Page updated")).toBeNull();
+  expect(screen.getByRole("button", { name: "priya@northwind.com" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^On this page/ })).toBeNull();
 
-  await user.click(bar);
-
-  expect(bar).toHaveAttribute("aria-expanded", "true");
-  expect(bar).toHaveTextContent(/Hide$/);
-  const facts = screen.getByRole("region", { name: "On this page" });
-  expect(within(facts).getByRole("region", { name: "Contact" })).toHaveTextContent(
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
+  const details = screen.getByRole("tabpanel", { name: "Details & notes" });
+  expect(within(details).getByRole("region", { name: "Contact" })).toHaveTextContent(
     "Reached atpriya@northwind.com",
   );
-  expect(within(facts).getByRole("region", { name: "Who owes what" })).toBeVisible();
-  expect(within(facts).getByRole("region", { name: "Tied to" })).toHaveTextContent(
+  expect(within(details).getByRole("region", { name: "Who owes what" })).toBeVisible();
+  expect(within(details).getByRole("region", { name: "Tied to" })).toHaveTextContent(
     "Raj Mehta, Dana Kim",
   );
-
-  await user.click(bar);
-  expect(screen.queryByRole("region", { name: "Who owes what" })).toBeNull();
 });
 
-it("lays the sections across the page's whole width, under the facts' bar, never in a column", async () => {
-  await open(priya());
-
-  const page = await screen.findByRole("region", { name: "The page" });
-  const bar = screen.getByRole("button", { name: /^On this page/ });
-  expect(bar.compareDocumentPosition(page) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  const glance = screen.getByRole("region", { name: "At a glance" });
-  expect(glance.parentElement).toBe(page.parentElement);
-  for (let at: HTMLElement | null = page; at && at.tagName !== "MAIN"; at = at.parentElement)
-    expect(at.className).not.toMatch(/grid-cols/);
-});
-
-it("the arrows walk the facts' bar, its links once open, then each section key", async () => {
-  const { user } = await open(
-    priya({ owes: [], links_to: [{ path: "people/raj-mehta.md", name: "Raj Mehta" }] }),
-  );
-  await screen.findByRole("region", { name: "The page" });
-  const bar = screen.getByRole("button", { name: /^On this page/ });
-
-  (document.activeElement as HTMLElement | null)?.blur();
-  await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(bar);
-  await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(fold("About them"));
-
-  await user.keyboard("{ArrowUp}{Enter}{ArrowDown}");
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Raj Mehta" }));
-  await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(fold("About them"));
-});
-
-it("Who owes what shows the soonest three and the rest on Show 1 more", async () => {
+it("Who owes what shows the soonest three on Details & notes and the rest on Show 1 more", async () => {
   const { user } = await open(priya());
 
-  await user.click(await screen.findByRole("button", { name: /^On this page/ }));
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const owes = await screen.findByRole("region", { name: "Who owes what" });
   expect(owes).toHaveTextContent("a reference call");
   expect(owes).not.toHaveTextContent("the order form");
@@ -275,26 +221,28 @@ it("Who owes what's Show 1 more is a stop of the arrows, and its press keeps the
   const { user } = await open(
     priya({ links_to: [{ path: "people/raj-mehta.md", name: "Raj Mehta" }] }),
   );
-  const bar = await screen.findByRole("button", { name: /^On this page/ });
-  await user.click(bar);
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const more = within(screen.getByRole("region", { name: "Who owes what" })).getByRole("button", {
     name: "Show 1 more",
   });
 
-  bar.focus();
-  await user.keyboard("{ArrowDown}");
-  expect(document.activeElement).toBe(more);
+  more.focus();
   await user.keyboard("{Enter}");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Raj Mehta" }));
 });
 
-it("a page with no overview yet shows no glance and every row open", async () => {
+it("a page with no overview yet shows open sections and commitments directly on Overview", async () => {
   await open(priya({ overview: null }));
 
-  await screen.findByRole("region", { name: "The page" });
+  const overview = await screen.findByRole("tabpanel", { name: "Overview" });
   expect(screen.queryByRole("region", { name: "At a glance" })).toBeNull();
-  for (const section of SECTIONS)
-    expect(fold(section.heading)).toHaveAttribute("aria-expanded", "true");
+  expect(within(overview).getByRole("region", { name: "Who owes what" })).toBeVisible();
+  expect(
+    within(overview).getByText("Priya runs the Northwind pilot and reports to their CEO."),
+  ).toBeVisible();
+  expect(
+    within(overview).getByText("The pilot: negotiating, $30,000, closing in November."),
+  ).toBeVisible();
 });
 
 it("with no last touch in its top block, the head says the newest touch the page lists, never Never in touch", async () => {
@@ -305,35 +253,24 @@ it("with no last touch in its top block, the head says the newest touch the page
   expect(head?.parentElement?.textContent ?? "").not.toMatch(/\d{4}-\d{2}-\d{2}/);
 });
 
-it("a section the user opened stays open when the page is written again", async () => {
+it("the active tab stays selected when the page is written again", async () => {
   const engine = new FakeEngine();
   engine.rolodexPages.add(priya());
   const { user } = await openIn(engine);
-  await user.click(fold("Deals"));
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
 
   engine.rolodexPages.add(priya({ version: "v2" }));
   act(() => engine.rolodexChanged());
 
   await waitFor(() => expect(engine.rolodexPages.opened).toHaveLength(2));
-  expect(fold("Deals")).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("tab", { name: "Details & notes" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   expect(screen.getByText(/The pilot: negotiating, \$30,000/)).toBeVisible();
 });
 
-it("a page read open before its overview came keeps its rows open once it comes", async () => {
-  const engine = new FakeEngine();
-  engine.rolodexPages.add(priya({ overview: null }));
-  await openIn(engine);
-  expect(await screen.findByText(/The pilot: negotiating, \$30,000/)).toBeVisible();
-
-  engine.rolodexPages.add(priya({ version: "v2" }));
-  act(() => engine.rolodexChanged());
-
-  expect(await screen.findByRole("region", { name: "At a glance" })).toBeVisible();
-  for (const section of SECTIONS)
-    expect(fold(section.heading)).toHaveAttribute("aria-expanded", "true");
-});
-
-it("two sections with one heading open one at a time", async () => {
+it("two sections with one heading render cleanly with unique keys", async () => {
   const errors = vi.spyOn(console, "error");
   const { user } = await open(
     priya({
@@ -344,12 +281,9 @@ it("two sections with one heading open one at a time", async () => {
     }),
   );
 
-  const [first, second] = screen.getAllByRole("button", { name: "Notes" });
-  await user.click(first as HTMLElement);
-
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   expect(screen.getByText("First notes.")).toBeVisible();
-  expect(screen.queryByText("Second notes.")).toBeNull();
-  expect(second).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByText("Second notes.")).toBeVisible();
   expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);
   errors.mockRestore();
 });
