@@ -48,6 +48,7 @@ from atlas.proactive import event_dispatch
 from atlas.side_model import SideModel
 from atlas.store import (
     connections,
+    environment_problems,
     event_ownership,
     gaps,
     jobs,
@@ -253,6 +254,7 @@ async def _admit(
                     observations.forget_context(using.database, using.clock().timestamp())
                     passed_over.prune(using.database, now=using.clock().timestamp())
                     gaps.prune(using.database, now=using.clock().timestamp())
+                    environment_problems.prune(using.database, now=using.clock().timestamp())
                     forget_at = using.clock().timestamp() + 300
                 accounts = connections.list_connections(using.database)
                 eligible = [
