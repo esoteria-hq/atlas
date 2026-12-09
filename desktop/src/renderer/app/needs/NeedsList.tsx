@@ -507,7 +507,11 @@ function GroupHead({ when, count: all, taste }: { when: NeedWhen; count: number;
   const count = all || undefined;
   if (taste === "c")
     return (
-      <SectionLabel className={PINNED_HEAD} after={words.label} count={count}>
+      <SectionLabel
+        className={PINNED_HEAD}
+        after={words.label}
+        {...(count !== undefined ? { count } : {})}
+      >
         {T1_LABELS[when]}
       </SectionLabel>
     );
@@ -515,10 +519,9 @@ function GroupHead({ when, count: all, taste }: { when: NeedWhen; count: number;
   return (
     <SectionLabel
       className={PINNED_HEAD}
-      after={plain && when === "today" ? undefined : words.why}
-      said={plain && when === "today" ? words.why : undefined}
-      tone={plain && when === "now" ? "stopped" : undefined}
-      count={count}
+      {...(plain && when === "today" ? { said: words.why } : { after: words.why })}
+      {...(plain && when === "now" ? { tone: "stopped" as const } : {})}
+      {...(count !== undefined ? { count } : {})}
     >
       {words.label}
     </SectionLabel>

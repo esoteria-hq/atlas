@@ -270,7 +270,10 @@ async function onNeedsYou(
 
 async function updateRow(card: ApprovalCard) {
   const updates = await screen.findByRole("region", { name: cardOf("Action updates") });
-  return within(updates).getByRole("listitem", { name: card.heading });
+  return within(updates).getByRole(
+    "listitem",
+    card.heading !== undefined ? { name: card.heading } : undefined,
+  );
 }
 
 describe.each(Object.entries(KINDS))("the %s card", (_, kind) => {

@@ -48,7 +48,7 @@ async function proposed(passkey: FakePasskeyBridge | null, failed = false) {
   const engine = new FakeEngine();
   const { user } = await openMainWindow({
     engine,
-    bridge: { passkey: passkey?.bridge },
+    bridge: passkey ? { passkey: passkey.bridge } : {},
   });
   await user.type(messageBox(), "Get their emails{Enter}");
   const run = await engine.nextRun();

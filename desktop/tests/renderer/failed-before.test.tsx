@@ -116,7 +116,7 @@ describe("the engine's mark on a card", () => {
         status,
         lifecycle:
           status === "pending"
-            ? { status: "pending", failed_before: mark }
+            ? { status: "pending", ...(mark !== undefined ? { failed_before: mark } : {}) }
             : ({ status } as CardLifecycle),
       });
     expect(failedBeforeOf(POST)).toBeNull();

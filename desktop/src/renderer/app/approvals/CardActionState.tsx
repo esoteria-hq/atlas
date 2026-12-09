@@ -60,5 +60,9 @@ export function settledOutcome(card: ApprovalCard): Omit<SettledLine, "icon" | "
   const tone = LOOK[outcome.state]?.settled;
   const stuck = card.lifecycle.status === "failed" && !!card.lifecycle.stuck;
   if (!tone || outcome.word === null || (outcome.state === "failed" && stuck)) return null;
-  return { outcome: outcome.word, tone, detail: outcome.detail ?? undefined };
+  return {
+    outcome: outcome.word,
+    tone,
+    ...(outcome.detail != null ? { detail: outcome.detail } : {}),
+  };
 }

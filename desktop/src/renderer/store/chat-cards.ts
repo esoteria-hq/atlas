@@ -93,7 +93,7 @@ export const cardDecisions =
         return null;
       }
       forgetDecision({ cardId: id, decision, revision: expectedRevision });
-      if (card.status !== "pending") clearSubmittedDraft({ id, draft });
+      if (card.status !== "pending") clearSubmittedDraft(draft ? { id, draft } : { id });
       transcript.updateCard(id, { card, deciding: false, problem: null });
       return card;
     } catch (error) {
@@ -115,7 +115,7 @@ export const cardDecisions =
       });
       if (recovered) {
         forgetDecision({ cardId: id, decision, revision: expectedRevision });
-        if (recovered.status !== "pending") clearSubmittedDraft({ id, draft });
+        if (recovered.status !== "pending") clearSubmittedDraft(draft ? { id, draft } : { id });
         return recovered;
       }
       unconfirmedDecision({
@@ -125,7 +125,7 @@ export const cardDecisions =
         decisionId: identity,
         recovered: (card) => {
           forgetDecision({ cardId: id, decision, revision: expectedRevision });
-          if (card.status !== "pending") clearSubmittedDraft({ id, draft });
+          if (card.status !== "pending") clearSubmittedDraft(draft ? { id, draft } : { id });
         },
       });
       return null;

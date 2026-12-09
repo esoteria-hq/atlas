@@ -136,7 +136,7 @@ export function createApprovals(
                   ? {
                       ...card,
                       lifecycle: { ...card.lifecycle, rate_limited: retry },
-                      outcome: event.card.outcome,
+                      ...(event.card.outcome !== undefined ? { outcome: event.card.outcome } : {}),
                     }
                   : card;
               observed.set(card.id, { card: latest, at: event?.at ?? 0 });

@@ -60,9 +60,9 @@ const LUNCH: ApprovalCard = {
 async function approvalsWith(cards: ApprovalCard[], keys?: FakeKeys) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
-  const page = await openMainWindow({ engine, keys });
+  const page = await openMainWindow({ engine, ...(keys !== undefined ? { keys } : {}) });
   await railTo(page.user, /^Needs you/);
-  await screen.findByRole("region", { name: cards[0] ? titleOf(cards[0]) : undefined });
+  await screen.findByRole("region", cards[0] ? { name: titleOf(cards[0]) } : undefined);
   const say = (
     words: string,
     amount: number,

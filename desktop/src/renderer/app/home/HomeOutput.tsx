@@ -293,8 +293,10 @@ function Did({
           {at && <RowTime at={at} shown={open} />}
           <CategoryTag
             figureOnly={!open}
-            financial={record.value?.financial}
-            worth={typeof record.value?.worth === "object" ? record.value.worth : undefined}
+            {...(record.value?.financial !== undefined
+              ? { financial: record.value.financial }
+              : {})}
+            {...(typeof record.value?.worth === "object" ? { worth: record.value.worth } : {})}
           />
         </>
       }

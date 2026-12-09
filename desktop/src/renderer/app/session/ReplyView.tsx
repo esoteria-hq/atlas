@@ -195,7 +195,7 @@ function ReplyParts({
   askAgain,
 }: {
   litGroup: string | null;
-  onGroup?: (group: string) => void;
+  onGroup?: ((group: string) => void) | undefined;
   shown: Reply["parts"];
   streaming: boolean;
   keys: boolean;

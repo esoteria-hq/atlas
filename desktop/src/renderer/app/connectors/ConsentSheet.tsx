@@ -191,10 +191,10 @@ export function ConnectFlow({
   c: Connector;
   how: HowItConnects;
   onDone: (said: string) => void;
-  as?: string;
-  onStepLeft?: () => void;
+  as?: string | undefined;
+  onStepLeft?: (() => void) | undefined;
   /** Leaves without connecting: a notice's Not now. */
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
 }) {
   const offline = useOffline();
   // A sign-in Atlas couldn't start opens the key folded under it, the other way in.
@@ -245,7 +245,13 @@ export function ConnectFlow({
   );
 }
 
-function SignInWords({ reads, never }: { reads?: string | null; never?: string | null }) {
+function SignInWords({
+  reads,
+  never,
+}: {
+  reads?: string | null | undefined;
+  never?: string | null | undefined;
+}) {
   return (
     <>
       {reads && <p className="m-0 text-body">{reads}</p>}
@@ -275,10 +281,10 @@ function SignIn({
   c: Connector;
   how: Extract<HowItConnects, { kind: "signIn" }>;
   onDone: (said: string) => void;
-  as?: string;
+  as?: string | undefined;
   /** Atlas refused to start the sign-in. */
   onRefused: () => void;
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
 }) {
   const notice = noticeOf(c);
   const recipient = useRecipient();
@@ -454,7 +460,7 @@ function PastedKey({
   c: Connector;
   how: PastedKeys;
   onDone: (said: string) => void;
-  onStepLeft?: () => void;
+  onStepLeft?: (() => void) | undefined;
 }) {
   const sources = useSources();
   const { values, setValues, busy, refusal, landed, ready, connect } = usePastedKeys(

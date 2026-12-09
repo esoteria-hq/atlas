@@ -22,7 +22,7 @@ export const openFile = (file: ArtifactView): OpenFile => ({
     bytes: file.size,
     mediaType: file.media_type,
     retained: true,
-    verification: file.verification,
+    ...(file.verification !== undefined ? { verification: file.verification } : {}),
   },
   madeBy: { askSession: chatOf(file) },
   drive: file.drive_file
@@ -72,7 +72,12 @@ export function publishedFileSources(engine: EngineClient): Pick<AtlasSources, P
       output.set(data, offset);
       offset = chunk.next_offset;
       if (chunk.eof !== (offset === size)) throw new Error("Incomplete download.");
-      if (chunk.eof) return { bytes: output, name, drive };
+      if (chunk.eof)
+        return {
+          bytes: output,
+          ...(name !== undefined ? { name } : {}),
+          ...(drive !== undefined ? { drive } : {}),
+        };
       chunk = await engine.request("artifact.read", { id, offset });
     }
   };
@@ -109,7 +114,10 @@ export function publishedFileSources(engine: EngineClient): Pick<AtlasSources, P
     },
     fileSheets: async (id) => {
       const read = await engine.request("artifact.sheets", { id });
-      return { sheets: read.sheets, drive: read.drive_state };
+      return {
+        sheets: read.sheets,
+        ...(read.drive_state !== undefined ? { drive: read.drive_state } : {}),
+      };
     },
     deleteFile: async (id) => {
       await engine.once("artifact.delete", { id });
@@ -140,7 +148,10 @@ export function publishedFileSources(engine: EngineClient): Pick<AtlasSources, P
         chunk = await engine.request("artifact.preview", { id, offset });
       }
       if (offset !== result.length) throw new Error("Incomplete preview.");
-      return { pdf: result, drive: first.drive_state };
+      return {
+        pdf: result,
+        ...(first.drive_state !== undefined ? { drive: first.drive_state } : {}),
+      };
     },
     sessionFiles: async (session_id) => {
       const read = await engine.request("artifact.list", { session_id });

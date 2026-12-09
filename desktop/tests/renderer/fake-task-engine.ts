@@ -174,7 +174,12 @@ export class FakeTaskEngine {
               card.disposition.kind !== "dismissed" &&
               (set_aside ? FakeCardAttention.aside(card) : !FakeCardAttention.aside(card)),
           )
-          .map((card) => listedDiscussion(this.asListed(card), { discussion, followups })),
+          .map((card) =>
+            listedDiscussion(this.asListed(card), {
+              ...(discussion !== undefined ? { discussion } : {}),
+              ...(followups !== undefined ? { followups } : {}),
+            }),
+          ),
       }),
     "execution.get": ({ task_id }, { answer, refuse }) => {
       const card = this.executions.get(task_id);
@@ -193,7 +198,13 @@ export class FakeTaskEngine {
     "routine.list": ({ run_results, run_words }, { answer }) =>
       answer({
         routines: [...this.routines.values()].map((r) =>
-          listedRuns({ ...r, ended: endOf(r) }, { run_results, run_words }),
+          listedRuns(
+            { ...r, ended: endOf(r) },
+            {
+              ...(run_results !== undefined ? { run_results } : {}),
+              ...(run_words !== undefined ? { run_words } : {}),
+            },
+          ),
         ),
         worth: this.routinesWorth,
       }),
@@ -305,10 +316,10 @@ export class FakeTaskEngine {
     "task.list": ({ session_id, latest, hand_overs, task_id }, { answer }) =>
       answer({
         tasks: listTasks(this.tasks, {
-          sessionId: session_id,
-          latest,
-          handOvers: hand_overs,
-          taskId: task_id,
+          ...(session_id !== undefined ? { sessionId: session_id } : {}),
+          ...(latest !== undefined ? { latest } : {}),
+          ...(hand_overs !== undefined ? { handOvers: hand_overs } : {}),
+          ...(task_id !== undefined ? { taskId: task_id } : {}),
         }).map((t) => structuredClone(t)),
       }),
     "task.todos": ({ task_id, offset = 0, limit = 50 }, { answer }) => {
@@ -346,6 +357,11 @@ export class FakeTaskEngine {
   private asListed(card: ExecutionCard): ExecutionCard {
     const reviews = card.reviews?.map((review) => this.approvals.get(review.id) ?? review);
     const waiting = reviews?.some((review) => review.status === "pending");
-    return { ...card, reviews, needs_you: waiting ? true : card.needs_you };
+    const needs_you = waiting ? true : card.needs_you;
+    return {
+      ...card,
+      ...(reviews !== undefined ? { reviews } : {}),
+      ...(needs_you !== undefined ? { needs_you } : {}),
+    };
   }
 }

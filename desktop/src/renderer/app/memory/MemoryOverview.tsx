@@ -263,8 +263,8 @@ function QuietRow({
     <ul className="m-0 list-none p-0">
       <FoldRow
         words={children}
-        disabled={disabled}
-        expanded={expanded}
+        {...(disabled !== undefined ? { disabled } : {})}
+        {...(expanded !== undefined ? { expanded } : {})}
         indent={false}
         onOpen={onClick}
       />

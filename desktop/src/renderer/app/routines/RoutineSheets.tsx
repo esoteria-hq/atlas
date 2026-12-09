@@ -54,15 +54,15 @@ export function RoutineRuns({
   onDraft: () => void;
   onPause: () => void;
   onRun: () => void;
-  onDryRun?: () => void;
-  onResetMemory?: () => void;
-  onSaveInstruction?: (instruction: string) => Promise<string | null>;
+  onDryRun?: (() => void) | undefined;
+  onResetMemory?: (() => void) | undefined;
+  onSaveInstruction?: ((instruction: string) => Promise<string | null>) | undefined;
   onEdit: () => void;
   onDelete: () => void;
-  onStop?: () => void;
-  reviewOf?: (taskId: string) => RunReview | undefined;
-  nothingToRun?: string;
-  connectToRun?: ConnectFirst;
+  onStop?: (() => void) | undefined;
+  reviewOf?: ((taskId: string) => RunReview | undefined) | undefined;
+  nothingToRun?: string | undefined;
+  connectToRun?: ConnectFirst | undefined;
 }) {
   const navigator = useNavigator();
   const offline = useOffline();
@@ -268,6 +268,7 @@ export function RoutineRuns({
       <ul aria-label="Recent runs" className={LIST}>
         {(rows.length ? rows : [none]).map((run) => {
           const review = run.taskId ? reviewOf?.(run.taskId) : undefined;
+          const docId = run.documentId;
           return (
             <RunLine
               key={`${run.at}:${run.taskId ?? run.outcome}`}
@@ -275,9 +276,7 @@ export function RoutineRuns({
               run={run}
               review={review}
               onReview={review && (() => navigator.go("approvals", review))}
-              onDocument={
-                run.documentId ? () => navigator.go("documents", { id: run.documentId }) : undefined
-              }
+              onDocument={docId ? () => navigator.go("documents", { id: docId }) : undefined}
             />
           );
         })}
@@ -297,9 +296,9 @@ function RunLine({
 }: {
   routineId: string;
   run: RunRow;
-  review?: RunReview;
-  onReview?: () => void;
-  onDocument?: () => void;
+  review?: RunReview | undefined;
+  onReview?: (() => void) | undefined;
+  onDocument?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const whole = useRunWords(routineId, run, open);
@@ -389,10 +388,10 @@ function RunsKeys({
   onDraft: () => void;
   onPause: () => void;
   onRun: () => void;
-  onDryRun?: () => void;
+  onDryRun?: (() => void) | undefined;
   onDelete: () => void;
-  onStop?: () => void;
-  nothingToRun?: string;
+  onStop?: (() => void) | undefined;
+  nothingToRun?: string | undefined;
 }) {
   const offline = useOffline();
   const why = offline ? OFFLINE : undefined;

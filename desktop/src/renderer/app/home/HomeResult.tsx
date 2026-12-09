@@ -36,6 +36,10 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
   const navigator = useNavigator();
   useSeenOnOpening(record.id);
   const worth = typeof record.value?.worth === "object" ? record.value.worth : undefined;
+  const category = {
+    ...(record.value?.financial !== undefined ? { financial: record.value.financial } : {}),
+    ...(worth !== undefined ? { worth } : {}),
+  };
   const by = record.attribution?.by;
   const letGo = letGoOf(by);
   const rule = useSavedRule(by?.kind === "rule" ? by.name : null);
@@ -43,7 +47,7 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
   const byRule = bare && by?.kind === "rule";
   const body = (
     <>
-      <FigureSource of={{ financial: record.value?.financial, worth }} />
+      <FigureSource of={category} />
       {record.receipt?.sent && <Sent sent={record.receipt.sent} />}
       {letGo && (
         <CardRuleBox
@@ -82,14 +86,14 @@ export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?
       </div>
     );
   return (
-    <CardFrame label={record.text} book={bookOf({ financial: record.value?.financial, worth })}>
+    <CardFrame label={record.text} book={bookOf(category)}>
       <CardHead
         icon={iconOf(record)}
         kind={resultTopLine(record)}
         tag={
           <CardStatePill
             state={{ tone: "success", word: resultOutcome(record) }}
-            worth={pillWorth({ financial: record.value?.financial, worth })}
+            worth={pillWorth(category)}
           />
         }
       />

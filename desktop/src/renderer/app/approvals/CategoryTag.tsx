@@ -44,18 +44,18 @@ export function shownCategory(work: WorkWorth): ProductivityCategory {
 
 export interface CategoryOf {
   /** A row's tag: only a figure shows; where the tag would say Answer, nothing. */
-  figureOnly?: boolean;
-  financial?: FinancialView | null;
+  figureOnly?: boolean | undefined;
+  financial?: FinancialView | null | undefined;
   /** The open deal the work reaches, or the user's own figure. */
-  worth?: CardWorth;
-  estimate?: WorthEstimate | null;
-  category?: ProductivityCategory;
+  worth?: CardWorth | undefined;
+  estimate?: WorthEstimate | null | undefined;
+  category?: ProductivityCategory | undefined;
 }
 
 interface Shown {
   book: Book;
   amount: string;
-  mark?: "Estimate" | "Est." | "Realized" | "You said";
+  mark?: "Estimate" | "Est." | "Realized" | "You said" | undefined;
 }
 
 export function CategoryTag(of: CategoryOf): ReactNode {

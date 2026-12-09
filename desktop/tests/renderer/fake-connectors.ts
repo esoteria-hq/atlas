@@ -169,7 +169,7 @@ export class FakeConnectors {
             ...c,
             status: "on",
             issue: { ...c.issue, note: null },
-            identity: { ...c.identity, account: account ?? c.identity?.account },
+            identity: { ...c.identity, account: account ?? c.identity?.account ?? null },
           }
         : c,
     );

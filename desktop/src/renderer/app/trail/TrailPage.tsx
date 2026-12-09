@@ -280,7 +280,7 @@ function useOpening(tab: TrailTab, records: readonly TrailEntry[]) {
     if (record.attribution?.inboxRun) setOpenRun(openRun === record.id ? null : record.id);
     else if (hasReceipt(record)) {
       openedFrom.current = record;
-      navigator.go("trail", { id: receipt === record.id ? undefined : record.id, tab });
+      navigator.go("trail", receipt === record.id ? { tab } : { id: record.id, tab });
     } else if (record.display?.link?.to === "file") {
       openedFrom.current = record;
       navigator.go("trail", { id: trailIdOfFile(record.display.link.id), tab });

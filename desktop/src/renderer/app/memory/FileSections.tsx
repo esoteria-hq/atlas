@@ -564,7 +564,7 @@ function VoiceLine({
   onCorrect,
 }: {
   line: string;
-  when?: string;
+  when?: string | undefined;
   changes: FileChanges;
   onCorrect: () => void;
 }) {

@@ -106,7 +106,7 @@ export function StuckCard({
 }: {
   work: ExecutionCard;
   task: TaskView;
-  happened?: string | null;
+  happened?: string | null | undefined;
   reason: string | ((place: PlaceWords) => string);
   fix: Fix;
 }) {
@@ -234,7 +234,10 @@ function useFix(work: ExecutionCard, task: TaskView) {
       void refresh();
     }, failed);
   const run = (fix: Fix) => {
-    if (fix === "connect") return nav.go("connectors", { id: connectsTo(work, customs) });
+    if (fix === "connect") {
+      const id = connectsTo(work, customs);
+      return nav.go("connectors", id !== undefined ? { id } : undefined);
+    }
     if (fix === "take_over") {
       screen.signIn(task.session_id);
       void card.request(async () => {

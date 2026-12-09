@@ -50,7 +50,7 @@ async function openWith(cards: ApprovalCard[]) {
     engine.reader.reads(words, { verb: "revise", words: change });
     return page.say(words);
   };
-  const card = await screen.findByRole("region", { name: cards[0]?.summary });
+  const card = await screen.findByRole("region", cards[0] ? { name: cards[0].summary } : undefined);
   return { ...page, engine, say, card };
 }
 

@@ -265,7 +265,7 @@ describe("a routine in a sentence", () => {
   });
 
   it("how often a routine runs leaves out the user's own zone and names one they chose", () => {
-    const often = (trigger: NonNullable<Routine["schedule"]>["trigger"]) =>
+    const often = (trigger: Exclude<NonNullable<Routine["schedule"]>["trigger"], undefined>) =>
       howOften({ schedule: { trigger }, cadence: "x" });
     expect(often({ kind: "schedule", cron: "0 9 * * 1-5" })).toBe("Every weekday at 9 am");
     expect(often({ kind: "schedule", cron: "0 9 * * 1-5", timezone: "America/New_York" })).toBe(
@@ -278,7 +278,7 @@ describe("a routine in a sentence", () => {
   });
 
   it("a routine GitHub starts names its pull request or Repository", () => {
-    const often = (trigger: NonNullable<Routine["schedule"]>["trigger"]) =>
+    const often = (trigger: Exclude<NonNullable<Routine["schedule"]>["trigger"], undefined>) =>
       howOften({ schedule: { trigger }, cadence: "x" });
     expect(often({ kind: "github", repo: "acme/site", pr: 12, events: ["pr-merged"] })).toBe(
       "On GitHub, pull request #12 in acme/site",

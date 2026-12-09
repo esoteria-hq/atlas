@@ -270,7 +270,9 @@ describe("a settled approval card in a chat", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
 
     await user.click(toggle);
-    expect(shown.getByRole("heading", { name: HELD.heading })).toBeVisible();
+    expect(
+      shown.getByRole("heading", HELD.heading !== undefined ? { name: HELD.heading } : undefined),
+    ).toBeVisible();
     expect(shown.queryByRole("button", { name: "Allow once" })).toBeNull();
     expect(shown.queryByRole("button", { name: "Deny" })).toBeNull();
 
@@ -342,7 +344,12 @@ describe("a settled approval card in a chat", () => {
 
     await user.click(shown.getByRole("button", { name: "Show the card" }));
 
-    expect(shown.getByRole("heading", { name: REVIEWED.heading })).toBeVisible();
+    expect(
+      shown.getByRole(
+        "heading",
+        REVIEWED.heading !== undefined ? { name: REVIEWED.heading } : undefined,
+      ),
+    ).toBeVisible();
     expect(shown.queryByRole("region", { name: cardOf(/Allow rules/) })).toBeNull();
   });
 

@@ -174,7 +174,7 @@ function WorkbookPreview({ file }: { file: OpenFile }) {
   );
 }
 
-function DriveLine({ file, state }: { file: OpenFile; state?: DriveState | null }) {
+function DriveLine({ file, state }: { file: OpenFile; state?: DriveState | null | undefined }) {
   const client = useQueryClient();
   useEffect(() => {
     if (state !== "removed") return;

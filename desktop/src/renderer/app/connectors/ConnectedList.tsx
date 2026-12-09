@@ -100,7 +100,7 @@ export function ConnectedList({
         manage={{
           onClick: () => onManageCustom(c),
           disabled: offline,
-          title: offline ? OFFLINE : undefined,
+          ...(offline ? { title: OFFLINE } : {}),
         }}
       />
     );

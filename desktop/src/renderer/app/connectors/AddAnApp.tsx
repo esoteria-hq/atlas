@@ -262,7 +262,7 @@ function ConnectorTile({
               label: `Connect ${c.name}`,
               onClick: onConnect,
               disabled: waits,
-              title: waits ? OFFLINE : undefined,
+              ...(waits ? { title: OFFLINE } : {}),
             }
       }
     />

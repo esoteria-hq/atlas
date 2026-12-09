@@ -44,8 +44,13 @@ function inLayout(
   expect(within(card).getByRole("heading")).toHaveTextContent(title);
   expect(text.indexOf(title)).toBeGreaterThan(text.indexOf(top));
   expect(keysOf(card).slice(-keys.length)).toEqual(keys);
-  if (main)
-    expect(MAIN).toContain(within(card).getByRole("button", { name: keys.at(-1) }).dataset.variant);
+  if (main) {
+    const mainKey = keys.at(-1);
+    expect(MAIN).toContain(
+      within(card).getByRole("button", mainKey !== undefined ? { name: mainKey } : undefined)
+        .dataset.variant,
+    );
+  }
 }
 
 type Run = Awaited<ReturnType<FakeEngine["nextRun"]>>;

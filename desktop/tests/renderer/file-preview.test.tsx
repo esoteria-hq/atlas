@@ -91,7 +91,7 @@ function files(more: Partial<AtlasSources> = {}): Partial<AtlasSources> {
 }
 
 async function openFile(name: string, sources: Partial<AtlasSources>, computer?: FakeComputer) {
-  const page = await openMainWindow({ sources, computer });
+  const page = await openMainWindow({ sources, ...(computer !== undefined ? { computer } : {}) });
   await page.user.click(
     within(await screen.findByRole("region", { name: "Updates" })).getByRole("button", {
       name: /^Pipeline check, /,

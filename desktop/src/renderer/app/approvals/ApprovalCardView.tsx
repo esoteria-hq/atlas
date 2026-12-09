@@ -69,14 +69,14 @@ import { Warnings } from "./card-parts";
 
 interface ApprovalCardViewProps {
   part: CardPart;
-  compact?: boolean;
-  worth?: CardWorth;
-  aimOnShow?: boolean;
-  from?: CardFrom | null;
-  roving?: boolean;
+  compact?: boolean | undefined;
+  worth?: CardWorth | undefined;
+  aimOnShow?: boolean | undefined;
+  from?: CardFrom | null | undefined;
+  roving?: boolean | undefined;
   /** In a chat: once settled it shrinks to its settled line. */
-  settles?: boolean;
-  letter?: boolean;
+  settles?: boolean | undefined;
+  letter?: boolean | undefined;
 }
 
 function useEditAt(can: boolean, editing: boolean, edit: () => void) {
@@ -247,7 +247,12 @@ function useApprovalCard(part: CardPart, given: CardWorth | undefined, from?: Ca
   const { card: currentCard, deciding } = part;
   const editsNow = useRef<() => CardEdits | undefined>(() => undefined);
   const voice = useCardVoice(currentCard, onDecide, editsNow);
-  const card = { ...voice.reviewedCard, review_problem: currentCard.review_problem };
+  const card: ApprovalCard = {
+    ...voice.reviewedCard,
+    ...(currentCard.review_problem !== undefined
+      ? { review_problem: currentCard.review_problem }
+      : {}),
+  };
   const worth = given ?? worthOf(card);
   const { editing, setEditing, spoken } = voice;
   const waiting = card.status === "pending" && !setAside(card);

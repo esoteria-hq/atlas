@@ -90,7 +90,7 @@ const TO_THE_LIST: ApprovalCard = {
 async function openWith(cards: ApprovalCard[], keys?: FakeKeys) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
-  return { ...(await openMainWindow({ engine, keys })), engine };
+  return { ...(await openMainWindow({ engine, ...(keys !== undefined ? { keys } : {}) })), engine };
 }
 
 async function toApprovals(user: Awaited<ReturnType<typeof openWith>>["user"]) {

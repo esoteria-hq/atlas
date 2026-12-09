@@ -99,15 +99,16 @@ describe("an open letter's chip", () => {
   it("decides a letter's chip, and its state pill's figure, on what the two chips print", () => {
     const grow = (cents: number, by: "atlas" | "rep" = "atlas") => {
       const card = priced(SAM, cents, "Email Sam Lee");
-      return worthOf({ ...card, value: card.value ? { ...card.value, by } : null });
+      const worth = worthOf({ ...card, value: card.value ? { ...card.value, by } : null });
+      return { ...(worth !== undefined ? { worth } : {}), category: "grow" as const };
     };
-    const head = { worth: grow(2_250_000), category: "grow" as const };
-    expect(sameChip(head, { worth: grow(2_250_000), category: "grow" })).toBe(true);
-    expect(sameChip(head, { worth: grow(900_000), category: "grow" })).toBe(false);
+    const head = grow(2_250_000);
+    expect(sameChip(head, grow(2_250_000))).toBe(true);
+    expect(sameChip(head, grow(900_000))).toBe(false);
     expect(sameChip({ category: "answer" }, { category: "answer" })).toBe(true);
     expect(sameChip({ category: "answer" }, head)).toBe(false);
     expect(sameChip(head, { category: "answer" })).toBe(false);
-    expect(sameChip(head, { worth: grow(2_250_000, "rep"), category: "grow" })).toBe(false);
+    expect(sameChip(head, grow(2_250_000, "rep"))).toBe(false);
   });
 });
 

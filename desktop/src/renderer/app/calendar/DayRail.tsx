@@ -154,7 +154,7 @@ function MeetingRow({
             <p className="m-0 px-3 text-meta text-ink-3">Not on your calendar</p>
           )}
           <div className="px-3 text-meta empty:hidden">
-            <ManyGuests attendees={m.attendees} organizer={m.organizer} people={people} />
+            <ManyGuests attendees={m.attendees} organizer={m.organizer ?? null} people={people} />
           </div>
           {docsOf(m, now)
             .filter((doc) => doc.key === "brief" || isOver(m, now) || doc.state !== "later")

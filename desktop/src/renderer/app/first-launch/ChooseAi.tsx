@@ -194,7 +194,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
           void use(setting.name, {
             sign_in: setting.folder,
             model: choice?.model ?? null,
-            effort: choice?.effort,
+            ...(choice?.effort !== undefined ? { effort: choice.effort } : {}),
           })
         }
       />
@@ -239,7 +239,7 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
               void use(name, {
                 sign_in: "program",
                 model: choice?.model ?? null,
-                effort: choice?.effort,
+                ...(choice?.effort !== undefined ? { effort: choice.effort } : {}),
               })
             }
             onSetUp={(found) => {

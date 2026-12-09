@@ -46,7 +46,7 @@ async function openWorld(served?: TestServed) {
   const computer = new FakeComputer();
   computer.allowAll();
   seedWorld(engine, computer);
-  return openMainWindow({ engine, computer, served });
+  return openMainWindow({ engine, computer, ...(served !== undefined ? { served } : {}) });
 }
 
 describe("the preview's world", () => {

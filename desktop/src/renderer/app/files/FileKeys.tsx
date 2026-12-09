@@ -40,7 +40,7 @@ export function FileKeys({
   file: OpenFile;
   removable?: boolean;
   chatLink?: boolean;
-  chat?: string;
+  chat?: string | undefined;
 }) {
   const sources = useSources();
   const queries = useQueryClient();

@@ -125,7 +125,7 @@ function filesOf(files: MemoryFilesResult): MemoryFiles {
         why: d.why,
         at: iso(d.at),
         toShown: d.to_shown,
-        undo: d.undo,
+        ...(d.undo !== undefined ? { undo: d.undo } : {}),
       })),
     },
     selling: files.selling,

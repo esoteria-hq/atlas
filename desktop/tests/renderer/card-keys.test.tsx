@@ -155,12 +155,13 @@ describe("the Eager offer on Needs you", () => {
   });
 });
 
+const { heading: _heading, no_word: _noWord, ...HELD_BASE } = HELD;
+
 const DRAFT: ApprovalCard = {
-  ...HELD,
+  ...HELD_BASE,
   id: "card-email",
   kind: "email.send",
   summary: "Email to sam@globex.com: Pricing for Q4",
-  heading: undefined,
   body: {
     kind: "email.send",
     email: {
@@ -173,7 +174,6 @@ const DRAFT: ApprovalCard = {
     },
   },
   yes_word: "Send",
-  no_word: undefined,
   always_allow: false,
 };
 

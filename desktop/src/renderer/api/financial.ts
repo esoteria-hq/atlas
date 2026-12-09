@@ -19,7 +19,7 @@ export function useFinancial() {
   useEffect(() => {
     const refresh = (predicate?: (query: Query) => boolean) => {
       for (const key of ["financial", "trail", "routines", "executions", "execution"])
-        void queries.invalidateQueries({ queryKey: [key], predicate });
+        void queries.invalidateQueries({ queryKey: [key], ...(predicate ? { predicate } : {}) });
     };
     const off = engine.onProfileEvent("financial.changed", () => refresh(unfollowed));
     const state = engine.onState((s) => {

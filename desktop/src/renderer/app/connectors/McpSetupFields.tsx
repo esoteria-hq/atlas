@@ -24,8 +24,8 @@ export function McpSetupFields({
 }: {
   state: ReturnType<typeof useMcpSetup>;
   reconnect: boolean;
-  preset?: McpPresetView;
-  showName?: boolean;
+  preset?: McpPresetView | undefined;
+  showName?: boolean | undefined;
 }) {
   const selfHosted = useSelfHosted();
   const {

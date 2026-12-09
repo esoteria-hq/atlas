@@ -50,7 +50,7 @@ const WHO_BUYS = point({
 const FILES: MemoryFiles = {
   ...NO_FILES,
   business: {
-    lines: [{ text: LANES.text, shown: LANES.text, source: LANES.source, at: at(1) }],
+    lines: [{ text: LANES.text, shown: LANES.text, source: LANES.source ?? null, at: at(1) }],
     rewrittenAt: at(9, 9),
     nextAt: at(9, 10),
     dropped: [{ text: "Ships to Asia.", shown: "Ships to Asia.", why: "removed", at: at(5) }],
@@ -541,7 +541,7 @@ describe("the memory files", () => {
       undo: "u-asia",
     };
     const business = {
-      lines: [{ text: LANES.text, shown: LANES.text, source: LANES.source, at: at(1) }],
+      lines: [{ text: LANES.text, shown: LANES.text, source: LANES.source ?? null, at: at(1) }],
       rewrittenAt: null,
       nextAt: null,
       dropped: [moved],

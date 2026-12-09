@@ -61,7 +61,7 @@ export function KeyForm({
   provider,
 }: {
   shown: ModelKeyView;
-  provider?: ModelProviderName;
+  provider?: ModelProviderName | undefined;
 }) {
   const engine = useEngine();
   const computer = useEngineComputer();

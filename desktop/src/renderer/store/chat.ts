@@ -131,8 +131,8 @@ export function createChat(
     transcript,
     session,
     turns,
-    onActivity,
-    onUnread,
+    ...(onActivity ? { onActivity } : {}),
+    ...(onUnread ? { onUnread } : {}),
   });
   onMount(transcript.$chat, () => {
     const stopSession = session.listen();

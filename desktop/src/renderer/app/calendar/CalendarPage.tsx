@@ -148,16 +148,14 @@ export function CalendarPage() {
       month.isError ||
       thisMonth.isPending ||
       (!thisMonth.data && !month.data));
-  const askSpec = {
-    ...calendarAsk({
-      month: `${monthName(y, mo)} ${y}`,
-      today: todays.map((m) => `${timeOf(m)} ${meetingName(m)}`),
-      next: nextUp ? meetingName(nextUp) : null,
-      connected: thisMonth.data?.calendar === "connected",
-    }),
-    ...(line.ask && { example: line.ask }),
-    ...((month.isError || thisMonth.isError) && { example: undefined }),
-  };
+  const { example: baseExample, ...restAsk } = calendarAsk({
+    month: `${monthName(y, mo)} ${y}`,
+    today: todays.map((m) => `${timeOf(m)} ${meetingName(m)}`),
+    next: nextUp ? meetingName(nextUp) : null,
+    connected: thisMonth.data?.calendar === "connected",
+  });
+  const example = month.isError || thisMonth.isError ? undefined : line.ask || baseExample;
+  const askSpec = { ...restAsk, ...(example !== undefined ? { example } : {}) };
 
   return (
     <Page

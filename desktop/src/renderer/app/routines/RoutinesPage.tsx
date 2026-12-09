@@ -239,7 +239,7 @@ function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean
   return {
     fix: (r: Routine, answer?: string) =>
       r.stuck?.fix === "connect"
-        ? navigator.go("connectors", { id: r.stuck.connector ?? undefined })
+        ? navigator.go("connectors", r.stuck.connector ? { id: r.stuck.connector } : undefined)
         : void fix(r, answer),
     connect: (r: Routine) => {
       const shelf = waitsOnShelf(r);
@@ -403,7 +403,9 @@ function Layers({ page, runsUnread }: { page: RoutinesPageMoves; runsUnread: boo
                   page.save({
                     editing: {
                       id: runsOf.id,
-                      revision: runsOf.editing?.revision,
+                      ...(runsOf.editing?.revision !== undefined
+                        ? { revision: runsOf.editing.revision }
+                        : {}),
                       on: runsOf.on,
                       preserveMemory: true,
                     },

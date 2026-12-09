@@ -113,7 +113,7 @@ export function rolodexListQuery(sources: Pick<AtlasSources, "rolodexPages">, ta
 export function useRolodexFind(words: string, most = FIND_MOST, { keep = false } = {}) {
   return useQuery({
     ...rolodexFindQuery(useSources(), words, most),
-    placeholderData: keep ? keepPreviousData : undefined,
+    ...(keep ? { placeholderData: keepPreviousData } : {}),
   });
 }
 

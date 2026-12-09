@@ -117,7 +117,9 @@ export function MakeBox({
   const picture = kind.id === "picture" && !changing;
   return (
     <div className="flex flex-col">
-      {changing && picked && <PickedChip picked={picked} onRemove={onUnpick} />}
+      {changing && picked && (
+        <PickedChip picked={picked} {...(onUnpick !== undefined ? { onRemove: onUnpick } : {})} />
+      )}
       <AskFrame onSubmit={submit}>
         {!changing && <KindKey kinds={kinds} kind={kind} onKind={onKind} disabled={disabled} />}
         {changing && holds && (

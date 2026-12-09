@@ -47,7 +47,7 @@ export function AllowNextTime({
 }: {
   card: ApprovalCard;
   deciding: boolean;
-  problem?: string | null;
+  problem?: string | null | undefined;
   onSave: () => void;
 }) {
   const [pressed, setPressed] = useState(false);
@@ -90,7 +90,7 @@ export function AutoReviewShown({
   added,
 }: {
   block: AutoReviewBlock;
-  pausedBy?: string | null;
+  pausedBy?: string | null | undefined;
   waiting: boolean;
   added: boolean;
 }) {

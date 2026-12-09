@@ -41,7 +41,7 @@ export function DocRow({
   );
 }
 
-export function Keeps({ tab, text }: { tab: DocTab; text?: string }) {
+export function Keeps({ tab, text }: { tab: DocTab; text?: string | undefined }) {
   const navigator = useNavigator();
   const [open, setOpen] = useState(false);
   const id = useId();

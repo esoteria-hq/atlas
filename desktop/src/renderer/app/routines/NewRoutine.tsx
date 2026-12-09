@@ -31,10 +31,10 @@ import { Facts } from "../person";
 type Start = "say" | "templates";
 
 type RoutineFormProps = {
-  edit?: Routine;
-  start?: Start;
-  seed?: SetupSeed;
-  suggestion?: RoutineSuggestion;
+  edit?: Routine | undefined;
+  start?: Start | undefined;
+  seed?: SetupSeed | undefined;
+  suggestion?: RoutineSuggestion | undefined;
   onSave: (routine: RoutineToSave) => Promise<string | null>;
   onClose: () => void;
 };
@@ -188,7 +188,10 @@ function useRoutineSheet(
       setBusy(true);
       setRefusal(null);
       const saved = await attempt(
-        onSave({ ...toSave(edit, shownName, reading), suggestion: suggestion?.id }),
+        onSave({
+          ...toSave(edit, shownName, reading),
+          ...(suggestion?.id !== undefined ? { suggestion: suggestion.id } : {}),
+        }),
       );
       if (saved.ok && saved.value) setRefusal(saved.value);
       else if (saved.ok) {
@@ -346,7 +349,15 @@ function toSave(
   const trigger = reading.trigger;
   if (!trigger) throw new Error("Say when this routine should run.");
   return {
-    ...(edit ? { editing: { id: edit.id, revision: edit.editing?.revision, on: edit.on } } : {}),
+    ...(edit
+      ? {
+          editing: {
+            id: edit.id,
+            ...(edit.editing?.revision !== undefined ? { revision: edit.editing.revision } : {}),
+            on: edit.on,
+          },
+        }
+      : {}),
     name: name.trim(),
     task: reading.task,
     description: reading.description,

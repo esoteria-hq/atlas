@@ -57,12 +57,14 @@ function meetings(client: EngineClient, engine: FakeEngine): Partial<MeetingSour
       };
     },
     meeting: async (id) => (await sample.meeting(id)) ?? live.meeting(id),
-    createMeeting: live.createMeeting,
-    offerTimes: live.offerTimes,
-    sendLink: live.sendLink,
-    selectCalendar: live.selectCalendar,
-    downloadTranscript: live.downloadTranscript,
-    retryRecording: live.retryRecording,
+    ...(live.createMeeting !== undefined ? { createMeeting: live.createMeeting } : {}),
+    ...(live.offerTimes !== undefined ? { offerTimes: live.offerTimes } : {}),
+    ...(live.sendLink !== undefined ? { sendLink: live.sendLink } : {}),
+    ...(live.selectCalendar !== undefined ? { selectCalendar: live.selectCalendar } : {}),
+    ...(live.downloadTranscript !== undefined
+      ? { downloadTranscript: live.downloadTranscript }
+      : {}),
+    ...(live.retryRecording !== undefined ? { retryRecording: live.retryRecording } : {}),
     // A write-up the engine wrote (world-meetings.ts) is acted on through the engine; a sample's,
     // through the samples.
     tellAtlas: async (id, index, answer) =>

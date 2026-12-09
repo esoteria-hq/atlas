@@ -248,7 +248,12 @@ const summaryOf = (sample: SampleDoc): DocSummary => {
     ...(taskId !== undefined ? { taskId } : {}),
   };
   return {
-    ...{ id, kind, title, line, points, sources },
+    id,
+    kind,
+    title,
+    line,
+    ...(points !== undefined ? { points } : {}),
+    ...(sources !== undefined ? { sources } : {}),
     ...(Object.keys(meeting).length ? { meeting } : {}),
     ...(Object.keys(origin).length ? { origin } : {}),
     at: at.toISOString(),
@@ -289,12 +294,14 @@ export async function sampleDocument(id: string): Promise<OpenDocument | null> {
     .sort((a, b) => a.at.localeCompare(b.at));
   const at = sameKind.findIndex((doc) => doc.id === id);
   const step = (doc: DocSummary | undefined) => doc && { id: doc.id, at: doc.at };
+  const earlier = step(sameKind[at - 1]);
+  const later = step(sameKind[at + 1]);
   return {
     document,
     sections: sample.sections,
-    earlier: step(sameKind[at - 1]),
-    later: step(sameKind[at + 1]),
-    briefId: sample.briefId,
+    ...(earlier !== undefined ? { earlier } : {}),
+    ...(later !== undefined ? { later } : {}),
+    ...(sample.briefId !== undefined ? { briefId: sample.briefId } : {}),
   };
 }
 

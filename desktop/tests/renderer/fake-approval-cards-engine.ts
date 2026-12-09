@@ -212,7 +212,7 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       problem,
       link,
       linkApp,
-      decidedAt,
+      ...(decidedAt !== undefined ? { decidedAt } : {}),
       stuck: status === "failed",
     });
     if (card.draft_rule_outcome === "on_send" && status !== "sending") {
@@ -410,7 +410,12 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
         if (decision === "try_again") {
           const { decided_at, decided_by } = card.lifecycle;
           card.status = "sending";
-          card.lifecycle = { status: "sending", decided_at, decided_by, problem: null };
+          card.lifecycle = {
+            status: "sending",
+            ...(decided_at !== undefined ? { decided_at } : {}),
+            ...(decided_by !== undefined ? { decided_by } : {}),
+            problem: null,
+          };
         } else {
           this.attention.failedOff.add(card.id);
           card.lifecycle = { ...card.lifecycle, stuck: false };
@@ -620,46 +625,48 @@ function transitionLifecycle(
   const decided_by = prev.status !== "pending" ? prev.decided_by : undefined;
   const always_allowed =
     prev.status === "sending" || prev.status === "sent" ? prev.always_allowed : undefined;
+  const decided = {
+    ...(decided_at !== undefined ? { decided_at } : {}),
+    ...(decided_by !== undefined ? { decided_by } : {}),
+  };
+  const always = always_allowed !== undefined ? { always_allowed } : {};
   switch (status) {
     case "pending":
       return { status: "pending" };
     case "sending":
       return {
         status: "sending",
-        decided_at,
-        decided_by,
+        ...decided,
         problem: options.problem ?? null,
-        always_allowed,
+        ...always,
       };
     case "sent":
       return {
         status: "sent",
-        decided_at,
-        decided_by,
-        link: options.link ?? (prev.status === "sent" ? prev.link : null),
-        link_app: options.linkApp ?? (prev.status === "sent" ? prev.link_app : null),
-        always_allowed,
+        ...decided,
+        link: options.link ?? (prev.status === "sent" ? (prev.link ?? null) : null),
+        link_app: options.linkApp ?? (prev.status === "sent" ? (prev.link_app ?? null) : null),
+        ...always,
       };
-    case "failed":
+    case "failed": {
+      const stuck = options.stuck ?? (prev.status === "failed" ? prev.stuck : undefined);
       return {
         status: "failed",
-        decided_at,
-        decided_by,
+        ...decided,
         problem: options.problem ?? null,
-        stuck: options.stuck ?? (prev.status === "failed" ? prev.stuck : undefined),
+        ...(stuck !== undefined ? { stuck } : {}),
       };
+    }
     case "unknown":
       return {
         status: "unknown",
-        decided_at,
-        decided_by,
+        ...decided,
         problem: options.problem ?? null,
       };
     case "dismissed":
       return {
         status: "dismissed",
-        decided_at,
-        decided_by,
+        ...decided,
         problem: options.problem ?? null,
       };
   }

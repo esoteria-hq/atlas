@@ -113,9 +113,9 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
     main: main.atlasReach,
     cantStart: () => engineStart.cantStart,
     shown: mainWindow.shown,
-    platform: options.platform,
-    keys: options.keys,
-    fullScreen: options.fullScreen,
+    ...(options.platform !== undefined ? { platform: options.platform } : {}),
+    ...(options.keys !== undefined ? { keys: options.keys } : {}),
+    ...(options.fullScreen !== undefined ? { fullScreen: options.fullScreen } : {}),
     openSignIn,
     compose,
   });
@@ -143,7 +143,10 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
   ): Promise<HeardOutcome> => {
     let outcome: HeardOutcome = { kind: "unhandled" };
     await act(async () => {
-      outcome = await compose.say(words, { dropped, confirm });
+      outcome = await compose.say(words, {
+        ...(dropped !== undefined ? { dropped } : {}),
+        confirm,
+      });
     });
     return outcome;
   };

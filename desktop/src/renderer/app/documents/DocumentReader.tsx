@@ -60,7 +60,7 @@ export function DocumentReader({
   onOpenMeeting,
 }: {
   open: OpenDocument;
-  copyText?: string;
+  copyText?: string | undefined;
   onStep: (id: string) => void;
   onOpenDocument: (id: string) => void;
   onOpenFile: (file: DocFile) => void;

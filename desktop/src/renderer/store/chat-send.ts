@@ -180,7 +180,7 @@ export function createSending(given: SendContext) {
       transcript.update(({ messages }) => ({
         messages: [...messages, message, transcript.newReply()],
       }));
-      void submit(context, message, { ...about, giveBack });
+      void submit(context, message, { ...about, ...(giveBack ? { giveBack } : {}) });
       return true;
     },
     async sendFiles(files: readonly File[]): Promise<SentFiles> {

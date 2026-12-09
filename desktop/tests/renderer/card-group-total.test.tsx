@@ -64,7 +64,7 @@ describe("a group's total", () => {
   it("counts a deal once, as In play does", () => {
     const deal = (card: ApprovalCard): ApprovalCard => ({
       ...card,
-      value: card.value && { ...card.value, deal_id: "deal-acme", by: "atlas" },
+      value: card.value ? { ...card.value, deal_id: "deal-acme", by: "atlas" } : null,
     });
     expect(groupWorth([deal(PRIYA), deal(yours(SAM, 2_250_000, "Email Sam Lee"))])?.usd).toBe(
       22_500,

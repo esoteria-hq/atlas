@@ -65,7 +65,7 @@ export async function sampleFile(id: string): Promise<OpenFile | null> {
   const found = find(id);
   if (!found) return null;
   const { id: fileId, name, kind, at, meta, madeBy } = found;
-  return { id: fileId, name, kind, at, meta, madeBy };
+  return { id: fileId, name, kind, at, meta, ...(madeBy !== undefined ? { madeBy } : {}) };
 }
 
 export async function sampleFilePdf(id: string): Promise<PdfRead> {

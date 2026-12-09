@@ -47,7 +47,7 @@ export function useTasks({
   running = false,
 }: {
   sessionId: string | null;
-  taskId?: string;
+  taskId?: string | undefined;
   running?: boolean | ((tasks: TaskView[]) => boolean);
 }) {
   const engine = useEngine();

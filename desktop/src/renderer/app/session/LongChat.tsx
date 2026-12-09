@@ -91,7 +91,7 @@ export function LongChat({
         estimatedItemSize={ESTIMATE}
         drawDistance={SPARE_PX}
         initialScrollAtEnd={start === null}
-        initialScrollIndex={start ?? undefined}
+        {...(start !== null ? { initialScrollIndex: start } : {})}
         maintainScrollAtEnd={FOLLOW}
         maintainScrollAtEndThreshold={AT_END}
         maintainVisibleContentPosition={{ data: true, size: true }}

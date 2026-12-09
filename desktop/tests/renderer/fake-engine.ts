@@ -504,7 +504,11 @@ export class FakeEngine extends FakeWorkEngine {
       }
       task.status = "ready";
       this.submit(
-        { session_id: task.session_id, text: params.text, file_ids: params.file_ids },
+        {
+          session_id: task.session_id,
+          text: params.text,
+          ...(params.file_ids !== undefined ? { file_ids: params.file_ids } : {}),
+        },
         {
           socket: exchange.socket,
           refuse: exchange.refuse,

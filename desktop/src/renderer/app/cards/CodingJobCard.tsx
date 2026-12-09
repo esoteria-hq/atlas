@@ -343,7 +343,7 @@ function Artifacts({
 }: {
   artifacts: CodingJobArtifact[];
   where: CodingJobPlace;
-  computer?: CodingJobComputer | null;
+  computer?: CodingJobComputer | null | undefined;
 }) {
   const sources = useSources();
   const [viewing, setViewing] = useState<number | null>(null);

@@ -138,11 +138,13 @@ export class FakeDocuments {
       .sort((a, b) => a.at.localeCompare(b.at));
     const at = sameKind.indexOf(found.summary);
     const step = (d: DocSummary | undefined) => d && { id: d.id, at: d.at };
+    const earlier = step(sameKind[at - 1]);
+    const later = step(sameKind[at + 1]);
     return {
       document: found.summary,
       sections: found.sections,
-      earlier: step(sameKind[at - 1]),
-      later: step(sameKind[at + 1]),
+      ...(earlier !== undefined ? { earlier } : {}),
+      ...(later !== undefined ? { later } : {}),
     };
   }
 

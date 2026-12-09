@@ -23,21 +23,24 @@ export function meetingRow(m: WireMeeting): CalendarMeeting {
     end: m.end,
     attendees: m.attendees,
     organizer: m.organizer || null,
-    joinUrl: m.join_url,
+    ...(m.join_url !== undefined ? { joinUrl: m.join_url } : {}),
     allDay: m.all_day ? { from: day(m.start), to: day(m.end) } : null,
     brief: {
       state: m.brief_state ?? "absent",
-      documentId: m.brief_id,
+      ...(m.brief_id !== undefined ? { documentId: m.brief_id } : {}),
       skip: m.declined ? "Declined" : "",
     },
     flags: {
-      offCalendar: m.off_calendar,
+      ...(m.off_calendar !== undefined ? { offCalendar: m.off_calendar } : {}),
       transcriptOnly: !m.briefs_enabled,
       retainedChat: true,
-      declined: m.declined,
+      ...(m.declined !== undefined ? { declined: m.declined } : {}),
     },
     recording: {
-      writeUp: { state: m.write_up_state ?? "absent", documentId: m.write_up_id },
+      writeUp: {
+        state: m.write_up_state ?? "absent",
+        ...(m.write_up_id !== undefined ? { documentId: m.write_up_id } : {}),
+      },
       unwritten: m.unwritten ?? null,
       transcript: {
         state:
@@ -61,7 +64,7 @@ function recordingRow(r: Recording): MeetingRecord {
     transcript: {
       only: true,
       state: r.state,
-      problem: r.problem,
+      ...(r.problem !== undefined ? { problem: r.problem } : {}),
     },
     writeUp: {
       writing: r.state === "pending" || r.state === "transcribing",
@@ -69,11 +72,11 @@ function recordingRow(r: Recording): MeetingRecord {
       skipped: r.skipped ?? null,
     },
     capture: {
-      endedBy: r.ended_by,
-      lossMs: r.capture_loss_ms,
-      stalledMs: r.stalled_ms,
-      micSilent: r.mic_silent,
-      speakerBleed: r.speaker_bleed,
+      ...(r.ended_by !== undefined ? { endedBy: r.ended_by } : {}),
+      ...(r.capture_loss_ms !== undefined ? { lossMs: r.capture_loss_ms } : {}),
+      ...(r.stalled_ms !== undefined ? { stalledMs: r.stalled_ms } : {}),
+      ...(r.mic_silent !== undefined ? { micSilent: r.mic_silent } : {}),
+      ...(r.speaker_bleed !== undefined ? { speakerBleed: r.speaker_bleed } : {}),
     },
     summary: parts?.summary ?? "",
     decisions: parts?.decisions ?? [],
@@ -169,7 +172,7 @@ function calendarSources(engine: EngineClient): CalendarSources {
         start: new Date(from).toISOString(),
         end: new Date(to).toISOString(),
         attendees: asked.slice(0, GUESTS_AT_ONCE),
-        connection_id: account,
+        ...(account !== undefined ? { connection_id: account } : {}),
       });
       return {
         mine: read.mine,
@@ -214,8 +217,8 @@ function recordingSources(engine: EngineClient): RecordingSources {
       return meeting
         ? {
             meeting: meetingRow(meeting),
-            location: meeting.location,
-            agenda: meeting.agenda,
+            ...(meeting.location !== undefined ? { location: meeting.location } : {}),
+            ...(meeting.agenda !== undefined ? { agenda: meeting.agenda } : {}),
             record: recording ? recordingRow(recording) : null,
           }
         : null;

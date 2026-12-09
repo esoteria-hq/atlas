@@ -142,7 +142,7 @@ export function AgreeKeys({
   recipient: Recipient;
   disabled?: boolean;
   onAgree: () => void;
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
 }) {
   return (
     <div className="flex flex-wrap gap-2">

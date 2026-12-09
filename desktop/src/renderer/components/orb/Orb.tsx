@@ -10,9 +10,9 @@ export function Orb({
   state = "idle",
   level,
 }: {
-  size?: number;
-  state?: OrbState;
-  level?: "full" | "small";
+  size?: number | undefined;
+  state?: OrbState | undefined;
+  level?: "full" | "small" | undefined;
 }) {
   const { resolved } = useTheme();
   const ground: "paper" | "ink" = resolved === "dark" ? "ink" : "paper";
@@ -29,7 +29,7 @@ export function Orb({
       size,
       state: shown.current,
       ground: groundRef.current,
-      level,
+      ...(level ? { level } : {}),
     });
     orb.current = drawn;
     let seen = true;

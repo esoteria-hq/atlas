@@ -107,11 +107,11 @@ export function ApprovalHead({
   reminder = null,
 }: {
   card: ApprovalCard;
-  from?: CardFrom | null;
+  from?: CardFrom | null | undefined;
   tag: ReactNode;
   state: CardState | null;
-  reminder?: string | null;
-  letter?: boolean;
+  reminder?: string | null | undefined;
+  letter?: boolean | undefined;
 }) {
   const { source, kind } = sourceOf(card);
   return (
@@ -119,10 +119,15 @@ export function ApprovalHead({
       {!letter && (
         <CardHead
           icon={ICON[card.kind]}
-          source={source}
+          {...(source !== undefined ? { source } : {})}
           kind={kind}
           from={
-            card.about || from ? { about: card.about ?? from?.about, origin: from?.origin } : null
+            card.about || from
+              ? {
+                  about: card.about ?? from?.about ?? null,
+                  ...(from?.origin !== undefined ? { origin: from.origin } : {}),
+                }
+              : null
           }
           tag={tag}
         />

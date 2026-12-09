@@ -56,7 +56,7 @@ describe("the one list", () => {
         cadence: "once",
         source: "user",
         label: "$50,000",
-      } as unknown as ApprovalCard["value"],
+      } as unknown as NonNullable<ApprovalCard["value"]>,
     });
     const recentNoMoney = draft("recent-no-money", 1);
     const items = needsOf({

@@ -219,7 +219,9 @@ it("one card of a group of Atlas's own work asks why on its own Dismiss, and the
   await railTo(user, /^Needs you/);
   const group = within(await screen.findByRole("region", { name: "3 emails to send" }));
   await user.click(group.getByRole("button", { name: /Email to priya@acme.com/ }));
-  const letter = within(await screen.findByRole("region", { name: priya?.summary }));
+  const letter = within(
+    await screen.findByRole("region", priya !== undefined ? { name: priya.summary } : undefined),
+  );
 
   await user.click(letter.getByRole("button", { name: "Discard" }));
   const why = await screen.findByRole("group", { name: /^Why did you dismiss/ });

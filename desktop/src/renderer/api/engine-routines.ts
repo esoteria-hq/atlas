@@ -71,33 +71,36 @@ function routineOf(r: RoutineView): Routine {
     worth: monthWorths(r.worth),
     display: { area: r.area ?? null },
     schedule: {
-      automation: r.automation,
-      ended: r.ended,
+      ...(r.automation !== undefined ? { automation: r.automation } : {}),
+      ...(r.ended !== undefined ? { ended: r.ended } : {}),
       trigger: r.trigger,
-      endsAt: r.ends_at,
+      ...(r.ends_at !== undefined ? { endsAt: r.ends_at } : {}),
       timezone: r.timezone,
     },
     editing: {
       instruction: r.instruction,
-      revision: r.revision,
-      memory: r.memory,
+      ...(r.revision !== undefined ? { revision: r.revision } : {}),
+      ...(r.memory !== undefined ? { memory: r.memory } : {}),
     },
     runs: [
-      ...(r.runs ?? []).map((t) => ({
-        refs: {
-          taskId: t.id,
-          documentId: r.documents?.[t.id],
-          sessionId: t.session_id,
-        },
-        at: new Date(t.created_at * 1000).toISOString(),
-        status: t.status === "completed" ? ("ran" as const) : t.status,
-        output: {
-          quiet: r.checks?.find((check) => check.task_id === t.id)?.outcome === "quiet",
-          heading: r.run_words?.[t.id]?.heading ?? null,
-          said: runWords(r.id, t, r.run_words?.[t.id]?.text),
-          cut: cutWords(r.id, r.run_words?.[t.id]),
-        },
-      })),
+      ...(r.runs ?? []).map((t) => {
+        const documentId = r.documents?.[t.id];
+        return {
+          refs: {
+            taskId: t.id,
+            ...(documentId !== undefined ? { documentId } : {}),
+            sessionId: t.session_id,
+          },
+          at: new Date(t.created_at * 1000).toISOString(),
+          status: t.status === "completed" ? ("ran" as const) : t.status,
+          output: {
+            quiet: r.checks?.find((check) => check.task_id === t.id)?.outcome === "quiet",
+            heading: r.run_words?.[t.id]?.heading ?? null,
+            said: runWords(r.id, t, r.run_words?.[t.id]?.text),
+            cut: cutWords(r.id, r.run_words?.[t.id]),
+          },
+        };
+      }),
       ...(r.skipped ?? []).map((skip) => ({
         at: new Date(skip.at * 1000).toISOString(),
         status: "skipped" as const,
@@ -134,7 +137,7 @@ function readingOf(result: RoutineReadResult) {
     trigger: result.trigger ?? null,
     scheduleSaid: result.schedule_said ?? (eventSaid(result.trigger) || null),
     endsAt: result.ends_at ?? null,
-    problem: result.problem,
+    ...(result.problem !== undefined ? { problem: result.problem } : {}),
   };
 }
 
@@ -187,8 +190,10 @@ export function engineRoutines(engine: EngineClient): RoutineSources {
       try {
         await inWords(
           engine.once("routine.save", {
-            id: draft.editing?.id,
-            expected_revision: draft.editing?.revision,
+            ...(draft.editing?.id !== undefined ? { id: draft.editing.id } : {}),
+            ...(draft.editing?.revision !== undefined
+              ? { expected_revision: draft.editing.revision }
+              : {}),
             name: draft.name,
             instruction: draft.task,
             description: draft.description || null,

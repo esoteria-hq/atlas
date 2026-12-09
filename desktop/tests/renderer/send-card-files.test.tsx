@@ -35,7 +35,7 @@ const SLACK: SlackMessage = {
   text: "The numbers.",
   markup: "The numbers.",
   warnings: [],
-  attached: EMAIL.attached,
+  ...(EMAIL.attached !== undefined ? { attached: EMAIL.attached } : {}),
 };
 
 const CARD: ApprovalCard = {

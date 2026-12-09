@@ -124,7 +124,10 @@ export function useRunNow() {
     } else if ("nothing" in answer) {
       setNothing((said) => ({
         ...said,
-        [r.id]: { said: answer.nothing, connect: answer.connect },
+        [r.id]: {
+          said: answer.nothing,
+          ...(answer.connect !== undefined ? { connect: answer.connect } : {}),
+        },
       }));
       pressing.current.delete(key);
       return;

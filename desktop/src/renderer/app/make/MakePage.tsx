@@ -175,7 +175,13 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     }
     const made = startPiece(
       { engine, queries, refreshChats: () => sessions.refresh() },
-      { kind, ratio, words, files: kind.id === "picture" ? files : [], after: again ?? undefined },
+      {
+        kind,
+        ratio,
+        words,
+        files: kind.id === "picture" ? files : [],
+        ...(again ? { after: again } : {}),
+      },
     );
     if (!made) return;
     setWords("");

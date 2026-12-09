@@ -80,7 +80,7 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
         </>
       ),
       acts: [{ label: "Cancel the reminder", run: moves.cancelReminder }],
-      action,
+      ...(action !== undefined ? { action } : {}),
     };
   }
   if (meeting) {
@@ -95,8 +95,8 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
         </>
       ),
       acts: [mainMove("Open the meeting", () => moves.openMeeting(meeting))],
-      action,
+      ...(action !== undefined ? { action } : {}),
     };
   }
-  return { text: null, acts: [], action };
+  return { text: null, acts: [], ...(action !== undefined ? { action } : {}) };
 }

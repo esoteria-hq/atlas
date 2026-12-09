@@ -95,7 +95,10 @@ export function StartGallery({
     );
   };
   const connect = (one: ListedStarter) =>
-    navigator.go("connectors", one.app ? { id: one.app } : { tab: one.needs });
+    navigator.go(
+      "connectors",
+      one.app ? { id: one.app } : one.needs ? { tab: one.needs } : undefined,
+    );
   const press = (one: ListedStarter) => (one.whole && !one.acts ? onStart(one) : onChoose(one));
   const pickKind = (next: string) => {
     setKind(next);

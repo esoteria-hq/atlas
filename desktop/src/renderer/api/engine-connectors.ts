@@ -423,7 +423,7 @@ function keyAnswer({ connection, refused, guesses, setup }: ConnectionAddKeyResu
     account: account(connection),
     guesses,
     notice: connection.notice,
-    setup,
+    ...(setup !== undefined ? { setup } : {}),
   };
 }
 
@@ -514,7 +514,7 @@ async function browserHealth(engine: EngineClient): Promise<HealthAlert | null> 
     detail: fix ?? "",
     others: 0,
     kind: "browser",
-    command: command ?? undefined,
+    ...(command != null ? { command } : {}),
   };
 }
 
@@ -637,7 +637,16 @@ function howItConnects(c: ConnectorView, relayPort: number | null): HowItConnect
     c.connects_by === "sign_in_or_key"
       ? { keys: pastedKeys(c), shown: adminInvite ? "beside" : "folded" }
       : null;
-  return { kind: "signIn", provider: c.name, hint, beforehand, fields, orKey, adminInvite, ownApp };
+  return {
+    kind: "signIn",
+    provider: c.name,
+    hint,
+    ...(beforehand !== undefined ? { beforehand } : {}),
+    fields,
+    orKey,
+    adminInvite,
+    ownApp,
+  };
 }
 
 const OWN_APP_SIGN_INS: Partial<Record<Provider, { hint: string }>> = {
@@ -687,7 +696,11 @@ function settingField(setting: ConnectorSetting): KeyField {
   const words = { id, label, help, value };
   return setting.kind === "choice"
     ? { ...words, kind: "choice", choices: setting.choices }
-    : { ...words, kind: "text", secret: setting.secret };
+    : {
+        ...words,
+        kind: "text",
+        ...(setting.secret !== undefined ? { secret: setting.secret } : {}),
+      };
 }
 
 function pastedKeys(c: ConnectorView): PastedKeys {

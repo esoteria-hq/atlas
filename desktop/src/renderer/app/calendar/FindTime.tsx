@@ -159,7 +159,7 @@ export function FindTime({
         title: title.trim() || defaultTitle,
         start: block.start.toISOString(),
         end: block.end.toISOString(),
-        connection_id: account?.id,
+        ...(account?.id !== undefined ? { connection_id: account.id } : {}),
         attendees: guests,
         agenda: "",
         location: "",
@@ -193,7 +193,7 @@ export function FindTime({
         guests,
         blocks: picked.map((b) => ({ start: b.start.toISOString(), end: b.end.toISOString() })),
         duration_minutes: minutes,
-        connection_id: account?.id,
+        ...(account?.id !== undefined ? { connection_id: account.id } : {}),
         ...(decider && guests.includes(decider) ? { decides_for_group: decider } : {}),
       }),
     );

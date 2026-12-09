@@ -184,8 +184,8 @@ function StuckRow({
   children,
 }: {
   reason: string;
-  fix?: string;
-  onPress?: () => void;
+  fix?: string | undefined;
+  onPress?: (() => void) | undefined;
   children?: ReactNode;
 }) {
   return (
@@ -203,7 +203,7 @@ function StuckRow({
   );
 }
 
-function TakeOverLine({ reason, onFix }: { reason: string; onFix?: () => void }) {
+function TakeOverLine({ reason, onFix }: { reason: string; onFix?: (() => void) | undefined }) {
   const engine = useEngine();
   const [screen, setScreen] = useState<Screen | null>(null);
   if (screen) return <TakenOver reason={reason} screen={screen} onFix={onFix} />;
@@ -222,7 +222,7 @@ function TakenOver({
 }: {
   reason: string;
   screen: Screen;
-  onFix?: () => void;
+  onFix?: (() => void) | undefined;
 }) {
   const engine = useEngine();
   const { holder, handedBack } = useStore(screen.$screen);

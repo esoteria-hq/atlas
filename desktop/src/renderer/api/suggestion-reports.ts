@@ -32,10 +32,14 @@ export function usePlaceReports(
     const fresh = shown.split(APART).filter((label) => !seen.has(label));
     if (fresh.length === 0) return;
     for (const label of fresh) seen.add(label);
-    reportSuggestions.shown({ kind, id }, fresh).catch(() => undefined);
+    reportSuggestions
+      .shown({ kind, ...(id !== undefined ? { id } : {}) }, fresh)
+      .catch(() => undefined);
   }, [reportSuggestions, kind, id, shown]);
   return (chip, how, ask) => {
-    reportSuggestions?.picked({ kind, id }, chip, how).catch(() => undefined);
+    reportSuggestions
+      ?.picked({ kind, ...(id !== undefined ? { id } : {}) }, chip, how)
+      .catch(() => undefined);
     ask(chip.ask);
   };
 }

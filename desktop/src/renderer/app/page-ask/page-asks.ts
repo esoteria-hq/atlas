@@ -83,7 +83,7 @@ export function documentsListAsk(list: DocumentsList | undefined): PageAskSpec {
     about: "your documents",
     placeholder: "Find a document, or ask about what is in them",
     cue: "Ask about your documents",
-    example: list?.documents.length ? "What files do I have?" : undefined,
+    ...(list?.documents.length ? { example: "What files do I have?" } : {}),
     source: { icon: "doc", label: "Your documents" },
   });
 }
@@ -104,7 +104,7 @@ export function calendarAsk(page: {
         ]
       : ["No calendar connected"],
     about: "your calendar",
-    example: page.connected ? "When's my next meeting?" : undefined,
+    ...(page.connected ? { example: "When's my next meeting?" } : {}),
     source: { icon: "cal", label: "Your calendar" },
   });
 }
@@ -224,7 +224,7 @@ export function trailAsk(texts: readonly string[]): PageAskSpec {
     lines: texts.slice(0, 30).map((text) => `Trail: ${text}`),
     about: "what Atlas did",
     placeholder: "Ask what Atlas did, or find something it did",
-    example: texts.length ? "Which emails went out this month?" : undefined,
+    ...(texts.length ? { example: "Which emails went out this month?" } : {}),
     source: { icon: "layers", label: "Activity" },
   });
 }

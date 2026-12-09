@@ -82,7 +82,7 @@ function useNewMeeting({ day, account, onClose }: NewMeetingProps) {
       title: String(fields.get("title") ?? "").trim(),
       start: from.toISOString(),
       end: to.toISOString(),
-      connection_id: account?.id,
+      ...(account?.id !== undefined ? { connection_id: account.id } : {}),
       attendees: String(fields.get("guests") ?? "")
         .split(/[;,\n]/)
         .map((v) => v.trim())

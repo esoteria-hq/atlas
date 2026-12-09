@@ -88,7 +88,9 @@ export function CardGroupView({
       .request("approval.decide_all", {
         cards: target.map((part) => ({
           approval_id: part.card.id,
-          expected_revision: part.card.content_revision,
+          ...(part.card.content_revision !== undefined
+            ? { expected_revision: part.card.content_revision }
+            : {}),
         })),
         decision,
         decision_id: crypto.randomUUID(),
@@ -134,7 +136,7 @@ export function CardGroupView({
         <header className="flex flex-col gap-0.5">
           <CardHead
             icon={ICON[lead.kind]}
-            source={head.source}
+            {...(head.source !== undefined ? { source: head.source } : {})}
             kind={head.kind}
             from={from}
             // A chat's cards carry no tag; Needs you's carry theirs.

@@ -47,6 +47,13 @@ function AllDocuments() {
       <AtlasLine text="Reading your documents." />
     ) : undefined;
   const canAsk = !failedRead && !empty && !!list;
+  const listAsk = (() => {
+    if (!canAsk) return null;
+    const base = documentsListAsk(list);
+    if (!list.unreadable) return base;
+    const { example: _example, ...rest } = base;
+    return rest;
+  })();
 
   return (
     <Page title="Documents" measure="read" docked={canAsk} stats={stats} line={line}>
@@ -64,16 +71,7 @@ function AllDocuments() {
       ) : (
         <Skeleton rows={3} height={54} />
       )}
-      {canAsk && (
-        <PageAsk
-          spec={
-            list.unreadable
-              ? { ...documentsListAsk(list), example: undefined }
-              : documentsListAsk(list)
-          }
-          chatFallback
-        />
-      )}
+      {listAsk && <PageAsk spec={listAsk} chatFallback />}
     </Page>
   );
 }

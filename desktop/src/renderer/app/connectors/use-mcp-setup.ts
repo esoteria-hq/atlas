@@ -85,6 +85,7 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
     controllerRef.current = new AbortController();
     const relay =
       transport === "http" && auth === "oauth" ? await window.atlas.signInRelay() : null;
+    const presetId = preset?.id ?? initial?.preset_id;
     const started = await attempt(
       engine
         .once("mcp.start", {
@@ -100,9 +101,7 @@ export function useMcpSetup({ onClose, target }: SetupOptions) {
             : {
                 url,
                 auth,
-                ...((preset?.id ?? initial?.preset_id)
-                  ? { preset_id: preset?.id ?? initial?.preset_id }
-                  : {}),
+                ...(presetId ? { preset_id: presetId } : {}),
                 ...(auth === "bearer" ? { token } : {}),
               }),
           ...(reconnect && initial ? { connection_id: initial.id } : {}),

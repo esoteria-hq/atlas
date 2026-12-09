@@ -138,8 +138,8 @@ export function SecureFormCard({
   settles = false,
 }: {
   form: SecureForm;
-  from?: CardFrom;
-  notNow?: WorkNotNow;
+  from?: CardFrom | undefined;
+  notNow?: WorkNotNow | undefined;
   settles?: boolean;
 }) {
   const settled = settles ? settledLine(form) : null;
@@ -155,7 +155,7 @@ export function SecureFormCard({
     return <SecureFormRow form={form} from={from} notNow={notNow} />;
   return (
     <CardFrame label={form.reason} compact>
-      <CardHead icon="lock" kind="Secure Form" from={from} meta={siteOf(form.origin)} />
+      <CardHead icon="lock" kind="Secure Form" from={from ?? null} meta={siteOf(form.origin)} />
       <CardHeading>{form.reason}</CardHeading>
       {form.state === "waiting" ? (
         <FormFields form={form} intro={STRAIGHT_IN} notNow={notNow} />
@@ -172,8 +172,8 @@ function SecureFormRow({
   notNow,
 }: {
   form: SecureForm;
-  from?: CardFrom;
-  notNow?: WorkNotNow;
+  from?: CardFrom | undefined;
+  notNow?: WorkNotNow | undefined;
 }) {
   const [panel, setPanel] = useState(false);
   const stop = useStopWork(form.task_id);
@@ -294,10 +294,10 @@ function FormFields({
   notNow,
 }: {
   form: SecureForm;
-  intro?: string;
-  note?: string;
-  cancel?: ReturnType<typeof useCancel>;
-  notNow?: WorkNotNow;
+  intro?: string | undefined;
+  note?: string | undefined;
+  cancel?: ReturnType<typeof useCancel> | undefined;
+  notNow?: WorkNotNow | undefined;
 }) {
   const engine = useEngine();
   const queries = useQueryClient();

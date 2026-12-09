@@ -193,7 +193,7 @@ function DropRow({
       label={title}
       description={said}
       onOpen={() => input.current?.click()}
-      className={over ? "raise" : undefined}
+      {...(over ? { className: "raise" } : {})}
       afterRoom={after ? "pr-[150px]" : "pr-3"}
       after={
         <>

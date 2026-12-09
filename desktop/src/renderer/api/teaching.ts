@@ -10,7 +10,8 @@ export const teachingKey = (sessionId?: string | null) => [...TEACHING_KEY, sess
 
 export function teachingSources(engine: EngineClient): Pick<AtlasSources, TeachingFromEngine> {
   return {
-    demonstrations: (sessionId) => engine.request("teaching.list", { session_id: sessionId }),
+    demonstrations: (sessionId) =>
+      engine.request("teaching.list", sessionId !== undefined ? { session_id: sessionId } : {}),
     demonstration: (id) => engine.request("teaching.get", { id }),
   };
 }
