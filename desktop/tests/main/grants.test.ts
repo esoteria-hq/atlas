@@ -251,6 +251,18 @@ describe("reading the permissions", () => {
     });
   });
 
+  it("treats helper accessibility false as unknown when Atlas.app itself is trusted, and restarts helper once helper catches up", async () => {
+    const { ports, now, did } = mac({ accessibility: false });
+    ports.accessibilityTrusted = () => true;
+
+    expect((await readGrants(ports, ["accessibility"])).accessibility).toBe("unknown");
+    expect(did).toEqual([]);
+
+    now.accessibility = true;
+    expect((await readGrants(ports, ["accessibility"])).accessibility).toBe("granted");
+    expect(did).toEqual(["restart helper"]);
+  });
+
   it("on Windows only the microphone is asked; the rest need nothing", async () => {
     const ports: GrantPorts = { ...mac({ mic: "granted" }).ports, platform: "win32" };
     expect(await readGrants(ports)).toEqual({
@@ -351,6 +363,15 @@ describe("asking for a permission", () => {
     const { ports, did, opened } = mac({ screen_recording: true });
     expect(await askGrant(ports, "screen_recording")).toBe("granted");
     expect(did).toEqual(["prompt screen_recording"]);
+    expect(opened).toEqual([]);
+  });
+
+  it("never clears Accessibility with tccutil when Atlas.app itself is already trusted, and restarts helper instead", async () => {
+    const { ports, did, opened } = mac({ accessibility: false });
+    ports.accessibilityTrusted = () => true;
+
+    expect(await askGrant(ports, "accessibility")).toBe("unknown");
+    expect(did).toEqual(["restart helper"]);
     expect(opened).toEqual([]);
   });
 

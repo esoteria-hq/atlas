@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { GrantStates } from "../../src/preload/bridge";
 import type { DesktopState } from "../../src/main/desktop-state";
 import type { GrantPorts } from "../../src/main/grants";
-import { createOnboarding } from "../../src/main/onboarding";
+import {
+  createOnboarding,
+  initialLapseDelayMs,
+  LAPSE_CHECK_MS,
+  LOGIN_LAPSE_CHECK_MS,
+} from "../../src/main/onboarding";
 
 vi.mock("electron", () => ({ app: { on: () => undefined }, ipcMain: { handle: () => undefined } }));
 vi.mock("../../src/main/windows", () => ({ showLostGrants: () => undefined }));
@@ -238,6 +243,55 @@ describe("onboarding, on main", () => {
     broken.finish();
     expect(broken.isFinished()).toBe(true);
     expect(mac.onboarded).toHaveBeenCalledOnce();
+  });
+
+  it("ignores a transient single-read lapse of Accessibility and Input Monitoring that recovers on confirmation", async () => {
+    const mac = computer(
+      { onboarded: true, grantsSeen: ["mic", "accessibility", "input_monitoring"] },
+      ALLOWED,
+    );
+    const waits: number[] = [];
+    mac.ports.wait = async (ms) => {
+      waits.push(ms);
+    };
+    const helperRestarts = vi.fn();
+    mac.ports.helper.restart = helperRestarts;
+    const base = await mac.ports.grantsNow([]);
+    if (!base) throw new Error("Fixture permissions must be known");
+    mac.ports.grantsNow = vi
+      .fn<GrantPorts["grantsNow"]>()
+      .mockResolvedValueOnce({ ...base, accessibility: false, input_monitoring: false })
+      .mockResolvedValueOnce({ ...base, accessibility: true, input_monitoring: true });
+
+    await mac.onboarding.checkForLost();
+
+    expect(waits).toHaveLength(1);
+    expect(mac.shown).toEqual([]);
+    expect(mac.onboarding.lost()).toEqual([]);
+    expect(helperRestarts).toHaveBeenCalledOnce();
+  });
+
+  it("confirms a persistent lapse across two reads before opening Let Atlas back in", async () => {
+    const mac = computer(
+      { onboarded: true, grantsSeen: ["mic", "accessibility", "input_monitoring"] },
+      { ...ALLOWED, accessibility: "prompt", input_monitoring: "prompt" },
+    );
+    const waits: number[] = [];
+    mac.ports.wait = async (ms) => {
+      waits.push(ms);
+    };
+
+    await mac.onboarding.checkForLost();
+
+    expect(waits).toHaveLength(1);
+    expect(mac.shown).toEqual(["Let Atlas back in"]);
+    expect(mac.onboarding.lost()).toEqual(["accessibility", "input_monitoring"]);
+  });
+
+  it("defers the first lapse check longer when Atlas opened at Mac login", () => {
+    expect(initialLapseDelayMs(false)).toBe(LAPSE_CHECK_MS);
+    expect(initialLapseDelayMs(true)).toBe(LOGIN_LAPSE_CHECK_MS);
+    expect(LOGIN_LAPSE_CHECK_MS).toBeGreaterThan(LAPSE_CHECK_MS);
   });
 
   it("checks nothing before onboarding finished", async () => {

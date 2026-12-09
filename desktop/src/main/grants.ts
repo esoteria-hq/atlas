@@ -47,6 +47,8 @@ export interface GrantPorts {
   askAutomation(bundleId: string): Promise<void>;
   /** The helper's switches read off this launch: one read on later restarts the helper. */
   readOff: Set<HelperSwitch>;
+  /** Whether macOS trusts Atlas.app itself for Accessibility (cross-checks child helper reads). */
+  accessibilityTrusted?: () => boolean;
 }
 
 /** The switches the running helper itself uses: its key tap, typing and window reads. */
@@ -56,6 +58,9 @@ const HELPER_SWITCHES: readonly HelperSwitch[] = [
   "input_monitoring",
   "screen_recording",
 ];
+
+export const isHelperSwitch = (key: GrantKey): key is HelperSwitch =>
+  (HELPER_SWITCHES as readonly GrantKey[]).includes(key);
 
 const PANE = "x-apple.systempreferences:com.apple.preference.security?";
 const SETTINGS: Record<GrantKey, string> = {
@@ -118,13 +123,33 @@ async function readMac(ports: GrantPorts, browserCalls: boolean): Promise<Grants
 }
 
 // The running helper keeps the answers it read first, so a switch turned on needs a new helper.
-function takeInSwitches(ports: GrantPorts, now: GrantStates): void {
+// Tracks raw helper `false` too, so a helper that lagged behind an already-trusted Atlas.app still
+// restarts once a fresh helper read catches up.
+function takeInSwitches(ports: GrantPorts, now: GrantStates, read: Grants | null): void {
   let turnedOn = false;
   for (const key of HELPER_SWITCHES) {
     if (now[key] === "granted") turnedOn = ports.readOff.delete(key) || turnedOn;
-    else if (readsOff(now[key])) ports.readOff.add(key);
+    else if (readsOff(now[key]) || read?.[key] === false) ports.readOff.add(key);
   }
   if (turnedOn) ports.helper.restart();
+}
+
+/** Records that the running helper reported a switch off (for example, `armKeys` failed on a
+ * cold boot or update relaunch) so the next fresh `granted` read restarts the stale helper. */
+export function noteHelperSwitchOff(ports: Pick<GrantPorts, "readOff">, key: HelperSwitch): void {
+  ports.readOff.add(key);
+}
+
+function accessibilityState(
+  helperOn: boolean | undefined,
+  mainTrusted: boolean | undefined,
+): GrantState {
+  if (helperOn === undefined) return "unknown";
+  if (helperOn) return "granted";
+  // When macOS already trusts Atlas.app itself, a false from the spawned child helper is a
+  // transient attribution/TCC lag (not a user revocation): keep it unknown so we neither alarm
+  // falsely nor wipe the real grant with `tccutil reset`.
+  return mainTrusted ? "unknown" : "prompt";
 }
 
 function macStates(
@@ -132,10 +157,11 @@ function macStates(
   read: Grants | null,
   folders: GrantState,
   fullDisk: GrantState,
+  mainAccessibilityTrusted?: boolean,
 ): GrantStates {
   return {
     mic,
-    accessibility: switchState(read?.accessibility),
+    accessibility: accessibilityState(read?.accessibility, mainAccessibilityTrusted),
     input_monitoring: switchState(read?.input_monitoring),
     screen_recording: switchState(read?.screen_recording),
     meeting_audio: accessState(read?.meeting_audio),
@@ -172,8 +198,10 @@ async function readEvery(ports: GrantPorts, browserCalls: boolean): Promise<Gran
       full_disk_access: "granted",
     };
   const [read, folders] = await Promise.all([readMac(ports, browserCalls), ports.folders.state()]);
-  const now = macStates(mic, read, folders, ports.fullDiskAccess());
-  takeInSwitches(ports, now);
+  const mainAccessibilityTrusted =
+    read?.accessibility === false ? ports.accessibilityTrusted?.() : undefined;
+  const now = macStates(mic, read, folders, ports.fullDiskAccess(), mainAccessibilityTrusted);
+  takeInSwitches(ports, now, read);
   return now;
 }
 
@@ -202,9 +230,22 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
     case "input_monitoring":
     case "screen_recording": {
       // macOS's prompt only lists Atlas, and only the user switches it on in System Settings, so a
-      // switch
-      // not read on opens its page a moment after the ask: opened at once, its list lacked Atlas.
-      const was = switchState((await ports.grantsNow([]))?.[key]);
+      // switch not read on opens its page a moment after the ask: opened at once, its list lacked
+      // Atlas. Never wipe Accessibility with `tccutil reset` when Atlas.app itself is already
+      // trusted; restart the helper so it re-inherits the active grant.
+      const fresh = await ports.grantsNow([]);
+      const was =
+        key === "accessibility"
+          ? accessibilityState(
+              fresh?.accessibility,
+              fresh?.accessibility === false ? ports.accessibilityTrusted?.() : undefined,
+            )
+          : switchState(fresh?.[key]);
+      if (key === "accessibility" && fresh?.accessibility === false && was === "unknown") {
+        ports.readOff.add("accessibility");
+        ports.helper.restart();
+        return "unknown";
+      }
       await clearStale(ports, key, was);
       const asked = ports.helper.grants(key).catch(() => null);
       if (was !== "granted") {

@@ -8,6 +8,7 @@ import { type DesktopState, readDesktopState, writeDesktopState } from "./deskto
 import {
   askGrant,
   type GrantPorts,
+  isHelperSwitch,
   lapsed,
   openGrantSettings,
   readGrants,
@@ -17,9 +18,18 @@ import {
 import { showLostGrants } from "./windows";
 import type { Helper, ScreenRecordingObservation } from "./helper/commands";
 
-const LAPSE_CHECK_MS = 4_000;
+export const LAPSE_CHECK_MS = 4_000;
+/** Mac login-at-boot starts launch before WindowServer and tccd settle; wait longer before the
+ * first lapse check so boot-time helper reads don't pull the hidden window forward falsely. */
+export const LOGIN_LAPSE_CHECK_MS = 15_000;
+/** Settle window before confirming a newly lost helper switch (`accessibility`, `input_monitoring`,
+ * `screen_recording`), guarding against transient boot or Squirrel relaunch TCC attribution lag. */
+export const CONFIRM_LAPSE_MS = 2_500;
 /** Coming back to the window checks again, at most this often. */
 const RECHECK_MS = 60_000;
+
+export const initialLapseDelayMs = (openedAtLogin: boolean): number =>
+  openedAtLogin ? LOGIN_LAPSE_CHECK_MS : LAPSE_CHECK_MS;
 
 export interface OnboardingPorts {
   grants: GrantPorts;
@@ -33,6 +43,7 @@ export function createOnboarding(ports: OnboardingPorts) {
   let lost: GrantKey[] = [];
   let screenRecording: { allowed: boolean; authoritative: boolean; order: number } | null = null;
   let observation = 0;
+  let checkOrder = 0;
   const remember = (change: Partial<DesktopState>) => {
     state = { ...state, ...change };
     try {
@@ -106,17 +117,40 @@ export function createOnboarding(ports: OnboardingPorts) {
       ports.onOnboarded();
     },
     /** On a Mac that finished onboarding: the permissions lost since they were allowed; a lost one
-     * stays lost until it is back on or the user lets it go with Not now. */
+     * stays lost until it is back on or the user lets it go with Not now. Newly lost helper
+     * switches are confirmed across a second independent read after `CONFIRM_LAPSE_MS` so transient
+     * boot or update-relaunch TCC lag never triggers a false takeover. */
     async checkForLost() {
       if (!state.onboarded || ports.grants.platform !== "darwin") return;
-      const now = await read();
-      const next = lapsed(state.grantsSeen, now);
-      const seen = withAllowed(state.grantsSeen, now);
+      const myCheck = ++checkOrder;
+      const first = await read();
+      if (myCheck !== checkOrder) return;
+      const firstLost = lapsed(state.grantsSeen, first);
+      const unconfirmed = firstLost.filter(
+        (key) =>
+          isHelperSwitch(key) &&
+          !lost.includes(key) &&
+          !(
+            key === "screen_recording" &&
+            screenRecording?.authoritative &&
+            !screenRecording.allowed
+          ),
+      );
+      let finalNow = first;
+      if (unconfirmed.length > 0) {
+        await ports.grants.wait(CONFIRM_LAPSE_MS);
+        if (myCheck !== checkOrder) return;
+        finalNow = await read();
+        if (myCheck !== checkOrder) return;
+      }
+      const next = lapsed(state.grantsSeen, finalNow);
+      const seen = withAllowed(state.grantsSeen, finalNow);
       if (seen.length !== state.grantsSeen.length) remember({ grantsSeen: seen });
       reportLost(next);
     },
     /** Not now on Let Atlas back in: the ones still off are let go, so they aren't told again. */
     async letLostGo() {
+      checkOrder += 1;
       const now = await read();
       lost = [];
       remember({ grantsSeen: rememberedAfter(state.grantsSeen, now) });
@@ -133,6 +167,7 @@ export function startOnboarding(
   grants: GrantPorts,
   onOnboarded: () => void,
   observations: Pick<Helper, "onScreenRecording">,
+  openedAtLogin = false,
 ): void {
   const ready = readDesktopState().then((saved) =>
     createOnboarding({
@@ -171,6 +206,6 @@ export function startOnboarding(
     });
     if (!onboarding.isFinished()) return;
     onOnboarded();
-    setTimeout(check, LAPSE_CHECK_MS);
+    setTimeout(check, initialLapseDelayMs(openedAtLogin));
   });
 }
