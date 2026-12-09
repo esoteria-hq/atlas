@@ -165,7 +165,7 @@ def test_codex_is_offered_atlass_tools_alone_with_every_tool_of_its_own_off(
     assert "notify=[]" in codex.argv
     assert 'developer_instructions=""' in codex.argv
     assert 'personality="none"' in codex.argv
-    assert 'model_reasoning_effort="low"' in codex.argv
+    assert 'model_reasoning_effort="high"' in codex.argv
     assert "memories.use_memories=false" in codex.argv
     assert "memories.generate_memories=false" in codex.argv
     assert (codex.thread["sandbox"], codex.thread["approvalPolicy"]) == ("read-only", "never")
