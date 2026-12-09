@@ -16,21 +16,11 @@ from openai import AsyncOpenAI, Omit, omit
 from openai.types.responses import (
     FunctionToolParam,
     ResponseCompletedEvent,
-    ResponseFunctionCallArgumentsDeltaEvent,
-    ResponseFunctionToolCall,
-    ResponseIncompleteEvent,
     ResponseInputImageParam,
     ResponseInputItemParam,
     ResponseInputMessageContentListParam,
-    ResponseOutputItemAddedEvent,
-    ResponseOutputItemDoneEvent,
-    ResponseOutputMessage,
-    ResponseReasoningItem,
     ResponseReasoningItemParam,
-    ResponseReasoningSummaryPartDoneEvent,
-    ResponseReasoningTextDoneEvent,
     ResponseTextConfigParam,
-    ResponseTextDeltaEvent,
     ResponseUsage,
 )
 
@@ -54,7 +44,39 @@ from atlas.harness.model_errors import ModelError as ModelError
 from atlas.harness.model_errors import ModelNotSetUp as ModelNotSetUp
 from atlas.harness.model_errors import ModelTooSlow as ModelTooSlow
 from atlas.harness.model_errors import OutputLimitReached as OutputLimitReached
-from atlas.harness.model_markup import json_cleaned, text_without_dsml
+from atlas.harness.openai_stream_events import (
+    CallTraced as CallTraced,
+)
+from atlas.harness.openai_stream_events import (
+    ModelReply as ModelReply,
+)
+from atlas.harness.openai_stream_events import (
+    ReasoningDone as ReasoningDone,
+)
+from atlas.harness.openai_stream_events import (
+    ReasoningStarted as ReasoningStarted,
+)
+from atlas.harness.openai_stream_events import (
+    ReasoningThought as ReasoningThought,
+)
+from atlas.harness.openai_stream_events import (
+    StreamAccumulator,
+)
+from atlas.harness.openai_stream_events import (
+    StreamPart as StreamPart,
+)
+from atlas.harness.openai_stream_events import (
+    TextDelta as TextDelta,
+)
+from atlas.harness.openai_stream_events import (
+    ToolCallArgsDelta as ToolCallArgsDelta,
+)
+from atlas.harness.openai_stream_events import (
+    ToolCallDone as ToolCallDone,
+)
+from atlas.harness.openai_stream_events import (
+    ToolCallStart as ToolCallStart,
+)
 from atlas.harness.own_model import CANT_SEE, SETTINGS, CantSee, OwnKeyRoute, OwnModel
 from atlas.harness.pricing import Price, price_of
 from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
@@ -73,7 +95,7 @@ from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
 from atlas.store import allowances, model_keys, traces
-from atlas.store.sessions import JsonObject, Message, StoredNote, ToolCall
+from atlas.store.sessions import JsonObject, Message, StoredNote
 from atlas.store.usage import Usage
 from atlas.text_security import redact
 from atlas.tool_names import current_call
@@ -119,99 +141,6 @@ class ModelRequest:
     # Never stored (docs/adr/2026-10-22-the-conversation-is-written-once.md).
     note: str | ContextNote = field(default="", kw_only=True)
     reasoning_summary: ReasoningSummary = field(default="none", kw_only=True)
-
-
-@dataclass(frozen=True)
-class TextDelta:
-    text: str
-
-
-@dataclass(frozen=True)
-class ToolCallStart:
-    """A function call the model has begun writing."""
-
-    call_id: str
-    name: str
-
-
-@dataclass(frozen=True)
-class ToolCallArgsDelta:
-    """The next piece of raw JSON arguments for an open function call."""
-
-    call_id: str
-    delta: str
-
-
-@dataclass(frozen=True)
-class ToolCallDone:
-    """A function call the model has finished writing; the reply may still go on after it."""
-
-    call: ToolCall
-
-
-@dataclass(frozen=True)
-class ReasoningStarted:
-    """The model began a reasoning item; it is complete only once its ReasoningDone arrives."""
-
-
-@dataclass(frozen=True)
-class ReasoningDone:
-    """A reasoning item the model has finished, as it is stored and resent."""
-
-    item: JsonObject
-
-
-@dataclass(frozen=True)
-class ReasoningThought:
-    """One finished part of a reasoning summary, as OpenAI words it: "**Heading**\n\nDetail", or
-    of reasoning an API returns as plain text."""
-
-    text: str
-
-
-@dataclass(frozen=True)
-class CallTraced:
-    """The call is traced as `call_id` (`store.traces`), which a correction that cuts it short
-    names."""
-
-    call_id: str
-
-
-type StreamPart = (
-    CallTraced
-    | TextDelta
-    | ReasoningStarted
-    | ReasoningThought
-    | ReasoningDone
-    | ToolCallStart
-    | ToolCallArgsDelta
-    | ToolCallDone
-    | ModelReply
-)
-
-
-@dataclass(frozen=True)
-class ModelReply:
-    """The finished reply of `model`: its text, the encrypted reasoning items to store with it,
-    the function calls it made, in order, its usage, and the traced call that made it (`call_id`,
-    which recording its usage names; None when nothing traced it)."""
-
-    model: str
-    text: str
-    reasoning_items: list[JsonObject] = field(default_factory=list[JsonObject])
-    tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
-    usage: Usage = Usage()
-    call_id: str | None = None
-
-    def message(self) -> Message:
-        """The reply as the assistant message stored and sent back with the history."""
-        return Message(
-            "assistant",
-            self.text,
-            reasoning_items=self.reasoning_items,
-            tool_calls=self.tool_calls,
-            reasoning_model=self.model,
-        )
 
 
 def client_from_config(model: str | None = None) -> AsyncOpenAI | None:
@@ -385,11 +314,9 @@ class OpenAITransport:
         )
         reservation = self._reserve(self.estimated_cost(request, tokens))
         actual, sent, traced = None, False, None
-        reply = ModelReply(self.model, text="")
+        state = StreamAccumulator(ModelReply(self.model, text=""), self._api.name)
         first_token: float | None = None
-        streamed, thoughts = "", list[str]()
         ending: traces.CallStatus = "cut"
-        failure: tuple[int | None, str | None, str] | None = None
         try:
             traced = self._begun(body, request)
             sent = True
@@ -398,85 +325,60 @@ class OpenAITransport:
             async with asyncio.timeout_at(begin_by := limits.begin_by()):
                 events = await self._client.responses.create(**body, stream=True, timeout=read)
             watch = watched(events, limits, begin_by=begin_by, on_event=heard)
-            open_calls: dict[str, str] = {}
             async with events, aclosing(watch):
                 async for event in watch:
                     if first_token is None and isinstance(event, FIRST_TOKEN):
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
-                    match event:
-                        case ResponseTextDeltaEvent(delta=delta):
-                            streamed += delta
-                            yield TextDelta(delta)
-                        case ResponseOutputItemAddedEvent(item=ResponseReasoningItem()):
-                            yield ReasoningStarted()
-                        case ResponseOutputItemAddedEvent(item=ResponseFunctionToolCall() as item):
-                            if item.id:
-                                open_calls[item.id] = item.call_id
-                            yield ToolCallStart(item.call_id, item.name)
-                        case ResponseFunctionCallArgumentsDeltaEvent(item_id=item_id, delta=delta):
-                            if (call_id := open_calls.get(item_id)) is not None and delta:
-                                yield ToolCallArgsDelta(call_id, delta)
-                        case ResponseReasoningSummaryPartDoneEvent(part=part):
-                            thoughts.append(part.text)
-                            yield ReasoningThought(part.text)
-                        case ResponseReasoningTextDoneEvent(text=text):
-                            thoughts.append(text)
-                            yield ReasoningThought(text)
-                        case ResponseOutputItemDoneEvent(item=ResponseReasoningItem() as item):
-                            # Stored from the done item: only it carries the encrypted content.
-                            stored: JsonObject = item.model_dump(mode="json", exclude_none=True)
-                            if item.encrypted_content:
-                                stored["summary"] = []
-                            reasoning = [*reply.reasoning_items, stored]
-                            reply = replace(reply, reasoning_items=reasoning)
-                            yield ReasoningDone(stored)
-                        case ResponseOutputItemDoneEvent(item=ResponseFunctionToolCall() as item):
-                            call = ToolCall(item.call_id, item.name, json_cleaned(item.arguments))
-                            reply = replace(reply, tool_calls=[*reply.tool_calls, call])
-                            yield ToolCallDone(call)
-                        case ResponseOutputItemDoneEvent(item=item):
-                            reply = _with_item(reply, item)
-                        case ResponseIncompleteEvent(response=response):
-                            details = response.incomplete_details
-                            why = details.reason if details and details.reason else "unknown"
-                            stopped = f"{self._api.name} stopped it: {why}"
-                            failure = (None, f"incomplete:{why}", stopped)
-                        case ResponseCompletedEvent(response=response):
-                            usage = self._usage(response.usage, _taken(response.created_at))
-                            actual = usage.cost_usd if response.usage is not None else None
-                            allowances.settle(reservation, actual)
-                            reply, ending = replace(reply, usage=usage), "answered"
-                            yield replace(reply, call_id=traced.id if traced else None)
-                            return
-                        case _:
-                            pass
-            if failure is None:
-                failure = (None, "ended-early", f"{self._api.name} ended the stream unfinished")
+                    if isinstance(event, ResponseCompletedEvent):
+                        response = event.response
+                        usage = self._usage(response.usage, _taken(response.created_at))
+                        actual = usage.cost_usd if response.usage is not None else None
+                        allowances.settle(reservation, actual)
+                        state.reply, ending = replace(state.reply, usage=usage), "answered"
+                        yield replace(state.reply, call_id=traced.id if traced else None)
+                        return
+                    if (part := state.step(event)) is not None:
+                        yield part
+            if state.failure is None:
+                state.failure = (
+                    None,
+                    "ended-early",
+                    f"{self._api.name} ended the stream unfinished",
+                )
         except TimeoutError as error:
             which = error.which if isinstance(error, Stalled) else "first-token"
             waited = limits.of_silence(which)
-            failure = (None, f"stalled:{which}", f"{self._api.name} sent nothing for {waited:g} s")
+            state.failure = (
+                None,
+                f"stalled:{which}",
+                f"{self._api.name} sent nothing for {waited:g} s",
+            )
             raise ModelTooSlow() from error
         except openai.APIError as error:
             if isinstance(error, openai.APIStatusError) and 400 <= error.status_code < 500:
                 actual = 0.0
                 allowances.settle(reservation, actual)
             status = error.status_code if isinstance(error, openai.APIStatusError) else None
-            failure = (status, error.code, readable(error, self._api))
+            state.failure = (status, error.code, readable(error, self._api))
             raise model_error(error, status, body, self._api) from error
         finally:
             if actual is None:
                 allowances.settle(reservation, None if sent else 0.0)
             traces.ended(
                 traced,
-                status="failed" if failure else ending,
-                output=_traced(reply, streamed, thoughts, unavailable=self._unavailable(request)),
-                usage=reply.usage,
+                status="failed" if state.failure else ending,
+                output=_traced(
+                    state.reply,
+                    state.streamed,
+                    state.thoughts,
+                    unavailable=self._unavailable(request),
+                ),
+                usage=state.reply.usage,
                 first_token_at=first_token,
                 now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
-                error=failure,
+                error=state.failure,
             )
-        raise cut_off(failure)
+        raise cut_off(state.failure)
 
     def _begun(self, body: dict[str, Any], request: ModelRequest) -> traces.Begun | None:
         return traces.begin(
@@ -766,15 +668,6 @@ def _input_image(picture: Picture) -> ResponseInputImageParam:
         "image_url": f"data:{picture.media_type};base64,{picture.data}",
         "detail": "auto",
     }
-
-
-def _with_item(reply: ModelReply, item: object) -> ModelReply:
-    match item:
-        case ResponseOutputMessage(content=parts):
-            text = "".join(part.text for part in parts if part.type == "output_text")
-            return replace(reply, text=reply.text + text_without_dsml(text))
-        case _:
-            return reply
 
 
 def _traced(

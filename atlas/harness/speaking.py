@@ -101,6 +101,46 @@ async def spoken(
             yield event
 
 
+def _complete_send_to_user(
+    connection: sqlite3.Connection,
+    session_id: str,
+    turn: "_Turn",
+    streaming: set[str],
+    started: dict[str, ToolStart],
+    call_id: str,
+    ok: bool,
+) -> RunEvent | None:
+    was_streaming = call_id in streaming
+    streaming.discard(call_id)
+    begun = started.get(call_id)
+    if ok and begun:
+        sent = _sent(connection, session_id, call_id, begun.arguments)
+        if message := turn.sent(sent):
+            return MessageSent(call_id, message)
+    return MessageSentRetract(call_id) if was_streaming else None
+
+
+def _finish_spoken_complete(
+    event: MessageComplete,
+    turn: "_Turn",
+    streaming: set[str],
+    status_line: "_Status",
+) -> list[RunEvent]:
+    out: list[RunEvent] = [MessageSentRetract(call_id) for call_id in streaming]
+    streaming.clear()
+    if cleared := status_line.ended():
+        out.append(cleared)
+    if event.status != "yielded":
+        event = replace(
+            event,
+            text=turn.last.content if turn.last else "",
+            held="",
+            before_steps=False,
+        )
+    out.append(event)
+    return out
+
+
 async def _spoken(
     events: AsyncGenerator[RunEvent],
     connection: sqlite3.Connection,
@@ -152,16 +192,10 @@ async def _spoken(
                 continue
             case ToolComplete(call_id=call_id, name=name, ok=ok) if name == SEND_TO_USER:
                 yield event
-                was_streaming = call_id in streaming
-                streaming.discard(call_id)
-                begun = started.get(call_id)
-                if ok and begun:
-                    sent = _sent(connection, session_id, call_id, begun.arguments)
-                    if message := turn.sent(sent):
-                        yield MessageSent(call_id, message)
-                        continue
-                if was_streaming:
-                    yield MessageSentRetract(call_id)
+                if sent_event := _complete_send_to_user(
+                    connection, session_id, turn, streaming, started, call_id, ok
+                ):
+                    yield sent_event
                 continue
             case ToolComplete(call_id=call_id):
                 if waits_on_its_card(connection, session_id, call_id):
@@ -195,19 +229,10 @@ async def _spoken(
             case _:
                 pass
         if isinstance(event, MessageComplete):
-            for call_id in list(streaming):
-                yield MessageSentRetract(call_id)
-            streaming.clear()
-            if cleared := status_line.ended():
-                yield cleared
-            if event.status != "yielded":
-                event = replace(
-                    event,
-                    text=turn.last.content if turn.last else "",
-                    held="",
-                    before_steps=False,
-                )
-        yield event
+            for finished in _finish_spoken_complete(event, turn, streaming, status_line):
+                yield finished
+        else:
+            yield event
 
 
 async def status_lined(events: AsyncGenerator[RunEvent]) -> AsyncGenerator[RunEvent]:
