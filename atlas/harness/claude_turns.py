@@ -64,7 +64,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import model_holds, runs, task_progress, tasks, waits
+from atlas.store import model_holds, model_keys, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
@@ -219,6 +219,10 @@ class _Turn:
         # How every session of the turn signs in, which its failure's words follow.
         self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
             run.connection
+        )
+        chosen_sub = model_keys.subscription(run.connection)
+        self._chosen_model: str | None = (
+            chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
         )
         self._resets_at: float | None = None
         self._ended = False
@@ -542,6 +546,7 @@ class _Turn:
             for tool in _function_tools(self._run.tools)
         ]
         return ClaudeAgentOptions(
+            model=self._chosen_model,
             system_prompt={"type": "file", "path": str(instructions)},
             mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
             tools=[],

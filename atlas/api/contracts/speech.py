@@ -61,6 +61,8 @@ class CloudSpeechModelView(BaseModel):
     id: str
     name: str
     provider: SpeechProviderView
+    model: str = ""
+    models: list[str] = Field(default_factory=list)
 
 
 class SpeechView(BaseModel):
@@ -87,10 +89,12 @@ class SpeechModelParams(Keyed):
 
 
 class SpeechSaveKeyParams(Keyed):
-    """The key the user pasted for `provider`, tried on a short clip before it is kept."""
+    """The key the user pasted for `provider`, tried on a short clip before it is kept. When `key`
+    is omitted, keeps the already-saved key to switch `model`."""
 
     provider: SpeechProviderId
-    key: Annotated[SecretStr, Field(max_length=8192)]
+    key: Annotated[SecretStr, Field(max_length=8192)] | None = None
+    model: Annotated[str, Field(max_length=200)] | None = None
 
 
 class SpeechProviderParams(Keyed):

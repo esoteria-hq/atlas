@@ -91,6 +91,7 @@ class SubscriptionView(BaseModel):
     sign_in: SignIn
     in_config: bool
     note: str | None
+    model: str | None = None
 
 
 class BackgroundModelView(BaseModel):
@@ -243,6 +244,7 @@ class ModelKeyUseSubscriptionParams(Keyed):
     name: SubscriptionName
     token: Annotated[SecretStr, Field(min_length=1, max_length=8192)] | None = None
     sign_in: SignInFolder | None = None
+    model: Annotated[str, Field(max_length=200)] | None = None
 
 
 class ModelKeyLeaveSubscriptionParams(Keyed):
@@ -278,6 +280,7 @@ class SubscriptionProgramView(BaseModel):
     atlas: PlanAccountView | None
     install: str
     sign_in: str
+    models: list[str] = Field(default_factory=list)
 
 
 class ModelKeyProgramsView(BaseModel):

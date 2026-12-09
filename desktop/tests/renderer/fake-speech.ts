@@ -88,11 +88,22 @@ export class FakeSpeech {
       this.at(model, { state: "missing", received: null, total: null });
       answer(this.view());
     },
-    "speech.save_key": ({ provider, key }, { answer, refuse }) => {
-      if (/\s/.test(key.trim()))
+    "speech.save_key": ({ provider, key, model }, { answer, refuse }) => {
+      const target = this.cloud.find((each) => each.provider.id === provider);
+      const typed = key ?? null;
+      if (typed !== null && /\s/.test(typed.trim()))
         return refuse({ code: INVALID_PARAMS, message: "A key has no spaces or line breaks." });
-      const works = key === GOOD_KEY;
-      if (works) this.keyed(provider, "key_file");
+      const works = typed === null ? target?.provider.key_from != null : typed === GOOD_KEY;
+      if (works) {
+        if (typed !== null) this.keyed(provider, "key_file");
+        if (model && target) {
+          const clean = model.trim();
+          target.model = clean;
+          target.name = clean;
+          target.id = `${provider}:${clean}`;
+          this.chosen = target.id;
+        }
+      }
       answer(this.checked(provider, works));
     },
     "speech.test_key": ({ provider }, { answer }) =>

@@ -35,7 +35,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import model_holds, runs, task_progress, tasks, waits
+from atlas.store import model_holds, model_keys, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.model_keys import SignInFolder
@@ -160,7 +160,11 @@ class _Turn:
         self._thread = ""
         self._turn = ""
         self._words = ""
-        self._model = codex_program.model()
+        chosen_sub = model_keys.subscription(run.connection)
+        self._chosen_model: str | None = (
+            chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
+        )
+        self._model = codex_program.model(self._chosen_model)
         self._usage: list[Usage] = []
         self._error: str | None = None
         self._sign_in: SignInFolder = "program"
@@ -179,7 +183,9 @@ class _Turn:
             return
         folder = codex_subscription.work_folder()
         try:
-            async with codex_program.opened(self._codex, Path(folder.name), sign_in) as codex:
+            async with codex_program.opened(
+                self._codex, Path(folder.name), sign_in, chosen_model=self._chosen_model
+            ) as codex:
                 ending = self._refused(codex, sign_in)
                 if ending is None:
                     self._connection = codex.connection

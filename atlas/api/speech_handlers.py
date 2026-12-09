@@ -90,23 +90,37 @@ async def delete(connection: RpcConnection, params: SpeechModelParams) -> Speech
 
 async def save_key(connection: RpcConnection, params: SpeechSaveKeyParams) -> SpeechKeyResult:
     models = connection.accounts.speech_downloads
-    model = _model_of(params.provider)
-    try:
-        key = provider_keys.checked(params.key.get_secret_value())
-    except provider_keys.KeyRefused as refused:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(refused)) from None
+    model = speech_models.for_provider(params.provider, params.model)
+    typed_key = params.key.get_secret_value() if params.key is not None else None
+    if typed_key is not None:
+        try:
+            key = provider_keys.checked(typed_key)
+        except provider_keys.KeyRefused as refused:
+            raise RpcError(RpcErrorCode.INVALID_PARAMS, str(refused)) from None
+    else:
+        existing = provider_keys.value(model.key)
+        if existing is None:
+            raise RpcError(
+                RpcErrorCode.INVALID_PARAMS,
+                f"Paste your {model.provider.name} key.",
+            )
+        key = existing
     check = await cloud_speech.check_key(model, key)
     if check.works:
         # Keep the local default pinned when saving a Deepgram key before the user clicks Use, so
         # restarting the engine with the new key in keys.env doesn't switch them to Deepgram.
         keep_local = (
-            speech_models.runtime_supported()
+            params.model is None
+            and speech_models.runtime_supported()
             and model == speech_models.DEEPGRAM_NOVA_3
             and explicit_speech_model() is None
             and speech_model() == speech_models.DEFAULT
         )
-        provider_keys.save(model.key, key)
-        if keep_local:
+        if typed_key is not None:
+            provider_keys.save(model.key, key)
+        if params.model is not None:
+            config.save_speech_model(model.id)
+        elif keep_local:
             config.save_speech_model(speech_models.DEFAULT.id)
     return SpeechKeyResult(works=check.works, said=check.said, speech=view(models))
 
@@ -140,10 +154,23 @@ def view(models: LocalModels) -> SpeechView:
     return SpeechView(
         chosen=active.id,
         local=[_local_view(model, models) for model in speech_models.LOCAL],
-        cloud=[
-            CloudSpeechModelView(id=model.id, name=model.name, provider=_provider(model.provider))
-            for model in speech_models.CLOUD
-        ],
+        cloud=[_cloud_view(model, active) for model in speech_models.CLOUD],
+    )
+
+
+def _cloud_view(model: CloudModel, active: speech_models.SpeechModel) -> CloudSpeechModelView:
+    selected = (
+        active
+        if isinstance(active, CloudModel) and active.provider.id == model.provider.id
+        else model
+    )
+    choices = list(dict.fromkeys([selected.model, *model.provider.models]))
+    return CloudSpeechModelView(
+        id=selected.id,
+        name=selected.name,
+        provider=_provider(model.provider),
+        model=selected.model,
+        models=choices,
     )
 
 

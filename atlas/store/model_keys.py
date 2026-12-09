@@ -70,6 +70,7 @@ class Subscription:
     chosen_at: float
     sign_in: SignIn
     version: str | None = None
+    model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -380,6 +381,23 @@ def held_on_users_key(database: sqlite3.Connection, *, atlas_key: bool) -> bool:
     return not atlas_stands_in(plan(database), atlas_key=atlas_key)
 
 
+def checked_model(model: str | None) -> str | None:
+    """Validate an optional model name, returning None when blank."""
+    if model is None:
+        return None
+    clean = model.strip()
+    if not clean:
+        return None
+    if len(clean) > MOST_MODEL:
+        raise KeyRefused(f"That model name is too long: use at most {MOST_MODEL} characters.")
+    if any(unicodedata.category(c).startswith("C") for c in clean):
+        raise KeyRefused(
+            "A model name can't hold a line break or tab. Type it on one line, as your provider"
+            " names it."
+        )
+    return clean
+
+
 def choose_subscription(
     database: sqlite3.Connection,
     name: SubscriptionName,
@@ -387,6 +405,7 @@ def choose_subscription(
     *,
     sign_in: SignInFolder | None = None,
     version: str | None = None,
+    model: str | None = None,
     now: float,
 ) -> Subscription:
     """Replaces any other choice. For Claude, `token` (kept sealed) signs in on its own; else
@@ -397,6 +416,7 @@ def choose_subscription(
     if token is not None and name != "claude":
         raise KeyRefused("Only a Claude subscription takes a sign-in token.")
     token = checked_sign_in(token, sign_in)
+    clean_model = checked_model(model)
     version = version if name == "chatgpt" else None
     plain = token.get_secret_value() if token is not None else None
     sealed = _sealed_token(sealing_key(database), plain) if plain is not None else None
@@ -405,15 +425,17 @@ def choose_subscription(
     atlas = 1 if sign_in == "atlas" else 0
     with transaction(database):
         database.execute(
-            "INSERT INTO model_subscription (id, name, chosen_at, token, version, atlas_sign_in)"
-            " VALUES (1, ?, ?, ?, ?, ?)"
+            "INSERT INTO model_subscription"
+            " (id, name, chosen_at, token, version, atlas_sign_in, model)"
+            " VALUES (1, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (id) DO UPDATE SET name = excluded.name,"
             " chosen_at = excluded.chosen_at, version = excluded.version,"
+            " model = excluded.model,"
             " token = CASE WHEN ? AND model_subscription.name = excluded.name"
             " THEN model_subscription.token ELSE excluded.token END,"
             " atlas_sign_in = CASE WHEN ? AND model_subscription.name = excluded.name"
             " THEN model_subscription.atlas_sign_in ELSE excluded.atlas_sign_in END",
-            (name, now, sealed, version, atlas, keep, keep),
+            (name, now, sealed, version, atlas, clean_model, keep, keep),
         )
     if plain is not None:
         remember(plain)
@@ -465,13 +487,13 @@ def checked_token(token: SecretStr) -> SecretStr:
 def subscription(database: sqlite3.Connection) -> Subscription | None:
     """None when the user hasn't chosen a subscription."""
     row = database.execute(
-        "SELECT name, chosen_at, token, version, atlas_sign_in FROM model_subscription"
+        "SELECT name, chosen_at, token, version, atlas_sign_in, model FROM model_subscription"
     ).fetchone()
     if row is None or row[0] not in ("claude", "chatgpt"):
         return None
     name = cast(SubscriptionName, row[0])
     sign_in: SignIn = "token" if row[2] is not None else "atlas" if row[4] else "program"
-    return Subscription(name, float(row[1]), sign_in=sign_in, version=row[3])
+    return Subscription(name, float(row[1]), sign_in=sign_in, version=row[3], model=row[5])
 
 
 def subscription_token(database: sqlite3.Connection) -> SecretStr | None:

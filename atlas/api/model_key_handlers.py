@@ -316,6 +316,7 @@ async def _use_claude(
     database = connection.database
     try:
         token = model_keys.checked_sign_in(params.token, params.sign_in)
+        chosen_model = model_keys.checked_model(params.model)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     if params.sign_in == "atlas":
@@ -334,6 +335,7 @@ async def _use_claude(
             "claude",
             token,
             sign_in=params.sign_in,
+            model=chosen_model,
             now=connection.accounts.clock().timestamp(),
         )
     except VaultUnavailable as error:
@@ -347,6 +349,10 @@ async def _use_chatgpt(
 ) -> ModelKeyView:
     if params.token is not None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Only a Claude subscription takes a token.")
+    try:
+        chosen_model = model_keys.checked_model(params.model)
+    except KeyRefused as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     if params.sign_in == "atlas":
         subscription_choice.signed_in_again("chatgpt")
     sign_in = params.sign_in or codex_subscription.signed_in_with(connection.database)
@@ -363,6 +369,7 @@ async def _use_chatgpt(
         "chatgpt",
         sign_in=sign_in,
         version=checked.version,
+        model=chosen_model,
         now=connection.accounts.clock().timestamp(),
     )
     _works(connection)
@@ -402,6 +409,7 @@ async def programs(connection: RpcConnection, _: ModelKeyProgramsParams) -> Mode
             atlas=_account(claude_atlas),
             install=plan_installs.install("claude", on),
             sign_in=plan_installs.sign_in("claude", claude_subscription.users_claude(), on),
+            models=list(PROVIDERS["anthropic"].models),
         ),
         chatgpt=SubscriptionProgramView(
             state=subscription_choice.state(chatgpt),
@@ -409,6 +417,7 @@ async def programs(connection: RpcConnection, _: ModelKeyProgramsParams) -> Mode
             atlas=_account(chatgpt_atlas),
             install=plan_installs.install("chatgpt", on),
             sign_in=plan_installs.sign_in("chatgpt", codex_subscription.users_codex(), on),
+            models=list(dict.fromkeys([codex_program.model(), *PROVIDERS["openai"].models])),
         ),
     )
 
@@ -487,6 +496,7 @@ def _subscription(database: sqlite3.Connection) -> SubscriptionView | None:
         sign_in=chosen.sign_in if chosen else "program",
         in_config=in_config is not None,
         note=codex_program.version_note(chosen.version) if chosen else None,
+        model=chosen.model if chosen else None,
     )
 
 

@@ -234,7 +234,9 @@ async def once(
     if subscription_choice.atlas_folder_gone("claude", sign_in):
         words = SIGN_IN_WORDS["atlas-signed-out"]
         raise YourKeyNeeded(words, cause="Atlas's own Claude Code folder is gone")
-    return await claude_once.reply(request, body, claude, sign_in)
+    chosen_sub = model_keys.subscription(database) if database is not None else None
+    chosen_model = chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
+    return await claude_once.reply(request, body, claude, sign_in, chosen_model=chosen_model)
 
 
 def not_installed(sign_in: ClaudeSignIn) -> str:

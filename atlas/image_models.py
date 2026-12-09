@@ -31,6 +31,7 @@ class ImageProvider:
     name: str
     key: str
     keys_at: str
+    models: tuple[str, ...] = ()
 
 
 _PER_MILLION = Decimal(1_000_000)
@@ -88,14 +89,44 @@ class ImageModel:
         return self.provider.key
 
 
-OPENAI = ImageProvider("openai", "OpenAI", "OPENAI_API_KEY", "https://platform.openai.com/api-keys")
-GEMINI = ImageProvider(
-    "gemini", "Google Gemini", "GEMINI_API_KEY", "https://aistudio.google.com/apikey"
+OPENAI = ImageProvider(
+    "openai",
+    "OpenAI",
+    "OPENAI_API_KEY",
+    "https://platform.openai.com/api-keys",
+    ("gpt-image-2", "gpt-image-1", "gpt-image-1-mini", "dall-e-3"),
 )
-XAI = ImageProvider("xai", "xAI", "XAI_API_KEY", "https://console.x.ai")
-BFL = ImageProvider("bfl", "Black Forest Labs", "BFL_API_KEY", "https://dashboard.bfl.ai")
+GEMINI = ImageProvider(
+    "gemini",
+    "Google Gemini",
+    "GEMINI_API_KEY",
+    "https://aistudio.google.com/apikey",
+    ("gemini-nano-banana-2.1", "gemini-2.5-flash-image", "imagen-4.0-generate-001"),
+)
+XAI = ImageProvider(
+    "xai",
+    "xAI",
+    "XAI_API_KEY",
+    "https://console.x.ai",
+    ("grok-imagine-image-2.0", "grok-2-image"),
+)
+BFL = ImageProvider(
+    "bfl",
+    "Black Forest Labs",
+    "BFL_API_KEY",
+    "https://dashboard.bfl.ai",
+    ("flux-3.1-image", "flux-pro-1.1", "flux-kontext-pro"),
+)
 OPENROUTER = ImageProvider(
-    "openrouter", "OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/settings/keys"
+    "openrouter",
+    "OpenRouter",
+    "OPENROUTER_API_KEY",
+    "https://openrouter.ai/settings/keys",
+    (
+        "google/gemini-nano-banana-2.1",
+        "openai/gpt-image-1",
+        "black-forest-labs/flux.2-pro",
+    ),
 )
 
 # developers.openai.com/api/docs/pricing. A model has no text output rate listed; any output
@@ -173,9 +204,40 @@ MOST_REFERENCES = max(model.references for model in CHOICES)
 UNCHOSEN: ImageModel = GPT_IMAGE_2
 
 
+def for_provider(provider_id: ProviderId, model_name: str | None = None) -> ImageModel:
+    """Resolve `model_name` under `provider_id`, returning the built-in default when blank or
+    equal to the provider's default model id."""
+    default = of_provider(provider_id)
+    if model_name is None:
+        return default
+    clean = model_name.strip()
+    if not clean or clean == default.model:
+        return default
+    return ImageModel(
+        id=f"{provider_id}:{clean}",
+        name=clean,
+        provider=default.provider,
+        model=clean,
+        price=default.price,
+        read=default.read,
+        references=default.references,
+        cannot=default.cannot,
+    )
+
+
 def choice(model_id: str) -> ImageModel | None:
-    """The model `model_id` names among `CHOICES`; None for an id Atlas doesn't know."""
-    return next((model for model in CHOICES if model.id == model_id), None)
+    """The model `model_id` names among `CHOICES`, or a `<provider>:<model>` override."""
+    found = next((model for model in CHOICES if model.id == model_id), None)
+    if found is not None:
+        return found
+    if ":" in model_id:
+        provider_part, model_part = model_id.split(":", 1)
+        clean = model_part.strip()
+        if clean:
+            default = next((m for m in CHOICES if m.provider.id == provider_part), None)
+            if default is not None:
+                return for_provider(default.provider.id, clean)
+    return None
 
 
 def of_provider(provider_id: ProviderId) -> ImageModel:

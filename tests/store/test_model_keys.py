@@ -307,3 +307,18 @@ def test_a_release_without_the_column_still_saves_a_token_over_an_account_for_at
     assert model_keys.subscription(database) == model_keys.Subscription(
         "claude", NOW + 5, sign_in="token"
     )
+
+
+def test_subscription_keeps_the_chosen_model(database: sqlite3.Connection) -> None:
+    model_keys.choose_subscription(database, "claude", model="claude-opus-4-6", now=NOW)
+    assert model_keys.subscription(database) == model_keys.Subscription(
+        "claude", NOW, sign_in="program", model="claude-opus-4-6"
+    )
+
+    model_keys.choose_subscription(database, "chatgpt", model="gpt-5.3-codex", now=NOW + 5)
+    assert model_keys.subscription(database) == model_keys.Subscription(
+        "chatgpt", NOW + 5, sign_in="program", model="gpt-5.3-codex"
+    )
+
+    with pytest.raises(KeyRefused, match="line break or tab"):
+        model_keys.choose_subscription(database, "claude", model="bad\nmodel", now=NOW + 10)

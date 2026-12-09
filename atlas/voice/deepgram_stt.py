@@ -35,13 +35,13 @@ PCM16_BYTES_A_SECOND = 32_000
 log = logging.getLogger(__name__)
 
 
-def from_config() -> "DeepgramStt":
+def from_config(model: str | None = None) -> "DeepgramStt":
     """Deepgram as config/models.yaml, the user's `voice:` settings and the key file set it,
     listening for the user's own names too (`vocabulary.UserVocabulary`)."""
     settings = config.speech_to_text()
     return DeepgramStt(
         api_key=provider_keys.value("DEEPGRAM_API_KEY") or speech_keys.deepgram_key() or "",
-        model=settings.model,
+        model=model or settings.model,
         language=settings.language,
         keyterms=settings.keyterms,
         vocabulary=UserVocabulary(),

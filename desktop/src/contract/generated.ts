@@ -6347,6 +6347,8 @@ export interface ImageModelView {
   name: string;
   provider: ImageProviderView;
   cannot: string;
+  model?: string;
+  models?: string[];
 }
 
 /**
@@ -6367,11 +6369,15 @@ export interface ImageModelParams {
   model: string;
 }
 
-/** The key the user pasted for `provider`, checked with it before it is kept. */
+/**
+ * The key the user pasted for `provider`, checked with it before it is kept. When `key` is
+ * omitted, keeps the already-saved key to switch `model`.
+ */
 export interface ImageSaveKeyParams {
   request_key?: string | null;
   provider: ImageProviderId;
-  key: string;
+  key?: string | null;
+  model?: string | null;
 }
 
 /**
@@ -8868,6 +8874,7 @@ export interface SubscriptionView {
   sign_in: SignIn;
   in_config: boolean;
   note: string | null;
+  model?: string | null;
 }
 
 /**
@@ -9010,6 +9017,7 @@ export interface ModelKeyUseSubscriptionParams {
   name: SubscriptionName;
   token?: string | null;
   sign_in?: SignInFolder | null;
+  model?: string | null;
 }
 
 export interface ModelKeyLeaveSubscriptionParams {
@@ -9041,6 +9049,7 @@ export interface SubscriptionProgramView {
   atlas: PlanAccountView | null;
   install: string;
   sign_in: string;
+  models?: string[];
 }
 
 /** Claude Code, for the Claude subscription, and Codex, for ChatGPT's. */
@@ -11850,6 +11859,8 @@ export interface CloudSpeechModelView {
   id: string;
   name: string;
   provider: SpeechProviderView;
+  model?: string;
+  models?: string[];
 }
 
 /**
@@ -11871,11 +11882,15 @@ export interface SpeechModelParams {
   model: string;
 }
 
-/** The key the user pasted for `provider`, tried on a short clip before it is kept. */
+/**
+ * The key the user pasted for `provider`, tried on a short clip before it is kept. When `key`
+ * is omitted, keeps the already-saved key to switch `model`.
+ */
 export interface SpeechSaveKeyParams {
   request_key?: string | null;
   provider: SpeechProviderId;
-  key: string;
+  key?: string | null;
+  model?: string | null;
 }
 
 export interface SpeechProviderParams {
