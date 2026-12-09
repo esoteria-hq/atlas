@@ -1,10 +1,23 @@
 // The orb: Atlas's presence, drawn by the one orb engine (atlas-orb.js); decorative.
 import { useEffect, useRef } from "react";
-import { createAtlasOrb, type AtlasOrb, type AtlasOrbState } from "./atlas-orb.js";
+import {
+  createAtlasOrb,
+  type AtlasOrb,
+  type AtlasOrbLevel,
+  type AtlasOrbState,
+} from "./atlas-orb.js";
 
 export type OrbState = AtlasOrbState;
 
-export function Orb({ size = 30, state = "idle" }: { size?: number; state?: OrbState }) {
+export function Orb({
+  size = 30,
+  state = "idle",
+  level,
+}: {
+  size?: number;
+  state?: OrbState;
+  level?: AtlasOrbLevel;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const orb = useRef<AtlasOrb | null>(null);
   const shown = useRef(state);
@@ -13,7 +26,7 @@ export function Orb({ size = 30, state = "idle" }: { size?: number; state?: OrbS
   useEffect(() => {
     const node = canvas.current;
     if (!node || !node.getContext("2d")) return; // jsdom has no canvas: the page still renders
-    const drawn = createAtlasOrb(node, { size, state: shown.current, ground: "paper" });
+    const drawn = createAtlasOrb(node, { size, state: shown.current, ground: "paper", level });
     orb.current = drawn;
     let seen = true;
     let focused = document.hasFocus();
@@ -49,7 +62,7 @@ export function Orb({ size = 30, state = "idle" }: { size?: number; state?: OrbS
       orb.current = null;
       sync.current = () => undefined;
     };
-  }, [size]);
+  }, [size, level]);
 
   useEffect(() => {
     shown.current = state;

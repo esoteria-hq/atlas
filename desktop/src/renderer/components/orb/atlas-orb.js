@@ -176,7 +176,7 @@ const YAW = {
   working: 0.3,
   held: 0,
   recording: 0.12,
-  alerting: 0.06,
+  alerting: 0.16,
   muted: 0.06,
   overnight: 0.04,
   verifying: 0.12,
@@ -191,7 +191,7 @@ const YAW_SMALL = {
   working: 0.9,
   held: 0,
   recording: 0.3,
-  alerting: 0,
+  alerting: 0.16,
   muted: 0.08,
   overnight: 0.1,
   verifying: 0.4,
@@ -326,7 +326,7 @@ export function createAtlasOrb(canvas, opts = {}) {
     family = opts.fontFamily || "'Plus Jakarta Sans', -apple-system, sans-serif";
 
   function build() {
-    small = size < 64;
+    small = opts.level ? opts.level === "small" : size < 64;
     const n = small ? ORB.count.small : ORB.count.full;
     pts = fib(n);
     meta = pts.map((p) => ({

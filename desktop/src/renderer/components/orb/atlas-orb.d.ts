@@ -33,12 +33,15 @@ export interface AtlasOrb {
   appear(): void;
   vanish(): void;
 }
+export type AtlasOrbLevel = "full" | "small";
+
 export function createAtlasOrb(
   canvas: HTMLCanvasElement,
   opts?: {
     size?: number;
     state?: AtlasOrbState;
     ground?: "paper" | "ink" | "white";
+    level?: AtlasOrbLevel;
     still?: boolean;
   },
 ): AtlasOrb;
