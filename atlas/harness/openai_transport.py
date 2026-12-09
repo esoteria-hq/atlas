@@ -40,6 +40,7 @@ from atlas.credential_values import remember
 from atlas.harness import (
     claude_subscription,
     codex_subscription,
+    responses_errors,
     session_context,
     subscription_choice,
 )
@@ -58,14 +59,6 @@ from atlas.harness.own_model import CANT_SEE, SETTINGS, CantSee, OwnKeyRoute, Ow
 from atlas.harness.pricing import Price, price_of
 from atlas.harness.relay_model import NO_MESSAGES_KEY, RelayModel
 from atlas.harness.request_size import input_tokens, usable_tokens
-from atlas.harness.responses_errors import (
-    SummariesRefused,
-    cut_off,
-    model_error,
-    no_key,
-    not_set_up,
-    readable,
-)
 from atlas.harness.responses_errors import missing_key as missing_key
 from atlas.harness.wall_clock import utc_now
 from atlas.model_providers import ModelWire
@@ -245,6 +238,7 @@ class OpenAITransport:
         )
         self._profile = profile
         self._summaries_refused = False
+        self._effort_mode: responses_errors.EffortMode = "full"
 
     def uses_background_model(self) -> bool:
         """Whether this transport routes calls to a dedicated working background model."""
@@ -289,7 +283,9 @@ class OpenAITransport:
                 )
         if self._client is None:
             database = self._database
-            return subscription_choice.coding_needs_a_key(database) or not_set_up(database)
+            return subscription_choice.coding_needs_a_key(database) or responses_errors.not_set_up(
+                database
+            )
         return RelayModel(self._client, self.model, self._api, self._price, atlas_key=True)
 
     def relayed_messages(self) -> "MessagesRelay | str":
@@ -343,20 +339,26 @@ class OpenAITransport:
             raise CantSee()
         if config.model_allowance_used_up():
             raise AllowanceUsedUp()
-        try:
-            async for part in self._stream(request, heard):
-                yield part
-        except SummariesRefused as refused:
-            logger.warning("reasoning summaries refused; asking for none from now on: %s", refused)
-            self._summaries_refused = True
-            async for part in self._stream(request, heard):
-                yield part
+        while True:
+            try:
+                async for part in self._stream(request, heard):
+                    yield part
+                return
+            except responses_errors.SummariesRefused as refused:
+                logger.warning("reasoning summaries refused; asking for none: %s", refused)
+                self._summaries_refused = True
+            except responses_errors.EffortRefused:
+                fallback = responses_errors.next_effort_mode(self._effort_mode, request.effort)
+                if fallback is None:
+                    raise
+                logger.warning("effort refused for %s; falling back to %s", self.model, fallback)
+                self._effort_mode = fallback
 
     async def _stream(self, request: ModelRequest, heard: Heard) -> AsyncGenerator[StreamPart]:
         if self._client is None:
             api = self._api
             logger.error("no model key on the server: %s is missing for %s", api.key_name, api.name)
-            raise no_key(self._database, api)
+            raise responses_errors.no_key(self._database, api)
         tokens = self._fitting(request)
         body = self.responses_body(request)
         policy = config.execution_policy()
@@ -435,8 +437,8 @@ class OpenAITransport:
                 actual = 0.0
                 allowances.settle(reservation, actual)
             status = error.status_code if isinstance(error, openai.APIStatusError) else None
-            failure = (status, error.code, readable(error, self._api))
-            raise model_error(error, status, body, self._api) from error
+            failure = (status, error.code, responses_errors.readable(error, self._api))
+            raise responses_errors.model_error(error, status, body, self._api) from error
         finally:
             if actual is None:
                 allowances.settle(reservation, None if sent else 0.0)
@@ -449,7 +451,7 @@ class OpenAITransport:
                 now=time.time(),  # noqa: TID251 - a Trace's times are the real clock's
                 error=failure,
             )
-        raise cut_off(failure)
+        raise responses_errors.cut_off(failure)
 
     def _begun(self, body: dict[str, Any], request: ModelRequest) -> traces.Begun | None:
         return traces.begin(
@@ -503,10 +505,14 @@ class OpenAITransport:
         tokens = input_tokens(request) if tokens is None else tokens
         return _reserved(self._price, tokens, request.answer_tokens)
 
-    def responses_body(self, request: ModelRequest) -> dict[str, Any]:
+    def responses_body(
+        self, request: ModelRequest, *, include_effort: bool = True
+    ) -> dict[str, Any]:
         """The Responses API call's keyword arguments for `request`, but `stream`: what is sent and
         what its Trace records."""
         instructions, context = session_context.split(request.instructions)
+        reasoning = self._reasoning(request) if include_effort else omit
+        encrypted = self._api.encrypted_reasoning and not isinstance(reasoning, openai.Omit)
         body: dict[str, Any] = {
             "model": self.model,
             "instructions": redact(instructions),
@@ -529,8 +535,8 @@ class OpenAITransport:
             or omit,
             "tool_choice": "none" if self._tools(request) and not request.calls_allowed else omit,
             "text": _text_format(request.output),
-            "reasoning": self._reasoning(request),
-            "include": ["reasoning.encrypted_content"] if self._api.encrypted_reasoning else omit,
+            "reasoning": reasoning,
+            "include": ["reasoning.encrypted_content"] if encrypted else omit,
             "store": False,
             "max_output_tokens": request.answer_tokens + REASONING_HEADROOM_TOKENS,
             "prompt_cache_key": f"{self._profile}:{request.cache_scope}",
@@ -553,8 +559,11 @@ class OpenAITransport:
     def _sees(self) -> bool:
         return self._server is None or self._server.sees
 
-    def _reasoning(self, request: ModelRequest) -> dict[str, str]:
-        effort = self._api.effort(request.effort)
+    def _reasoning(self, request: ModelRequest) -> dict[str, str] | openai.Omit:
+        chosen = responses_errors.effective_effort(request.effort, self._effort_mode)
+        if chosen is None:
+            return omit
+        effort = self._api.effort(chosen)
         summarized = self._api.encrypted_reasoning and not self._summaries_refused
         if request.reasoning_summary == "none" or not summarized:
             return {"effort": effort}

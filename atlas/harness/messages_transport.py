@@ -39,6 +39,13 @@ from atlas.harness.openai_transport import (
 )
 from atlas.harness.pricing import Price
 from atlas.harness.request_size import input_tokens
+from atlas.harness.responses_errors import (
+    EffortMode,
+    EffortRefused,
+    effective_effort,
+    next_effort_mode,
+    refuses_effort,
+)
 from atlas.store import allowances, traces
 from atlas.store.sessions import JsonObject, ToolCall
 from atlas.store.usage import Usage
@@ -72,7 +79,9 @@ _CUT_OFF = "Atlas's reply was cut off before it finished."
 _DECLINED = "The model declined to answer this. Try asking another way."
 
 
-def messages_request(body: dict[str, Any], *, effort: Effort, summaries: bool) -> dict[str, Any]:
+def messages_request(
+    body: dict[str, Any], *, effort: Effort | None, summaries: bool
+) -> dict[str, Any]:
     """The Messages API request saying what the Responses API body `body` says: its instructions
     as the system prompt, its input as alternating turns (developer notes as the user's, each
     turn's tool results first), its tools, its JSON format and effort, with the prompt cached."""
@@ -84,8 +93,10 @@ def messages_request(body: dict[str, Any], *, effort: Effort, summaries: bool) -
         ],
         "messages": _turns(cast(list[JsonObject], body["input"])),
         "cache_control": {"type": "ephemeral"},
-        "output_config": {"effort": _EFFORTS[effort]},
     }
+    output_config: dict[str, Any] = {}
+    if effort is not None:
+        output_config["effort"] = _EFFORTS[effort]
     tools = body.get("tools")
     if isinstance(tools, list) and tools:
         request["tools"] = [
@@ -100,10 +111,12 @@ def messages_request(body: dict[str, Any], *, effort: Effort, summaries: bool) -
             request["tool_choice"] = {"type": "none"}
     match body.get("text"):
         case {"format": {"schema": schema}}:
-            request["output_config"]["format"] = {"type": "json_schema", "schema": schema}
+            output_config["format"] = {"type": "json_schema", "schema": schema}
         case _:
             pass
-    if summaries:
+    if output_config:
+        request["output_config"] = output_config
+    if summaries and effort is not None:
         request["thinking"] = {"type": "adaptive", "display": "summarized"}
     if isinstance(user := body.get("user"), str):
         request["metadata"] = {"user_id": user}
@@ -216,6 +229,7 @@ class MessagesTransport:
         self._database = database
         self._name = name
         self._clock = clock
+        self._effort_mode: EffortMode = "full"
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         return self._budget - answer_tokens - reasoning_tokens
@@ -241,9 +255,29 @@ class MessagesTransport:
         """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then one
         ModelReply. Raises ModelError; ModelNotSetUp when the provider refuses the key or the
         account has no credit; ContextOverflow before any delta for a request too large."""
+        while True:
+            try:
+                async for part in self._stream(request, heard):
+                    yield part
+                return
+            except EffortRefused as refused:
+                fallback = next_effort_mode(self._effort_mode, request.effort)
+                if fallback is None:
+                    raise
+                logger.warning(
+                    "%s refused effort for %s; falling back to %s: %s",
+                    self._name,
+                    self.model,
+                    fallback,
+                    refused,
+                )
+                self._effort_mode = fallback
+
+    async def _stream(self, request: ModelRequest, heard: Heard) -> AsyncGenerator[StreamPart]:
         body = self._shape.responses_body(request)
+        chosen_effort = effective_effort(request.effort, self._effort_mode)
         sent = messages_request(
-            body, effort=request.effort, summaries=request.reasoning_summary != "none"
+            body, effort=chosen_effort, summaries=request.reasoning_summary != "none"
         )
         policy = config.execution_policy()
         limits = Limits.of(policy, quiet_thinking=True)
@@ -311,7 +345,10 @@ class MessagesTransport:
             failure = (None, "stalled", f"{self._name} sent nothing for {limits.longest:g} s")
             raise ModelTooSlow() from error
         except anthropic.APIStatusError as error:
-            failure = (_status(error), None, f"{self._name} error {_status(error)}")
+            status = _status(error)
+            failure = (status, None, f"{self._name} error {status}")
+            if status == 400 and chosen_effort is not None and refuses_effort(str(error.message)):
+                raise EffortRefused(str(error.message), status=status) from error
             raise _model_error(error, self._name) from error
         except anthropic.APIConnectionError as error:
             failure = (None, "unreached", f"{self._name} couldn't be reached")

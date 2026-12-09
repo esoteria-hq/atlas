@@ -287,8 +287,12 @@ async def _tried(connection: RpcConnection, chosen: Provider, model: str, key: S
     """Raises RpcError, in the user's words, unless `model` takes a small call with a tool. What
     the try found of the model itself is kept for the list (`tried_models`)."""
     now = connection.accounts.clock().timestamp()
+    chosen_effort = model_keys.effort(connection.database)
     try:
-        await model_tries.try_model(chosen, model, key)
+        if chosen_effort is not None:
+            await model_tries.try_model(chosen, model, key, effort=chosen_effort)
+        else:
+            await model_tries.try_model(chosen, model, key)
     except ModelCantRun as error:
         tried_models.remember(connection.database, chosen.name, model, runs=False, now=now)
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None

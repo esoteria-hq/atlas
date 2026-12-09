@@ -219,4 +219,34 @@ describe("Settings › Models › Language", () => {
     );
     expect(engine.modelKey.effort).toBe("low");
   });
+
+  it("filters long provider model lists like OpenRouter", async () => {
+    const engine = new FakeEngine();
+    const routerKey = "sk-or-v1-the-users-own-openrouter-key";
+    engine.modelKey.takes.add(routerKey);
+    engine.modelKey.lists.set("openrouter", {
+      listed: true,
+      models: [
+        ...Array.from({ length: 14 }, (_, i) => ({
+          name: `vendor/model-${i}`,
+          shown: null,
+          recommended: false,
+        })),
+        { name: "deepseek/deepseek-r1", shown: "DeepSeek R1", recommended: false },
+      ],
+    });
+    const { user, section } = await openModels(engine);
+    const providers = await section.findByRole("region", { name: "API providers & local" });
+
+    await user.click(within(providers).getByRole("button", { name: /OpenRouter/ }));
+    await user.type(within(providers).getByLabelText("OpenRouter key"), routerKey);
+
+    const filterBox = await within(providers).findByLabelText("Filter OpenRouter models");
+    await user.type(filterBox, "deepseek");
+    const select = within(providers).getByLabelText("OpenRouter model") as HTMLSelectElement;
+    expect(select.value).toBe("deepseek/deepseek-r1");
+    await user.click(within(providers).getByRole("button", { name: "Connect" }));
+
+    expect(await section.findByText("OpenRouter · deepseek/deepseek-r1")).toBeVisible();
+  });
 });

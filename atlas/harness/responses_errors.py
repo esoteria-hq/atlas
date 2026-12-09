@@ -4,10 +4,11 @@ when a key or an account needs them."""
 
 import logging
 import sqlite3
-from typing import Any
+from typing import Any, Literal
 
 import openai
 
+from atlas.config import Effort
 from atlas.harness import subscription_choice
 from atlas.harness.model_apis import ModelApi
 from atlas.harness.model_call_limits import asked_wait
@@ -40,6 +41,54 @@ class SummariesRefused(ModelError):
     """OpenAI refused reasoning summaries, as it does for an organization it hasn't verified."""
 
 
+class EffortRefused(ModelError):
+    """The provider refused the reasoning effort or thinking setting for this model."""
+
+
+type EffortMode = Literal["full", "cap-high", "off"]
+
+
+def effective_effort(effort: Effort, mode: EffortMode) -> Effort | None:
+    """The effort to send under `mode`; None means omit reasoning effort entirely."""
+    if mode == "off":
+        return None
+    if mode == "cap-high" and effort in ("max", "xhigh"):
+        return "high"
+    return effort
+
+
+def next_effort_mode(mode: EffortMode, effort: Effort) -> EffortMode | None:
+    """The next fallback mode after a provider refuses effort; None once effort is already off."""
+    if mode == "full" and effort in ("max", "xhigh"):
+        return "cap-high"
+    if mode != "off":
+        return "off"
+    return None
+
+
+def refuses_effort(text: str) -> bool:
+    """Whether a 400 error message refuses the reasoning effort or thinking level parameter."""
+    lowered = text.lower()
+    if "not supported with the responses api" in lowered:
+        return False
+    if "reasoning.effort" in lowered or "thinking_level" in lowered or "thinkinglevel" in lowered:
+        return True
+    if any(
+        word in lowered for word in ("not supported", "does not support", "unsupported", "invalid")
+    ):
+        return any(
+            param in lowered
+            for param in (
+                "reasoning",
+                "effort",
+                "output_config",
+                "thinking level",
+                "thinkingconfig",
+            )
+        )
+    return False
+
+
 def cut_off(failure: tuple[int | None, str | None, str] | None) -> ModelError:
     """What a stream that ended without its reply raises: a retry only when the API didn't say
     why (it stopped answering), never for an answer it ended itself."""
@@ -59,6 +108,8 @@ def model_error(
     words = readable(error, api)
     if status == 400 and _refuses_summaries(body, error):
         return SummariesRefused(words, status=status)
+    if status == 400 and _refuses_effort_body(body, error):
+        return EffortRefused(words, status=status)
     if _overflows(error):
         return ContextOverflow(_TOO_LONG, status=status)
     if status == 402 and not api.key_name:
@@ -103,8 +154,19 @@ def missing_key(api: ModelApi) -> str:
 
 
 def _refuses_summaries(body: dict[str, Any], error: openai.APIError) -> bool:
+    reasoning = body.get("reasoning")
+    if not isinstance(reasoning, dict) or "summary" not in reasoning:
+        return False
     said = f"{getattr(error, 'param', '') or ''} {_detail(error)}".lower()
-    return "summary" in body["reasoning"] and "summar" in said
+    return "summar" in said
+
+
+def _refuses_effort_body(body: dict[str, Any], error: openai.APIError) -> bool:
+    reasoning = body.get("reasoning")
+    if not isinstance(reasoning, dict):
+        return False
+    said = f"{getattr(error, 'param', '') or ''} {_detail(error)}"
+    return refuses_effort(said)
 
 
 NOT_SET_UP = "Atlas's model isn't set up on its server yet. " + ON_OUR_SIDE

@@ -42,6 +42,13 @@ from atlas.harness.openai_transport import (
 )
 from atlas.harness.pricing import Price
 from atlas.harness.request_size import input_tokens
+from atlas.harness.responses_errors import (
+    EffortMode,
+    EffortRefused,
+    effective_effort,
+    next_effort_mode,
+    refuses_effort,
+)
 from atlas.model_providers import BusyTries
 from atlas.store import allowances, traces
 from atlas.store.sessions import JsonObject, ToolCall
@@ -78,17 +85,18 @@ _PACIFIC = ZoneInfo("America/Los_Angeles")
 _RPC = "type.googleapis.com/google.rpc."
 
 
-def contents_request(body: dict[str, Any], *, effort: Effort, summaries: bool) -> JsonObject:
+def contents_request(body: dict[str, Any], *, effort: Effort | None, summaries: bool) -> JsonObject:
     """The generateContent request saying what the Responses API body `body` says: its
     instructions as the system instruction, its input as alternating turns (developer notes as
     the user's, each turn's function results first), its tools, its JSON format and effort."""
-    thinking: JsonObject = {"thinkingLevel": _LEVELS[effort]}
-    if summaries:
-        thinking["includeThoughts"] = True
     generation: JsonObject = {
         "maxOutputTokens": body["max_output_tokens"],
-        "thinkingConfig": thinking,
     }
+    if effort is not None:
+        thinking: JsonObject = {"thinkingLevel": _LEVELS[effort]}
+        if summaries:
+            thinking["includeThoughts"] = True
+        generation["thinkingConfig"] = thinking
     match body.get("text"):
         case {"format": {"schema": schema}}:
             generation["responseMimeType"] = "application/json"
@@ -232,6 +240,7 @@ class GenerateContentTransport:
         self._name = name
         self._clock = clock
         self._busy_tries = busy_tries
+        self._effort_mode: EffortMode = "full"
 
     def usable_tokens(self, answer_tokens: int, reasoning_tokens: int) -> int:
         return self._budget - answer_tokens - reasoning_tokens
@@ -253,9 +262,29 @@ class GenerateContentTransport:
         """As `OpenAITransport.stream`: text deltas, reasoning and function calls in order, then one
         ModelReply. Raises ModelError; ModelNotSetUp when Google refuses the key; ContextOverflow
         for a request longer than the model's window."""
+        while True:
+            try:
+                async for part in self._stream(request, heard):
+                    yield part
+                return
+            except EffortRefused as refused:
+                fallback = next_effort_mode(self._effort_mode, request.effort)
+                if fallback is None:
+                    raise
+                logger.warning(
+                    "%s refused thinking level for %s; falling back to %s: %s",
+                    self._name,
+                    self.model,
+                    fallback,
+                    refused,
+                )
+                self._effort_mode = fallback
+
+    async def _stream(self, request: ModelRequest, heard: Heard) -> AsyncGenerator[StreamPart]:
         summaries = request.reasoning_summary != "none"
+        chosen_effort = effective_effort(request.effort, self._effort_mode)
         sent = contents_request(
-            self._shape.responses_body(request), effort=request.effort, summaries=summaries
+            self._shape.responses_body(request), effort=chosen_effort, summaries=summaries
         )
         if input_tokens(request) > self.usable_tokens(
             request.answer_tokens, REASONING_HEADROOM_TOKENS
@@ -286,6 +315,12 @@ class GenerateContentTransport:
                 if answer.status_code >= 400:
                     said = _said(await answer.aread())
                     failure = (answer.status_code, _code(said), self._logged(said))
+                    if (
+                        answer.status_code == 400
+                        and chosen_effort is not None
+                        and refuses_effort(str(said.get("message") or ""))
+                    ):
+                        raise EffortRefused(str(said.get("message") or ""), status=400)
                     raise self._refused(answer.status_code, said)
                 first = limits.first_token if summaries else limits.longest
                 async for chunk in _watched(answer.aiter_lines(), first, limits.longest, heard):

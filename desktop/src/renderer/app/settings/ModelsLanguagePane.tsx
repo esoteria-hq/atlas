@@ -516,6 +516,7 @@ function ApiProviderForm({
   const [apiKey, setApiKey] = useState("");
   const [selected, setSelected] = useState(initialModel);
   const [customModel, setCustomModel] = useState("");
+  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [asked, setAsked] = useState<ModelsAsked>({ key: "", address: "", asked: 0 });
@@ -527,6 +528,12 @@ function ApiProviderForm({
   const options = Array.from(
     new Set([...(initialModel ? [initialModel] : []), ...fetched, ...provider.models]),
   );
+  const needle = filter.trim().toLowerCase();
+  const matched = needle ? options.filter((m) => m.toLowerCase().includes(needle)) : options;
+  const shownOptions =
+    selected !== CUSTOM_VALUE && selected && !matched.includes(selected)
+      ? [selected, ...matched]
+      : matched;
   const effectiveModel = selected === CUSTOM_VALUE ? customModel.trim() : selected.trim();
 
   const save = async (keepSubscription: boolean) => {
@@ -646,7 +653,7 @@ function ApiProviderForm({
             disabled={busy}
             onChange={(event) => setSelected(event.target.value)}
           >
-            {options.map((m) => (
+            {shownOptions.map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>
@@ -655,6 +662,26 @@ function ApiProviderForm({
           </select>
         </label>
       </div>
+      {options.length > 12 && (
+        <input
+          aria-label={`Filter ${provider.shown} models`}
+          className={MODEL_INPUT}
+          type="search"
+          spellCheck={false}
+          value={filter}
+          disabled={busy}
+          placeholder={`Filter ${options.length} models…`}
+          onChange={(event) => {
+            const next = event.target.value;
+            setFilter(next);
+            const q = next.trim().toLowerCase();
+            if (q && selected !== CUSTOM_VALUE && !selected.toLowerCase().includes(q)) {
+              const first = options.find((m) => m.toLowerCase().includes(q));
+              if (first) setSelected(first);
+            }
+          }}
+        />
+      )}
       {selected === CUSTOM_VALUE && (
         <label className="flex flex-col gap-1">
           <span className="text-faint font-medium text-ink-3">Custom model ID</span>

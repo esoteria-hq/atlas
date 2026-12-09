@@ -15,10 +15,12 @@ import httpx2
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
 from atlas import config
+from atlas.config import Effort
 from atlas.harness import own_model
 from atlas.harness.generate_content_transport import free_tier_excludes
 from atlas.harness.loop import RUN_ANSWER_TOKENS
 from atlas.harness.openai_transport import ModelRequest
+from atlas.harness.responses_errors import refuses_effort
 from atlas.model_providers import ModelWire, Provider
 from atlas.store.sessions import JsonObject, Message
 
@@ -82,28 +84,48 @@ class _Errored(BaseModel):
     error: _Error
 
 
-async def try_model(chosen: Provider, model: str, key: SecretStr) -> None:
-    """One call to `model` on `key` as a chat's would go, offering it a tool. Raises ModelUnfit
-    when the provider has no such model for the key, the model can't take a tool or a chat's
-    settings, or the provider refuses the call, and ModelUnreached when it can't be asked or
-    can't answer now."""
+async def try_model(
+    chosen: Provider, model: str, key: SecretStr, *, effort: Effort | None = None
+) -> None:
+    """One call to `model` on `key` as a chat's would go, offering it a tool. Steps down or omits
+    reasoning effort automatically when the model rejects that parameter, matching the live
+    transports. Raises ModelUnfit when the provider has no such model for the key, the model can't
+    take a tool or a chat's settings, or the provider refuses the call, and ModelUnreached when it
+    can't be asked or can't answer now."""
     assert chosen.base_url is not None, "a model server is tried by `model_server.check`"
     url = _URLS[chosen.wire](chosen.base_url, model)
-    body = own_model.sent(chosen, model, _request(), _SCOPE)
     headers = own_model.key_headers(chosen, key.get_secret_value())
-    try:
-        async with httpx2.AsyncClient(transport=own_model.http(), timeout=_CALL_SECONDS) as client:
-            answer = await client.post(url, json=body, headers=headers)
-    except httpx2.HTTPError as error:
-        logger.warning(
-            "%s couldn't be asked to try %s: %s", chosen.shown, model, type(error).__name__
-        )
-        raise ModelUnreached(
-            f"Atlas couldn't reach {chosen.shown} to try {model}. Try again in a moment."
-        ) from None
-    if answer.status_code < 400:
-        return
-    said = _said(answer)
+    starting = effort or config.language_model().effort.run
+    attempts: list[tuple[Effort, bool]] = [(starting, True)]
+    if starting in ("max", "xhigh"):
+        attempts.append(("high", True))
+    attempts.append((starting, False))
+
+    answer: httpx2.Response | None = None
+    said = ""
+    async with httpx2.AsyncClient(transport=own_model.http(), timeout=_CALL_SECONDS) as client:
+        for index, (try_effort, include_effort) in enumerate(attempts):
+            body = own_model.sent(
+                chosen, model, _request(try_effort), _SCOPE, include_effort=include_effort
+            )
+            try:
+                answer = await client.post(url, json=body, headers=headers)
+            except httpx2.HTTPError as error:
+                logger.warning(
+                    "%s couldn't be asked to try %s: %s", chosen.shown, model, type(error).__name__
+                )
+                raise ModelUnreached(
+                    f"Atlas couldn't reach {chosen.shown} to try {model}. Try again in a moment."
+                ) from None
+            if answer.status_code < 400:
+                return
+            said = _said(answer)
+            has_more = index + 1 < len(attempts)
+            if answer.status_code == 400 and include_effort and has_more and refuses_effort(said):
+                continue
+            break
+
+    assert answer is not None
     # The words refusing a key can carry part of it, as OpenAI's 401 does.
     logged = "" if answer.status_code in own_model.REFUSED else said[:_MOST_SAID]
     logger.warning("%s wouldn't run %s: %s %s", chosen.shown, model, answer.status_code, logged)
@@ -115,13 +137,13 @@ async def try_model(chosen: Provider, model: str, key: SecretStr) -> None:
     raise _refusal(chosen, model, answer.status_code, said)
 
 
-def _request() -> ModelRequest:
+def _request(effort: Effort) -> ModelRequest:
     """The try as a chat's call goes: its effort, its reasoning summaries, its answer length."""
     chat = config.language_model()
     return ModelRequest(
         _INSTRUCTIONS,
         [Message("user", _ASKED)],
-        chat.effort.run,
+        effort,
         RUN_ANSWER_TOKENS,
         [_TOOL],
         cache_scope=_SCOPE,
