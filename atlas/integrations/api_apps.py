@@ -189,8 +189,17 @@ async def run(
     arguments the method doesn't take), httpx errors when the app doesn't answer."""
     response = await send(app, http, access_token, action, arguments, settings)
     if response.is_error:
+        if app.id == "monid":
+            from atlas.integrations import monid_api
+
+            if mapped := monid_api.refusal(response):
+                raise mapped
         raise refusal(app.name, response)
     answer = answered(app, response)
+    if app.id == "monid":
+        from atlas.integrations import monid_api
+
+        monid_api.validate_answer(action, answer)
     if app.id == "twilio":
         from atlas.integrations import twilio_messaging
 
@@ -280,6 +289,8 @@ async def send(
         if not value:
             raise ProviderError("needs_reconnect", f"Connect {app.name} again to set {setting}.")
         headers[header] = value
+    if app.id == "monid" and (workspace_id := (settings or {}).get("workspace_id")):
+        headers["x-workspace-id"] = workspace_id
     if content is not None:
         headers["Content-Type"] = content_type
     query = {**method.query_defaults, **query}
@@ -410,6 +421,13 @@ async def account(app: App, http: httpx.AsyncClient, tokens: Tokens) -> Account:
     """Who signed in, read through the action the app's entry names; an app with no such read is
     one account, whoever signs in, so signing in again replaces its connection. Raises
     OAuthError."""
+    if app.id == "monid":
+        from atlas.integrations import monid_api
+
+        try:
+            return await monid_api.resolve_account(http, tokens)
+        except httpx.HTTPError as error:
+            raise OAuthError("profile_failed", str(error)) from error
     read = app.who_signed_in
     if read is None:
         return Account("", "")

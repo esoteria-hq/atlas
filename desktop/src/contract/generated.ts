@@ -4006,6 +4006,7 @@ export type Provider =
   | "theirstack"
   | "storeleads"
   | "explorium"
+  | "monid"
   | "n8n"
   | "calendly"
   | "fireflies"

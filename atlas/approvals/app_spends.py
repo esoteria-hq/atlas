@@ -15,6 +15,7 @@ from atlas.apps import App, app_named
 from atlas.authority import AuthorityChanged
 from atlas.connections.app_credits import as_of_last_approved, credits_in, credits_left
 from atlas.connections.reach import Reach
+from atlas.integrations import api_request_identity
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.store.approvals import Card, JsonObject
 
@@ -88,7 +89,8 @@ async def run(card: Card, reach: Reach, database: sqlite3.Connection) -> Spent:
     if app.confirms_spending is not None:
         arguments[app.confirms_spending] = True
     try:
-        answer = await reach.apps().run(reach, action, arguments)
+        with api_request_identity.exact_call(card.id, reach.connection.id):
+            answer = await reach.apps().run(reach, action, arguments)
     except ProviderError as error:
         after = await _after(reach, app, action, None)
         if may_have_done(error):

@@ -39,8 +39,8 @@ async def test_builtin_wire_providers_can_be_connected_and_reached_unless_switch
         save_connection(
             database,
             provider=provider,
-            address=f"rep@{provider}.test",
-            name="Rep",
+            address=f"user@{provider}.test",
+            name="User",
             scopes=(),
             now=float(made),
         )
@@ -55,36 +55,37 @@ async def test_builtin_wire_providers_can_be_connected_and_reached_unless_switch
     ]
     assert [reach.product("mail") for reach in mail] == ["Gmail", "Outlook"]
     assert described(reaches) == (
-        "rep@dataverse.test (Microsoft Dataverse), rep@zoho_books.test (Zoho Books),"
-        " rep@zoho_crm.test (Zoho CRM), rep@zoho_desk.test (Zoho Desk), "
-        "rep@google.test (Google), rep@microsoft.test (Microsoft), rep@slack.test (Slack),"
-        " rep@notion.test (Notion), rep@linear.test (Linear), rep@figma.test (Figma),"
-        " rep@hubspot.test (HubSpot),"
-        " rep@salesforce.test (Salesforce), rep@pipedrive.test (Pipedrive),"
-        " rep@github.test (GitHub), rep@apollo.test (Apollo), rep@reddit.test (Reddit),"
-        " rep@attio.test (Attio), rep@close.test (Close), rep@folk.test (folk),"
-        " rep@streak.test (Streak), rep@copper.test (Copper), rep@hunter.test (Hunter),"
-        " rep@prospeo.test (Prospeo), rep@rocketreach.test (RocketReach),"
-        " rep@anymailfinder.test (Anymail Finder), rep@findymail.test (Findymail),"
-        " rep@tomba.test (Tomba), rep@theirstack.test (TheirStack),"
-        " rep@storeleads.test (Store Leads), rep@n8n.test (n8n), rep@calendly.test (Calendly),"
-        " rep@dropbox.test (Dropbox), rep@gamma.test (Gamma), rep@canva.test (Canva),"
-        " rep@miro.test (Miro),"
-        " rep@atlassian.test (Atlassian),"
-        " rep@asana.test (Asana), rep@monday.test (monday.com), rep@clickup.test (ClickUp),"
-        " rep@todoist.test (Todoist), rep@airtable.test (Airtable), rep@brex.test (Brex),"
-        " rep@mercury.test (Mercury), rep@expensify.test (Expensify),"
-        " rep@navan.test (Navan), rep@ramp.test (Ramp), rep@stripe.test (Stripe),"
-        " rep@link.test (Link), rep@quickbooks.test (QuickBooks), rep@xero.test (Xero),"
-        " rep@exa.test (Exa), rep@apify.test (Apify), rep@bright_data.test (Bright Data),"
-        " rep@agentmail.test (AgentMail), rep@twilio.test (Twilio),"
-        " rep@whatsapp_business.test (WhatsApp Business), rep@glean.test (Glean),"
-        " rep@firecrawl.test (Firecrawl), rep@mailgun.test (Mailgun),"
-        " rep@instantly.test (Instantly),"
-        " rep@clay.test (Clay), rep@scrapecreators.test (ScrapeCreators),"
-        " rep@youtube.test (YouTube Data API), rep@x_official.test (X official),"
-        " rep@xquik.test (Xquik), rep@nutshell.test (Nutshell), rep@icypeas.test (Icypeas),"
-        " rep@signalhire.test (SignalHire), rep@coresignal.test (Coresignal)"
+        "user@dataverse.test (Microsoft Dataverse), user@zoho_books.test (Zoho Books),"
+        " user@zoho_crm.test (Zoho CRM), user@zoho_desk.test (Zoho Desk), "
+        "user@google.test (Google), user@microsoft.test (Microsoft), user@slack.test (Slack),"
+        " user@notion.test (Notion), user@linear.test (Linear), user@figma.test (Figma),"
+        " user@hubspot.test (HubSpot),"
+        " user@salesforce.test (Salesforce), user@pipedrive.test (Pipedrive),"
+        " user@github.test (GitHub), user@apollo.test (Apollo), user@reddit.test (Reddit),"
+        " user@attio.test (Attio), user@close.test (Close), user@folk.test (folk),"
+        " user@streak.test (Streak), user@copper.test (Copper), user@hunter.test (Hunter),"
+        " user@prospeo.test (Prospeo), user@rocketreach.test (RocketReach),"
+        " user@anymailfinder.test (Anymail Finder), user@findymail.test (Findymail),"
+        " user@tomba.test (Tomba), user@theirstack.test (TheirStack),"
+        " user@storeleads.test (Store Leads), user@monid.test (Monid), user@n8n.test (n8n),"
+        " user@calendly.test (Calendly),"
+        " user@dropbox.test (Dropbox), user@gamma.test (Gamma), user@canva.test (Canva),"
+        " user@miro.test (Miro),"
+        " user@atlassian.test (Atlassian),"
+        " user@asana.test (Asana), user@monday.test (monday.com), user@clickup.test (ClickUp),"
+        " user@todoist.test (Todoist), user@airtable.test (Airtable), user@brex.test (Brex),"
+        " user@mercury.test (Mercury), user@expensify.test (Expensify),"
+        " user@navan.test (Navan), user@ramp.test (Ramp), user@stripe.test (Stripe),"
+        " user@link.test (Link), user@quickbooks.test (QuickBooks), user@xero.test (Xero),"
+        " user@exa.test (Exa), user@apify.test (Apify), user@bright_data.test (Bright Data),"
+        " user@agentmail.test (AgentMail), user@twilio.test (Twilio),"
+        " user@whatsapp_business.test (WhatsApp Business), user@glean.test (Glean),"
+        " user@firecrawl.test (Firecrawl), user@mailgun.test (Mailgun),"
+        " user@instantly.test (Instantly),"
+        " user@clay.test (Clay), user@scrapecreators.test (ScrapeCreators),"
+        " user@youtube.test (YouTube Data API), user@x_official.test (X official),"
+        " user@xquik.test (Xquik), user@nutshell.test (Nutshell), user@icypeas.test (Icypeas),"
+        " user@signalhire.test (SignalHire), user@coresignal.test (Coresignal)"
     )
 
 
