@@ -324,13 +324,6 @@ export function useUpcoming() {
   return useQuery(upcomingQuery(useSources()));
 }
 
-/** The user's time zone, as the runs to come are listed in it: Routines says every day and time
- * Atlas gives in it, so its lines agree with Coming up. Undefined until read, when this
- * computer's clock stands in. */
-export function useRoutinesZone(): string | null | undefined {
-  return useUpcoming().data?.timezone;
-}
-
 export const upcomingQuery = (sources: Pick<AtlasSources, "upcomingRuns">) =>
   queryOptions({
     queryKey: UPCOMING_KEY,

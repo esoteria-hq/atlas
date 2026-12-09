@@ -344,6 +344,7 @@ it("the page says every engine time in the user's own time zone, not this comput
       ...reply,
       answer: (value) => reply.answer({ ...value, timezone: "America/Los_Angeles" }),
     });
+  engine.rep.timezone = { name: "America/Los_Angeles", device_id: null };
   engine.work.suggestions = [{ ...COLD, next_at: at("2026-10-09T09:00:00Z") }];
   engine.routines.set("market-read", {
     skipped: [],
@@ -359,23 +360,6 @@ it("the page says every engine time in the user's own time zone, not this comput
   builtInBrief(engine, "post", "Post-meeting brief");
   const post = engine.routines.get("brief:post");
   if (post) post.skipped = [{ at: at("2026-10-08T15:00:00Z"), reason: "Nothing to write up." }];
-  engine.handlers["routine.upcoming"] = (_params, { answer }) =>
-    answer({
-      timezone: "America/Los_Angeles",
-      days: [
-        {
-          date: "2026-10-09",
-          runs: [
-            {
-              at: at("2026-10-09T14:30:00Z"),
-              routine_id: "market-read",
-              name: "Market read",
-              kind: "routine",
-            },
-          ],
-        },
-      ],
-    });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
 

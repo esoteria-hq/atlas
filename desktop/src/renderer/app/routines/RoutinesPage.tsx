@@ -12,9 +12,9 @@ import {
   useRoutines,
   useRoutineSuggestions,
   useRoutineTemplates,
-  useRoutinesZone,
   useUpcoming,
 } from "../../api/routines";
+import { useRepZone } from "../../api/settings";
 import type { Worth } from "../../api/worth";
 import { Icon } from "../../components/icon";
 import { OutOfDateNote } from "../../components/out-of-date";
@@ -237,7 +237,7 @@ function Summary({
 
 function useRoutinesPage(data: RoutinesRead | undefined, readAfterMount: boolean) {
   const now = new Date(useNow(CLOCK_MS));
-  const zone = useRoutinesZone();
+  const zone = useRepZone();
   const switches = useRoutineSwitches();
   const rows = data ? switches.shown(data.routines) : null;
   const mine = rows?.filter((r) => !r.builtIn) ?? null;

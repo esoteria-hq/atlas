@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import type { Connector } from "../../../api/connectors";
 import type { Meeting } from "../../../api/meetings";
 import { usePeople } from "../../../api/people";
-import { type Routine, useRoutinesZone } from "../../../api/routines";
+import type { Routine } from "../../../api/routines";
+import { useRepZone } from "../../../api/settings";
 import { Icon } from "../../../components/icon";
 import { SectionLabel } from "../../../components/page";
 import { clockOf } from "../../../lib/time";
@@ -195,7 +196,7 @@ export function AppsSide({
  * each opens the Routines page on it, `All N` the page. */
 export function RoutinesSide({ routines, now }: { routines: readonly Routine[]; now: number }) {
   const navigator = useNavigator();
-  const zone = useRoutinesZone();
+  const zone = useRepZone();
   if (routines.length === 0) return null;
   return (
     <SideCard

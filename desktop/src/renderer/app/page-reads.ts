@@ -129,6 +129,7 @@ export function pageReads(
       ahead(routineTemplatesQuery(sources)),
       ahead(upcomingQuery(sources)),
       ahead(settingsQuery(sources)),
+      ahead(timeZoneQuery(sources)),
       connectors,
     ],
     connectors: [
