@@ -396,7 +396,13 @@ Next ==
     \/ JobRuns \/ JobHearsLink \/ JobGetsCard \/ JobCutOff
     \/ Restart \/ ForgetEverything
 
-Spec == Init /\ [][Next]_vars
+Fair ==
+    /\ WF_vars(RampStarts \/ RampHandsCard)
+    /\ WF_vars(JobRuns \/ JobHearsLink \/ JobGetsCard)
+    /\ WF_vars(SiteClicks)
+    /\ WF_vars(EngineHears \/ AnswerLost)
+
+Spec == Init /\ [][Next]_vars /\ Fair
 
 \* For the user-flow chart: a card nothing more happens to rests there.
 Done == ~ENABLED Next /\ UNCHANGED vars
@@ -415,5 +421,11 @@ PaidOnlyOnYourYes == asks <= touches /\ ~afterNo
 \* Atlas never pays that purchase again unless the site said it declined or you said it
 \* didn't go.
 NeverPaidAgainBlind == ~againBlind
+
+\* A purchase card in `sending` always settles out of `sending` (even after a cut-off Link job).
+SendingPurchaseSettles == (status = "sending") ~> (status # "sending")
+
+\* Every active purchase run eventually completes back to `none`.
+ActiveRunFinishes == (run # "none") ~> (run = "none")
 
 =============================================================================

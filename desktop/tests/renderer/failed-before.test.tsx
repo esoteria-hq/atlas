@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ApprovalCard, McpConnectionView } from "../../src/contract/generated";
 import type { Connector } from "../../src/renderer/api/connectors";
 import { failedBeforeOf, failedBeforeWords } from "../../src/renderer/app/approvals/failed-before";
-import { olderEngineOutcome } from "../../src/renderer/app/approvals/older-engine-outcome";
+import { olderEngineOutcome } from "../../src/shared/older-engine-outcome";
 import { $arrived, $heard, $inView, $target, show } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";

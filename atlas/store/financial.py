@@ -77,10 +77,12 @@ def start(database: sqlite3.Connection, key: str, revision: int, session: str, n
     with transaction(database):
         found = request(database, key)
         if (
-            found
-            and found["kind"] == "approval"
-            and review_visibility.internal(database, found["card_id"])
+            found is None
+            or found["revision"] != revision
+            or found["state"] not in FINANCIAL_CARDS.group("due")
         ):
+            return False
+        if found["kind"] == "approval" and review_visibility.internal(database, found["card_id"]):
             receipt = database.execute(
                 "SELECT shown_at FROM requested_actions WHERE action_id=?", (found["card_id"],)
             ).fetchone()
@@ -91,7 +93,7 @@ def start(database: sqlite3.Connection, key: str, revision: int, session: str, n
                     "UPDATE financial_cards SET state='ignored',eligible=0 WHERE card_key=?", (key,)
                 )
                 return False
-        if found and financial_evidence.stopped(database, found["kind"], found["card_id"]):
+        if financial_evidence.stopped(database, found["kind"], found["card_id"]):
             database.execute("UPDATE financial_cards SET state='stopped' WHERE card_key=?", (key,))
             return False
         return (

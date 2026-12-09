@@ -5,7 +5,7 @@ export const pages = {
   meeting: { loads: "lazy", view: () => import("./MeetingPage").then((page) => page.MeetingPage) },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     meeting: typeof pages.meeting;
   }

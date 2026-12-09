@@ -8,7 +8,7 @@ export const pages = {
   },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     make: typeof pages.make;
   }

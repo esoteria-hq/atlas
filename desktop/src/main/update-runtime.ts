@@ -53,11 +53,11 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
     build: stamp?.commit ?? null,
     builtAt: stamp?.builtAt ?? null,
     notes: stamp?.notes ?? null,
-    driver: supported
-      ? nativeUpdateDriver(process.platform, (error) =>
-          updater.fail(new Error(CANT_GET_UPDATE, { cause: error })),
-        )
-      : undefined,
+    ...(supported && {
+      driver: nativeUpdateDriver(process.platform, (error) =>
+        updater.fail(new Error(CANT_GET_UPDATE, { cause: error })),
+      ),
+    }),
     busy: () => shutdown || busy(),
     couldNotStart: startups().read().couldNotStart?.version ?? null,
     prepare: saveDrafts,

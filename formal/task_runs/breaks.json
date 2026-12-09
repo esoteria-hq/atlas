@@ -42,5 +42,27 @@
       ]
     ],
     "fails": "NothingOwnsIdleWork"
+  },
+  {
+    "name": "a decided card stays in flight without settling",
+    "code": "CardSettles disabled: a card decided by the user never reaches settled",
+    "edits": [
+      [
+        "CardSettles ==\n    /\\ up\n    /\\ card = \"going\"",
+        "CardSettles ==\n    /\\ FALSE /\\ up\n    /\\ card = \"going\""
+      ]
+    ],
+    "fails": "DecidedCardSettles"
+  },
+  {
+    "name": "an ended run never records completion",
+    "code": "RunRecorded disabled: an ended run stays wedged in ended and never reaches done",
+    "edits": [
+      [
+        "RunRecorded(r) ==\n    /\\ up\n    /\\ pc[r] = \"ended\"",
+        "RunRecorded(r) ==\n    /\\ FALSE /\\ up\n    /\\ pc[r] = \"ended\""
+      ]
+    ],
+    "fails": "ActiveRunsFinish"
   }
 ]

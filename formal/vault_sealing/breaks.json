@@ -1,0 +1,68 @@
+[
+  {
+    "name": "malformed key allowed on an empty profile",
+    "code": "vault_key_needed._why_not checking vault/sign-ins before rejecting a malformed ATLAS_VAULT_KEY",
+    "edits": [
+      [
+        "  | .malformed => .refuseNotAKey",
+        "  | .malformed => if f.vaultHoldsSealed || f.hasSealedSignIn then .refuseNotAKey else .allow"
+      ]
+    ],
+    "fails": "malformedKeyAlwaysRefusesStartup"
+  },
+  {
+    "name": "startup falls back to sign-in check when Vault check fails",
+    "code": "vault_key_needed._why_not treating _vault_opens=False like None and falling through to _a_sign_in_opens",
+    "edits": [
+      [
+        "      if f.dbReadable && f.vaultHoldsSealed then\n        if f.vaultOpens then .allow else .refuseAnotherKey",
+        "      if f.dbReadable && f.vaultHoldsSealed && f.vaultOpens then\n        .allow"
+      ]
+    ],
+    "fails": "sealedVaultNeverStartsWithoutOpeningKey"
+  },
+  {
+    "name": "startup ignores sealed sign-ins when Vault has nothing sealed",
+    "code": "vault_key_needed._why_not omitting _a_sign_in_opens fallback",
+    "edits": [
+      [
+        "      else if f.hasSealedSignIn then\n        if f.signInOpens then .allow else .refuseAnotherKey",
+        "      else if f.hasSealedSignIn then\n        .allow"
+      ]
+    ],
+    "fails": "sealedSignInNeverStartsWithoutOpeningKey"
+  },
+  {
+    "name": "write_private clobbers an existing file sealed under another key",
+    "code": "tokens.write_private omitting _opens_if_sealed before replacing the file",
+    "edits": [
+      [
+        "  f.inCredsDir && f.directChild && f.keyValid && (!f.existingSealed || f.existingOpens)",
+        "  f.inCredsDir && f.directChild && f.keyValid"
+      ]
+    ],
+    "fails": "writePrivateNeverClobbersOrEscapes"
+  },
+  {
+    "name": "read_private skips the sealed envelope version check",
+    "code": "tokens._opened accepting unknown envelope version",
+    "edits": [
+      [
+        "  f.inCredsDir && f.directChild && (!f.isSealed || (f.versionOk && f.keyValid && f.tagAndNameOk))",
+        "  f.inCredsDir && f.directChild && (!f.isSealed || (f.keyValid && f.tagAndNameOk))"
+      ]
+    ],
+    "fails": "readPrivateNeverOpensMismatchedSealed"
+  },
+  {
+    "name": "memory_refusal fails open when Vault is shut",
+    "code": "vault.saved_details returning empty list instead of None when VaultUnavailable",
+    "edits": [
+      [
+        "    let vaultOpen :=\n      if !f.vaultHoldsSealed then true\n      else f.vaultKeyValid && f.vaultCheckOpens",
+        "    let vaultOpen := true"
+      ]
+    ],
+    "fails": "memoryNeverAdmitsWhenVaultShutOrDetailMatches"
+  }
+]

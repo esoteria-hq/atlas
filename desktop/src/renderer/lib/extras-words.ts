@@ -1,6 +1,6 @@
 // A message's files in words and limits, from the engine's own table (`MESSAGE_FILES`).
 // Ported from old Atlas apps/desktop/src/renderer/lib/attachments.ts.
-import { MESSAGE_FILES } from "../../../contract/generated";
+import { MESSAGE_FILES } from "../../contract/generated";
 
 interface Kind {
   word: string;
@@ -10,9 +10,9 @@ interface Kind {
 
 const KINDS: readonly Kind[] = MESSAGE_FILES.kinds;
 
-export const MAX_FILES = MESSAGE_FILES.perMessage;
+const MAX_FILES = MESSAGE_FILES.perMessage;
 const MB = 1024 * 1024;
-export const MAX_FILE_BYTES = MESSAGE_FILES.mostBytes;
+const MAX_FILE_BYTES = MESSAGE_FILES.mostBytes;
 const mostOf = (word: string) =>
   KINDS.find((each) => each.word === word)?.mostBytes ?? MAX_FILE_BYTES;
 

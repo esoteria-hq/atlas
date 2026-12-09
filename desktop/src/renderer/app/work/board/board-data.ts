@@ -251,9 +251,9 @@ function readsFor(reads: BoardReads): DocSummary[] {
 export function withPipeline(m: Pick<Meeting, "attendees">, pages: readonly RolodexPageEntry[]) {
   const fold = (words: string) => words.trim().toLowerCase();
   const known = new Set(
-    pages
-      .filter((p) => PIPELINE_TABS.has(p.tab ?? ""))
-      .flatMap((p) => [fold(p.name), ...p.emails.map(fold)]),
+    pages.flatMap((p) =>
+      PIPELINE_TABS.has(p.tab ?? "") ? [fold(p.name), ...p.emails.map(fold)] : [],
+    ),
   );
   return m.attendees.some((one) => known.has(fold(one)));
 }

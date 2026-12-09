@@ -2,7 +2,7 @@
 import { answerOf } from "../api";
 import { MESSAGE_FILES, type MessageFileView } from "../../contract/generated";
 import { type EngineClient, EngineError } from "../api";
-import { mostBytesOf } from "../app/session/extras-words";
+import { mostBytesOf } from "../lib/extras-words";
 import { sleep } from "../lib/timers";
 
 /** A file on one of the user's messages: its id once the engine keeps it. */

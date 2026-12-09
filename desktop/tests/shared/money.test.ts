@@ -41,6 +41,7 @@ describe("each figure in its own currency", () => {
   it("a total that would mix currencies says each side by side", () => {
     const worth = (amount: number, currency: string): Worth => ({
       book: "grow",
+      basis: "",
       usd: currency === "USD" ? amount : 0,
       ...(currency === "USD" ? {} : { other: { amount, currency } }),
     });

@@ -39,7 +39,9 @@ def rtf_text(content: bytes) -> str:
             elif word == "tab":
                 out.append("\t")
             elif word == "u" and number:
-                out.append(chr(int(number) % 65536))
+                codepoint = int(number) % 65536
+                if not 0xD800 <= codepoint <= 0xDFFF:
+                    out.append(chr(codepoint))
         elif symbol == "*":
             hidden[-1] = True
         elif symbol in ("\\", "{", "}"):

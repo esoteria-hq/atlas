@@ -1,12 +1,10 @@
 // The main window's pages, found by the build from each folder's `page.ts` under app/.
 import type { ComponentType } from "react";
 import { isRecord } from "../../shared/narrow";
+import type { PageView, Section } from "../lib/nav-places";
 import { lazyPage } from "./lazy-page";
-import type { Section } from "./shell/nav";
 
-export type PageView =
-  | { loads: "first-chunk"; view: ComponentType }
-  | { loads: "lazy"; view: () => Promise<ComponentType> };
+export type { PageView };
 
 /**
  * What a folder's `page.ts` exports as `pages`; it adds the same ids to `Places` (shell/nav.ts).

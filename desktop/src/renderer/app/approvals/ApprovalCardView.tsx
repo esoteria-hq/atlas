@@ -1,6 +1,5 @@
 // An approval card's view in the one card layout: its head, body, keys and settled receipt.
 import {
-  createContext,
   type MouseEvent,
   type ReactNode,
   Fragment,
@@ -21,7 +20,7 @@ import { SpokenBar } from "../../components/proposal-card";
 import { displayExecution } from "../../store/displayed-executions";
 import { useLitCard } from "../../store/lit-card";
 import { aim, press, undoFor } from "../../store/voice";
-import type { ApprovalCard, ApprovalDecision, DecisionBy } from "../../../contract/generated";
+import type { ApprovalCard, ApprovalDecision } from "../../../contract/generated";
 import type { CardEdits, CardPart } from "../../store/chat";
 import { filesNow } from "./card-files";
 import { faceOf } from "./card-faces";
@@ -49,7 +48,6 @@ import { useFailedBefore } from "./failed-before";
 import { NEEDS_A_CLICK } from "../../../shared/heard-words";
 import { $needsClick } from "../../store/voice";
 import { AskingParts, useAsking } from "./card-asking";
-import type { SpokenDecide } from "../../../shared/spoken-rule";
 import { useStore } from "@nanostores/react";
 import { AddPasskeyBar, ChargeShown } from "./card-charge";
 import { AllowNextTime, AutoReviewKeys, PausedByRule } from "./AutoReviewCard";
@@ -60,30 +58,15 @@ import { bookOf, CategoryTag, type CategoryOf, pillWorth } from "./CategoryTag";
 import { FigureSource } from "./FigureSource";
 import {
   CardDraftContext,
-  type DraftSubmission,
   EarlierUnsentDraft,
   SavedUnsentDraft,
   useDraftSaveProblem,
 } from "../../store/card-drafts";
+import { type Decide, DecideContext } from "./decide-context";
 import { useEditingHold } from "./editing-hold";
 import { LastsTheRequest } from "./MacAppCard";
 import { ApprovalHead, ICON, lineSource, RequestShown, risksOf, titleOf } from "./card-view-parts";
 import { Warnings } from "./card-parts";
-
-export type Decide = (
-  cardId: string,
-  decision: ApprovalDecision,
-  by: DecisionBy,
-  edits?: CardEdits,
-  expectedRevision?: number,
-  decisionId?: string,
-  draft?: DraftSubmission,
-  allowRecipients?: boolean,
-  spoken?: SpokenDecide,
-) => void;
-
-/** How a card sends the user's decision; the view showing the transcript provides it. */
-export const DecideContext = createContext<Decide>(() => undefined);
 
 interface ApprovalCardViewProps {
   part: CardPart;

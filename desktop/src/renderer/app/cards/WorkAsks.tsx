@@ -1,18 +1,15 @@
 // The cards a piece of Atlas's work makes that need the user, each its own card with Not now.
-import { answerOf } from "../../api";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { ExecutionCard, TaskView } from "../../../contract/generated";
-import { useEngine } from "../../api/engine-context";
 import { WAIT_MEANINGS } from "../../../contract/generated";
 import { liveTasks, waitsOnRep } from "../../api/executions";
-import { attempt } from "../../lib/attempt";
 import { waitWords } from "../../lib/wait-words";
 import { displayExecution } from "../../store/displayed-executions";
 import { useTasks } from "../session/use-tasks";
 import { DidItGoThrough } from "./DidItGoThrough";
-import { type Answer, QuestionCard } from "./QuestionCard";
 import { SecureFormCard } from "./SecureFormCard";
 import { StuckCard } from "./StuckCard";
+import { TaskQuestionCard } from "./TaskQuestionCard";
 import { useCardAttention, type WorkNotNow } from "./use-card-attention";
 
 export function WorkAsks({ work }: { work: ExecutionCard }) {
@@ -150,65 +147,6 @@ function WorkQuestionCard({
         busy: attention.busy,
       }}
       problem={attention.problem}
-    />
-  );
-}
-
-export function TaskQuestionCard({
-  task,
-  from,
-  refresh,
-  notNow,
-  problem: attentionProblem,
-}: {
-  task: TaskView;
-  from?: ExecutionCard;
-  refresh: () => void;
-  notNow?: {
-    press: (question?: string | null) => void;
-    dismiss: (question?: string | null) => void;
-    stopBringing?: () => void;
-    busy: boolean;
-  };
-  problem?: string | null;
-}) {
-  const engine = useEngine();
-  const [problem, setProblem] = useState<string | null>(null);
-  const answer: Answer = async ({ text, by, questionId, fileIds }) => {
-    setProblem(null);
-    const result = await attempt(
-      engine
-        .once("task.answer", {
-          task_id: task.id,
-          text,
-          question_id: questionId,
-          ...(by === "spoken" ? { by } : {}),
-          ...(fileIds.length ? { file_ids: [...fileIds] } : {}),
-        })
-        .then(answerOf),
-    );
-    if (!result.ok) {
-      setProblem(
-        result.error instanceof Error ? result.error.message : "Your answer could not be saved.",
-      );
-      return false;
-    }
-    if (!result.value.accepted) {
-      setProblem("The task changed. Refresh and try again.");
-      return false;
-    }
-    refresh();
-    return true;
-  };
-  return (
-    <QuestionCard
-      task={task}
-      answer={answer}
-      holdPress
-      from={from}
-      work={from}
-      problem={problem ?? attentionProblem}
-      notNow={notNow}
     />
   );
 }

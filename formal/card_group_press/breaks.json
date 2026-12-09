@@ -68,5 +68,27 @@
       ]
     ],
     "fails": "NoPressHeldForever"
+  },
+  {
+    "name": "a deciding press never finishes its finally block",
+    "code": "GroupPresses.pressing missing its finally call to _done: the press stays deciding forever and never wakes the chat",
+    "edits": [
+      [
+        "EndPress(p) ==\n    /\\ pstate[p] = \"deciding\"",
+        "EndPress(p) ==\n    /\\ FALSE"
+      ]
+    ],
+    "fails": "PressResolves"
+  },
+  {
+    "name": "a card in a press never settles after a sibling settled",
+    "code": "a sibling card hanging while another card's outcome is held in GroupPresses: the held waking outcome never reaches the chat",
+    "edits": [
+      [
+        "    /\\ LoopFree\n    /\\ card[c] = \"going\"",
+        "    /\\ LoopFree\n    /\\ card[c] = \"going\"\n    /\\ (IF pressOf[c] = NoPress THEN TRUE ELSE \\A d \\in pcards[pressOf[c]] : held[pressOf[c]][d] = 0)"
+      ]
+    ],
+    "fails": "WakingOutcomeDelivered"
   }
 ]

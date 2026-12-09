@@ -76,6 +76,10 @@ export function onlyTheName(capture: Capture): Capture {
     const previous = neverLookMatch({ url: `https://${capture.host}` });
     if (previous?.by === "host" && previous.host === capture.host) host = previous.host;
   }
+  const noImage =
+    capture.noImage === "private_window" || capture.noImage === "secure_input"
+      ? capture.noImage
+      : (match?.why ?? capture.noImage);
   return {
     ...(capture.app && { app: capture.app }),
     ...(capture.bundleId && { bundleId: capture.bundleId }),
@@ -83,10 +87,7 @@ export function onlyTheName(capture: Capture): Capture {
       capture.noImage !== "unchecked_browser" &&
       capture.noImage !== "secure_input" &&
       host && { host }),
-    noImage:
-      capture.noImage === "private_window" || capture.noImage === "secure_input"
-        ? capture.noImage
-        : (match?.why ?? capture.noImage),
+    ...(noImage !== undefined && { noImage }),
   };
 }
 

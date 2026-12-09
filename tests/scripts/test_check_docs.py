@@ -220,3 +220,24 @@ def test_a_change_checks_the_names_of_the_topic_files_it_changed(tmp_path: Path)
         "docs/guides/tools/changed.md:1: `also_gone` is in no code: correct it from the code, or "
         "cut the sentence if it only restates the code"
     ]
+
+
+def test_skill_files_under_claude_check_adr_and_guide_references_except_templates(
+    tmp_path: Path,
+) -> None:
+    skill = write(
+        tmp_path,
+        ".claude/skills/verify-atlas/features/demo.md",
+        "See docs/adr/2026-10-09-gone.md and docs/guides/gone.md.\n",
+    )
+    template = write(
+        tmp_path,
+        ".claude/skills/domain-modeling/ADR-FORMAT.md",
+        "Example: docs/adr/2026-10-09-example.md.\n",
+    )
+    assert problems(tmp_path, [skill, template]) == [
+        ".claude/skills/verify-atlas/features/demo.md:1: "
+        "docs/adr/2026-10-09-gone.md does not exist",
+        ".claude/skills/verify-atlas/features/demo.md:1: docs/guides/gone.md does not exist: "
+        "point it at the topic's new file, or at its guide's map",
+    ]

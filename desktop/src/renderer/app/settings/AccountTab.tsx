@@ -32,7 +32,7 @@ import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
 import { initials } from "../rolodex";
 import { AtlasMailboxesSection } from "./AtlasMailboxes";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import {
   BOX,
   Confirm,

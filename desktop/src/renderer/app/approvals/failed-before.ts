@@ -3,14 +3,14 @@ import type { ApprovalCard } from "../../../contract/generated";
 import { useConnectors } from "../../api/connectors";
 import { useCustomMcp } from "../../api/custom-mcp";
 import { useHeldBy } from "./card-voice";
-import { failedBeforeWords } from "./failed-before-mark";
+import { failedBeforeWords } from "../../api/failed-before-mark";
 
 export {
   type FailedBefore,
   failedBeforeOf,
   failedBeforeWords,
   yesNowKey,
-} from "./failed-before-mark";
+} from "../../api/failed-before-mark";
 
 export function useFailedBefore(card: ApprovalCard): string | null {
   const read = useConnectors();

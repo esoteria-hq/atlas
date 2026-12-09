@@ -17,7 +17,7 @@ import {
   type ReasonPlace as Place,
   whyGiven,
 } from "../../store/dismiss-reasons";
-import { type Decide, DecideContext } from "../approvals/ApprovalCardView";
+import { type Decide, DecideContext } from "../approvals/decide-context";
 import { focusFree } from "../shell/keep-place";
 import { useCardRequest } from "./use-card-request";
 

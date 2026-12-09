@@ -1,5 +1,6 @@
 // Approval cards: everything Atlas would send or change, waiting for the user's yes.
-export { ApprovalCardView, type Decide, DecideContext } from "./ApprovalCardView";
+export { ApprovalCardView } from "./ApprovalCardView";
+export { type Decide, DecideContext } from "./decide-context";
 export { CardGroupView } from "./CardGroupView";
 export { ReceiptCard } from "./ReceiptCard";
 export { type FetchPicture, PictureContext } from "./BrowserCard";

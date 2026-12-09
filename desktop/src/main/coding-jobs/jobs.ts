@@ -340,7 +340,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       ? await makeSideCopy(
           run,
           kept.project,
-          { ended: kept.branch, work: kept.work_branch },
+          { ...(kept.branch !== undefined && { ended: kept.branch }), work: kept.work_branch },
           repository,
         )
       : existsSync(join(repository, ".git"))
@@ -430,7 +430,12 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       }
       const { pushed, ...said } = project
         ? await publishSideCopy(run, pushes, project, work, summary)
-        : await pushWorkBranch(run, pushes, { ...work, repository, bundle: packed, to }, summary);
+        : await pushWorkBranch(
+            run,
+            pushes,
+            { ...work, repository, ...(packed !== undefined && { bundle: packed }), to },
+            summary,
+          );
       if (pushed !== null) {
         kept.pushed_branch = branch;
         kept.pushed = true;
@@ -650,14 +655,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
           starting.delete(params.job_id);
         }
       },
-      "coding.reply": async ({
-        job_id,
-        prompt,
-        mode = "queue",
-        relay,
-        attachments,
-        secrets: given,
-      }) => {
+      "coding.reply": async ({ job_id, prompt, mode, relay, attachments, secrets: given }) => {
         const kept = found(job_id);
         kept.relay_url = relayed(job_id, relay) ?? kept.relay_url;
         if (relay?.wire) kept.relay_wire = relay.wire;

@@ -134,8 +134,8 @@ export function installer(ports: InstallerPorts): Installer {
       return state;
     }
     const { program, args } = installerCommand(platform, script, {
-      from: ports.from,
-      ref: ports.releaseCommit ?? undefined,
+      ...(ports.from !== undefined && { from: ports.from }),
+      ...(ports.releaseCommit != null && { ref: ports.releaseCommit }),
     });
     // ATLAS_INSTALL_PARTS would have the installer run steps from elsewhere than the ones the app
     // carries beside it (install-unix/, install-windows/); Windows reads a name in any case.

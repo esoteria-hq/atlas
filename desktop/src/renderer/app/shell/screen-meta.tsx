@@ -2,7 +2,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/paper/screen.tsx.
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 import type { Section } from "./nav";
-import type { NavOpts } from "./nav-stack";
+import type { NavOpts } from "../../lib/nav-stack";
 
 /** One crumb: its words and where it goes (the last is "here" and goes nowhere). */
 export type Crumb = readonly [label: string, go?: readonly [Section, NavOpts?]];

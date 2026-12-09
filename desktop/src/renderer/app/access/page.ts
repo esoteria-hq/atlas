@@ -8,7 +8,7 @@ export const pages = {
   plan: { loads: "first-chunk", view: PlanScreen },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     signedOut: typeof pages.signedOut;
     plan: typeof pages.plan;

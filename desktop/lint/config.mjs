@@ -8,6 +8,20 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { BASE, HOOKS, JS_RULES, NOT_NEEDED_EFFECTS, TYPED } from "./base-rules.mjs";
+import {
+  CONTRACT_LAYERS,
+  MAIN_LAYERS,
+  MAIN_PROVIDER_DIRS,
+  MAIN_PROVIDER_LAYERS,
+  PRELOAD_LAYERS,
+  RENDERER_API_LAYERS,
+  RENDERER_COMPONENT_LAYERS,
+  RENDERER_LIB_LAYERS,
+  RENDERER_STORE_LAYERS,
+  RENDERER_UI_LAYERS,
+  SHARED_LAYERS,
+} from "./layer-rules.mjs";
 import { LEFT_OFF } from "./left-off.mjs";
 
 const DESKTOP = join(import.meta.dirname, "..");
@@ -62,184 +76,6 @@ const SHIPPED_TESTS = [
 const RENDERER = ["src/renderer/**/*.{ts,tsx}"];
 const STORAGE_OWNERS = [OWNERS_HELPER, ...storageOwners()];
 const EDGE_FILES = ["src/preload/edge.ts", "src/preload/edges/**/*.ts"];
-
-/** @eslint/js's recommended rules and typescript-eslint's strict ones, as ESLint ran them on a
- * TypeScript file, options and all. */
-const BASE = {
-  "typescript/ban-ts-comment": ["error", { minimumDescriptionLength: 10 }],
-  "typescript/no-array-constructor": "error",
-  "typescript/no-duplicate-enum-values": "error",
-  "typescript/no-dynamic-delete": "error",
-  "typescript/no-empty-object-type": "error",
-  "typescript/no-explicit-any": "error",
-  "typescript/no-extra-non-null-assertion": "error",
-  "typescript/no-extraneous-class": "error",
-  "typescript/no-invalid-void-type": "error",
-  "typescript/no-misused-new": "error",
-  "typescript/no-namespace": "error",
-  "typescript/no-non-null-asserted-nullish-coalescing": "error",
-  "typescript/no-non-null-asserted-optional-chain": "error",
-  "typescript/no-non-null-assertion": "error",
-  "typescript/no-require-imports": "error",
-  "typescript/no-this-alias": "error",
-  "typescript/no-unnecessary-type-constraint": "error",
-  "typescript/no-unsafe-declaration-merging": "error",
-  "typescript/no-unsafe-function-type": "error",
-  "typescript/no-unused-expressions": [
-    "error",
-    { allowShortCircuit: false, allowTaggedTemplates: false, allowTernary: false },
-  ],
-  "typescript/no-unused-vars": "error",
-  "typescript/no-useless-constructor": "error",
-  "typescript/no-wrapper-object-types": "error",
-  "typescript/prefer-as-const": "error",
-  "typescript/prefer-literal-enum-member": "error",
-  "typescript/prefer-namespace-keyword": "error",
-  "typescript/triple-slash-reference": "error",
-  "typescript/unified-signatures": "error",
-  "for-direction": "error",
-  "no-async-promise-executor": "error",
-  "no-case-declarations": "error",
-  "no-compare-neg-zero": "error",
-  "no-cond-assign": ["error", "except-parens"],
-  "no-constant-binary-expression": ["error", { checkRelationalComparisons: false }],
-  "no-constant-condition": ["error", { checkLoops: "allExceptWhileTrue" }],
-  "no-control-regex": "error",
-  "no-debugger": "error",
-  "no-delete-var": "error",
-  "no-dupe-else-if": "error",
-  "no-duplicate-case": "error",
-  "no-empty": ["error", { allowEmptyCatch: false }],
-  "no-empty-character-class": "error",
-  "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: false }],
-  "no-empty-static-block": "error",
-  "no-ex-assign": "error",
-  "no-extra-boolean-cast": "error",
-  "no-fallthrough": ["error", { allowEmptyCase: false, reportUnusedFallthroughComment: false }],
-  "no-global-assign": ["error", { exceptions: [] }],
-  "no-invalid-regexp": "error",
-  "no-irregular-whitespace": [
-    "error",
-    {
-      skipComments: false,
-      skipJSXText: false,
-      skipRegExps: false,
-      skipStrings: true,
-      skipTemplates: false,
-    },
-  ],
-  "no-loss-of-precision": "error",
-  "no-misleading-character-class": ["error", { allowEscape: false }],
-  "no-nonoctal-decimal-escape": "error",
-  "no-octal": "error",
-  "no-prototype-builtins": "error",
-  "no-regex-spaces": "error",
-  "no-self-assign": ["error", { props: true }],
-  "no-shadow-restricted-names": ["error", { reportGlobalThis: true }],
-  "no-sparse-arrays": "error",
-  "no-unassigned-vars": "error",
-  "no-unexpected-multiline": "error",
-  "no-unsafe-finally": "error",
-  "no-unsafe-optional-chaining": ["error", { disallowArithmeticOperators: false }],
-  "no-unused-labels": "error",
-  "no-unused-private-class-members": "error",
-  "no-useless-assignment": "error",
-  "no-useless-backreference": "error",
-  "no-useless-catch": "error",
-  "no-useless-escape": ["error", { allowRegexCharacters: [] }],
-  "no-var": "error",
-  "prefer-const": ["error", { destructuring: "any", ignoreReadBeforeAssign: false }],
-  "prefer-rest-params": "error",
-  "prefer-spread": "error",
-  "preserve-caught-error": ["error", { requireCatchParameter: false }],
-  "require-yield": "error",
-  "use-isnan": ["error", { enforceForIndexOf: false, enforceForSwitchCase: true }],
-  "valid-typeof": ["error", { requireStringLiterals: false }],
-};
-
-/** On JavaScript, @eslint/js's recommended rules that TypeScript's checker does for a .ts file,
- * and without the four typescript-eslint adds for TypeScript alone. */
-const JS_RULES = {
-  "constructor-super": "error",
-  "getter-return": ["error", { allowImplicit: false }],
-  "no-class-assign": "error",
-  "no-const-assign": "error",
-  "no-dupe-args": "error",
-  "no-dupe-class-members": "error",
-  "no-dupe-keys": "error",
-  "no-func-assign": "error",
-  "no-import-assign": "error",
-  "no-new-native-nonconstructor": "error",
-  "no-obj-calls": "error",
-  "no-redeclare": ["error", { builtinGlobals: true }],
-  "no-setter-return": "error",
-  "no-this-before-super": "error",
-  "no-undef": ["error", { typeof: false }],
-  "no-unreachable": "error",
-  "no-unsafe-negation": ["error", { enforceForOrderingRelations: false }],
-  "no-with": "error",
-  "no-var": "off",
-  "prefer-const": "off",
-  "prefer-rest-params": "off",
-  "prefer-spread": "off",
-};
-
-/** The rules of the typescript-best-practices skill that a tool can check, on shipped code (tests
- * may cast their fixtures): no unchecked casts or `any` flowing in, and a switch on a union names
- * every case, so a new variant fails here instead of falling into a default. */
-const TYPED = {
-  "typescript/no-unsafe-type-assertion": "error",
-  "typescript/no-unnecessary-type-assertion": "error",
-  "typescript/consistent-type-assertions": [
-    "error",
-    { assertionStyle: "as", objectLiteralTypeAssertions: "never" },
-  ],
-  "typescript/switch-exhaustiveness-check": [
-    "error",
-    { considerDefaultExhaustiveForUnions: false, requireDefaultForNonUnion: false },
-  ],
-  "typescript/no-unsafe-assignment": "error",
-  "typescript/no-unsafe-member-access": "error",
-  "typescript/no-unsafe-argument": "error",
-  "typescript/no-unsafe-call": "error",
-  "typescript/no-unsafe-return": "error",
-};
-
-/** eslint-plugin-react-hooks's recommended rules, React's compiler's among them. */
-const HOOKS = {
-  "react/rules-of-hooks": "error",
-  "react/exhaustive-deps": "warn",
-  "react/static-components": "error",
-  "react/use-memo": "error",
-  "react/preserve-manual-memoization": "error",
-  "react/incompatible-library": "warn",
-  "react/immutability": "error",
-  "react/globals": "error",
-  "react/refs": "error",
-  "react/set-state-in-effect": "error",
-  "react/error-boundaries": "error",
-  "react/purity": "error",
-  "react/set-state-in-render": "error",
-  "react/unsupported-syntax": "warn",
-  "react/config": "error",
-  "react/gating": "error",
-};
-
-/** Effects synchronise with something outside React. One that copies or derives state is computed
- * in render; one that reads something and copies the answer into state reads it with useQuery
- * (react.dev, "You Might Not Need an Effect"). The plugin's rules on passing data to a parent and
- * on effects as event handlers stay off: here they flag effects that hear an outside change (a
- * refetch, a subscription, an arrival's toast), five findings of six. */
-const NOT_NEEDED_EFFECTS = Object.fromEntries(
-  [
-    "no-derived-state",
-    "no-chain-state-updates",
-    "no-adjust-state-on-prop-change",
-    "no-reset-all-state-on-prop-change",
-    "no-external-store-subscription",
-    "no-initialize-state",
-  ].map((rule) => [`react-you-might-not-need-an-effect/${rule}`, "error"]),
-);
 
 // The selector lists, each run under a plugin name of its own (lint/restricted-syntax.mjs).
 
@@ -512,6 +348,18 @@ const EDGE_TYPES = {
     },
   ],
 };
+/** The renderer never imports main directly; everything across Electron's boundary goes through
+ * window.atlas (src/preload/edges/) or src/shared/. */
+const RENDERER_MAIN = {
+  patterns: [
+    {
+      regex: "^(?:\\.\\./)+main(?:/|$)",
+      message:
+        "The renderer never imports from src/main/: put shared types or helpers in src/shared/, " +
+        "or expose main's capability through window.atlas (src/preload/edges/).",
+    },
+  ],
+};
 /** A page folder (app/<page>/, found by its page.ts) is used by another page only through its
  * index.ts, so what a page offers the rest of the window is one short list. */
 const PAGE_FOLDER_IMPORTS = {
@@ -652,16 +500,50 @@ const config = {
 
     // no-restricted-imports: each override restates every list that covers its files.
     { files: ["web/**/*.{ts,tsx}", "preview/**/*.{ts,tsx}"], rules: imports(ICONS) },
-    { files: RENDERER, rules: imports(RENDERER_WORLDS, ICONS, EDGE_TYPES) },
+    { files: RENDERER, rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES) },
+    {
+      files: ["src/renderer/lib/**/*.{ts,tsx}"],
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_LIB_LAYERS),
+    },
+    {
+      files: ["src/renderer/api/**/*.{ts,tsx}"],
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_API_LAYERS),
+    },
+    {
+      files: ["src/renderer/store/**/*.{ts,tsx}"],
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_STORE_LAYERS),
+    },
+    {
+      files: ["src/renderer/components/**/*.{ts,tsx}"],
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_COMPONENT_LAYERS),
+    },
+    {
+      files: ["src/renderer/components/ui/**/*.{ts,tsx}"],
+      rules: imports(
+        RENDERER_WORLDS,
+        RENDERER_MAIN,
+        ICONS,
+        EDGE_TYPES,
+        RENDERER_COMPONENT_LAYERS,
+        RENDERER_UI_LAYERS,
+      ),
+    },
     {
       files: PAGE_FOLDERS.map((page) => `src/renderer/app/${page}/**/*.{ts,tsx}`),
-      rules: imports(RENDERER_WORLDS, ICONS, EDGE_TYPES, PAGE_FOLDER_IMPORTS),
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, PAGE_FOLDER_IMPORTS),
     },
-    { files: ["src/main/**/*.ts", "src/preload/*.ts"], rules: imports(EDGE_IPC) },
-    { files: ["src/main/answer.ts", "src/preload/index.ts"], rules: imports() },
-    { files: ["src/preload/edge.ts"], rules: imports(EDGE_WORLDS, EDGE_IPC) },
-    { files: ["src/preload/edges/**/*.ts"], rules: imports(EDGE_WORLDS) },
-    { files: ["src/shared/**/*.ts"], rules: imports(SHARED_WORLDS) },
+    { files: ["src/main/**/*.ts"], rules: imports(EDGE_IPC, MAIN_LAYERS) },
+    {
+      files: MAIN_PROVIDER_DIRS.map((dir) => `src/main/${dir}/**/*.ts`),
+      rules: imports(EDGE_IPC, MAIN_LAYERS, MAIN_PROVIDER_LAYERS),
+    },
+    { files: ["src/main/answer.ts"], rules: imports(MAIN_LAYERS) },
+    { files: ["src/preload/*.ts"], rules: imports(EDGE_IPC, PRELOAD_LAYERS) },
+    { files: ["src/preload/index.ts"], rules: imports(PRELOAD_LAYERS) },
+    { files: ["src/preload/edge.ts"], rules: imports(EDGE_WORLDS, EDGE_IPC, PRELOAD_LAYERS) },
+    { files: ["src/preload/edges/**/*.ts"], rules: imports(EDGE_WORLDS, PRELOAD_LAYERS) },
+    { files: ["src/shared/**/*.ts"], rules: imports(SHARED_WORLDS, SHARED_LAYERS) },
+    { files: ["src/contract/**/*.ts"], rules: imports(CONTRACT_LAYERS) },
     ...declaredGlobals(),
   ],
 };

@@ -1,5 +1,6 @@
 // The pages read again when the engine says what they rest on changed, so an open page follows it
 // live.
+import { useEffect } from "react";
 import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import type { EngineClient } from "../../shared/engine-client";
 import { CONNECTORS_KEY, WAYS_IN_KEY } from "./connectors";
@@ -45,4 +46,9 @@ export function readPagesAgainOnChange(engine: EngineClient, queries: QueryClien
   return () => {
     for (const stop of stops) stop();
   };
+}
+
+/** Re-reads routines, connections, and financial views when `engine` announces changes. */
+export function useReadPagesOnChange(engine: EngineClient, queries: QueryClient): void {
+  useEffect(() => readPagesAgainOnChange(engine, queries), [engine, queries]);
 }

@@ -35,6 +35,10 @@ const CHECKS = {
   "release notes": ["bun", "scripts/check-release-notes.ts"],
   // The page copy's shapes are what the kept reads return now (scripts/copy-shapes.ts).
   "copy shapes": ["bun", "scripts/copy-shapes.ts", "--check"],
+  // Every file under src/ is imported (scripts/check-unused.ts).
+  unused: ["bun", "scripts/check-unused.ts"],
+  // Root scripts/*.mjs and cloud_computer/run_code/worker.mjs lint clean.
+  "extra js": ["python3", "../scripts/check_extra_scripts.py", "--bun-lint-only"],
 };
 // Each build is mostly one core compiling every renderer file through React's compiler, so the two
 // side by side take about as long as one.

@@ -44,7 +44,8 @@ import {
   show,
   unlight,
 } from "../../store/voice";
-import { ApprovalCardView, DecideContext } from "../approvals/ApprovalCardView";
+import { ApprovalCardView } from "../approvals/ApprovalCardView";
+import { DecideContext } from "../approvals/decide-context";
 import { CardGroupView } from "../approvals/CardGroupView";
 import { ICON } from "../approvals/card-view-parts";
 import { takesVoice, useActableOf } from "../approvals/card-voice";

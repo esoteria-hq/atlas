@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import { reinstall, UPDATING, useInstallUpdate, useUpdateState } from "../shell/use-update";
 import { useSelfHosted } from "../../api/self-hosted";
 import { WhatsNewList } from "../shell/UpdateCard";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { CARD, Group, Row, ROWS } from "./settings-parts";
 
 interface Said {

@@ -14,7 +14,7 @@ import {
 } from "../../components/card-frame";
 import type { ApprovalCard, ApprovalKind } from "../../../contract/generated";
 import { ToolActionShown } from "./card-parts";
-import { kindsWhere } from "./kind-facts";
+import { kindsWhere } from "../../../shared/card-kind-facts";
 
 export const ICON: Record<ApprovalCard["kind"], IconName> = {
   "email.send": "mail",

@@ -14,7 +14,7 @@ import { attempt } from "../../lib/attempt";
 import { composeKeyName } from "../../lib/platform";
 import { MicrophoneSettings } from "./MicrophoneSettings";
 import { KeyPicker } from "./KeyPicker";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { OpenAtLoginGroup } from "./OpenAtLoginGroup";
 import { SoundsRow } from "./SoundsRow";
 import { CapsuleRecordingsGroup } from "./CapsuleRecordingsGroup";

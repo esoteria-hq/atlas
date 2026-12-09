@@ -1,0 +1,79 @@
+[
+  {
+    "name": "clean_environment passes arbitrary service environment variables",
+    "code": "clean_environment forwarding service secrets instead of allow-listing only proxy vars",
+    "edits": [
+      [
+        "  | .noProxy => true\n  | .serviceSecret => false",
+        "  | .noProxy => true\n  | .serviceSecret => true"
+      ]
+    ],
+    "fails": "serviceEnvNeverLeaks"
+  },
+  {
+    "name": "clean_environment permits proxy URLs carrying credential query parameters",
+    "code": "clean_environment omitting credential_query check on proxy URLs",
+    "edits": [
+      [
+        "  | .proxy => !(hasUserInfo || hasCredQuery || malformed)",
+        "  | .proxy => !(hasUserInfo || malformed)"
+      ]
+    ],
+    "fails": "authenticatedOrMalformedProxyRefused"
+  },
+  {
+    "name": "_home_bound_over returns home even when unsandboxed",
+    "code": "_home_bound_over dropping the sandboxed guard, exposing host home to unsandboxed moves",
+    "edits": [
+      [
+        "def homeBoundOver (task : TaskKind) (sandboxed : Bool) : Bool :=\n  task == .inHome && sandboxed",
+        "def homeBoundOver (task : TaskKind) (sandboxed : Bool) : Bool :=\n  task == .inHome"
+      ]
+    ],
+    "fails": "unsandboxedOrOldNeverBindsHome"
+  },
+  {
+    "name": "coding job binds all user logins instead of agent-only folders",
+    "code": "seen_logins skipping the coding_job branch and returning the full user logins fd",
+    "edits": [
+      [
+        "def bindsAllUserLogins (codingJob : Bool) : Bool :=\n  !codingJob",
+        "def bindsAllUserLogins (codingJob : Bool) : Bool :=\n  true"
+      ]
+    ],
+    "fails": "codingJobNeverSeesUserLogins"
+  },
+  {
+    "name": "sandboxed coding job in InHome fails to hide HOME_FOLDERS",
+    "code": "_coding_job_logins returning empty hidden tuple instead of cli_logins.HOME_FOLDERS",
+    "edits": [
+      [
+        "def hidesHomeFolders (task : TaskKind) (sandboxed codingJob : Bool) : Bool :=\n  codingJob && homeBoundOver task sandboxed",
+        "def hidesHomeFolders (task : TaskKind) (sandboxed codingJob : Bool) : Bool :=\n  false"
+      ]
+    ],
+    "fails": "sandboxedCodingJobInHomeHidesHomeFolders"
+  },
+  {
+    "name": "sandbox_arguments binds home_folders even for OldFolders",
+    "code": "sandbox_arguments omitting isinstance(task, InHome) before mounting home_folders",
+    "edits": [
+      [
+        "def sandboxBindsHomeFolders (task : TaskKind) (hasHomeFolders : Bool) : Bool :=\n  task == .inHome && hasHomeFolders",
+        "def sandboxBindsHomeFolders (task : TaskKind) (hasHomeFolders : Bool) : Bool :=\n  hasHomeFolders"
+      ]
+    ],
+    "fails": "sandboxNeverBindsHomeFoldersOnOldFolders"
+  },
+  {
+    "name": "app_arguments runs without an owned Xauthority file",
+    "code": "app_arguments omitting authority.is_file() ownership check",
+    "edits": [
+      [
+        "def nativeAppAllowed (hasTaskId hasAuthorityFile : Bool) : Bool :=\n  hasTaskId && hasAuthorityFile",
+        "def nativeAppAllowed (hasTaskId hasAuthorityFile : Bool) : Bool :=\n  hasTaskId"
+      ]
+    ],
+    "fails": "nativeAppRequiresOwnedTaskDisplay"
+  }
+]

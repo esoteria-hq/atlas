@@ -15,7 +15,7 @@ import { toast } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { KeySheet } from "./key-sheet";
 import { type KeyCheck, ProviderCard, ProviderList, type ProviderState } from "./provider-card";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { Group, NOTE, NotReady } from "./settings-parts";
 
 /** What a provider does, in the card's second line. */

@@ -1,5 +1,5 @@
 // What became of the rule a draft's Send carried, or the person a text's Always allow carried.
-import type { ApprovalCard } from "../../../contract/generated";
+import type { ApprovalCard } from "../contract/generated";
 
 /** Null while the send goes, or when the card carried neither. */
 export function ruleAfterSend(

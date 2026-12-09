@@ -101,7 +101,7 @@ export function startCompose(shared: {
     openApprovals: (card) => showMainPage({ section: "approvals", card }),
     openConnectors: () => showMainPage("connectors"),
     openSession: (session) => showTaskSession({ session_id: session }),
-    door: shared.door,
+    ...(shared.door && { door: shared.door }),
     refusal: () => {
       if (!readConnection()) return NOT_SET_UP;
       if (shared.signIn.verdict === "signed-out") return SIGNED_OUT;
@@ -113,8 +113,8 @@ export function startCompose(shared: {
       return client.state === "open" ? null : UNREACHABLE;
     },
     resetGesture: () => gesture.reset(),
-    beadAtKeyDown: shared.beadAtKeyDown,
-    teach: shared.teach,
+    ...(shared.beadAtKeyDown && { beadAtKeyDown: shared.beadAtKeyDown }),
+    ...(shared.teach && { teach: shared.teach }),
     accessibilityOn: async () => (await shared.helper.grants())?.accessibility === true,
     openSettings: (page) => {
       const url =

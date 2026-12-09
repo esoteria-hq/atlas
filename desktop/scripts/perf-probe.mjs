@@ -575,7 +575,7 @@ const result = {
   probe: "desktop/scripts/perf-probe.mjs",
   desktop: DESKTOP,
   commit: git(["rev-parse", "HEAD"]),
-  dirty: git(["status", "--porcelain", "--", "."]) ? true : false,
+  dirty: Boolean(git(["status", "--porcelain", "--", "."])),
   builtAt: statSync(join(DESKTOP, "out", "renderer", "index.html")).mtime.toISOString(),
   electron: need("electron/package.json").version,
   machine: {

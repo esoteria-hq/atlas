@@ -1,0 +1,57 @@
+[
+  {
+    "name": "mounted carve-out checked before secret filenames",
+    "code": "OffLimits.__call__ returning False for mounted before checking SECRET_NAMES lets .env or id_rsa inside mounted be read",
+    "edits": [
+      [
+        "  if p.secretName then true\n  else if p.belowSecret || p.inRoots then true\n  else if p.inMounted then false",
+        "  if p.inMounted then false\n  else if p.secretName then true\n  else if p.belowSecret || p.inRoots then true"
+      ]
+    ],
+    "fails": "secretNameAlwaysOffLimits"
+  },
+  {
+    "name": "below-secret check omitted",
+    "code": "OffLimits.__call__ omitting _below_a_secret lets nested .ssh or .aws directories be read",
+    "edits": [
+      [
+        "  else if p.belowSecret || p.inRoots then true",
+        "  else if p.inRoots then true"
+      ]
+    ],
+    "fails": "belowSecretAlwaysOffLimits"
+  },
+  {
+    "name": "off-limits roots check omitted",
+    "code": "OffLimits.__call__ omitting the roots check lets symlink targets of ~/.ssh be read",
+    "edits": [
+      [
+        "  else if p.belowSecret || p.inRoots then true",
+        "  else if p.belowSecret then true"
+      ]
+    ],
+    "fails": "rootAlwaysOffLimits"
+  },
+  {
+    "name": "atlas_home fallback dropped",
+    "code": "OffLimits.__call__ returning false instead of _within(path, atlas_home) exposes atlas.db and keys",
+    "edits": [
+      [
+        "  else p.inAtlasHome",
+        "  else false"
+      ]
+    ],
+    "fails": "atlasHomeOutsideMountedOffLimits"
+  },
+  {
+    "name": "resolve skips real-path off-limits check after symlink resolution",
+    "code": "engine_file_reach.resolve omitting off_limits(real) after realpath allows symlink escapes into secrets",
+    "edits": [
+      [
+        "  !offLimits named && !offLimits real && inEnabledRoot && !rootOffLimits",
+        "  !offLimits named && inEnabledRoot && !rootOffLimits"
+      ]
+    ],
+    "fails": "resolveNeverExposesOffLimits"
+  }
+]
