@@ -36,7 +36,6 @@ import {
   REVOPS,
   REVOPS_ROWS,
 } from "../tests/renderer/board-fixtures";
-import { TuneCard } from "../src/renderer/app/work/Noticed";
 import { createJoined, JoinedContext } from "../src/renderer/store/joined";
 import { card, cardNeed, connector } from "../tests/renderer/work-fixtures";
 
@@ -450,10 +449,6 @@ const PARTS: Record<string, ReactNode> = {
     <section data-preview-area="later" className="flex flex-col gap-10">
       <h1 className="m-0 text-page font-medium text-ink">Lights up when the engine sends it</h1>
       <Board title="Marketing: Going out (V29)" of={LATER.going} />
-      <section className="flex flex-col gap-3">
-        <h1 className="m-0 text-page font-medium text-ink">Every area: Tune (V68)</h1>
-        <TuneCard brief={{ text: "", save: () => undefined }} onClose={() => undefined} />
-      </section>
       <Board title="Finance: the money picture, read" of={LATER.picture} />
       <Board title="Finance: the money picture, reading" of={LATER.reading} />
       <Board title="Operations: Open (V33)" of={LATER.open} />

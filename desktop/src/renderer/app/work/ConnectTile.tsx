@@ -1,13 +1,9 @@
-// A connect key at the end of `Start something`: an app of the area's kinds the user has not
-// connected and a listed starter needs, three at most, unless the board already invites the user to
-// connect it. A key too, a door to connect: a start key's row, fill and states; the app's mark
-// where a start's glyph is, then the app's name and its line: why to connect it when the engine
-// counted one (`why`: the days its site was in front), else the connector's own `what`, two lines
-// at most, ending at a whole word as a whole start's line does (start-line.ts); `Connect` at its
-// right end. A tile with a why comes first. The press opens that app's connect steps, which hold
-// the one Connect key: the tile is the key, and `Connect` only says what it does.
+// Connect keys in the area's dedicated Apps strip below Start something: up to three unconnected
+// apps of the area's kinds that a listed starter needs, unless the board's own app shelf already
+// shows them. Each is a quiet chalk card that opens Connectors on that app.
 import { useRef } from "react";
 import type { Connector } from "../../api/connectors";
+import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { connectorCategory } from "../connectors";
 import { AppMark } from "./board";
@@ -15,7 +11,7 @@ import { useTileLit } from "../../lib/keyboard-focus";
 import { cn } from "../../lib/utils";
 import type { Area, ListedStarter } from "./areas";
 import { KEY, keyLook, plainText, useFittedLine } from "./StarterTile";
-import { CONNECT } from "./work-words";
+import { appsFor, CONNECT } from "./work-words";
 
 /** The app's mark at a start's seat size, 34 px. */
 const APP_KEY_SEAT = "flex flex-none [&>span]:size-[34px] [&>span]:rounded-[10px]";
@@ -75,7 +71,7 @@ export function ConnectTile({ app, onOpen }: { app: Connector; onOpen: () => voi
         aria-description={[CONNECT, said].filter(Boolean).join(". ")}
         onClick={onOpen}
         {...on}
-        className={cn(KEY, keyLook(raised))}
+        className={cn(KEY, "h-full", keyLook(raised, "bg-paper shadow-(--shadow-line)"))}
       >
         {/* The app's own mark, where a start's glyph would be. */}
         <span data-connect-app="" className={APP_KEY_SEAT}>
@@ -94,10 +90,40 @@ export function ConnectTile({ app, onOpen }: { app: Connector; onOpen: () => voi
             {plainText(line)}
           </span>
         </span>
-        <span data-connect-word="" className="flex-none text-faint font-medium text-ink">
+        <span
+          data-connect-word=""
+          className="inline-flex h-7 flex-none items-center rounded-full bg-paper-2 px-3 text-faint font-medium text-ink shadow-(--shadow-edge)"
+        >
           {CONNECT}
         </span>
       </button>
     </li>
+  );
+}
+
+/** Uniform 3-column Apps strip below Start something, separated from the starters. */
+export const APPS_GRID =
+  "m-0 grid list-none grid-cols-1 gap-2.5 p-0 min-[640px]:grid-cols-2 min-[960px]:grid-cols-3";
+
+export function AreaApps({
+  area,
+  apps,
+  onOpen,
+}: {
+  area: Pick<Area, "label">;
+  apps: readonly { app: Connector; unlocks: number }[];
+  onOpen: (app: Connector) => void;
+}) {
+  if (!apps.length) return null;
+  const label = appsFor(area);
+  return (
+    <section aria-label={label} data-area-apps="" className="flex flex-col gap-3">
+      <SectionLabel as="h2">{label}</SectionLabel>
+      <ul className={APPS_GRID} aria-label={label}>
+        {apps.map(({ app }) => (
+          <ConnectTile key={app.id} app={app} onOpen={() => onOpen(app)} />
+        ))}
+      </ul>
+    </section>
   );
 }

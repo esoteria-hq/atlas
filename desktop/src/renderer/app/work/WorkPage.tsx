@@ -1,18 +1,8 @@
-// An area's page: Make's page filled with the user's own work. Over both columns: the title, `Tune`
-// at its right end once the area's brief is read (its card opens at the head of the work); the
-// account (`WorkLine`, its words and money unchanged, without a cue); the box, the page's one
-// invitation. Then two columns. The left is the work: `Needs you` (two rows at most), `Atlas
-// noticed`, `Under way`, the board (the area's own shelves, app/work/board/) and `Done`. The right
-// is what to do next: `Start something`, the page's one offer of its starts, seen on arrival; the
-// area's day or its apps; its routines. Where both don't fit, the right column drops under the
-// left, never a sideways scroll. A part with nothing is not drawn. `Needs you`, `Done` and any
-// opened card are held to 760 px. `Needs you` and `Done` keep their row roving; one roving grid
-// walks `Atlas noticed`, `Under way` and the board; the right column is one list the arrows walk.
-// No dot light: a card lit here carries Work's own marker (components/lit-card.ts). Day one
-// (nothing needed, noticed, on the board or done) arrives with focus in the box, and its
-// right column, which holds only `Start something` then, takes a row of its own under the work,
-// across the page, its starts a grid the arrows walk. States: first run, loading, a failed read of
-// what needs the user, out of reach (the box and the start keys wait; every row stays readable).
+// An area's page: uniform full-width single-column rhythm across Sales, Marketing, Finance, and
+// Operations. Top to bottom: title and one-line subtitle, account/money line (`WorkLine`), the ask
+// box, the live work band (`Needs you`, `Atlas noticed`, `Under way`, area board shelves, `Today`
+// and `Routines`, `Done`), a full-width 3-column `Start something` grid with category tabs, and a
+// dedicated `Apps` strip below. A part with nothing is not drawn.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +14,6 @@ import { useRoutineSuggestions } from "../../api/routines";
 import { useSkills } from "../../api/skills";
 import { WithoutLight } from "../../components/lit-card";
 import { Page, ReadFailed, Skeleton } from "../../components/page";
-import { Button } from "../../components/ui/button";
 import { useRovingList } from "../../components/use-roving-list";
 import { bringIntoView, wholeInView } from "../../lib/scroll-into-view";
 import { nextFrame } from "../../lib/timers";
@@ -54,15 +43,23 @@ import {
   useBoardReads,
 } from "./board";
 import { SHELF } from "./board/board-words";
+import { AreaApps, connectTilesFor } from "./ConnectTile";
 import { nextFor } from "./next-moves";
-import { CARD_WIDTH, Noticed, TuneCard } from "./Noticed";
+import { CARD_WIDTH, Noticed } from "./Noticed";
 import { StartGallery } from "./StartGallery";
 import { subjectOf } from "./starter-subject";
-import { useAreaBrief } from "./area-brief";
 import { MOST_NEEDS, useArea } from "./use-area";
 import { useStartOrder } from "./use-start-order";
 import { WorkLine } from "./WorkLine";
-import { accountSentences, ALL_DONE, FIRST_RUN, allOf, SECTION, TUNE, workOf } from "./work-words";
+import {
+  accountSentences,
+  ALL_DONE,
+  allOf,
+  AREA_SUBTITLE,
+  FIRST_RUN,
+  SECTION,
+  workOf,
+} from "./work-words";
 
 /** The most acts `Done` shows. */
 const MOST_DONE = 3;
@@ -86,7 +83,6 @@ function AreaPage({ area }: { area: Area }) {
   const documents = useDocuments().data?.documents ?? [];
   const skillsRead = useSkills();
   const suggestionsRead = useRoutineSuggestions();
-  const brief = useAreaBrief(area.id);
   const offline = useReachNow() === "offline";
   const modelOff = useModelOff();
   const keysWait = useKeysWait();
@@ -102,24 +98,24 @@ function AreaPage({ area }: { area: Area }) {
     onFocus: gridFocus,
   } = useRovingList<HTMLDivElement>({ columns: true });
   const { ref: doneRef, onKeyDown: doneKeys, onFocus: doneFocus } = useRovingList<HTMLDivElement>();
-  const { ref: sideRef, onKeyDown: sideKeys, onFocus: sideFocus } = useRovingList<HTMLDivElement>();
   const {
     ref: wideRef,
     onKeyDown: wideKeys,
     onFocus: wideFocus,
   } = useRovingList<HTMLDivElement>({ columns: true });
+  const {
+    ref: appsRef,
+    onKeyDown: appsKeys,
+    onFocus: appsFocus,
+  } = useRovingList<HTMLDivElement>({ columns: true });
   const measure = useRef<HTMLUListElement>(null);
   const columns = useGridColumns(measure);
   const field = useRef<HTMLTextAreaElement>(null);
   const [box, setBox] = useState<BoxState>(EMPTY_BOX);
-  const [tuning, setTuning] = useState(false);
-  const tuneKey = useRef<HTMLButtonElement>(null);
   const startHere = useStartHere(area);
   const chats = useStore(useChatStores().sessions.$sessions).sessions;
   const boardReads = useBoardReads({ area, view });
   const boardHolds = holdsOf(boardReads);
-  // A list Atlas fills, opened from `Lists`, is the page's kept place, as Make's open piece is; one
-  // the engine no longer lists leaves the page as it was.
   const listId = useStore(navigator.$nav).view?.list || null;
   const openList = listId ? (boardReads.prospectLists?.find((l) => l.id === listId) ?? null) : null;
   const closeList = () => {
@@ -130,14 +126,11 @@ function AreaPage({ area }: { area: Area }) {
         ?.focus({ preventScroll: true }),
     );
   };
-  // The open list is no step of the history: the bar's Back closes it, as the × does.
   useScreenMeta(
     openList
       ? { crumbs: [[area.label], [openList.name]], back: closeList }
       : { crumbs: [[area.label]] },
   );
-  // The end review, Finance 1: with the board's `Money` shelf drawn, the account carries no money;
-  // the figures are said once, as tiles.
   const shelves = boardShelves(boardReads);
   const moneyOnBoard = shelves.money.length > 0;
 
@@ -158,9 +151,6 @@ function AreaPage({ area }: { area: Area }) {
       })
     : [];
   const disabled = offline || modelOff;
-  // Day one is a page with no need, nothing noticed, nothing on the board and nothing
-  // done, judged only once the needs and acts are read (`counted`). The account says it has
-  // nothing to show only then, when nothing at all is drawn below the box.
   const dayOne =
     view.counted &&
     view.needs.length === 0 &&
@@ -168,15 +158,23 @@ function AreaPage({ area }: { area: Area }) {
     !boardHolds &&
     acts.length === 0;
   useDayOneFocus(field, dayOne && !disabled);
-  // An app the right column already invites the user to connect is not offered again at
-  // the end of `Start something`. Day one draws no right column, so `Start something` offers it.
-  const invitedOnBoard = new Set(
-    dayOne
-      ? []
-      : [...shelves.moneyApps, ...shelves.channels]
-          .filter((app) => app.status === "off")
-          .map((app) => app.connector ?? app.id),
+
+  const shownOnShelf = new Set(
+    [...shelves.moneyApps, ...shelves.channels].map((app) => app.connector ?? app.id),
   );
+  const connectApps = connectTilesFor(area, ordered, connectors, shownOnShelf);
+  const channelApps =
+    shelves.channels.length > 0
+      ? [...shelves.channels, ...connectApps.map((item) => item.app)]
+      : [];
+  const moneyApps =
+    shelves.moneyApps.length > 0
+      ? [...shelves.moneyApps, ...connectApps.map((item) => item.app)]
+      : [];
+  const extraApps =
+    shelves.channels.length === 0 && shelves.moneyApps.length === 0 ? connectApps : [];
+  const hasScheduleOrRoutines = shelves.today.length > 0 || shelves.routines.length > 0;
+  const hasApps = channelApps.length > 0 || moneyApps.length > 0 || extraApps.length > 0;
 
   const choose = (starter: ListedStarter) => {
     setBox(boxWith(starter));
@@ -214,43 +212,28 @@ function AreaPage({ area }: { area: Area }) {
       </Page>
     );
   const needs = view.needs.slice(0, MOST_NEEDS);
-  const gallery = (wide: boolean) => (
-    <StartGallery
-      area={area}
-      starters={ordered}
-      connectors={connectors}
-      invitedOnBoard={invitedOnBoard}
-      documents={documents}
-      chats={chats}
-      files={boardReads.files}
-      subjectOf={(id) => subjectOf(id, boardReads)}
-      pinned={starts.pinned}
-      isNew={starts.isNew}
-      loading={skillsRead.isPending}
-      waits={disabled || keysWait}
-      wide={wide}
-      onPin={(starter) => starts.togglePin(starter.id)}
-      onStart={start}
-      onChoose={choose}
-    />
-  );
+  const subtitle = AREA_SUBTITLE[area.id];
+  const hasLiveWork =
+    !needsRead.bothListsRead ||
+    needs.length > 0 ||
+    openings.length > 0 ||
+    shelves.underWay.length > 0 ||
+    boardHolds ||
+    hasScheduleOrRoutines ||
+    acts.length > 0;
   return (
     <Page
-      title={area.label}
       measure="wide"
-      right={
-        brief && (
-          <Button
-            ref={tuneKey}
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={tuning}
-            onClick={() => setTuning((was) => !was)}
+      head={
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1
+            tabIndex={-1}
+            className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
           >
-            {TUNE.key}
-          </Button>
-        )
+            {area.label}
+          </h1>
+          {subtitle && <p className="m-0 text-body text-ink-3">{subtitle}</p>}
+        </div>
       }
     >
       <WorkLine
@@ -281,120 +264,144 @@ function AreaPage({ area }: { area: Area }) {
         data-area-page={area.id}
         role="region"
         aria-label={area.label}
-        className="flex flex-wrap items-start gap-8"
+        className="flex flex-col gap-8"
       >
-        <div data-area-work="" className="flex min-w-0 flex-[999_1_520px] flex-col gap-8">
-          {!needsRead.bothListsRead ? (
-            <div className={CARD_WIDTH}>
-              <Skeleton rows={3} height={54} />
-            </div>
-          ) : (
-            needs.length > 0 && (
-              <div ref={needsRef} onKeyDown={needsKeys} onFocus={needsFocus} className={CARD_WIDTH}>
-                {/* The rest of Needs you is `All N` at the label's right end, where Home's
-                    `All 17` sits, not a row under it, so the board's first row stays on the first
-                    screen. */}
-                <HomeSection
-                  label={SECTION.needs}
-                  count={view.needs.length}
-                  more={
-                    view.needs.length > needs.length
-                      ? { label: allOf(view.needs.length), go: () => navigator.go("approvals") }
-                      : undefined
-                  }
+        {hasLiveWork && (
+          <div data-area-work="" className="flex min-w-0 flex-col gap-8">
+            {!needsRead.bothListsRead ? (
+              <div className={CARD_WIDTH}>
+                <Skeleton rows={3} height={54} />
+              </div>
+            ) : (
+              needs.length > 0 && (
+                <div
+                  ref={needsRef}
+                  onKeyDown={needsKeys}
+                  onFocus={needsFocus}
+                  className={CARD_WIDTH}
                 >
-                  <NeedsList items={needs} startShut />
+                  <HomeSection
+                    label={SECTION.needs}
+                    count={view.needs.length}
+                    more={
+                      view.needs.length > needs.length
+                        ? { label: allOf(view.needs.length), go: () => navigator.go("approvals") }
+                        : undefined
+                    }
+                  >
+                    <NeedsList items={needs} startShut />
+                  </HomeSection>
+                </div>
+              )
+            )}
+            <div
+              ref={gridRef}
+              onKeyDown={gridKeys}
+              onFocus={gridFocus}
+              className="relative flex flex-col gap-8 empty:hidden"
+            >
+              <ul
+                ref={measure}
+                aria-hidden="true"
+                className={cn(
+                  GRID,
+                  "pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden",
+                )}
+              />
+              <Noticed area={area} openings={openings} columns={columns} />
+              <UnderWay running={shelves.underWay} progress={boardReads.progress} />
+              <AreaBoard area={area} view={view} />
+            </div>
+            {hasScheduleOrRoutines && (
+              <div
+                className={cn(
+                  "grid grid-cols-1 gap-4",
+                  shelves.today.length > 0 &&
+                    shelves.routines.length > 0 &&
+                    "min-[760px]:grid-cols-2",
+                )}
+              >
+                <TodaySide meetings={shelves.today} now={boardReads.now} />
+                <RoutinesSide routines={shelves.routines} now={boardReads.now} />
+              </div>
+            )}
+            {acts.length > 0 && (
+              <div ref={doneRef} onKeyDown={doneKeys} onFocus={doneFocus} className={CARD_WIDTH}>
+                <HomeSection label={SECTION.done}>
+                  <ul className={TRAIL_ROWS}>
+                    {acts.map((record) => (
+                      <TrailRow
+                        key={record.id}
+                        record={record}
+                        weight="acted"
+                        offline={offline}
+                        runOpen={false}
+                        selected={false}
+                        narrow={false}
+                        canOpen
+                        onOpen={() => navigator.go("trail", { id: record.id })}
+                        onCloseRun={() => undefined}
+                      />
+                    ))}
+                    <HomeMore words={ALL_DONE} onOpen={() => navigator.go("trail")} />
+                  </ul>
                 </HomeSection>
               </div>
-            )
-          )}
-          <div
-            ref={gridRef}
-            onKeyDown={gridKeys}
-            onFocus={gridFocus}
-            className="relative flex flex-col gap-8"
-          >
-            {/* An empty grid row, never seen, that says how many tiles a row holds. Placed out of
-                the column's flow, so it takes no gap (the fix round, item 1). */}
-            <ul
-              ref={measure}
-              aria-hidden="true"
-              className={cn(
-                GRID,
-                "pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden",
-              )}
-            />
-            {tuning && brief && (
-              <TuneCard
-                brief={brief}
-                onClose={() => {
-                  setTuning(false);
-                  tuneKey.current?.focus({ preventScroll: true });
-                }}
-              />
             )}
-            <Noticed area={area} openings={openings} columns={columns} />
-            <UnderWay running={shelves.underWay} progress={boardReads.progress} />
-            <AreaBoard area={area} view={view} />
           </div>
-          {acts.length > 0 && (
-            <div ref={doneRef} onKeyDown={doneKeys} onFocus={doneFocus} className={CARD_WIDTH}>
-              <HomeSection label={SECTION.done}>
-                <ul className={TRAIL_ROWS}>
-                  {acts.map((record) => (
-                    <TrailRow
-                      key={record.id}
-                      record={record}
-                      weight="acted"
-                      offline={offline}
-                      runOpen={false}
-                      selected={false}
-                      narrow={false}
-                      canOpen
-                      onOpen={() => navigator.go("trail", { id: record.id })}
-                      onCloseRun={() => undefined}
-                    />
-                  ))}
-                  <HomeMore words={ALL_DONE} onOpen={() => navigator.go("trail")} />
-                </ul>
-              </HomeSection>
-            </div>
-          )}
-        </div>
-        {/* One place in the page for Start something, so its kind and Find survive day one ending:
-            on day one the column takes a row of its own, the page's whole width, under the work. */}
+        )}
         <div
-          ref={dayOne ? wideRef : sideRef}
-          onKeyDown={dayOne ? wideKeys : sideKeys}
-          onFocus={dayOne ? wideFocus : sideFocus}
-          {...(dayOne ? { "data-area-wide": "" } : { "data-area-side": "" })}
-          className={cn(
-            "flex min-w-0 flex-col gap-5",
-            dayOne ? "grow basis-full" : "flex-[1_1_300px]",
-          )}
+          ref={wideRef}
+          onKeyDown={wideKeys}
+          onFocus={wideFocus}
+          data-area-wide=""
+          className="flex min-w-0 flex-col gap-5"
         >
-          {gallery(dayOne)}
-          {!dayOne && (
-            <>
-              <TodaySide meetings={shelves.today} now={boardReads.now} />
-              <AppsSide
-                id="channels"
-                label={SHELF.channels}
-                apps={shelves.channels}
-                offline={offline}
-                now={boardReads.now}
-              />
-              <AppsSide
-                id="moneyApps"
-                label={SHELF.moneyApps}
-                apps={shelves.moneyApps}
-                offline={offline}
-                now={boardReads.now}
-              />
-              <RoutinesSide routines={shelves.routines} now={boardReads.now} />
-            </>
-          )}
+          <StartGallery
+            area={area}
+            starters={ordered}
+            connectors={connectors}
+            documents={documents}
+            chats={chats}
+            files={boardReads.files}
+            subjectOf={(id) => subjectOf(id, boardReads)}
+            pinned={starts.pinned}
+            isNew={starts.isNew}
+            loading={skillsRead.isPending}
+            waits={disabled || keysWait}
+            onPin={(starter) => starts.togglePin(starter.id)}
+            onStart={start}
+            onChoose={choose}
+          />
         </div>
+        {hasApps && (
+          <div
+            ref={appsRef}
+            onKeyDown={appsKeys}
+            onFocus={appsFocus}
+            className="flex min-w-0 flex-col gap-6"
+          >
+            <AppsSide
+              id="channels"
+              label={SHELF.channels}
+              apps={channelApps}
+              offline={offline}
+              now={boardReads.now}
+            />
+            <AppsSide
+              id="moneyApps"
+              label={SHELF.moneyApps}
+              apps={moneyApps}
+              offline={offline}
+              now={boardReads.now}
+            />
+            <AreaApps
+              area={area}
+              apps={extraApps}
+              onOpen={(app) => navigator.go("connectors", { id: app.connector ?? app.id })}
+            />
+          </div>
+        )}
       </div>
     </Page>
   );

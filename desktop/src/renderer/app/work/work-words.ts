@@ -65,14 +65,8 @@ export const waitOnYou = (names: readonly string[]) =>
 export const forMeeting = (title: string) => `For ${title}`;
 export const CONNECT = "Connect";
 export const allOf = (n: number) => `All ${n}`;
-
-export const TUNE = {
-  key: "Tune",
-  heading: "What to bring you here",
-  placeholder: "Tell Atlas what to bring you here",
-  cancel: "Cancel",
-  save: "Save",
-} as const;
+export const SHOW_FEWER = "Show fewer";
+export const appsFor = (area: Pick<Area, "label">) => `Apps for ${area.label}`;
 
 export const ALL_DONE = "All";
 
@@ -97,6 +91,14 @@ export const WORK = {
   onIt: "Atlas is on it",
   failed: "its work",
 } as const;
+
+/** Concise one-line subtitle under an area page's title, matching Make. */
+export const AREA_SUBTITLE: Readonly<Partial<Record<AreaId, string>>> = {
+  sales: "Deals, outreach, and buyer follow-ups.",
+  marketing: "Plans, campaigns, content, and competitor reads.",
+  finance: "Cash forecast, spend tracking, and books.",
+  operations: "Open items, vendors, scheduling, and routines.",
+};
 
 /** What each area does, one fixed sentence on its card. */
 export const AREA_ABOUT: Readonly<Partial<Record<AreaId, string>>> = {
