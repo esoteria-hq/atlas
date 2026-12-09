@@ -59,8 +59,9 @@ export function SessionPage() {
   }, [named, state.sessionId, navigator]);
   const list = useStore(sessions.$sessions);
   const known = [...list.sessions, ...(list.found ?? [])];
-  const entry = known.find((s) => s.id === state.sessionId) ?? null;
-  const title = entry?.title ?? nav.view?.title ?? "";
+  const entry = list.sessions.find((s) => s.id === state.sessionId) ?? null;
+  const title =
+    entry?.title ?? known.find((s) => s.id === state.sessionId)?.title ?? nav.view?.title ?? "";
   useScreenMeta({ crumbs: [["Chats"], [title || NEW_CHAT]] });
   const started = state.messages.some((message) => message.role === "rep");
   const shownReach = useShownReach();
@@ -200,7 +201,7 @@ export function SessionPage() {
                   used={usedComputer}
                 />
               </div>
-              {entry && <SessionAreaPicker session={entry} />}
+              {entry && <SessionAreaPicker sessionId={entry.id} area={entry.area} />}
               {started && <span className="sr-only">You asked Atlas</span>}
             </header>
             {/* The out-of-date words, quiet, and never beside the top bar's offline line (a loss is said
