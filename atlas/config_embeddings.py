@@ -1,13 +1,18 @@
 """Embedding settings: which embedding model `config.yaml`'s `embeddings: model:` chooses, and
 the safe fallback to `None` (static skill list) whenever no chosen model is downloaded or keyed."""
 
+import json
 import logging
 import os
+import tempfile
 from typing import Any, Literal, cast
+
+import yaml
 
 from atlas import embedding_models, key_file, local_embeddings, paths
 from atlas.config_file import load
 from atlas.config_profile import self_hosted
+from atlas.config_text import replace_setting
 from atlas.embedding_models import (
     OFF,
     CloudEmbeddingModel,
@@ -65,6 +70,30 @@ def active_embedding_model() -> EmbeddingModel | None:
         if local_embeddings.on_disk(model) is not None:
             return model
     return None
+
+
+def save_embedding_model(model_id: str) -> None:
+    """Use the embedding model `model_id` names from now on (`"off"` keeps the static skill list),
+    in `embeddings:` beside any other embedding settings."""
+    path = paths.config_file()
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    value = json.dumps({**_embeddings(), "model": model_id})
+    try:
+        updated = replace_setting(text, "embeddings", value)
+    except yaml.YAMLError as error:
+        raise ValueError("config.yaml's embeddings wasn't saved: it can't be read back.") from error
+    if updated == text:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=".config.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(updated)
+        os.replace(temp_name, path)
+    except BaseException:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
+        raise
 
 
 def _embeddings() -> dict[str, Any]:

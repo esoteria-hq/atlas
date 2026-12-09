@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from atlas import config, config_embeddings, embedding_models, local_embeddings
+from atlas import config_embeddings, embedding_models, local_embeddings
 from atlas.embedding_models import (
     BGE_BASE,
     BGE_SMALL,
@@ -148,19 +148,19 @@ def test_config_embeddings_fallback_and_selection(
     assert config_embeddings.active_embedding_model() is None
 
     # Explicit "off" keeps embeddings off even when a local model is on disk
-    config.save_embedding_model(OFF)
+    config_embeddings.save_embedding_model(OFF)
     assert config_embeddings.explicit_embedding_model() == OFF
     assert config_embeddings.active_embedding_model() is None
 
     # Explicit cloud model works on self-hosted when keyed, falls back to None when unkeyed
     monkeypatch.setattr(config_embeddings, "self_hosted", lambda: True)
-    config.save_embedding_model(OPENAI_SMALL.id)
+    config_embeddings.save_embedding_model(OPENAI_SMALL.id)
     assert config_embeddings.active_embedding_model() == OPENAI_SMALL
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert config_embeddings.active_embedding_model() is None
 
     # Explicit local model falls back to None if missing on disk, activates once present
-    config.save_embedding_model(BGE_BASE.id)
+    config_embeddings.save_embedding_model(BGE_BASE.id)
     assert config_embeddings.active_embedding_model() is None
 
     def _fake_on_disk(m: LocalEmbeddingModel) -> local_embeddings.InstalledEmbedding | None:

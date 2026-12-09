@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from atlas import config, config_embeddings, embedding_models, local_embeddings, provider_keys
+from atlas import config_embeddings, embedding_models, local_embeddings, provider_keys
 from atlas.api.contracts.embeddings import (
     CloudEmbeddingModelView,
     EmbeddingActiveMode,
@@ -53,7 +53,7 @@ async def get(connection: RpcConnection, __: EmbeddingsGetParams) -> EmbeddingsV
 async def choose(connection: RpcConnection, params: EmbeddingModelParams) -> EmbeddingsView:
     downloads = connection.accounts.embedding_downloads
     if params.model == OFF:
-        config.save_embedding_model(OFF)
+        config_embeddings.save_embedding_model(OFF)
         return view(downloads)
     model = embedding_models.choice(params.model)
     if model is None:
@@ -65,7 +65,7 @@ async def choose(connection: RpcConnection, params: EmbeddingModelParams) -> Emb
             RpcErrorCode.INVALID_PARAMS,
             f"Add your {model.provider.name} key before Atlas uses it.",
         )
-    config.save_embedding_model(model.id)
+    config_embeddings.save_embedding_model(model.id)
     return view(downloads)
 
 
@@ -115,7 +115,7 @@ async def save_key(connection: RpcConnection, params: EmbeddingSaveKeyParams) ->
         if typed_key is not None:
             provider_keys.save(model.key, key)
         if params.model is not None:
-            config.save_embedding_model(model.id)
+            config_embeddings.save_embedding_model(model.id)
     return EmbeddingKeyResult(works=check.works, said=check.said, embeddings=view(downloads))
 
 
@@ -138,7 +138,7 @@ async def remove_key(connection: RpcConnection, params: EmbeddingProviderParams)
     provider_keys.remove(model.key)
     explicit = config_embeddings.explicit_embedding_model()
     if isinstance(explicit, CloudEmbeddingModel) and explicit.provider == model.provider:
-        config.save_embedding_model(OFF)
+        config_embeddings.save_embedding_model(OFF)
     return view(downloads)
 
 

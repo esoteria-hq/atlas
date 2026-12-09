@@ -511,13 +511,6 @@ def save_speech_model(model_id: str) -> None:
     save_line("voice", json.dumps({**kept, "speech_model": model_id}))
 
 
-def save_embedding_model(model_id: str) -> None:
-    """Use the embedding model `model_id` names from now on (`"off"` keeps the static skill list),
-    in `embeddings:` beside any other embedding settings."""
-    embeddings = _section(_load(paths.config_file()), "embeddings")
-    save_line("embeddings", json.dumps({**embeddings, "model": model_id}))
-
-
 def save_model_allowance(*, used_up: bool) -> None:
     """The builder's word on this profile's Model allowance (`model_allowance_used_up`), written
     as the profile's user (`atlas model-allowance`)."""
