@@ -13,13 +13,15 @@ import type { ClearableGrant, GrantPorts, HelperSwitch } from "./grants";
 import { grantsNow, type Helper } from "./helper";
 import { askMicrophone, microphoneStatus } from "./mic-ask";
 
-const TCC_SERVICE: Record<ClearableGrant, string> = {
-  accessibility: "Accessibility",
-  input_monitoring: "ListenEvent",
-  screen_recording: "ScreenCapture",
-  meeting_audio: "AudioCapture",
-  full_disk_access: "SystemPolicyAllFiles",
+const TCC_SERVICES: Record<ClearableGrant, readonly string[]> = {
+  accessibility: ["Accessibility", "PostEvent"],
+  input_monitoring: ["ListenEvent"],
+  screen_recording: ["ScreenCapture"],
+  meeting_audio: ["AudioCapture"],
+  full_disk_access: ["SystemPolicyAllFiles"],
 };
+
+export const tccServicesFor = (key: ClearableGrant): readonly string[] => TCC_SERVICES[key];
 
 /** A prompt waits for the user; past this the ask gives up and the window reads again. */
 const AUTOMATION_ASK_MS = 125_000;
@@ -84,12 +86,20 @@ function clearSwitch(key: ClearableGrant): Promise<void> {
       "plutil",
       ["-extract", "CFBundleIdentifier", "raw", "-o", "-", info],
       { windowsHide: true },
-      (error, id) => {
+      async (error, id) => {
         const bundleId = id.trim();
         if (error || !bundleId) return resolve();
-        execFile("tccutil", ["reset", TCC_SERVICE[key], bundleId], { windowsHide: true }, () =>
-          resolve(),
+        await Promise.all(
+          tccServicesFor(key).map(
+            (service) =>
+              new Promise<void>((done) => {
+                execFile("tccutil", ["reset", service, bundleId], { windowsHide: true }, () =>
+                  done(),
+                );
+              }),
+          ),
         );
+        resolve();
       },
     );
   });
