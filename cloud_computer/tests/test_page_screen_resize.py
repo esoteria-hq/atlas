@@ -6,7 +6,10 @@ from typing import Any, cast
 import pytest
 
 from cloud_computer.browsers import Browsers
-from cloud_computer.page_screen import _PageScreen, _Viewer  # pyright: ignore[reportPrivateUsage]
+from cloud_computer.page_screen import (
+    _PageScreen,  # pyright: ignore[reportPrivateUsage] - test exercises _PageScreen directly
+    _Viewer,  # pyright: ignore[reportPrivateUsage] - test inspects viewer frame queue directly
+)
 from cloud_computer.page_screen_frames import View
 from cloud_computer.page_screen_lens import Fit, PageLens, Sight
 
@@ -88,19 +91,19 @@ async def test_aim_stops_screencast_before_clearing_device_metrics_on_resize() -
 @pytest.mark.anyio
 async def test_capture_settled_drops_stale_png_when_view_changes_during_capture() -> None:
     screen = _PageScreen.__new__(_PageScreen)
-    screen._seq = 1  # pyright: ignore[reportPrivateUsage]
-    screen._view = View(width=500, height=700, scale=2.0, keys="mac")  # pyright: ignore[reportPrivateUsage]
+    screen._seq = 1  # pyright: ignore[reportPrivateUsage] - seeds initial frame sequence
+    screen._view = View(width=500, height=700, scale=2.0, keys="mac")  # pyright: ignore[reportPrivateUsage] - seeds initial viewport
     viewer = _Viewer(cast(Any, _FakeSocket()))
-    screen._viewers = {viewer}  # pyright: ignore[reportPrivateUsage]
+    screen._viewers = {viewer}  # pyright: ignore[reportPrivateUsage] - attaches fake viewer
     started, release = asyncio.Event(), asyncio.Event()
-    screen._lens = cast(Any, _SlowCrispLens(started, release))  # pyright: ignore[reportPrivateUsage]
-    screen._capturing_crisp = False  # pyright: ignore[reportPrivateUsage]
-    screen._last_crisp = None  # pyright: ignore[reportPrivateUsage]
-    screen._settle_task = None  # pyright: ignore[reportPrivateUsage]
-    screen._nudged = asyncio.Event()  # pyright: ignore[reportPrivateUsage]
-    screen._browsers = cast(Browsers, object())  # pyright: ignore[reportPrivateUsage]
+    screen._lens = cast(Any, _SlowCrispLens(started, release))  # pyright: ignore[reportPrivateUsage] - injects slow crisp capture
+    screen._capturing_crisp = False  # pyright: ignore[reportPrivateUsage] - seeds capture flag
+    screen._last_crisp = None  # pyright: ignore[reportPrivateUsage] - seeds cached crisp frame
+    screen._settle_task = None  # pyright: ignore[reportPrivateUsage] - seeds settle task slot
+    screen._nudged = asyncio.Event()  # pyright: ignore[reportPrivateUsage] - seeds follow nudge event
+    screen._browsers = cast(Browsers, object())  # pyright: ignore[reportPrivateUsage] - satisfies attribute access
 
-    capture = asyncio.create_task(screen._capture_settled(1))  # pyright: ignore[reportPrivateUsage]
+    capture = asyncio.create_task(screen._capture_settled(1))  # pyright: ignore[reportPrivateUsage] - triggers settled capture directly
     await asyncio.wait_for(started.wait(), timeout=2.0)
 
     screen.viewed(View(width=1180, height=620, scale=2.0, keys="mac"))
@@ -108,4 +111,4 @@ async def test_capture_settled_drops_stale_png_when_view_changes_during_capture(
     await capture
 
     assert viewer.frame is None
-    assert screen._last_crisp is None  # pyright: ignore[reportPrivateUsage]
+    assert screen._last_crisp is None  # pyright: ignore[reportPrivateUsage] - asserts stale crisp frame was dropped

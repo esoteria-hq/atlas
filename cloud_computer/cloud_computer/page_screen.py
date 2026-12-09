@@ -22,7 +22,6 @@ from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import cast, get_args
-from urllib.parse import urlsplit
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
@@ -72,6 +71,7 @@ from cloud_computer.page_screen_frames import (
 from cloud_computer.page_screen_keys import chrome_key, pointer_modifiers
 from cloud_computer.page_screen_lens import Fit, PageLens, Sight
 from cloud_computer.page_screen_media import cut_to as _cut_to
+from cloud_computer.page_screen_media import openable as openable
 
 _LOG = logging.getLogger(__name__)
 
@@ -352,6 +352,9 @@ class _PageScreen:
         return not self._viewers
 
     def viewed(self, view: View) -> None:
+        if view != self._view:
+            self._cancel_settle()
+            self._last_crisp = None
         self._view = view
         self._nudged.set()
 
@@ -639,11 +642,12 @@ class _PageScreen:
             self._settle_task = asyncio.create_task(self._capture_settled(seq))
 
     async def _capture_settled(self, expected_seq: int) -> None:
+        expected_view = self._view
         try:
             await asyncio.sleep(_SETTLE_DELAY)
         except asyncio.CancelledError:
             return
-        if self._seq != expected_seq or not self._viewers:
+        if self._seq != expected_seq or self._view != expected_view or not self._viewers:
             return
         lens = self._lens
         if lens is None or lens.dialog_open:
@@ -653,10 +657,16 @@ class _PageScreen:
             png = await lens.capture_crisp()
         finally:
             self._capturing_crisp = False
-        if png is None or len(png) > MAX_PNG or not self._viewers:
+        if (
+            png is None
+            or len(png) > MAX_PNG
+            or not self._viewers
+            or self._seq != expected_seq
+            or self._view != expected_view
+        ):
             return
         try:
-            encoded = encode(CrispFrame(self._seq, png))
+            encoded = encode(CrispFrame(expected_seq, png))
         except FrameRefused:
             return
         self._last_crisp = encoded
@@ -782,17 +792,3 @@ class _PageScreen:
     async def _carried(self, url: str) -> bool:
         proxy = self._browsers.proxy
         return proxy is None or await proxy.carries(url)
-
-
-def openable(url: str) -> bool:
-    """A web address the bar may open: http or https, with a host and no name or password."""
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return False
-    return (
-        parts.scheme in ("http", "https")
-        and bool(parts.hostname)
-        and parts.username is None
-        and parts.password is None
-    )

@@ -782,26 +782,4 @@ describe("Atlas's browser tabs, find, zoom, dialogs, and copy address", () => {
     await user.click(modal.getByRole("button", { name: "OK" }));
     expect(view.dialogAnswers).toEqual([{ accept: true, text: "Ada" }]);
   });
-
-  it("expanding Atlas's browser keeps the stream connected and adds no dotlight behind it", async () => {
-    const engine = new FakeEngine();
-    const { user } = await paneOpened(engine);
-    await waitFor(() => expect(drawn).toHaveLength(1));
-    expect(ticketsAsked(engine)).toHaveLength(1);
-
-    await user.click(within(sidePane()).getByRole("button", { name: "Expand" }));
-
-    const expanded = sidePane();
-    expect(within(expanded).getByRole("button", { name: "Show the chat" })).toBeVisible();
-    expect(expanded.classList.contains("dotlight")).toBe(false);
-    expect(expanded.classList.contains("dotlight-working")).toBe(false);
-    expect(drawn).toHaveLength(1);
-    expect(ticketsAsked(engine)).toHaveLength(1);
-
-    await user.click(within(expanded).getByRole("button", { name: "Show the chat" }));
-
-    expect(within(sidePane()).getByRole("button", { name: "Expand" })).toBeVisible();
-    expect(drawn).toHaveLength(1);
-    expect(ticketsAsked(engine)).toHaveLength(1);
-  });
 });

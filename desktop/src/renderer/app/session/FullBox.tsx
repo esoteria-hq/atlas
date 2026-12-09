@@ -49,7 +49,7 @@ export function FullBox({
     return () => window.removeEventListener("keydown", onKey);
   }, [onBeside]);
   return (
-    <div data-full-box="" className="flex flex-none flex-col pt-3 [&_form]:mb-3">
+    <div data-full-box="" className="flex flex-none flex-col bg-paper pt-2 [&_form]:mb-2">
       <div className={cn(READ_COLUMN, "flex flex-col gap-2 empty:hidden")}>
         {working && (
           <div className="px-1">
