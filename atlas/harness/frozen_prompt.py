@@ -62,11 +62,14 @@ def _working(
     return names - off_the_line(names, devices, asked=False)
 
 
-def prompt_size(database: sqlite3.Connection, kind: RunKind) -> PromptSize:
+def prompt_size(
+    database: sqlite3.Connection, kind: RunKind, *, users_own: bool | None = None
+) -> PromptSize:
     """The prompt a session of `kind` is built with: follows the model its calls go out on
     (`model_keys.prompt_size`) — full on every API provider and subscription, slim on the user's
     own local model server so background runs stay inside local context windows."""
-    return model_keys.prompt_size(database, background=not kind.users_chat)
+    background = (not users_own) if users_own is not None else (not kind.users_chat)
+    return model_keys.prompt_size(database, background=background)
 
 
 def frozen_size(database: sqlite3.Connection, session_id: str) -> PromptSize:
@@ -150,7 +153,7 @@ def frozen(
                 surface=surface,
             )
         kind = kind_of(toolset, subagent[0], subagent=parent_id is not None)
-        size = prompt_size(database, kind)
+        size = prompt_size(database, kind, users_own=users_own)
         tools, catalog = kind_tools(
             kind,
             working=_working(database, kind, devices),
@@ -178,7 +181,11 @@ def frozen(
         freeze_system_prompt(database, session_id, prompt)
         set_prompt_version(database, session_id, prompt_version(size))
         return prompt, tools
-    size = prompt_size(database, kind_of(toolset, subagent[0], subagent=parent_id is not None))
+    size = prompt_size(
+        database,
+        kind_of(toolset, subagent[0], subagent=parent_id is not None),
+        users_own=users_own,
+    )
     _refreshed(
         database,
         session_id,
@@ -220,7 +227,7 @@ def _refreshed(
         subagent_type or (task.subagent_type if task else None),
         subagent=bool(parent_id or (task and task.parent_id)),
     )
-    size = prompt_size(database, kind)
+    size = prompt_size(database, kind, users_own=users_own)
     tools, catalog = kind_tools(
         kind,
         pinned=pinned,
@@ -260,6 +267,14 @@ def rebuilt(
         subagent[0] or (task.subagent_type if task else None),
         subagent=parent_id is not None,
     )
+    users_own = pinned_for_the_user(
+        database,
+        session_id,
+        trigger=session.source,
+        toolset=kind.toolset,
+        parent_id=parent_id or (task.parent_id if task else None),
+        from_atlas=False,
+    )
     return build_system_prompt(
         kind=kind,
         trigger=session.source,
@@ -272,7 +287,7 @@ def rebuilt(
         readonly=subagent[1] or bool(task and task.readonly),
         connected=connected_connectors(database),
         chat_facts=chat_facts(database),
-        size=prompt_size(database, kind),
+        size=prompt_size(database, kind, users_own=users_own),
         **_home(database, session_id, datetime.fromtimestamp(session.started_at, UTC)),
     )
 

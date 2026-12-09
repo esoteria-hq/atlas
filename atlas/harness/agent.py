@@ -492,9 +492,10 @@ class Agent:
             if not is_background
             else self._language_model.effort.background_run
         )
+        uses_bg = is_background and not run_kind.started_by_the_user(self._connection, task)
         transport = (
             self._bg_transport
-            if is_background and model == self._language_model.model
+            if uses_bg and model == self._language_model.model
             else self._transport_for(model)
         )
         return run_turns(

@@ -198,7 +198,21 @@ _ADDED: dict[str, frozenset[str]] = {
     "rolodex_check": frozenset(ROLODEX_CHECK),
     "first_discovery": frozenset({"PublishFirstDiscovery", "UpdateOpenItems"}),
     "sign_in": frozenset(SIGNING_IN),
-    "child": DRIVES_THE_USERS_COMPUTER,
+    "child": DRIVES_THE_USERS_COMPUTER
+    | frozenset(
+        {
+            "OpenUrl",
+            "ReadPageElements",
+            "ClickElement",
+            "TypeIntoElement",
+            "WaitForPage",
+            "Shell",
+            "SearchFiles",
+            "WriteFile",
+            "EditFile",
+            "PublishFile",
+        }
+    ),
 }
 DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT)
 
