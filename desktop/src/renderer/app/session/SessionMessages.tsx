@@ -13,6 +13,7 @@ import { useStore } from "@nanostores/react";
 import { $aims, $target, unlight } from "../../store/voice";
 import { useNavigator } from "../../store/nav";
 import { useChatArrivesLit } from "../shell/lit-in-view";
+import { AttachedCardInvite } from "./AttachedCardView";
 import { NewChatInvite } from "./new-chat-invite";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -229,7 +230,13 @@ export function SessionMessages({
           <div data-log-column="" className={cn(READ_COLUMN, "flex flex-col gap-3.5")}>
             {above}
             {messages.length === 0 &&
-              (opening ? <Opening /> : !hasAttachedCard && <NewChatInvite />)}
+              (opening ? (
+                <Opening />
+              ) : hasAttachedCard ? (
+                <AttachedCardInvite />
+              ) : (
+                <NewChatInvite />
+              ))}
             {messages.map(drawMessage)}
             {after}
           </div>

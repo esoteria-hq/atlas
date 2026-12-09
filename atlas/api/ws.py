@@ -165,7 +165,6 @@ from atlas.store import (
     chat_areas,
     chat_list,
     comebacks,
-    display_metadata,
     mac_shell_jobs,
     run_marks,
     sent_messages,
@@ -258,10 +257,7 @@ def _model_words(
 ) -> str | None:
     heard = as_heard(connection.database, params.text, params.on_screen)
     selected = as_selected(connection.database, heard or params.text, params.canvas_selection)
-    base = selected or heard
-    if card_context is None:
-        return base
-    return f"{base or params.text}\n\n{card_context.model_block}"
+    return executions.with_card(selected or heard, params.text, card_context)
 
 
 async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> PromptSubmitResult:
@@ -271,11 +267,7 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
     _refuse_other_sources(connection, session.id)
     async with session.arrival_order:
         files = await message_files.carried(connection, session.id, params.file_ids)
-        card_context = (
-            await executions.chat_context(connection, params.execution_id)
-            if params.execution_id is not None
-            else None
-        )
+        card_context = await executions.chat_context(connection, params.execution_id)
         if not session.running:
             return _start_run(connection, session, params, files, card_context)
         if params.truncate_before_message_id is not None:
@@ -299,15 +291,7 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
         client_message_id=params.client_message_id,
         input_kind="spoken" if params.on_screen is not None else "typed",
     )
-    if card_context is not None:
-        display_metadata.attach_card(
-            connection.database, result.message_id, card_context.execution_id
-        )
-        with transaction(connection.database):
-            connection.database.execute(
-                "UPDATE execution_cards SET discussion_session_id = ? WHERE task_id = ?",
-                (session.id, card_context.execution_id),
-            )
+    executions.link_chat(connection.database, session.id, result.message_id, card_context)
     return result
 
 
@@ -356,16 +340,9 @@ def _start_run(
             chat_areas.started_from(
                 connection.database, session.id, area=session.area, starter=session.starter
             )
-            if card_context is not None:
-                display_metadata.attach_card(
-                    connection.database, run.message_id, card_context.execution_id
-                )
-                connection.database.execute(
-                    "UPDATE execution_cards SET discussion_session_id = ? WHERE task_id = ?",
-                    (session.id, card_context.execution_id),
-                )
-                if session.area is None and card_context.area is not None:
-                    chat_areas.place(connection.database, session.id, card_context.area)
+            executions.link_chat(
+                connection.database, session.id, run.message_id, card_context, session.area
+            )
             if params.client_message_id is not None:
                 sent_messages.record(
                     connection.database,
@@ -447,25 +424,9 @@ async def _session_history(
     now = connection.accounts.clock().timestamp()
     grouped = chat_grouping(connection.database, params.session_id, now=now)
     came = history_comebacks(connection.database, params.session_id, grouped, now=now)
-    shown = grouped(messages, comebacks=came)
-    attached = {
-        message.id: card
-        for message in messages
-        if message.role == "user"
-        and message.display_metadata.execution_id
-        and (
-            card := executions.attached_card(
-                connection.database, message.display_metadata.execution_id
-            )
-        )
-    }
-    if attached:
-        shown = [
-            entry.model_copy(update={"card": attached[entry.id]})
-            if entry.role == "rep" and entry.id in attached
-            else entry
-            for entry in shown
-        ]
+    shown = executions.with_attached_cards(
+        connection.database, grouped(messages, comebacks=came), messages
+    )
     return SessionHistoryResult(
         messages=message_files.with_files(connection, shown),
         older=older,

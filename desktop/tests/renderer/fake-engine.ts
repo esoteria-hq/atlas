@@ -659,9 +659,7 @@ export class FakeEngine extends FakeWorkEngine {
           message: "Atlas is still answering in this session: wait for the reply, then delete it.",
         });
       this.discard(session_id);
-      for (const [id, card] of this.executions)
-        if (card.chat_session_id === session_id)
-          this.executions.set(id, { ...card, chat_session_id: null });
+      this.work.unlinkChat(session_id);
       answer({});
     },
     "session.interrupt": ({ session_id }, { answer, refuse }) => {
@@ -704,27 +702,14 @@ export class FakeEngine extends FakeWorkEngine {
       const refusal = this.stored.truncate(session_id, replacing, params.confirm_truncate ?? false);
       if (refusal) return refuse(refusal);
     }
-    const attachedWork = params.execution_id ? this.executions.get(params.execution_id) : undefined;
-    if (params.execution_id && !attachedWork)
+    const card = params.execution_id
+      ? this.work.attachToChat(params.execution_id, session_id)
+      : null;
+    if (params.execution_id && !card)
       return refuse({
         code: RPC_ERROR_CODES.INVALID_PARAMS,
         message: "This card is no longer kept.",
       });
-    const card = attachedWork
-      ? {
-          execution_id: attachedWork.id,
-          title: attachedWork.title,
-          about: attachedWork.about,
-          summary:
-            attachedWork.communication ??
-            (attachedWork.origin.kind === "routine" && attachedWork.task.status === "completed"
-              ? (attachedWork.task.result ?? "")
-              : ""),
-          your_move: attachedWork.your_move ?? "",
-        }
-      : null;
-    if (attachedWork)
-      this.executions.set(attachedWork.id, { ...attachedWork, chat_session_id: session_id });
     const run = new FakeRun(this, session_id, text, replacing);
     session.run = run;
     session.sockets.add(socket);
