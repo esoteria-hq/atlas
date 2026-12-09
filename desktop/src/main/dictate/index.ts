@@ -1,7 +1,7 @@
 // Dictate on this computer: its gesture and take controller, the voice socket, the clipboard
 // fallback.
 import { randomUUID } from "node:crypto";
-import { ClipboardItem, clipboard } from "electron";
+import { type ClipboardBookmark, ClipboardItem, clipboard } from "electron";
 import type { CapsuleWindow } from "../capsule";
 import { readConnection } from "../connection";
 import type { KeyPort } from "../global-key";
@@ -47,7 +47,7 @@ export function startDictate(shared: {
   return { gesture, controller };
 }
 
-export const electronClipboard = createElectronClipboard(
+export const electronClipboard = createElectronClipboard<Blob | ClipboardBookmark, ClipboardItem>(
   clipboard,
   (data) => new ClipboardItem(data),
 );
