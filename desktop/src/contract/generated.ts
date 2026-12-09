@@ -4790,7 +4790,8 @@ export type DesktopBeatKind =
   | "compose.answered"
   | "compose.typed"
   | "compose.failed"
-  | "desktop.error";
+  | "desktop.error"
+  | "desktop.long_frame";
 
 export interface DesktopBeat {
   kind: DesktopBeatKind;

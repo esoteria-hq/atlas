@@ -8,7 +8,7 @@ export const pages = {
   grants: { loads: "first-chunk", view: LetAtlasBackIn },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     onboarding: typeof pages.onboarding;
     grants: typeof pages.grants;

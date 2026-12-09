@@ -96,7 +96,12 @@ export async function saveCanvasPdf(
 
 export function answerCanvases(pages: SealedPages, downloads: () => string): void {
   const serve = ({ module, theme, sources, pictures }: ShownCanvas) =>
-    pages.serve(canvasPage(canvasRuntime(), module, theme, { sources, pictures }));
+    pages.serve(
+      canvasPage(canvasRuntime(), module, theme, {
+        ...(sources !== undefined && { sources }),
+        ...(pictures !== undefined && { pictures }),
+      }),
+    );
   answer(canvasesEdge, {
     serve: (_event, canvas: unknown) => {
       if (!isShownCanvas(canvas)) throw new Error("Not a Canvas.");

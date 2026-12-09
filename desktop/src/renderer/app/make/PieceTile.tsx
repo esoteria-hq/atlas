@@ -1,29 +1,28 @@
-// One piece in Make's gallery: a button in a 4:3 cell showing the picture whole, or a cover.
-import { useQuery } from "@tanstack/react-query";
+// One piece in Make's gallery: a clean two-tone paper cover, or a full-bleed picture card with an
+// integrated paper footer.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ArtifactView } from "../../../contract/generated";
-import { AGAIN_IF_UNANSWERED, unanswered } from "../../api/read-again";
+import { openFile } from "../../api/published-files";
 import { useSources } from "../../api/sources";
 import { Icon, type IconName } from "../../components/icon";
+import { Button } from "../../components/ui/button";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { agoOf } from "../../lib/time";
 import { cn } from "../../lib/utils";
+import { downloadFile } from "../files/download";
+import { sizeOf } from "../files/file-words";
 import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
-import { sizeOf } from "../files/file-words";
-import { parseDelimited } from "../files/TextViews";
 import { KIND_MARK } from "./kinds";
-import { versionsWords } from "./make-words";
+import { MAKE_WORDS, PIECE_KIND_WORD, versionShort } from "./make-words";
 import { type Piece, titleOf } from "./pieces";
 
 /** Make's grid of tiles, which the area boards share. */
-export const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4 p-0";
+export const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 p-0";
 export const CELL = "aspect-[4/3] w-full overflow-hidden rounded-[10px]";
+const COVER_CELL = CELL;
 export const AT_REST = "shadow-(--shadow-line)";
 export const COVER_AT_REST = "shadow-(--shadow-card)";
-
-export const COVER_INSET =
-  "relative mt-2.5 flex min-h-[72px] flex-1 flex-col overflow-hidden rounded-md bg-paper shadow-(--shadow-line)";
 
 type MaybeThumbnail = ArtifactView & { thumbnail?: unknown };
 const thumbnailOf = (file: MaybeThumbnail): string | null =>
@@ -57,22 +56,32 @@ export function PieceTile({
   onOpen: (piece: Piece) => void;
   arrived?: boolean;
 }) {
+  const sources = useSources();
   const face = piece.versions[0];
   const [pointer, setPointer] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [saving, setSaving] = useState(false);
   if (!face) return null;
   const raised = pointer || focused;
   const title = titleOf(face.name);
   const age = agoOf(face.created_at * 1000, new Date(now));
-  const caption = [
-    versionsWords(piece.versions.length),
-    showSize && face.size ? sizeOf(face.size) : null,
-  ].filter(Boolean);
+  const versionTag = versionShort(piece.versions.length);
+  const sizeLabel = face.size ? sizeOf(face.size) : null;
+  const meta = [age, sizeLabel].filter(Boolean).join(" · ");
+  const pictureMeta = [PIECE_KIND_WORD.picture, age, showSize ? sizeLabel : null]
+    .filter(Boolean)
+    .join(" · ");
+  const isPicture = piece.kind === "picture";
+  const download = async () => {
+    setSaving(true);
+    await downloadFile(sources, openFile(face));
+    setSaving(false);
+  };
   return (
     <li
       data-arrived={arrived || undefined}
       className={cn(
-        "flex min-w-0 flex-col gap-1 [contain-intrinsic-size:auto_220px] [content-visibility:auto] [overflow-clip-margin:8px]",
+        "group/tile relative flex min-w-0 flex-col [contain-intrinsic-size:auto_190px] [content-visibility:auto] [overflow-clip-margin:8px]",
         arrived && "animate-open motion-reduce:animate-none",
       )}
     >
@@ -90,139 +99,151 @@ export function PieceTile({
         className="block w-full rounded-[10px] text-left outline-offset-2"
       >
         <span
-          className={cn(
-            CELL,
-            "group/cell relative block",
-            raised
-              ? "raise"
-              : piece.kind === "picture"
-                ? // A picture whose bytes failed is drawn as its cover, so it wears a cover's edge.
-                  cn(AT_REST, "has-[[data-cover]]:shadow-(--shadow-card)")
-                : COVER_AT_REST,
-          )}
+          className={cn(COVER_CELL, "group/cell relative block", raised ? "raise" : COVER_AT_REST)}
           data-tile-cell=""
         >
-          {piece.kind === "picture" ? (
-            <PictureFace file={face} title={title} />
+          {isPicture ? (
+            <PictureCard
+              file={face}
+              title={title}
+              meta={pictureMeta}
+              fallbackMeta={meta}
+              versionTag={versionTag}
+            />
           ) : thumbnailOf(face) ? (
             <img
               alt=""
               data-tile-visual=""
               src={`data:image/png;base64,${thumbnailOf(face)}`}
-              className="size-full bg-paper-3 object-contain"
+              className="size-full bg-paper-3 object-cover"
             />
           ) : (
-            <Cover kind={piece.kind} title={title} file={face} />
+            <PaperCover kind={piece.kind} title={title} meta={meta} versionTag={versionTag} />
           )}
-          {piece.kind === "picture" && !raised && <PictureRing />}
         </span>
       </button>
-      <p
-        aria-hidden="true"
-        data-tile-caption=""
-        className="m-0 flex h-5 min-w-0 items-baseline gap-1.5 text-faint whitespace-nowrap"
-      >
-        {raised && (
-          <>
-            <span className="min-w-0 truncate text-ink">{title}</span>
-            <span className="flex-none text-ink-3">{[age, ...caption].join(" · ")}</span>
-          </>
-        )}
-      </p>
+      <span className="absolute right-2.5 bottom-2 z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100">
+        <Button
+          type="button"
+          variant="quiet"
+          size="icon-xs"
+          disabled={saving}
+          aria-label={MAKE_WORDS.download}
+          title={MAKE_WORDS.download}
+          onClick={() => void download()}
+        >
+          <Icon name="download" size="xs" />
+        </Button>
+      </span>
     </li>
   );
 }
 
-const PREVIEW_UNREAD = "Preview didn't load";
-
-const WORDED: ReadonlySet<Piece["kind"]> = new Set(["deck", "document", "sheet"]);
-const COVER_LINES = 8;
-
-export function coverLines(text: string, kind: Piece["kind"]): string[] {
-  let body = text;
-  if (kind === "deck") {
-    const slides = text.split(/^<!-- Slide number: \d+ -->$/m).filter((part) => part.trim());
-    body = (slides[0] ?? "").split(/^### Notes:$/m)[0] ?? "";
-  }
-  if (kind === "sheet") body = sheetRows(text);
-  return body
-    .split("\n")
-    .filter(
-      (line) => !/^\s*!\[[^\]]*\]\([^)]*\)\s*$/.test(line) && !/^<!--.*-->$/.test(line.trim()),
-    )
-    .map((line) =>
-      line
-        .replace(/[\p{Cc}\p{Cf}]/gu, "")
-        .replace(/^\s{0,3}(#{1,6}\s+|[-*+]\s+|\d+\.\s+|>\s?)/, "")
-        .replace(/[*_`]/g, "")
-        .replace(/\s+/g, " ")
-        .trim(),
-    )
-    .filter((line) => line !== "" && !/^[-|:\s]+$/.test(line))
-    .slice(0, COVER_LINES);
+function PaperCover({
+  kind,
+  title,
+  meta,
+  versionTag,
+}: {
+  kind: Piece["kind"];
+  title: string;
+  meta: string;
+  versionTag: string | null;
+}) {
+  return (
+    <span data-cover="" data-tile-visual="" className="flex size-full flex-col bg-paper-2">
+      <span
+        data-cover-band=""
+        className="flex flex-none items-center justify-between gap-2 border-b border-hair-2 bg-paper px-3.5 py-2.5"
+      >
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-faint font-medium text-ink-2">
+          <Icon name={KIND_MARK[kind]} size="xs" className="size-3.5 flex-none text-ink-2" />
+          <span className="truncate">{PIECE_KIND_WORD[kind]}</span>
+        </span>
+        {versionTag && (
+          <span
+            data-version-badge=""
+            className="flex-none rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink-3 shadow-(--shadow-line) tabular-nums"
+          >
+            {versionTag}
+          </span>
+        )}
+      </span>
+      <span className="flex min-h-0 flex-1 flex-col justify-between gap-2 px-3.5 py-3">
+        <span className="line-clamp-2 text-row font-medium text-ink [overflow-wrap:anywhere]">
+          {title}
+        </span>
+        <span className="truncate text-faint text-ink-3 group-focus-within/tile:pr-8 group-hover/tile:pr-8">
+          {meta}
+        </span>
+      </span>
+    </span>
+  );
 }
 
-function sheetRows(text: string): string {
-  return text
-    .split("\n")
-    .filter((line) => !/^Sheet: /.test(line))
-    .map((line) =>
-      (parseDelimited(line, ",")[0] ?? [])
-        .map((cell) => cell.trim())
-        .filter((cell) => cell !== "")
-        .join(", "),
-    )
-    .filter((row) => row !== "")
-    .join("\n");
-}
-
-function Cover({ kind, title, file }: { kind: Piece["kind"]; title: string; file: ArtifactView }) {
+function PictureCard({
+  file,
+  title,
+  meta,
+  fallbackMeta,
+  versionTag,
+}: {
+  file: ArtifactView;
+  title: string;
+  meta: string;
+  fallbackMeta: string;
+  versionTag: string | null;
+}) {
   const sources = useSources();
   const box = useRef<HTMLSpanElement>(null);
   const near = useNearView(box);
-  const read = useQuery({
-    queryKey: ["cover-words", file.id],
-    enabled: near && WORDED.has(kind),
-    queryFn: async () => coverLines((await sources.fileText(file.id)).text, kind),
-    staleTime: Infinity,
-    ...AGAIN_IF_UNANSWERED,
-  });
-  const lines = read.data ?? [];
-  const waiting = WORDED.has(kind) && read.isPending;
+  const { attach, bytes, failed } = usePicture(
+    near
+      ? viewedPicture(sources, { id: file.id, name: file.name, mediaType: file.media_type })
+      : null,
+  );
+  if (failed)
+    return <PaperCover kind="picture" title={title} meta={fallbackMeta} versionTag={versionTag} />;
   return (
-    <span ref={box} data-cover="" className="flex size-full flex-col bg-paper-2 px-4 pt-4 pb-4">
-      <span className="line-clamp-2 flex-none text-title font-medium text-ink [overflow-wrap:anywhere]">
-        {title}
-      </span>
-      {lines.length > 0 ? (
+    <span data-picture-card="" className="flex size-full flex-col bg-paper-2">
+      <span
+        ref={box}
+        data-tile-visual=""
+        data-tile-waiting={bytes ? undefined : ""}
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-paper-3"
+      >
+        {bytes && (
+          <img
+            ref={attach}
+            alt=""
+            loading="lazy"
+            data-piece-picture=""
+            className="size-full object-cover"
+          />
+        )}
         <span
-          data-tile-visual=""
-          data-cover-words=""
-          className={cn(COVER_INSET, "gap-0.5 px-2.5 pt-2 text-label leading-[1.35] text-ink-2")}
-        >
-          {lines.map((line, i) => (
-            <span key={i} className={i === 0 ? "font-medium text-ink" : undefined}>
-              {line}
-            </span>
-          ))}
-          <span className="absolute right-2 bottom-2 inline-flex rounded-[4px] bg-paper text-ink-3">
-            <Icon name={KIND_MARK[kind]} size="xs" className="size-3.5" />
+          aria-hidden="true"
+          data-picture-ring=""
+          className="pointer-events-none absolute inset-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+        />
+        {versionTag && (
+          <span
+            data-version-badge=""
+            className="absolute top-2 right-2 rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink shadow-(--shadow-line) tabular-nums"
+          >
+            {versionTag}
           </span>
+        )}
+      </span>
+      <span
+        data-tile-caption=""
+        className="flex flex-none flex-col gap-0.5 border-t border-hair-2 bg-paper-2 px-3.5 py-2.5"
+      >
+        <span className="truncate text-body font-medium text-ink">{title}</span>
+        <span className="truncate text-faint text-ink-3 group-focus-within/tile:pr-8 group-hover/tile:pr-8">
+          {meta}
         </span>
-      ) : waiting ? (
-        <span data-tile-waiting="" className={COVER_INSET} />
-      ) : read.isError && unanswered(read.error) ? (
-        <span
-          data-cover-unread=""
-          className={cn(COVER_INSET, "items-center justify-center px-2.5 text-label text-ink-3")}
-        >
-          {PREVIEW_UNREAD}
-        </span>
-      ) : (
-        <span data-cover-inset="" className={cn(COVER_INSET, "items-center justify-center")}>
-          <CoverGlyph kind={kind} />
-        </span>
-      )}
+      </span>
     </span>
   );
 }
@@ -244,46 +265,6 @@ export function CoverGlyph({ kind }: { kind: CoverKind }) {
   );
 }
 
-function PictureRing() {
-  return (
-    <span
-      aria-hidden="true"
-      data-picture-ring=""
-      className="pointer-events-none absolute inset-0 rounded-[10px] shadow-[inset_0_0_0_1px_var(--color-hair-2)] group-has-[[data-cover]]/cell:hidden"
-    />
-  );
-}
-
-function PictureFace({ file, title }: { file: ArtifactView; title: string }) {
-  const sources = useSources();
-  const box = useRef<HTMLSpanElement>(null);
-  const near = useNearView(box);
-  const { attach, bytes, failed } = usePicture(
-    near
-      ? viewedPicture(sources, { id: file.id, name: file.name, mediaType: file.media_type })
-      : null,
-  );
-  if (failed) return <Cover kind="picture" title={title} file={file} />;
-  return (
-    <span
-      ref={box}
-      data-tile-visual=""
-      data-tile-waiting={bytes ? undefined : ""}
-      className="flex size-full items-center justify-center bg-paper-3"
-    >
-      {bytes && (
-        <img
-          ref={attach}
-          alt=""
-          loading="lazy"
-          data-piece-picture=""
-          className="size-full object-contain"
-        />
-      )}
-    </span>
-  );
-}
-
 export function TileCell({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn(CELL, "relative block", className)}>{children}</span>;
+  return <span className={cn(COVER_CELL, "relative block", className)}>{children}</span>;
 }

@@ -82,11 +82,10 @@ function stuck(engine: FakeEngine, ids: readonly string[]) {
     );
 }
 
-it("on day one says it has nothing yet, holds focus in the box and shows Start something", async () => {
+it("on day one says it has nothing yet, holds focus in the box and shows Start something with no Tune", async () => {
   await open(engineWith(), "Sales");
   expect(await within(main()).findByText("Atlas has nothing to show here yet.")).toBeVisible();
-  // With nothing noticed there is no Atlas noticed to head: Tune stands beside the title.
-  await within(main()).findByRole("button", { name: "Tune" });
+  expect(within(main()).queryByRole("button", { name: "Tune" })).toBeNull();
   await waitFor(() => expect(labels()).toEqual(["Start something"]));
   expect(main().textContent).not.toContain("Atlas noticed");
   await waitFor(() => expect(document.activeElement).toBe(box()));
@@ -102,13 +101,15 @@ it("on day one says it has nothing yet, holds focus in the box and shows Start s
   expect(main().textContent).not.toMatch(/\bjobs?\b/i);
 });
 
-it("draws its parts in order: box, Needs you, Atlas noticed, Start something", async () => {
+it("draws its parts in order: box, Needs you, Atlas noticed, Start something, Apps", async () => {
   const engine = engineWith();
   stuck(engine, ["a"]);
   engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
   await open(engine, "Sales");
   await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
-  await waitFor(() => expect(labels()).toEqual(["Needs you", "Atlas noticed", "Start something"]));
+  await waitFor(() =>
+    expect(labels()).toEqual(["Needs you", "Atlas noticed", "Start something", "Apps for Sales"]),
+  );
   const form = box()?.closest("form");
   const needs = within(main()).getByText("Needs you");
   expect(form?.compareDocumentPosition(needs)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -194,40 +195,29 @@ it("says nothing is here only beside an empty board, and gives the box no focus 
   expect(document.activeElement).not.toBe(box());
 });
 
-it("draws the work on the left and Start something at the head of the right column, seen on arrival", async () => {
+it("draws live work on top and full-width Start something directly below it with no right sidebar", async () => {
   board.holds = true;
   const engine = engineWith();
   stuck(engine, ["a"]);
   await open(engine, "Sales");
   const stub = await within(main()).findByText("A read");
   const work = must(main().querySelector("[data-area-work]"));
-  const side = must(main().querySelector("[data-area-side]"));
+  const wide = must(main().querySelector("[data-area-wide]"));
+  expect(main().querySelector("[data-area-side]")).toBeNull();
   expect(work.contains(stub)).toBe(true);
   await waitFor(() => expect(work).toHaveTextContent("Needs you"));
-  expect(side.querySelector("[data-section-label]")).toHaveTextContent(/^Start something/);
-  expect(work.compareDocumentPosition(side)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  // Two columns where both fit; where they don't, the right one wraps under the left, never a
-  // sideways scroll: the left grows first and both may shrink to nothing.
-  expect(work.parentElement).toHaveClass("flex", "flex-wrap");
-  expect(work).toHaveClass("min-w-0", "flex-[999_1_520px]");
-  expect(side).toHaveClass("min-w-0", "flex-[1_1_300px]");
-  // The starts are offered once: no line of them under the box.
+  expect(wide.querySelector("[data-section-label]")).toHaveTextContent(/^Start something/);
+  expect(work.compareDocumentPosition(wide)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(main().querySelectorAll("[data-start-gallery]")).toHaveLength(1);
-  expect(within(main()).queryByRole("button", { name: /^All \d+$/ })).toBeNull();
 });
 
-it("on day one draws Start something across the page under the work, as a grid the arrows walk", async () => {
+it("on day one draws Start something across the page as a grid the arrows walk", async () => {
   const { user } = await open(engineWith(), "Sales");
   await waitFor(() => expect(document.activeElement).toBe(box()));
   const gallery = must(main().querySelector<HTMLElement>("[data-start-gallery]"));
-  // No right column: the starts take a row of their own under the work, the page's whole width.
   expect(main().querySelector("[data-area-side]")).toBeNull();
   const wide = must(main().querySelector("[data-area-wide]"));
   expect(wide.contains(gallery)).toBe(true);
-  expect(wide).toHaveClass("grow", "basis-full");
-  expect(must(main().querySelector("[data-area-work]")).compareDocumentPosition(wide)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
   const list = within(gallery).getByRole("list", { name: "What Atlas does here" });
   expect(list).toHaveClass("grid");
   const [first, second] = within(list).getAllByRole("button");
@@ -419,6 +409,7 @@ describe("a press that fills the box brings the box into view", () => {
     engine.providers = [...engine.providers, "hubspot" as never];
     engine.connections.push(connectionView("hubspot-1", { provider: "hubspot", address: "acme" }));
     const { user, columns, focus } = await opened("Sales", ABOVE, engine);
+    await user.click(within(main()).getByRole("button", { name: /^All \d+$/ }));
     await user.click(within(main()).getByRole("button", { name: "Quiet big deals chased" }));
     await waitFor(() => expect(columns()).toHaveLength(1));
     expect(columns()[0]?.smooth).toBe(true);
@@ -458,6 +449,7 @@ describe("a press that fills the box brings the box into view", () => {
 
   it("asks for nothing for a key that starts at once", async () => {
     const { user, columns } = await opened("Sales", ABOVE);
+    await user.click(within(main()).getByRole("button", { name: /^All \d+$/ }));
     await user.click(within(main()).getByRole("button", { name: "Will you hit the quarter" }));
     await new Promise((done) => setTimeout(done, 50));
     expect(columns()).toEqual([]);

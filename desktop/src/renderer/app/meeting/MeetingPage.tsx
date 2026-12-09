@@ -550,9 +550,10 @@ function Document({
       ) : (
         <TranscriptTab record={record} onChanged={onChanged} />
       )}
-      {row.key === "transcript" && record?.transcriptState === "failed" && (
-        <RetryTranscript recordId={record.id} onChanged={onChanged} />
-      )}
+      {(row.key === "transcript" || row.key === "writeUp") &&
+        record?.transcriptState === "failed" && (
+          <RetryTranscript recordId={record.id} onChanged={onChanged} />
+        )}
       {row.key === "writeUp" && row.why === "failed" && record && !record.failed && (
         <RetryWriteUp recordId={record.id} onChanged={onChanged} />
       )}

@@ -1,5 +1,6 @@
 // The pages the engine follows (pages.changed), read again only when the engine names them
 // (docs/adr/2026-11-10-the-engine-tells-the-desktop-what-changed.md).
+import { useEffect } from "react";
 import type { Query, QueryClient } from "@tanstack/react-query";
 import type { ChangedPage } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
@@ -72,4 +73,9 @@ export function followPages(engine: EngineClient, queries: QueryClient): () => v
     offState();
     following.clear();
   };
+}
+
+/** Tracks `pages.changed` events from `engine` for all mounted followed queries. */
+export function useFollowPages(engine: EngineClient, queries: QueryClient): void {
+  useEffect(() => followPages(engine, queries), [engine, queries]);
 }

@@ -16,7 +16,7 @@ import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { useNavigator } from "../../store/nav";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import {
   Confirm,
   FIELD,

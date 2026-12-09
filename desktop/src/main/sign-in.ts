@@ -290,7 +290,7 @@ export function answerSignIn(signIn: SignInState): void {
           save: (serverUrl, key) => saveConnection(serverUrl, key),
           name: computerName,
           signal: mine.signal,
-          provider: provider === "google" || provider === "microsoft" ? provider : undefined,
+          ...(provider === "google" || provider === "microsoft" ? { provider } : {}),
         });
       } finally {
         if (browserSignIn === mine) browserSignIn = null;
@@ -305,7 +305,8 @@ export function answerSignIn(signIn: SignInState): void {
     log: (line) => console.warn(line),
   });
   answer(openSignInEdge, {
-    openSignIn: (_event, url: string, own?: OwnSignIn) => openSignIn(url, { own, relay }),
+    openSignIn: (_event, url: string, own?: OwnSignIn) =>
+      openSignIn(url, { ...(own !== undefined && { own }), relay }),
   });
   answer(signInRelayEdge, { signInRelay: () => relay.port() });
 }

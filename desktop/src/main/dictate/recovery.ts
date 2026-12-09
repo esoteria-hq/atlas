@@ -9,7 +9,7 @@ interface Kept {
   text: string;
   app: string | null;
   line: string;
-  audio?: Recording;
+  audio?: Recording | undefined;
   connection: Connection | null;
 }
 type State =

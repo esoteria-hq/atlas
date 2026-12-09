@@ -534,7 +534,7 @@ export class Fingerprints {
 }
 
 async function eachAtOnce<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
-  const answers: R[] = new Array<R>(items.length);
+  const answers = Array.from<R>({ length: items.length });
   const queue = items.entries();
   const worker = async () => {
     for (const [index, item] of queue) answers[index] = await work(item);

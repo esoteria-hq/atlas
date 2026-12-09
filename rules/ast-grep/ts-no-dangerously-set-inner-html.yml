@@ -1,0 +1,13 @@
+id: ts-no-dangerously-set-inner-html
+language: tsx
+severity: error
+message: Avoid `dangerouslySetInnerHTML` in renderer components; render safe JSX or a sandboxed iframe.
+files:
+  - desktop/src/renderer/**/*.tsx
+ignores:
+  - desktop/src/renderer/components/icon.tsx
+rule:
+  kind: jsx_attribute
+  has:
+    kind: property_identifier
+    regex: "^dangerouslySetInnerHTML$"

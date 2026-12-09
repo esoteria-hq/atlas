@@ -61,9 +61,10 @@ export function Gallery({
     ? allPieces.filter((piece) => !piece.versions.some((file) => siteFiles.has(file.id)))
     : allPieces;
   const many = pieces.length > MANY_PIECES;
+  const searchable = pieces.length >= 4;
   const offered = filtersFor(pieces);
   const shown = offered.some((one) => one.key === filter) ? filter : "all";
-  const picked = searched(filtered(pieces, shown), many ? find : "");
+  const picked = searched(filtered(pieces, shown), searchable ? find : "");
   const shelves = manage
     ? [{ label: MAKE_WORDS.earlier, pieces: bySize(picked) }]
     : shelvesOf(picked, now, many);
@@ -81,17 +82,8 @@ export function Gallery({
 
   return (
     <section aria-label={MAKE_WORDS.galleryLabel} className="flex flex-col gap-6">
-      {(many || offered.length > 0) && (
-        <div className="flex flex-col gap-3">
-          {many && (
-            <SearchField
-              value={find}
-              onValue={setFind}
-              placeholder="Find a piece"
-              label="Find a piece"
-              className="max-w-[360px]"
-            />
-          )}
+      {(searchable || offered.length > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {offered.length > 0 && (
             <Tabs
               tabs={offered}
@@ -99,6 +91,15 @@ export function Gallery({
               onPick={setFilter}
               label={MAKE_WORDS.kindsLabel}
               moreLabel={MAKE_WORDS.moreKinds}
+            />
+          )}
+          {searchable && (
+            <SearchField
+              value={find}
+              onValue={setFind}
+              placeholder="Find a piece"
+              label="Find a piece"
+              className="w-full max-w-[260px]"
             />
           )}
         </div>

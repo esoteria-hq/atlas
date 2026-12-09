@@ -4,7 +4,6 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import type { OnScreen } from "../../../contract/generated";
 import { useModelOff } from "../../api/health";
-import type { AskChip } from "../../api/page-ask";
 import { useToastFloor } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useConversationTarget } from "../../store/conversation";
@@ -159,11 +158,18 @@ function AskDock({
 }) {
   const modelOff = useModelOff();
   const suggested = useSuggestedAsks(spec.page, { given: spec.asks, enabled: !modelOff });
-  const fallback: readonly AskChip[] =
-    !modelOff && suggested.length === 0 && spec.example
-      ? [{ icon: spec.source.icon, label: spec.example, ask: spec.example }]
+  const example = spec.example;
+  const fallback: readonly PageAction[] =
+    !modelOff && suggested.length === 0 && actions.length === 0 && example
+      ? [
+          {
+            label: example,
+            run: () => asked(example),
+            doing: `Asking “${example}”`,
+          },
+        ]
       : [];
-  const chips = suggested.length > 0 ? suggested : fallback;
+  const shownActions = actions.length > 0 ? actions : fallback;
   useToastFloor(dock);
   return (
     <div
@@ -183,8 +189,8 @@ function AskDock({
       <div className={KEEP}>
         <Suggestions
           page={spec.page}
-          chips={chips}
-          actions={actions}
+          chips={suggested}
+          actions={shownActions}
           asks={page.asks}
           disabled={page.busy}
           onAsk={asked}

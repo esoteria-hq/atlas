@@ -12,7 +12,7 @@ import { clockIn } from "../../lib/time";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { CategoryTag, pillWorth } from "../approvals";
-import { ROW_TIME } from "../home";
+import { ROW_TIME } from "../../components/fold-row";
 import { TrailRun, resultId } from "./TrailRun";
 import {
   behindSaid,

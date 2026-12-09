@@ -35,6 +35,7 @@ import {
   chatOf,
   mainWindowFocused,
   mainWindowPage,
+  onLongFrame,
   showMainPage,
   showTaskSession,
 } from "../windows";
@@ -64,6 +65,9 @@ export function startCompose(shared: {
   const client = composeConnection(readConnection);
   const beats = new Beats(client);
   beatErrors({ onError: onLoggedError }, beats.beat, chatOf);
+  const stopLongFrames = onLongFrame((detail, from) =>
+    beats.beat("desktop.long_frame", chatOf(from), detail),
+  );
   shared.signIn.follow(client, readConnection);
   const checkConnection = () => {
     if (client.state !== "open")
@@ -101,7 +105,7 @@ export function startCompose(shared: {
     openApprovals: (card) => showMainPage({ section: "approvals", card }),
     openConnectors: () => showMainPage("connectors"),
     openSession: (session) => showTaskSession({ session_id: session }),
-    door: shared.door,
+    ...(shared.door && { door: shared.door }),
     refusal: () => {
       if (!readConnection()) return NOT_SET_UP;
       if (shared.signIn.verdict === "signed-out") return SIGNED_OUT;
@@ -113,8 +117,8 @@ export function startCompose(shared: {
       return client.state === "open" ? null : UNREACHABLE;
     },
     resetGesture: () => gesture.reset(),
-    beadAtKeyDown: shared.beadAtKeyDown,
-    teach: shared.teach,
+    ...(shared.beadAtKeyDown && { beadAtKeyDown: shared.beadAtKeyDown }),
+    ...(shared.teach && { teach: shared.teach }),
     accessibilityOn: async () => (await shared.helper.grants())?.accessibility === true,
     openSettings: (page) => {
       const url =
@@ -158,6 +162,7 @@ export function startCompose(shared: {
     connectionState: () => client.state,
     engine: client,
     stop: () => {
+      stopLongFrames();
       clearTimeout(firstCheck);
       clearInterval(checks);
       online.stop();

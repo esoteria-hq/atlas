@@ -6,7 +6,7 @@ export const pages = {
   approvals: { loads: "first-chunk", view: ApprovalsPage },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     approvals: typeof pages.approvals;
   }

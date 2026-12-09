@@ -89,7 +89,7 @@ export function MeetingPeople({ who, me }: { who: readonly Who[]; me: string | n
           );
         })}
         {folded && (
-          <li data-person-row="">
+          <li data-person-row="" data-fold-row="">
             {many ? (
               <button
                 {...ROVING_ROW}

@@ -427,7 +427,6 @@
     "tests/renderer/make-states.test.tsx": 827,
     "tests/renderer/make-tile-focus-outline.test.tsx": 647,
     "tests/renderer/make-title.test.ts": 44,
-    "tests/renderer/make-your-look.test.tsx": 369,
     "tests/renderer/markdown-repair.test.ts": 26,
     "tests/renderer/mcp-app-card.test.tsx": 1463,
     "tests/renderer/mcp-app-host.test.ts": 49,

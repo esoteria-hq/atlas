@@ -103,3 +103,8 @@ export function useTileLit(): {
     },
   };
 }
+
+/** Tracks keyboard vs pointer navigation on the document root while mounted. */
+export function useRingsFollowTab(): void {
+  useEffect(() => ringsFollowTab(), []);
+}

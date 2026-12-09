@@ -384,7 +384,11 @@ Next ==
     \/ UserEdits
     \/ Restart
 
-Spec == Init /\ [][Next]_vars
+Fair ==
+    /\ WF_vars(PauseFences)
+    /\ \A r \in Runs : WF_vars(TakeUp(r) \/ Prepared(r) \/ RunEnds(r))
+
+Spec == Init /\ [][Next]_vars /\ Fair
 
 \* ------------------------------------------------------------------------------------------
 \* The promises, in the user's words.
@@ -405,5 +409,19 @@ StopperGoesOn ==
 \* A routine Routines shows switched on has no Pause or Stop holding its runs once the user's
 \* presses are done: an "on" routine whose runs never start looks fine and does nothing.
 OnMeansItRuns == ~pausing => (enabled => fence = "none")
+
+\* ------------------------------------------------------------------------------------------
+\* Liveness: work that is not held eventually makes progress.
+
+\* A run that started preparing (reading its source) eventually finishes preparing or restarts.
+PreparingFinishes == \A r \in Runs : (task[r] = "preparing") ~> (task[r] # "preparing")
+
+\* The run that stopped its own routine is never left waiting queued forever while the routine
+\* stays stopped and it stays the stopper: TakeUp can run it because RunFence exempts it and
+\* earlier runs are stopped.
+StopperEventuallyRuns ==
+    \A r \in Runs :
+        (r = stopper /\ task[r] = "ready" /\ fence = "stopped")
+        ~> (task[r] # "ready" \/ r # stopper \/ fence # "stopped")
 
 =============================================================================

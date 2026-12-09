@@ -7,7 +7,7 @@ import { namesOf, withAccountsAsWords, withPageLinks } from "./page-links";
 import { PageSection } from "./record-parts";
 
 type Overview = NonNullable<RolodexPage["overview"]>;
-export type PageBodySection = RolodexPage["sections"][number];
+type PageBodySection = RolodexPage["sections"][number];
 
 const TOUCHES_SHOWN = 3;
 
@@ -38,7 +38,7 @@ export function AtGlance({ overview }: { overview: Overview }) {
           aria-label="Your move"
           className="flex flex-col gap-1.5 rounded-[10px] bg-paper px-4 py-3"
         >
-          <h3 className="m-0 text-meta font-semibold text-ink">Your move</h3>
+          <h3 className="m-0 text-meta font-bold text-ink">Your move</h3>
           {userMoves.map((point) => (
             <p key={point.text} data-content="" className="m-0 text-body leading-[1.55] text-ink">
               {point.text}
@@ -51,7 +51,7 @@ export function AtGlance({ overview }: { overview: Overview }) {
           aria-label="Waiting on them"
           className="flex flex-col gap-1.5 rounded-[10px] bg-paper px-4 py-3"
         >
-          <h3 className="m-0 text-meta font-semibold text-ink">Waiting on them</h3>
+          <h3 className="m-0 text-meta font-bold text-ink">Waiting on them</h3>
           {theirMoves.map((point) => (
             <p key={point.text} data-content="" className="m-0 text-body leading-[1.55] text-ink-2">
               {point.text}
@@ -72,7 +72,7 @@ export function AtGlance({ overview }: { overview: Overview }) {
       )}
       {overview.next && (
         <p className="m-0 text-body leading-[1.55] text-ink">
-          <span className="font-semibold">Next: </span>
+          <span className="font-bold">Next: </span>
           <span data-content="">{overview.next}</span>
         </p>
       )}
@@ -128,7 +128,7 @@ function OpenSection({
     >
       <h2
         data-content=""
-        className="m-0 text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink"
+        className="m-0 text-[15px] leading-snug font-bold tracking-[-0.01em] text-ink"
       >
         {section.heading}
       </h2>

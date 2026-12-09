@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import { type ImessageAttachment, TEXT_FILE_MOST_BYTES } from "../../contract/generated";
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import { isStringOrNull } from "../../shared/narrow";
-import { reading } from "./messages";
+import { reading } from "./db";
 
 const CHUNK = 1_048_576;
 

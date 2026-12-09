@@ -4,14 +4,12 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type {
-  ImessageAttachment,
-  ImessageService,
-  Reaction,
-  TextMessage,
-} from "../../contract/generated";
+import type { ImessageAttachment, Reaction, TextMessage } from "../../contract/generated";
 import { attachmentsOf } from "./attachments";
 import { activity, listChats } from "./chats";
+import { APPLE_EPOCH_MS, apple, type Chat, chatsOf, reading, sameHandle } from "./db";
+
+export { apple, chatsOf, reading, sameHandle };
 import { type DeviceHandlers, DeviceRefused } from "../device/asks";
 import { plainQuotes } from "../plain-quotes";
 import { isStringOrNull } from "../../shared/narrow";
@@ -41,15 +39,10 @@ export interface MessagesPorts {
   names?: (handles: string[]) => Promise<Record<string, string>>;
 }
 
-/** Messages counts time in nanoseconds since 2001 (seconds in rows from before macOS 10.13). */
-const APPLE_EPOCH_MS = Date.UTC(2001, 0, 1);
 /** A search looks through every text there is, newest first, this many at a time, and at most
  * this many before it hands back a cursor to go on from. */
 const SCAN_BATCH = 2_000;
 const SCAN_ROWS = 50_000;
-const NO_PERMISSION =
-  "Atlas can't read Messages on this Mac yet. Turn on Atlas in System Settings," +
-  " Privacy & Security, Full Disk Access, then reopen Atlas.";
 
 /** Texts in a window; read whole (`whole`), with what a whole read adds and tapbacks left out
  * rather than every associated row, and with a group's events too where `events`. `date` as text:
@@ -84,12 +77,6 @@ const FIRST = `SELECT MIN(CASE WHEN date > 1000000000000 THEN date / 1000000 ELS
 const read = (whole: WholeQuery | null) => `${texts(whole, whole !== null)}
   AND cmj.chat_id = ? AND (m.date < ? OR (m.date = ? AND m.ROWID < ?))
   ORDER BY m.date DESC, m.ROWID DESC LIMIT ?`;
-const CHATS = `
-  SELECT ROWID AS chat_id, guid, service_name AS service, display_name AS name,
-    chat_identifier AS identifier FROM chat`;
-const PEOPLE = `
-  SELECT chj.chat_id AS chat_id, h.id AS handle FROM chat_handle_join chj
-  JOIN handle h ON h.ROWID = chj.handle_id ORDER BY chj.chat_id, h.ROWID`;
 // In seconds: Messages' nanoseconds don't fit a JavaScript number.
 const LATEST =
   "SELECT MAX(message_date) / 1000000000 AS latest FROM chat_message_join WHERE chat_id = ?";
@@ -130,19 +117,6 @@ function plainRowOf(row: Record<string, unknown>): Omit<Row, "whole">[] {
   )
     return [];
   return [{ text, body, from_me, service, ms, handle, chat_id, date, id }];
-}
-
-/** A conversation in Messages: its id, guid (a group's address to send to), the service it uses,
- * its name as the user reads it and everyone in it besides the user. */
-export interface Chat {
-  chatId: string;
-  guid: string;
-  service: ImessageService;
-  name: string;
-  /** The name the user gave it in Messages; empty for one named by its people. */
-  given: string;
-  group: boolean;
-  people: string[];
 }
 
 type MessagesHandlers = Pick<
@@ -301,22 +275,6 @@ export function messagesAccess(open: () => DatabaseSync): "allowed" | "needs_per
   }
 }
 
-/** `read` over the database, opened for it and closed after; one Atlas can't open means macOS
- * hasn't given Atlas Full Disk Access. */
-export function reading<T>(ports: { open(): DatabaseSync }, read: (db: DatabaseSync) => T): T {
-  let db: DatabaseSync;
-  try {
-    db = ports.open();
-  } catch {
-    throw new DeviceRefused("no_permission", NO_PERMISSION);
-  }
-  try {
-    return read(db);
-  } finally {
-    db.close();
-  }
-}
-
 function writeCursor(row: Row): string {
   return Buffer.from(JSON.stringify([row.date, row.id])).toString("base64url");
 }
@@ -338,43 +296,6 @@ function readCursor(cursor: string): [bigint, number] {
     // Refused below.
   }
   throw new DeviceRefused("bad_request", "That cursor isn't one Messages on this Mac gave.");
-}
-
-export function apple(unixMs: number): bigint {
-  return BigInt(Math.round(unixMs - APPLE_EPOCH_MS)) * 1_000_000n;
-}
-
-export function chatsOf(db: DatabaseSync): Map<string, Chat> {
-  const people = new Map<string, string[]>();
-  for (const row of db.prepare(PEOPLE).all()) {
-    if (typeof row.chat_id !== "number" || typeof row.handle !== "string") continue;
-    const id = String(row.chat_id);
-    people.set(id, [...(people.get(id) ?? []), row.handle]);
-  }
-  const chats = new Map<string, Chat>();
-  for (const row of db.prepare(CHATS).all()) {
-    if (
-      typeof row.chat_id !== "number" ||
-      typeof row.guid !== "string" ||
-      !isStringOrNull(row.service) ||
-      !isStringOrNull(row.name) ||
-      !isStringOrNull(row.identifier)
-    )
-      continue;
-    const chatId = String(row.chat_id);
-    const them = people.get(chatId) ?? [];
-    const group = them.length > 1;
-    const name = row.name?.trim() || (group ? them.join(", ") : (them[0] ?? row.identifier ?? ""));
-    const service = serviceOf(row.service);
-    const given = row.name?.trim() ?? "";
-    chats.set(chatId, { chatId, guid: row.guid, service, name, given, group, people: them });
-  }
-  return chats;
-}
-
-/** The service a conversation goes over: SMS or RCS as Messages names it, else iMessage. */
-function serviceOf(named: string | null): ImessageService {
-  return named === "SMS" || named === "RCS" ? named : "iMessage";
 }
 
 function textOf(
@@ -434,19 +355,6 @@ function oneToOneWith(
   );
   const latest = (chat: Chat) => Number(db.prepare(LATEST).get(Number(chat.chatId))?.latest ?? 0);
   return theirs.sort((a, b) => latest(b) - latest(a))[0];
-}
-
-/** Two handles are one person: emails alike in any case; numbers both in international form by
- * every digit, so another country's number ending in the same digits is someone else; a number
- * written without its country by its last ten digits. */
-export function sameHandle(a: string, b: string): boolean {
-  if (a.includes("@") || b.includes("@")) return a.trim().toLowerCase() === b.trim().toLowerCase();
-  const international = a.trim().startsWith("+") && b.trim().startsWith("+");
-  const digits = (handle: string) => {
-    const all = handle.replace(/\D/g, "");
-    return international ? all : all.slice(-10);
-  };
-  return digits(a).length >= 7 && digits(a) === digits(b);
 }
 
 interface Scan {

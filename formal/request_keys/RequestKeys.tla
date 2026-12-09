@@ -277,7 +277,7 @@ Break(k) ==
 
 (* The engine notices a socket the window gave up on and closes it; what was on it is lost. *)
 CloseOld(s) ==
-    /\ s \notin closed /\ (s < sock \/ ~open)
+    /\ s \notin closed /\ (s < sock \/ (s = sock /\ ~open))
     /\ closed' = closed \cup {s}
     /\ toEngine' = [toEngine EXCEPT ![s] = <<>>]
     /\ toWindow' = [toWindow EXCEPT ![s] = <<>>]
@@ -309,7 +309,21 @@ Next ==
     \/ \E s \in Sockets : Read(s) \/ CloseOld(s)
     \/ \E k \in Keys : Accept(k) \/ Run(k) \/ Finish(k) \/ Refuse(k) \/ Break(k)
 
-Spec == Init /\ [][Next]_vars
+WorkStep(k) == Accept(k) \/ Run(k) \/ Finish(k) \/ Refuse(k) \/ Break(k)
+
+Fair ==
+    /\ WF_vars(Reconnect)
+    /\ WF_vars(Hear)
+    /\ \A s \in Sockets : WF_vars(Read(s))
+    /\ \A k \in Keys : WF_vars(WorkStep(k))
+
+Spec == Init /\ [][Next]_vars /\ Fair
+
+(* Liveness: every in-flight request settles, and every lost key is resolved once a socket
+   reconnects (unless all sockets are exhausted while disconnected). *)
+InFlightRequestSettles == \A k \in Keys : (going[k] # "none") ~> (going[k] = "none")
+
+LostKeyResolved == lost ~> (~lost \/ (~open /\ sock = MaxSockets))
 
 (* The user's one intent runs at most once, under whichever keys it went; one whose method    *)
 (* ends the same however often it runs, once more for each run that ran and ended with no     *)

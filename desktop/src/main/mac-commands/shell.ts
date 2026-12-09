@@ -239,7 +239,12 @@ export function macShell(ports: ShellPorts): MacShell {
           };
         }
         const job = start(command, folderOf(cwd, ports.home));
-        await waitOn({ job, seconds, until: background ? "first output" : "end", signal });
+        await waitOn({
+          job,
+          seconds,
+          until: background ? "first output" : "end",
+          ...(signal !== undefined && { signal }),
+        });
         if (signal?.aborted) {
           if (job.running) await stopJob(job);
           const { output, cut } = report(job);
@@ -269,7 +274,12 @@ export function macShell(ports: ShellPorts): MacShell {
       },
       "commands.check": async ({ job_id, seconds, pattern }, signal) => {
         const job = found(job_id);
-        await waitOn({ job, seconds, until: patternOf(pattern) ?? "end", signal });
+        await waitOn({
+          job,
+          seconds,
+          until: patternOf(pattern) ?? "end",
+          ...(signal !== undefined && { signal }),
+        });
         return report(job);
       },
       "commands.stop": async ({ job_id }) => {

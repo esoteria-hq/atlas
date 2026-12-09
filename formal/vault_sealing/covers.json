@@ -1,0 +1,25 @@
+{
+  "sync": "43a6f5963420e4be6cdbf04e476130d4923ac3a1",
+  "skill": "formal-vault-sealing",
+  "covers": {
+    "atlas/vault_key_needed.py": {
+      "_why_not": "b377f2f2a8c3adf1",
+      "_vault_opens": "ec4ecd358911c58c",
+      "_a_sign_in_opens": "d5bcfd1f412c74dd"
+    },
+    "atlas/integrations/tokens.py": {
+      "write_private": "2f49cd26710e67f4",
+      "read_private": "5f9198c82a19ab03",
+      "_in_credentials_folder": "1daea220086ddbec",
+      "_opens_if_sealed": "60537362b0075430",
+      "_opened": "ee3e0b03aa3554e0",
+      "opens_with": "d3f0c6def73372ca",
+      "_sealing_key": "255398eba55d3bc7"
+    },
+    "atlas/store/vault.py": {
+      "opens_with": "61d41aeccf360c08",
+      "memory_refusal": "3144ec72abe7c485",
+      "saved_details": "7060fec382f10d5c"
+    }
+  }
+}

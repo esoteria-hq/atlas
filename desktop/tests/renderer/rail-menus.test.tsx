@@ -340,7 +340,9 @@ describe("the account row", () => {
     });
     expect(connectors.querySelector("[data-rail-badge]")).toHaveTextContent(/^1$/);
     await user.click(connectors);
-    expect(await screen.findByText("2 connected, and 1 needs you.")).toBeInTheDocument();
+    const glance = await screen.findByRole("list", { name: "At a glance" });
+    await waitFor(() => expect(glance).toHaveTextContent("2 connected"));
+    expect(glance).toHaveTextContent("1 needs you");
   });
 
   it("draws no dot while every connector is well", async () => {

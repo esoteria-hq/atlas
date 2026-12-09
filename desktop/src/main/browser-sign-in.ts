@@ -37,7 +37,7 @@ export async function signInThroughBrowser(
     const back = `http://127.0.0.1:${address.port}${PATH}`;
     const query = new URLSearchParams({ challenge, return: back, state, name: await ports.name() });
     if (ports.provider) query.set("provider", ports.provider);
-    await ports.open(`${serverUrl}/desktop/authorize?${query}`);
+    await ports.open(`${serverUrl}/desktop/authorize?${query.toString()}`);
     const code = await loopback.code(state, ports.waitMs ?? WAIT_MS, ports.signal);
     if (code === null) return "cancelled";
     const traded = await fetch(`${serverUrl}/desktop/token`, {

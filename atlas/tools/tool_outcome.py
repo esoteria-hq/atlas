@@ -41,7 +41,7 @@ def parse_arguments(arguments: str) -> JsonObject | None:
     """The call's arguments as a JSON object, or None when they are not one."""
     try:
         parsed: object = json.loads(arguments)
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):
         return None
     return _object(parsed)
 
@@ -122,7 +122,7 @@ def outcome_of(output: str) -> ToolOutcome:
     output = redact(output)
     try:
         result = _object(json.loads(output))
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, RecursionError):
         result = None
     match result:
         case {"error": str() as error}:

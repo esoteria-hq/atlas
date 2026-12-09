@@ -81,6 +81,30 @@ describe("the desktop's own state", () => {
     });
   });
 
+  it("keeps and clears the automation targets seen allowed across a relaunch", async () => {
+    const path = fresh();
+    writeDesktopState(
+      {
+        onboarded: true,
+        grantsSeen: ["browser_calls"],
+        automationSeen: ["com.apple.systemevents", "com.google.Chrome"],
+      },
+      path,
+    );
+    expect(await readDesktopState(path)).toEqual({
+      onboarded: true,
+      grantsSeen: ["browser_calls"],
+      automationSeen: ["com.apple.systemevents", "com.google.Chrome"],
+    });
+
+    writeDesktopState({ onboarded: true, grantsSeen: [], automationSeen: [] }, path);
+    expect(await readDesktopState(path)).toEqual({
+      onboarded: true,
+      grantsSeen: [],
+      automationSeen: [],
+    });
+  });
+
   it("keeps the folders the user was asked for, beside what else it remembers", async () => {
     const path = fresh();
     writeDesktopState({ onboarded: true, grantsSeen: ["mic"] }, path);

@@ -20,7 +20,7 @@ def verify_signature(
     if not secret or len(rawbody) > 262144:
         return False
     expected = "sha256=" + hmac.new(secret.encode(), rawbody, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    return hmac.compare_digest(expected.encode(), signature.encode())
 
 
 def _object(value: object) -> dict[str, Any]:
@@ -46,7 +46,11 @@ def _time(value: object) -> float:
 
 def events(rawbody: bytes, settings: Mapping[str, str]) -> list[dict[str, Any]]:
     """Refuse wrong-account batches atomically; retain bounded text or media metadata."""
-    raw = _object(json.loads(rawbody))
+    try:
+        decoded: object = json.loads(rawbody)
+    except (UnicodeError, RecursionError) as error:
+        raise ValueError("Invalid WhatsApp event JSON") from error
+    raw = _object(decoded)
     if raw.get("object") != "whatsapp_business_account":
         raise ValueError("Not a WhatsApp business event")
     result: list[dict[str, Any]] = []

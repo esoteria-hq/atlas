@@ -2,7 +2,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/SettingsScreen.tsx and
 // SettingsFrame.tsx.
 import { useStore } from "@nanostores/react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useSelfHosted } from "../../api/self-hosted";
 import { Icon } from "../../components/icon";
 import { Page } from "../../components/page";
@@ -166,23 +166,6 @@ function firstControl(pane: HTMLElement | null): HTMLElement | null {
     pane?.querySelector<HTMLElement>(
       'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"], [role="switch"]',
     ) ?? null
-  );
-}
-
-export function SettingsFrame({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
-  const label = TABS.find(([key]) => key === tab)?.[1] ?? "";
-  const heading = useId();
-  return (
-    <section
-      id={`settings-${tab}`}
-      aria-labelledby={heading}
-      className="flex min-w-0 max-w-[640px] flex-col gap-7"
-    >
-      <h2 id={heading} className="m-0 mt-1 text-[20px] leading-[1.3] font-bold text-ink">
-        {label}
-      </h2>
-      {children}
-    </section>
   );
 }
 

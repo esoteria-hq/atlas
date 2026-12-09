@@ -63,7 +63,6 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     "if (main && main.scrollTop !== scrollAt.current) main.scrollTop = scrollAt.current;",
     WITHIN,
   ],
-  ["app/make/PieceView.tsx", ": bringOpenedIntoView(() =>", WITHIN],
   [
     "app/meeting/MeetingPage.tsx",
     "document.getElementById(`meeting-${key}`)?.scrollIntoView({",

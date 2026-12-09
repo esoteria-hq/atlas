@@ -21,7 +21,7 @@ interface DescribedError {
   languageSettings: boolean;
 }
 
-export function describeReplyError(raw: string): DescribedError {
+function describeReplyError(raw: string): DescribedError {
   if (raw === ERRORS.heldOnModel || raw === ERRORS.heldOnAllowance) {
     return {
       held: true,

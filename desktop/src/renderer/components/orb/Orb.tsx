@@ -1,13 +1,7 @@
 // The orb: Atlas's presence, drawn by the one orb engine (atlas-orb.js); decorative.
 import { useEffect, useRef } from "react";
 import { useTheme } from "../../store/theme";
-import {
-  createAtlasOrb,
-  type AtlasOrb,
-  type AtlasOrbGround,
-  type AtlasOrbLevel,
-  type AtlasOrbState,
-} from "./atlas-orb.js";
+import { createAtlasOrb, type AtlasOrb, type AtlasOrbState } from "./atlas-orb.js";
 
 export type OrbState = AtlasOrbState;
 
@@ -18,10 +12,10 @@ export function Orb({
 }: {
   size?: number;
   state?: OrbState;
-  level?: AtlasOrbLevel;
+  level?: "full" | "small";
 }) {
   const { resolved } = useTheme();
-  const ground: AtlasOrbGround = resolved === "dark" ? "ink" : "paper";
+  const ground: "paper" | "ink" = resolved === "dark" ? "ink" : "paper";
   const canvas = useRef<HTMLCanvasElement>(null);
   const orb = useRef<AtlasOrb | null>(null);
   const shown = useRef(state);

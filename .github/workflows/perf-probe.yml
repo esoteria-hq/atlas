@@ -1,0 +1,74 @@
+# Every Monday, measures desktop startup, idle CPU, composer keystroke latency, and renderer bundle
+# size on macOS (desktop/scripts/perf-probe.mjs). Uploads the JSON report as an artifact and opens
+# or comments on an issue if the probe fails to complete.
+name: perf-probe
+
+on:
+  schedule:
+    - cron: "47 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Startup probe iterations
+        default: "5"
+      idle:
+        description: Idle CPU window in seconds
+        default: "20"
+      keys:
+        description: Composer keystrokes per attachment case
+        default: "200"
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  perf-probe:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/bun.lock') }}
+      - uses: ./.github/actions/desktop-packages
+      - run: node desktop/node_modules/electron/install.js
+      - name: build desktop
+        run: bun run --cwd desktop build
+      - id: probe
+        name: run desktop performance probe
+        run: |
+          mkdir -p .verify/perf-probe
+          node desktop/scripts/perf-probe.mjs desktop .verify/perf-probe/report.json \
+            --runs "${{ inputs.runs || '5' }}" \
+            --idle "${{ inputs.idle || '20' }}" \
+            --keys "${{ inputs.keys || '200' }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: perf-probe-report
+          path: .verify/perf-probe/report.json
+          if-no-files-found: ignore
+      - if: failure() && steps.probe.outcome == 'failure'
+        name: say it broke
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Desktop performance probe failed on main"
+          body="Weekly desktop performance probe (\`desktop/scripts/perf-probe.mjs\`) failed on \`main\`: $RUN."
+          open="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

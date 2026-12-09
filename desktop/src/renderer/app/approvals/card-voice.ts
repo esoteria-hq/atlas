@@ -13,7 +13,7 @@ import {
   undoHeard,
 } from "../../store/voice";
 import type { ApprovalCard, ApprovalEdits, DecisionBy } from "../../../contract/generated";
-import type { Decide } from "./ApprovalCardView";
+import type { Decide } from "./decide-context";
 import { setAside } from "../../../shared/card-outcome";
 import { doing } from "./card-outcome";
 import { type LostApp, useLostApp } from "./lost-app";

@@ -8,12 +8,12 @@ import { Textarea } from "../../components/ui/textarea";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { usePressHeld } from "../../store/reach";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { CARD } from "./settings-parts";
 
 type Note = "writing" | "sending" | "failed";
 
-export const THANKS = "Thanks, we read every note.";
+const THANKS = "Thanks, we read every note.";
 
 export function TellUsTab() {
   const sources = useSources();

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CardOutcome } from "../../src/contract/generated";
-import { olderEngineOutcome } from "../../src/renderer/app/approvals/older-engine-outcome";
+import { olderEngineOutcome } from "../../src/shared/older-engine-outcome";
 import { engineOutcome, type Kept, type OutcomeCard } from "./fake-card-outcome";
 
 interface Example {

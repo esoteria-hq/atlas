@@ -117,7 +117,7 @@ export function localConnectors(
 async function chooseVault(defaultPath?: string): Promise<string | undefined> {
   const choice = await dialog.showOpenDialog({
     title: "Select your Obsidian vault",
-    defaultPath,
+    ...(defaultPath !== undefined && { defaultPath }),
     properties: ["openDirectory"],
   });
   return choice.canceled ? undefined : choice.filePaths[0];

@@ -27,7 +27,7 @@ export const pages = {
   },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     sales: typeof pages.sales;
     marketing: typeof pages.marketing;

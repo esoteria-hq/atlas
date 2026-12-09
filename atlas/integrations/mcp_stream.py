@@ -32,7 +32,7 @@ def _answer(event: bytes, request_id: object) -> bytes | None:
     )
     try:
         value: object = json.loads(data)
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         return None
     if isinstance(value, dict):
         message = cast(dict[str, Any], value)

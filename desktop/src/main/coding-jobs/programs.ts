@@ -2,96 +2,28 @@
 // the cloud computer's drivers (cloud_computer/cloud_computer/claude_code.py and codex.py)
 // (docs/adr/2026-11-07-a-coding-job-on-the-mac-is-approved-once.md).
 import type {
-  CodingHarnessSpec,
   CodingToolStep,
   CodingTranscriptEntry,
   MacCodingAgent,
-  MacCodingTrouble,
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { boxShellOf } from "../mac-commands/shell";
 import { acpProgram } from "./acp-program";
 import { piProgram } from "./pi-program";
+import {
+  type Line,
+  type Outcome,
+  type Program,
+  quoted,
+  type SessionSpec,
+  type Shown,
+  type Turn,
+} from "./program-types";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
 import { COMPUTER } from "../computer-word";
 
-export type Line = Record<string, unknown>;
-
-/** A job's process, as its command line is built. Paths are real paths on this Mac. */
-export interface SessionSpec {
-  binary: string;
-  repository: string;
-  /** The JSON lines it prints are added to this file, anything else to `log`. */
-  output: string;
-  log: string;
-  /** Its session (Claude Code's, named before the first turn) or thread to take up again. */
-  session: string | null;
-  resume: boolean;
-  brief: string;
-  /** Atlas's coding skills in the job's folder, as a plugin (`skills/<name>/SKILL.md`); none when
-   * the app carries none. */
-  skills: string | null;
-  /** The model the user named; none leaves it the coding agent's own. */
-  model: string | null;
-  /** The ACP harness specification when `agent === "acp"`. */
-  harness?: CodingHarnessSpec | null;
-}
-
-/** The job's process as it is run: its shell command line, which anyone listing processes can
- * read, and what is added to its environment, which they can't. */
-export interface Turn {
-  command: string;
-  env: Record<string, string>;
-}
-
-/** An image a message shows the coding agent: where it is in the repository, its type and its
- * bytes (base64). */
-export interface Shown {
-  path: string;
-  mediaType: string;
-  data: string;
-}
-
-export interface Outcome {
-  state: "done" | "failed" | "stopped";
-  error: string | null;
-  trouble: MacCodingTrouble | null;
-  session: string | null;
-  /** Its last words to the user: its summary of the turn. */
-  summary: string;
-}
-
-export interface Program {
-  name: string;
-  command: string;
-  /** A new session's id, for one that is named before its first turn. */
-  newSession(): string | null;
-  /** The job's process: its shell command line (sh), reading what it is told on its standard
-   * input, and the environment it adds. */
-  process(spec: SessionSpec): Turn;
-  /** The lines the process is told first, before any message, once what it said (`said`) lets
-   * them be told; null until then. */
-  opening(spec: SessionSpec, said: Line[]): Line[] | null;
-  /** The lines telling it `text` and `shown` now, the process having said `said`: a new turn when
-   * it is idle, else a steer into the running one. `number` names this telling among the
-   * process's. Null while it can't be told yet. */
-  tell(said: Line[], number: number, text: string, shown: Shown[]): Line[] | null;
-  /** The lines that stop its running turn, keeping its session; none when no turn runs. */
-  interrupt(said: Line[], number: number): Line[];
-  /** Its own requests not yet `answered`, each with the line answering it: the job runs it
-   * without asking, so whatever it asks is refused and it carries on. */
-  answers(said: Line[], answered: ReadonlySet<string>): [string, Line][];
-  /** Whether every one of the `told` tellings was taken and no turn runs. */
-  idle(said: Line[], told: number): boolean;
-  /** How its last turn went, from what the process said; `stopped` when Atlas ended it. */
-  outcome(said: Line[], stopped: boolean): Outcome;
-  /** Whether a turn still running was already refused (its key or sign-in), so it can end now
-   * rather than after the coding agent's own retries. */
-  refused(said: Line[]): MacCodingTrouble | null;
-  /** What the process said as the job's messages and steps, oldest first: each message it was
-   * told as it took it, and what it said and ran (`transcript.ts`). */
-  entries(said: Line[]): CodingTranscriptEntry[];
-}
+export { quoted };
+export type { Line, Outcome, Program, SessionSpec, Shown, Turn };
 
 /** The line a process's command line writes before the coding agent's own when its program is
  * gone, as the cloud computer's drivers write it (cloud_computer/cloud_computer/own_agents.py). */
@@ -108,10 +40,6 @@ function marked(said: Line[], line: Line): boolean {
 
 function notInstalled(name: string): Outcome {
   return ended("failed", `${name} isn't installed on this ${COMPUTER}.`, "not_installed", null);
-}
-
-export function quoted(word: string): string {
-  return `'${word.replace(/'/g, `'\\''`)}'`;
 }
 
 export function jsonLines(text: string): Line[] {

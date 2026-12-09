@@ -1,10 +1,11 @@
 // Native package updater: bind downloads to the checked release and verify before quitting.
 import { autoUpdater as nativeUpdater } from "electron";
 import electronUpdater from "electron-updater";
+import type { ReleaseChannel } from "../shared/client-version";
 import { readReleaseNotes } from "../shared/release-notes";
 import { installAppImage } from "./appimage";
 import { RELEASE_KEYS, SignedFeed } from "./signed-feed";
-import { packagedFeed } from "./startups";
+import { channelFeedUrl, packagedFeed } from "./startups";
 import { verifyPackageIdentity } from "./update-identity";
 import type { DesktopTarget, UpdateDriver } from "./updater";
 
@@ -50,7 +51,11 @@ function appImageInstaller(): electronUpdater.AppImageUpdater {
 
 /** Call check, download, prepare, then install. Mac preparation stages and verifies natively;
  * download/preparation reject, and native errors also reach failed. Downloads alone never stage. */
-export function nativeUpdateDriver(platform: string, failed: (error: Error) => void): UpdateDriver {
+export function nativeUpdateDriver(
+  platform: string,
+  failed: (error: Error) => void,
+  channel: () => ReleaseChannel = () => "stable",
+): UpdateDriver {
   const updater =
     platform === "darwin"
       ? new electronUpdater.MacUpdater()
@@ -61,15 +66,36 @@ export function nativeUpdateDriver(platform: string, failed: (error: Error) => v
   updater.autoInstallOnAppQuit = false;
   updater.autoRunAppAfterInstall = true;
   updater.allowDowngrade = false;
-  updater.allowPrerelease = false;
+  updater.allowPrerelease = channel() === "canary";
   updater.disableWebInstaller = true;
   updater.logger = console;
   updater.on("error", failed);
   let checked: DesktopTarget | null = null;
   let prepared: { version: string; commit: string } | null = null;
   let installAttempted = false;
+  let activeChannel: ReleaseChannel = "stable";
+  const applyChannel = () => {
+    const next = channel();
+    updater.allowPrerelease = next === "canary";
+    if (next === activeChannel) return;
+    activeChannel = next;
+    const base = packagedFeed();
+    if (!base) return;
+    const url = channelFeedUrl(base, next);
+    if (platform === "linux") {
+      updater.setFeedURL({
+        provider: "custom",
+        updateProvider: SignedFeed,
+        url,
+        keys: RELEASE_KEYS,
+      });
+    } else {
+      updater.setFeedURL({ provider: "generic", url });
+    }
+  };
   return {
     check: async () => {
+      applyChannel();
       const result = await updater.checkForUpdates();
       if (!result) throw new Error("This installed build cannot check for updates.");
       const commit = result.updateInfo.releaseName;

@@ -465,7 +465,7 @@ describe("one thing once on Make (Fable's ruling 3)", () => {
     expect(pieceIds()).toContain("own-1");
   });
 
-  it("leaves a piece's picture whole: a user's picture is never cropped (C2 line 1)", async () => {
+  it("fills a piece's picture frame cleanly inside its full-bleed card", async () => {
     acrossChats([job]);
     drawSites(gallery());
     const own = await waitFor(() => {
@@ -473,8 +473,8 @@ describe("one thing once on Make (Fable's ruling 3)", () => {
       if (!found) throw new Error("no piece picture yet");
       return found;
     });
-    expect(own.classList).toContain("object-contain");
-    expect(own.classList).not.toContain("object-cover");
+    expect(own.classList).toContain("object-cover");
+    expect(own.classList).not.toContain("object-contain");
   });
 
   it("leaves the picture a piece, as today, while the read is null", () => {

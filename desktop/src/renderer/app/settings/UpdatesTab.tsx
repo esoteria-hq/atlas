@@ -1,11 +1,12 @@
 // Settings › Updates: the running desktop version and where it stands, and what is new in it.
 import type { UpdateState } from "../../../preload/bridge";
+import { RELEASE_CHANNELS, type ReleaseChannel } from "../../../shared/client-version";
 import { readyToInstall, type UpdatePhase } from "../../../shared/update-phase";
 import { Button } from "../../components/ui/button";
 import { reinstall, UPDATING, useInstallUpdate, useUpdateState } from "../shell/use-update";
 import { useSelfHosted } from "../../api/self-hosted";
 import { WhatsNewList } from "../shell/UpdateCard";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { CARD, Group, Row, ROWS } from "./settings-parts";
 
 interface Said {
@@ -53,9 +54,11 @@ export function updateWords(
 
 export function UpdatesTab() {
   const state = useUpdateState();
-  const { busy, failure, install, check } = useInstallUpdate();
+  const { busy, failure, install, check, setChannel } = useInstallUpdate();
   const said = updateWords(state, { selfHosted: useSelfHosted() });
   const installable = readyToInstall(state);
+  const channel: ReleaseChannel = state?.channel ?? "stable";
+  const switchingDisabled = busy || state?.phase === "checking" || state?.phase === "downloading";
   return (
     <SettingsFrame tab="updates">
       <ul className={ROWS}>
@@ -76,6 +79,31 @@ export function UpdatesTab() {
             </Button>
           )}
         </Row>
+        {state?.checks && (
+          <Row
+            title="Release channel"
+            sub={
+              channel === "canary"
+                ? "Receiving early canary builds before stable releases."
+                : "Receiving tested stable releases."
+            }
+          >
+            <div className="flex items-center gap-1.5" role="group" aria-label="Release channel">
+              {RELEASE_CHANNELS.map((option) => (
+                <Button
+                  key={option}
+                  size="sm"
+                  variant={channel === option ? "primary" : "outline"}
+                  aria-pressed={channel === option}
+                  disabled={switchingDisabled}
+                  onClick={() => void setChannel(option)}
+                >
+                  {option === "canary" ? "Canary" : "Stable"}
+                </Button>
+              ))}
+            </div>
+          </Row>
+        )}
       </ul>
       {state?.currentNotes && (
         <Group title={`What's new in Atlas ${state.current}`}>

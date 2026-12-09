@@ -65,14 +65,8 @@ export const waitOnYou = (names: readonly string[]) =>
 export const forMeeting = (title: string) => `For ${title}`;
 export const CONNECT = "Connect";
 export const allOf = (n: number) => `All ${n}`;
-
-export const TUNE = {
-  key: "Tune",
-  heading: "What to bring you here",
-  placeholder: "Tell Atlas what to bring you here",
-  cancel: "Cancel",
-  save: "Save",
-} as const;
+export const SHOW_FEWER = "Show fewer";
+export const appsFor = (area: Pick<Area, "label">) => `Apps for ${area.label}`;
 
 export const ALL_DONE = "All";
 
@@ -88,26 +82,21 @@ export const workOf = (area: Pick<Area, "label">) => `its ${area.label.toLowerCa
 /** The Work page: every business area on one page, reached by the rail's Work row. */
 export const WORK = {
   title: "Work",
-  about:
-    "What Atlas does for your business, in four areas. Each area watches its own apps, brings you what needs a yes, and has ready-made starts for its work.",
+  about: "Sales, marketing, finance, and operations in one place.",
   box: "Ask about a deal, a campaign, cash or what's still open",
   boxName: "Ask Atlas about your work",
   areas: "Areas",
-  start: "Start",
+  open: "Open",
   onIt: "Atlas is on it",
   failed: "its work",
 } as const;
 
-/** What each area does, one fixed sentence on its card. */
-export const AREA_ABOUT: Readonly<Partial<Record<AreaId, string>>> = {
-  sales:
-    "Finds people to sell to, writes your outreach, keeps deals moving and gets you ready for every call.",
-  marketing:
-    "Plans campaigns, writes ads and newsletters, and watches competitors and which posts work.",
-  finance:
-    "Watches cash and spend, chases unpaid invoices, matches payments and explains why a number moved.",
-  operations:
-    "Finds meeting times, compares vendors, tracks what's still open and runs the team's routine work.",
+/** Concise one-line subtitle for each area, shared by WorkOverview and WorkPage. */
+export const AREA_SUBTITLE: Readonly<Partial<Record<AreaId, string>>> = {
+  sales: "Deals, outreach, and buyer follow-ups.",
+  marketing: "Plans, content, and competitor reads.",
+  finance: "Cash forecast, spend tracking, and books.",
+  operations: "Open items, vendors, scheduling, and routines.",
 };
 
 const need = (n: number) => (n === 1 ? "1 needs you" : `${n} need you`);

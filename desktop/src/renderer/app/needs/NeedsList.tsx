@@ -44,7 +44,8 @@ import {
   show,
   unlight,
 } from "../../store/voice";
-import { ApprovalCardView, DecideContext } from "../approvals/ApprovalCardView";
+import { ApprovalCardView } from "../approvals/ApprovalCardView";
+import { DecideContext } from "../approvals/decide-context";
 import { CardGroupView } from "../approvals/CardGroupView";
 import { ICON } from "../approvals/card-view-parts";
 import { takesVoice, useActableOf } from "../approvals/card-voice";
@@ -344,7 +345,7 @@ export function NeedsList({
         data-need={need.key}
         {...listKey(need.key)}
         className={cn(
-          "flex flex-col gap-3 motion-reduce:animate-none has-[.dotlight]:my-2",
+          "flex flex-col gap-3 motion-reduce:animate-none",
           closing === need.key ? "animate-close" : "animate-open",
         )}
       >

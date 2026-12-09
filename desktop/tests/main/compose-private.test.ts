@@ -25,33 +25,31 @@ describe("a native refusal wins over context in the same reply", () => {
     expect(child.requests.map((request) => request.cmd)).toEqual(["secure-input", "capture"]);
     unsubscribe();
   });
-  for (const reason of ["private_window", "unchecked_browser", "blocked_app"]) {
-    it(reason, async () => {
-      const child = new FakeHelperChild();
-      const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });
-      client.start();
-      const pending = new Helper(client).captureScreen();
-      child.reply({
-        ok: true,
-        app: "Safari",
-        no_image: reason,
-        title: "V12_SECRET_TITLE",
-        url: "https://example.com/V12_SECRET_PATH",
-        selection: "V12_SECRET_SELECTION",
-        target: "V12_SECRET_TARGET",
-        selection_target: "V12_SECRET_LAZY",
-        image: { media_type: "image/jpeg", data: "/9j/V12_SECRET_IMAGE" },
-      });
-      const capture = await pending;
-      expect(capture).toEqual({ app: "Safari", noImage: reason });
-      expect(screenOf(capture)).toEqual({
-        app: "Safari",
-        title: null,
-        url: null,
-        selection: null,
-        image: null,
-        unseen: reason === "blocked_app" ? "never_look" : "private",
-      });
+  it.each(["private_window", "unchecked_browser", "blocked_app"])("%s", async (reason) => {
+    const child = new FakeHelperChild();
+    const client = new HelperClient({ spawn: () => child, onKeyEvent: () => undefined });
+    client.start();
+    const pending = new Helper(client).captureScreen();
+    child.reply({
+      ok: true,
+      app: "Safari",
+      no_image: reason,
+      title: "V12_SECRET_TITLE",
+      url: "https://example.com/V12_SECRET_PATH",
+      selection: "V12_SECRET_SELECTION",
+      target: "V12_SECRET_TARGET",
+      selection_target: "V12_SECRET_LAZY",
+      image: { media_type: "image/jpeg", data: "/9j/V12_SECRET_IMAGE" },
     });
-  }
+    const capture = await pending;
+    expect(capture).toEqual({ app: "Safari", noImage: reason });
+    expect(screenOf(capture)).toEqual({
+      app: "Safari",
+      title: null,
+      url: null,
+      selection: null,
+      image: null,
+      unseen: reason === "blocked_app" ? "never_look" : "private",
+    });
+  });
 });

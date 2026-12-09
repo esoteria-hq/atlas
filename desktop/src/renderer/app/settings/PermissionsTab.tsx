@@ -9,7 +9,7 @@ import { Button } from "../../components/ui/button";
 import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { dictateKeyName } from "../../lib/platform";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { Group, Row, ROWS } from "./settings-parts";
 import {
   askWord,

@@ -154,7 +154,10 @@ SCENARIOS: dict[str, list[Mail]] = {
             "newsletter",
             "Sales Weekly <news@salesdigest.com>",
             "5 ways to shorten your sales cycle",
-            text="This week: discovery calls that work, CRM hygiene, and our podcast with a top AE.",
+            text=(
+                "This week: discovery calls that work, CRM hygiene, "
+                "and our podcast with a top AE."
+            ),
             to="",
             headers={
                 "List-ID": "Sales Weekly <weekly.salesdigest.com>",
@@ -198,7 +201,10 @@ SCENARIOS: dict[str, list[Mail]] = {
             "vendor-pitch",
             "Leo Grant <leo@outreachly.io>",
             "Quick question about your pipeline",
-            text="Hi, we help sales teams book 30% more meetings. Worth a 15-minute call next week?",
+            text=(
+                "Hi, we help sales teams book 30% more meetings. "
+                "Worth a 15-minute call next week?"
+            ),
             to="",
         ),
         Mail(

@@ -90,7 +90,9 @@ function inlineItemsOf(page: RolodexPage): InlineItem[] {
         key: handle,
         label: "LinkedIn",
         title: li,
-        run: () => void window.atlas.links.open(li),
+        run: () => {
+          window.atlas.links.open(li);
+        },
       });
     } else {
       items.push({
@@ -108,7 +110,9 @@ function inlineItemsOf(page: RolodexPage): InlineItem[] {
       key: `site:${site}`,
       label: site,
       title: url,
-      run: () => void window.atlas.links.open(url),
+      run: () => {
+        window.atlas.links.open(url);
+      },
     });
   }
   return items;

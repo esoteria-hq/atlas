@@ -1,0 +1,7 @@
+id: py-no-direct-lifecycle-status-sql
+valid:
+  - 'sql = "SELECT status FROM tasks WHERE id = ?"'
+  - 'sql = "UPDATE approvals SET note = ? WHERE id = ?"'
+invalid:
+  - 'sql = "UPDATE tasks SET status = ? WHERE id = ?"'
+  - 'sql = "UPDATE approvals SET status = ''sent'' WHERE id = ?"'

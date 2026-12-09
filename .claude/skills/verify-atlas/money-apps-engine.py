@@ -143,7 +143,9 @@ def app_factory() -> FastAPI:
     stripe, books, mercury, brex = _stripe(now), _quickbooks(now), _mercury(), _brex()
     model = scripted_model()
     app = create_app(
-        providers=Providers(stripe.provider(), books.provider(), mercury.provider(), brex.provider()),
+        providers=Providers(
+            stripe.provider(), books.provider(), mercury.provider(), brex.provider()
+        ),
         openai=model.client(),
         learn_your_voice=False,
         run_briefs=False,

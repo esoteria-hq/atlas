@@ -4,10 +4,8 @@ export {
   AT_REST,
   CELL,
   COVER_AT_REST,
-  COVER_INSET,
   CoverGlyph,
   type CoverKind,
-  coverLines,
   GRID,
   PieceTile,
 } from "./PieceTile";

@@ -47,6 +47,8 @@ export interface GrantPorts {
   askAutomation(bundleId: string): Promise<void>;
   /** The helper's switches read off this launch: one read on later restarts the helper. */
   readOff: Set<HelperSwitch>;
+  /** Whether macOS trusts Atlas.app itself for Accessibility (cross-checks child helper reads). */
+  accessibilityTrusted?: () => boolean;
 }
 
 /** The switches the running helper itself uses: its key tap, typing and window reads. */
@@ -56,6 +58,9 @@ const HELPER_SWITCHES: readonly HelperSwitch[] = [
   "input_monitoring",
   "screen_recording",
 ];
+
+export const isHelperSwitch = (key: GrantKey): key is HelperSwitch =>
+  (HELPER_SWITCHES as readonly GrantKey[]).includes(key);
 
 const PANE = "x-apple.systempreferences:com.apple.preference.security?";
 const SETTINGS: Record<GrantKey, string> = {
@@ -72,8 +77,13 @@ const SETTINGS: Record<GrantKey, string> = {
 /** How long macOS gets to list Atlas for a switch after the ask, before its page opens. */
 const LISTED_AFTER_MS = 1_500;
 const WINDOWS_MIC_SETTINGS = "ms-settings:privacy-microphone";
-const SYSTEM_EVENTS = "com.apple.systemevents";
-const BROWSER_CALL_APPS = [SYSTEM_EVENTS, ...TAB_READ_BROWSERS];
+export const SYSTEM_EVENTS = "com.apple.systemevents";
+const BROWSER_CALL_APPS: readonly string[] = [SYSTEM_EVENTS, ...TAB_READ_BROWSERS];
+
+export interface GrantSnapshot {
+  states: GrantStates;
+  automation: Record<string, HelperAccess>;
+}
 
 function micState(status: string): GrantState {
   if (status === "granted") return "granted";
@@ -118,13 +128,33 @@ async function readMac(ports: GrantPorts, browserCalls: boolean): Promise<Grants
 }
 
 // The running helper keeps the answers it read first, so a switch turned on needs a new helper.
-function takeInSwitches(ports: GrantPorts, now: GrantStates): void {
+// Tracks raw helper `false` too, so a helper that lagged behind an already-trusted Atlas.app still
+// restarts once a fresh helper read catches up.
+function takeInSwitches(ports: GrantPorts, now: GrantStates, read: Grants | null): void {
   let turnedOn = false;
   for (const key of HELPER_SWITCHES) {
     if (now[key] === "granted") turnedOn = ports.readOff.delete(key) || turnedOn;
-    else if (readsOff(now[key])) ports.readOff.add(key);
+    else if (readsOff(now[key]) || read?.[key] === false) ports.readOff.add(key);
   }
   if (turnedOn) ports.helper.restart();
+}
+
+/** Records that the running helper reported a switch off (for example, `armKeys` failed on a
+ * cold boot or update relaunch) so the next fresh `granted` read restarts the stale helper. */
+export function noteHelperSwitchOff(ports: Pick<GrantPorts, "readOff">, key: HelperSwitch): void {
+  ports.readOff.add(key);
+}
+
+function accessibilityState(
+  helperOn: boolean | undefined,
+  mainTrusted: boolean | undefined,
+): GrantState {
+  if (helperOn === undefined) return "unknown";
+  if (helperOn) return "granted";
+  // When macOS already trusts Atlas.app itself, a false from the spawned child helper is a
+  // transient attribution/TCC lag (not a user revocation): keep it unknown so we neither alarm
+  // falsely nor wipe the real grant with `tccutil reset`.
+  return mainTrusted ? "unknown" : "prompt";
 }
 
 function macStates(
@@ -132,10 +162,11 @@ function macStates(
   read: Grants | null,
   folders: GrantState,
   fullDisk: GrantState,
+  mainAccessibilityTrusted?: boolean,
 ): GrantStates {
   return {
     mic,
-    accessibility: switchState(read?.accessibility),
+    accessibility: accessibilityState(read?.accessibility, mainAccessibilityTrusted),
     input_monitoring: switchState(read?.input_monitoring),
     screen_recording: switchState(read?.screen_recording),
     meeting_audio: accessState(read?.meeting_audio),
@@ -145,36 +176,51 @@ function macStates(
   };
 }
 
+/** Each permission in `keys` as it is now, plus the raw per-app Automation answers when
+ * `browser_calls` was read. */
+export async function readGrantsWithAutomation(
+  ports: GrantPorts,
+  keys: readonly GrantKey[] = GRANT_KEYS,
+): Promise<GrantSnapshot> {
+  const readBrowserCalls = keys.includes("browser_calls");
+  const all = await readEvery(ports, readBrowserCalls);
+  const states: GrantStates = { ...all.states };
+  for (const key of GRANT_KEYS) if (!keys.includes(key)) states[key] = "unknown";
+  return { states, automation: readBrowserCalls ? all.automation : {} };
+}
+
 /** Each permission in `keys` as it is now; one not named isn't read and says unknown, so a row
  * never waits on another's slow read. */
 export async function readGrants(
   ports: GrantPorts,
   keys: readonly GrantKey[] = GRANT_KEYS,
 ): Promise<GrantStates> {
-  const all = await readEvery(ports, keys.includes("browser_calls"));
-  const read: GrantStates = { ...all };
-  for (const key of GRANT_KEYS) if (!keys.includes(key)) read[key] = "unknown";
-  return read;
+  return (await readGrantsWithAutomation(ports, keys)).states;
 }
 
-async function readEvery(ports: GrantPorts, browserCalls: boolean): Promise<GrantStates> {
+async function readEvery(ports: GrantPorts, browserCalls: boolean): Promise<GrantSnapshot> {
   const mic = micState(ports.micStatus());
   // Only a Mac gates the keys, the screen, its sound, other apps and its disk behind switches.
   if (ports.platform !== "darwin")
     return {
-      mic,
-      accessibility: "granted",
-      input_monitoring: "granted",
-      screen_recording: "granted",
-      meeting_audio: "granted",
-      browser_calls: "granted",
-      folders: "granted",
-      full_disk_access: "granted",
+      states: {
+        mic,
+        accessibility: "granted",
+        input_monitoring: "granted",
+        screen_recording: "granted",
+        meeting_audio: "granted",
+        browser_calls: "granted",
+        folders: "granted",
+        full_disk_access: "granted",
+      },
+      automation: {},
     };
   const [read, folders] = await Promise.all([readMac(ports, browserCalls), ports.folders.state()]);
-  const now = macStates(mic, read, folders, ports.fullDiskAccess());
-  takeInSwitches(ports, now);
-  return now;
+  const mainAccessibilityTrusted =
+    read?.accessibility === false ? ports.accessibilityTrusted?.() : undefined;
+  const states = macStates(mic, read, folders, ports.fullDiskAccess(), mainAccessibilityTrusted);
+  takeInSwitches(ports, states, read);
+  return { states, automation: read?.automation ?? {} };
 }
 
 const readsOff = (state: GrantState): boolean => state === "prompt" || state === "denied";
@@ -202,9 +248,22 @@ export async function askGrant(ports: GrantPorts, key: GrantKey): Promise<GrantS
     case "input_monitoring":
     case "screen_recording": {
       // macOS's prompt only lists Atlas, and only the user switches it on in System Settings, so a
-      // switch
-      // not read on opens its page a moment after the ask: opened at once, its list lacked Atlas.
-      const was = switchState((await ports.grantsNow([]))?.[key]);
+      // switch not read on opens its page a moment after the ask: opened at once, its list lacked
+      // Atlas. Never wipe Accessibility with `tccutil reset` when Atlas.app itself is already
+      // trusted; restart the helper so it re-inherits the active grant.
+      const fresh = await ports.grantsNow([]);
+      const was =
+        key === "accessibility"
+          ? accessibilityState(
+              fresh?.accessibility,
+              fresh?.accessibility === false ? ports.accessibilityTrusted?.() : undefined,
+            )
+          : switchState(fresh?.[key]);
+      if (key === "accessibility" && fresh?.accessibility === false && was === "unknown") {
+        ports.readOff.add("accessibility");
+        ports.helper.restart();
+        return "unknown";
+      }
       await clearStale(ports, key, was);
       const asked = ports.helper.grants(key).catch(() => null);
       if (was !== "granted") {
@@ -280,6 +339,66 @@ export async function openGrantSettings(ports: GrantPorts, key: GrantKey): Promi
 /** The permissions allowed before that now read as not allowed; unknown is never a loss. */
 export function lapsed(seen: readonly GrantKey[], now: GrantStates): GrantKey[] {
   return seen.filter((key) => now[key] === "prompt" || now[key] === "denied");
+}
+
+/** Automation bundle ids from `seen` that now explicitly read denied or not asked (`not_running`
+ * and unread apps are unknown, never a lapse). */
+function lapsedAutomation(
+  seen: readonly string[],
+  automation: Record<string, HelperAccess>,
+): string[] {
+  return seen.filter((app) => readsOff(accessState(automation[app])));
+}
+
+/** `seen` plus each Automation target in `BROWSER_CALL_APPS` that reads granted now. */
+export function withGrantedAutomation(
+  seen: readonly string[],
+  automation: Record<string, HelperAccess>,
+): string[] {
+  return [
+    ...seen,
+    ...BROWSER_CALL_APPS.filter((app) => automation[app] === "granted" && !seen.includes(app)),
+  ];
+}
+
+/** What Automation targets stay remembered after `Not now`: still-off ones are let go, while each
+ * currently granted one is kept. */
+export function rememberedAutomationAfter(
+  seen: readonly string[],
+  automation: Record<string, HelperAccess>,
+): string[] {
+  const lost = new Set(lapsedAutomation(seen, automation));
+  return withGrantedAutomation(
+    seen.filter((app) => !lost.has(app)),
+    automation,
+  );
+}
+
+/** Whether `browser_calls` actually lost a previously granted Automation target. Opening a
+ * different browser that was never asked before is not a lapse. */
+export function browserCallsLapsed(
+  grantsSeen: readonly GrantKey[],
+  automationSeen: readonly string[] | undefined,
+  snapshot: GrantSnapshot,
+): boolean {
+  if (!grantsSeen.includes("browser_calls")) return false;
+  if (Object.keys(snapshot.automation).length === 0) return false;
+  const tracked = automationSeen ?? [SYSTEM_EVENTS];
+  return lapsedAutomation(tracked, snapshot.automation).length > 0;
+}
+
+/** Like `lapsed`, but judges `browser_calls` per granted Automation target rather than collapsing
+ * every newly opened never-asked browser into a revoked permission. */
+export function lapsedWithAutomation(
+  seen: readonly GrantKey[],
+  automationSeen: readonly string[] | undefined,
+  snapshot: GrantSnapshot,
+): GrantKey[] {
+  return seen.filter((key) =>
+    key === "browser_calls"
+      ? browserCallsLapsed(seen, automationSeen, snapshot)
+      : readsOff(snapshot.states[key]),
+  );
 }
 
 /** What is remembered as allowed after the launch check reads `now`: a lost one is let go, so it

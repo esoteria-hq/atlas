@@ -9,7 +9,9 @@ import type { Routine } from "../../../api/routines";
 import { useRepZone } from "../../../api/settings";
 import { Icon } from "../../../components/icon";
 import { SectionLabel } from "../../../components/page";
+import { ROVING_ROW } from "../../../components/use-roving-list";
 import { clockOf } from "../../../lib/time";
+import { cn } from "../../../lib/utils";
 import { lower } from "../../../lib/words";
 import { useNavigator } from "../../../store/nav";
 import { meetingName, startOf, useMe } from "../../calendar";
@@ -134,10 +136,9 @@ export function TodaySide({ meetings, now }: { meetings: readonly Meeting[]; now
   );
 }
 
-/** The area's apps (Marketing's `Channels`, Finance's `Money apps`): each its own mark, its name,
- * what Atlas found or reads there, and its state in the Connectors page's words, the pause mark
- * when it needs the user. One not connected says why to connect it, else what it is for, and
- * `Connect`. Each opens Connectors on that app. */
+/** The area's apps (Marketing's `Channels`, Finance's `Money apps`): rendered as a uniform
+ * 3-column horizontal strip of quiet chalk cards below Start something. Each opens Connectors on
+ * that app. */
 export function AppsSide({
   id,
   label,
@@ -153,41 +154,62 @@ export function AppsSide({
 }) {
   const navigator = useNavigator();
   if (apps.length === 0) return null;
+  const headingId = `shelf-${id}`;
   return (
-    <SideCard id={id} label={label} count={apps.length}>
-      {apps.map((app) => {
-        const connected = app.status === "on" || app.status === "need";
-        const stopped = app.status === "need";
-        const line = connected ? app.found || app.reads || null : app.why || app.what || null;
-        const state = connected ? statusOf(app, offline, new Date(now)) : CONNECT;
-        return (
-          <HomeRow
-            key={app.id}
-            lead={
-              <span
-                data-app-row={app.id}
-                className="flex flex-none [&>span]:size-8 [&>span]:rounded-lg"
+    <section aria-labelledby={headingId} data-shelf={id} className="flex flex-col gap-3">
+      <SectionLabel id={headingId} as="h2" count={apps.length}>
+        {label}
+      </SectionLabel>
+      <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 min-[640px]:grid-cols-2 min-[960px]:grid-cols-3">
+        {apps.map((app) => {
+          const connected = app.status === "on" || app.status === "need";
+          const stopped = app.status === "need";
+          const line = connected ? app.found || app.reads || null : app.why || app.what || null;
+          const state = connected ? statusOf(app, offline, new Date(now)) : CONNECT;
+          return (
+            <li key={app.id} className="min-w-0">
+              <button
+                type="button"
+                data-raw="tile"
+                {...ROVING_ROW}
+                data-tile-cell=""
+                aria-label={app.name}
+                aria-description={[line, state].filter(Boolean).join(", ")}
+                onClick={() => navigator.go("connectors", { id: app.id })}
+                className={cn(
+                  "flex h-full min-h-13 w-full items-center gap-3 rounded-[10px] bg-paper px-3.5 py-3 text-left shadow-(--shadow-line) outline-offset-2",
+                  "transition-[background-color,box-shadow] duration-(--dur-tap) ease-(--ease-paper) hover:bg-paper-2 hover:shadow-(--shadow-edge) motion-reduce:transition-none",
+                )}
               >
-                <AppMark c={app} />
-              </span>
-            }
-            title={app.name}
-            line={line}
-            end={
-              <span className="inline-flex items-center gap-1.5">
-                {stopped && <Icon name="pause" size="xs" className="size-2.5 text-ink" />}
-                <span className={stopped || !connected ? "font-medium text-ink" : undefined}>
-                  {state}
+                <span
+                  data-app-row={app.id}
+                  className="flex flex-none [&>span]:size-[34px] [&>span]:rounded-[10px]"
+                >
+                  <AppMark c={app} />
                 </span>
-              </span>
-            }
-            label={app.name}
-            description={[line, state].filter(Boolean).join(", ")}
-            onOpen={() => navigator.go("connectors", { id: app.id })}
-          />
-        );
-      })}
-    </SideCard>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-meta font-medium text-ink">{app.name}</span>
+                  {line && <span className="line-clamp-2 text-faint text-ink-3">{line}</span>}
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex flex-none items-center gap-1.5 text-faint",
+                    !connected
+                      ? "h-7 rounded-full bg-paper-2 px-3 font-medium text-ink shadow-(--shadow-edge)"
+                      : stopped
+                        ? "font-medium text-ink"
+                        : "text-ink-3",
+                  )}
+                >
+                  {stopped && <Icon name="pause" size="xs" className="size-2.5 text-ink" />}
+                  <span>{state}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

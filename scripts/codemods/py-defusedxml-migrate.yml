@@ -1,0 +1,13 @@
+id: py-defusedxml-from-import
+language: python
+message: Use `defusedxml` instead of `xml.etree`.
+rule:
+  pattern: from xml.etree import ElementTree
+fix: from defusedxml import ElementTree
+---
+id: py-defusedxml-import-as
+language: python
+message: Use `defusedxml.ElementTree` instead of `xml.etree.ElementTree`.
+rule:
+  pattern: import xml.etree.ElementTree as $ALIAS
+fix: import defusedxml.ElementTree as $ALIAS

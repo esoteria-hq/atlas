@@ -28,19 +28,19 @@ import { type Subject, subjectLines } from "./starter-subject";
 import { NewMark } from "./StarterSearch";
 import { lastMade as lastMadeWords, needsApp, PIN, PINNED, UNPIN } from "./work-words";
 
-/** A key's shape, shared by the connect key: a 52 px row, its seat, then its words; its fill and
- * shadow change over a tap's time, never under reduced motion; under Increase Contrast it takes the
- * 1 px ink-3 edge the raise and the card take (paper.css), the focus outline kept. */
+/** A key's shape, shared by the connect key: a 52 px card row, its seat, then its words; its fill
+ * and shadow change over a tap's time, never under reduced motion; under Increase Contrast it takes
+ * the 1 px ink-3 edge the raise and the card take (paper.css), the focus outline kept. */
 export const KEY = cn(
-  "flex min-h-13 w-full items-center gap-3 rounded-[10px] px-2 py-2 text-left outline-offset-2",
+  "flex min-h-13 w-full items-center gap-3 rounded-[10px] px-3.5 py-3 text-left outline-offset-2",
   "transition-[background-color,box-shadow] duration-(--dur-tap) ease-(--ease-paper) motion-reduce:transition-none",
   "contrast-more:not-focus-visible:outline contrast-more:not-focus-visible:outline-1",
   "contrast-more:not-focus-visible:outline-offset-0 contrast-more:not-focus-visible:outline-ink-3",
 );
 
-/** At rest flat on its card; raised, the app's raise; held, the raise without its lift: white with
- * its hairline (7.2). */
-export const keyLook = (raised: boolean) => (raised ? "raise active:shadow-(--shadow-edge)" : "");
+/** At rest a clean paper card; raised, the app's raise; held, the raise without its lift. */
+export const keyLook = (raised: boolean, rest = "") =>
+  raised ? "raise active:shadow-(--shadow-edge)" : rest;
 
 /** The seat a key's glyph or app mark sits in: 34 px of chalk. */
 export const MARK_SEAT = "grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper";
@@ -148,7 +148,7 @@ export function StarterTile({
         onKeyDown={keys}
         onFocus={on.onFocus}
         onBlur={on.onBlur}
-        className={cn(KEY, keyLook(raised))}
+        className={cn(KEY, "h-full", keyLook(raised, "bg-paper-2 shadow-(--shadow-card)"))}
       >
         <span data-key-mark="" className={MARK_SEAT}>
           <KindMark mark={mark} />

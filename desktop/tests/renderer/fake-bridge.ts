@@ -312,6 +312,7 @@ export function fakeBridge(options: FakeBridgeOptions): AtlasBridge {
       state: async () => options.update ?? CURRENT,
       onState: () => () => undefined,
       install: async () => null,
+      setChannel: async (channel) => ({ ...(options.update ?? CURRENT), channel }),
     },
     files: computer.bridge.files,
     pages: computer.bridge.pages,

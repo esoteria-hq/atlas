@@ -17,7 +17,7 @@ import {
 } from "../../api/custom-mcp";
 import { useStore } from "@nanostores/react";
 import { useEffect, useRef, useState } from "react";
-import { type Connector, needsYou, useConnectors } from "../../api/connectors";
+import { ADD_ACCOUNT, type Connector, needsYou, useConnectors } from "../../api/connectors";
 import { AtlasLine, Page, ReadFailed, Skeleton, type Stat } from "../../components/page";
 import { useSaid } from "../../components/say";
 import { useConnectorsStore } from "../../store/connectors";
@@ -43,8 +43,6 @@ import { NeedsTheApp } from "../../components/needs-the-app";
 import { onTheWeb } from "../../lib/platform";
 import { DisconnectSheet, ManageSheet } from "./ManageSheet";
 import { OtherWaysIn } from "./OtherWaysIn";
-
-export const ADD_ACCOUNT = "add-account";
 
 type Sheet = { id: string; mode: "connect" | "manage" | "disconnect" | "add" } | null;
 
@@ -125,8 +123,14 @@ export function ConnectorsPage() {
         ]
       : [],
   );
+  const needCount = lostIds(list, customs).length;
   const headerStats: Stat[] =
-    !read.isPending && !read.isError && count > 0 ? [["plug", count, "connected"]] : [];
+    !read.isPending && !read.isError && count > 0
+      ? [
+          ["plug", count, "connected"],
+          ...(needCount > 0 ? [["alert", needCount, "needs you"] as Stat] : []),
+        ]
+      : [];
   return (
     <Page
       title="Connectors"

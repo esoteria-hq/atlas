@@ -160,7 +160,18 @@ Next ==
     \/ Restart
     \/ Connect
 
-Spec == Init /\ [][Next]_vars
+Fair ==
+    /\ WF_vars(Connect)
+    /\ WF_vars(AnswerCatchUp)
+    /\ WF_vars(Receive)
+
+Spec == Init /\ [][Next]_vars /\ Fair
+
+(* Liveness: every published event is eventually shown, and any dropped or catching-up window
+   eventually reconnects and drains its wire. *)
+PublishedEventuallyShown == \A k \in 1..MaxEvents : (latest >= k) ~> (k \in shown)
+
+WindowCatchesUp == (~up \/ asking # NoAsk \/ wire # <<>>) ~> (up /\ asking = NoAsk /\ wire = <<>>)
 
 (* The window has shown exactly the events through its cursor: none skipped, none ahead. *)
 ShownInOrder == shown = 1..cursor

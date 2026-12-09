@@ -16,7 +16,7 @@ export type AtlasOrbState =
 /** How long settle() eases the light to rest, and how long a new state blends in. */
 export const SETTLE_MS: number;
 export const BLEND_MS: number;
-export type AtlasOrbGround = "paper" | "ink" | "white";
+type AtlasOrbGround = "paper" | "ink" | "white";
 export interface AtlasOrb {
   setState(s: AtlasOrbState): void;
   state(): AtlasOrbState;
@@ -35,7 +35,7 @@ export interface AtlasOrb {
   appear(): void;
   vanish(): void;
 }
-export type AtlasOrbLevel = "full" | "small";
+type AtlasOrbLevel = "full" | "small";
 
 export function createAtlasOrb(
   canvas: HTMLCanvasElement,

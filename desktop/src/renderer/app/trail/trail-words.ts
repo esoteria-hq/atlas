@@ -1,6 +1,8 @@
 // The Trail's words and order: its doors, its housekeeping and whose say-so each record went on.
 import type { DocKind } from "../../api/documents";
-import type { MonthBy, TrailPage, TrailRecord } from "../../api/trail";
+import { isQuiet, type MonthBy, type TrailPage, type TrailRecord } from "../../api/trail";
+
+export { isQuiet };
 import type { IconName } from "../../components/icon";
 import { dateIn, daysFrom } from "../../lib/time";
 import { KIND } from "../documents";
@@ -29,12 +31,6 @@ export const EMPTY_SAYS: Record<TrailTab, string> = {
   save: "Nothing in Save yet",
   answer: "No answers yet",
 };
-
-export const isQuiet = (record: TrailRecord): boolean =>
-  !record.live &&
-  !record.out &&
-  !record.worth &&
-  (record.kind === "learned" || record.kind === "did" || !!record.ack);
 
 export const isWritten = (record: TrailRecord): boolean =>
   !isQuiet(record) && record.kind === "made" && !record.out && !record.worth;

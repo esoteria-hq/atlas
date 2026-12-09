@@ -44,8 +44,8 @@ it.each(["image", "video"] as const)(
     const create = vi.fn(() => "blob:retained-media");
     const revoke = vi.fn();
     class PreviewURL extends URL {
-      static createObjectURL = create;
-      static revokeObjectURL = revoke;
+      static override createObjectURL = create;
+      static override revokeObjectURL = revoke;
     }
     vi.stubGlobal("URL", PreviewURL);
     try {

@@ -94,6 +94,11 @@ export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command bu
   explore [--time-limit 10m]    Bombadil clicks, types and reloads through the main window at random,
                                 checking explore/atlas.ts's rules at every step; a scripted fixture run on
                                 Linux only (infra/verify-linux/verify explore); exits 2 when a rule broke
+                                or a resource floor leaked
+  trace <path> [--ms 3000]      capture a Chrome DevTools performance trace of the main window into
+                                evidence/<path>.trace.json and print long tasks, frame-budget hits and TBT
+  heap <path> [--diff <file>]   force V8 GC, save a .heapsnapshot into evidence/<path>.heapsnapshot,
+                                print top constructors and, with --diff, constructor growth vs an earlier one
   down [--forget]               stop the run's processes and delete its profile (a kept profile stays
                                 unless --forget); evidence stays
 

@@ -109,5 +109,27 @@
       ]
     ],
     "fails": "RunsOnce"
+  },
+  {
+    "name": "a ran request never finishes storing its answer",
+    "code": "answer_once hanging after carry_out before storing the answer: the key stays in-flight forever",
+    "edits": [
+      [
+        "Finish(k) ==\n    /\\ going[k] = \"ran\"",
+        "Finish(k) ==\n    /\\ FALSE"
+      ]
+    ],
+    "fails": "InFlightRequestSettles"
+  },
+  {
+    "name": "reconnect forgets to ask about lost keys",
+    "code": "EngineClient.opened skipping askLost: a lost key stays lost on the open socket forever",
+    "edits": [
+      [
+        "                   THEN [toEngine EXCEPT ![sock + 1] = <<[type |-> \"status\", key |-> key]>>]",
+        "                   THEN toEngine"
+      ]
+    ],
+    "fails": "LostKeyResolved"
   }
 ]

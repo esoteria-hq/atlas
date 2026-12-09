@@ -79,6 +79,7 @@ import { answerKeyWatch, KeyWatch, routeKeyEvent } from "./keys";
 import { answerLinks } from "./links";
 import { startOnboarding } from "./onboarding";
 import { answerOpenAtLogin, openAtLogin } from "./open-at-login";
+import { type GrantPorts, noteHelperSwitchOff, readGrants } from "./grants";
 import { readGlobeKey, setGlobeKeyToDoNothing, systemGrantPorts } from "./permissions";
 import { answerCanvases } from "./canvas-pdf";
 import { answerPages, SEALED_SCHEME, SealedPages } from "./sealed-pages";
@@ -244,6 +245,7 @@ function startAtlas(): void {
     selfHosting.updateEngine(() => keysBusy() || deviceBusy());
     const keys = startKeys({
       signIn,
+      openedAtLogin: login.openedAtLogin(),
       onUse: () => void deviceLine.then((line) => line.active()),
       moved: (event) => started.glances?.moved(event),
     });
@@ -427,10 +429,12 @@ interface VoiceRuntime {
 
 function startKeys({
   signIn,
+  openedAtLogin,
   onUse,
   moved,
 }: {
   signIn: SignInState;
+  openedAtLogin: boolean;
   onUse: () => void;
   moved: (event: MoveEvent) => void;
 }): VoiceRuntime {
@@ -513,7 +517,8 @@ function startKeys({
     },
     keysChanged,
   );
-  const keyWatch = startKeyWatch(helper, dictate, keyChoices, keysChanged);
+  const grantPorts = systemGrantPorts(helper);
+  const keyWatch = startKeyWatch(helper, grantPorts, dictate, keyChoices, keysChanged);
   interruptKeys = () => {
     dictate.gesture.interrupt();
     compose.gesture.interrupt();
@@ -539,7 +544,15 @@ function startKeys({
 
   // Onboarding's own answer, read once its state could be read, or the user finishing it.
   let onboarded = false;
-  void finishKeySetup(helper, capsule, keyChoices, keyWatch, meetings).then(() => {
+  void finishKeySetup(
+    helper,
+    grantPorts,
+    openedAtLogin,
+    capsule,
+    keyChoices,
+    keyWatch,
+    meetings,
+  ).then(() => {
     onboarded = true;
     keysChanged();
   });
@@ -675,6 +688,7 @@ function keyName(choices: KeyChoices, which: KeyName): string {
 
 function startKeyWatch(
   helper: Helper,
+  grantPorts: GrantPorts,
   dictate: Dictate,
   keyChoices: KeyChoicesRunner,
   onChanged: () => void,
@@ -711,6 +725,14 @@ function startKeyWatch(
       onChanged();
     },
     log: (line) => console.warn(`[keys] ${line}`),
+    refreshPermissions: mac
+      ? (error) => {
+          if (error === "accessibility_denied") noteHelperSwitchOff(grantPorts, "accessibility");
+          else if (error === "input_monitoring_denied")
+            noteHelperSwitchOff(grantPorts, "input_monitoring");
+          void readGrants(grantPorts, ["accessibility", "input_monitoring"]).catch(() => undefined);
+        }
+      : undefined,
   });
   answerKeyWatch(watch, setGlobeKeyToDoNothing);
   return watch;
@@ -718,6 +740,8 @@ function startKeyWatch(
 
 function finishKeySetup(
   helper: Helper,
+  grantPorts: GrantPorts,
+  openedAtLogin: boolean,
   capsule: CapsuleWindow,
   keyChoices: KeyChoicesRunner,
   keyWatch: KeyWatch,
@@ -725,12 +749,13 @@ function finishKeySetup(
 ): Promise<void> {
   const onboarded = new Promise<void>((resolve) => {
     startOnboarding(
-      systemGrantPorts(helper),
+      grantPorts,
       () => {
         meetings.refresh();
         resolve();
       },
       helper,
+      openedAtLogin,
     );
   });
   void onboarded

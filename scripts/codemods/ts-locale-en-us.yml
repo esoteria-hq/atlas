@@ -1,0 +1,20 @@
+id: ts-locale-date-en-us
+language: tsx
+message: Pass explicit `"en-US"` locale to bare `toLocaleDateString()`.
+rule:
+  pattern: $OBJ.toLocaleDateString()
+fix: $OBJ.toLocaleDateString("en-US")
+---
+id: ts-locale-time-en-us
+language: tsx
+message: Pass explicit `"en-US"` locale to bare `toLocaleTimeString()`.
+rule:
+  pattern: $OBJ.toLocaleTimeString()
+fix: $OBJ.toLocaleTimeString("en-US")
+---
+id: ts-locale-string-en-us
+language: tsx
+message: Pass explicit `"en-US"` locale to bare `toLocaleString()`.
+rule:
+  pattern: $OBJ.toLocaleString()
+fix: $OBJ.toLocaleString("en-US")

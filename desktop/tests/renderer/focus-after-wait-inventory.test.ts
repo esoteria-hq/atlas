@@ -104,11 +104,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     "{takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}",
     PRESS,
   ],
-  [
-    "app/home/home-parts.tsx",
-    "if (before) nextFrame(() => nextFrame(() => revealed(scope, before)?.focus()));",
-    FRAME,
-  ],
   ["app/home/home-parts.tsx", "row.current?.focus();", PRESS],
   [
     "app/first-launch/ChooseAi.tsx",
@@ -119,9 +114,8 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/make/MakePage.tsx", "field.current?.focus({ preventScroll: true });", STATE],
   ["app/make/MakePage.tsx", "box.focus();", FRAME],
   ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
-  ["app/make/MakePage.tsx", "onAsk={() => field.current?.focus()}", PRESS],
+  ["app/make/MakePage.tsx", "if (target) nextFrame(() => field.current?.focus());", FRAME],
   ["app/make/MakePage.tsx", "tile?.focus({ preventScroll: true });", FRAME],
-  ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
   ["app/make/MakePage.tsx", "?.focus({ preventScroll: true }),", FRAME],
   [
     "app/meeting/MeetingPage.tsx",
@@ -136,8 +130,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     "if (title instanceof HTMLElement) title.focus({ preventScroll: true });",
     STATE,
   ],
-  ["app/page-ask/LineAsk.tsx", "if (shown) field.current?.focus({ preventScroll: true });", STATE],
-  ["app/page-ask/LineAsk.tsx", "key.current?.focus({ preventScroll: true });", STATE],
   ["app/page-ask/PageAnswers.tsx", "if (busy) field.current?.focus();", PRESS],
   [
     "app/person/PageFacts.tsx",
@@ -229,13 +221,17 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/work/WorkPage.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/WorkPage.tsx", "el.focus({ preventScroll: true });", FRAME],
   ["app/work/WorkPage.tsx", "if (focusFree(main)) into.focus({ preventScroll: true });", RULE],
-  ["app/work/WorkPage.tsx", "tuneKey.current?.focus({ preventScroll: true });", PRESS],
   ["app/work/start.ts", "box.focus({ preventScroll: true });", RULE],
   ["components/card-details.tsx", "back.current?.focus();", PRESS],
   [
     "components/drawer.tsx",
     "if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus();",
     PRESS,
+  ],
+  [
+    "components/fold-row.tsx",
+    "if (before) nextFrame(() => nextFrame(() => revealed(scope, before)?.focus()));",
+    FRAME,
   ],
   ["components/long-list.tsx", "row?.focus();", LONG_LIST],
   ["components/open-layer.tsx", "back.current?.focus();", PRESS],
@@ -281,7 +277,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(80);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(76);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

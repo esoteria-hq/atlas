@@ -1,0 +1,68 @@
+[
+  {
+    "name": "shown leaks raw login credentials",
+    "code": "vault.shown including username or password for a login entry",
+    "edits": [
+      [
+        "  | .login => false",
+        "  | .login => true"
+      ]
+    ],
+    "fails": "loginSecretNeverShown"
+  },
+  {
+    "name": "vault_delete checks only asked kind, allowing contact kind-spoofing on a login id",
+    "code": "vault_delete omitting vault.kind_of(database, asked.id) == 'login'",
+    "edits": [
+      [
+        "  askedKind != .login && storedKind != .login",
+        "  askedKind != .login"
+      ]
+    ],
+    "fails": "modelNeverDeletesLogin"
+  },
+  {
+    "name": "vault_update permits direct SETTINGS_ONLY mutation on a login",
+    "code": "VaultUpdateArguments._by_kind dropping SETTINGS_ONLY rejection",
+    "edits": [
+      [
+        "def loginUpdateAllowed (hasSettingsOnlyField : Bool) : Bool :=\n  !hasSettingsOnlyField",
+        "def loginUpdateAllowed (hasSettingsOnlyField : Bool) : Bool :=\n  true"
+      ]
+    ],
+    "fails": "modelNeverDirectlySetsLoginCreds"
+  },
+  {
+    "name": "replace_generated_password skips session match check",
+    "code": "vault.replace_generated_password omitting saved.signing_up_in != session_id",
+    "edits": [
+      [
+        "def replaceGeneratedAllowed (createdGenerated signingUpSameSession : Bool) : Bool :=\n  createdGenerated && signingUpSameSession",
+        "def replaceGeneratedAllowed (createdGenerated signingUpSameSession : Bool) : Bool :=\n  createdGenerated"
+      ]
+    ],
+    "fails": "generatedPasswordReplacedOnlyDuringOwnSignUp"
+  },
+  {
+    "name": "new_password_worked ignores 24h freshness expiry",
+    "code": "vault.new_password_worked omitting held_at expiry check",
+    "edits": [
+      [
+        "def applyHeldPasswordAllowed (hasHeldForSession freshWithin24h : Bool) : Bool :=\n  hasHeldForSession && freshWithin24h",
+        "def applyHeldPasswordAllowed (hasHeldForSession freshWithin24h : Bool) : Bool :=\n  hasHeldForSession"
+      ]
+    ],
+    "fails": "heldPasswordAppliedOnlyWhenHeldAndFresh"
+  },
+  {
+    "name": "Auto Review skips hint edits on Vault entries",
+    "code": "vault._changes_only_its_nickname omitting _keeps_its_hint check",
+    "edits": [
+      [
+        "  if setsNonBlankHint then false\n  else match kind with",
+        "  if false then false\n  else match kind with"
+      ]
+    ],
+    "fails": "hintOrContactChangeAlwaysReviewed"
+  }
+]

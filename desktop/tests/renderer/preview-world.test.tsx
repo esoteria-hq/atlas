@@ -228,6 +228,7 @@ describe("the preview's world", () => {
     );
     await writeUp.findByText("Atlas is on it");
     await user.click(writeUp.getByRole("button", { name: "Good" }));
+    await user.click(screen.getByRole("tab", { name: "Transcript" }));
     await user.click(await screen.findByRole("button", { name: "Show" }));
     const [speaker] = await screen.findAllByRole("button", {
       name: "Speaker 2",
@@ -235,8 +236,11 @@ describe("the preview's world", () => {
     if (speaker) await user.click(speaker);
     await user.type(screen.getByLabelText("Who is Speaker 2"), "Priya{Enter}");
     await user.click(await screen.findByRole("button", { name: "Rewrite the write-up" }));
+    await user.click(screen.getByRole("tab", { name: "Write-up" }));
     expect(
-      await writeUp.findByText("Atlas rewrote this from the corrected transcript."),
+      await within(await shownCard("Write-up")).findByText(
+        "Atlas rewrote this from the corrected transcript.",
+      ),
     ).toBeVisible();
     expect(engine.requests.map((r) => r.method)).toEqual(
       expect.arrayContaining(["write_up.tell", "write_up.rate", "write_up.rewrite"]),

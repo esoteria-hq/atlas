@@ -15,17 +15,14 @@ export function PageSection({
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2.5">
       {aside === undefined ? (
-        <h2
-          id={id}
-          className="m-0 text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink"
-        >
+        <h2 id={id} className="m-0 text-[15px] leading-snug font-bold tracking-[-0.01em] text-ink">
           {label}
         </h2>
       ) : (
         <div className="flex min-h-8 items-center justify-between gap-3 border-b border-hair-2 pb-1.5">
           <h2
             id={id}
-            className="m-0 text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink"
+            className="m-0 text-[15px] leading-snug font-bold tracking-[-0.01em] text-ink"
           >
             {label}
           </h2>

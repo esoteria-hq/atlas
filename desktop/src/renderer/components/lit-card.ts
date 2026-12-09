@@ -1,5 +1,5 @@
-// The lit card, found by focus and scroll code wherever it is: elsewhere it wears the dot light
-// (`.dotlight`, paper.css); on Work's pages, which draw no light, it carries Work's own marker.
+// The live card marker, found by focus and scroll code wherever it is: main-window cards carry
+// `.dotlight` (no visual dot halo is drawn in paper.css) and Work pages carry `[data-work-lit]`.
 import { createContext } from "react";
 
 /** Work's mark on its lit card, in place of the dot light. */
