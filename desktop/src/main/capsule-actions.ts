@@ -51,7 +51,8 @@ export function bindCapsule(
       } else if (action.kind === "copy") {
         if (dictate.controller.recovering) dictate.controller.copyPressed(action.text);
         else compose.controller.copyPressed(action.text);
-      } else if (action.kind === "meeting-answer")
+      } else if (action.kind === "insert") compose.controller.insertPressed();
+      else if (action.kind === "meeting-answer")
         void meetings.answer(action.yes).catch(() => undefined);
       else if (action.kind === "meeting-stop")
         meetings

@@ -25,7 +25,7 @@ describe("a settled answer and the ask-more hint", () => {
     const capsule = openCapsule();
     capsule.view(answer({ askMore: true, insertable: true, app: "Mail" }));
     expect(document.querySelector("[data-invite]")).toBeNull();
-    expect(screen.getByText("puts it in Mail")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Insert in Mail/ })).toBeInTheDocument();
   });
 
   it("marks a settled sheet, so its close key stands at full strength", () => {
@@ -55,7 +55,9 @@ describe("the look row", () => {
     openCapsule().view(answer({ seen: looked, insertable: true, app: "Mail" }));
     const row = document.querySelector(".sheet-seen");
     expect(row?.closest(".sheet-foot")).toBeNull();
-    expect(screen.getByText("puts it in Mail").closest(".sheet-foot")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Insert in Mail/ }).closest(".sheet-foot"),
+    ).not.toBeNull();
   });
 
   it("gives way to the ask-more hint too", () => {

@@ -133,4 +133,20 @@ describe("⌘K", () => {
     expect(run.prompt).toBe("Draft a note to Acme");
     expect(within(sessionLog()).getByText("Draft a note to Acme")).toBeInTheDocument();
   });
+
+  it("renders text-only options without row icons and clears the query with the clear button", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const { user } = await openSessionPage(engine);
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    const input = within(palette()).getByRole("combobox", { name: "Search" });
+    await user.type(input, "acme");
+    const options = within(results()).getAllByRole("option");
+    expect(options.length).toBeGreaterThan(0);
+    for (const option of options) expect(option.querySelector("svg")).toBeNull();
+
+    await user.click(within(palette()).getByRole("button", { name: "Clear search" }));
+    expect(input).toHaveValue("");
+  });
 });

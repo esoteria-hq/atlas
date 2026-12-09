@@ -742,7 +742,7 @@ describe("ways into Memory", () => {
     await user.type(screen.getByRole("combobox", { name: "Search" }), "voice");
     await user.click(
       await within(screen.getByRole("listbox", { name: "Results" })).findByRole("option", {
-        name: /Your voice.*Memory$/,
+        name: /Your voice/,
       }),
     );
     expect(await screen.findByRole("article", { name: "Your voice" })).toBeInTheDocument();

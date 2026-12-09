@@ -373,12 +373,14 @@ describe("the sheet's grammar", () => {
     }
   });
 
-  it("names the app Tab types into on the foot, or none; an answer not to type in has no Tab", () => {
+  it("names the app Insert types into on the foot and triggers insert on click", async () => {
     const capsule = openCapsule();
     capsule.view({ ...answer("Thursday works."), app: "Mail" } as CapsuleView);
-    expect(foot()).toHaveTextContent(/^Tabputs it in Mail$/);
+    expect(foot()).toHaveTextContent(/^Insert in MailTab$/);
+    await capsule.user.click(screen.getByRole("button", { name: /Insert in Mail/ }));
+    expect(capsule.pressed()).toEqual([{ kind: "insert" }]);
     capsule.view({ ...answer("Thursday works too."), app: null } as CapsuleView);
-    expect(foot()).toHaveTextContent(/^Tabputs it in$/);
+    expect(foot()).toHaveTextContent(/^InsertTab$/);
     capsule.view({ kind: "answer", text: "Read this.", insertable: false, line: null });
     expect(foot()).toHaveTextContent(/^$/);
     expect(

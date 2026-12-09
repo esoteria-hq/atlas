@@ -106,6 +106,7 @@ function OneDocument({ id }: { id: string }) {
       ) : (
         <DocumentReader
           open={open}
+          copyText={fileWords.data?.text}
           onStep={(step) => navigator.replace("documents", { id: step })}
           onOpenDocument={(other) => navigator.go("documents", { id: other })}
           onOpenFile={(file) => navigator.go("trail", { id: trailIdOfFile(file.id) })}

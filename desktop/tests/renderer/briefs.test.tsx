@@ -292,9 +292,9 @@ it("Documents shows today's three newest as tiles and lists the rest of today be
     expect.stringContaining("Pipeline check.md"),
     expect.stringContaining("Renewals.md"),
     expect.stringContaining("Hiring signals.md"),
+    expect.stringContaining("Quiet deals.md"),
   ]);
-  const rest = screen.getByRole("region", { name: "Earlier today" });
-  expect(within(rest).getByRole("button", { name: /Quiet deals\.md/ })).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Earlier today" })).toBeNull();
 });
 
 it("a meeting offer's Open brief opens the meeting on its brief", async () => {

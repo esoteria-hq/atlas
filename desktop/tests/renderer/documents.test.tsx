@@ -420,6 +420,28 @@ describe("where a document goes back to (Rule B.4, Rule C.6)", () => {
     expect(within(breadcrumb()).getByRole("button", { name: "Documents" })).toBeInTheDocument();
     expect(within(breadcrumb()).queryByRole("button", { name: "Home" })).toBeNull();
   });
+
+  it("filters documents inline and copies an open document from the reader header", async () => {
+    const { user } = await openDocuments(new FakeDocuments(DOCS, NOW));
+    const writeText = vi
+      .spyOn(window.navigator.clipboard, "writeText")
+      .mockResolvedValue(undefined);
+
+    const filter = screen.getByRole("searchbox", { name: "Filter documents" });
+    await user.type(filter, "territory");
+    expect(screen.getByRole("button", { name: "Territory plan for Q4" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Your Friday brief/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Clear filter" }));
+    expect(screen.getByRole("button", { name: "Your Friday brief, unread" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Your Friday brief, unread" }));
+    const open = await reader("Your Friday brief");
+    await user.click(within(open).getByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining("Call Acme before their board meets."),
+    );
+    expect(within(open).getByRole("button", { name: "Copied" })).toBeVisible();
+  });
 });
 
 describe("an open document is a reading page", () => {
