@@ -32,7 +32,7 @@ import type { PaletteRow } from "./palette-rows";
 const ALSO: Partial<Record<string, string>> = {
   work: "areas business",
   memory: "Memory remembers",
-  trail: "Trail history log",
+  trail: "What Atlas did Trail history log",
 };
 
 function usePageRows(): PaletteRow[] {

@@ -283,9 +283,7 @@ it("200 decided cards draw as three rows and one fold, a sending one above them"
   expect(fold.closest("li")).toHaveAttribute("data-fold-row");
   await page.user.click(fold);
   expect(rows()).toHaveLength(51);
-  expect(
-    within(region).getByRole("button", { name: /See all in What Atlas did/ }),
-  ).toBeInTheDocument();
+  expect(within(region).getByRole("button", { name: /See all in Activity/ })).toBeInTheDocument();
 });
 
 it("keeps edited content but immediately blocks Send when current task authority changes", async () => {

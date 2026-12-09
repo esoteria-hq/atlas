@@ -70,7 +70,7 @@ export class FakeTrail {
 /** Opens every day's folded housekeeping on What Atlas did, so its rows can be pressed. */
 export async function unfoldTrail(user: { click: (el: Element) => Promise<void> }) {
   const { screen } = await import("@testing-library/react");
-  await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+  await screen.findByRole("heading", { level: 1, name: "Activity" });
   const folds = await screen
     .findAllByRole("button", { name: /^Behind the scenes/, expanded: false })
     .catch(() => []);

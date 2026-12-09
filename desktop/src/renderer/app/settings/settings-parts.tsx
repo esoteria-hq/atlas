@@ -29,7 +29,8 @@ export type SettingsTab =
   | "privacy"
   | "permissions"
   | "where"
-  | "updates";
+  | "updates"
+  | "tellUs";
 
 type SettingsGroup = "General" | "AI & Tools" | "Security" | "System";
 
@@ -52,7 +53,7 @@ export const TAB_GROUP: Readonly<Partial<Record<SettingsTab, SettingsGroup>>> = 
 export const shownTabs = (selfHosted: boolean): typeof TABS => {
   // A hosted Atlas searches on its server's keys; Search is a self-hosted Atlas's own choice.
   const hosted = selfHosted
-    ? TABS.filter(([tab]) => tab !== "billing" && tab !== "invite")
+    ? TABS.filter(([tab]) => tab !== "billing" && tab !== "invite" && tab !== "tellUs")
     : TABS.filter(([tab]) => tab !== "search");
   if (window.atlas.platform === "web")
     return hosted.filter(
@@ -82,6 +83,7 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["permissions", "This Mac", "computer"],
   ["where", "Where Atlas runs", "plug"],
   ["updates", "Updates", "download"],
+  ["tellUs", "Tell us", "pen"],
 ];
 
 const SUBHEAD = "m-0 flex items-baseline gap-2 px-1 text-body font-bold text-ink";

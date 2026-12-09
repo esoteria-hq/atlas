@@ -1,12 +1,15 @@
 // The foot box: at the end of a page that is one thing, a box that asks about what it shows.
 // Key it by what the page shows, so another page starts afresh.
-import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { OnScreen } from "../../../contract/generated";
+import { useModelOff } from "../../api/health";
 import { useToastFloor } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useConversationTarget } from "../../store/conversation";
-import { Answers, PageAskBox, Suggestions } from "./PageAnswers";
+import { useNavigator } from "../../store/nav";
+import { startSession, useChatStores } from "../session";
+import { Answers, type PageAction, PageAskBox, Suggestions } from "./PageAnswers";
 import type { PageAskSpec } from "./page-asks";
 import { usePageAsk } from "./use-page-ask";
 import { useSuggestedAsks } from "./use-suggested-asks";
@@ -25,6 +28,8 @@ export function PageAsk({
   kept,
   asking,
   keep,
+  actions = [],
+  chatFallback = false,
 }: {
   keep?: string;
   spec: PageAskSpec;
@@ -34,9 +39,15 @@ export function PageAsk({
   conversation?: { key: string; host: HTMLElement | null; onAsked: () => void };
   kept?: string;
   asking?: Asking;
+  actions?: readonly PageAction[];
+  /** When `page.ask` is unavailable, still show the bottom dock and start a chat instead. */
+  chatFallback?: boolean;
 }) {
   const own = usePageAsk(spec.page, asking ? undefined : (conversation?.key ?? kept), keep);
   const page = asking ?? own;
+  const { chat } = useChatStores();
+  const navigator = useNavigator();
+  const [fallbackText, setFallbackText] = useState("");
   const ownField = useRef<HTMLTextAreaElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const answers = useRef<HTMLDivElement>(null);
@@ -48,41 +59,61 @@ export function PageAsk({
   );
   useKeepToColumn(dock, column);
   const asked = (words: string, onScreen?: OnScreen) => {
+    if (!page.available) {
+      const trimmed = words.trim();
+      if (trimmed) void startSession(chat, navigator, trimmed);
+      return;
+    }
     page.ask(words, onScreen);
     conversation?.onAsked();
   };
   useWordsSaidHere(page, take, asked);
-  if (!page.available) return null;
+  if (!page.available && !chatFallback) return null;
 
+  const dockText = page.available ? page.text : fallbackText;
+  const setDockText = page.available ? page.setText : setFallbackText;
   const said = (
     <>
-      <Answers asks={page.asks} source={spec.source} />
+      <Answers
+        asks={page.asks}
+        source={spec.source}
+        session={page.session}
+        title={spec.page.title}
+      />
     </>
   );
   return (
     <>
-      {conversation ? (
-        conversation.host &&
-        createPortal(
-          page.asks.length === 0 && !page.opening && !page.openFailed ? null : said,
-          conversation.host,
-        )
-      ) : (
-        <div ref={answers} className={KEEP}>
-          {said}
-        </div>
-      )}
+      {page.available &&
+        (conversation ? (
+          conversation.host &&
+          createPortal(
+            page.asks.length === 0 && !page.opening && !page.openFailed ? null : said,
+            conversation.host,
+          )
+        ) : (
+          <div ref={answers} className={KEEP}>
+            {said}
+          </div>
+        ))}
       <AskDock
         dock={dock}
         spec={spec}
         page={page}
+        text={dockText}
+        onText={setDockText}
         field={given ?? ownField}
         meeting={!!conversation}
+        actions={actions}
         asked={asked}
         onAsk={() => {
-          const taken = take?.(page.text.trim());
-          if (taken) void taken.then((done) => done && page.setText(""));
-          else asked(page.text);
+          const trimmed = dockText.trim();
+          const taken = take?.(trimmed);
+          if (taken) void taken.then((done) => done && setDockText(""));
+          else {
+            if (!page.available) setFallbackText("");
+            asked(dockText);
+          }
         }}
       />
     </>
@@ -106,20 +137,39 @@ function AskDock({
   dock,
   spec,
   page,
+  text,
+  onText,
   field,
   meeting,
+  actions,
   asked,
   onAsk,
 }: {
   dock: RefObject<HTMLDivElement | null>;
   spec: PageAskSpec;
   page: Asking;
+  text: string;
+  onText: (text: string) => void;
   field: RefObject<HTMLTextAreaElement | null>;
   meeting: boolean;
+  actions: readonly PageAction[];
   asked: (words: string) => void;
   onAsk: () => void;
 }) {
-  const chips = useSuggestedAsks(spec.page, { given: spec.asks });
+  const modelOff = useModelOff();
+  const suggested = useSuggestedAsks(spec.page, { given: spec.asks, enabled: !modelOff });
+  const example = spec.example;
+  const fallback: readonly PageAction[] =
+    !modelOff && suggested.length === 0 && actions.length === 0 && example
+      ? [
+          {
+            label: example,
+            run: () => asked(example),
+            doing: `Asking “${example}”`,
+          },
+        ]
+      : [];
+  const shownActions = actions.length > 0 ? actions : fallback;
   useToastFloor(dock);
   return (
     <div
@@ -139,7 +189,8 @@ function AskDock({
       <div className={KEEP}>
         <Suggestions
           page={spec.page}
-          chips={chips}
+          chips={suggested}
+          actions={shownActions}
           asks={page.asks}
           disabled={page.busy}
           onAsk={asked}
@@ -149,10 +200,10 @@ function AskDock({
         <PageAskBox
           spec={spec}
           field={field}
-          text={page.text}
+          text={text}
           busy={page.busy}
           ring
-          onText={page.setText}
+          onText={onText}
           onAsk={onAsk}
         />
       </div>

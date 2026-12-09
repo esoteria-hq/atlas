@@ -11,8 +11,6 @@ import { needYou } from "../connectors/connector-words";
 export const SHORT_FOLDED_ROW = "[@media(max-height:674px)]:h-7!";
 export const RAIL_ROW = "h-[31px] [@media(max-height:760px)]:h-[29px]";
 
-const NO_COUNT_IN_FADE = "[[data-fade-peek]_&]:invisible";
-
 export function railPlace(nav: { section: Section; tab?: string | null }): {
   lit: Section | null;
   onAccount: boolean;
@@ -33,7 +31,6 @@ export function RailCount({ tone, children }: { tone: Badge["tone"]; children: n
       data-rail-badge={tone}
       className={cn(
         "grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-[11px] leading-none font-medium tabular-nums",
-        NO_COUNT_IN_FADE,
         tone === "grey" ? "bg-paper-3 text-ink" : "bg-ink text-paper-2",
       )}
     >
@@ -71,7 +68,6 @@ export function RailButton({
     <>
       <button
         data-raw="tab"
-        data-fade-row=""
         type="button"
         {...trigger}
         // Needs you's own count says what it is; a work area's says what needs you there.
@@ -106,7 +102,6 @@ export function RailButton({
               className={cn(
                 "absolute -top-[7px] left-[calc(100%-2px)] grid h-[16px] min-w-[16px] place-items-center rounded-full px-1 text-[11px] leading-none font-medium ring-2 ring-paper tabular-nums",
                 "z-2",
-                NO_COUNT_IN_FADE,
                 badge?.tone === "grey" ? "bg-paper-3 text-ink" : "bg-ink text-paper-2",
               )}
             >

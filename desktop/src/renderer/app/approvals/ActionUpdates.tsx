@@ -58,7 +58,7 @@ export function ActionUpdates({ recentOnly = false }: { recentOnly?: boolean } =
           />
         )}
         {open && receipts.length > RECEIPTS_CAP && (
-          <FoldRow words="See all in What Atlas did" onOpen={() => navigator.go("trail")} />
+          <FoldRow words="See all in Activity" onOpen={() => navigator.go("trail")} />
         )}
       </ul>
     </section>

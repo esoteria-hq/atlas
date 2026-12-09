@@ -245,3 +245,55 @@ describe("the screen's pixel ratio, followed live", () => {
     expect(canvas.width).toBe(30);
   });
 });
+
+describe("detail level and alerting rotation", () => {
+  it("draws the full fine-dot sphere at 48 px when level is full", () => {
+    const small = fakeCanvas(48);
+    const full = fakeCanvas(48);
+    engine.createAtlasOrb(small.canvas, { size: 48, state: "idle" });
+    engine.createAtlasOrb(full.canvas, { size: 48, state: "idle", level: "full" });
+    screen.frames(2);
+
+    expect(small.frames.at(-1)?.length ?? 0).toBeLessThan(110);
+    expect(full.frames.at(-1)?.length ?? 0).toBeGreaterThan(200);
+  });
+
+  it("rotates gently in alerting state at both 48 px full and small sizes", () => {
+    const full = fakeCanvas(48);
+    const small = fakeCanvas(48);
+    engine.createAtlasOrb(full.canvas, { size: 48, state: "alerting", level: "full" });
+    engine.createAtlasOrb(small.canvas, { size: 48, state: "alerting" });
+    // Let the 900 ms gather settle before measuring pure rotation.
+    screen.frames(framesIn(1200));
+    const fullBefore = full.frames.at(-1) ?? [];
+    const smallBefore = small.frames.at(-1) ?? [];
+
+    screen.frames(framesIn(1000));
+    const fullAfter = full.frames.at(-1) ?? [];
+    const smallAfter = small.frames.at(-1) ?? [];
+
+    const xs = (frame: string[]) =>
+      frame.map((dot) => Number(dot.split(",")[0])).sort((a, b) => a - b);
+    const shift = (a: number[], b: number[]) =>
+      a
+        .slice(0, Math.min(a.length, b.length))
+        .reduce((sum, v, i) => sum + Math.abs(v - (b[i] ?? v)), 0);
+
+    expect(shift(xs(fullBefore), xs(fullAfter))).toBeGreaterThan(10);
+    expect(shift(xs(smallBefore), xs(smallAfter))).toBeGreaterThan(5);
+  });
+
+  it("switches ground palette live with setGround, even when paused", () => {
+    const drawn = fakeCanvas(72);
+    const orb = engine.createAtlasOrb(drawn.canvas, { size: 72, state: "idle", ground: "paper" });
+    screen.frames(1);
+    expect(drawn.frames.at(-1)?.some((dot) => dot.includes("rgba(18,17,23,"))).toBe(true);
+
+    orb.pause();
+    orb.setGround("ink");
+    expect(drawn.frames.at(-1)?.some((dot) => dot.includes("rgba(237,235,240,"))).toBe(true);
+
+    orb.setGround("paper");
+    expect(drawn.frames.at(-1)?.some((dot) => dot.includes("rgba(18,17,23,"))).toBe(true);
+  });
+});

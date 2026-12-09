@@ -1,7 +1,8 @@
 // Suggested for you on Routines: each routine Atlas suggests as a row, with Add routine, Change it
 // first and Not now in place.
 import { type FocusEvent, type KeyboardEvent, useId, useRef, useState } from "react";
-import { type RoutineSuggestion, useRoutinesZone } from "../../api/routines";
+import type { RoutineSuggestion } from "../../api/routines";
+import { useRepZone } from "../../api/settings";
 import { Icon } from "../../components/icon";
 import { Section } from "../../components/page";
 import { SayingBars, useSaid } from "../../components/say";
@@ -83,7 +84,7 @@ function SuggestionRow({
   );
   const area = s.area ? areaById(s.area) : null;
   const now = new Date(useNow(CLOCK_MS));
-  const zone = useRoutinesZone();
+  const zone = useRepZone();
   const addKey = useRef<HTMLButtonElement>(null);
   const onRowKey = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Enter" || event.target !== event.currentTarget) return;

@@ -73,6 +73,9 @@ describe("the rep's name and Account", () => {
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "You" })).toHaveTextContent("priya@acme.com"),
     );
+    expect(screen.getByRole("region", { name: "You" }).querySelector("span")).toHaveTextContent(
+      "PR",
+    );
     const studio = await screen.findByRole("article", { name: "Studio" });
     expect(studio).toHaveTextContent("This device");
     expect(screen.getByRole("article", { name: "ThinkPad" })).toHaveTextContent("Windows PC");

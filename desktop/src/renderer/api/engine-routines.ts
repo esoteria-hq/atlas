@@ -220,27 +220,6 @@ export function engineRoutines(engine: EngineClient): Reads<"routines"> {
     },
     routineSuggestions: async () =>
       (await engine.request("routine.suggestions", {})).suggestions.map(suggestionOf),
-    upcomingRuns: async (days) => {
-      const answer = await engine.request("routine.upcoming", { days });
-      const iso = (at: number) => new Date(at * 1000).toISOString();
-      const first = answer.days.flatMap((day) => day.runs).find((r) => r.kind === "routine");
-      return {
-        timezone: answer.timezone,
-        days: answer.days.map((day) => ({
-          date: day.date,
-          runs: day.runs.map((r) => ({
-            key: `${r.routine_id} ${r.at} ${r.meeting?.id ?? ""}`,
-            name: r.kind === "pre_meeting" && r.meeting ? `Brief: ${r.meeting.title}` : r.name,
-            at: iso(r.at),
-          })),
-          more: (day.more_of ?? []).flatMap(
-            (id) => day.runs.find((r) => r.routine_id === id)?.name ?? [],
-          ),
-        })),
-        calendarUnread: answer.calendar_unread ?? false,
-        next: first ? { name: first.name, at: iso(first.at) } : null,
-      };
-    },
     routineTemplates: async () =>
       (await engine.request("routine.templates", {})).templates.map((t) => ({
         id: t.id,

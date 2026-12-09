@@ -70,6 +70,8 @@ describe("the rail's look", () => {
     const account = await screen.findByRole("menu", { name: "Account and settings" });
     expect(account).toHaveAttribute("data-look", "rail");
     expect(strokes(account)).toEqual(["layers 1.7", "plug 1.7", "gear 1.7"]);
+    const gearPath = account.querySelector("svg[data-icon='gear'] path")?.getAttribute("d") ?? "";
+    expect(gearPath).toMatch(/z$/i);
   });
 
   it("draws the folded Chats mark and its menu in the rail's glyphs and look", async () => {

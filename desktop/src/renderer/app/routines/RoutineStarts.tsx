@@ -2,6 +2,7 @@
 // that fit your apps.
 import { type FormEvent, useState } from "react";
 import type { Routine, RoutineTemplate } from "../../api/routines";
+import { AskFrame, AskSend } from "../../components/ask-frame";
 import { Icon, type IconName } from "../../components/icon";
 import { Section } from "../../components/page";
 import { Button, buttonVariants } from "../../components/ui/button";
@@ -11,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { PromptField } from "../../components/ui/prompt-field";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { PAGE_WORDS, allOf } from "./routine-words";
 
@@ -68,49 +70,48 @@ export function SayBox({
   };
   return (
     <div className="flex flex-col gap-3">
-      <form
+      <AskFrame
         onSubmit={send}
-        className="flex min-h-[60px] items-center gap-2 rounded-[16px] bg-paper-2 p-2 shadow-(--shadow-ask)"
+        attach={
+          <DropdownMenu open={menu} onOpenChange={onMenu}>
+            <DropdownMenuTrigger
+              aria-label={PAGE_WORDS.templates}
+              className={buttonVariants({ variant: "faint", size: "icon" })}
+            >
+              <Icon name="plus" size="s" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              aria-label={PAGE_WORDS.templates}
+              align="start"
+              className="max-h-(--radix-dropdown-menu-content-available-height) w-[360px] max-w-[calc(100vw-32px)] overflow-y-auto"
+            >
+              <span className="px-2.5 pt-1.5 pb-1 text-faint font-medium text-ink-3">
+                {PAGE_WORDS.startFrom}
+              </span>
+              {templates.map((t) => (
+                <DropdownMenuItem
+                  key={t.name}
+                  onSelect={() => onPick(t)}
+                  className="h-auto flex-col items-start gap-0.5 py-2"
+                >
+                  <span className="text-body font-medium text-ink">{t.name}</span>
+                  <span className="text-faint text-ink-3">{t.description}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
       >
-        <DropdownMenu open={menu} onOpenChange={onMenu}>
-          <DropdownMenuTrigger
-            aria-label={PAGE_WORDS.templates}
-            className={buttonVariants({ variant: "quiet", size: "icon-lg" })}
-          >
-            <Icon name="plus" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            aria-label={PAGE_WORDS.templates}
-            align="start"
-            className="max-h-(--radix-dropdown-menu-content-available-height) w-[360px] max-w-[calc(100vw-32px)] overflow-y-auto"
-          >
-            <span className="px-2.5 pt-1.5 pb-1 text-faint font-medium text-ink-3">
-              {PAGE_WORDS.startFrom}
-            </span>
-            {templates.map((t) => (
-              <DropdownMenuItem
-                key={t.name}
-                onSelect={() => onPick(t)}
-                className="h-auto flex-col items-start gap-0.5 py-2"
-              >
-                <span className="text-body font-medium text-ink">{t.name}</span>
-                <span className="text-faint text-ink-3">{t.description}</span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <input
+        <PromptField
           aria-label={PAGE_WORDS.say}
           placeholder={PAGE_WORDS.sayExample}
           value={text}
           maxLength={6000}
           onChange={(event) => setText(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent text-row text-ink outline-none placeholder:text-ink-3"
+          className="flex-1 self-center py-2 text-base leading-6"
         />
-        <Button type="submit" variant="primary" size="icon-lg" aria-label={PAGE_WORDS.send}>
-          <Icon name="up" />
-        </Button>
-      </form>
+        <AskSend ready={said.length > 0} label={PAGE_WORDS.send} rest={false} />
+      </AskFrame>
       {templates.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-0.5 text-meta text-ink-3">{PAGE_WORDS.startFrom}</span>

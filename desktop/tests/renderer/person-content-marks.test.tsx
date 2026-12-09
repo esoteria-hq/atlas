@@ -58,11 +58,6 @@ const inContent = (words: string) =>
 
 it("marks Person's content, and leaves Atlas's own words unmarked", async () => {
   const { user } = await openPriya();
-  const bar = screen.getByRole("button", { name: /^On this page/ });
-  expect([...bar.querySelectorAll("[data-content]")].map((element) => element.textContent)).toEqual(
-    ["priya@northwind.com"],
-  );
-  await user.click(bar);
   expect(marked("Priya Shah")).toBe(true);
   expect(inContent("VP Sales")).toBe(true);
   expect(inContent("Northwind")).toBe(true);
@@ -70,8 +65,21 @@ it("marks Person's content, and leaves Atlas's own words unmarked", async () => 
   expect(marked("Oct 22")).toBe(true);
   expect(inContent("Last in touch")).toBe(false);
   expect(marked("priya@northwind.com")).toBe(true);
+  expect(marked("About them")).toBe(true);
+  expect(marked("What matters to her")).toBe(true);
+
+  await user.click(screen.getByRole("tab", { name: "History & touches" }));
+  expect(marked("Touches from mail and calendar")).toBe(true);
+
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   expect(marked("Oct 23")).toBe(true);
-  for (const words of ["On this page", "Contact", "Reached at", "Page updated", "Show", "Hide"])
+  for (const words of [
+    "Overview",
+    "History & touches",
+    "Details & notes",
+    "Contact",
+    "Reached at",
+    "Page updated",
+  ])
     expect(inContent(words)).toBe(false);
-  for (const { heading } of SECTIONS) expect(marked(heading)).toBe(true);
 });

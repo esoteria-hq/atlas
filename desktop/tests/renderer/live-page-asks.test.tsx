@@ -197,3 +197,74 @@ it("offers what Atlas suggests asking on a Rolodex page, from what the page show
     text: "Draft a short nudge to Dana.",
   });
 });
+
+it("Continue in a chat on a brief opens the brief's kept session with its history instead of starting a new chat", async () => {
+  const engine = new FakeEngine();
+  const briefSession = engine.pageAsks.sessionOf({ kind: "document", id: "morning-doc" });
+  engine.pageAsks.reply = "Call Acme first, before noon.";
+  engine.seed(briefSession, [
+    ["rep", "Who do I call first?"],
+    ["atlas", "Call Acme first, before noon."],
+  ]);
+  engine.documents.set("morning-doc", {
+    id: "morning-doc",
+    kind: "morning",
+    title: "Morning brief",
+    for_date: dayKeyOf(NOW),
+    created_at: NOW.getTime() / 1000,
+    task_id: "brief-task",
+    skill_id: "personal:morning-brief",
+    skill_version: "version",
+    body: "# First move\nCall Acme today.",
+    read_at: null,
+  });
+  const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
+  const wrote = await screen.findByRole("region", { name: "Today" });
+  await user.click(await within(wrote).findByRole("button", { description: /^Morning brief/ }));
+
+  await user.type(
+    await screen.findByRole("textbox", { name: "Ask about this brief" }),
+    "Who do I call first?{Enter}",
+  );
+  await within(answers()).findByText("Call Acme first, before noon.");
+
+  await user.click(within(answers()).getByRole("button", { name: "Continue in a chat" }));
+
+  const log = await screen.findByRole("log", { name: "Messages" });
+  expect(await within(log).findByText("Call Acme first, before noon.")).toBeInTheDocument();
+  expect(within(log).getByText("Who do I call first?")).toBeInTheDocument();
+  expect(engine.calls).not.toContain("session.create");
+  expect(
+    engine.requests.some(
+      (r) =>
+        r.method === "session.history" &&
+        (r.params as { session_id?: string }).session_id === briefSession,
+    ),
+  ).toBe(true);
+});
+
+it("Continue in a chat after reopening a page still opens the kept session from history", async () => {
+  const engine = engineWithDana();
+  const danaSession = engine.pageAsks.sessionOf(ON_DANA);
+  engine.seed(danaSession, [
+    ["rep", "What did we agree last time?"],
+    ["atlas", "Dana asked for the renewal terms in writing."],
+  ]);
+  const { user } = await openDana(engine);
+
+  const box = await screen.findByRole("textbox", { name: BOX });
+  await user.type(box, "What did we agree last time?{Enter}");
+  await within(answers()).findByText("Dana asked for the renewal terms in writing.");
+
+  await railTo(user, "Home");
+  await openDanaAgain(user);
+  await within(answers()).findByText("Dana asked for the renewal terms in writing.");
+
+  await user.click(within(answers()).getByRole("button", { name: "Continue in a chat" }));
+
+  const log = await screen.findByRole("log", { name: "Messages" });
+  expect(
+    await within(log).findByText("Dana asked for the renewal terms in writing."),
+  ).toBeInTheDocument();
+  expect(engine.calls).not.toContain("session.create");
+});

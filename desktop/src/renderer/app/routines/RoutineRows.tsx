@@ -122,7 +122,7 @@ export function ConfirmDelete({
           <AlertDialogCancel asChild>
             <Button variant="quiet">Keep it</Button>
           </AlertDialogCancel>
-          <Button variant="deny" onClick={onDelete}>
+          <Button variant="sever" onClick={onDelete}>
             Delete routine
           </Button>
         </div>

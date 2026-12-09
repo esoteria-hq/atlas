@@ -53,7 +53,7 @@ describe("a Result opened on Home", () => {
     await eventually(() => expect(engine.trail.read).toContain("card:priya"));
 
     await user.click(within(card).getByRole("button", { name: "Open the record" }));
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await screen.findByRole("heading", { level: 1, name: "Activity" });
     vi.setSystemTime(new Date(2026, 10, 4, 12, 1));
     await user.click(screen.getByRole("button", { name: "Home" }));
     await screen.findByRole("textbox", { name: "Ask Atlas" });
@@ -233,7 +233,7 @@ describe("a Result opened on Home", () => {
     expect(opened).toEqual(["https://mail.google.com/mail/u/0/#sent/abc"]);
 
     await user.click(within(card).getByRole("button", { name: "Open the record" }));
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await screen.findByRole("heading", { level: 1, name: "Activity" });
     expect(
       await screen.findByRole("button", { name: new RegExp(`^${PRIYA_TEXT}`), current: true }),
     ).toBeVisible();

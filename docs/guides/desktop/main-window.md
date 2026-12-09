@@ -56,19 +56,18 @@ user only walked past.
   (`useToastFloor`) that a toast over it rises above, so it never covers their keys; one beside the
   toast (the message box with the side pane open) leaves it at the foot. `components/crash.tsx`
   catches a page that throws.
-  Tell us sits in the rail's foot just above the account row, open or folded, in the app and on the
-  website, but not on a Self-hosted Atlas, whose notes nobody at Esoteria reads:
-  it opens a small box (`TellUs.tsx`) where the user writes Esoteria a few words.
-  Send stays off while the box is blank and sends the note once (`feedback.send`, under one
-  request key); a sent note closes the box with the thanks toast, and one that couldn't go keeps
-  its words and offers Try again. Return makes a new line there; only Send sends.
+  Tell us sits in Settings (`settings/TellUsTab.tsx`, behind the line beside Updates on desktop and
+  at the bottom of Settings on the website), hidden on a Self-hosted Atlas, whose notes nobody at
+  Esoteria reads. Send stays off while the box is blank and sends the note once (`feedback.send`,
+  under one request key); a sent note clears the box with the thanks toast, and one that couldn't
+  go keeps its words and offers Try again. Return makes a new line there; only Send sends.
 
 - The rail (`shell/Rail.tsx`, the Work row in `RailWork.tsx`, the account menu in
   `RailMenus.tsx`), top to bottom: the brand, Search or ask (⌘K), the pages in one even column
   (the day, Home and Needs you, the Work row and the work areas under it, and the user's records,
   Calendar, Rolodex and Routines, each a group for a screen reader), then Chats, with New chat as
   the + beside the word, taking all the room left, and at the foot a new Atlas's card while one is
-  ready, Tell us, then the account row. The Work row (a briefcase) opens the Work page
+  ready, then the account row. The Work row (a briefcase) opens the Work page
   (`work/WorkOverview.tsx`); the chevron beside it (`Show or hide the areas`) shows or hides
   Sales, Marketing, Finance, Operations and Make under it, kept as the user left it
   (`store/rail-fold.ts`). Each area's row opens its page and carries the count of what needs the
@@ -79,14 +78,14 @@ user only walked past.
   the user says ", waits on you" in its name. The Right arrow on the Work row shows the areas and goes
   to the first; the Left arrow on an area comes back. The account row (initials, name, its company's domain, an
   up-chevron) opens a menu upward, by a click, Return or the Up arrow: the account line (the
-  mailbox), which opens Settings' Account, then What Atlas did, Connectors, carrying the count of
+  mailbox), which opens Settings' Account, then Activity, Connectors, carrying the count of
   lost connectors that Needs you does not already say (R70), and Settings (`ACCOUNT_MENU` in
   `nav.ts`). While a connector is lost the initials wear an ink dot, the second line reads
   "Connectors need a look" and the row's name ends ", connectors need a look", so the warning is
   never only in the menu. Folded (64 px), the Work row and its areas are their icons alone, with no
   chevron, the chats one Chats mark and the account row its initials, opening its menu beside the
   rail; on a narrow window the
-  rail is the menu over the page and keeps the open rail's rows. What Atlas did, Connectors and
+  rail is the menu over the page and keeps the open rail's rows. Activity, Connectors and
   Settings are reached too from the app menu, their keys, ⌘K and other pages' links. Every menu the
   rail opens takes the dropdown's rail look (`look="rail"` on `DropdownMenuContent`: a brighter
   panel, 34 px rows in the body's size, the page the window is on lit), and the rail's icons are
@@ -222,14 +221,10 @@ user only walked past.
   (`useMeasuredFitting`) and is neither reached nor said, the first always shown, its words cut
   with an ellipsis on a line too narrow; the `Suggestions` group reports what it shows once a visit and the chip
   picked, by click or by voice, through the sources' `reportSuggestions`
-  (`api/suggestion-reports.ts`), a failed report changing nothing), `LineAsk` in the Atlas
-  line's place on a list, `PageAsk` pinned at the foot of a page that is one thing (given its
-  reading column, it keeps to that column's edges). A list's Atlas line (and Memory's) offers one
-  sentence at its right end (`useLineExample`): the page's first suggested ask by its label,
-  asking its whole question in a new chat, said or clicked; the page's fixed sentence in
-  `page-asks.ts` while none has arrived or the page earns none; none with the model off or a card
-  lit. It asks `page.suggest` on its own, as the box's chips wait for the box to open. Both hold the page's asks in `usePageAsk`
-  and draw `PageAnswers.tsx`. Answers come from `askAboutPage` in the sources (null hides every
+  (`api/suggestion-reports.ts`), a failed report changing nothing), and `PageAsk` pinned at the
+  foot of pages that ask (given its reading column, it keeps to that column's edges). It holds the
+  page's asks in `usePageAsk` and draws `PageAnswers.tsx`. Answers come from `askAboutPage` in the
+  sources (null hides every
   page's ask; `pageAsks` lists the page kinds the engine answers about, and every other page's
   ask stays hidden); a page with a conversation of its own names it, and `keptConversation` gives
   back what was asked there before. Words said over the window that are no say phrase and no card

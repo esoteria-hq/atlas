@@ -41,6 +41,7 @@ import { useToolbar } from "../../components/use-toolbar";
 import { ReplyWords } from "./ReplyWords";
 import { MacPermissionCard } from "./MacPermissionCard";
 import { HeldOnYourKey } from "./HeldOnYourKey";
+import { ReplyErrorCard } from "./ReplyErrorCard";
 
 export function ReplyView({
   reply,
@@ -115,7 +116,7 @@ export function ReplyView({
         {handsOver && !plan && <CloudComputerCard reply={reply} newest={newest} />}
         {plan}
         {handsOver && plan && <CloudComputerCard reply={reply} newest={newest} />}
-        <ReplyEnding reply={reply} words={words} />
+        <ReplyEnding reply={reply} words={words} askAgain={askAgain} />
         {!streaming && <UnnamedFiles answer={answer} words={words} sent={sentFiles} />}
         {asks}
         {keysShow && !endsOnMessage && (
@@ -123,7 +124,7 @@ export function ReplyView({
             text={withoutMedia(words)}
             newest={newest}
             rating={messageRating}
-            askAgain={askAgain}
+            askAgain={reply.error && !reply.heldOnYourKey ? null : askAgain}
           />
         )}
       </CardsAnswerContext>
@@ -136,7 +137,15 @@ const ratable = (reply: Reply) =>
     (part) => part.kind === "text" || part.kind === "tool" || part.kind === "message",
   );
 
-function ReplyEnding({ reply, words }: { reply: Reply; words: string }) {
+function ReplyEnding({
+  reply,
+  words,
+  askAgain,
+}: {
+  reply: Reply;
+  words: string;
+  askAgain: AskAgain | null;
+}) {
   return (
     <>
       {reply.status === "interrupted" && (
@@ -148,9 +157,7 @@ function ReplyEnding({ reply, words }: { reply: Reply; words: string }) {
         (reply.heldOnYourKey ? (
           <HeldOnYourKey error={reply.error} />
         ) : (
-          <p role="alert" className="m-0 text-faint text-ink-3">
-            {reply.error}
-          </p>
+          <ReplyErrorCard error={reply.error} askAgain={askAgain} />
         ))}
     </>
   );

@@ -128,9 +128,9 @@
         },
         {
           "anchor": "what-atlas-did",
-          "label": "What Atlas did",
-          "path": "Sidebar › What Atlas did, or ⌥⌘I",
-          "about": "Opens What Atlas did: everything Atlas read, wrote and did, newest first.",
+          "label": "Activity",
+          "path": "Sidebar › Activity, or ⌥⌘I",
+          "about": "Opens Activity: everything Atlas read, wrote and did, newest first.",
           "link": "#atlas/trail",
           "source": "shell/nav.ts"
         },
@@ -146,7 +146,7 @@
           "anchor": "settings",
           "label": "Settings",
           "path": "Sidebar › Settings",
-          "about": "A page per section, grouped by General (Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite), AI & Tools (Models for Language, Speech and Image, plus Coding), Security (Vault, Privacy), System (This Mac on a Mac, Where Atlas runs), and Updates.",
+          "about": "A page per section, grouped by General (Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite), AI & Tools (Models for Language, Speech and Image, plus Coding), Security (Vault, Privacy), System (This Mac on a Mac, Where Atlas runs), then Updates and Tell us.",
           "self_hosted_about": "A page per section, grouped by General (Account, Auto-review, What Atlas brings, Voice & keys), AI & Tools (Models for Language, Speech and Image, Search, Coding), Security (Vault, Privacy), System (This Mac on a Mac, Where Atlas runs), and Updates.",
           "link": "#atlas/settings",
           "source": "shell/nav.ts"
@@ -1115,8 +1115,8 @@
         },
         {
           "anchor": "what-atlas-did",
-          "label": "What Atlas did",
-          "path": "Settings › Privacy › Your data › What Atlas did",
+          "label": "Activity",
+          "path": "Settings › Privacy › Your data › Activity",
           "about": "Opens everything Atlas read, wrote and did, newest first.",
           "link": "#atlas/trail",
           "source": "settings/PrivacyTab.tsx"
@@ -1304,7 +1304,7 @@
     {
       "id": "settings/updates",
       "title": "Settings › Updates",
-      "about": "The last section, behind a line: which version this is and whether a newer one is ready. Not on the website.",
+      "about": "Which version this is and whether a newer one is ready. Not on the website.",
       "link": "#atlas/settings/updates",
       "rows": [
         {
@@ -1319,6 +1319,15 @@
           "link": "#atlas/settings/updates/check",
           "source": "settings/UpdatesTab.tsx"
         }
+      ]
+    },
+    {
+      "id": "settings/tellUs",
+      "title": "Settings › Tell us",
+      "about": "Send a short note to the Atlas team.",
+      "link": "#atlas/settings/tellUs",
+      "rows": [
+        {"anchor": "note", "label": "Your note", "path": "Settings › Tell us", "about": "Sends a short note to the Atlas team.", "controls": ["Send"], "link": "#atlas/settings/tellUs", "source": "settings/TellUsTab.tsx", "is_the_page": true}
       ]
     },
     {
@@ -1340,17 +1349,17 @@
     },
     {
       "id": "what-atlas-did",
-      "title": "What Atlas did",
+      "title": "Activity",
       "about": "Everything Atlas read, wrote and did, newest first, with the receipt of each, and beside its heading what Atlas is watching. Opens from the sidebar, ⌥⌘I, ⌘K, by voice or from Settings › Privacy.",
       "link": "#atlas/trail",
       "rows": [
         {
           "anchor": "find",
-          "label": "Find in What Atlas did",
-          "path": "⌘K › What Atlas did › Find",
+          "label": "Find in Activity",
+          "path": "⌘K › Activity › Find",
           "about": "Searches what Atlas did.",
           "controls": [
-            "Find in What Atlas did"
+            "Find in Activity"
           ],
           "link": "#atlas/trail/find",
           "source": "trail/TrailPage.tsx"

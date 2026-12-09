@@ -21,6 +21,7 @@ import { PrivacyTab } from "./PrivacyTab";
 import { ReachTab } from "./ReachTab";
 import { SearchTab } from "./SearchTab";
 import { type SettingsTab, shownTabs, TAB_GROUP, TABS } from "./settings-parts";
+import { TellUsTab } from "./TellUsTab";
 import { UpdatesTab } from "./UpdatesTab";
 import { VaultTab } from "./VaultTab";
 import { WhereAtlasRunsTab } from "./WhereAtlasRunsTab";
@@ -70,6 +71,8 @@ function renderSection(here: SettingsTab, rawTab: string | null | undefined): Re
       return <WhereAtlasRunsTab />;
     case "updates":
       return <UpdatesTab />;
+    case "tellUs":
+      return <TellUsTab />;
   }
 }
 
@@ -77,6 +80,8 @@ export function SettingsPage() {
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
   const selfHosted = useSelfHosted();
+  const visible = shownTabs(selfHosted);
+  const footStart = visible.find(([key]) => key === "updates" || key === "tellUs")?.[0];
   const here = sectionOf(nav.tab, selfHosted);
   const label = TABS.find(([key]) => key === here)?.[1] ?? "";
   const levelDown = nav.tab === here && here !== TABS[0]?.[0];
@@ -103,7 +108,6 @@ export function SettingsPage() {
       focused.scrollIntoView?.({ block: "center" });
     else body.current?.closest("main")?.scrollTo?.({ top: 0 });
   }, [here]);
-  const visible = shownTabs(selfHosted);
   return (
     <Page title="Settings" ownTitle>
       <div className="grid grid-cols-[204px_minmax(0,1fr)] items-start gap-x-9 max-[760px]:grid-cols-1 max-[760px]:gap-y-5">
@@ -156,7 +160,7 @@ export function SettingsPage() {
                     tab={key}
                     icon={icon}
                     here={key === here}
-                    apart={key === "updates"}
+                    apart={key === footStart}
                     onClick={() => navigator.go("settings", { tab: key })}
                   >
                     {word}

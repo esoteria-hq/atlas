@@ -319,7 +319,9 @@ describe("Connectors from the engine", () => {
         name: "Connected 3",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("3 connected, and 1 needs you.")).toBeInTheDocument();
+    const glance = screen.getByRole("list", { name: "At a glance" });
+    expect(glance).toHaveTextContent("3 connected");
+    expect(glance).toHaveTextContent("1 needs you");
 
     expect(tilesIn(connected())).toEqual([
       "Google, priya@example.com, needs you",

@@ -24,7 +24,7 @@ const sharing = () => screen.findByRole("region", { name: "Sharing Acme notes.do
 async function openNotes(engine = new FakeEngine()) {
   engine.publishedFiles.set(NOTES.id, NOTES);
   const page = await openMainWindow({ engine });
-  await searchTo(page.user, "What Atlas did");
+  await searchTo(page.user, "Activity");
   await page.user.click(await screen.findByRole("button", { name: /Acme notes.docx/ }));
   const file = await screen.findByRole("article", { name: "Acme notes.docx" });
   await page.user.click(within(file).getByRole("button", { name: "Share" }));
@@ -123,7 +123,7 @@ it("says it can't read who it's shared with, rather than that only the user can 
   engine.handlers["share.list"] = (_params, { refuse }) =>
     refuse({ code: -32603, message: "The store is busy" });
   const { user } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: /Acme notes.docx/ }));
   const file = await screen.findByRole("article", { name: "Acme notes.docx" });
   await user.click(within(file).getByRole("button", { name: "Share" }));

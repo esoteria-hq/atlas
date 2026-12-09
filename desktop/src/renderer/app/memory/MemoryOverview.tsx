@@ -121,7 +121,14 @@ export function MemoryOverview() {
         ) : undefined
       }
     >
-      {asking.asks.length > 0 && <Answers asks={asking.asks} source={spec.source} />}
+      {asking.asks.length > 0 && (
+        <Answers
+          asks={asking.asks}
+          source={spec.source}
+          session={asking.session}
+          title={spec.page.title}
+        />
+      )}
       <p className="sr-only" role="status" aria-live="polite">
         {changes.said}
       </p>

@@ -30,7 +30,7 @@ import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
-import { initials } from "../rolodex";
+import { accountInitials } from "../rolodex";
 import { AtlasMailboxesSection } from "./AtlasMailboxes";
 import { SettingsFrame } from "./SettingsFrame";
 import {
@@ -150,7 +150,7 @@ function ProfileHeader({
         aria-hidden="true"
         className="grid size-11 flex-none place-items-center rounded-full bg-paper-3 text-body font-bold text-ink-2"
       >
-        {name ? initials(name) : ""}
+        {accountInitials(name, email)}
       </span>
       <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">

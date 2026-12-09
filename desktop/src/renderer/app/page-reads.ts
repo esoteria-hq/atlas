@@ -30,12 +30,7 @@ import { peopleQuery } from "../api/people";
 import { memoryFilesQuery, memoryOverviewQuery } from "../api/memory";
 import { repQuery } from "../api/rep";
 import { rolodexListQuery } from "../api/rolodex-pages";
-import {
-  routineSuggestionsQuery,
-  routineTemplatesQuery,
-  routinesQuery,
-  upcomingQuery,
-} from "../api/routines";
+import { routineSuggestionsQuery, routineTemplatesQuery, routinesQuery } from "../api/routines";
 import { devicesQuery, settingsQuery, timeZoneQuery } from "../api/settings";
 import { type AtlasSources, useSources } from "../api/sources";
 import { trailQuery } from "../api/trail";
@@ -127,8 +122,8 @@ export function pageReads(
       ahead(routinesQuery(sources)),
       ahead(routineSuggestionsQuery(sources)),
       ahead(routineTemplatesQuery(sources)),
-      ahead(upcomingQuery(sources)),
       ahead(settingsQuery(sources)),
+      ahead(timeZoneQuery(sources)),
       connectors,
     ],
     connectors: [

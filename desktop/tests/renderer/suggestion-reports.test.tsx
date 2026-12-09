@@ -166,7 +166,11 @@ it("reports a chip said over the window as a pick by voice", async () => {
 });
 
 it("reports nothing on a page with no suggestions", async () => {
-  const engine = engineWithDana([]);
+  const engine = new FakeEngine();
+  const freshDana = structuredClone(DANA);
+  freshDana.entry.last_touch = "2026-10-08";
+  engine.rolodexPages.add(freshDana);
+  engine.pageAsks.suggest = () => [];
   await openDana(engine);
   await waitFor(() => expect(engine.pageAsks.suggested).toHaveLength(1));
 
@@ -214,7 +218,7 @@ function reported() {
   return { shown, picked, reportSuggestions };
 }
 
-it("a list's line reports its chips once a visit, by the list's kind and title, however often it opens", async () => {
+it("a list's ask dock reports its chips once a visit, by the list's kind and title", async () => {
   const reports = reported();
   const { user } = await openMainWindow({
     sources: {
@@ -230,16 +234,9 @@ it("a list's line reports its chips once a visit, by the list's kind and title, 
     },
   });
   await searchTo(user, "Documents");
-  const line = () => screen.getByRole("button", { name: /^Atlas wrote 1 document/ });
-  await user.click(await screen.findByRole("button", { name: /^Atlas wrote 1 document/ }));
-  await chip("What is new?");
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(line()).toHaveFocus());
-  await user.click(line());
   await user.click(await chip("What is new?"));
 
   expect(reports.shown).toEqual([
-    { place: { kind: "documents list", id: "Documents" }, labels: ["What is new?"] },
     { place: { kind: "documents list", id: "Documents" }, labels: ["What is new?"] },
   ]);
   expect(reports.picked).toEqual([

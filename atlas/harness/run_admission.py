@@ -5,6 +5,7 @@ import sqlite3
 from collections.abc import AsyncIterator
 from typing import Literal
 
+from atlas import host_load
 from atlas.config import execution_policy
 from atlas.harness.events import MessageComplete, RunEvent
 from atlas.store import forget_hold, task_counts, tasks
@@ -28,11 +29,21 @@ def not_started(
     """Why `task`'s run doesn't start now, with the task left ready (or failed, when the queue is
     full) in the same transaction; None when it starts."""
     forgetting = not forget_hold.free()
+    active_tasks = execution_policy().active_tasks
+    running_total = task_counts.running(connection, now=now, excluding=task.id)
+    background_blocked = (
+        task.parent_id is None
+        and task.trigger not in host_load.INTERACTIVE_TRIGGERS
+        and host_load.background_held(
+            running_total,
+            task_counts.running(connection, now=now, excluding=task.id, background=True),
+            active_tasks,
+        )
+    )
     if not forgetting and (
         resumed
         or task.parent_id is not None
-        or task_counts.running(connection, now=now, excluding=task.id)
-        < execution_policy().active_tasks
+        or (running_total < active_tasks and not background_blocked)
     ):
         return None
     with transaction(connection):

@@ -303,34 +303,14 @@ it("a routine's row names the area the engine placed it in, and none where it pl
   expect(await rowNamed("Desk notes")).not.toHaveTextContent(/Sales|Operations|Finance/);
 });
 
-it("Coming up says each day and time in the user's own time zone, not this computer's", async () => {
-  // 8 pm on Thursday in Los Angeles; Friday 3 am on this computer's clock (UTC).
-  vi.setSystemTime(new Date("2026-10-09T03:00:00Z"));
+it("Routines draws no Coming up section and never asks for routine.upcoming", async () => {
   const engine = new FakeEngine();
-  const run = (name: string, at: string) => ({
-    at: Date.parse(at) / 1000,
-    routine_id: name,
-    name,
-    kind: "routine" as const,
-  });
-  engine.handlers["routine.upcoming"] = (_params, { answer }) =>
-    answer({
-      timezone: "America/Los_Angeles",
-      days: [
-        { date: "2026-10-08", runs: [run("Evening wrap", "2026-10-09T03:30:00Z")] },
-        { date: "2026-10-09", runs: [run("Market read", "2026-10-09T14:30:00Z")] },
-      ],
-    });
+  builtInBrief(engine, "pre", "Pre-meeting brief");
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-
-  const coming = await screen.findByRole("region", { name: "Coming up" });
-  const days = within(coming)
-    .getAllByRole("listitem")
-    .filter((item) => item.parentElement?.tagName === "OL");
-  expect(days.map((day) => day.firstElementChild?.textContent)).toEqual(["Today", "Tomorrow"]);
-  expect(days[0]).toHaveTextContent("8:30 pmEvening wrap");
-  expect(days[1]).toHaveTextContent("7:30 amMarket read");
+  await screen.findByRole("region", { name: "Atlas's own" });
+  expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+  expect(engine.requests.map((request) => request.method)).not.toContain("routine.upcoming");
 });
 
 it("the page says every engine time in the user's own time zone, not this computer's", async () => {
@@ -344,6 +324,7 @@ it("the page says every engine time in the user's own time zone, not this comput
       ...reply,
       answer: (value) => reply.answer({ ...value, timezone: "America/Los_Angeles" }),
     });
+  engine.rep.timezone = { name: "America/Los_Angeles", device_id: null }; // allow-word: rep
   engine.work.suggestions = [{ ...COLD, next_at: at("2026-10-09T09:00:00Z") }];
   engine.routines.set("market-read", {
     skipped: [],
@@ -359,23 +340,6 @@ it("the page says every engine time in the user's own time zone, not this comput
   builtInBrief(engine, "post", "Post-meeting brief");
   const post = engine.routines.get("brief:post");
   if (post) post.skipped = [{ at: at("2026-10-08T15:00:00Z"), reason: "Nothing to write up." }];
-  engine.handlers["routine.upcoming"] = (_params, { answer }) =>
-    answer({
-      timezone: "America/Los_Angeles",
-      days: [
-        {
-          date: "2026-10-09",
-          runs: [
-            {
-              at: at("2026-10-09T14:30:00Z"),
-              routine_id: "market-read",
-              name: "Market read",
-              kind: "routine",
-            },
-          ],
-        },
-      ],
-    });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
 

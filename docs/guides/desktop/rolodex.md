@@ -45,31 +45,28 @@ The Rolodex and a person's, a company's, a deal's or a topic's page. Moved from 
 - A person's, a company's, a deal's or a topic's page (`app/person/PersonPage.tsx`, all four
   screens): the page whole
   (`rolodex.page`), under the Rolodex in the rail, in one column the page's width. Under the head
-  and the line, the top block's facts are one bar, On this page (`FactsBar` in `PageFacts.tsx`),
-  folded at first to a line that sums them up (their first address, waiting on the user, left out,
-  who owes how many, deals, how many pages it is tied to) and opening to the facts side by side, up
-  to three across, stacked on a narrow window. Then At a glance (`PageGlance.tsx`;
-  `docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md`): the page's `overview`
-  (who they are, where things stand tagged Your move / Waiting on them / Standing, and Next), then
-  the sections under a label of their own (The page, or The company), as folded rows, one per
-  `sections` entry, each with its preview and opening to that section's markdown as the engine
-  sends it, never rewritten; Show the full page / Fold it all at the label's end; a Touches
-  section shows its newest three then Show all touches; Who owes what its soonest three then Show
-  N more. The arrows walk the bar, its links while open, and the section keys as one list. A page with no overview yet (the engine writes one soon after the
+  (name, role/company, plain inline click-to-copy contact handles via `InlineHandles` in
+  `PageFacts.tsx`, and header quiet pill actions for Merge, History and Remind me), quiet underline
+  tabs separate Overview, History & touches, and Details & notes. Overview leads with At a glance
+  (`AtGlance` in `PageGlance.tsx`;
+  `docs/adr/2026-11-07-a-rolodex-page-leads-with-a-short-overview.md`: who they are, Your move /
+  Waiting on them callouts, Where it stands, and Next), `Owes` (Who owes what, soonest three then
+  Show N more), and the non-history `sections` rendered open via `OpenSections`. History & touches
+  shows the history/touches `sections` open (a Touches section shows its newest three then Show all
+  touches). Details & notes shows `PageDetails` (`PageFacts.tsx`: Contact, labels, Left out and who
+  asked, the page's last change, deals with stage, the CRM's stage when it differs, amount, close
+  and everyone on them, and Tied to: the pages it links to and from). A page with no overview yet
+  (the engine writes one soon after the
   page changes, `docs/adr/2026-11-17-atlas-writes-a-pages-overview-ahead.md`, else on open, and
-  says rolodex.changed) shows every row open. Each section's markdown, as the engine shows it to the
+  says rolodex.changed) shows every section open. Each section's markdown, as the engine shows it to the
   user (the page's ask hands Atlas `body`), renders with chat's `Markdown` (`document` variant, `follow`): `page-links.ts` makes each
   `[[people/slug]]` / `[[companies/slug]]` / `[[deals/slug]]` / `[[topics/slug]]` (`[[…|words]]` keeps its words) a link named by the
   linked page, which opens that page in place, and a link to `raw/…` (or `../raw/…`) opens the
-  source note (`rolodex.source`) in a drawer (`PageDrawers.tsx`). In the bar, the top block's
-  facts (`PageFacts.tsx`: how to reach them under Contact, labels, Left out and
-  who asked, the page's last change, who owes what, deals with stage, the CRM's stage when it
-  differs, amount, close and everyone on them, and Tied to: the pages it links to and from). A
+  source note (`rolodex.source`) in a drawer (`PageDrawers.tsx`). A
   company's Contact holds its website, the email domains the website doesn't say, and its people
   (the engine's `people`, from `rolodex_people.company_people`, which a company's ground reads
   too: the person pages naming it as their company and those on its deals naming no company, each
-  with role and first address as their own page writes it), whom Tied to then leaves out; its
-  folded line leads with the website or first domain and how many people work there. Its Show N
+  with role and first address as their own page writes it), whom Tied to then leaves out. Its Show N
   more, like Who owes what's, is an arrow stop, and pressed moves the keyboard to the first row it
   showed. The
   head names their title and company (the company opening its page). The line (`page-line.tsx`)

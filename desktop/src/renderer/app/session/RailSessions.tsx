@@ -4,7 +4,6 @@ import { useStore } from "@nanostores/react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { SessionListEntry } from "../../../contract/generated";
 import { MARKS_EVERY_MS, useSessionMarks } from "../../api/chat-extras";
-import { FadeScroll } from "../../components/fade-scroll";
 import { OutOfDateNote } from "../../components/out-of-date";
 import { Button } from "../../components/ui/button";
 import {
@@ -29,8 +28,7 @@ import { RailIcon } from "../shell/RailIcon";
 
 const RAIL_SESSIONS = 15;
 
-const NAME_FADE =
-  "min-w-0 flex-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,#000_calc(100%-48px),transparent)]";
+const CHAT_TITLE = "min-w-0 flex-1 truncate";
 
 export function RailSessions({ folded }: { folded: boolean }) {
   const stores = useChatStores();
@@ -101,7 +99,6 @@ export function RailSessions({ folded }: { folded: boolean }) {
           variant="ghost"
           size="icon-sm"
           className="ml-auto"
-          data-fade-row=""
           aria-label="Start a new chat"
           title="New chat"
           onClick={startNew}
@@ -119,7 +116,10 @@ export function RailSessions({ folded }: { folded: boolean }) {
         </div>
       )}
       {rows.length > 0 && (
-        <FadeScroll data-rail-chats="" className="-mx-2.5 flex-1 px-2.5">
+        <div
+          data-rail-chats=""
+          className="-mx-2.5 min-h-0 flex-1 overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           <div
             ref={rowsRef}
             onKeyDown={onRowKey}
@@ -150,7 +150,7 @@ export function RailSessions({ folded }: { folded: boolean }) {
               <span>{showAll ? "Show fewer" : `All chats (${ordered.length})`}</span>
             </button>
           )}
-        </FadeScroll>
+        </div>
       )}
     </div>
   );
@@ -185,7 +185,6 @@ export function FoldedChats({
             aria-label={name}
             title="Chats"
             data-rail-chats-mark=""
-            data-fade-row=""
             data-rail-here={here ? "" : undefined}
             onKeyDown={(event) => {
               if (event.key !== "ArrowRight") return;
@@ -251,7 +250,7 @@ export function FoldedChats({
                 )}
               >
                 <RailIcon name="chat" size="s" />
-                <span className={NAME_FADE}>{title}</span>
+                <span className={CHAT_TITLE}>{title}</span>
               </DropdownMenuItem>
             );
           })}
@@ -333,7 +332,6 @@ function SessionRow({
       ) : (
         <button
           data-raw="tab"
-          data-fade-row=""
           type="button"
           {...ROVING_ROW}
           aria-label={waits ? `${name}, waits on you` : name}
@@ -361,7 +359,7 @@ function SessionRow({
         >
           <span
             className={cn(
-              NAME_FADE,
+              CHAT_TITLE,
               fresh && "font-bold text-ink",
               !session.title && "text-ink-3",
               landed && NAME_LANDED,

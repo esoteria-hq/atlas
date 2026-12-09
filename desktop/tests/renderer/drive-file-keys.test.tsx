@@ -65,7 +65,7 @@ async function inThePane(name: string, ...files: ArtifactView[]) {
 
 async function inTheTrail(file: ArtifactView, engine = engineWith(file)) {
   const page = await openMainWindow({ engine });
-  await searchTo(page.user, "What Atlas did");
+  await searchTo(page.user, "Activity");
   await page.user.click(await screen.findByRole("button", { name: new RegExp(file.name) }));
   return { ...page, engine, shown: await screen.findByRole("article", { name: file.name }) };
 }

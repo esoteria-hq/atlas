@@ -174,7 +174,7 @@ describe("Home's Today's output", () => {
     expect(region).not.toHaveTextContent(/Nothing here needs you|What Atlas wrote, found and did/);
     expect(within(region).queryByRole("button", { name: "All documents" })).toBeNull();
     await user.click(within(region).getByRole("button", { name: "All" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   });
 
   it("counts what Atlas produced today, seen or not; a seen Result stays, lighter", async () => {
@@ -671,7 +671,7 @@ describe("Home for a returning user", () => {
     ]);
     expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
     await user.click(within(since).getByRole("button", { name: "All" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   });
 
   it("shows five at most", async () => {

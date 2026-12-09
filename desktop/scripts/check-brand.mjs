@@ -160,6 +160,11 @@ const MEANING = {
     // Disconnect, the key that stops Atlas reading an app (red in the developer's design): the
     // `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
+    // Destructive menu items (Delete chat, Delete routine): warning red text and soft red hover
+    // highlight in the developer's approved design.
+    ["renderer/components/ui/dropdown-menu.tsx", 3],
+    // Interrupted chat reply card: subtle warning red icon badge on a failed turn.
+    ["renderer/app/session/ReplyErrorCard.tsx", 2],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the
     // failure tone, so it is drawn through card-state.tsx above and counted there.
   ]),

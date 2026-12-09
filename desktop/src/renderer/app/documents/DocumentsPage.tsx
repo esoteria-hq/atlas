@@ -3,17 +3,16 @@ import { useStore } from "@nanostores/react";
 import { useEffect, useState } from "react";
 import { useDocument, useDocuments, useMarkRead } from "../../api/documents";
 import { useFileText } from "../../api/files";
-import { Empty, Page, ReadFailed, Skeleton } from "../../components/page";
+import { AtlasLine, Empty, Page, ReadFailed, Skeleton, type Stat } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { documentAsk, documentsListAsk } from "../page-ask/page-asks";
-import { LineAsk } from "../page-ask/LineAsk";
 import { PageAsk } from "../page-ask/PageAsk";
 import { trailIdOfFile } from "../shell/links";
 import { useScreenMeta } from "../shell/screen-meta";
 import { DocumentList } from "./DocumentList";
 import { DocumentReader } from "./DocumentReader";
-import { type DocTab, isDocTab, NONE_YET, SOME_UNREAD, todayLine } from "./documents-words";
+import { type DocTab, isDocTab, SOME_UNREAD } from "./documents-words";
 
 export function DocumentsPage() {
   const id = useStore(useNavigator().$nav).id;
@@ -33,26 +32,24 @@ function AllDocuments() {
   const failedRead = documents.isError && !list && !stale;
 
   const tryAgain = [{ label: "Try again", run: retry }];
-  const failed = { ...documentsListAsk(list), example: undefined };
   const empty = !!list && list.documents.length === 0 && !list.unreadable;
+  const stats: Stat[] =
+    list && list.documents.length > 0
+      ? [
+          ["doc", list.documents.length, list.documents.length === 1 ? "document" : "documents"],
+          ...(list.counts.unread > 0 ? [["spark", list.counts.unread, "unread"] as Stat] : []),
+        ]
+      : [];
   const line =
     failedRead || empty ? undefined : list?.unreadable ? (
-      <LineAsk text={SOME_UNREAD} acts={tryAgain} spec={failed} />
-    ) : (
-      <LineAsk
-        text={
-          !list
-            ? "Reading your documents."
-            : list.documents.length === 0
-              ? NONE_YET
-              : todayLine(list.counts)
-        }
-        spec={documentsListAsk(list)}
-      />
-    );
+      <AtlasLine text={SOME_UNREAD} acts={tryAgain} />
+    ) : !list ? (
+      <AtlasLine text="Reading your documents." />
+    ) : undefined;
+  const canAsk = !failedRead && !empty && !!list;
 
   return (
-    <Page title="Documents" measure="read" line={line}>
+    <Page title="Documents" measure="read" docked={canAsk} stats={stats} line={line}>
       {failedRead ? (
         <ReadFailed what="your documents" busy={documents.isFetching} onRetry={retry} />
       ) : empty ? (
@@ -66,6 +63,16 @@ function AllDocuments() {
         />
       ) : (
         <Skeleton rows={3} height={54} />
+      )}
+      {canAsk && (
+        <PageAsk
+          spec={
+            list.unreadable
+              ? { ...documentsListAsk(list), example: undefined }
+              : documentsListAsk(list)
+          }
+          chatFallback
+        />
       )}
     </Page>
   );

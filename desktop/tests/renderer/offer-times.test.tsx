@@ -140,27 +140,13 @@ it("an offer the engine refuses says why, and Find a time stays open", async () 
   expect(find.getByRole("button", { name: "Offer these times" })).toBeEnabled();
 }, 15_000);
 
-it("sends a meeting's link: the engine drafts the email for the person picked", async () => {
+it("an expanded calendar meeting shows Join and Open the meeting without Send the link", async () => {
   const engine = engineWithMeeting();
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
 
-  await user.click(await screen.findByRole("button", { name: "Send the link" }));
-  await user.type(
-    screen.getByRole("textbox", { name: "Email to send the link to" }),
-    "raj@acme.com{Enter}",
-  );
-
-  expect(
-    await screen.findByText(
-      "Atlas drafted the email with the link to Buyer call. It waits in Needs you for your yes.",
-    ),
-  ).toBeInTheDocument();
-  const send = engine.requests.find((r) => r.method === "calendar.send_link");
-  expect(send?.params).toEqual({ meeting_id: "buyer", people: ["raj@acme.com"] });
-  expect(engine.calls).not.toContain("prompt.submit");
-  await railTo(user, /^Needs you/);
-  expect(await screen.findByText("Link for Buyer call")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Open the meeting/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Send the link" })).toBeNull();
 });
 
 it("the card to book the time a guest picked says it adds a call link", async () => {

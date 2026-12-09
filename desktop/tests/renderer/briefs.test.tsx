@@ -92,8 +92,9 @@ it("opens retained preparation and write-up on the meeting page", async () => {
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
   await screen.findByRole("button", { name: "Record audio" });
-  await screen.findByText("Ask about the decision process.");
   await screen.findByText("Buyer requested the quote on Friday.");
+  await user.click(screen.getByRole("tab", { name: "Brief" }));
+  await screen.findByText("Ask about the decision process.");
   expect(
     engine.requests.filter((r) => r.method === "document.get").map((r) => r.params),
   ).toContainEqual({ id: "post-doc" });

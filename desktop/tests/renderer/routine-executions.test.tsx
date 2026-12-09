@@ -309,8 +309,8 @@ it("a result's file opens on What Atlas did, the file beside everything Atlas di
       name: "Open",
     }),
   );
-  expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
-  expect(screen.getByRole("region", { name: "What Atlas did: Everything" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "Activity: All" })).toBeInTheDocument();
   expect(await screen.findByRole("article", { name: /Quiet deals\.md/ })).toBeInTheDocument();
   const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
   await waitFor(() =>
@@ -524,7 +524,7 @@ it("opens the file a card's own work prepared without approving anything", async
   await user.click(
     within(card.getByRole("group", { name: "pricing.md" })).getByRole("button", { name: "Open" }),
   );
-  expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
+  expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   expect(engine.calls).not.toContain("approval.decide");
 });
 

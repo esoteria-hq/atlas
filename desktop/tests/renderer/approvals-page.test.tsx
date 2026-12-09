@@ -265,7 +265,7 @@ describe("the Approvals page", () => {
     expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
     expect(screen.queryByText(/Atlas will bring the next thing here/)).toBeNull();
     expect(screen.getByRole("button", { name: "“What did you do today?”" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /See all in What Atlas did/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /See all in Activity/ })).toBeInTheDocument();
   });
 
   it("asks “What did you do today?” in a new chat when the empty screen's door is clicked", async () => {
@@ -275,7 +275,7 @@ describe("the Approvals page", () => {
     await user.click(door);
 
     expect((await engine.nextRun()).prompt).toBe("What did you do today?");
-    expect(screen.queryByRole("heading", { level: 1, name: "What Atlas did" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Activity" })).toBeNull();
   });
 
   it("is in the rail and palette even without a pending decision", async () => {

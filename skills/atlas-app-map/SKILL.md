@@ -70,6 +70,7 @@ This Mac.
 - `settings/where`: Settings › Where Atlas runs (the desktop app): which computer Atlas runs on,
   connecting to Atlas on another computer by its connect code, and Use this Mac.
 - `settings/updates`: Settings › Updates.
+- `settings/tellUs`: Settings › Tell us: send a short note to the Atlas team.
 - `what-atlas-knows`: What Atlas knows: memory.
-- `what-atlas-did`: What Atlas did: everything Atlas did.
+- `what-atlas-did`: Activity: everything Atlas did.
 - `documents`: Documents.

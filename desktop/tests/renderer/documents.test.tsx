@@ -139,7 +139,10 @@ describe("the Documents page", () => {
   it("puts today's on top and each kind under its tab, the unread marked", async () => {
     const { user } = await openDocuments(new FakeDocuments(DOCS, NOW));
 
-    expect(screen.getByText("Atlas wrote 1 document for you today.")).toBeInTheDocument();
+    const glance = screen.getByRole("list", { name: "At a glance" });
+    expect(glance).toHaveTextContent("4 documents");
+    expect(glance).toHaveTextContent("2 unread");
+    expect(screen.queryByText("Atlas wrote 1 document for you today.")).toBeNull();
     const today = screen.getByRole("region", { name: "Today" });
     const friday = within(today).getByRole("button", { name: /Your Friday brief/ });
     expect(friday).toHaveAccessibleName("Your Friday brief, unread");
@@ -317,7 +320,10 @@ describe("documents Atlas couldn't all read", () => {
     ).toBeInTheDocument();
     fake.unreadable = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Atlas wrote 1 document for you today.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("Atlas couldn't read some of your documents just now.")).toBeNull(),
+    );
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("4 documents");
   });
 });
 

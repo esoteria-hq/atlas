@@ -118,9 +118,9 @@ describe("a file Atlas made", () => {
     const pdf = await paper("pipeline-check.pdf");
 
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(within(crumbs).queryByRole("button", { name: "What Atlas did" })).toBeNull();
+    expect(within(crumbs).queryByRole("button", { name: "Activity" })).toBeNull();
     expect(within(crumbs).getByText("pipeline-check.pdf")).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("region", { name: /^What Atlas did: / })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /^Activity: / })).toBeInTheDocument();
     expect(pdf).toHaveTextContent("PDF · from Pipeline check");
     expect(pdf).toHaveTextContent("Today 7:30 am · 47 KB");
     expect(await within(pdf).findByRole("alert")).toHaveTextContent(
@@ -217,14 +217,11 @@ describe("a file Atlas made", () => {
       NOW,
     );
     const { user } = await openMainWindow({ sources: { ...files(), ...trail.sources } });
-    await searchTo(user, "What Atlas did");
-    await user.type(
-      await screen.findByRole("textbox", { name: "Find in What Atlas did" }),
-      "pipeline",
-    );
+    await searchTo(user, "Activity");
+    await user.type(await screen.findByRole("textbox", { name: "Find in Activity" }), "pipeline");
     await user.click(screen.getByRole("button", { name: /^pipeline-check\.pdf/ }));
     const pdf = await paper("pipeline-check.pdf");
-    expect(screen.getByRole("textbox", { name: "Find in What Atlas did" })).toHaveValue("pipeline");
+    expect(screen.getByRole("textbox", { name: "Find in Activity" })).toHaveValue("pipeline");
     expect(screen.getByRole("button", { name: /^pipeline-check\.pdf/ })).toHaveAttribute(
       "aria-current",
       "true",
@@ -232,7 +229,7 @@ describe("a file Atlas made", () => {
 
     await user.click(within(pdf).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("article")).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Find in What Atlas did" })).toHaveValue("pipeline");
+    expect(screen.getByRole("textbox", { name: "Find in Activity" })).toHaveValue("pipeline");
     expect(screen.getByRole("button", { name: /^pipeline-check\.pdf/ })).toHaveFocus();
   });
 
@@ -248,7 +245,7 @@ describe("a file Atlas made", () => {
     await user.click(screen.getByRole("button", { name: "Close picture" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(await paper("Pipeline check")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1, name: "What Atlas did" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Activity" })).toBeNull();
   });
 
   it("a picture opens from its row on the Trail large in the middle of the window", async () => {
@@ -267,7 +264,7 @@ describe("a file Atlas made", () => {
       NOW,
     );
     const { user } = await openMainWindow({ sources: { ...files(), ...trail.sources } });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await user.click(await screen.findByRole("button", { name: /^rocket\.png/ }));
 
     const viewer = await screen.findByRole("dialog", { name: "rocket.png" });
@@ -283,7 +280,7 @@ describe("a file Atlas made", () => {
     await openFile("pipeline.xlsx", files({ file: async () => null }));
 
     expect(
-      await screen.findByRole("heading", { name: "This file isn't in What Atlas did any more" }),
+      await screen.findByRole("heading", { name: "This file isn't in Activity any more" }),
     ).toBeInTheDocument();
   });
 });

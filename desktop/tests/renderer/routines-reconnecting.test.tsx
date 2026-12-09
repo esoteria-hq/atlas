@@ -21,7 +21,10 @@ it("New routine waits through a reconnect and reads the sentence once Atlas is b
     });
   const { user } = await openMainWindow({ engine });
   await railTo(user, "Routines");
-  await user.click(await screen.findByRole("button", { name: "Make the routine" }));
+  await user.type(
+    await screen.findByRole("textbox", { name: "Tell Atlas what to do, and when" }),
+    "{Enter}",
+  );
   const drawer = within(await screen.findByRole("dialog", { name: "New routine" }));
 
   signIn.verdict = "unreachable";

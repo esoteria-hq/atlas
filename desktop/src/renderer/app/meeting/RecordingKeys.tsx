@@ -5,6 +5,7 @@ import type { MeetingCaptureState } from "../../../contract/generated";
 import { NeedsTheApp } from "../../components/needs-the-app";
 import { toast } from "../../components/toast";
 import { computerWord, onTheWeb } from "../../lib/platform";
+import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 
@@ -93,21 +94,23 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
     return (
       <div className="flex flex-col items-end gap-1.5">
         <div className="flex items-center gap-2">
-          {recording && (
-            <span
-              role="img"
-              aria-label="Recording both sides of the call"
-              data-recording-dot=""
-              className="size-2 flex-none rounded-full bg-[var(--color-rec)]"
-            />
-          )}
           <Button
             size="sm"
-            variant="ghost"
+            variant="quiet"
             aria-label={recording ? "Stop recording" : undefined}
             disabled={busy || (state.state !== "idle" && !recording)}
             onClick={() => void act()}
           >
+            {recording ? (
+              <span
+                role="img"
+                aria-label="Recording both sides of the call"
+                data-recording-dot=""
+                className="size-2 flex-none rounded-full bg-[var(--color-rec)]"
+              />
+            ) : (
+              <Icon name="mic" size="xs" />
+            )}
             {active
               ? recording
                 ? "Stop"
@@ -121,6 +124,7 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
       </div>
     );
   }
+  const recording = active && state.state === "recording";
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -134,11 +138,11 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
             role="status"
             className={cn(
               "inline-flex items-center text-meta",
-              active && state.state === "recording" ? "font-medium text-ink" : "text-ink-2",
+              recording ? "font-medium text-ink" : "text-ink-2",
             )}
           >
             {active
-              ? state.state === "recording"
+              ? recording
                 ? "Recording both sides of the call."
                 : "Saving your meeting audio."
               : "Not recording"}
@@ -146,12 +150,21 @@ function RecordingOnThisComputer({ meetingId, head }: { meetingId: string | null
         )}
         <Button
           size="sm"
-          variant="ghost"
-          disabled={busy || (state.state !== "idle" && (!active || state.state !== "recording"))}
+          variant="quiet"
+          disabled={busy || (state.state !== "idle" && (!active || !recording))}
           onClick={() => void act()}
         >
+          {recording ? (
+            <span
+              aria-hidden="true"
+              data-recording-dot=""
+              className="size-2 flex-none rounded-full bg-[var(--color-rec)]"
+            />
+          ) : (
+            <Icon name="mic" size="xs" />
+          )}
           {active
-            ? state.state === "recording"
+            ? recording
               ? "Stop recording"
               : state.state === "starting"
                 ? "Starting recording"
