@@ -105,6 +105,11 @@ OUTPUT_LIMIT_NOTE = (
     "smaller tool calls, or a shorter reply, each well under that limit."
 )
 
+FIRST_STEP_PACE = (
+    "[Opening step: keep thinking brief and go straight to your opening SendToUser call "
+    "(and your first tool call, if needed); save deeper analysis for after tool results return.]"
+)
+
 
 def private_request(run: "RunContext", grace: bool) -> str:
     """A request sent after the history as the developer and never stored: the output-limit note
@@ -155,8 +160,22 @@ def _note(run: "RunContext", closing: str | None) -> ContextNote:
     )
 
 
+def _opens_chat_turn(run: "RunContext", after: StoredMessage, closing: str | None) -> bool:
+    if not run.speaks or closing is not None or run.reminding:
+        return False
+    message = after.message
+    shown = message.display_metadata
+    return (
+        message.role == "user" and not message.summary and not shown.hidden and not shown.from_atlas
+    )
+
+
 def _write_note(run: "RunContext", after: StoredMessage, closing: str | None) -> None:
     note = _note(run, closing)
+    if _opens_chat_turn(run, after, closing):
+        note = ContextNote(
+            f"{note.trusted}\n\n{FIRST_STEP_PACE}".strip(), note.task_state, note.context
+        )
     with transaction(run.connection):
         settled = take_outcomes(run.connection, run.session_id, now=run.now())
         if settled:

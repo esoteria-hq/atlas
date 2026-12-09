@@ -1,0 +1,116 @@
+"""A visible user message in a chat turn carries an opening-step pacing note in its stored Task
+note, without changing the frozen system prompt or breaking the monotonic request prefix."""
+
+from contextlib import closing
+from datetime import UTC, datetime
+
+import pytest
+
+from atlas.config import Efforts, LanguageModelConfig
+from atlas.harness.agent import Agent
+from atlas.harness.conversation_notes import FIRST_STEP_PACE
+from atlas.store.db import connect
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, task_note
+
+pytestmark = pytest.mark.anyio
+
+MONDAY = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+
+
+def _model() -> LanguageModelConfig:
+    return LanguageModelConfig(
+        model="gpt-6-luna",
+        effort=Efforts(
+            run="high",
+            compression_summary="high",
+            memory_upkeep="high",
+            title="none",
+            rolodex="low",
+            vision="medium",
+        ),
+        compress_at_tokens=250_000,
+    )
+
+
+async def test_a_chat_turn_carries_the_opening_pace_note_and_keeps_the_prefix_monotonic(
+    fake_openai: FakeOpenAI,
+) -> None:
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Checking now."}),
+        ToolCall("SearchPastChats", {"query": "Acme"}, call_id="look"),
+    )
+    fake_openai.reply(
+        ToolCall("SendToUser", {"content": "Acme renews in March.", "end_turn": True})
+    )
+    with closing(connect()) as connection:
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            language_model=_model(),
+            profile="dana",
+            clock=lambda: MONDAY,
+        )
+        run = agent.run("chat", "When does Acme renew?", trigger="chat", toolset="chat")
+        async for _ in run.events:
+            pass
+        await agent.aclose()
+
+    first, second = [
+        body for body in fake_openai.requests if body.get("prompt_cache_key", "").endswith(":chat")
+    ]
+    assert FIRST_STEP_PACE in task_note(first)
+    assert FIRST_STEP_PACE not in first["instructions"]
+    assert second["instructions"] == first["instructions"]
+    assert second["input"][: len(first["input"])] == first["input"]
+
+
+async def test_a_non_speaking_run_does_not_get_the_opening_pace_note(
+    fake_openai: FakeOpenAI,
+) -> None:
+    fake_openai.reply("Found it.")
+    with closing(connect()) as connection:
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            language_model=_model(),
+            profile="dana",
+            clock=lambda: MONDAY,
+        )
+        run = agent.run("bg", "Check Acme renewal", trigger="chat", toolset="tidy_up")
+        async for _ in run.events:
+            pass
+        await agent.aclose()
+
+    [request] = [
+        body for body in fake_openai.requests if body.get("prompt_cache_key", "").endswith(":bg")
+    ]
+    assert FIRST_STEP_PACE not in task_note(request)
+
+
+async def test_a_from_atlas_chat_wake_does_not_get_the_opening_pace_note(
+    fake_openai: FakeOpenAI,
+) -> None:
+    fake_openai.reply(ToolCall("SendToUser", {"content": "All set.", "end_turn": True}))
+    with closing(connect()) as connection:
+        agent = Agent(
+            connection,
+            fake_openai.client(),
+            language_model=_model(),
+            profile="dana",
+            clock=lambda: MONDAY,
+        )
+        run = agent.run(
+            "wake",
+            "Routine check",
+            trigger="chat",
+            toolset="chat",
+            from_atlas=True,
+        )
+        async for _ in run.events:
+            pass
+        await agent.aclose()
+
+    [request] = [
+        body for body in fake_openai.requests if body.get("prompt_cache_key", "").endswith(":wake")
+    ]
+    assert FIRST_STEP_PACE not in task_note(request)
