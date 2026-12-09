@@ -296,7 +296,7 @@ def test_in_a_chat_the_answer_to_atlas_question_leaves_the_draft_sendable(
     rpc.submit(session, "In November")
     [kept] = rpc.call("approval.list")["cards"]
     assert kept["id"] == before["id"]
-    assert kept["email"] == before["email"]
+    assert kept["body"]["email"] == before["body"]["email"]
     assert kept["status"] == "pending"
     assert kept["review_problem"] is None
 
@@ -412,7 +412,7 @@ def test_a_question_asked_after_preparing_a_draft_waits_for_the_answer_beside_th
     assert answered["accepted"] is True
     [kept] = rpc.call("approval.list")["cards"]
     assert kept["id"] == draft["id"]
-    assert kept["email"] == draft["email"]
+    assert kept["body"]["email"] == draft["body"]["email"]
     assert kept["status"] == "pending"
     assert kept["review_problem"] is None
     settled(rpc, work["id"])

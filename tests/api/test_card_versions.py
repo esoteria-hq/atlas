@@ -93,7 +93,7 @@ def test_unrelated_chat_direction_preserves_the_waiting_draft(
     rpc.submit(session, "Where is Acme based?")
     cards = rpc.call("approval.list")["cards"]
     [kept] = [card for card in cards if card["id"] == reviewed["id"]]
-    assert kept["email"] == reviewed["email"]
+    assert kept["body"]["email"] == reviewed["body"]["email"]
     assert kept["status"] == "pending"
     assert kept["review_problem"] is None
     assert fake_google.sent(ACCOUNT) == []
@@ -184,7 +184,7 @@ def test_answering_atlas_question_keeps_the_draft_waiting_and_sendable(
     fake_openai.reply("I'll use London.")
     rpc.submit(session, "London")
     [kept] = [card for card in rpc.call("approval.list")["cards"] if card["id"] == reviewed["id"]]
-    assert kept["email"] == reviewed["email"]
+    assert kept["body"]["email"] == reviewed["body"]["email"]
     assert kept["review_problem"] is None
     rpc.call(
         "approval.decide",
@@ -215,7 +215,7 @@ def test_a_changed_draft_after_the_answer_replaces_the_one_waiting(
 
     cards = rpc.call("approval.list", {"include_recent": True})["cards"]
     waiting = [card for card in cards if card["status"] == "pending"]
-    assert [card["email"]["body"] for card in waiting] == [friday["body"]]
+    assert [card["body"]["email"]["body"] for card in waiting] == [friday["body"]]
     assert next(card for card in cards if card["id"] == first["id"])["status"] == "dismissed"
     assert fake_google.sent(ACCOUNT) == []
 

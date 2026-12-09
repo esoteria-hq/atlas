@@ -21,27 +21,17 @@ const EMAIL: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Re: Pricing for Q4",
-    body: "Hi Sam, thanks for the call today. Thursday at 2 works for the pricing review. Rowan",
-    thread_id: "t-pricing",
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@globex.com"],
+      cc: [],
+      bcc: [],
+      subject: "Re: Pricing for Q4",
+      body: "Hi Sam, thanks for the call today. Thursday at 2 works for the pricing review. Rowan",
+      thread_id: "t-pricing",
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
@@ -65,9 +55,17 @@ async function openWith(cards: ApprovalCard[]) {
   return { ...page, engine, say, card };
 }
 
+const emailOf = (card: ApprovalCard) => {
+  if (card.body.kind !== "email.send") throw new Error("Expected email.send card");
+  return card.body.email;
+};
+
+const calendarStart = (card: ApprovalCard | undefined) =>
+  card?.body.kind === "calendar.change" ? card.body.calendar.start : undefined;
+
 const shorterEmail = (card: ApprovalCard): ApprovalCard => ({
   ...card,
-  email: { ...(card.email as NonNullable<ApprovalCard["email"]>), body: SHORTER },
+  body: { kind: "email.send", email: { ...emailOf(card), body: SHORTER } },
 });
 
 afterEach(() => {
@@ -138,7 +136,7 @@ describe("a change in words", () => {
 
     await user.click(await within(card).findByRole("button", { name: "Undo" }));
 
-    expect(await within(card).findByText(EMAIL.email?.body as string)).toBeInTheDocument();
+    expect(await within(card).findByText(emailOf(EMAIL).body)).toBeInTheDocument();
     expect(engine.revisions.undone).toEqual([EMAIL.id]);
     await waitFor(() => expect(within(card).queryByText(/Heard/)).toBeNull());
     expect(engine.decisions).toMatchObject([]);
@@ -162,9 +160,9 @@ describe("a change in words", () => {
       ]),
     );
     await waitFor(() =>
-      expect(engine.cards.get(invite.id)?.calendar?.start).not.toBe(invite.calendar?.start),
+      expect(calendarStart(engine.cards.get(invite.id))).not.toBe(calendarStart(invite)),
     );
-    expect(new Date(engine.cards.get(invite.id)?.calendar?.start ?? "").getDay()).toBe(5);
+    expect(new Date(calendarStart(engine.cards.get(invite.id)) ?? "").getDay()).toBe(5);
     expect(await within(card).findByRole("button", { name: "Undo" })).toBeInTheDocument();
   });
 
@@ -177,7 +175,7 @@ describe("a change in words", () => {
     expect(await within(card).findByRole("alert")).toHaveTextContent(
       "Atlas couldn't make that change. The draft is as it was.",
     );
-    expect(within(card).getByText(EMAIL.email?.body as string)).toBeInTheDocument();
+    expect(within(card).getByText(emailOf(EMAIL).body)).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "Undo" })).toBeNull();
     expect(within(card).getByRole("button", { name: /^Send$/ })).toBeInTheDocument();
   });

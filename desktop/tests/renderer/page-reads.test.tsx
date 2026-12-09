@@ -427,17 +427,21 @@ describe("the page copy in the window", () => {
     const { PRICING_DRAFT } = await import("./fake-execution-reviews");
     const withReply = () => {
       const engine = engineWithPriya();
+      if (PRICING_DRAFT.body.kind !== "email.send") throw new Error("PRICING_DRAFT is an email");
       engine.cards.set(PRICING_DRAFT.id, {
         ...structuredClone(PRICING_DRAFT),
-        email: PRICING_DRAFT.email && {
-          ...structuredClone(PRICING_DRAFT.email),
-          thread_id: "thread-1",
-          replying_to: {
-            sender: "Priya Shah",
-            date: "2026-10-08T09:00:00",
-            subject: "Pricing",
-            preview: "Thanks for the call.",
-            messages: 2,
+        body: {
+          kind: "email.send",
+          email: {
+            ...structuredClone(PRICING_DRAFT.body.email),
+            thread_id: "thread-1",
+            replying_to: {
+              sender: "Priya Shah",
+              date: "2026-10-08T09:00:00",
+              subject: "Pricing",
+              preview: "Thanks for the call.",
+              messages: 2,
+            },
           },
         },
       });

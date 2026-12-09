@@ -34,21 +34,23 @@ const POST: ApprovalCard = {
   yes_word: "Post",
   no_word: "Discard",
   proposed_at: Date.now() / 1000,
-  email: null,
-  slack: {
-    workspace: "Northwind",
-    workspace_address: "northwind.slack.com",
-    destination: {
-      channel_id: "C0DEALS",
-      label: "#deals",
-      kind: "channel",
-      shared: false,
-      members: 6,
+  body: {
+    kind: "slack.send",
+    slack: {
+      workspace: "Northwind",
+      workspace_address: "northwind.slack.com",
+      destination: {
+        channel_id: "C0DEALS",
+        label: "#deals",
+        kind: "channel",
+        shared: false,
+        members: 6,
+      },
+      thread: null,
+      text: "Acme pilot update: kickoff held.",
+      markup: "Acme pilot update: kickoff held.",
+      warnings: [],
     },
-    thread: null,
-    text: "Acme pilot update: kickoff held.",
-    markup: "Acme pilot update: kickoff held.",
-    warnings: [],
   },
 };
 
@@ -350,8 +352,10 @@ describe("a returned held action through a custom connector", () => {
     yes_word: "Allow once",
     no_word: "Deny",
     always_allow: true,
-    slack: null,
-    tool_action: { app: "Company CRM", lines: [{ label: "Name", value: "Priya" }] },
+    body: {
+      kind: "tool.action",
+      tool_action: { app: "Company CRM", lines: [{ label: "Name", value: "Priya" }] },
+    },
   };
   const crm = (state: McpConnectionView["state"]): McpConnectionView => ({
     id: "conn-crm",

@@ -47,7 +47,7 @@ def test_people_the_rep_left_out_are_dropped_before_the_card_and_it_says_how_man
     decide(rpc, card_of(events), "approve")
     updates_until_settled(rpc)
 
-    spend = card_of(events)["spend"]
+    spend = card_of(events)["body"]["spend"]
     assert (spend["count"], spend["most"], spend["left_out"]) == (2, 2, 1)
     assert tool_output(fake_openai)["message"].endswith(
         "1 person on the list the user left out was dropped from it first."
@@ -71,7 +71,7 @@ def test_people_left_out_after_the_card_was_made_arent_researched(
 
     assert asked_domains(fake_clay) == ["werk1.de", "werk3.de"]
     assert updates[-1]["status"] == "sent"
-    assert updates[-1]["spend"]["outcome"]["said"].endswith(
+    assert updates[-1]["body"]["spend"]["outcome"]["said"].endswith(
         " 1 person you left out since was dropped, not researched."
     )
 
@@ -134,4 +134,4 @@ def test_excluding_a_person_while_clay_starts_the_first_batch_prevents_the_next_
     assert "werk101.de" not in asked_domains(fake_clay)
     assert len(asked_domains(fake_clay)) == 100
     assert updates[-1]["status"] == "sent"
-    assert "1 person you left out since" in updates[-1]["spend"]["outcome"]["said"]
+    assert "1 person you left out since" in updates[-1]["body"]["spend"]["outcome"]["said"]

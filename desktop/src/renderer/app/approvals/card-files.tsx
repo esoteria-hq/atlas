@@ -22,8 +22,13 @@ export interface FilesOff {
 
 const AS_THEY_WENT: FilesOff = { takenOff: [], takeOff: null };
 
-const filesOf = (card: ApprovalCard): CardFile[] =>
-  card.email?.attached ?? card.slack?.attached ?? card.text_message?.attached ?? [];
+function filesOf(card: ApprovalCard): CardFile[] {
+  const { body } = card;
+  if (body.kind === "email.send") return body.email.attached ?? [];
+  if (body.kind === "slack.send") return body.slack.attached ?? [];
+  if (body.kind === "imessage.send") return body.text_message.attached ?? [];
+  return [];
+}
 
 /** `kept`: the positions still shown, in the card's order, once the user took some off; none when
  * they took none off, so an untouched card sends no edit of its files. */

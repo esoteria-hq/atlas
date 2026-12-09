@@ -16,16 +16,18 @@ const LINEAR: ApprovalCard = {
   account: "Northwind Linear",
   summary: "Make a Linear issue: Acme needs SSO before signing",
   heading: "Create the Linear issue Acme needs SSO before signing",
-  email: null,
+  body: {
+    kind: "tool.action",
+    tool_action: {
+      app: "Linear",
+      lines: [
+        { label: "Title", value: "Acme needs SSO before signing" },
+        { label: "Team", value: "SALES-OPS" },
+      ],
+    },
+  },
   yes_word: "Create issue",
   click_only: true,
-  tool_action: {
-    app: "Linear",
-    lines: [
-      { label: "Title", value: "Acme needs SSO before signing" },
-      { label: "Team", value: "SALES-OPS" },
-    ],
-  },
 };
 
 async function sent(card: ApprovalCard, link: string) {

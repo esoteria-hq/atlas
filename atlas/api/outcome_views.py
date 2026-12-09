@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from atlas.api.contracts.approval_bodies import EmailCardBody, MacAppCardBody, QuoteCardBody
 from atlas.api.contracts.approval_quotes import SalesQuote
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.card_outcome import (
@@ -93,8 +94,13 @@ def _line(view: ApprovalCard, decided: Outcome, yes: YesForms) -> _Line:
         return _Line("working", "Working…" if view.problem else f"{yes.under_way}…", view.problem)
     if status == "unknown":
         return _Line("cant_tell", "Couldn't confirm", view.problem or CANT_TELL)
-    if status == "sent" and view.quote and _quote_going(view.quote):
-        return _Line("working", "Getting ready…" if view.quote.receipt else "Working…")
+    if (
+        status == "sent"
+        and isinstance(view.body, QuoteCardBody)
+        and view.body.quote
+        and _quote_going(view.body.quote)
+    ):
+        return _Line("working", "Getting ready…" if view.body.quote.receipt else "Working…")
     if status == "failed":
         detail = None if view.stuck else _parts(view.problem, _rule_after_send(view))
         return _Line("failed", yes.not_went, view.stopped_on or view.problem, detail)
@@ -109,7 +115,7 @@ def _went(view: ApprovalCard, yes: YesForms) -> _Line:
         if view.provider_accepted
         else None
     )
-    app = view.mac_app.app if view.mac_app else None
+    app = view.body.mac_app.app if isinstance(view.body, MacAppCardBody) else None
     held = facts(view.kind).family == "held_action"
     if app and view.always_allowed:
         return _Line("went", "Always allowed", accepted, f"Turn {app} off in Settings")
@@ -124,13 +130,13 @@ def _went(view: ApprovalCard, yes: YesForms) -> _Line:
     if held:
         return _Line("went", "Allowed once" if view.always_allow else "Allowed", None, view.summary)
     if facts(view.kind).messages_someone:
-        to = ", ".join(view.email.to) if view.email else ""
+        to = ", ".join(view.body.email.to) if isinstance(view.body, EmailCardBody) else ""
         return _Line("went", yes.went, None, _parts(to or view.summary, _rule_after_send(view)))
     return _Line("went", yes.went, None, _after_its_yes(view.summary, view.yes_word))
 
 
 def _closed(view: ApprovalCard, decided: Outcome) -> _Line:
-    app = view.mac_app.app if view.mac_app else None
+    app = view.body.mac_app.app if isinstance(view.body, MacAppCardBody) else None
     if app and view.decided_by:
         return _Line("denied", "Not allowed", None, f"Atlas won't use {app}")
     match decided.reason:

@@ -16,7 +16,7 @@ const RENEWAL_CARD: ApprovalCard = {
   ...QUOTE_CARD,
   id: "quote-renewal",
   summary: "Renew Atlas mailboxes, 6 for 1 month",
-  quote: RENEWAL_QUOTE,
+  body: { kind: "sales.quote", quote: RENEWAL_QUOTE },
   yes_word: "Pay and renew",
 };
 
@@ -124,7 +124,7 @@ describe("a campaign Atlas runs from the Atlas mailboxes the rep already has", (
       ...QUOTE_CARD,
       id: "quote-owned",
       summary: "Find work emails, up to 200",
-      quote: OWNED_CAMPAIGN_QUOTE,
+      body: { kind: "sales.quote", quote: OWNED_CAMPAIGN_QUOTE },
     };
     await posted(new FakeEngine(), owned);
 

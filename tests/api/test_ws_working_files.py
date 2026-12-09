@@ -252,7 +252,7 @@ def test_replacing_a_mac_file_with_one_the_rep_sent_waits_for_apply(
     }
     with mac_on_the_line(client, "mac_files") as mac:
         card = card_of(ask(fake_openai, rpc, session, "CopyFromCloudComputer", arguments, prices))
-        lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+        lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
         assert lines["To"] == "~/Work/prices.csv"
         assert lines["From"] == "A file you sent"
         decide(rpc, card, "approve")

@@ -45,20 +45,7 @@ const LAUNCH: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  browser: null,
-  finance: null,
-  purchase: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: GERMANY,
+  body: { kind: "instantly.send", campaign: GERMANY },
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Launch",
@@ -69,13 +56,16 @@ const LAUNCH: ApprovalCard = {
 const ADDING: ApprovalCard = {
   ...LAUNCH,
   summary: "Add 2 people to “Atlas: Germany”, which is sending",
-  campaign: {
-    ...GERMANY,
-    action: "add_people",
-    status: "active",
-    people: 2,
-    adding: ["lena@werk2.de", "jonas@werk3.de"],
-    left_out: ["raj@werk9.de"],
+  body: {
+    kind: "instantly.send",
+    campaign: {
+      ...GERMANY,
+      action: "add_people",
+      status: "active",
+      people: 2,
+      adding: ["lena@werk2.de", "jonas@werk3.de"],
+      left_out: ["raj@werk9.de"],
+    },
   },
 };
 
@@ -119,20 +109,23 @@ describe("the launch card", () => {
   it("shows every version of an email and everyone it is copied to", async () => {
     const versions: ApprovalCard = {
       ...LAUNCH,
-      campaign: {
-        ...GERMANY,
-        emails: [
-          {
-            variants: [
-              { subject: "Carbon reporting at Werk", text: "Hi Anna," },
-              { subject: "A question on carbon", text: "Hello Anna," },
-            ],
-            then_wait_days: 3,
-          },
-          { variants: [{ subject: "", text: "Following up." }], then_wait_days: 0 },
-        ],
-        cc: ["raj@acme.com"],
-        bcc: ["log@acme-crm.com"],
+      body: {
+        kind: "instantly.send",
+        campaign: {
+          ...GERMANY,
+          emails: [
+            {
+              variants: [
+                { subject: "Carbon reporting at Werk", text: "Hi Anna," },
+                { subject: "A question on carbon", text: "Hello Anna," },
+              ],
+              then_wait_days: 3,
+            },
+            { variants: [{ subject: "", text: "Following up." }], then_wait_days: 0 },
+          ],
+          cc: ["raj@acme.com"],
+          bcc: ["log@acme-crm.com"],
+        },
       },
     };
     const { user } = await proposed(new FakeEngine(), versions);
@@ -151,7 +144,7 @@ describe("the launch card", () => {
   it("warns that a launch sends nothing while someone the rep left out is in it", async () => {
     const leftOut: ApprovalCard = {
       ...LAUNCH,
-      campaign: { ...GERMANY, left_out: ["raj@werk9.de"] },
+      body: { kind: "instantly.send", campaign: { ...GERMANY, left_out: ["raj@werk9.de"] } },
     };
     await proposed(new FakeEngine(), leftOut);
 
@@ -164,7 +157,10 @@ describe("the launch card", () => {
   it("for a campaign from the rep's Atlas mailboxes, the warning names no supplier", async () => {
     const leftOut: ApprovalCard = {
       ...LAUNCH,
-      campaign: { ...GERMANY, atlas_mailboxes: true, left_out: ["raj@werk9.de"] },
+      body: {
+        kind: "instantly.send",
+        campaign: { ...GERMANY, atlas_mailboxes: true, left_out: ["raj@werk9.de"] },
+      },
     };
     await proposed(new FakeEngine(), leftOut);
 
@@ -176,7 +172,10 @@ describe("the launch card", () => {
 
   it("for a campaign from the user's Atlas mailboxes, names no supplier once it went either", async () => {
     const engine = new FakeEngine();
-    const mailboxes: ApprovalCard = { ...LAUNCH, campaign: { ...GERMANY, atlas_mailboxes: true } };
+    const mailboxes: ApprovalCard = {
+      ...LAUNCH,
+      body: { kind: "instantly.send", campaign: { ...GERMANY, atlas_mailboxes: true } },
+    };
     const { user } = await proposed(engine, mailboxes);
     expect(card()).toHaveTextContent(/^Campaign/);
 
@@ -287,22 +286,24 @@ const APP_LAUNCH: ApprovalCard = {
   kind: "app.launch",
   account: "rowan@example.com",
   summary: "Run Start-Sequence in Hunter",
-  campaign: null,
-  app_launch: START,
+  body: { kind: "app.launch", app_launch: START },
 };
 
 const ADD_THREE: ApprovalCard = {
   ...APP_LAUNCH,
   summary: "Run Add-Sequence-Recipients in Hunter for 3 people",
-  app_launch: {
-    ...START,
-    action: "Add-Sequence-Recipients",
-    people: 3,
-    runs_on: [
-      { name: "id", value: "42" },
-      { name: "emails", value: '["anna@werk1.de", "ben@werk1.de"]' },
-      { name: "lead_ids", value: "[9]" },
-    ],
+  body: {
+    kind: "app.launch",
+    app_launch: {
+      ...START,
+      action: "Add-Sequence-Recipients",
+      people: 3,
+      runs_on: [
+        { name: "id", value: "42" },
+        { name: "emails", value: '["anna@werk1.de", "ben@werk1.de"]' },
+        { name: "lead_ids", value: "[9]" },
+      ],
+    },
   },
 };
 

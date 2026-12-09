@@ -5,6 +5,15 @@ import type { ApprovalCard, TextDraft } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
 
+const TEXT_DRAFT: TextDraft = {
+  mac: "Rowan's MacBook Pro",
+  to: "Acme deal",
+  group: true,
+  people: ["+15551234567", "sam@acme.com"],
+  replying_to: { sender: "sam@acme.com", text: "Can someone send pricing?" },
+  text: "Sending it now.",
+};
+
 const TEXT: ApprovalCard = {
   id: "card-1",
   session_id: "session-1",
@@ -15,27 +24,7 @@ const TEXT: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  crm: null,
-  note: null,
-  text_message: {
-    mac: "Rowan's MacBook Pro",
-    to: "Acme deal",
-    group: true,
-    people: ["+15551234567", "sam@acme.com"],
-    replying_to: { sender: "sam@acme.com", text: "Can someone send pricing?" },
-    text: "Sending it now.",
-  },
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
+  body: { kind: "imessage.send", text_message: TEXT_DRAFT },
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
@@ -45,15 +34,17 @@ const TEXT: ApprovalCard = {
 
 const card = () => screen.getByRole("region", { name: TEXT.summary });
 
+const WITH_FILES_DRAFT: TextDraft = {
+  ...TEXT_DRAFT,
+  attached: [
+    { name: "One-pager.pdf", size: 248 * 1024, source: "published" },
+    { name: "card.png", size: 2048, source: "message_file" },
+  ],
+};
+
 const WITH_FILES: ApprovalCard = {
   ...TEXT,
-  text_message: {
-    ...(TEXT.text_message as TextDraft),
-    attached: [
-      { name: "One-pager.pdf", size: 248 * 1024, source: "published" },
-      { name: "card.png", size: 2048, source: "message_file" },
-    ],
-  },
+  body: { kind: "imessage.send", text_message: WITH_FILES_DRAFT },
 };
 
 async function proposed(engine: FakeEngine, proposing: ApprovalCard = TEXT) {
@@ -157,9 +148,9 @@ describe("the text card", () => {
 
   it("a text without words keeps its last file: it has no ✕", async () => {
     const engine = new FakeEngine();
-    const wordless = {
+    const wordless: ApprovalCard = {
       ...WITH_FILES,
-      text_message: { ...(WITH_FILES.text_message as TextDraft), text: "" },
+      body: { kind: "imessage.send", text_message: { ...WITH_FILES_DRAFT, text: "" } },
     };
     const { user } = await proposed(engine, wordless);
     expect(card()).toHaveTextContent("Each file arrives as its own bubble.");
@@ -188,15 +179,18 @@ describe("the text card", () => {
 
   it("Always allow names the person and sends the text when clicked", async () => {
     const engine = new FakeEngine();
-    const toSam = {
+    const toSam: ApprovalCard = {
       ...TEXT,
-      place: "chat" as const,
+      place: "chat",
       always_allow: true,
-      text_message: {
-        ...(TEXT.text_message as TextDraft),
-        to: "Sam Ortiz",
-        group: false,
-        people: ["+15551234567"],
+      body: {
+        kind: "imessage.send",
+        text_message: {
+          ...TEXT_DRAFT,
+          to: "Sam Ortiz",
+          group: false,
+          people: ["+15551234567"],
+        },
       },
     };
     const { user } = await proposed(engine, toSam);

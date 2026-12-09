@@ -32,20 +32,7 @@ const CARD: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  browser: null,
-  spend: null,
-  app_action: null,
-  campaign: null,
-  app_launch: null,
-  finance: MEMO,
-  purchase: null,
+  body: { kind: "finance.write", finance: MEMO },
   proposed_at: 1_791_558_000,
   click_only: true,
   yes_word: "Save memo",
@@ -85,7 +72,10 @@ describe("the Finance card", () => {
   it("shows the app's warnings before the rep approves", async () => {
     const warned: ApprovalCard = {
       ...CARD,
-      finance: { ...MEMO, warnings: ["That's over your $100.00 limit."] },
+      body: {
+        kind: "finance.write",
+        finance: { ...MEMO, warnings: ["That's over your $100.00 limit."] },
+      },
     };
     await proposed(new FakeEngine(), warned);
 

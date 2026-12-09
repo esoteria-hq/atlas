@@ -124,7 +124,7 @@ def test_research_proposes_a_clay_cost_card_counting_each_company_once_and_runs_
     )
     assert card["account"] == "Acme Research"
     assert card["summary"] == f"Research “{LIST}” in Clay"
-    assert card["spend"] == {
+    assert card["body"]["spend"] == {
         "app": "Clay",
         "action": f"Research each company: “{QUESTION}”",
         "prospect_list": LIST,
@@ -179,7 +179,7 @@ def test_approve_researches_in_runs_of_100_and_writes_each_answer_on_every_row_o
     started = [r for r in fake_clay.requests if r.method == "POST" and r.path.endswith("/run")]
     assert [r.path for r in started] == [f"/routines/function:{FUNCTION}/run"] * 2
     assert waits == [30.0]
-    assert updates[-1]["spend"]["outcome"] == {
+    assert updates[-1]["body"]["spend"]["outcome"] == {
         "said": (
             "Researched 110 companies: 110 answered, about 110 credits spent (your Clay"
             " balance went from 500 to 390)."
@@ -260,7 +260,7 @@ def test_a_slow_run_is_checked_on_the_clock_until_done_waiting_as_long_as_clay_a
     assert waits == [30.0, 300.0, 30.0, 30.0]
     assert clock.now - approved_at == timedelta(seconds=390)
     assert len(research_runs(fake_clay)) == 1
-    assert updates[-1]["spend"]["outcome"]["said"] == (
+    assert updates[-1]["body"]["spend"]["outcome"]["said"] == (
         "Researched 3 companies: 3 answered, about 3 credits spent (your Clay balance went from"
         " 100 to 97)."
     )
@@ -280,7 +280,7 @@ def test_companies_clay_couldnt_research_stay_unanswered_and_the_outcome_says_wh
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "sent"
-    assert updates[-1]["spend"]["outcome"] == {
+    assert updates[-1]["body"]["spend"]["outcome"] == {
         "said": (
             "Researched 3 companies: 1 answered, 2 failed (Clay said: Out of credits.), about 1"
             " credit spent (your Clay balance went from 100 to 99)."
@@ -308,8 +308,8 @@ def test_a_second_research_of_the_same_question_covers_only_the_companies_not_an
     _, again = propose(fake_openai, rpc, {"list": LIST, "question": QUESTION.upper()})
     _, other = propose(fake_openai, rpc, {"list": LIST, "question": "Is it hiring?"})
 
-    assert card_of(again)["spend"]["most"] == 2
-    assert card_of(other)["spend"]["most"] == 3
+    assert card_of(again)["body"]["spend"]["most"] == 2
+    assert card_of(other)["body"]["spend"]["most"] == 3
 
 
 @pytest.mark.parametrize(
@@ -346,7 +346,7 @@ def test_a_run_clay_refuses_to_start_fails_the_card_in_clays_words_and_nothing_i
 
     assert updates[-1]["status"] == "failed"
     assert updates[-1]["problem"] == f"{said} No credits were spent."
-    assert updates[-1]["spend"]["outcome"]["said"] == (
+    assert updates[-1]["body"]["spend"]["outcome"]["said"] == (
         "Researched 3 companies: 0 answered, 3 not run, about 0 credits spent (your Clay balance"
         " went from 100 to 100)."
     )
@@ -458,7 +458,7 @@ def test_a_restart_mid_research_carries_on_checking_the_runs_started_and_starts_
     assert [update["status"] for update in updates] == ["sent"]
     assert list(fake_clay.runs) == [run_id]
     assert len(research_runs(fake_clay)) == 1
-    assert updates[-1]["spend"]["outcome"]["said"] == (
+    assert updates[-1]["body"]["spend"]["outcome"]["said"] == (
         "Researched 3 companies: 3 answered, about 3 credits spent (your Clay balance went from"
         " 100 to 97)."
     )
@@ -589,9 +589,9 @@ def test_an_estimate_over_the_balance_says_so_and_cant_be_approved_until_the_cou
     warning = (
         "That's more than the 6 credits you have left: cut it to 2 companies or fewer to approve."
     )
-    assert card["spend"]["warnings"] == [warning]
+    assert card["body"]["spend"]["warnings"] == [warning]
     assert refused.value.message == warning
-    assert answered["spend"]["estimated_credits"] == 6.0
+    assert answered["body"]["spend"]["estimated_credits"] == 6.0
 
 
 def test_too_few_clay_actions_left_says_so_and_cant_be_approved_until_the_count_is_cut(
@@ -613,7 +613,7 @@ def test_too_few_clay_actions_left_says_so_and_cant_be_approved_until_the_count_
         "Clay says you have 1 action left this month: cut it to 1 company or fewer to approve,"
         " or upgrade your Clay plan."
     )
-    assert card["spend"]["warnings"] == [warning]
+    assert card["body"]["spend"]["warnings"] == [warning]
     assert refused.value.message == warning
     assert answered["status"] == "sending"
 
@@ -632,14 +632,14 @@ def test_a_balance_clay_wont_share_is_said_on_the_card(
     decide(rpc, card_of(events), "approve")
     updates = updates_until_settled(rpc)
 
-    spend = card_of(events)["spend"]
+    spend = card_of(events)["body"]["spend"]
     assert (spend["balance"], spend["warnings"]) == (None, ["Clay didn't share your balance."])
     assert (
         "Clay didn't share the user's balance (Clay didn't allow this: Billing-management"
         in (tool_output(fake_openai)["message"])
     )
     assert updates[-1]["status"] == "sent"
-    assert updates[-1]["spend"]["outcome"] == {
+    assert updates[-1]["body"]["spend"]["outcome"] == {
         "said": (
             "Researched 3 companies: 3 answered, Clay didn't say how many credits were spent."
         ),

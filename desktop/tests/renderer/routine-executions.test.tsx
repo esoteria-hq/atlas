@@ -440,7 +440,11 @@ it("an event card's review is its own card on Home, with the work's about line, 
   expect(review.getByText(/Here is the pricing we discussed/)).toBeVisible();
   expect(review.queryByText(/From something in your apps/)).toBeNull();
   expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
-  expect(review.getByText(PRICING_DRAFT.email?.subject ?? "")).toBeVisible();
+  expect(
+    review.getByText(
+      PRICING_DRAFT.body.kind === "email.send" ? PRICING_DRAFT.body.email.subject : "",
+    ),
+  ).toBeVisible();
   await user.click(await review.findByRole("button", { name: "Send" }));
   await waitFor(() =>
     expect(engine.decisions).toMatchObject([

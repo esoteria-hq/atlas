@@ -85,7 +85,7 @@ def test_a_file_the_rep_sent_goes_out_with_the_email(
 
     events = ask(fake_openai, rpc, session, "Email this to Sam:", email, prices)
 
-    assert card_of(events)["email"]["attached"] == [
+    assert card_of(events)["body"]["email"]["attached"] == [
         {"name": "prices.csv", "size": len(PRICES), "source": "message_file"}
     ]
     assert fake_google.sent(ACCOUNT) == []
@@ -363,7 +363,7 @@ def test_the_card_opens_a_file_the_rep_sent_and_a_file_atlas_made(
     events = ask(fake_openai, rpc, session, "Email both:", {**TO_SAM, "attachments": files}, prices)
 
     card = card_of(events)
-    assert card["email"]["attached"] == [
+    assert card["body"]["email"]["attached"] == [
         {"name": "prices.csv", "size": len(PRICES), "source": "message_file"},
         {"name": "Acme proposal.pdf", "size": len(made), "source": "published"},
     ]

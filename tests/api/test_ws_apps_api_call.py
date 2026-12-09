@@ -333,7 +333,7 @@ def test_a_change_card_reads_a_record_by_the_name_the_apps_own_read_gives_it(
         assert time.monotonic() < deadline
         time.sleep(0.02)
     [card] = rpc.call("approval.list")["cards"]
-    lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     assert lines["Id"] == "Anna Weber"
     assert hunter.tool_calls == [("Get-Lead", {"id": 9})]
 

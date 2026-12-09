@@ -130,8 +130,10 @@ describe("a lost connection's Reconnect", () => {
       status: "failed",
       stuck: true,
       problem: "Company CRM isn't letting Atlas in any more.",
-      email: null,
-      tool_action: { app: crm.name, lines: [{ label: "Account", value: "Acme" }] },
+      body: {
+        kind: "tool.action",
+        tool_action: { app: crm.name, lines: [{ label: "Account", value: "Acme" }] },
+      },
     };
     engine.cards.set(update.id, update);
     const { user } = await openMainWindow({ engine });

@@ -20,23 +20,12 @@ const HELD: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
-  tool_action: {
-    app: "Linear",
-    lines: [{ label: "Title", value: "Acme needs SSO before signing" }],
+  body: {
+    kind: "tool.action",
+    tool_action: {
+      app: "Linear",
+      lines: [{ label: "Title", value: "Acme needs SSO before signing" }],
+    },
   },
   proposed_at: NOW,
   click_only: false,
@@ -113,12 +102,14 @@ const OFFER: ApprovalCard = {
   kind: "lessons.offer",
   summary: "You left the last 6 cards of CI failure mail from GitHub alone over 2 weeks.",
   heading: "You left the last 6 cards of CI failure mail from GitHub alone over 2 weeks.",
-  tool_action: null,
-  offer: {
-    offer: "stop_bringing",
-    said: "You left the last 6 cards of CI failure mail from GitHub alone over 2 weeks.",
-    changes: "preferences",
-    change: 'Stop bringing me cards like "CI failure mail from GitHub".',
+  body: {
+    kind: "lessons.offer",
+    offer: {
+      offer: "stop_bringing",
+      said: "You left the last 6 cards of CI failure mail from GitHub alone over 2 weeks.",
+      changes: "preferences",
+      change: 'Stop bringing me cards like "CI failure mail from GitHub".',
+    },
   },
   yes_word: "Stop bringing",
   no_word: "Not now",
@@ -140,11 +131,14 @@ const EAGER: ApprovalCard = {
   id: "card-eager",
   summary: "Bring you more? Eager",
   heading: 'You asked me: "Wants Atlas to be more proactive." Bring you more, on Eager?',
-  offer: {
-    offer: "set_eager",
-    said: 'You asked me: "Wants Atlas to be more proactive." Bring you more, on Eager?',
-    changes: "level",
-    change: "Eager",
+  body: {
+    kind: "lessons.offer",
+    offer: {
+      offer: "set_eager",
+      said: 'You asked me: "Wants Atlas to be more proactive." Bring you more, on Eager?',
+      changes: "level",
+      change: "Eager",
+    },
   },
   yes_word: "Set to Eager",
 };
@@ -168,18 +162,20 @@ const DRAFT: ApprovalCard = {
   kind: "email.send",
   summary: "Email to sam@globex.com: Pricing for Q4",
   heading: undefined,
-  tool_action: null,
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@globex.com"],
+      cc: [],
+      bcc: [],
+      subject: "Re: Pricing for Q4",
+      body: "Hi Sam,\n\nThursday at 2 works.",
+      thread_id: "t-pricing",
+    },
+  },
   yes_word: "Send",
   no_word: undefined,
   always_allow: false,
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Re: Pricing for Q4",
-    body: "Hi Sam,\n\nThursday at 2 works.",
-    thread_id: "t-pricing",
-  },
 };
 
 describe("three keys, then More", () => {
@@ -211,11 +207,11 @@ describe("three keys, then More", () => {
     ["Gmail", "Save to Gmail Drafts"],
     ["Outlook", "Save to Outlook Drafts"],
   ] as const)("names %s in the save button", async (mailbox, label) => {
-    if (!DRAFT.email) throw new Error("The draft fixture needs its email");
+    if (DRAFT.body.kind !== "email.send") throw new Error("The draft fixture needs its email");
     const { card } = await inChat({
       ...DRAFT,
       place: "chat",
-      email: { ...DRAFT.email, mailbox },
+      body: { kind: "email.send", email: { ...DRAFT.body.email, mailbox } },
     });
     expect(keysOf(card)).toContain(label);
   });

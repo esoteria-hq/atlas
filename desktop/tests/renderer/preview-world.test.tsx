@@ -60,9 +60,13 @@ describe("the preview's world", () => {
     const { engine, user } = await openWorld();
     const waiting = [...engine.cards.values()].filter((card) => card.status === "pending");
     expect(new Set(waiting.map((card) => card.kind))).toEqual(new Set(Object.keys(KINDS)));
-    expect(new Set(waiting.map((card) => card.purchase?.provider).filter(Boolean))).toEqual(
-      new Set(["link", "ramp"]),
-    );
+    expect(
+      new Set(
+        waiting
+          .map((card) => (card.body.kind === "finance.buy" ? card.body.purchase.provider : null))
+          .filter(Boolean),
+      ),
+    ).toEqual(new Set(["link", "ramp"]));
 
     await railTo(user, /^Needs you/);
     for (const card of waiting) expect(await openCard(user, card.summary)).toBeInTheDocument();

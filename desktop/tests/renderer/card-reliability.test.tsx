@@ -77,8 +77,8 @@ it("sends the version the user saw, and a newer one is refused instead of sent",
   const region = await screen.findByRole("region", { name: original.summary });
   const next = structuredClone(original);
   next.content_revision = 8;
-  if (!next.email) throw new Error("This fixture must contain an email.");
-  next.email.body = "An unreviewed new commitment.";
+  if (next.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  next.body.email.body = "An unreviewed new commitment.";
   engine.cards.set(next.id, next);
 
   await page.user.click(within(region).getByRole("button", { name: /^Send/ }));
@@ -415,8 +415,8 @@ it("takes a newer recipient under this editor's words, never another editor's", 
   const next = structuredClone(original);
   next.content_revision = 2;
   next.state_revision = 2;
-  if (!next.email) throw new Error("This fixture must contain an email.");
-  next.email.to = ["newer@example.com"];
+  if (next.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  next.body.email.to = ["newer@example.com"];
   await act(async () => engine.waiting(next));
   render(
     <CardDraftContext
@@ -437,15 +437,15 @@ it("takes a newer recipient under this editor's words, never another editor's", 
   await waitFor(() => expect(engine.decisions).toHaveLength(1));
   expect(engine.decisions[0]).toMatchObject({ expected_revision: 2 });
   expect(engine.decisions[0]?.edits).toEqual({
-    body: `${original.email?.body ?? ""} My reviewed addition.`,
+    body: `${original.body.kind === "email.send" ? original.body.email.body : ""} My reviewed addition.`,
   });
 });
 
 it("does not absorb another editor's words into an attachment-only Send", async () => {
   const engine = new FakeEngine();
   const original = structuredClone(PRICING_DRAFT);
-  if (!original.email) throw new Error("This fixture must contain an email.");
-  original.email.attached = [{ name: "prices.csv", size: 12, source: "file" }];
+  if (original.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  original.body.email.attached = [{ name: "prices.csv", size: 12, source: "file" }];
   engine.cards.set(original.id, original);
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
@@ -492,11 +492,13 @@ it.each([
     const card = {
       ...structuredClone(PRICING_DRAFT),
       kind: "tool.action" as const,
-      email: null,
+      body: {
+        kind: "tool.action" as const,
+        tool_action: { app: provider, lines: [{ label: "To", value: "+14155550123" }] },
+      },
       status: "sent" as const,
       provider_accepted: provider,
       result_id: receipt,
-      tool_action: { app: provider, lines: [{ label: "To", value: "+14155550123" }] },
     };
     engine.cards.set(card.id, card);
     const page = await openMainWindow({ engine });

@@ -80,8 +80,9 @@ def test_starting_a_sequence_proposes_a_launch_card_and_sends_nothing(
     assert card["account"] == "rowan@example.com"
     assert card["summary"] == "Run start sequence in Hunter"
     assert card["status"] == "pending"
-    assert card["app_action"] is None
-    assert card["app_launch"] == {
+    assert card["body"]["kind"] == "app.launch"
+    assert "app_action" not in card["body"]
+    assert card["body"]["app_launch"] == {
         "app": "Hunter",
         "action": "Start-Sequence",
         "called": "sequence",
@@ -120,8 +121,8 @@ def test_the_sequence_reads_by_the_name_the_work_read_it_by_and_no_id_line_shows
     _, events = propose(fake_openai, rpc, START)
 
     card = card_of(events)
-    assert card["app_launch"]["campaign"] == "Q4 founders"
-    assert card["app_launch"]["runs_on"] == []
+    assert card["body"]["app_launch"]["campaign"] == "Q4 founders"
+    assert card["body"]["app_launch"]["runs_on"] == []
     assert "(sequence Q4 founders, everyone in it)" in tool_output(fake_openai)["message"]
 
 
@@ -137,7 +138,7 @@ def test_a_sequence_the_work_never_read_reads_by_the_name_hunter_gives_it(
     _, events = propose(fake_openai, rpc, START)
 
     card = card_of(events)
-    assert card["app_launch"]["campaign"] == "Q4 founders"
+    assert card["body"]["app_launch"]["campaign"] == "Q4 founders"
     assert hunter.tool_calls == [("Get-Sequence", {"id": "42"})]
 
 
@@ -148,9 +149,9 @@ def test_adding_people_to_a_sequence_counts_them_on_the_card(
 
     card = card_of(events)
     assert card["summary"] == "Run add sequence recipients in Hunter for 3 people"
-    assert card["app_launch"]["campaign"] == "42"
-    assert card["app_launch"]["people"] == 3
-    assert card["app_launch"]["runs_on"] == [
+    assert card["body"]["app_launch"]["campaign"] == "42"
+    assert card["body"]["app_launch"]["people"] == 3
+    assert card["body"]["app_launch"]["runs_on"] == [
         {"name": "Emails", "value": '["anna@werk1.de", "ben@werk1.de"]'},
         {"name": "Lead ids", "value": "[9]"},
     ]
@@ -180,7 +181,7 @@ def test_approve_runs_the_exact_call_once_and_records_what_came_back(
             {"id": 42, "emails": ["anna@werk1.de", "ben@werk1.de"], "lead_ids": [9]},
         )
     ]
-    assert updates[-1]["app_launch"]["outcome"] == {
+    assert updates[-1]["body"]["app_launch"]["outcome"] == {
         "said": "Ran Add-Sequence-Recipients in Hunter.",
         "answer": '{"data": {"recipients_added": 3, "skipped_recipients": null}}',
     }
@@ -241,7 +242,7 @@ def test_hunter_refusing_fails_the_card_in_its_words_with_nothing_sent(
     assert updates[-1]["problem"] == (
         "Hunter said: Connect an email account before starting this sequence. Nothing was sent."
     )
-    assert updates[-1]["app_launch"]["outcome"] is None
+    assert updates[-1]["body"]["app_launch"]["outcome"] is None
 
 
 def test_an_address_that_bounced_elsewhere_is_not_enrolled_with_nobody_left_out(
@@ -396,7 +397,7 @@ def test_a_routine_leaves_the_card_waiting_on_the_approvals_page(
 
     [card] = until(lambda: rpc.call("approval.list")["cards"])
     assert (card["kind"], card["status"]) == ("app.launch", "pending")
-    assert card["app_launch"]["action"] == "Start-Sequence"
+    assert card["body"]["app_launch"]["action"] == "Start-Sequence"
     assert started(hunter) == []
 
 

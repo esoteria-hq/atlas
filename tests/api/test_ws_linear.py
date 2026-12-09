@@ -716,7 +716,7 @@ def test_a_linear_issue_needing_approval_waits_for_its_exact_card(
     assert card["kind"] == "tool.action"
     assert card["yes_word"] == "Allow"
     assert card["summary"] == "Make a Linear issue: Security review"
-    assert card["tool_action"]["lines"] == [
+    assert card["body"]["tool_action"]["lines"] == [
         {"label": "Title", "value": "Security review", "before": None},
         {"label": "Team", "value": "Engineering (ENG)", "before": None},
     ]
@@ -759,7 +759,7 @@ def test_a_linear_card_whose_names_cant_be_looked_up_reads_by_the_ids(
     fake_openai.reply("Ready for your yes.")
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Create the security review issue"))
-    assert {"label": "Team", "value": team, "before": None} in card["tool_action"]["lines"]
+    assert {"label": "Team", "value": team, "before": None} in card["body"]["tool_action"]["lines"]
 
 
 def test_a_comment_card_kept_for_the_reps_yes_names_its_issue(
@@ -783,5 +783,5 @@ def test_a_comment_card_kept_for_the_reps_yes_names_its_issue(
     fake_openai.reply("The comment waits for your yes.")
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Note the kickoff on the pilot issue in Linear"))
-    lines = card["tool_action"]["lines"]
+    lines = card["body"]["tool_action"]["lines"]
     assert {"label": "Issue", "value": "ENG-42 · Pilot", "before": None} in lines

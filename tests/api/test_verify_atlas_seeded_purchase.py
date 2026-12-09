@@ -44,7 +44,9 @@ def seeded_link(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
 
 def link_card(rpc: Rpc) -> Json:
     cards = rpc.call("approval.list", {"include_recent": True})["cards"]
-    [card] = [c for c in cards if c["kind"] == "finance.buy" and c["purchase"]["app"] == "Link"]
+    [card] = [
+        c for c in cards if c["kind"] == "finance.buy" and c["body"]["purchase"]["app"] == "Link"
+    ]
     return card
 
 
@@ -76,13 +78,13 @@ def test_the_seeded_link_purchase_waits_in_link_across_a_restart_and_cancels_the
         again = Rpc(socket)
         until(lambda: fake_link.asked("GET", asked) or link_card(again)["status"] != "pending")
         waiting = link_card(again)
-        assert (waiting["status"], waiting["problem"], waiting["purchase"]["status"]) == (
+        assert (waiting["status"], waiting["problem"], waiting["body"]["purchase"]["status"]) == (
             "pending",
             None,
             "Waiting for you in Link",
         )
 
         cancelled = decide(again, waiting, "dismiss")
-    assert cancelled["purchase"]["status"] == "Cancelled"
+    assert cancelled["body"]["purchase"]["status"] == "Cancelled"
     assert fake_link.asked("POST", f"{asked}/cancel")
     assert fake_link.spend_requests[seeded_link.SPEND_REQUEST].status == "canceled"

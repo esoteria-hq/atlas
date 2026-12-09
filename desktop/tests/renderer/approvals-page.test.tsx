@@ -71,7 +71,18 @@ describe("the Approvals page", () => {
       id: "card-crm",
       kind: "crm.change",
       summary: "Delete 14 bounced contacts",
-      calendar: null,
+      body: {
+        kind: "crm.change",
+        crm: {
+          crm: "HubSpot",
+          kind: "person",
+          record: "14 bounced contacts",
+          name: "14 bounced contacts",
+          changes: [],
+          note: null,
+          stages: [],
+        },
+      },
       yes_word: "Allow once",
       no_word: "Deny",
       always_allow: true,
@@ -103,7 +114,7 @@ describe("the Approvals page", () => {
       id: "card-command",
       kind: "tool.action",
       summary: "Run a command on your computer",
-      calendar: null,
+      body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
       yes_word: "Allow once",
       no_word: "Deny",
       always_allow: true,
@@ -149,13 +160,16 @@ describe("the Approvals page", () => {
   });
 
   it("Save to Drafts keeps the edited body and the files still shown", async () => {
-    if (!EMAIL.email) throw new Error("The email fixture needs its draft");
+    if (EMAIL.body.kind !== "email.send") throw new Error("The email fixture needs its draft");
     const { user, engine } = await openApprovals([
       {
         ...EMAIL,
-        email: {
-          ...EMAIL.email,
-          attached: [{ name: "proposal.pdf", source: "file", size: 120 }],
+        body: {
+          kind: "email.send",
+          email: {
+            ...EMAIL.body.email,
+            attached: [{ name: "proposal.pdf", source: "file", size: 120 }],
+          },
         },
       },
     ]);
@@ -185,13 +199,16 @@ describe("the Approvals page", () => {
   });
 
   it("Save to Drafts leaves out attachments removed without opening the editor", async () => {
-    if (!EMAIL.email) throw new Error("The email fixture needs its draft");
+    if (EMAIL.body.kind !== "email.send") throw new Error("The email fixture needs its draft");
     const { user, engine } = await openApprovals([
       {
         ...EMAIL,
-        email: {
-          ...EMAIL.email,
-          attached: [{ name: "proposal.pdf", source: "file", size: 120 }],
+        body: {
+          kind: "email.send",
+          email: {
+            ...EMAIL.body.email,
+            attached: [{ name: "proposal.pdf", source: "file", size: 120 }],
+          },
         },
       },
     ]);
@@ -487,7 +504,9 @@ describe("an email's yes", () => {
           approval_id: EMAIL.id,
           decision: "approve",
           by: "pressed",
-          edits: { body: `${EMAIL.email?.body ?? ""} Confirmed.` },
+          edits: {
+            body: `${EMAIL.body.kind === "email.send" ? EMAIL.body.email.body : ""} Confirmed.`,
+          },
         },
       ]),
     );

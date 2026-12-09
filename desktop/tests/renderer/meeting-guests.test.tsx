@@ -217,20 +217,7 @@ describe("an invite's card with many guests", () => {
     edited: false,
     problem: null,
     link: null,
-    email: null,
-    calendar: INVITE,
-    request: null,
-    slack: null,
-    crm: null,
-    note: null,
-    text_message: null,
-    spend: null,
-    app_action: null,
-    app_launch: null,
-    campaign: null,
-    browser: null,
-    finance: null,
-    purchase: null,
+    body: { kind: "calendar.change", calendar: INVITE },
     proposed_at: 1_791_558_000,
     click_only: false,
     yes_word: "Send",
@@ -265,7 +252,10 @@ describe("an invite's card with many guests", () => {
   it("a small invite still lists each guest's address", async () => {
     const { card } = await shown({
       ...CARD,
-      calendar: { ...INVITE, attendees: ["priya@acme.com", "guest1@example.org"] },
+      body: {
+        kind: "calendar.change",
+        calendar: { ...INVITE, attendees: ["priya@acme.com", "guest1@example.org"] },
+      },
     });
     expect(card).toHaveTextContent("Guests priya@acme.com, guest1@example.org");
     expect(within(card).queryByRole("button", { name: "See all" })).not.toBeInTheDocument();

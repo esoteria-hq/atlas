@@ -26,13 +26,15 @@ const HELD: ApprovalCard = {
   account: "Northwind Linear",
   summary: "Make a Linear issue: Acme needs SSO before signing",
   heading: "Allow Atlas to create the Linear issue Acme needs SSO before signing?",
-  email: null,
+  body: {
+    kind: "tool.action",
+    tool_action: {
+      app: "Linear",
+      lines: [{ label: "Title", value: "Acme needs SSO before signing" }],
+    },
+  },
   yes_word: "Allow once",
   always_allow: true,
-  tool_action: {
-    app: "Linear",
-    lines: [{ label: "Title", value: "Acme needs SSO before signing" }],
-  },
 };
 
 const TEXT: ApprovalCard = {
@@ -41,16 +43,18 @@ const TEXT: ApprovalCard = {
   kind: "imessage.send",
   account: "Rowan's MacBook Pro",
   summary: "Text to Sam Ortiz",
-  email: null,
-  always_allow: true,
-  text_message: {
-    mac: "Rowan's MacBook Pro",
-    to: "Sam Ortiz",
-    group: false,
-    people: ["+15551234567"],
-    replying_to: null,
-    text: "On my way",
+  body: {
+    kind: "imessage.send",
+    text_message: {
+      mac: "Rowan's MacBook Pro",
+      to: "Sam Ortiz",
+      group: false,
+      people: ["+15551234567"],
+      replying_to: null,
+      text: "On my way",
+    },
   },
+  always_allow: true,
 };
 
 const RULE = "Updating opportunity stages in Salesforce";
@@ -62,14 +66,16 @@ const REVIEWED: ApprovalCard = {
   account: "Salesforce",
   summary: "Move Acme to Negotiation",
   heading: "Allow Atlas to make changes in Salesforce?",
-  tool_action: null,
-  auto_review: {
-    reason: "Nobody asked to move Acme.",
-    rule: RULE,
-    review_failed: false,
-    why_failed: null,
-    app: "Salesforce",
-    lines: [{ label: "Stage", value: "Negotiation" }],
+  body: {
+    kind: "auto_review.action",
+    auto_review: {
+      reason: "Nobody asked to move Acme.",
+      rule: RULE,
+      review_failed: false,
+      why_failed: null,
+      app: "Salesforce",
+      lines: [{ label: "Stage", value: "Negotiation" }],
+    },
   },
 };
 
@@ -150,7 +156,24 @@ describe("a settled approval card in a chat", () => {
     [
       "Booked",
       "success",
-      { ...HELD, kind: "calendar.change", tool_action: null, yes_word: "Book" },
+      {
+        ...HELD,
+        kind: "calendar.change",
+        body: {
+          kind: "calendar.change",
+          calendar: {
+            action: "create",
+            title: "Intro call",
+            start: "2026-10-15T15:00:00+00:00",
+            end: "2026-10-15T15:30:00+00:00",
+            attendees: ["priya@acme.com"],
+            location: "",
+            description: "",
+            response: null,
+          },
+        },
+        yes_word: "Book",
+      } as ApprovalCard,
       { status: "sent" },
     ],
   ] as const)("shrinks to %s (%s)", async (pill, tone, card, settled, kept?: Kept) => {

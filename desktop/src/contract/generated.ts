@@ -429,6 +429,240 @@ export interface AppItem {
   ref?: string | null;
 }
 
+// atlas.api.contracts.approval_bodies: Discriminated union of per-kind approval card bodies
+// (`ApprovalCard.body`).
+
+/** A kept Auto Review rule as it stands, before an update changes it. */
+export interface RuleBefore {
+  text: string;
+  kind: AutoReviewRuleKind;
+}
+
+export type RuleChangeAction = "add" | "update" | "remove";
+
+/**
+ * One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
+ * (from `before`) or removed, with its sentence and its list.
+ */
+export interface RuleChange {
+  action: RuleChangeAction;
+  /** The sentence as it is saved; a remove's, the kept rule's. */
+  text: string;
+  kind: AutoReviewRuleKind;
+  /** The kept rule as it stood, on an update; null otherwise. */
+  before: RuleBefore | null;
+}
+
+/**
+ * An action Auto Review blocked (or couldn't review) and Atlas asked the user to approve:
+ * the reviewer's reason, and the action exactly as Allow once carries it out.
+ */
+export interface AutoReviewBlock {
+  reason: string;
+  /**
+   * The sentence Always allow adds to Allow automatically; null when there is none (the user's own
+   * Ask first rule blocked it, or the review failed), and the card has no Always allow.
+   */
+  rule: string | null;
+  /**
+   * The reviewer gave no verdict (its model failed or took too long, its answer wasn't a verdict,
+   * or the run had no reviewer): the user reviews it themselves.
+   */
+  review_failed: boolean;
+  /**
+   * Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null when it
+   * gave one, when the run had no reviewer, or for a card kept before Atlas recorded why.
+   */
+  why_failed: string | null;
+  /**
+   * Where the action acts, as the card's kind line names it: HubSpot, Linear, the cloud computer;
+   * the engine always names it.
+   */
+  app: string;
+  /** Each argument of the call, labelled in words. */
+  lines: ActionLine[];
+}
+
+/**
+ * An app on the user's Mac Atlas asks to use, on a mac_app.use card ("Let Atlas use Numbers
+ * on your Mac?"): Allow lets this request use it, Always allow every request until the user
+ * removes it in Settings.
+ */
+export interface MacAppUse {
+  /** The app's name, as the Mac named it. */
+  app: string;
+}
+
+/** The email draft on an email.send card, with the unedited draft when the user edited it. */
+export interface EmailCardBody {
+  kind: "email.send";
+  email: EmailDraft;
+  /**
+   * An email card the user edited before it went: the email as Atlas wrote it, to see what changed.
+   */
+  email_before?: EmailDraft | null;
+}
+
+/** The calendar change on a calendar.change card. */
+export interface CalendarCardBody {
+  kind: "calendar.change";
+  calendar: CalendarChange;
+}
+
+export type RequestCardKind = "google.request" | "microsoft.request";
+
+/** The exact request on a google.request or microsoft.request card. */
+export interface RequestCardBody {
+  kind: RequestCardKind;
+  request: ApiRequest;
+}
+
+/** The message on a slack.send card. */
+export interface SlackCardBody {
+  kind: "slack.send";
+  slack: SlackMessage;
+}
+
+/** The CRM change on a crm.change card. */
+export interface CrmCardBody {
+  kind: "crm.change";
+  crm: CrmChange;
+}
+
+/** The note addition on a notes.append card. */
+export interface NoteCardBody {
+  kind: "notes.append";
+  note: NoteAddition;
+}
+
+/** The text message on an imessage.send card. */
+export interface TextCardBody {
+  kind: "imessage.send";
+  text_message: TextDraft;
+}
+
+/** The credit spend on a credits.spend card for a prospect list. */
+export interface CreditSpendCardBody {
+  kind: "credits.spend";
+  spend: CreditSpend;
+}
+
+/** The app action on a credits.spend card that runs one. */
+export interface AppActionCardBody {
+  kind: "credits.app_action";
+  app_action: AppActionSpend;
+}
+
+/** The campaign send on an instantly.send card. */
+export interface CampaignCardBody {
+  kind: "instantly.send";
+  campaign: CampaignSend;
+}
+
+/** The app launch on an app.launch card. */
+export interface AppLaunchCardBody {
+  kind: "app.launch";
+  app_launch: AppLaunch;
+}
+
+/** The page and its words on a browser.send card. */
+export interface BrowserCardBody {
+  kind: "browser.send";
+  browser: BrowserSend;
+}
+
+/** The change on a finance.write card. */
+export interface FinanceCardBody {
+  kind: "finance.write";
+  finance: FinanceChange;
+}
+
+/** The purchase on a finance.buy card. */
+export interface PurchaseCardBody {
+  kind: "finance.buy";
+  purchase: FinancePurchase;
+}
+
+/** The Sales quote on a sales.quote card; null when viewed without live billing context. */
+export interface QuoteCardBody {
+  kind: "sales.quote";
+  quote?: SalesQuote | null;
+}
+
+/** The rule change on a rule.change card. */
+export interface RuleCardBody {
+  kind: "rule.change";
+  rule: RuleChange;
+}
+
+/** The skill suggestion on a skill.save card. */
+export interface SkillCardBody {
+  kind: "skill.save";
+  skill: SkillSuggestion;
+}
+
+/** The Lessons offer on a lessons.offer card. */
+export interface OfferCardBody {
+  kind: "lessons.offer";
+  offer: LessonsOffer;
+}
+
+/** The blocked action and reason on an auto_review.action card. */
+export interface AutoReviewCardBody {
+  kind: "auto_review.action";
+  auto_review: AutoReviewBlock;
+}
+
+/** The Mac app Atlas asks to use on a mac_app.use card. */
+export interface MacAppCardBody {
+  kind: "mac_app.use";
+  mac_app: MacAppUse;
+}
+
+/** The write and recorded outcome on a tool.action card. */
+export interface ToolActionCardBody {
+  kind: "tool.action";
+  tool_action: ToolAction;
+  /** The recorded result of an immutable tool-action card; never another instruction. */
+  action_result?: string | null;
+  /** What that write said it did, in the user's words, as the card shows it. */
+  action_said?: string | null;
+}
+
+/** The raw Google or Microsoft request and recorded outcome on a tool.action card. */
+export interface ToolRequestCardBody {
+  kind: "tool.request";
+  request: ApiRequest;
+  /** The recorded result of an immutable tool-action card; never another instruction. */
+  action_result?: string | null;
+  /** What that write said it did, in the user's words, as the card shows it. */
+  action_said?: string | null;
+}
+
+export type CardBody =
+  | EmailCardBody
+  | CalendarCardBody
+  | RequestCardBody
+  | SlackCardBody
+  | CrmCardBody
+  | NoteCardBody
+  | TextCardBody
+  | CreditSpendCardBody
+  | AppActionCardBody
+  | CampaignCardBody
+  | AppLaunchCardBody
+  | BrowserCardBody
+  | FinanceCardBody
+  | PurchaseCardBody
+  | QuoteCardBody
+  | RuleCardBody
+  | SkillCardBody
+  | OfferCardBody
+  | AutoReviewCardBody
+  | MacAppCardBody
+  | ToolActionCardBody
+  | ToolRequestCardBody;
+
 // atlas.api.contracts.approval_editing: A waiting card open in the user's editor, on the wire:
 // `approval.editing` holds it as theirs while the editor is open, so a newer reply Atlas drafts
 // never replaces what they are typing.
@@ -1323,67 +1557,6 @@ export interface CardAbout {
   item?: AppItem | null;
 }
 
-/** A kept Auto Review rule as it stands, before an update changes it. */
-export interface RuleBefore {
-  text: string;
-  kind: AutoReviewRuleKind;
-}
-
-export type RuleChangeAction = "add" | "update" | "remove";
-
-/**
- * One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
- * (from `before`) or removed, with its sentence and its list.
- */
-export interface RuleChange {
-  action: RuleChangeAction;
-  /** The sentence as it is saved; a remove's, the kept rule's. */
-  text: string;
-  kind: AutoReviewRuleKind;
-  /** The kept rule as it stood, on an update; null otherwise. */
-  before: RuleBefore | null;
-}
-
-/**
- * An action Auto Review blocked (or couldn't review) and Atlas asked the user to approve:
- * the reviewer's reason, and the action exactly as Allow once carries it out.
- */
-export interface AutoReviewBlock {
-  reason: string;
-  /**
-   * The sentence Always allow adds to Allow automatically; null when there is none (the user's own
-   * Ask first rule blocked it, or the review failed), and the card has no Always allow.
-   */
-  rule: string | null;
-  /**
-   * The reviewer gave no verdict (its model failed or took too long, its answer wasn't a verdict,
-   * or the run had no reviewer): the user reviews it themselves.
-   */
-  review_failed: boolean;
-  /**
-   * Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null when it
-   * gave one, when the run had no reviewer, or for a card kept before Atlas recorded why.
-   */
-  why_failed: string | null;
-  /**
-   * Where the action acts, as the card's kind line names it: HubSpot, Linear, the cloud computer;
-   * the engine always names it.
-   */
-  app: string;
-  /** Each argument of the call, labelled in words. */
-  lines: ActionLine[];
-}
-
-/**
- * An app on the user's Mac Atlas asks to use, on a mac_app.use card ("Let Atlas use Numbers
- * on your Mac?"): Allow lets this request use it, Always allow every request until the user
- * removes it in Settings.
- */
-export interface MacAppUse {
-  /** The app's name, as the Mac named it. */
-  app: string;
-}
-
 /**
  * A send the provider is rate limiting: who ("Gmail", "Slack") and when Atlas tries again, in
  * Unix seconds ("{connector} is rate limiting, retrying in {n} s").
@@ -1504,49 +1677,8 @@ export interface ApprovalCard {
    * HubSpot, Linear; null with no link.
    */
   link_app?: string | null;
-  /** The email, on an email.send card. */
-  email: EmailDraft | null;
-  /** The change, on a calendar.change card. */
-  calendar: CalendarChange | null;
-  /**
-   * The exact request, on a google.request or microsoft.request card, or a tool.action card running
-   * a raw Google or Microsoft request.
-   */
-  request: ApiRequest | null;
-  /** The message, on a slack.send card. */
-  slack: SlackMessage | null;
-  /** The change, on a crm.change card. */
-  crm: CrmChange | null;
-  /** The words added, on a notes.append card. */
-  note: NoteAddition | null;
-  /** The text, on an imessage.send card. */
-  text_message: TextDraft | null;
-  /** The spend, on a credits.spend card that spends on a prospect list. */
-  spend: CreditSpend | null;
-  /** The app action, on a credits.spend card that runs one. */
-  app_action: AppActionSpend | null;
-  /** The campaign, on an instantly.send card. */
-  campaign: CampaignSend | null;
-  /** The launch, on an app.launch card. */
-  app_launch: AppLaunch | null;
-  /** The page and its words, on a browser.send card. */
-  browser: BrowserSend | null;
-  /** The change, on a finance.write card. */
-  finance: FinanceChange | null;
-  /** The purchase, on a finance.buy card. */
-  purchase: FinancePurchase | null;
-  /** The Sales quote, on a sales.quote card (a Quote card). */
-  quote?: SalesQuote | null;
-  /** The rule change, on a rule.change card (an "Add rule?" card). */
-  rule?: RuleChange | null;
-  /** The skill a "Save as a skill?" card offers (a skill.save card). */
-  skill?: SkillSuggestion | null;
-  /** The change a Lessons offer puts to the user (a lessons.offer card). */
-  offer?: LessonsOffer | null;
-  /** The blocked action and why, on an auto_review.action card (an Auto Review card). */
-  auto_review?: AutoReviewBlock | null;
-  /** The app Atlas asks to use, on a mac_app.use card (an app permission card). */
-  mac_app?: MacAppUse | null;
+  /** The per-kind body of this card, discriminated by `kind`. */
+  body: CardBody;
   /**
    * Why Auto Review didn't let it go at once, on a card reaching people that a block brought the
    * user instead (an email or Slack message Atlas meant to send now, an invitation, a comment, a
@@ -1693,19 +1825,9 @@ export interface ApprovalCard {
    */
   risk?: string | null;
   no_word?: string;
-  /** The recorded result of an immutable tool-action card; never another instruction. */
-  action_result?: string | null;
-  /** What that write said it did, in the user's words, as the card shows it. */
-  action_said?: string | null;
-  /** The write, on a tool.action card (a raw Google or Microsoft request's shows `request`). */
-  tool_action?: ToolAction | null;
   result_id?: string | null;
   /** This provider accepted a messaging request; delivery has not been verified. */
   provider_accepted?: string | null;
-  /**
-   * An email card the user edited before it went: the email as Atlas wrote it, to see what changed.
-   */
-  email_before?: EmailDraft | null;
   /**
    * What became of it, decided by the engine: its state, its pill's and settled line's words and
    * the reason behind them. On every card this engine sends; null from an older engine.

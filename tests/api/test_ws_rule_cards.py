@@ -71,7 +71,7 @@ def test_a_lasting_rule_shows_an_add_rule_card_with_its_sentence_and_list(
     assert (card["kind"], card["status"], card["click_only"]) == ("rule.change", "pending", True)
     assert card["heading"] == "Add rule?"
     assert card["yes_word"] == "Add rule"
-    assert card["rule"] == {
+    assert card["body"]["rule"] == {
         "action": "add",
         "text": FOLLOW_UPS,
         "kind": "allow_automatically",
@@ -197,7 +197,7 @@ def test_stopping_a_rule_offers_remove_for_it_and_the_click_removes_it(
 
     assert card["heading"] == "Remove rule?"
     assert card["yes_word"] == "Remove rule"
-    assert card["rule"] == {
+    assert card["body"]["rule"] == {
         "action": "remove",
         "text": FOLLOW_UPS,
         "kind": "allow_automatically",
@@ -230,7 +230,7 @@ def test_an_update_card_shows_the_rule_before_and_after_and_the_click_changes_it
     )
 
     assert card["heading"] == "Update rule?"
-    assert card["rule"] == {
+    assert card["body"]["rule"] == {
         "action": "update",
         "text": changed,
         "kind": "allow_automatically",
@@ -382,7 +382,7 @@ def test_a_chat_finds_the_tool_in_its_catalog_and_calls_it_through_call_dynamic_
     sent = {tool["name"] for tool in fake_openai.requests[0]["tools"]}
     assert "ProposeRuleChange" in catalog and "ProposeRuleChange" not in sent
     card = card_of([e for e in events if e["type"] == "approval.request"])
-    assert (card["kind"], card["rule"]["text"]) == ("rule.change", FOLLOW_UPS)
+    assert (card["kind"], card["body"]["rule"]["text"]) == ("rule.change", FOLLOW_UPS)
 
 
 @pytest.mark.parametrize(

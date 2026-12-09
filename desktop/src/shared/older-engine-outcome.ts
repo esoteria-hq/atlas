@@ -15,6 +15,18 @@ import { kindsWhere } from "./card-kind-facts";
 import { ruleAfterSend } from "./rule-after-send";
 import { afterItsYes, notThrough, underWay, wentThrough } from "./yes-word";
 
+type OlderBody =
+  | { kind: "email.send"; email: Pick<EmailDraft, "to"> }
+  | { kind: "slack.send"; slack: { destination: Pick<SlackDestination, "kind"> } }
+  | { kind: "mac_app.use"; mac_app: Pick<MacAppUse, "app"> }
+  | { kind: "sales.quote"; quote?: SalesQuote | null }
+  | {
+      kind: Exclude<
+        ApprovalCard["body"]["kind"],
+        "email.send" | "slack.send" | "mac_app.use" | "sales.quote"
+      >;
+    };
+
 type OlderCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> &
   Partial<
     Pick<
@@ -23,7 +35,6 @@ type OlderCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> 
       | "decided_by"
       | "rate_limited"
       | "checking"
-      | "quote"
       | "stuck"
       | "provider_accepted"
       | "always_allowed"
@@ -32,9 +43,7 @@ type OlderCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> 
       | "draft_rule_outcome"
     >
   > & {
-    email?: Pick<EmailDraft, "to"> | null;
-    slack?: { destination: Pick<SlackDestination, "kind"> } | null;
-    mac_app?: Pick<MacAppUse, "app"> | null;
+    body?: OlderBody | null;
   };
 
 /** A rate limit is the only reason it gives; the others were only ever in the engine's words. */
@@ -93,8 +102,13 @@ function lineOf(card: OlderCard, yes: YesForms): Line {
       "Couldn't confirm",
       problem || "Check whether it went through before trying again.",
     );
-  if (status === "sent" && card.quote && quoteGoing(card.quote))
-    return at("working", card.quote.receipt ? "Getting ready…" : "Working…");
+  if (
+    status === "sent" &&
+    card.body?.kind === "sales.quote" &&
+    card.body.quote &&
+    quoteGoing(card.body.quote)
+  )
+    return at("working", card.body.quote.receipt ? "Getting ready…" : "Working…");
   if (status === "failed")
     return at(
       "failed",
@@ -115,7 +129,7 @@ function wentLine(card: OlderCard, yes: YesForms): Line {
   const accepted = card.provider_accepted
     ? `${card.provider_accepted} accepted it · delivery not yet verified`
     : null;
-  const app = card.mac_app?.app;
+  const app = card.body?.kind === "mac_app.use" ? card.body.mac_app.app : undefined;
   if (app && card.always_allowed)
     return at("went", "Always allowed", accepted, `Turn ${app} off in Settings`);
   if (app) return at("went", "Allowed", accepted, `${app} for this request`);
@@ -129,13 +143,16 @@ function wentLine(card: OlderCard, yes: YesForms): Line {
       "went",
       yes.went,
       null,
-      said(card.email?.to.join(", ") || card.summary, ruleAfterSend(card)),
+      said(
+        (card.body?.kind === "email.send" ? card.body.email.to.join(", ") : "") || card.summary,
+        ruleAfterSend(card),
+      ),
     );
   return at("went", yes.went, null, afterItsYes(card.summary, card.yes_word));
 }
 
 function closedLine(card: OlderCard): Line {
-  const app = card.mac_app?.app;
+  const app = card.body?.kind === "mac_app.use" ? card.body.mac_app.app : undefined;
   if (app && card.decided_by) return at("denied", "Not allowed", null, `Atlas won't use ${app}`);
   const problem = card.problem ?? "";
   const expired = EXPIRED.find(([words]) => problem.includes(words));

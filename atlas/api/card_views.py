@@ -9,7 +9,14 @@ from atlas.api.action_views import ActionView
 from atlas.api.auto_review_views import auto_review_title
 from atlas.api.card_connections import connection_of
 from atlas.api.card_scope import scope
-from atlas.api.contracts.approval_email import EmailDraft
+from atlas.api.contracts.approval_bodies import (
+    CardBody,
+    CrmCardBody,
+    EmailCardBody,
+    SlackCardBody,
+    TextCardBody,
+    ToolActionCardBody,
+)
 from atlas.api.contracts.approvals import (
     ApprovalCard,
     CardRateLimited,
@@ -106,7 +113,6 @@ def card_view(card: Card, context: CardContext = _ALONE) -> ApprovalCard:
 
 def _parts(card: Card, context: CardContext, action: ActionView | None) -> ApprovalCard:
     reads = view_of(card.kind)
-    parts = reads.body(card, context, action)
     return ApprovalCard(
         id=card.id,
         session_id=card.session_id,
@@ -120,26 +126,7 @@ def _parts(card: Card, context: CardContext, action: ActionView | None) -> Appro
         edited=card.edited and reads.shows_edits,
         problem=_to_the_rep(card.problem),
         link=card.result_link,
-        email=parts.get("email"),
-        calendar=parts.get("calendar"),
-        request=parts.get("request"),
-        slack=parts.get("slack"),
-        crm=parts.get("crm"),
-        note=parts.get("note"),
-        text_message=parts.get("text_message"),
-        spend=parts.get("spend"),
-        app_action=parts.get("app_action"),
-        campaign=parts.get("campaign"),
-        app_launch=parts.get("app_launch"),
-        browser=parts.get("browser"),
-        finance=parts.get("finance"),
-        purchase=parts.get("purchase"),
-        quote=parts.get("quote"),
-        rule=parts.get("rule"),
-        skill=parts.get("skill"),
-        offer=parts.get("offer"),
-        auto_review=parts.get("auto_review"),
-        mac_app=parts.get("mac_app"),
+        body=reads.body(card, context, action),
         value=None if context.value is None else WireWorth(**asdict(context.value)),
         proposed_at=card.created_at,
         decided_at=card.decided_at,
@@ -151,10 +138,6 @@ def _parts(card: Card, context: CardContext, action: ActionView | None) -> Appro
         provider_accepted=card.outcome.get("provider_accepted")
         if card.status == "sent" and card.outcome
         else None,
-        email_before=parts.get("email_before"),
-        action_result=parts.get("action_result"),
-        action_said=parts.get("action_said"),
-        tool_action=parts.get("tool_action"),
     )
 
 
@@ -197,20 +180,21 @@ def _apps(connected: list[Connection]) -> dict[str, str]:
 
 
 def _title_input(card: Card, view: ApprovalCard) -> TitleInput:
+    body = view.body
     message = (
-        view.slack.text
-        if view.slack
-        else view.email.body
-        if view.email
-        else view.text_message.text
-        if view.text_message
+        body.slack.text
+        if isinstance(body, SlackCardBody)
+        else body.email.body
+        if isinstance(body, EmailCardBody)
+        else body.text_message.text
+        if isinstance(body, TextCardBody)
         else None
     )
     return TitleInput(
         card.id,
         view.row_title,
         view.summary,
-        view.email.subject if view.email else None,
+        body.email.subject if isinstance(body, EmailCardBody) else None,
         message,
         card.created_at,
     )
@@ -306,7 +290,7 @@ def _cards_viewed(
                 if not view.click_only and spoken_counts.get(card.kind, 0) < 3
                 else None,
                 "problem": None if card.id in checking else view.problem,
-                "email": _email_with_mailbox(view, card, connected),
+                "body": _body_with_mailbox(view, card, connected),
                 "link_app": _link_app(card, view, connected) if view.link else None,
                 "group": card_groups.group_of(database, card),
                 **draft_fields(database, card),
@@ -433,21 +417,21 @@ def _mailbox(card: Card, connected: list[Connection]) -> str | None:
     return email_draft_saves.mailbox_name(own.provider) if own else None
 
 
-def _email_with_mailbox(
-    view: ApprovalCard, card: Card, connected: list[Connection]
-) -> EmailDraft | None:
-    if view.email is None:
-        return None
-    return view.email.model_copy(update={"mailbox": _mailbox(card, connected)})
+def _body_with_mailbox(view: ApprovalCard, card: Card, connected: list[Connection]) -> CardBody:
+    if not isinstance(view.body, EmailCardBody):
+        return view.body
+    return view.body.model_copy(
+        update={"email": view.body.email.model_copy(update={"mailbox": _mailbox(card, connected)})}
+    )
 
 
 def _link_app(card: Card, view: ApprovalCard, connected: list[Connection]) -> str | None:
     if card.kind == "slack.send":
         return "Slack"
-    if view.crm is not None:
-        return view.crm.crm
-    if view.tool_action is not None:
-        return view.tool_action.app
+    if isinstance(view.body, CrmCardBody):
+        return view.body.crm.crm
+    if isinstance(view.body, ToolActionCardBody):
+        return view.body.tool_action.app
     if card.kind == "email.send":
         return _mailbox(card, connected)
     own = next((c for c in connected if c.id == card.connection_id), None)

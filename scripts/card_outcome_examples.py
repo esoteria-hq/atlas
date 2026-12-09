@@ -7,6 +7,13 @@ from pathlib import Path
 from typing import Any
 
 from atlas.api.contracts.approval_actions import SlackDestination, SlackMessage
+from atlas.api.contracts.approval_bodies import (
+    CardBody,
+    EmailCardBody,
+    MacAppCardBody,
+    QuoteCardBody,
+    SlackCardBody,
+)
 from atlas.api.contracts.approval_email import EmailDraft
 from atlas.api.contracts.approval_quotes import SalesQuote
 from atlas.api.contracts.approvals import ApprovalCard, CardRateLimited, MacAppUse
@@ -62,23 +69,42 @@ def _ending(ending: dict[str, Any] | None) -> Ending | None:
     return Expired(ending["waited"]) if ending["kind"] == "expired" else Cancelled()
 
 
+def _body(raw: dict[str, Any] | None) -> CardBody | None:
+    if not raw:
+        return None
+    kind = raw["kind"]
+    if kind == "email.send":
+        return EmailCardBody.model_construct(
+            kind="email.send", email=EmailDraft.model_construct(to=raw["email"]["to"])
+        )
+    if kind == "slack.send":
+        return SlackCardBody.model_construct(
+            kind="slack.send",
+            slack=SlackMessage.model_construct(
+                destination=SlackDestination.model_construct(
+                    kind=raw["slack"]["destination"]["kind"]
+                )
+            ),
+        )
+    if kind == "mac_app.use":
+        return MacAppCardBody.model_construct(
+            kind="mac_app.use", mac_app=MacAppUse.model_construct(app=raw["mac_app"]["app"])
+        )
+    if kind == "sales.quote":
+        quote = raw.get("quote")
+        return QuoteCardBody.model_construct(
+            kind="sales.quote", quote=SalesQuote.model_validate(quote) if quote else None
+        )
+    return None
+
+
 def _view(card: dict[str, Any]) -> ApprovalCard:
     fields = {key: value for key, value in card.items() if key != "outcome"}
-    email = fields.pop("email", None)
-    slack = fields.pop("slack", None)
-    mac_app = fields.pop("mac_app", None)
-    quote = fields.pop("quote", None)
+    body = fields.pop("body", None)
     limited = fields.pop("rate_limited", None)
     return ApprovalCard.model_construct(
         **{"problem": None, **fields},
-        email=EmailDraft.model_construct(to=email["to"]) if email else None,
-        slack=SlackMessage.model_construct(
-            destination=SlackDestination.model_construct(kind=slack["destination"]["kind"])
-        )
-        if slack
-        else None,
-        mac_app=MacAppUse.model_construct(app=mac_app["app"]) if mac_app else None,
-        quote=SalesQuote.model_validate(quote) if quote else None,
+        body=_body(body),
         rate_limited=CardRateLimited.model_validate(limited) if limited else None,
     )
 

@@ -65,7 +65,7 @@ def test_an_email_woken_send_now_to_an_address_only_the_email_named_gets_its_car
     [card] = until(lambda: rpc.call("approval.list")["cards"])
     assert (card["kind"], card["status"]) == ("email.send", "pending")
     assert card["auto_review_reason"] == REASON
-    assert card["email"]["to"] == ["dana@globex.com"]
+    assert card["body"]["email"]["to"] == ["dana@globex.com"]
     assert fake_google.sent("rep@acme.com") == []
     [asked] = reviewed(fake_openai)
     trusted = json.dumps(asked["input"], ensure_ascii=False).split("<proposed_tool_call", 1)[0]

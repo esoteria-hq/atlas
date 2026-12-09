@@ -7,36 +7,30 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from atlas.api.contracts.approval_actions import (
-    ActionLine,
-    ApiRequest,
-    AppItem,
-    BrowserSend,
-    CalendarChange,
-    CrmChange,
-    NoteAddition,
-    SlackMessage,
-    TextDraft,
-    ToolAction,
+from atlas.api.contracts.approval_actions import AppItem
+from atlas.api.contracts.approval_bodies import (
+    AutoReviewBlock as AutoReviewBlock,
+)
+from atlas.api.contracts.approval_bodies import (
+    CardBody as CardBody,
+)
+from atlas.api.contracts.approval_bodies import (
+    MacAppUse as MacAppUse,
+)
+from atlas.api.contracts.approval_bodies import (
+    RuleBefore as RuleBefore,
+)
+from atlas.api.contracts.approval_bodies import (
+    RuleChange as RuleChange,
+)
+from atlas.api.contracts.approval_bodies import (
+    RuleChangeAction as RuleChangeAction,
 )
 from atlas.api.contracts.approval_edits import ApprovalEdits
-from atlas.api.contracts.approval_email import EmailDraft
-from atlas.api.contracts.approval_money import (
-    AppActionSpend,
-    AppLaunch,
-    CampaignSend,
-    CardCharge,
-    CreditSpend,
-    FinanceChange,
-    FinancePurchase,
-    PasskeyAssertion,
-)
-from atlas.api.contracts.approval_quotes import SalesQuote
-from atlas.api.contracts.auto_review import AutoReviewRuleKind
+from atlas.api.contracts.approval_money import CardCharge, PasskeyAssertion
 from atlas.api.contracts.card_outcome import CardOutcome
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.request_keys import Keyed
-from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.contracts.worth import Book, ProductivityCategory, Worth
 from atlas.card_kinds import CardKind
 from atlas.work_areas import WorkArea
@@ -101,79 +95,6 @@ class CardAbout(BaseModel):
         default=None,
         description="The app item the work came from; null for work no app item started.",
     )
-
-
-class RuleBefore(BaseModel):
-    """A kept Auto Review rule as it stands, before an update changes it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    text: str
-    kind: AutoReviewRuleKind
-
-
-type RuleChangeAction = Literal["add", "update", "remove"]
-
-
-class RuleChange(BaseModel):
-    """One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
-    (from `before`) or removed, with its sentence and its list."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    action: RuleChangeAction
-    text: str = Field(description="The sentence as it is saved; a remove's, the kept rule's.")
-    kind: AutoReviewRuleKind
-    before: RuleBefore | None = Field(
-        description="The kept rule as it stood, on an update; null otherwise."
-    )
-
-
-class AutoReviewBlock(BaseModel):
-    """An action Auto Review blocked (or couldn't review) and Atlas asked the user to approve:
-    the reviewer's reason, and the action exactly as Allow once carries it out."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    reason: str
-    rule: str | None = Field(
-        description=(
-            "The sentence Always allow adds to Allow automatically; null when there is "
-            "none (the user's own Ask first rule blocked it, or the review failed), and "
-            "the card has no Always allow."
-        )
-    )
-    review_failed: bool = Field(
-        description=(
-            "The reviewer gave no verdict (its model failed or took too long, its answer wasn't "
-            "a verdict, or the run had no reviewer): the user reviews it themselves."
-        )
-    )
-    why_failed: str | None = Field(
-        description=(
-            "Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null "
-            "when it gave one, when the run had no reviewer, or for a card kept before Atlas "
-            "recorded why."
-        )
-    )
-    app: str = Field(
-        min_length=1,
-        description=(
-            "Where the action acts, as the card's kind line names it: HubSpot, Linear, "
-            "the cloud computer; the engine always names it."
-        ),
-    )
-    lines: list[ActionLine] = Field(description="Each argument of the call, labelled in words.")
-
-
-class MacAppUse(BaseModel):
-    """An app on the user's Mac Atlas asks to use, on a mac_app.use card ("Let Atlas use Numbers
-    on your Mac?"): Allow lets this request use it, Always allow every request until the user
-    removes it in Settings."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    app: str = Field(min_length=1, description="The app's name, as the Mac named it.")
 
 
 class CardRateLimited(BaseModel):
@@ -335,54 +256,7 @@ class ApprovalCard(BaseModel):
             "Slack, HubSpot, Linear; null with no link."
         ),
     )
-    email: EmailDraft | None = Field(description="The email, on an email.send card.")
-    calendar: CalendarChange | None = Field(description="The change, on a calendar.change card.")
-    request: ApiRequest | None = Field(
-        description=(
-            "The exact request, on a google.request or microsoft.request card, or a tool.action "
-            "card running a raw Google or Microsoft request."
-        )
-    )
-    slack: SlackMessage | None = Field(description="The message, on a slack.send card.")
-    crm: CrmChange | None = Field(description="The change, on a crm.change card.")
-    note: NoteAddition | None = Field(description="The words added, on a notes.append card.")
-    text_message: TextDraft | None = Field(description="The text, on an imessage.send card.")
-    spend: CreditSpend | None = Field(
-        description="The spend, on a credits.spend card that spends on a prospect list."
-    )
-    app_action: AppActionSpend | None = Field(
-        description="The app action, on a credits.spend card that runs one."
-    )
-    campaign: CampaignSend | None = Field(description="The campaign, on an instantly.send card.")
-    app_launch: AppLaunch | None = Field(description="The launch, on an app.launch card.")
-    browser: BrowserSend | None = Field(
-        description="The page and its words, on a browser.send card."
-    )
-    finance: FinanceChange | None = Field(description="The change, on a finance.write card.")
-    purchase: FinancePurchase | None = Field(description="The purchase, on a finance.buy card.")
-    quote: SalesQuote | None = Field(
-        default=None, description="The Sales quote, on a sales.quote card (a Quote card)."
-    )
-    rule: RuleChange | None = Field(
-        default=None, description='The rule change, on a rule.change card (an "Add rule?" card).'
-    )
-    skill: SkillSuggestion | None = Field(
-        default=None, description='The skill a "Save as a skill?" card offers (a skill.save card).'
-    )
-    offer: LessonsOffer | None = Field(
-        default=None,
-        description="The change a Lessons offer puts to the user (a lessons.offer card).",
-    )
-    auto_review: AutoReviewBlock | None = Field(
-        default=None,
-        description=(
-            "The blocked action and why, on an auto_review.action card (an Auto Review card)."
-        ),
-    )
-    mac_app: MacAppUse | None = Field(
-        default=None,
-        description="The app Atlas asks to use, on a mac_app.use card (an app permission card).",
-    )
+    body: CardBody = Field(description="The per-kind body of this card, discriminated by `kind`.")
     auto_review_reason: str | None = Field(
         default=None,
         description=(
@@ -598,34 +472,10 @@ class ApprovalCard(BaseModel):
         ),
     )
     no_word: str = "Dismiss"
-    action_result: str | None = Field(
-        default=None,
-        description=(
-            "The recorded result of an immutable tool-action card; never another instruction."
-        ),
-    )
-    action_said: str | None = Field(
-        default=None,
-        description="What that write said it did, in the user's words, as the card shows it.",
-    )
-    tool_action: ToolAction | None = Field(
-        default=None,
-        description=(
-            "The write, on a tool.action card (a raw Google or Microsoft request's shows "
-            "`request`)."
-        ),
-    )
     result_id: str | None = None
     provider_accepted: str | None = Field(
         default=None,
         description="This provider accepted a messaging request; delivery has not been verified.",
-    )
-    email_before: EmailDraft | None = Field(
-        default=None,
-        description=(
-            "An email card the user edited before it went: the email as Atlas wrote it, "
-            "to see what changed."
-        ),
     )
     outcome: CardOutcome | None = Field(
         default=None,

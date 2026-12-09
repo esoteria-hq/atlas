@@ -240,15 +240,18 @@ def test_a_zerobounce_check_waits_on_a_cost_card_whose_approve_checks_it_once(
 
     assert (card["kind"], card["summary"]) == ("credits.spend", "Run validate in ZeroBounce")
     # ZeroBounce never charges for an unknown result: up to 1.
-    assert (card["app_action"]["estimated_credits"], card["app_action"]["up_to"]) == (1.0, True)
-    assert card["app_action"]["balance"] == ZEROBOUNCE_CREDITS
+    assert (
+        card["body"]["app_action"]["estimated_credits"],
+        card["body"]["app_action"]["up_to"],
+    ) == (1.0, True)
+    assert card["body"]["app_action"]["balance"] == ZEROBOUNCE_CREDITS
     assert nothing_yet == []
     assert zerobounce.called("validate") == [
         ApiCall("validate", {}, {"email": "anna@werk1.de"}, {})
     ]
     assert updates[-1]["status"] == "sent"
-    assert updates[-1]["app_action"]["outcome"]["credits_spent"] == 1.0
-    assert updates[-1]["app_action"]["outcome"]["balance"] == ZEROBOUNCE_CREDITS - 1
+    assert updates[-1]["body"]["app_action"]["outcome"]["credits_spent"] == 1.0
+    assert updates[-1]["body"]["app_action"]["outcome"]["balance"] == ZEROBOUNCE_CREDITS - 1
 
 
 def test_a_zerobounce_batch_check_costs_up_to_a_credit_an_address_and_carries_the_key_in_its_body(
@@ -269,7 +272,10 @@ def test_a_zerobounce_batch_check_costs_up_to_a_credit_an_address_and_carries_th
     decide(rpc, card, "approve")
     updates = updates_until_settled(rpc)
 
-    assert (card["app_action"]["estimated_credits"], card["app_action"]["up_to"]) == (3.0, True)
+    assert (
+        card["body"]["app_action"]["estimated_credits"],
+        card["body"]["app_action"]["up_to"],
+    ) == (3.0, True)
     assert updates[-1]["status"] == "sent"
     assert zerobounce.called("validateBatch") == [
         ApiCall("validateBatch", {}, {}, {"email_batch": batch})
@@ -288,7 +294,10 @@ def test_a_zerobounce_email_find_costs_up_to_twenty_credits(
 
     card = proposed(fake_openai, rpc, "zerobounce", "guessFormat", asked)
 
-    assert (card["app_action"]["estimated_credits"], card["app_action"]["up_to"]) == (20.0, True)
+    assert (
+        card["body"]["app_action"]["estimated_credits"],
+        card["body"]["app_action"]["up_to"],
+    ) == (20.0, True)
     assert zerobounce.called("guessFormat") == []
 
 
@@ -322,8 +331,11 @@ def test_a_fullenrich_enrichment_waits_on_a_cost_card_priced_by_what_each_contac
         "Run postContactBulkEnrich in FullEnrich",
     )
     # FullEnrich charges only for what it finds.
-    assert (card["app_action"]["estimated_credits"], card["app_action"]["up_to"]) == (14.0, True)
-    assert card["app_action"]["balance"] == FULLENRICH_CREDITS
+    assert (
+        card["body"]["app_action"]["estimated_credits"],
+        card["body"]["app_action"]["up_to"],
+    ) == (14.0, True)
+    assert card["body"]["app_action"]["balance"] == FULLENRICH_CREDITS
     assert nothing_yet == []
     assert fullenrich.called("postContactBulkEnrich") == [
         ApiCall("postContactBulkEnrich", {}, {}, enrichment)
@@ -378,10 +390,10 @@ def test_a_fullenrich_search_is_held_to_a_hundred_rows_before_its_cost_card(
 
     card = proposed(fake_openai, rpc, "fullenrich", action, arguments)
 
-    assert {"name": "Limit", "value": str(held)} in card["app_action"]["runs_on"]
-    assert card["app_action"]["estimated_credits"] == pytest.approx(0.25 * held)
-    assert card["app_action"]["up_to"] is True
-    assert card["app_action"]["balance"] == FULLENRICH_CREDITS
+    assert {"name": "Limit", "value": str(held)} in card["body"]["app_action"]["runs_on"]
+    assert card["body"]["app_action"]["estimated_credits"] == pytest.approx(0.25 * held)
+    assert card["body"]["app_action"]["up_to"] is True
+    assert card["body"]["app_action"]["balance"] == FULLENRICH_CREDITS
     assert fullenrich.called(action) == []
 
 
@@ -484,6 +496,6 @@ def test_a_zerobounce_card_shows_no_balance_once_zerobounce_answers_minus_one_cr
 
     card = proposed(fake_openai, rpc, "zerobounce", "validate", {"email": "anna@werk1.de"})
 
-    assert card["app_action"]["balance"] is None
-    assert card["app_action"]["estimated_credits"] == 1.0
+    assert card["body"]["app_action"]["balance"] is None
+    assert card["body"]["app_action"]["estimated_credits"] == 1.0
     assert zerobounce.called("validate") == []

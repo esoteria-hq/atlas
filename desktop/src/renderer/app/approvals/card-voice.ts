@@ -189,7 +189,11 @@ export function useCardVoice(
     if (waiting) return addActable(card.id, actable);
     return undefined;
   }, [waiting, card.id, actable]);
-  const shortens = !!(card.email || card.slack || card.note || card.text_message);
+  const shortens =
+    card.body.kind === "email.send" ||
+    card.body.kind === "slack.send" ||
+    card.body.kind === "notes.append" ||
+    card.body.kind === "imessage.send";
   const changeHint = () => {
     if (!revise) setEditing(true);
     else if (shortens) revise("Make it shorter", false);

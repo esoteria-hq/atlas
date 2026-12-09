@@ -194,14 +194,13 @@ export function CardGroupView({
 }
 
 function lineDetail(card: ApprovalCard): string | undefined {
-  return (
-    card.email?.subject ||
-    card.slack?.destination.label ||
-    card.text_message?.to ||
-    card.calendar?.title ||
-    card.crm?.record ||
-    undefined
-  );
+  const { body } = card;
+  if (body.kind === "email.send") return body.email.subject || undefined;
+  if (body.kind === "slack.send") return body.slack.destination.label || undefined;
+  if (body.kind === "imessage.send") return body.text_message.to || undefined;
+  if (body.kind === "calendar.change") return body.calendar.title || undefined;
+  if (body.kind === "crm.change") return body.crm.record || undefined;
+  return undefined;
 }
 
 function GroupLine({

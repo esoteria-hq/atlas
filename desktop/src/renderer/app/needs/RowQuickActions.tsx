@@ -14,9 +14,10 @@ import { useCardAttention } from "../cards/use-card-attention";
 export function rowPreview(need: Need): string | undefined {
   if (need.from === "approval") {
     if (need.group) return `${need.group.length} drafts ready`;
-    const card = need.part.card;
-    if (card.email) return card.email.to[0] ? `To ${card.email.to[0]}` : undefined;
-    if (card.slack?.destination.label) return card.slack.destination.label;
+    const { body } = need.part.card;
+    if (body.kind === "email.send") return body.email.to[0] ? `To ${body.email.to[0]}` : undefined;
+    if (body.kind === "slack.send" && body.slack.destination.label)
+      return body.slack.destination.label;
     return undefined;
   }
   if (need.work.stuck_reason) return need.work.stuck_reason;

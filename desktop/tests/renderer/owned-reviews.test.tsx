@@ -36,13 +36,16 @@ const SAM_DRAFT: ApprovalCard = {
   id: "draft-2",
   session_id: "event-sam",
   summary: "Email to sam@globex.com: Renewal",
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Renewal",
-    body: "Hi Sam,\n\nHere is the renewal.",
-    thread_id: null,
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@globex.com"],
+      cc: [],
+      bcc: [],
+      subject: "Renewal",
+      body: "Hi Sam,\n\nHere is the renewal.",
+      thread_id: null,
+    },
   },
   proposed_at: 1800000006,
 };

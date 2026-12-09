@@ -109,7 +109,7 @@ def test_stop_bringing_these_is_offered_and_its_yes_writes_the_preference_and_ta
         f"You left the last 6 cards of {WHAT} alone over 2 weeks. Stop bringing them?"
     )
     assert (card["yes_word"], card["no_word"]) == ("Stop bringing", "Not now")
-    assert card["offer"] == {
+    assert card["body"]["offer"] == {
         "offer": "stop_bringing",
         "said": card["heading"],
         "changes": "preferences",
@@ -176,7 +176,7 @@ def test_send_these_without_asking_names_the_person_and_its_yes_adds_the_allow_r
         f"You sent my last 8 emails to {DANA} as I wrote them."
         f" Send emails to {DANA} without asking me?"
     )
-    assert card["offer"]["change"] == TO_DANA
+    assert card["body"]["offer"]["change"] == TO_DANA
     assert rpc.call("auto_review.read")["allow_automatically"] == []
 
     decide(rpc, card, "approve")
@@ -296,7 +296,7 @@ def test_still_want_these_takes_out_the_users_standing_check_on_its_yes(
 
     [card] = offer_cards_now(rpc)
     assert card["heading"].startswith(f'You asked me: "{WATCH}." You left the last 10 cards')
-    assert (card["offer"]["changes"], card["yes_word"]) == ("standing_checks", "Remove it")
+    assert (card["body"]["offer"]["changes"], card["yes_word"]) == ("standing_checks", "Remove it")
 
     decide(rpc, card, "approve")
 
@@ -314,7 +314,7 @@ def test_no_on_still_want_keeps_the_users_preference_and_it_is_never_offered_aga
     offering(fake_openai, "still_want", cited, line=wanted)
     rpc = reviewed(request)
     [card] = offer_cards_now(rpc)
-    assert card["offer"]["changes"] == "preferences"
+    assert card["body"]["offer"]["changes"] == "preferences"
     assert card["heading"].startswith(f'You asked me: "{wanted}" You left the last 10 cards')
 
     decide(rpc, card, "dismiss")

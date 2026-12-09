@@ -73,7 +73,7 @@ def test_mailboxes_not_ready_a_day_after_the_order_are_told_once_and_still_looke
     looked_again(fake_instantly, clock)
     every = {"ready": 6, "of": 6}
     ready: Json = card_update(
-        rpc, card["id"], lambda shown: shown["quote"]["mailboxes_ready"] == every
+        rpc, card["id"], lambda shown: shown["body"]["quote"]["mailboxes_ready"] == every
     )
     assert ready["status"] == "sent"
     assert said(rpc, session_id) == SLOW

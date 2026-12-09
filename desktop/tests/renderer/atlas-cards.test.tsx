@@ -661,16 +661,18 @@ describe("Approvals", () => {
       id: "invite",
       kind: "calendar.change",
       summary: "Invite priya@acme.com",
-      email: null,
-      calendar: {
-        action: "create",
-        title: "Acme pilot",
-        start: "2026-10-20T15:00:00",
-        end: "2026-10-20T15:30:00",
-        attendees: ["priya@acme.com"],
-        location: "",
-        description: "",
-        response: null,
+      body: {
+        kind: "calendar.change",
+        calendar: {
+          action: "create",
+          title: "Acme pilot",
+          start: "2026-10-20T15:00:00",
+          end: "2026-10-20T15:30:00",
+          attendees: ["priya@acme.com"],
+          location: "",
+          description: "",
+          response: null,
+        },
       },
     });
     const { user } = await openMainWindow({ engine });
@@ -692,16 +694,21 @@ describe("an approval card's body", () => {
   it("says what to know before its yes in grey, never the warning colour, and a plain fact plainly", async () => {
     const engine = new FakeEngine();
     const note = waiting("c-note");
+    if (note.body.kind !== "notes.append") throw new Error("c-note must be notes.append");
     engine.waiting({
       ...note,
-      note: note.note && { ...note.note, shared: false },
+      body: { kind: "notes.append", note: { ...note.body.note, shared: false } },
     });
     const slackCard = waiting("c-slack");
+    if (slackCard.body.kind !== "slack.send") throw new Error("c-slack must be slack.send");
     engine.waiting({
       ...slackCard,
-      slack: slackCard.slack && {
-        ...slackCard.slack,
-        warnings: ["Notifies everyone in #deals"],
+      body: {
+        kind: "slack.send",
+        slack: {
+          ...slackCard.body.slack,
+          warnings: ["Notifies everyone in #deals"],
+        },
       },
     });
     const { user } = await openMainWindow({ engine });

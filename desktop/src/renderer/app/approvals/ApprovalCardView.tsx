@@ -176,9 +176,10 @@ export function ApprovalCardView({
       {waiting && !spoken && recipients.carriesRule && recipients.rule && (
         <AddingRecipients rule={recipients.rule} />
       )}
-      {waiting && card.charge && card.kind !== "finance.buy" && !card.spend && (
-        <ChargeShown charge={card.charge} />
-      )}
+      {waiting &&
+        card.charge &&
+        card.kind !== "finance.buy" &&
+        card.body.kind !== "credits.spend" && <ChargeShown charge={card.charge} />}
       {waiting && voice.keptOver && !deciding && (
         <KeptYours kept={voice.keptOver} filesOff={voice.takenOff.length > 0} />
       )}
@@ -253,7 +254,7 @@ function useApprovalCard(part: CardPart, given: CardWorth | undefined, from?: Ca
   useEditingHold(card.id, waiting && voice.edited);
   const stuck = card.status === "failed" && !!card.stuck;
   const lit = useLitCard() === card.id;
-  const inLink = card.kind === "finance.buy" && card.purchase?.provider === "link";
+  const inLink = card.body.kind === "finance.buy" && card.body.purchase.provider === "link";
   const { off, kept: filesKept } = filesNow(card, voice, deciding || !!spoken);
   const money = {
     financial: card.financial,
@@ -464,11 +465,11 @@ function WaitingKeys({
 }) {
   const myself = useSendItMyself(card.id, () => decide("do_it_myself"));
   const reconnectLocksKeys = useWaitsOn(card) !== null;
-  if (card.kind === "auto_review.action" && card.auto_review)
+  if (card.body.kind === "auto_review.action")
     return (
       <AutoReviewKeys
         card={card}
-        block={card.auto_review}
+        block={card.body.auto_review}
         lit={lit}
         deciding={deciding}
         onAlwaysAllow={() => decide("always_allow")}

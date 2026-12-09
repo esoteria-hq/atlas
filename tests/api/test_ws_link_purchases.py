@@ -131,7 +131,7 @@ def test_finance_buy_makes_links_spend_request_and_proposes_a_purchase_card_wait
     assert card["summary"] == (
         "Buy SaaStr Annual 2027 ticket from SaaStr for $399.00 with Visa ending 4242"
     )
-    assert card["purchase"] == {
+    assert card["body"]["purchase"] == {
         "provider": "link",
         "app": "Link",
         "item": "SaaStr Annual 2027 ticket",
@@ -182,18 +182,18 @@ def test_allowed_in_link_fills_the_checkout_once_and_the_card_shows_the_confirma
     look(clock)
     updates = updates_until_settled(rpc)
 
-    assert [u["purchase"]["status"] for u in updates] == [
+    assert [u["body"]["purchase"]["status"] for u in updates] == [
         "Allowed in Link: paying on the site",
         "Paid",
     ]
     paid = updates[-1]
     assert paid["status"] == "sent"
-    assert paid["purchase"]["outcome"] == (
+    assert paid["body"]["purchase"]["outcome"] == (
         "Paid $399.00 at SaaStr with Link's one-time card ending 1984: Paid with the card ending"
         " 1984: the site confirmed the order."
     )
-    assert paid["purchase"]["confirmation"] == "Total $399.00\n[7] Pay now"
-    assert paid["purchase"]["receipt"] == {
+    assert paid["body"]["purchase"]["confirmation"] == "Total $399.00\n[7] Pay now"
+    assert paid["body"]["purchase"]["receipt"] == {
         "paid_with": "Link ·· 1984",
         "order": None,
         "page": CHECKOUT,
@@ -227,7 +227,7 @@ def test_denied_in_link_charges_nothing_and_says_so(
     look(clock)
     [denied] = updates_until_settled(rpc)
 
-    assert (denied["status"], denied["problem"], denied["purchase"]["status"]) == (
+    assert (denied["status"], denied["problem"], denied["body"]["purchase"]["status"]) == (
         "failed",
         "You denied it in Link. Nothing was charged.",
         "Denied in Link",
@@ -250,7 +250,7 @@ def test_thirty_minutes_without_an_answer_expires_it_and_charges_nothing(
     clock.now += timedelta(minutes=1)
     [expired] = updates_until_settled(rpc)
 
-    assert (expired["status"], expired["problem"], expired["purchase"]["status"]) == (
+    assert (expired["status"], expired["problem"], expired["body"]["purchase"]["status"]) == (
         "failed",
         "It expired in Link: nobody allowed it within 30 minutes. Nothing was charged.",
         "Expired: not allowed within 30 minutes",
@@ -267,7 +267,7 @@ def test_cancel_on_the_card_cancels_the_spend_request_in_link(
     look(clock)
     rpc.call("approval.list")
 
-    assert cancelled["purchase"]["status"] == "Cancelled"
+    assert cancelled["body"]["purchase"]["status"] == "Cancelled"
     request = wallet.only_spend_request()
     assert wallet.asked("POST", f"/spend_requests/{request.id}/cancel")
     assert request.status == "canceled"
@@ -290,7 +290,7 @@ def test_a_purchase_over_a_link_limit_is_refused_before_anyone_is_asked(
 def test_paying_with_a_named_link_card(fake_openai: FakeOpenAI, rpc: Rpc, wallet: FakeLink) -> None:
     _, events = propose(fake_openai, rpc, pay_with="Amex ending 0005")
 
-    assert card_of(events)["purchase"]["card"] == "Amex ending 0005"
+    assert card_of(events)["body"]["purchase"]["card"] == "Amex ending 0005"
     assert wallet.only_spend_request().asked["payment_details"] == "csmrpd_amex"
 
 
@@ -302,7 +302,7 @@ def test_in_links_test_mode_the_spend_request_asks_for_a_test_card(
 
     _, events = propose(fake_openai, rpc)
 
-    assert card_of(events)["purchase"]["test"] is True
+    assert card_of(events)["body"]["purchase"]["test"] is True
     assert wallet.only_spend_request().asked["test"] is True
 
 
@@ -350,7 +350,7 @@ def test_a_declined_card_fails_in_the_sites_words(
         "failed",
         "The site declined the card: Your card was declined. Nothing was charged.",
     )
-    assert settled["purchase"]["receipt"] is None
+    assert settled["body"]["purchase"]["receipt"] is None
 
 
 def test_a_restart_in_the_middle_of_paying_ends_it_unknown_and_never_pays_twice(
@@ -415,7 +415,7 @@ def test_a_restart_while_the_purchase_waits_in_link_keeps_the_card_waiting(
         look(clock)
         until(lambda: len(wallet.asked("GET", f"/spend_requests/{request}")) > asked_before or None)
         [waiting] = again.call("approval.list")["cards"]
-        assert (waiting["id"], waiting["status"], waiting["purchase"]["status"]) == (
+        assert (waiting["id"], waiting["status"], waiting["body"]["purchase"]["status"]) == (
             card_id,
             "pending",
             "Waiting for you in Link",
@@ -498,7 +498,7 @@ def test_a_checkout_that_takes_minutes_is_paid_once_and_recorded(
         updates = updates_until_settled(rpc)
         statuses = [run.status for run in job_runs(database) if run.job_id == purchases.JOB]
 
-    assert (updates[-1]["status"], updates[-1]["purchase"]["status"]) == ("sent", "Paid")
+    assert (updates[-1]["status"], updates[-1]["body"]["purchase"]["status"]) == ("sent", "Paid")
     assert len(fills(fake_cloud_computer)) == 1
     assert "cut_off" not in statuses
 

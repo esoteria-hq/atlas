@@ -56,7 +56,7 @@ export const noKey = (card: ApprovalCard): string =>
 
 export function heldBack(card: ApprovalCard): string | null {
   if (card.review_problem) return card.review_problem;
-  if (card.quote) return card.quote.held_back;
+  if (card.body.kind === "sales.quote" && card.body.quote) return card.body.quote.held_back;
   return null;
 }
 
@@ -116,7 +116,9 @@ export function CardKeys({
     ...(card.always_allow
       ? [{ key: "always" as const, label: alwaysAllowWords(card), run: onAlwaysAllow }]
       : []),
-    ...(card.quote ? [{ key: "change" as const, label: "Change", run: onChangeHint }] : []),
+    ...(card.body.kind === "sales.quote" && card.body.quote
+      ? [{ key: "change" as const, label: "Change", run: onChangeHint }]
+      : []),
   ].map((extra) => ({ ...extra, disabled: deciding }));
   const keys = (notNow.key ? 1 : 0) + 2 + extras.length;
   const moved = new Set(
@@ -212,15 +214,17 @@ function useSendsMyself(card: ApprovalCard): boolean {
   return card.kind === "browser.send" && !!screen && pane === card.session_id;
 }
 
-const saveDraftLabel = (card: ApprovalCard): string =>
-  card.email?.mailbox === "Gmail"
+const saveDraftLabel = (card: ApprovalCard): string => {
+  const mailbox = card.body.kind === "email.send" ? card.body.email.mailbox : null;
+  return mailbox === "Gmail"
     ? "Save to Gmail Drafts"
-    : card.email?.mailbox === "Outlook"
+    : mailbox === "Outlook"
       ? "Save to Outlook Drafts"
       : "Save to Drafts";
+};
 
 const alwaysAllowWords = (card: ApprovalCard): string =>
-  card.text_message ? `Always allow ${card.text_message.to}` : "Always allow";
+  card.body.kind === "imessage.send" ? `Always allow ${card.body.text_message.to}` : "Always allow";
 
 /** Link asks the user itself: here its purchase can only be cancelled. */
 export function WaitingInLink({ card, deciding }: { card: ApprovalCard; deciding: boolean }) {
@@ -259,8 +263,8 @@ export function CardAfter({
           {ruleAfterSend(card) && <p className="m-0 text-meta text-ink-3">{ruleAfterSend(card)}</p>}
         </>
       )}
-      {card.status !== "pending" && card.email && card.email_before && (
-        <WhatChanged before={card.email_before} after={card.email} />
+      {card.status !== "pending" && card.body.kind === "email.send" && card.body.email_before && (
+        <WhatChanged before={card.body.email_before} after={card.body.email} />
       )}
       {problem && <CardProblem>{problem}</CardProblem>}
     </>

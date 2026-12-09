@@ -156,15 +156,18 @@ function pipelineCheck(engine: FakeEngine): void {
       heading: "Ask Dan for a date to plan Litware's rollout",
       category: "grow",
       category_reason: "Litware's rollout is $19,200 in Grow.",
-      email: {
-        to: ["dan@litware.com"],
-        cc: [],
-        bcc: [],
-        subject: "Litware rollout: a next step",
-        body:
-          "Hi Dan,\n\nNow that the pilot has wrapped, could we find 30 minutes next week to plan " +
-          "the rollout?\n\nBest,\nDana",
-        thread_id: null,
+      body: {
+        kind: "email.send",
+        email: {
+          to: ["dan@litware.com"],
+          cc: [],
+          bcc: [],
+          subject: "Litware rollout: a next step",
+          body:
+            "Hi Dan,\n\nNow that the pilot has wrapped, could we find 30 minutes next week to plan " +
+            "the rollout?\n\nBest,\nDana",
+          thread_id: null,
+        },
       },
     }),
   );
@@ -287,13 +290,16 @@ function atlasResults(engine: FakeEngine): void {
       heading: "Tell Priya staging is ready Thursday",
       category: "grow",
       category_reason: "The Acme pilot is $12,000 in Grow.",
-      email: {
-        to: ["priya@acme.com"],
-        cc: [],
-        bcc: [],
-        subject: "Re: Acme staging: when can we start?",
-        body: "Hi Priya,\n\nStaging will be ready Thursday; the pilot can start then.\n\nBest,\nDana",
-        thread_id: "t-acme-staging",
+      body: {
+        kind: "email.send",
+        email: {
+          to: ["priya@acme.com"],
+          cc: [],
+          bcc: [],
+          subject: "Re: Acme staging: when can we start?",
+          body: "Hi Priya,\n\nStaging will be ready Thursday; the pilot can start then.\n\nBest,\nDana",
+          thread_id: "t-acme-staging",
+        },
       },
     }),
   );
@@ -393,13 +399,16 @@ function dismissed(engine: FakeEngine): void {
     summary: "Email to sam@globex.com: Pricing sheet",
     heading: "Send Sam the pricing sheet",
     status: "dismissed",
-    email: {
-      to: ["sam@globex.com"],
-      cc: [],
-      bcc: [],
-      subject: "Pricing sheet",
-      body: "Hi Sam,\n\nHere is the pricing sheet we discussed.\n\nDana",
-      thread_id: null,
+    body: {
+      kind: "email.send",
+      email: {
+        to: ["sam@globex.com"],
+        cc: [],
+        bcc: [],
+        subject: "Pricing sheet",
+        body: "Hi Sam,\n\nHere is the pricing sheet we discussed.\n\nDana",
+        thread_id: null,
+      },
     },
   });
   engine.cards.set(own.id, own);

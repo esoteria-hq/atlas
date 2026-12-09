@@ -38,6 +38,21 @@ const SENT_YOURSELF = {
 
 export const NOTHING_KEPT: Kept = { drafts: null, ending: null };
 
+type OutcomeBody =
+  | { kind: "email.send"; email: Pick<EmailDraft, "to"> }
+  | { kind: "slack.send"; slack: { destination: Pick<SlackDestination, "kind"> } }
+  | { kind: "mac_app.use"; mac_app: Pick<MacAppUse, "app"> }
+  | {
+      kind: "sales.quote";
+      quote?: import("../../src/contract/generated").SalesQuote | null;
+    }
+  | {
+      kind: Exclude<
+        ApprovalCard["body"]["kind"],
+        "email.send" | "slack.send" | "mac_app.use" | "sales.quote"
+      >;
+    };
+
 /** The card's fields its outcome reads; an example carries only these. */
 export type OutcomeCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> &
   Partial<
@@ -47,7 +62,6 @@ export type OutcomeCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "ye
       | "decided_by"
       | "rate_limited"
       | "checking"
-      | "quote"
       | "stuck"
       | "provider_accepted"
       | "always_allowed"
@@ -57,9 +71,7 @@ export type OutcomeCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "ye
       | "stopped_on"
     >
   > & {
-    email?: Pick<EmailDraft, "to"> | null;
-    slack?: { destination: Pick<SlackDestination, "kind"> } | null;
-    mac_app?: Pick<MacAppUse, "app"> | null;
+    body?: OutcomeBody | null;
   };
 
 /** `card`'s outcome, as the engine decides it from the card and what it kept. */
@@ -145,7 +157,7 @@ function lineOf(card: OutcomeCard, kept: Kept, yes: YesForms): Line {
       "Couldn't confirm",
       problem || "Check whether it went through before trying again.",
     );
-  const quote = card.quote;
+  const quote = card.body?.kind === "sales.quote" ? card.body.quote : null;
   if (status === "sent" && quote) {
     const ready = quote.mailboxes_ready;
     if (!quote.receipt || (ready && ready.ready < ready.of))
@@ -171,7 +183,7 @@ function wentLine(card: OutcomeCard, yes: YesForms): Line {
   const accepted = card.provider_accepted
     ? `${card.provider_accepted} accepted it · delivery not yet verified`
     : null;
-  const app = card.mac_app?.app;
+  const app = card.body?.kind === "mac_app.use" ? card.body.mac_app.app : undefined;
   if (app && card.always_allowed)
     return at("went", "Always allowed", accepted, `Turn ${app} off in Settings`);
   if (app) return at("went", "Allowed", accepted, `${app} for this request`);
@@ -181,14 +193,14 @@ function wentLine(card: OutcomeCard, yes: YesForms): Line {
   if (held && card.kind in OWN_YES) return at("went", yes.went, null, card.summary);
   if (held) return at("went", card.always_allow ? "Allowed once" : "Allowed", null, card.summary);
   if (MESSAGES.has(card.kind)) {
-    const to = card.email?.to.join(", ") ?? "";
+    const to = card.body?.kind === "email.send" ? card.body.email.to.join(", ") : "";
     return at("went", yes.went, null, parts(to || card.summary, afterSend(card)));
   }
   return at("went", yes.went, null, afterItsYes(card.summary, card.yes_word));
 }
 
 function closedLine(card: OutcomeCard, kept: Kept, problem: string | null): Line {
-  const app = card.mac_app?.app;
+  const app = card.body?.kind === "mac_app.use" ? card.body.mac_app.app : undefined;
   if (app && card.decided_by) return at("denied", "Not allowed", null, `Atlas won't use ${app}`);
   if (kept.ending?.kind === "sent_yourself") {
     const [state, word, why] = SENT_YOURSELF[kept.ending.stage];

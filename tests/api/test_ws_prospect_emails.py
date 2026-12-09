@@ -88,7 +88,7 @@ def test_getting_emails_proposes_a_cost_card_with_the_estimate_and_balance_and_s
     assert card["account"] == "rowan@example.com"
     assert card["summary"] == f"Get emails from Apollo for “{LIST}”"
     assert card["status"] == "pending"
-    assert card["spend"] == {
+    assert card["body"]["spend"] == {
         "app": "Apollo",
         "action": "Get work emails",
         "prospect_list": LIST,
@@ -130,7 +130,7 @@ def test_approve_matches_the_list_ten_at_a_time_writes_the_emails_and_records_cr
         [f"ap-{n}" for n in range(21, 26)],
     ]
     assert all(match["reveal_personal_emails"] is False for match in fake_apollo.bulk_matches)
-    assert updates[-1]["spend"]["outcome"] == {
+    assert updates[-1]["body"]["spend"]["outcome"] == {
         "said": "Looked up 25 people: found 19 emails, 19 credits spent.",
         "credits_spent": 19.0,
         "balance": 51.0,
@@ -167,11 +167,14 @@ def test_edit_changes_how_many_and_only_the_first_that_many_without_an_email_are
     answered = decide(rpc, proposed, "approve", {"count": 12})
     updates = updates_until_settled(rpc)
 
-    assert proposed["spend"]["count"] == 20
+    assert proposed["body"]["spend"]["count"] == 20
     assert answered["edited"] is True
-    assert (answered["spend"]["count"], answered["spend"]["estimated_credits"]) == (12, 12.0)
+    assert (answered["body"]["spend"]["count"], answered["body"]["spend"]["estimated_credits"]) == (
+        12,
+        12.0,
+    )
     assert [len(match["details"]) for match in fake_apollo.bulk_matches] == [10, 2]
-    assert updates[-1]["spend"]["outcome"]["said"] == (
+    assert updates[-1]["body"]["spend"]["outcome"]["said"] == (
         "Looked up 12 people: found 9 emails, 9 credits spent."
     )
 
@@ -186,8 +189,8 @@ def test_a_second_spend_covers_only_the_rows_not_looked_up_yet(
 
     _, events = propose(fake_openai, rpc, {"list": LIST})
 
-    assert card_of(events)["spend"]["count"] == 13
-    assert card_of(events)["spend"]["most"] == 13
+    assert card_of(events)["body"]["spend"]["count"] == 13
+    assert card_of(events)["body"]["spend"]["most"] == 13
 
 
 def test_a_count_outside_the_list_is_refused_and_nothing_is_spent(
@@ -239,11 +242,11 @@ def test_an_estimate_over_the_balance_says_so_and_cant_be_approved_until_the_cou
     warning = (
         "That's more than the 8 credits you have left: cut it to 8 people or fewer to approve."
     )
-    assert card["spend"]["warnings"] == [warning]
+    assert card["body"]["spend"]["warnings"] == [warning]
     assert tool_output(fake_openai)["warnings"] == [warning]
     assert refused.value.message == warning
-    assert answered["spend"]["count"] == 8
-    assert answered["spend"]["warnings"] == []
+    assert answered["body"]["spend"]["count"] == 8
+    assert answered["body"]["spend"]["warnings"] == []
 
 
 def test_a_balance_apollo_wont_say_is_unknown_on_the_card(
@@ -256,13 +259,13 @@ def test_a_balance_apollo_wont_say_is_unknown_on_the_card(
     decide(rpc, card_of(events), "approve")
     updates = updates_until_settled(rpc)
 
-    assert card_of(events)["spend"]["balance"] is None
-    assert card_of(events)["spend"]["warnings"] == [
+    assert card_of(events)["body"]["spend"]["balance"] is None
+    assert card_of(events)["body"]["spend"]["warnings"] == [
         "Apollo didn't say how many credits you have left."
     ]
     assert "Apollo didn't say how many the user has" in tool_output(fake_openai)["message"]
     assert updates[-1]["status"] == "sent"
-    assert updates[-1]["spend"]["outcome"] == {
+    assert updates[-1]["body"]["spend"]["outcome"] == {
         "said": "Looked up 3 people: found 3 emails, 3 credits spent.",
         "credits_spent": 3.0,
         "balance": None,
@@ -279,7 +282,7 @@ def test_without_apollos_report_the_credits_spent_are_the_balances_drop(
     decide(rpc, card_of(events), "approve")
     updates = updates_until_settled(rpc)
 
-    assert updates[-1]["spend"]["outcome"] == {
+    assert updates[-1]["body"]["spend"]["outcome"] == {
         "said": "Looked up 8 people: found 6 emails, about 6 credits spent.",
         "credits_spent": 6.0,
         "balance": 94.0,
@@ -301,7 +304,7 @@ def test_running_out_of_credits_mid_way_stops_in_apollos_words_keeping_what_was_
     assert updates[-1]["problem"] == (
         f"Apollo said: {OUT_OF_CREDITS} Looked up 10 of 25 people: found 8 emails, 8 credits spent."
     )
-    assert updates[-1]["spend"]["outcome"]["balance"] == 2.0
+    assert updates[-1]["body"]["spend"]["outcome"]["balance"] == 2.0
     read, _ = run_tool(
         fake_openai, rpc, "ReadProspectList", {"list": found["list_id"], "has_email": True}
     )
@@ -369,7 +372,7 @@ def test_asking_for_phones_says_atlas_cant_get_them_yet_and_proposes_emails_only
 
     _, events = propose(fake_openai, rpc, {"list": LIST, "phones": True})
 
-    assert card_of(events)["spend"]["estimated_credits"] == 5.0
+    assert card_of(events)["body"]["spend"]["estimated_credits"] == 5.0
     assert tool_output(fake_openai)["message"].endswith(
         "Atlas can't get phone numbers from Apollo yet (Apollo sends them later, to a web address"
         " Atlas doesn't have), so the card gets emails only."
@@ -441,7 +444,7 @@ def test_people_the_rep_left_out_are_dropped_before_the_card_and_it_says_how_man
     decide(rpc, card_of(events), "approve")
     updates_until_settled(rpc)
 
-    spend = card_of(events)["spend"]
+    spend = card_of(events)["body"]["spend"]
     assert (spend["count"], spend["most"], spend["left_out"]) == (24, 24, 1)
     assert tool_output(fake_openai)["message"].endswith(
         "1 person on the list the user left out was dropped from it first."
@@ -465,7 +468,7 @@ def test_people_left_out_after_the_card_was_made_arent_looked_up(
     assert "ap-2" not in asked
     assert len(asked) == 24
     assert updates[-1]["status"] == "sent"
-    assert updates[-1]["spend"]["outcome"]["said"].endswith(
+    assert updates[-1]["body"]["spend"]["outcome"]["said"].endswith(
         " 1 person you left out since was dropped, not looked up."
     )
 

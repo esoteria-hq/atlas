@@ -140,7 +140,7 @@ def test_a_changed_send_can_be_redrafted_for_review_then_sent_exactly_as_reviewe
         ToolCall("email_send", changed, call_id="revised"),
     )
     [updated] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert updated["email"]["body"] == changed["body"]
+    assert updated["body"]["email"]["body"] == changed["body"]
     assert fake_google.sent(ACCOUNT) == []
     assert _card(rpc, original["id"])["status"] == "dismissed"
     rpc.call("approval.decide", {"approval_id": updated["id"], "decision": "approve"})
@@ -253,7 +253,7 @@ def test_an_edit_and_send_turn_cannot_approve_its_own_fresh_revised_draft(
     fake_openai.reply("Done.")
     events = rpc.submit(session, "Make it friendlier and send it")
     [updated] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert updated["email"]["body"] == "A revised follow-up."
+    assert updated["body"]["email"]["body"] == "A revised follow-up."
     assert fake_google.sent(ACCOUNT) == []
     assert _card(rpc, updated["id"])["status"] == "pending"
     assert _card(rpc, original["id"])["status"] == "dismissed"

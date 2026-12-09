@@ -69,8 +69,8 @@ def run_tool(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> J
             decide(rpc, card, "approve")
             done = updates_until_settled(rpc)[-1]
             return (
-                json.loads(done["action_result"])
-                if done.get("action_result")
+                json.loads(done["body"]["action_result"])
+                if done["body"].get("action_result")
                 else {"error": done["problem"]}
             )
     return result

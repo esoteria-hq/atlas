@@ -87,7 +87,7 @@ def test_a_memo_on_a_ramp_transaction_waits_on_a_card_then_is_set_once_on_approv
         "priya@acme.com",
     )
     assert card["summary"] == "Set the memo on Nobu Malibu, $184.50 on 2026-10-11"
-    assert card["finance"] == {
+    assert card["body"]["finance"] == {
         "app": "Ramp",
         "action": "memo_set",
         "lines": [
@@ -104,7 +104,7 @@ def test_a_memo_on_a_ramp_transaction_waits_on_a_card_then_is_set_once_on_approv
     assert asked(fake_ramp, 1)[:1] == [("ramp_get_full_transaction_metadata", {"id": "tx-1"})]
     assert answered["status"] == "sending"
     assert [update["status"] for update in updates] == ["sending", "sent"]
-    assert updates[-1]["finance"]["outcome"] == "Ramp made the change."
+    assert updates[-1]["body"]["finance"]["outcome"] == "Ramp made the change."
     assert asked(fake_ramp, proposed) == [
         ("ramp_get_full_transaction_metadata", {"id": "tx-1"}),
         (
@@ -126,15 +126,15 @@ def test_submitting_a_ramp_reimbursement_waits_on_a_card_then_submits_it_once(
     updates = updates_until_settled(rpc)
 
     assert card["summary"] == "Submit the reimbursement for Uber, $42.50 on 2026-10-10"
-    assert card["finance"]["lines"] == [
+    assert card["body"]["finance"]["lines"] == [
         {"label": "Merchant", "value": "Uber"},
         {"label": "Amount", "value": "$42.50"},
         {"label": "Date", "value": "2026-10-10"},
         {"label": "Status", "value": "DRAFT"},
         {"label": "Memo", "value": "Ride to Acme"},
     ]
-    assert card["finance"]["money"]["display"] == "$42.50"
-    assert card["finance"]["warnings"] == []
+    assert card["body"]["finance"]["money"]["display"] == "$42.50"
+    assert card["body"]["finance"]["warnings"] == []
     reading = (
         "ramp_get_reimbursements",
         {"reimbursements_to_retrieve": "my_reimbursements", "reimbursement_uuids": ["re-1"]},

@@ -37,7 +37,7 @@ def test_deleting_several_files_sends_each_to_the_trash_and_lists_what_moved(
         )
         for path in OLD_DECKS
     ]
-    changed = json.loads(done["action_result"])
+    changed = json.loads(done["body"]["action_result"])
     assert changed["done"] == [{"path": path, "trashed": [path]} for path in OLD_DECKS]
     assert "Moved 2 to the Trash" in changed["message"]
     assert "put them back" in changed["message"]

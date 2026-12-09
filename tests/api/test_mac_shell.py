@@ -39,9 +39,11 @@ def settled_result(rpc: Rpc) -> Json:
     deadline = time.monotonic() + HANG_GUARD
     while True:
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
-        done = [c for c in cards if c["status"] in ("sent", "failed") and c["action_result"]]
+        done = [
+            c for c in cards if c["status"] in ("sent", "failed") and c["body"].get("action_result")
+        ]
         if done:
-            return json.loads(done[0]["action_result"])
+            return json.loads(done[0]["body"]["action_result"])
         assert time.monotonic() < deadline, "the command's card never settled"
         time.sleep(0.05)
 

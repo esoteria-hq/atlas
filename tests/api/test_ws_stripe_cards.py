@@ -100,7 +100,7 @@ def approved(rpc: Rpc, card: Json) -> Json:
 
 
 def lines(card: Json) -> list[tuple[str, str]]:
-    return [(line["label"], line["value"]) for line in card["finance"]["lines"]]
+    return [(line["label"], line["value"]) for line in card["body"]["finance"]["lines"]]
 
 
 def test_a_new_customer_waits_on_a_card_then_is_made_once_with_the_cards_key(
@@ -118,7 +118,7 @@ def test_a_new_customer_waits_on_a_card_then_is_made_once_with_the_cards_key(
     )
     assert card["summary"] == "Make the Stripe customer Northwind <ap@northwind.com>"
     assert lines(card) == [("Name", "Northwind"), ("Email", "ap@northwind.com")]
-    assert card["finance"]["warnings"] == []
+    assert card["body"]["finance"]["warnings"] == []
     [made] = esoteria.writes
     assert (made.method, made.path, made.params) == (
         "POST",
@@ -131,7 +131,8 @@ def test_a_new_customer_waits_on_a_card_then_is_made_once_with_the_cards_key(
     ]
     assert settled["status"] == "sent"
     assert (
-        settled["finance"]["outcome"] == f"Stripe made the customer Northwind ({northwind['id']})."
+        settled["body"]["finance"]["outcome"]
+        == f"Stripe made the customer Northwind ({northwind['id']})."
     )
 
 
@@ -140,7 +141,7 @@ def test_a_customer_whose_email_stripe_has_already_is_warned_of(
 ) -> None:
     card = propose(fake_openai, rpc, "customer_create", {"name": "Acme", "email": "ap@acme.com"})
 
-    assert card["finance"]["warnings"] == [
+    assert card["body"]["finance"]["warnings"] == [
         "Stripe already has a customer with this email: cus_acme."
     ]
 
@@ -174,7 +175,7 @@ def test_an_invoice_is_made_as_a_draft_with_its_lines_on_approve(
         ("Due", "14 days after it's sent"),
         ("It stays", "A draft: nothing is sent"),
     ]
-    assert card["finance"]["money"] == {
+    assert card["body"]["finance"]["money"] == {
         "amount_minor": 300000,
         "currency": "USD",
         "display": "$3,000.00",
@@ -206,7 +207,7 @@ def test_an_invoice_is_made_as_a_draft_with_its_lines_on_approve(
     )
     invoice = esoteria.record(ESOTERIA.id, "invoices", invoice_id)
     assert (invoice["status"], invoice["total"]) == ("draft", 300000)
-    assert settled["finance"]["outcome"] == (
+    assert settled["body"]["finance"]["outcome"] == (
         f"Stripe made draft invoice {invoice_id} for $3,000.00. Finalize it, then send it."
     )
 
@@ -218,10 +219,10 @@ def test_a_draft_invoice_is_finalized_and_its_pay_page_said(
     settled = approved(rpc, card)
 
     assert card["summary"] == "Finalize invoice in_draft to Acme, $1,500.00"
-    assert card["finance"]["warnings"] == []
+    assert card["body"]["finance"]["warnings"] == []
     assert esoteria.record(ESOTERIA.id, "invoices", "in_draft")["status"] == "open"
-    assert settled["finance"]["outcome"].startswith("Stripe finalized invoice ACME-")
-    assert settled["finance"]["outcome"].endswith(
+    assert settled["body"]["finance"]["outcome"].startswith("Stripe finalized invoice ACME-")
+    assert settled["body"]["finance"]["outcome"].endswith(
         "Its pay page: https://invoice.stripe.com/i/in_draft"
     )
 
@@ -244,13 +245,13 @@ def test_sending_an_open_invoice_waits_on_a_card_then_emails_it_once(
         ("Due", "2026-10-14"),
         ("Emailed to", "ap@acme.com"),
     ]
-    assert card["finance"]["money"]["display"] == "$1,500.00"
+    assert card["body"]["finance"]["money"]["display"] == "$1,500.00"
     reads = [r.path for r in esoteria.requests if r.method == "GET"]
     assert reads[-2:] == ["/v1/invoices/in_open", "/v1/invoices/in_open"]
     [sent] = esoteria.writes
     assert (sent.method, sent.path, sent.params) == ("POST", "/v1/invoices/in_open/send", {})
     assert settled["status"] == "sent"
-    assert settled["finance"]["outcome"] == "Stripe sent invoice ESO-0009 to ap@acme.com."
+    assert settled["body"]["finance"]["outcome"] == "Stripe sent invoice ESO-0009 to ap@acme.com."
 
 
 def test_an_invoice_paid_meanwhile_stops_its_send_card(
@@ -272,7 +273,7 @@ def test_an_invoice_paid_meanwhile_stops_its_send_card(
 def test_a_draft_proposed_for_sending_is_warned_of(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
     card = propose(fake_openai, rpc, "invoice_send", {"invoice_id": "in_draft"})
 
-    assert card["finance"]["warnings"] == [
+    assert card["body"]["finance"]["warnings"] == [
         "It's still a draft: finalize it before Stripe can send it."
     ]
 
@@ -285,7 +286,7 @@ def test_an_open_invoice_is_voided_on_approve(
 
     assert ("Voiding", "Can't be undone") in lines(card)
     assert esoteria.record(ESOTERIA.id, "invoices", "in_open")["status"] == "void"
-    assert settled["finance"]["outcome"] == "Stripe voided invoice ESO-0009."
+    assert settled["body"]["finance"]["outcome"] == "Stripe voided invoice ESO-0009."
 
 
 def test_a_payment_link_is_made_and_its_address_given(
@@ -306,7 +307,7 @@ def test_a_payment_link_is_made_and_its_address_given(
 
     assert card["summary"] == "Make a payment link for Pro × 2, Setup"
     assert lines(card) == [("Line 1", "Pro: $99.00 × 2"), ("Line 2", "Setup: $50.00 × 1")]
-    assert card["finance"]["money"]["display"] == "$248.00"
+    assert card["body"]["finance"]["money"]["display"] == "$248.00"
     [made] = esoteria.writes
     assert made.params == {
         "line_items[0][price]": "price_pro",
@@ -317,7 +318,7 @@ def test_a_payment_link_is_made_and_its_address_given(
         "line_items[1][quantity]": "1",
     }
     [link] = esoteria.records(ESOTERIA.id, "payment_links")
-    assert settled["finance"]["outcome"] == f"Stripe made the payment link: {link['url']}"
+    assert settled["body"]["finance"]["outcome"] == f"Stripe made the payment link: {link['url']}"
 
 
 def test_a_payment_link_on_an_archived_price_is_warned_of(
@@ -325,7 +326,7 @@ def test_a_payment_link_on_an_archived_price_is_warned_of(
 ) -> None:
     card = propose(fake_openai, rpc, "payment_link_create", {"lines": [{"price_id": "price_old"}]})
 
-    assert card["finance"]["warnings"] == ["Stripe says the price price_old isn't active."]
+    assert card["body"]["finance"]["warnings"] == ["Stripe says the price price_old isn't active."]
 
 
 def test_part_of_a_charge_is_refunded_once_on_approve(
@@ -351,14 +352,14 @@ def test_part_of_a_charge_is_refunded_once_on_approve(
         ("Refund", "$200.00"),
         ("Reason", "duplicate"),
     ]
-    assert card["finance"]["money"]["display"] == "$200.00"
+    assert card["body"]["finance"]["money"]["display"] == "$200.00"
     [refund] = esoteria.writes
     assert (refund.path, refund.params) == (
         "/v1/refunds",
         {"charge": "ch_1", "amount": "20000", "reason": "duplicate"},
     )
     assert esoteria.record(ESOTERIA.id, "charges", "ch_1")["amount_refunded"] == 20000
-    assert settled["finance"]["outcome"] == "Stripe refunded $200.00: succeeded."
+    assert settled["body"]["finance"]["outcome"] == "Stripe refunded $200.00: succeeded."
 
 
 def test_a_whole_refund_takes_what_is_left_and_a_refund_meanwhile_stops_it(
@@ -411,7 +412,7 @@ def test_a_refund_over_what_is_left_is_warned_of(fake_openai: FakeOpenAI, rpc: R
         {"charge_id": "ch_1", "amount": {"amount_minor": 130000, "currency": "USD"}},
     )
 
-    assert card["finance"]["warnings"] == ["Only $1,200.00 of it is left to refund."]
+    assert card["body"]["finance"]["warnings"] == ["Only $1,200.00 of it is left to refund."]
 
 
 @pytest.mark.parametrize(
@@ -454,7 +455,7 @@ def test_a_subscription_is_cancelled_now_or_at_its_periods_end(
         "/v1/subscriptions/sub_1",
         sent[1],
     )
-    assert settled["finance"]["outcome"] == outcome
+    assert settled["body"]["finance"]["outcome"] == outcome
 
 
 def test_a_subscription_moves_to_another_price_keeping_its_quantity(
@@ -481,7 +482,7 @@ def test_a_subscription_moves_to_another_price_keeping_its_quantity(
     )
     [item] = esoteria.record(ESOTERIA.id, "subscriptions", "sub_1")["items"]["data"]
     assert (item["price"]["id"], item["quantity"]) == ("price_team", 3)
-    assert settled["finance"]["outcome"] == (
+    assert settled["body"]["finance"]["outcome"] == (
         "Stripe moved the subscription's item to the price price_team."
     )
 
@@ -526,7 +527,7 @@ def test_a_refund_stripes_approval_rules_hold_ends_saying_an_admin_approves_it_i
     settled = approved(rpc, card)
 
     assert settled["status"] == "sent"
-    assert settled["finance"]["outcome"] == (
+    assert settled["body"]["finance"]["outcome"] == (
         "Stripe is holding this for one of your Stripe admins to approve, as your account's"
         " approval rules ask for this key. It's made once an admin approves it in Stripe, within"
         " 14 days; nothing more to do in Atlas."

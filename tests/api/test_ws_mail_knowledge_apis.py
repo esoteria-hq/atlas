@@ -421,7 +421,7 @@ def test_mail_send_waits_for_exact_card_and_uses_protected_retry_identity(
     card = card_of(rpc.submit(session, "Send this exact email to Priya"))
     assert not any(r.method == "POST" for r in vendor.requests)
     assert card["kind"] == "tool.action"
-    lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     assert lines["To"] == "priya@acme.com" and lines["Text"] == "Hello Priya"
     if action == "send_message":
         assert lines["Subject"] == "Renewal"

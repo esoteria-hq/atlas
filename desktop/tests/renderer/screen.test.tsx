@@ -471,13 +471,15 @@ const REMOVAL: ApprovalCard = {
   kind: "browser.send",
   account: "www.linkedin.com",
   summary: "Remove Rosa Lima from your LinkedIn connections",
-  email: null,
-  browser: {
-    url: ROSA,
-    site: "LinkedIn",
-    title: "Rosa Lima",
-    button: "Remove connection",
-    fields: [{ label: "Connection", value: "Rosa Lima" }],
+  body: {
+    kind: "browser.send",
+    browser: {
+      url: ROSA,
+      site: "LinkedIn",
+      title: "Rosa Lima",
+      button: "Remove connection",
+      fields: [{ label: "Connection", value: "Rosa Lima" }],
+    },
   },
   yes_word: "Remove connection",
 };

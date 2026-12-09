@@ -81,7 +81,7 @@ def test_a_memo_change_proposes_a_finance_card_showing_the_expense_and_changes_n
     )
     assert card["account"] == "priya@acme.com"
     assert card["summary"] == "Set the memo on NOBU MALIBU, $184.50 on 2026-10-11"
-    assert card["finance"] == {
+    assert card["body"]["finance"] == {
         "app": "Brex",
         "action": "memo_set",
         "lines": [
@@ -135,7 +135,7 @@ def test_approve_reads_the_expense_again_then_sets_the_memo_once(
 
     assert answered["status"] == "sending"
     assert [update["status"] for update in updates] == ["sending", "sent"]
-    assert updates[-1]["finance"]["outcome"] == "Brex made the change."
+    assert updates[-1]["body"]["finance"]["outcome"] == "Brex made the change."
     assert fake_brex.tool_calls[calls:] == [
         ("get_expense_by_id", {"expense_id": "ex-1"}, PRIYA.email),
         ("update_expense_memo", MEMO, PRIYA.email),

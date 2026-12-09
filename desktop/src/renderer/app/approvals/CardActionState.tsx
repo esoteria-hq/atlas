@@ -35,7 +35,7 @@ export function cardState(card: ApprovalCard, now: number): CardState | null {
 
 /** "Open in Gmail" (or wherever its link goes), once it went there; nothing otherwise. */
 export function OpenIn({ card }: { card: ApprovalCard }) {
-  const app = card.link_app || (card.slack ? "Slack" : null);
+  const app = card.link_app || (card.body.kind === "slack.send" ? "Slack" : null);
   if (card.status !== "sent" || !app || !card.link?.startsWith("https://")) return null;
   return (
     <a

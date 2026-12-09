@@ -20,21 +20,23 @@ const POST: ApprovalCard = {
   status: "failed",
   stuck: true,
   problem: "Slack isn't connected any more.",
-  email: null,
-  slack: {
-    workspace: "Northwind",
-    workspace_address: "northwind.slack.com",
-    destination: {
-      channel_id: "C0DEALS",
-      label: "#deals",
-      kind: "channel",
-      shared: false,
-      members: 6,
+  body: {
+    kind: "slack.send",
+    slack: {
+      workspace: "Northwind",
+      workspace_address: "northwind.slack.com",
+      destination: {
+        channel_id: "C0DEALS",
+        label: "#deals",
+        kind: "channel",
+        shared: false,
+        members: 6,
+      },
+      thread: null,
+      text: "Globex renewal: terms sent to Marcus.",
+      markup: "Globex renewal: terms sent to Marcus.",
+      warnings: [],
     },
-    thread: null,
-    text: "Globex renewal: terms sent to Marcus.",
-    markup: "Globex renewal: terms sent to Marcus.",
-    warnings: [],
   },
 };
 

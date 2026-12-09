@@ -313,7 +313,7 @@ def test_twilio_sending_waits_for_review_and_posts_the_exact_bound_form(
     session = rpc.call("session.create")["session_id"]
     card = card_of(rpc.submit(session, "Send this exact SMS to Priya"))
     assert not any(r.method == "POST" for r in vendor.requests)
-    lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     assert lines["To"] == "+14155550123" and lines["Body"] == "Hello Priya"
     decide(rpc, card, "approve")
     finished = updates_until_settled(rpc)[-1]

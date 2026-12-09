@@ -21,27 +21,17 @@ const EMAIL: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Re: Pricing for Q4",
-    body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
-    thread_id: "t-pricing",
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@globex.com"],
+      cc: [],
+      bcc: [],
+      subject: "Re: Pricing for Q4",
+      body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
+      thread_id: "t-pricing",
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
@@ -53,9 +43,16 @@ const OLDER: ApprovalCard = {
   ...EMAIL,
   id: "card-older",
   summary: "Email to ana@initech.com: Renewal",
-  email: {
-    ...(EMAIL.email as NonNullable<ApprovalCard["email"]>),
-    to: ["ana@initech.com"],
+  body: {
+    kind: "email.send",
+    email: {
+      ...(EMAIL.body.kind === "email.send"
+        ? EMAIL.body.email
+        : (() => {
+            throw new Error("EMAIL must be email.send");
+          })()),
+      to: ["ana@initech.com"],
+    },
   },
   proposed_at: NOW - 600,
 };

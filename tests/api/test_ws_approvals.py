@@ -168,7 +168,7 @@ def test_a_follow_up_card_shows_the_reps_last_email_sent_not_their_unsent_draft(
 
     _, events = propose(fake_openai, rpc, {"thread_id": "t9", "body": "Just checking in."})
 
-    answered = card_of(events)["email"]["replying_to"]
+    answered = card_of(events)["body"]["email"]["replying_to"]
     assert answered["preview"] == "Did the contract reach you?"
 
 
@@ -190,7 +190,7 @@ def test_the_email_a_reply_answers_is_dated_on_the_users_clock(
 
     _, events = propose(fake_openai, rpc, {"thread_id": "t9", "body": "Thank you."})
 
-    assert card_of(events)["email"]["replying_to"]["date"] == "2026-11-03T13:11:46+05:30"
+    assert card_of(events)["body"]["email"]["replying_to"]["date"] == "2026-11-03T13:11:46+05:30"
 
 
 def test_disconnected_account_cannot_send(
@@ -333,7 +333,7 @@ def test_a_reply_card_shows_the_email_it_answers_and_opens_it_whole(
     )
     _, events = propose(fake_openai, rpc, {"thread_id": "t9", "body": "Is the group rate on?"})
     card = card_of(events)
-    answered = card["email"]["replying_to"]
+    answered = card["body"]["email"]["replying_to"]
     assert answered["sender"] == "SaaStr <events@saastr.example>"
     assert answered["subject"] == "SaaStr Annual 2027"
     assert answered["preview"].startswith("Early-bird tickets end Friday")
@@ -373,7 +373,7 @@ def test_a_reply_card_reads_its_whole_thread_each_message_without_what_it_quotes
         box.add(Mail.from_raw("t1", email_corpus.raw(f"gmail-thread-{n}"), labels=sent))
     _, events = propose(fake_openai, rpc, {"thread_id": "t1", "body": "Raj is welcome."})
     card = card_of(events)
-    answered = card["email"]["replying_to"]
+    answered = card["body"]["email"]["replying_to"]
     assert answered["messages"] == 6
     assert answered["preview"].startswith("One more thing: can Raj join on Thursday?")
     assert "Priya Shah" not in answered["preview"]
@@ -423,7 +423,7 @@ def test_an_email_atlas_writes_goes_with_the_reps_own_signature(
     )
     _, events = propose(fake_openai, rpc, {**TO_PRIYA, "body": "Hi Priya,\n\nBest,\nRowan"})
     card = card_of(events)
-    assert card["email"]["signature"] == "Rowan Holland\nFounder, Esoteria"
+    assert card["body"]["email"]["signature"] == "Rowan Holland\nFounder, Esoteria"
 
     decide(rpc, card, "approve")
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
@@ -449,7 +449,7 @@ def test_a_card_leads_with_the_heading_atlas_wrote_of_what_it_does_and_why(
     card = card_of(events)
 
     assert card["heading"] == "Send Priya the $30k pilot to sign"
-    assert "heading" not in json.dumps(card["email"])
+    assert "heading" not in json.dumps(card["body"]["email"])
     stored = rpc.call("session.history", {"session_id": card["session_id"]})
     assert "Send Priya the $30k pilot to sign" in json.dumps(stored)
 
@@ -476,7 +476,7 @@ def test_a_reply_without_a_heading_says_whom_it_answers(
 
     card = card_of(events)
     assert card["heading"] == "Reply to Priya Shah"
-    assert card["email"]["replying_to"]["mine"] is False
+    assert card["body"]["email"]["replying_to"]["mine"] is False
 
 
 def test_a_follow_up_on_the_users_own_email_names_whom_it_goes_to(
@@ -499,8 +499,8 @@ def test_a_follow_up_on_the_users_own_email_names_whom_it_goes_to(
     )
     card = card_of(events)
 
-    assert card["email"]["replying_to"]["sender"] == ACCOUNT
-    assert card["email"]["replying_to"]["mine"] is True
+    assert card["body"]["email"]["replying_to"]["sender"] == ACCOUNT
+    assert card["body"]["email"]["replying_to"]["mine"] is True
     assert card["heading"] == card["row_title"] == "Reply to Priya Shah"
 
 
@@ -542,7 +542,9 @@ def test_an_email_cards_attachment_shows_its_size_and_opens(
         },
     )
     card = card_of(events)
-    assert card["email"]["attached"] == [{"name": "pricing.pdf", "size": 12, "source": "email"}]
+    assert card["body"]["email"]["attached"] == [
+        {"name": "pricing.pdf", "size": 12, "source": "email"}
+    ]
     read = rpc.call("approval.card_file", {"approval_id": card["id"], "index": 0})
     assert base64.b64decode(read["data"]) == b"%PDF pricing" and read["eof"] is True
 
@@ -555,8 +557,8 @@ def test_an_email_sent_after_the_reps_edits_keeps_how_atlas_wrote_it(
     decide(rpc, card, "approve", {"body": "Shorter."})
     sent = updates_until_settled(rpc)[-1]
     assert sent["edited"] is True
-    assert sent["email"]["body"] == "Shorter."
-    assert sent["email_before"]["body"] == TO_PRIYA["body"]
+    assert sent["body"]["email"]["body"] == "Shorter."
+    assert sent["body"]["email_before"]["body"] == TO_PRIYA["body"]
 
 
 def test_a_card_says_when_the_users_yes_sent_it_on_its_way(

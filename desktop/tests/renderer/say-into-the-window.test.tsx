@@ -23,27 +23,17 @@ const EMAIL: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Re: Pricing for Q4",
-    body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
-    thread_id: "t-pricing",
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@globex.com"],
+      cc: [],
+      bcc: [],
+      subject: "Re: Pricing for Q4",
+      body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
+      thread_id: "t-pricing",
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
@@ -240,11 +230,12 @@ describe("on a person's page, with a draft to them waiting on Needs you", () => 
   it("the words are asked in the page's ask, knowing the page; the draft isn't on it", async () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([DAN]);
+    if (EMAIL.body.kind !== "email.send") throw new Error("EMAIL must be email.send");
     const toDan: ApprovalCard = {
       ...EMAIL,
       id: "card-dan",
       summary: "Email to dan@acme.com: Pricing for the pilot",
-      email: { ...(EMAIL.email as NonNullable<ApprovalCard["email"]>), to: ["dan@acme.com"] },
+      body: { kind: "email.send", email: { ...EMAIL.body.email, to: ["dan@acme.com"] } },
     };
     engine.cards.set(toDan.id, structuredClone(toDan));
     const asked: [string, string, OnScreen | undefined][] = [];

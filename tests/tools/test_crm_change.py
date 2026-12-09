@@ -211,7 +211,7 @@ def test_a_crm_change_needing_approval_waits_for_the_exact_card_decision(
     [card] = rpc.call("approval.list")["cards"]
     assert card["id"] == crm_cards.card_of(events)["id"]
     assert card["kind"] == "crm.change"
-    assert card["crm"]["changes"] == [
+    assert card["body"]["crm"]["changes"] == [
         {
             "field": "stage",
             "label": "Stage",

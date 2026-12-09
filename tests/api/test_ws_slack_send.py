@@ -155,7 +155,7 @@ def test_a_new_dm_with_someone_from_another_company_warns_it_is_shared(
 
     _, events = propose(fake_openai, rpc, {"people": ["raj@acme.com"], "text": "Thursday?"})
 
-    slack = action_outcome(events)["slack"]
+    slack = action_outcome(events)["body"]["slack"]
     assert (slack["destination"]["shared"], slack["warnings"]) == (
         True,
         ["Shared with another company"],
@@ -190,7 +190,7 @@ def test_allowing_a_new_dms_people_still_covers_that_dm_once_it_is_open(
     _, again = propose(fake_openai, rpc, {"people": people, "text": "Friday works too."})
 
     card = card_of(again)
-    assert card["slack"]["destination"]["channel_id"] is not None, "the DM is open now"
+    assert card["body"]["slack"]["destination"]["channel_id"] is not None, "the DM is open now"
     assert card["draft_rule_saved"] is True
 
 

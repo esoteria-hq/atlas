@@ -172,17 +172,23 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       ),
     );
     this.keepFiles(card, edits);
-    if (card.browser && edits && "fields" in edits) {
-      for (const field of card.browser.fields)
+    const { body } = card;
+    if (body.kind === "browser.send" && edits && "fields" in edits) {
+      for (const field of body.browser.fields)
         field.value = edits.fields[field.label] ?? field.value;
       card.edited = Object.keys(edits.fields).length > 0;
     } else if (Object.keys(changes).length) {
-      if (card.crm) {
-        for (const each of card.crm.changes)
+      if (body.kind === "crm.change") {
+        for (const each of body.crm.changes)
           each.new = (changes[each.field] as string | undefined) ?? each.new;
-        card.crm.note = (changes.note as string | undefined) ?? card.crm.note;
-      } else Object.assign(card.email ?? card.calendar ?? card.slack ?? card.spend ?? {}, changes);
-      if (card.spend) card.spend.estimated_credits = card.spend.count * card.spend.credits_each;
+        body.crm.note = (changes.note as string | undefined) ?? body.crm.note;
+      } else if (body.kind === "email.send") Object.assign(body.email, changes);
+      else if (body.kind === "calendar.change") Object.assign(body.calendar, changes);
+      else if (body.kind === "slack.send") Object.assign(body.slack, changes);
+      else if (body.kind === "credits.spend") {
+        Object.assign(body.spend, changes);
+        body.spend.estimated_credits = body.spend.count * body.spend.credits_each;
+      }
       card.edited = true;
     }
   }
@@ -302,9 +308,9 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     problem: string | null = null,
   ): void {
     const card = this.cards.get(id);
-    if (!card?.purchase) throw new Error(`no purchase card ${id}`);
+    if (card?.body.kind !== "finance.buy") throw new Error(`no purchase card ${id}`);
     Object.assign(card, { status, problem });
-    Object.assign(card.purchase, changes);
+    Object.assign(card.body.purchase, changes);
     this.updated(card);
   }
 
@@ -511,7 +517,15 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
   }
 
   private keepFiles(card: ApprovalCard, edits: ApprovalEdits | null | undefined): void {
-    const sends = card.email ?? card.slack ?? card.text_message;
+    const { body } = card;
+    const sends =
+      body.kind === "email.send"
+        ? body.email
+        : body.kind === "slack.send"
+          ? body.slack
+          : body.kind === "imessage.send"
+            ? body.text_message
+            : null;
     const kept = edits && "files" in edits ? edits.files : null;
     if (!kept || !sends) return;
     const attached = sends.attached ?? [];
@@ -527,7 +541,10 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     outcome: object,
   ): void {
     const card = this.cards.get(id);
-    const settled = card?.[part];
+    const settled =
+      card && part in card.body
+        ? (card.body as unknown as Record<string, object | undefined>)[part]
+        : undefined;
     if (!card || !settled) throw new Error(`no ${part.replace("_", " ")} card ${id}`);
     Object.assign(card, { status, problem });
     Object.assign(settled, outcome);

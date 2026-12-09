@@ -21,29 +21,19 @@ const DRAFT: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: {
-    to: ["sam@acme.com"],
-    cc: [],
-    bcc: [],
-    subject: "Follow-up",
-    body: "Hi Sam,\n\nChecking in on the pilot.",
-    thread_id: null,
-    attached: [],
-    replying_to: null,
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@acme.com"],
+      cc: [],
+      bcc: [],
+      subject: "Follow-up",
+      body: "Hi Sam,\n\nChecking in on the pilot.",
+      thread_id: null,
+      attached: [],
+      replying_to: null,
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  crm: null,
-  note: null,
-  text_message: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
@@ -139,12 +129,12 @@ describe("a draft card's Needs approval menu", () => {
   });
 
   it("shows the rule for the draft's recipients, and saves exactly that sentence once it went", async () => {
-    const email = DRAFT.email;
-    if (!email) throw new Error("DRAFT must have email");
+    if (DRAFT.body.kind !== "email.send") throw new Error("DRAFT must have email");
+    const email = DRAFT.body.email;
     const expected =
       "Send emails from rowan@example.com to sam@acme.com and priya@acme.com without a draft card";
     const { engine, user } = await proposed({
-      email: { ...email, cc: ["priya@acme.com"] },
+      body: { kind: "email.send", email: { ...email, cc: ["priya@acme.com"] } },
       draft_rule: expected,
     });
     await user.click(menu());
@@ -192,11 +182,11 @@ describe("a draft card's Needs approval menu", () => {
   });
 
   it("omits Allow these recipients when the engine provides no rule for the draft's recipients", async () => {
-    const email = DRAFT.email;
-    if (!email) throw new Error("DRAFT must have email");
+    if (DRAFT.body.kind !== "email.send") throw new Error("DRAFT must have email");
+    const email = DRAFT.body.email;
     const many = Array.from({ length: 10 }, (_, n) => `guest${n}@acme.com`);
     const { engine, user } = await proposed({
-      email: { ...email, cc: many },
+      body: { kind: "email.send", email: { ...email, cc: many } },
       draft_rule: null,
     });
     await user.click(menu());

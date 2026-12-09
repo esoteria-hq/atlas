@@ -149,7 +149,7 @@ const SLACK = {
   kind: "slack.send",
   account: "dana@northwind.io",
   heading: "Reply in #deals",
-  slack: MESSAGE,
+  body: { kind: "slack.send", slack: MESSAGE },
 } as ApprovalCard;
 
 const slack = (id: string, status: Connector["status"]): Connector =>

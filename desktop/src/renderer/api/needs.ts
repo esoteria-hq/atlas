@@ -389,7 +389,7 @@ export function needWords(need: Need): { title: string; line: string; detail: st
           ? (card.stopped_on ?? "Its yes didn't go. Nothing was sent.")
           : need.reminder
             ? need.reminder
-            : card.purchase?.provider === "link"
+            : card.body.kind === "finance.buy" && card.body.purchase.provider === "link"
               ? "You allow it in Link on your phone"
               : "",
     };

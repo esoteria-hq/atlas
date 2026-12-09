@@ -87,7 +87,7 @@ def test_a_file_is_staged_in_chunks_on_the_mac_then_sent_after_the_words(
         card = card_of(
             proposed(fake_openai, rpc, mac, [("One-pager.pdf", ONE_PAGER, "application/pdf")])
         )
-        assert card["text_message"]["attached"] == [
+        assert card["body"]["text_message"]["attached"] == [
             {"name": "One-pager.pdf", "size": len(ONE_PAGER), "source": "message_file"}
         ]
         assert tool_output(fake_openai)["files"] == ["One-pager.pdf"]
@@ -127,7 +127,7 @@ def test_a_text_without_words_carries_its_file_alone(
     with mac_on_the_line(client, "imessage") as mac:
         events = proposed(fake_openai, rpc, mac, [("card.png", PHOTO, "image/png")], text=None)
         card = card_of(events)
-        assert card["text_message"]["text"] == ""
+        assert card["body"]["text_message"]["text"] == ""
 
         decide(rpc, card, "approve")
         staged, _, send = staged_then_sent(mac)
@@ -148,7 +148,7 @@ def test_words_cleared_while_a_file_stays_send_the_file_alone(
         decided = decide(rpc, card, "approve", {"text": "  "})
         _, _, send = staged_then_sent(mac)
 
-        assert decided["text_message"]["text"] == ""
+        assert decided["body"]["text_message"]["text"] == ""
         assert send["params"]["text"] == ""
         mac.answer(send, {"sent_to": PRIYA, "confirmed": True})
         assert updates_until_settled(rpc)[-1]["status"] == "sent"
@@ -200,7 +200,7 @@ def test_every_file_taken_off_sends_just_the_words(
         decided = decide(rpc, card, "approve", {"files": []})
         send = mac.next_ask()
 
-        assert decided["text_message"]["attached"] == []
+        assert decided["body"]["text_message"]["attached"] == []
         assert (send["method"], send["params"]) == (
             "imessage.send",
             {"chat_id": "42", "to": PRIYA, "text": "Here's the one-pager."},
@@ -248,7 +248,7 @@ def test_an_sms_conversation_takes_a_picture_and_refuses_another_file_before_any
 
         photo = [("card.png", PHOTO, "image/png")]
         taken = proposed(fake_openai, rpc, mac, photo, conversation=conversation, newest=newest)
-        assert card_of(taken)["text_message"]["attached"][0]["name"] == "card.png"
+        assert card_of(taken)["body"]["text_message"]["attached"][0]["name"] == "card.png"
 
 
 def test_the_services_a_texts_files_are_checked_for_are_the_ones_the_mac_names() -> None:

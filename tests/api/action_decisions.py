@@ -26,8 +26,8 @@ def commit(
 
 
 def result(card: dict[str, Any]) -> dict[str, Any]:
-    if card.get("action_result"):
-        return json.loads(card["action_result"])
+    if card["body"].get("action_result"):
+        return json.loads(card["body"]["action_result"])
     if card["status"] != "sent":
         return {
             "error": card["problem"],

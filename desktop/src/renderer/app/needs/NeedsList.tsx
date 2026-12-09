@@ -726,7 +726,9 @@ function ClampedLetter({
   fromOf: FromOf;
 }) {
   const [whole, setWhole] = useState(false);
-  const long = longerThanShown(need.part.card.email?.body ?? "");
+  const long = longerThanShown(
+    need.part.card.body.kind === "email.send" ? need.part.card.body.email.body : "",
+  );
   return (
     <>
       <div className={whole ? "" : "[&_.letter]:line-clamp-3"}>

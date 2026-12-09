@@ -12,13 +12,16 @@ const SECOND_EMAIL: ApprovalCard = {
   id: "card-email-2",
   session_id: "session-8",
   summary: "Email to priya@acme.com: Q3 rollout",
-  email: {
-    to: ["priya@acme.com"],
-    cc: [],
-    bcc: [],
-    subject: "Q3 rollout",
-    body: "Hi Priya,\n\nReady to roll out Thursday.",
-    thread_id: "t-rollout",
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["priya@acme.com"],
+      cc: [],
+      bcc: [],
+      subject: "Q3 rollout",
+      body: "Hi Priya,\n\nReady to roll out Thursday.",
+      thread_id: "t-rollout",
+    },
   },
   proposed_at: NOW - 300,
 };

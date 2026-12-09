@@ -289,7 +289,7 @@ def test_a_document_draft_waits_on_finance_then_sends_only_bound_unsent_payload_
     card = propose(fake_openai, rpc, f"{family}_create", {"customer_id": "58", "lines": LINES})
     assert not vendor.writes
     assert card["kind"] == "finance.write"
-    assert card["finance"]["money"] == {
+    assert card["body"]["finance"]["money"] == {
         "amount_minor": 12500,
         "currency": "USD",
         "display": "$125.00",
@@ -304,7 +304,7 @@ def test_a_document_draft_waits_on_finance_then_sends_only_bound_unsent_payload_
         "line_items": [{"item_id": "5", "quantity": 1, "rate": 125.0, "description": "Onboarding"}],
         "send": False,
     }
-    assert "It was not sent" in settled["finance"]["outcome"]
+    assert "It was not sent" in settled["body"]["finance"]["outcome"]
 
 
 @pytest.mark.parametrize("status", [401, 429, 503, 200])

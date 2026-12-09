@@ -20,20 +20,7 @@ const BASE: ApprovalCard = {
   edited: false,
   problem: null,
   link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
+  body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
@@ -44,13 +31,16 @@ const BASE: ApprovalCard = {
 
 const EMAIL: ApprovalCard = {
   ...BASE,
-  email: {
-    to: ["dana@acme.com"],
-    cc: [],
-    bcc: [],
-    subject: "Following up on the pilot",
-    body: "Hi Dana, thanks for the call today.",
-    thread_id: null,
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["dana@acme.com"],
+      cc: [],
+      bcc: [],
+      subject: "Following up on the pilot",
+      body: "Hi Dana, thanks for the call today.",
+      thread_id: null,
+    },
   },
   draft_mode: "draft",
   auto_review_reason: `Your Ask first rule “${ASK}” asks you first.`,
@@ -60,20 +50,23 @@ const SLACK: ApprovalCard = {
   ...BASE,
   kind: "slack.send",
   summary: "Slack message to #acme-deal in Northwind",
-  slack: {
-    workspace: "Northwind",
-    workspace_address: "northwind.slack.com",
-    destination: {
-      channel_id: "C0ACME",
-      label: "#acme-deal",
-      kind: "channel",
-      shared: false,
-      members: 4,
+  body: {
+    kind: "slack.send",
+    slack: {
+      workspace: "Northwind",
+      workspace_address: "northwind.slack.com",
+      destination: {
+        channel_id: "C0ACME",
+        label: "#acme-deal",
+        kind: "channel",
+        shared: false,
+        members: 4,
+      },
+      thread: null,
+      text: "Pricing is out to Dana.",
+      markup: "Pricing is out to Dana.",
+      warnings: [],
     },
-    thread: null,
-    text: "Pricing is out to Dana.",
-    markup: "Pricing is out to Dana.",
-    warnings: [],
   },
   draft_mode: "draft",
 };
@@ -83,13 +76,16 @@ const TEXT: ApprovalCard = {
   kind: "imessage.send",
   account: "Maya's MacBook Pro",
   summary: "Text to Dana",
-  text_message: {
-    mac: "Maya's MacBook Pro",
-    to: "Dana",
-    group: false,
-    people: ["+15551234567"],
-    replying_to: null,
-    text: "Pricing is in your inbox.",
+  body: {
+    kind: "imessage.send",
+    text_message: {
+      mac: "Maya's MacBook Pro",
+      to: "Dana",
+      group: false,
+      people: ["+15551234567"],
+      replying_to: null,
+      text: "Pricing is in your inbox.",
+    },
   },
 };
 
@@ -98,15 +94,18 @@ const INVITE: ApprovalCard = {
   kind: "calendar.change",
   summary: "Invite dana@acme.com: Acme pilot review",
   yes_word: "Book",
-  calendar: {
-    action: "create",
-    title: "Acme pilot review",
-    start: "2026-11-03T15:00:00-05:00",
-    end: "2026-11-03T15:30:00-05:00",
-    attendees: ["dana@acme.com"],
-    location: "",
-    description: "",
-    response: null,
+  body: {
+    kind: "calendar.change",
+    calendar: {
+      action: "create",
+      title: "Acme pilot review",
+      start: "2026-11-03T15:00:00-05:00",
+      end: "2026-11-03T15:30:00-05:00",
+      attendees: ["dana@acme.com"],
+      location: "",
+      description: "",
+      response: null,
+    },
   },
 };
 
@@ -115,12 +114,15 @@ const WEBSITE: ApprovalCard = {
   kind: "browser.send",
   account: "www.linkedin.com",
   summary: "LinkedIn message to Dana Reyes",
-  browser: {
-    url: "https://www.linkedin.com/sales/inbox/compose",
-    site: "LinkedIn",
-    title: "Message Dana Reyes",
-    button: "Send",
-    fields: [{ label: "Message", value: "Hi Dana, pricing is in your inbox." }],
+  body: {
+    kind: "browser.send",
+    browser: {
+      url: "https://www.linkedin.com/sales/inbox/compose",
+      site: "LinkedIn",
+      title: "Message Dana Reyes",
+      button: "Send",
+      fields: [{ label: "Message", value: "Hi Dana, pricing is in your inbox." }],
+    },
   },
 };
 
@@ -133,7 +135,10 @@ const HELD: ApprovalCard = {
   yes_word: "Allow",
   no_word: "Deny",
   always_allow: false,
-  tool_action: { app: "Linear", lines: [{ label: "Comment", value: "Pricing sent" }] },
+  body: {
+    kind: "tool.action",
+    tool_action: { app: "Linear", lines: [{ label: "Comment", value: "Pricing sent" }] },
+  },
 };
 
 const REVIEWED: ApprovalCard = {
@@ -145,13 +150,16 @@ const REVIEWED: ApprovalCard = {
   yes_word: "Allow",
   no_word: "Deny",
   always_allow: false,
-  auto_review: {
-    reason: `Your Ask first rule “${ASK}” asks you first.`,
-    rule: null,
-    review_failed: false,
-    why_failed: null,
-    app: "Salesforce",
-    lines: [{ label: "Changes", value: '{"stage": "Closed won"}' }],
+  body: {
+    kind: "auto_review.action",
+    auto_review: {
+      reason: `Your Ask first rule “${ASK}” asks you first.`,
+      rule: null,
+      review_failed: false,
+      why_failed: null,
+      app: "Salesforce",
+      lines: [{ label: "Changes", value: '{"stage": "Closed won"}' }],
+    },
   },
 };
 
