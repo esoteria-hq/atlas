@@ -4,6 +4,7 @@ joined by `by_name`, which refuses a name declared twice."""
 from atlas.api.contracts.registry_approval_editing import EDITING_METHODS
 from atlas.api.contracts.registry_approvals import APPROVAL_METHODS
 from atlas.api.contracts.registry_atlas_mailboxes import ATLAS_MAILBOX_METHODS
+from atlas.api.contracts.registry_audio import AUDIO_METHODS
 from atlas.api.contracts.registry_auto_review import AUTO_REVIEW_METHODS
 from atlas.api.contracts.registry_auto_review_numbers import AUTO_REVIEW_NUMBERS_METHODS
 from atlas.api.contracts.registry_balance import BALANCE_METHODS
@@ -49,6 +50,7 @@ from atlas.api.contracts.registry_text_sends import TEXT_SEND_METHODS
 from atlas.api.contracts.registry_trail import TRAIL_METHODS
 from atlas.api.contracts.registry_types import by_name
 from atlas.api.contracts.registry_vault import VAULT_METHODS
+from atlas.api.contracts.registry_video import VIDEO_METHODS
 from atlas.api.contracts.registry_web_search import WEB_SEARCH_METHODS
 from atlas.api.contracts.registry_webhooks import WEBHOOK_METHODS
 from atlas.api.contracts.registry_worth import WORTH_METHODS
@@ -71,6 +73,8 @@ METHODS = by_name(
     *MODEL_KEY_METHODS,
     *WEB_SEARCH_METHODS,
     *IMAGE_METHODS,
+    *VIDEO_METHODS,
+    *AUDIO_METHODS,
     *COMPOSE_METHODS,
     *CONNECTION_METHODS,
     *MCP_METHODS,

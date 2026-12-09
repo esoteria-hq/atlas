@@ -2072,6 +2072,90 @@ export interface QuoteMonthsResult {
   card: ApprovalCard;
 }
 
+// atlas.api.contracts.audio: Settings › Models › Audio (Audio understanding) on the wire: cloud
+// native audio providers plus a local audio model server (`audio.get`, `.choose`, `.save_key`,
+// `.test_key`, `.remove_key`, `.save_server`, `.remove_server`).
+
+export type CloudAudioProviderId = "gemini" | "openai" | "mistral" | "openrouter";
+
+export type AudioKeyFrom = "key_file" | "environment";
+
+export interface AudioProviderView {
+  id: CloudAudioProviderId;
+  name: string;
+  keys_at: string;
+  key_from: AudioKeyFrom | null;
+}
+
+export interface AudioModelView {
+  id: string;
+  name: string;
+  provider: AudioProviderView;
+  cannot: string;
+  model?: string;
+  models?: string[];
+}
+
+export interface LocalAudioServerView {
+  address: string | null;
+  model: string | null;
+  key_from: AudioKeyFrom | null;
+  models?: string[];
+}
+
+/** Native audio understanding providers, optional local server, and the active model id. */
+export interface AudioView {
+  chosen: string | null;
+  models: AudioModelView[];
+  server: LocalAudioServerView;
+}
+
+export type AudioGetParams = Record<string, never>;
+
+export interface AudioModelParams {
+  request_key?: string | null;
+  model: string;
+}
+
+export interface AudioSaveKeyParams {
+  request_key?: string | null;
+  provider: CloudAudioProviderId;
+  key?: string | null;
+  model?: string | null;
+}
+
+export interface AudioTestKeyParams {
+  provider: CloudAudioProviderId;
+  key?: string | null;
+}
+
+export interface AudioProviderParams {
+  request_key?: string | null;
+  provider: CloudAudioProviderId;
+}
+
+export interface AudioSaveServerParams {
+  request_key?: string | null;
+  address: string;
+  model: string;
+  key?: string | null;
+}
+
+export interface AudioRemoveServerParams {
+  request_key?: string | null;
+}
+
+export interface AudioKeyCheckView {
+  works: boolean;
+  said: string;
+}
+
+export interface AudioKeyResult {
+  works: boolean;
+  said: string;
+  audio: AudioView;
+}
+
 // atlas.api.contracts.auto_review: Settings → Auto-review's methods: the user's Auto Review rules,
 // read (auto_review.read) and changed by the user's own request (auto_review.add_rule, edit_rule,
 // remove_rule).
@@ -13280,6 +13364,104 @@ export interface VaultImportBackupResult {
   skipped: number;
 }
 
+// atlas.api.contracts.video: Settings › Models › Video on the wire: cloud video providers (native
+// and composite) plus a local model server, the active model, and key/server setup (`video.get`,
+// `.choose`, `.save_key`, `.test_key`, `.remove_key`, `.save_server`, `.remove_server`). Keys cross
+// the wire only into the engine and never come back.
+
+export type CloudVideoProviderId =
+  "gemini" | "openai" | "anthropic" | "openrouter" | "deepseek" | "kimi";
+
+export type VideoMode = "native" | "composite";
+
+export type VideoKeyFrom = "key_file" | "environment";
+
+/** A cloud video provider: where the user gets a key, and whether Atlas already holds one. */
+export interface VideoProviderView {
+  id: CloudVideoProviderId;
+  name: string;
+  keys_at: string;
+  key_from: VideoKeyFrom | null;
+}
+
+/** One cloud provider's video model entry in Settings › Models › Video. */
+export interface VideoModelView {
+  id: string;
+  name: string;
+  provider: VideoProviderView;
+  mode: VideoMode;
+  cannot: string;
+  model?: string;
+  models?: string[];
+}
+
+/** The user's local vision model server for offline video understanding. */
+export interface LocalVideoServerView {
+  address: string | null;
+  model: string | null;
+  key_from: VideoKeyFrom | null;
+  models?: string[];
+}
+
+/** Every cloud video provider, the optional local model server, and the active model id. */
+export interface VideoView {
+  chosen: string | null;
+  models: VideoModelView[];
+  server: LocalVideoServerView;
+}
+
+export type VideoGetParams = Record<string, never>;
+
+/**
+ * The video model id to activate (`gemini-3.1-pro`, `anthropic:claude-opus-5-5`, or
+ * `model-server:<model>`).
+ */
+export interface VideoModelParams {
+  request_key?: string | null;
+  model: string;
+}
+
+/** A cloud video provider's key (optional when already saved) and selected model. */
+export interface VideoSaveKeyParams {
+  request_key?: string | null;
+  provider: CloudVideoProviderId;
+  key?: string | null;
+  model?: string | null;
+}
+
+export interface VideoTestKeyParams {
+  provider: CloudVideoProviderId;
+  key?: string | null;
+}
+
+export interface VideoProviderParams {
+  request_key?: string | null;
+  provider: CloudVideoProviderId;
+}
+
+/** Local OpenAI-compatible model server address, model ID, and optional API key. */
+export interface VideoSaveServerParams {
+  request_key?: string | null;
+  address: string;
+  model: string;
+  key?: string | null;
+}
+
+export interface VideoRemoveServerParams {
+  request_key?: string | null;
+}
+
+export interface VideoKeyCheckView {
+  works: boolean;
+  said: string;
+}
+
+export interface VideoKeyResult {
+  works: boolean;
+  said: string;
+  video: VideoView;
+}
+
 // atlas.api.contracts.voice: WS /voice/dictate and /voice/compose: one take's frames, desktop →
 // server and back. A Compose press uses the same frames, its id as `take_id`, and sends no outcome.
 
@@ -13883,6 +14065,28 @@ export interface RpcMethods {
    * ended).
    */
   "atlas_mailbox.list": { params: AtlasMailboxListParams; result: AtlasMailboxList };
+  /** Listen to raw audio with this model from the next call on, no restart. */
+  "audio.choose": { params: AudioModelParams; result: AudioView };
+  /**
+   * Every native audio understanding provider (cloud and local server), whether its key is set, and
+   * the active model id. Never returns a key.
+   */
+  "audio.get": { params: AudioGetParams; result: AudioView };
+  /**
+   * Remove the provider's key from the key file and clear the active audio choice if it used it.
+   */
+  "audio.remove_key": { params: AudioProviderParams; result: AudioView };
+  /** Forget the configured local audio model server. */
+  "audio.remove_server": { params: AudioRemoveServerParams; result: AudioView };
+  /** Verify a cloud audio provider's key, save it in the shared key file, and select its model. */
+  "audio.save_key": { params: AudioSaveKeyParams; result: AudioKeyResult };
+  /**
+   * Verify a local OpenAI-compatible audio model server and activate it for offline audio
+   * understanding.
+   */
+  "audio.save_server": { params: AudioSaveServerParams; result: AudioKeyResult };
+  /** Check the typed or saved cloud audio key without changing settings. */
+  "audio.test_key": { params: AudioTestKeyParams; result: AudioKeyCheckView };
   /**
    * Save a rule the user typed in Settings to one list. The same words already in that list add
    * nothing; a rule with no words is refused (invalid params).
@@ -15042,6 +15246,34 @@ export interface RpcMethods {
   "vault.update": { params: VaultUpdateParams; result: VaultEntry };
   /** Replace a login with the user's edit of it; no password keeps the saved one. */
   "vault.update_login": { params: VaultUpdateLoginParams; result: VaultEntry };
+  /**
+   * Watch videos with this model from the next video on, no restart. Refused for an unknown model
+   * or one whose provider key or local server is missing.
+   */
+  "video.choose": { params: VideoModelParams; result: VideoView };
+  /**
+   * Every video understanding provider Atlas supports (cloud and local server), whether its key is
+   * set, and the active video model id. Never returns a key.
+   */
+  "video.get": { params: VideoGetParams; result: VideoView };
+  /**
+   * Remove the provider's key from the key file and clear the active choice if it used that key.
+   */
+  "video.remove_key": { params: VideoProviderParams; result: VideoView };
+  /** Forget the configured local video model server. */
+  "video.remove_server": { params: VideoRemoveServerParams; result: VideoView };
+  /**
+   * Verify the user's cloud key, store it in the shared key file if accepted, and optionally choose
+   * a model under that provider.
+   */
+  "video.save_key": { params: VideoSaveKeyParams; result: VideoKeyResult };
+  /**
+   * Verify a local OpenAI-compatible vision model server and activate it for offline video
+   * understanding.
+   */
+  "video.save_server": { params: VideoSaveServerParams; result: VideoKeyResult };
+  /** Check the typed or saved cloud key without modifying stored settings. */
+  "video.test_key": { params: VideoTestKeyParams; result: VideoKeyCheckView };
   /**
    * One stretch of a voice memo, spoken: made by Atlas's voice the first time it is asked for and
    * kept, so playing it again costs nothing. Refused (unavailable) when the voice can't speak it

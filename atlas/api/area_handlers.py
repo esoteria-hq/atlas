@@ -7,6 +7,7 @@ from atlas.api.approval_revise import REVISE_ANSWERS
 from atlas.api.artifacts import ARTIFACT_ANSWERS
 from atlas.api.atlas_balance_handlers import BALANCE_ANSWERS
 from atlas.api.atlas_mailbox_handlers import ATLAS_MAILBOX_ANSWERS
+from atlas.api.audio_handlers import AUDIO_ANSWERS
 from atlas.api.auto_review_handlers import AUTO_REVIEW_ANSWERS
 from atlas.api.auto_review_numbers_handlers import AUTO_REVIEW_NUMBERS_ANSWERS
 from atlas.api.brief_handlers import BRIEF_ANSWERS
@@ -79,6 +80,7 @@ from atlas.api.text_send_handlers import TEXT_SEND_ANSWERS
 from atlas.api.trail_handlers import TRAIL_ANSWERS
 from atlas.api.transcript_handlers import TRANSCRIPT_ANSWERS
 from atlas.api.vault_handlers import VAULT_ANSWERS
+from atlas.api.video_handlers import VIDEO_ANSWERS
 from atlas.api.voice_memos import VOICE_MEMO_ANSWERS
 from atlas.api.web_search_handlers import WEB_SEARCH_ANSWERS
 from atlas.api.webhook_handlers import WEBHOOK_ANSWERS
@@ -104,6 +106,8 @@ AREA_ANSWERS = (
     *MODEL_KEY_ANSWERS,
     *WEB_SEARCH_ANSWERS,
     *IMAGE_ANSWERS,
+    *VIDEO_ANSWERS,
+    *AUDIO_ANSWERS,
     *COMPOSE_ANSWERS,
     *CONNECT_CARD_ANSWERS,
     *COST_ANSWERS,

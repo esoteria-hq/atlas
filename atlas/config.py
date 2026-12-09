@@ -718,8 +718,12 @@ def speech_voice() -> str:
 
 
 def watches_videos() -> bool:
-    """Whether the key file holds the key of each video Subagent type's model: without it, the
-    types aren't offered and the main agent is told Atlas can't watch videos yet."""
+    """Whether Atlas has a ready video model: the user's configured Video model (cloud or local),
+    else each video Subagent type's default model in models.yaml when its key is present."""
+    from atlas import video_models
+
+    if video_models.chosen() is not None:
+        return video_models.in_use() is not None
     models = subagent_models()
     return all(
         kind in models and secret(API_KEYS.get(model_api(models[kind]), ""))

@@ -8,7 +8,7 @@ import sqlite3
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
-from atlas import config, image_models
+from atlas import audio_models, config, image_models, video_models
 from atlas.api.contracts.model_key import DataRecipient, RecipientName, SubscriptionName
 from atlas.harness.model_apis import GEMINI, api_of
 from atlas.integrations import blitz, perplexity_monitors, tavily, typesafe
@@ -106,9 +106,18 @@ def recipients(
         if kind in config.VIDEO_MODELS or (on and model == main):
             continue
         add(off_plan(_helper_model(model, main)), HELPERS)
-    if config.watches_videos():
+    if (video := video_models.in_use()) is not None:
+        if video.provider.id != "model-server":
+            add(video.provider.id, VIDEOS)
+    elif config.watches_videos():
         for kind in config.VIDEO_MODELS:
             add(off_plan(models[kind]), VIDEOS)
+    if (
+        (audio := audio_models.in_use()) is not None
+        and audio.provider.id != "model-server"
+        and audio.provider.id in PROVIDERS
+    ):
+        add(audio.provider.id, "Audio files it listens to")
     for name, shown, gets, live in _SERVICES:
         if live():
             _join(found, name, shown, gets)
