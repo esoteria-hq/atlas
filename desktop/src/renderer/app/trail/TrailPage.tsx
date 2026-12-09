@@ -1,5 +1,5 @@
 // What Atlas did: the statement behind Home's month line, newest first by day, with Find.
-import { benefitsBehind, financialTally, moneyBasis, useFinancial } from "../../api/financial";
+import { benefitsBehind, financialTally, realizedBasis, useFinancial } from "../../api/financial";
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -62,7 +62,7 @@ export function TrailPage() {
   const { trail, records, said } = useTrailRead(find, offline);
   const previous = useTally();
   const financial = useFinancial();
-  const basis = financial ? moneyBasis(financial) : null;
+  const basis = financial ? realizedBasis(financial) : null;
   const tally = financial ? financialTally(basis?.figures ?? [], previous?.answers ?? 0) : previous;
   const behind =
     financial && (tab === "grow" || tab === "save")

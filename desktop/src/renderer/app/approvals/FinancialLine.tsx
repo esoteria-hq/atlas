@@ -16,6 +16,7 @@ export const hasFigure = (value: FinancialView): boolean =>
   value.eligible &&
   (value.category === "grow" || value.category === "save") &&
   value.amount_cents !== null &&
+  value.amount_cents !== 0 &&
   !!value.currency;
 
 export const financialAmount = (value: FinancialView): string =>

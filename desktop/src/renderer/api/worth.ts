@@ -75,6 +75,7 @@ export function worthOf(card: ApprovalCard): Worth | undefined {
       f.category === "answer" ||
       !f.category ||
       f.amount_cents === null ||
+      f.amount_cents === 0 ||
       !f.currency
     )
       return undefined;

@@ -1,6 +1,6 @@
 // Home: the greeting, the day's line and the ask box, then what stops Atlas and Today's output.
 import { useStore } from "@nanostores/react";
-import { financialWords, moneyBasis, moneyLine, useFinancial } from "../../api/financial";
+import { financialWords, moneyLine, realizedBasis, useFinancial } from "../../api/financial";
 import { BOOK, BookMark } from "../../components/book-mark";
 import { useTally } from "../../api/worth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -183,7 +183,7 @@ function FinancialLines() {
   const summary = useFinancial();
   const answers = useTally()?.answers ?? 0;
   const navigator = useNavigator();
-  const basis = summary ? moneyBasis(summary) : null;
+  const basis = summary ? realizedBasis(summary) : null;
   const books = basis
     ? (["grow", "save"] as const).filter((book) =>
         basis.figures.some((f) => f.book === book && f.amount_cents !== 0),
