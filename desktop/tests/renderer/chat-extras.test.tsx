@@ -59,6 +59,26 @@ describe("chat pieces that wait for the engine", () => {
     ]);
   });
 
+  it.each([
+    [1, 4],
+    [4, 1],
+    [1, 1],
+  ])("describes repeated chat filenames at %i KB and %i KB", async (first, second) => {
+    const { user } = await openAcme();
+    const picker = screen.getByLabelText("Files to attach");
+    await user.upload(picker, file("proof.txt", first, "text/plain"));
+    await user.upload(picker, file("proof.txt", second, "text/plain"));
+    await user.upload(picker, file("notes.txt", 2, "text/plain"));
+
+    const remove = screen.getAllByRole("button", { name: "Take proof.txt off the message" });
+    expect(remove).toHaveLength(2);
+    expect(remove[0]).toHaveAccessibleDescription(`${first} KB`);
+    expect(remove[1]).toHaveAccessibleDescription(`${second} KB`);
+    expect(
+      screen.getByRole("button", { name: "Take notes.txt off the message" }),
+    ).not.toHaveAccessibleDescription();
+  });
+
   it("files go on a message by +, paste or a drop, each with a way off, and go with it", async () => {
     const { user, engine } = await openAcme();
     await user.upload(screen.getByLabelText("Files to attach"), file("report.pdf"));
