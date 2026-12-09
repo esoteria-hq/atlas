@@ -648,7 +648,7 @@ it("shows the keys of a reply that failed, even while the job reads as working",
   const reply = (await within(sessionLog()).findByText(/model provider is unavailable/)).closest(
     "article[data-role='atlas']",
   ) as HTMLElement;
-  expect(within(reply).getByRole("button", { name: "Ask it again" })).toBeVisible();
+  expect(within(reply).getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
 const HELD = "Atlas will start on this once Forget everything has finished.";
