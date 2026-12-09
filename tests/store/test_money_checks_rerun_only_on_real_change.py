@@ -400,25 +400,73 @@ def test_a_change_that_woke_atlas_while_its_check_read_rechecks_it_even_if_found
         assert _revision(database, key) == before + 1
 
 
-def test_a_dismissed_or_sent_card_is_no_longer_rechecked() -> None:
+def test_dismissed_and_closed_sent_cards_do_not_recheck_while_open_sent_does() -> None:
     with closing(connect()) as database:
-        dismissed, sent = prepare(database), prepare(database, order="order-8")
+        dismissed = prepare(database)
+        sent_open = prepare(database, order="order-8")
+        sent_closed = prepare(database, order="order-9")
         apply(database, dismissed, finding(), evidence=_SAID)
-        apply(database, sent, finding(order="order-8"), evidence="order-8 pays 800 USD")
-        dismissed_id, sent_id = dismissed.split(":", 1)[1], sent.split(":", 1)[1]
+        apply(database, sent_open, finding(order="order-8"), evidence="order-8 pays 800 USD")
+        apply(
+            database,
+            sent_closed,
+            finding(order="order-9").model_copy(update={"goal_status": "achieved"}),
+            evidence="order-9 pays 800 USD",
+        )
+        dismissed_id = dismissed.split(":", 1)[1]
+        sent_open_id = sent_open.split(":", 1)[1]
+        sent_closed_id = sent_closed.split(":", 1)[1]
         approvals.dismiss(database, dismissed_id, now=NOW)
-        card = approvals.find_card(database, sent_id)
-        assert card is not None
-        approvals.start_sending(database, sent_id, card.payload, now=NOW)
-        approvals.finish(database, sent_id, "sent")
-        before = {key: _revision(database, key) for key in (dismissed, sent)}
+        for card_id in (sent_open_id, sent_closed_id):
+            card = approvals.find_card(database, card_id)
+            assert card is not None
+            approvals.start_sending(database, card_id, card.payload, now=NOW)
+            approvals.finish(database, card_id, "sent")
+        before = {key: _revision(database, key) for key in (dismissed, sent_open, sent_closed)}
         change = observations.Observation("mail.changed", "", "invoice-7", "v2", NOW + 60, {})
         _goes_ahead(database, _change(change, database))
-        assert {key: _revision(database, key) for key in (dismissed, sent)} == before
+        assert _revision(database, dismissed) == before[dismissed]
+        assert _revision(database, sent_closed) == before[sent_closed]
+        # Standalone sent card with an open Grow/Save benefit re-checks so realization can land.
+        assert _revision(database, sent_open) == before[sent_open] + 1
+        # Bringing back a dismissed card follows it again.
         approvals.undismiss(database, dismissed_id)
         again = observations.Observation("mail.changed", "", "invoice-7", "v3", NOW + 90, {})
         _goes_ahead(database, _change(again, database))
         assert _revision(database, dismissed) == before[dismissed] + 1
+
+
+def test_sent_answer_and_owned_sent_cards_are_not_rechecked() -> None:
+    from atlas.store import action_reviews
+    from atlas.store.financial_models import Assessment
+
+    with closing(connect()) as database:
+        sent_answer = prepare(database, order="order-ans")
+        sent_owned = prepare(database, order="order-own")
+        ans = Assessment.model_validate(
+            {
+                "category": "answer",
+                "reason": "Casual scheduling.",
+                "goal": "Pick lunch time",
+                "success_condition": "Time picked.",
+                "evidence": [{"source": "receipt", "quote": "order-ans lunch"}],
+            }
+        )
+        apply(database, sent_answer, ans, evidence="order-ans lunch")
+        apply(database, sent_owned, finding(order="order-own"), evidence="order-own pays 800 USD")
+        owner = woken(database)
+        owned_id = sent_owned.split(":", 1)[1]
+        ans_id = sent_answer.split(":", 1)[1]
+        action_reviews.bind(database, owned_id, owner)
+        for card_id in (ans_id, owned_id):
+            card = approvals.find_card(database, card_id)
+            assert card is not None
+            approvals.start_sending(database, card_id, card.payload, now=NOW)
+            approvals.finish(database, card_id, "sent")
+        before = {key: _revision(database, key) for key in (sent_answer, sent_owned)}
+        change = observations.Observation("mail.changed", "", "invoice-7", "v2", NOW + 60, {})
+        _goes_ahead(database, _change(change, database))
+        assert {key: _revision(database, key) for key in (sent_answer, sent_owned)} == before
 
 
 def test_an_atlas_card_the_user_dismissed_is_no_longer_rechecked() -> None:

@@ -22,7 +22,7 @@ from atlas.api.method_answers import answered_by
 from atlas.api.month_worth import this_month
 from atlas.harness.agent import Agent, Clock
 from atlas.memory.store import memory_snapshot, prompt_blocks
-from atlas.source_refs import read_sources
+from atlas.source_refs import SourceRef, read_sources
 from atlas.store import financial, financial_recovery, model_keys, round_started, tasks
 from atlas.store.db import transaction
 from atlas.store.financial_brief import brief
@@ -107,7 +107,7 @@ async def _evaluate(
             ref
             for material in source_context.get("source_material", [])
             for ref in read_sources(material.get("sources"))
-        )
+        ) + _approval_thread_refs(database, request)
         financial.remember(
             database, session, "context", context, clock().timestamp(), references[:32]
         )
@@ -157,6 +157,20 @@ async def _evaluate(
             "Financial research could not finish; it will retry.",
             clock().timestamp(),
         )
+
+
+def _approval_thread_refs(
+    database: sqlite3.Connection, request: dict[str, Any]
+) -> tuple[SourceRef, ...]:
+    if request.get("kind") != "approval":
+        return ()
+    row = database.execute(
+        "SELECT connection_id, json_extract(payload, '$.thread_id') FROM approvals WHERE id=?",
+        (request["card_id"],),
+    ).fetchone()
+    if not row or not row[0] or not isinstance(row[1], str) or not row[1]:
+        return ()
+    return (SourceRef(connection_id=str(row[0]), resource=row[1]),)
 
 
 FINANCIAL_ANSWERS = (answered_by(FINANCIAL_SUMMARY, summary),)

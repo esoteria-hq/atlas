@@ -186,3 +186,27 @@ def test_zero_cent_outcome_counts_as_answer_in_month_worth() -> None:
             (f"approval:{card.id}",),
         )
         assert month_worth.answers(database, month_of("2026-10", now=NOW, zone=UTC)) == 1
+
+
+def test_financial_context_reports_current_approval_status_for_sent_cards() -> None:
+    with closing(connect()) as database:
+        session = uuid.uuid4().hex
+        sessions.create_session(database, session, source="chat", model="test", now=NOW)
+        card = approvals.create_card(
+            database,
+            session_id=session,
+            tool_call_id="prepare",
+            connection_id=None,
+            account="user@example.test",
+            kind="email.send",
+            payload={"to": ["priya@acme.test"], "subject": "Pilot", "body": "Proposal for $3k"},
+            summary="Send pilot proposal",
+            now=NOW,
+        )
+        key = f"approval:{card.id}"
+        assert financial.context(database, key)["approval_status"] == "pending"
+        approvals.start_sending(database, card.id, card.payload, now=NOW + 10)
+        approvals.finish(database, card.id, "sent")
+        ctx = financial.context(database, key)
+        assert ctx["approval_status"] == "sent"
+        assert ctx["approval_decided_at"] == NOW + 10

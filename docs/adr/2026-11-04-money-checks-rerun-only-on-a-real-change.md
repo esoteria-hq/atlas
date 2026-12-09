@@ -49,8 +49,12 @@ card on every check-in and revived blocked cards, and a new email re-queued card
 Decision model or the Coordinator had let it through.
 
 Consequences: money that arrives after an approval card was sent is recognised through the Atlas
-card of the work that prepared it (its Open item's follow-through), not the sent card. An edit
-made in the same step as Approve isn't checked again, the card being decided by then.
+card of the work that prepared it (its Open item's follow-through), not the sent card. Amended
+2026-12-09: a standalone sent approval card (not owned by an Atlas card in `action_reviews`) whose
+benefit is an open Grow or Save outcome (`closed = 0`) still re-checks on an admitted external
+source change to its dependencies so realization can be recognized; once its outcome closes, or for
+Answer or dismissed cards, it stops being re-checked. An edit made in the same step as Approve
+isn't checked again, the card being decided by then.
 
 ## Considered options
 
