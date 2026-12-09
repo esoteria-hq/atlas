@@ -3,9 +3,20 @@ it: the notices each app's receivers refused, what readers passed over, Gaps, th
 what became of each, every Round slot and the other runs Atlas started itself."""
 
 import sqlite3
+from dataclasses import replace
 
 from atlas import trace_why
-from atlas.store import gaps, observations, passed_over, rounds, runs
+from atlas.store import (
+    card_dismissals,
+    gaps,
+    observations,
+    passed_over,
+    rounds,
+    runs,
+    tasks,
+    waits,
+    wake_up_ends,
+)
 from atlas.trace_view import came_to, when
 
 
@@ -26,20 +37,39 @@ def proactive(
             since=since,
         )
     ]
-    lines += trace_why.kept_lines(
+    kept = observations.kept(
         database,
-        observations.kept(
-            database,
-            sources=observations.SOURCES_OF.get(source) if source else None,
-            since=since,
-        ),
-        now=until,
+        sources=observations.SOURCES_OF.get(source) if source else None,
+        since=since,
     )
+    ends = wake_up_ends.of(database, [each.id for each in kept], now=until)
+    lines += [
+        (each.received_at, trace_why.kept_line(each, _check_end(database, each, end)))
+        for each in kept
+        if (end := ends.get(each.id)) is not None
+    ]
     if source is None:
         lines += _rounds(database, since, until) + _own_runs(database, since)
     lines = [(at, line) for at, line in lines if since <= at < until]
     lines.sort(key=lambda each: each[0])
     return "".join(line for _, line in lines) or "Nothing Atlas did on its own in that time.\n"
+
+
+def _check_end(
+    database: sqlite3.Connection, kept: observations.KeptMail, end: wake_up_ends.End
+) -> wake_up_ends.End:
+    if kept.source != "atlas.check" or end.task_id is None:
+        return end
+    task = tasks.find(database, end.task_id)
+    if task is None:
+        return end
+    if task.status == "waiting" and task.wait_reason == waits.ANSWER:
+        return replace(end, ending="waiting", why=waits.ANSWER, how=None)
+    if task.status == "stopped" and end.ending == "waiting" and end.why == waits.ANSWER:
+        dismissal = card_dismissals.find(database, task.id)
+        why = "withdrawn" if dismissal is not None and dismissal.withdrawn_reason else "stopped"
+        return replace(end, ending="dropped", why=why)
+    return end
 
 
 def _rounds(database: sqlite3.Connection, since: float, until: float) -> list[tuple[float, str]]:

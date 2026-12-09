@@ -20,7 +20,11 @@ A Wake-up's stage, observations and their admission, what an event's run reads, 
   its work or its helpers produced, as Home's Today's output reads them: `trail_cards`,
   `trail_reviewed`, each entry naming its task), told (its last run's Run outcome is card shown
   or held) or nothing (quiet, or its card refused). `atlas trace why` and `atlas trace proactive`
-  show it on each kept change, with the run to `atlas trace show`.
+  show it on each kept change, with the run to `atlas trace show`. For a Next check with a live
+  question, `atlas trace proactive` says `waiting: answer` instead of `done, asked`. If the task
+  stops at that question, it says `dropped: stopped`, or `dropped: withdrawn` if the dismissal
+  records a withdrawal. `atlas trace why` still says `done, asked` for a live question; the linked
+  run's historical ending in `atlas trace show` stays `waiting` on `answer`.
 - The Cards log (`store.cards_log`) reads what became of everything Atlas brought on its
   own from what is already stored, and keeps nothing: an Atlas card gets a line only when it was
   on screen on its own (a Finding with no draft of its work's, a question card, a stuck card),
