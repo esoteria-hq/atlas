@@ -22,6 +22,7 @@ from atlas.api.coding_job_actions import CODING_JOB_ACTION_ANSWERS
 from atlas.api.coding_job_cards import CODING_JOB_ANSWERS
 from atlas.api.compose_submit import COMPOSE_ANSWERS
 from atlas.api.connect_cards import CONNECT_CARD_ANSWERS
+from atlas.api.connection_handlers import CONNECTION_ANSWERS
 from atlas.api.costs import COST_ANSWERS
 from atlas.api.custom_mcp_handlers import MCP_ANSWERS
 from atlas.api.day_starters import STARTER_ANSWERS
@@ -106,6 +107,7 @@ AREA_ANSWERS = (
     *IMAGE_ANSWERS,
     *COMPOSE_ANSWERS,
     *CONNECT_CARD_ANSWERS,
+    *CONNECTION_ANSWERS,
     *COST_ANSWERS,
     *MCP_ANSWERS,
     *DESKTOP_ANSWERS,

@@ -33,14 +33,6 @@ from atlas.api.card_decisions import decide as _approval_decide
 from atlas.api.card_decisions import decide_all as _approval_decide_all
 from atlas.api.card_decisions import status as _approval_decision_status
 from atlas.api.card_lists import cards_waiting
-from atlas.api.connection_keys import SettingRefused, add_key, update_settings
-from atlas.api.connections import (
-    NoSuchConnection,
-    OnlyGoogleForgets,
-    connection_list,
-    remove_connection,
-)
-from atlas.api.connectors import connector_list
 from atlas.api.contracts.approval_email import (
     ApprovalOriginalParams,
     ApprovalOriginalResult,
@@ -56,19 +48,6 @@ from atlas.api.contracts.approvals import (
     ApprovalPictureResult,
 )
 from atlas.api.contracts.connection import PingParams, PingResult
-from atlas.api.contracts.connections import (
-    ConnectionAddKeyParams,
-    ConnectionAddKeyResult,
-    ConnectionListParams,
-    ConnectionListResult,
-    ConnectionRemoveParams,
-    ConnectionRemoveResult,
-    ConnectionStartParams,
-    ConnectionStartResult,
-    ConnectionUpdateParams,
-    ConnectionUpdateResult,
-)
-from atlas.api.contracts.connectors import ConnectorListParams, ConnectorListResult
 from atlas.api.contracts.registry import METHODS
 from atlas.api.contracts.registry_approvals import (
     APPROVAL_CARD_FILE,
@@ -81,14 +60,6 @@ from atlas.api.contracts.registry_approvals import (
     APPROVAL_THREAD,
 )
 from atlas.api.contracts.registry_chat import REPLY_RATE
-from atlas.api.contracts.registry_connections import (
-    CONNECTION_ADD_KEY,
-    CONNECTION_LIST,
-    CONNECTION_REMOVE,
-    CONNECTION_START,
-    CONNECTION_UPDATE,
-    CONNECTOR_LIST,
-)
 from atlas.api.contracts.registry_sessions import (
     PING,
     PROMPT_SUBMIT,
@@ -145,7 +116,7 @@ from atlas.api.recordings import RecordingProcessor
 from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
-from atlas.api.sign_ins import CantStart, NotSetUp, Refused, SignIns, return_address
+from atlas.api.sign_ins import SignIns
 from atlas.api.task_admission import take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
@@ -496,74 +467,6 @@ async def _session_delete(
     return SessionDeleteResult()
 
 
-async def _connection_start(
-    connection: RpcConnection, params: ConnectionStartParams
-) -> ConnectionStartResult:
-    providers, sign_ins = connection.accounts.providers, connection.accounts.sign_ins
-    try:
-        back = return_address(providers, params.provider, connection.public_url, params.relay_port)
-        started = await sign_ins.start(
-            params.provider, back, params.settings, login_hint=params.login_hint
-        )
-    except (NotSetUp, Refused) as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    except CantStart as error:
-        raise RpcError(RpcErrorCode.INTERNAL_ERROR, str(error)) from error
-    return started.result()
-
-
-async def _connection_add_key(
-    connection: RpcConnection, params: ConnectionAddKeyParams
-) -> ConnectionAddKeyResult:
-    accounts = connection.accounts
-    now = accounts.clock().timestamp()
-    return await add_key(connection.database, accounts.providers, params, now=now)
-
-
-async def _connection_update(
-    connection: RpcConnection, params: ConnectionUpdateParams
-) -> ConnectionUpdateResult:
-    try:
-        updated = update_settings(connection.database, params.connection_id, params.settings)
-    except (NoSuchConnection, SettingRefused) as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    return ConnectionUpdateResult(connection=updated)
-
-
-async def _connection_list(
-    connection: RpcConnection, _: ConnectionListParams
-) -> ConnectionListResult:
-    accounts = connection.accounts
-    return connection_list(connection.database, accounts.providers, accounts.sign_ins)
-
-
-async def _connector_list(connection: RpcConnection, _: ConnectorListParams) -> ConnectorListResult:
-    return connector_list(
-        connection.database,
-        connection.accounts.providers,
-        now=connection.accounts.clock().timestamp(),
-        own_app_return=sign_in_return.own_app_return(connection.public_url),
-    )
-
-
-async def _connection_remove(
-    connection: RpcConnection, params: ConnectionRemoveParams
-) -> ConnectionRemoveResult:
-    try:
-        accounts = connection.accounts
-        await remove_connection(
-            connection.database,
-            accounts.providers,
-            params.connection_id,
-            now=accounts.clock().timestamp(),
-            before_sign_out=accounts.instant.remove if accounts.instant else None,
-            forget=params.forget,
-        )
-    except (NoSuchConnection, OnlyGoogleForgets) as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    return ConnectionRemoveResult()
-
-
 async def _approval_list(
     connection: RpcConnection, params: ApprovalListParams
 ) -> ApprovalListResult:
@@ -651,12 +554,6 @@ _ANSWERS = (
     answered_by(REPLY_RATE, _reply_rate),
     answered_by(SESSION_SEARCH, _session_search),
     answered_by(SESSION_DELETE, _session_delete),
-    answered_by(CONNECTION_START, _connection_start),
-    answered_by(CONNECTION_ADD_KEY, _connection_add_key),
-    answered_by(CONNECTION_UPDATE, _connection_update),
-    answered_by(CONNECTION_LIST, _connection_list),
-    answered_by(CONNECTOR_LIST, _connector_list),
-    answered_by(CONNECTION_REMOVE, _connection_remove),
     answered_by(APPROVAL_LIST, _approval_list),
     answered_by(APPROVAL_DECIDE, _approval_decide),
     answered_by(APPROVAL_DECIDE_ALL, _approval_decide_all),

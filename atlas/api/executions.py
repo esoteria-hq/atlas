@@ -498,7 +498,7 @@ async def chat_context(connection: Connection, task_id: str | None) -> ChatCardC
     )
 
 
-def attached_card(database: sqlite3.Connection, task_id: str) -> AttachedCard | None:
+def _attached_card(database: sqlite3.Connection, task_id: str) -> AttachedCard | None:
     """Compact summary of an execution card attached to a chat message; None if no longer kept."""
     card = execution_cards.find(database, task_id)
     if card is None:
@@ -559,7 +559,7 @@ def with_attached_cards(
         for message in messages
         if message.role == "user"
         and message.display_metadata.execution_id
-        and (card := attached_card(database, message.display_metadata.execution_id))
+        and (card := _attached_card(database, message.display_metadata.execution_id))
     }
     if not attached:
         return shown
