@@ -4,6 +4,7 @@ from boundary_moves import (
     CLOUD_PYPROJECT,
     DESKTOP_LEFT_OFF,
     DESKTOP_LINT_CONFIG,
+    DESKTOP_OXLINTRC,
     problems,
 )
 
@@ -132,6 +133,49 @@ def test_adding_a_file_to_desktop_reads_again_requires_an_adr(tmp_path: Path) ->
                 ]
             },
             frozenset({adr}),
+        )
+        == []
+    )
+
+
+def test_loosening_desktop_import_boundaries_requires_an_adr(tmp_path: Path) -> None:
+    old = (
+        "// generated\n"
+        '{"overrides": [{"files": ["src/shared/**/*.ts"], "rules": {"no-restricted-imports": '
+        '["error", {"patterns": [{"regex": "^(?:\\\\.\\\\./)+main(?:/|$)", '
+        '"message": "no main"}]}]}}]}\n'
+    )
+    loosened = (
+        "// generated\n"
+        '{"overrides": [{"files": ["src/shared/**/*.ts"], "rules": {"no-restricted-imports": '
+        '["error", {"patterns": []}]}}]}\n'
+    )
+    _write(tmp_path, DESKTOP_OXLINTRC, loosened)
+    found = problems(
+        tmp_path,
+        lambda p: old if p == DESKTOP_OXLINTRC else "",
+        {DESKTOP_OXLINTRC},
+        {},
+        frozenset(),
+    )
+    assert len(found) == 1
+    assert DESKTOP_OXLINTRC in found[0]
+    assert "src/shared/**/*.ts" in found[0]
+
+    tighter = (
+        "// generated\n"
+        '{"overrides": [{"files": ["src/shared/**/*.ts"], "rules": {"no-restricted-imports": '
+        '["error", {"patterns": [{"regex": "^(?:\\\\.\\\\./)+main(?:/|$)", "message": "no main"}, '
+        '{"regex": "^(?:\\\\.\\\\./)+renderer(?:/|$)", "message": "no renderer"}]}]}}]}\n'
+    )
+    _write(tmp_path, DESKTOP_OXLINTRC, tighter)
+    assert (
+        problems(
+            tmp_path,
+            lambda p: old if p == DESKTOP_OXLINTRC else "",
+            {DESKTOP_OXLINTRC},
+            {},
+            frozenset(),
         )
         == []
     )

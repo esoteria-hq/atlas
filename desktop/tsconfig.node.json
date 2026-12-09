@@ -9,6 +9,7 @@
     "types": ["node"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
     "isolatedModules": true,
     "skipLibCheck": true
   },

@@ -36,7 +36,11 @@ def seed(count: int) -> None:
             with db.transaction(database):
                 session_id = uuid.uuid4().hex
                 sessions.create_session(
-                    database, session_id, source="chat", model=config.language_model().model, now=now
+                    database,
+                    session_id,
+                    source="chat",
+                    model=config.language_model().model,
+                    now=now,
                 )
                 sessions.set_title(database, session_id, f"Discarded demo {number}", source="rep")
                 asked = sessions.add_message(
@@ -73,7 +77,9 @@ def read() -> None:
         rows = database.execute(
             "SELECT id, state, cleanup_pending, detail FROM demonstrations ORDER BY id"
         ).fetchall()
-    print(json.dumps([dict(zip(("id", "state", "owed", "detail"), row)) for row in rows]))
+    print(
+        json.dumps([dict(zip(("id", "state", "owed", "detail"), row, strict=True)) for row in rows])
+    )
 
 
 if sys.argv[1:] == ["--read"]:

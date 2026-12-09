@@ -14,6 +14,7 @@ pass without one.
 from __future__ import annotations
 
 import ast
+import json
 import re
 import tomllib
 from collections.abc import Callable
@@ -26,6 +27,7 @@ CLOUD_PYPROJECT = "cloud_computer/pyproject.toml"
 TASKS = "scripts/check_background_tasks.py"
 DESKTOP_LEFT_OFF = "desktop/lint/left-off.mjs"
 DESKTOP_LINT_CONFIG = "desktop/lint/config.mjs"
+DESKTOP_OXLINTRC = "desktop/.oxlintrc.json"
 ADRS = "docs/adr/"
 FIX = (
     "moves an enforced boundary: name the ADR that covers each on a line this change adds within "
@@ -95,6 +97,8 @@ def problems(
     ):
         if js_path in changed and (was := old_text(js_path)):
             found += _js_object_keys_added(js_path, kind, const_name, was, _read(root / js_path))
+    if DESKTOP_OXLINTRC in changed and (was := old_text(DESKTOP_OXLINTRC)):
+        found += _desktop_import_boundaries_loosened(was, _read(root / DESKTOP_OXLINTRC))
     bare: dict[tuple[str, str], list[str]] = {}
     for loosening in found:
         lines = [(n, text) for n, text in added.get(loosening.path, []) if n in loosening.lines]
@@ -312,6 +316,103 @@ def _js_object_keys_added(
     before = _js_object_keys(was, const_name)
     after = _js_object_keys(now, const_name)
     return [Loosening(path, kind, key, after[key]) for key in sorted(after.keys() - before.keys())]
+
+
+def _oxlint_import_restrictions(text: str) -> dict[str, dict[str, bool]]:
+    """Map each file glob in `.oxlintrc.json`'s `no-restricted-imports` overrides to its banned
+    target tokens (`target -> allow_type_imports`, False being stricter than True)."""
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("//"))
+    try:
+        parsed: object = json.loads(body)
+    except ValueError:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    overrides: object = cast(dict[str, object], parsed).get("overrides", [])
+    if not isinstance(overrides, list):
+        return {}
+    by_glob: dict[str, dict[str, bool]] = {}
+    for entry in cast(list[object], overrides):
+        if not isinstance(entry, dict):
+            continue
+        item = cast(dict[str, object], entry)
+        rules: object = item.get("rules")
+        files: object = item.get("files")
+        if not isinstance(rules, dict) or not isinstance(files, list):
+            continue
+        rule: object = cast(dict[str, object], rules).get("no-restricted-imports")
+        if rule is None:
+            continue
+        tokens = _restriction_tokens(rule)
+        for glob in cast(list[object], files):
+            if isinstance(glob, str):
+                by_glob[glob] = tokens
+    return by_glob
+
+
+def _restriction_tokens(rule: object) -> dict[str, bool]:
+    tokens: dict[str, bool] = {}
+    if not isinstance(rule, list) or len(cast(list[object], rule)) < 2:
+        return tokens
+    config: object = cast(list[object], rule)[1]
+    if not isinstance(config, dict):
+        return tokens
+    cfg = cast(dict[str, object], config)
+    for path_item in (
+        cast(list[object], cfg.get("paths", [])) if isinstance(cfg.get("paths"), list) else []
+    ):
+        if isinstance(path_item, str):
+            tokens[f"path:{path_item}"] = False
+        elif isinstance(path_item, dict):
+            p = cast(dict[str, object], path_item)
+            name = str(p.get("name", ""))
+            names = p.get("importNames")
+            if isinstance(names, list):
+                for imp in cast(list[object], names):
+                    tokens[f"path:{name}:{imp}"] = False
+            else:
+                tokens[f"path:{name}"] = False
+    for pat_item in (
+        cast(list[object], cfg.get("patterns", [])) if isinstance(cfg.get("patterns"), list) else []
+    ):
+        if not isinstance(pat_item, dict):
+            continue
+        p = cast(dict[str, object], pat_item)
+        allow_types = bool(p.get("allowTypeImports", False))
+        if isinstance(p.get("regex"), str):
+            key = f"regex:{p['regex']}"
+            tokens[key] = tokens.get(key, True) and allow_types
+        if isinstance(p.get("group"), list):
+            for grp in cast(list[object], p["group"]):
+                key = f"group:{grp}"
+                tokens[key] = tokens.get(key, True) and allow_types
+    return tokens
+
+
+def _desktop_import_boundaries_loosened(was: str, now: str) -> list[Loosening]:
+    """Flag any `no-restricted-imports` glob in `desktop/.oxlintrc.json` that dropped or weakened
+    a restriction."""
+    before = _oxlint_import_restrictions(was)
+    after = _oxlint_import_restrictions(now)
+    found: list[Loosening] = []
+    for glob, old_tokens in sorted(before.items()):
+        if not old_tokens:
+            continue
+        new_tokens = after.get(glob, {})
+        weakened = any(
+            token not in new_tokens or (not old_allow and new_tokens[token])
+            for token, old_allow in old_tokens.items()
+        )
+        if weakened:
+            found.append(
+                Loosening(
+                    DESKTOP_OXLINTRC,
+                    "the desktop's no-restricted-imports boundaries",
+                    glob,
+                    range(0),
+                )
+            )
+    return found
 
 
 def _ownerless_added(was: str, now: str) -> list[Loosening]:

@@ -76,8 +76,8 @@ describe("pictures", () => {
   it("show small in the answer, and open large in the middle of the window", async () => {
     const create = vi.fn(() => "blob:acme-sales");
     class PreviewURL extends URL {
-      static createObjectURL = create;
-      static revokeObjectURL = vi.fn();
+      static override createObjectURL = create;
+      static override revokeObjectURL = vi.fn();
     }
     vi.stubGlobal("URL", PreviewURL);
     try {

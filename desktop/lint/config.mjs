@@ -9,6 +9,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BASE, HOOKS, JS_RULES, NOT_NEEDED_EFFECTS, TYPED } from "./base-rules.mjs";
+import {
+  CONTRACT_LAYERS,
+  MAIN_LAYERS,
+  MAIN_PROVIDER_DIRS,
+  MAIN_PROVIDER_LAYERS,
+  PRELOAD_LAYERS,
+  RENDERER_COMPONENT_LAYERS,
+  RENDERER_LIB_LAYERS,
+  RENDERER_UI_LAYERS,
+  SHARED_LAYERS,
+} from "./layer-rules.mjs";
 import { LEFT_OFF } from "./left-off.mjs";
 
 const DESKTOP = join(import.meta.dirname, "..");
@@ -489,14 +500,40 @@ const config = {
     { files: ["web/**/*.{ts,tsx}", "preview/**/*.{ts,tsx}"], rules: imports(ICONS) },
     { files: RENDERER, rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES) },
     {
+      files: ["src/renderer/lib/**/*.{ts,tsx}"],
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_LIB_LAYERS),
+    },
+    {
+      files: ["src/renderer/components/**/*.{ts,tsx}"],
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_COMPONENT_LAYERS),
+    },
+    {
+      files: ["src/renderer/components/ui/**/*.{ts,tsx}"],
+      rules: imports(
+        RENDERER_WORLDS,
+        RENDERER_MAIN,
+        ICONS,
+        EDGE_TYPES,
+        RENDERER_COMPONENT_LAYERS,
+        RENDERER_UI_LAYERS,
+      ),
+    },
+    {
       files: PAGE_FOLDERS.map((page) => `src/renderer/app/${page}/**/*.{ts,tsx}`),
       rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, PAGE_FOLDER_IMPORTS),
     },
-    { files: ["src/main/**/*.ts", "src/preload/*.ts"], rules: imports(EDGE_IPC) },
-    { files: ["src/main/answer.ts", "src/preload/index.ts"], rules: imports() },
-    { files: ["src/preload/edge.ts"], rules: imports(EDGE_WORLDS, EDGE_IPC) },
-    { files: ["src/preload/edges/**/*.ts"], rules: imports(EDGE_WORLDS) },
-    { files: ["src/shared/**/*.ts"], rules: imports(SHARED_WORLDS) },
+    { files: ["src/main/**/*.ts"], rules: imports(EDGE_IPC, MAIN_LAYERS) },
+    {
+      files: MAIN_PROVIDER_DIRS.map((dir) => `src/main/${dir}/**/*.ts`),
+      rules: imports(EDGE_IPC, MAIN_LAYERS, MAIN_PROVIDER_LAYERS),
+    },
+    { files: ["src/main/answer.ts"], rules: imports(MAIN_LAYERS) },
+    { files: ["src/preload/*.ts"], rules: imports(EDGE_IPC, PRELOAD_LAYERS) },
+    { files: ["src/preload/index.ts"], rules: imports(PRELOAD_LAYERS) },
+    { files: ["src/preload/edge.ts"], rules: imports(EDGE_WORLDS, EDGE_IPC, PRELOAD_LAYERS) },
+    { files: ["src/preload/edges/**/*.ts"], rules: imports(EDGE_WORLDS, PRELOAD_LAYERS) },
+    { files: ["src/shared/**/*.ts"], rules: imports(SHARED_WORLDS, SHARED_LAYERS) },
+    { files: ["src/contract/**/*.ts"], rules: imports(CONTRACT_LAYERS) },
     ...declaredGlobals(),
   ],
 };

@@ -735,4 +735,22 @@ describe("waits in tests", () => {
       ),
     ).toEqual([]);
   });
+
+  it("refuse desktop internal layer crossings", async () => {
+    expect(
+      await said("src/shared/probe.ts", 'import { x } from "../main/index";\nexport { x };\n'),
+    ).toContainEqual(expect.stringMatching(/^no-restricted-imports:/));
+    expect(
+      await said(
+        "src/renderer/lib/probe.ts",
+        'import { x } from "../app/MainWindow";\nexport { x };\n',
+      ),
+    ).toContainEqual(expect.stringMatching(/^no-restricted-imports:/));
+    expect(
+      await said(
+        "src/main/imessage/probe.ts",
+        'import { app } from "electron";\nexport { app };\n',
+      ),
+    ).toContainEqual(expect.stringMatching(/^no-restricted-imports:/));
+  });
 });

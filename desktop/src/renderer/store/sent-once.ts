@@ -18,7 +18,7 @@ export class NotSent extends NeverReceived {
 /** Atlas couldn't say whether the message landed (asking failed with `cause`): its fate is
  * unknown, so it is neither refused nor not sent. */
 export class Unconfirmed extends Error {
-  constructor(readonly cause: unknown) {
+  constructor(override readonly cause: unknown) {
     super("Atlas couldn't say whether it received the message.");
     this.name = "Unconfirmed";
   }

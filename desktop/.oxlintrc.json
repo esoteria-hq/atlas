@@ -1230,6 +1230,151 @@
       }
     },
     {
+      "files": ["src/renderer/lib/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "The renderer runs in a web page: do Node's work in src/main and reach it through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "regex": "^(?:\\.\\./)+main(?:/|$)",
+                "message": "The renderer never imports from src/main/: put shared types or helpers in src/shared/, or expose main's capability through window.atlas (src/preload/edges/)."
+              },
+              {
+                "group": [
+                  "lucide",
+                  "lucide-react",
+                  "lucide-react/*",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@radix-ui/react-icons",
+                  "@tabler/icons-react"
+                ],
+                "message": "Icons are old Atlas's set: draw one with Icon (src/renderer/components/icon.tsx), adding its path to PATHS there when it is new."
+              },
+              {
+                "group": ["**/preload/edge", "**/preload/edges/*"],
+                "allowTypeImports": true,
+                "message": "The renderer takes only an edge's types (import type): what it builds is window.atlas, which the preload makes from it."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:store|api|components|app|preload|canvas)(?:/|$)",
+                "message": "src/renderer/lib is a pure leaf inside renderer: never import store, api, components, app, preload, or canvas."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/components/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "The renderer runs in a web page: do Node's work in src/main and reach it through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "regex": "^(?:\\.\\./)+main(?:/|$)",
+                "message": "The renderer never imports from src/main/: put shared types or helpers in src/shared/, or expose main's capability through window.atlas (src/preload/edges/)."
+              },
+              {
+                "group": [
+                  "lucide",
+                  "lucide-react",
+                  "lucide-react/*",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@radix-ui/react-icons",
+                  "@tabler/icons-react"
+                ],
+                "message": "Icons are old Atlas's set: draw one with Icon (src/renderer/components/icon.tsx), adding its path to PATHS there when it is new."
+              },
+              {
+                "group": ["**/preload/edge", "**/preload/edges/*"],
+                "allowTypeImports": true,
+                "message": "The renderer takes only an edge's types (import type): what it builds is window.atlas, which the preload makes from it."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:app|canvas)(?:/|$)",
+                "message": "src/renderer/components stays reusable: never import page code under src/renderer/app or canvas."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/components/ui/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "The renderer runs in a web page: do Node's work in src/main and reach it through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "regex": "^(?:\\.\\./)+main(?:/|$)",
+                "message": "The renderer never imports from src/main/: put shared types or helpers in src/shared/, or expose main's capability through window.atlas (src/preload/edges/)."
+              },
+              {
+                "group": [
+                  "lucide",
+                  "lucide-react",
+                  "lucide-react/*",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@radix-ui/react-icons",
+                  "@tabler/icons-react"
+                ],
+                "message": "Icons are old Atlas's set: draw one with Icon (src/renderer/components/icon.tsx), adding its path to PATHS there when it is new."
+              },
+              {
+                "group": ["**/preload/edge", "**/preload/edges/*"],
+                "allowTypeImports": true,
+                "message": "The renderer takes only an edge's types (import type): what it builds is window.atlas, which the preload makes from it."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:app|canvas)(?:/|$)",
+                "message": "src/renderer/components stays reusable: never import page code under src/renderer/app or canvas."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:app|api|store|shared|contract|preload)(?:/|$)",
+                "message": "src/renderer/components/ui holds pure UI primitives: never import app, api, store, shared, contract, or preload."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": [
         "src/renderer/app/access/**/*.{ts,tsx}",
         "src/renderer/app/approvals/**/*.{ts,tsx}",
@@ -1369,7 +1514,7 @@
       }
     },
     {
-      "files": ["src/main/**/*.ts", "src/preload/*.ts"],
+      "files": ["src/main/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -1381,14 +1526,117 @@
                 "message": "Only answer() (src/main/answer.ts) and the preload (src/preload/index.ts) use Electron's IPC: declare the call in its feature's edge under src/preload/edges/ and answer it with answer(edge, { member: handler }), or tell a window with tell(). Import the other names you use by name (import { app } from \"electron\")."
               }
             ],
-            "patterns": []
+            "patterns": [
+              {
+                "regex": "^(?:\\.\\./)+(?:renderer|canvas)(?:/|$)",
+                "message": "src/main never imports renderer or canvas code: put shared helpers in src/shared/."
+              }
+            ]
           }
         ]
       }
     },
     {
-      "files": ["src/main/answer.ts", "src/preload/index.ts"],
-      "rules": { "no-restricted-imports": "off" }
+      "files": [
+        "src/main/apple-mail/**/*.ts",
+        "src/main/apple-notes/**/*.ts",
+        "src/main/coding-jobs/**/*.ts",
+        "src/main/coding-tool-setup/**/*.ts",
+        "src/main/imessage/**/*.ts",
+        "src/main/mac-apps/**/*.ts",
+        "src/main/mac-commands/**/*.ts",
+        "src/main/mac-contacts/**/*.ts",
+        "src/main/mac-files/**/*.ts",
+        "src/main/obsidian/**/*.ts",
+        "src/main/project-folders/**/*.ts",
+        "src/main/glances/**/*.ts",
+        "src/main/mac-route/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "electron",
+                "importNames": ["ipcMain", "ipcRenderer", "default"],
+                "message": "Only answer() (src/main/answer.ts) and the preload (src/preload/index.ts) use Electron's IPC: declare the call in its feature's edge under src/preload/edges/ and answer it with answer(edge, { member: handler }), or tell a window with tell(). Import the other names you use by name (import { app } from \"electron\")."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(?:\\.\\./)+(?:renderer|canvas)(?:/|$)",
+                "message": "src/main never imports renderer or canvas code: put shared helpers in src/shared/."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "Main device providers stay headless and Electron-free: inject desktop callbacks from main root."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:windows|capsule|tray|app-menu|index|compose|dictate|meetings|self-hosting)(?:/|$)",
+                "message": "Main device providers never import Electron UI shells or sibling desktop subsystems."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/main/answer.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "regex": "^(?:\\.\\./)+(?:renderer|canvas)(?:/|$)",
+                "message": "src/main never imports renderer or canvas code: put shared helpers in src/shared/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/preload/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "electron",
+                "importNames": ["ipcMain", "ipcRenderer", "default"],
+                "message": "Only answer() (src/main/answer.ts) and the preload (src/preload/index.ts) use Electron's IPC: declare the call in its feature's edge under src/preload/edges/ and answer it with answer(edge, { member: handler }), or tell a window with tell(). Import the other names you use by name (import { app } from \"electron\")."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(?:\\.\\./)+(?:main|renderer|canvas)(?:/|$)",
+                "message": "src/preload only talks to src/shared and src/contract: never import main, renderer, or canvas."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/preload/index.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "regex": "^(?:\\.\\./)+(?:main|renderer|canvas)(?:/|$)",
+                "message": "src/preload only talks to src/shared and src/contract: never import main, renderer, or canvas."
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "files": ["src/preload/edge.ts"],
@@ -1411,6 +1659,10 @@
               {
                 "group": ["electron", "electron/*"],
                 "message": "An edge builds into the renderer's program too: a custom part reaches Electron through the Pipe it is given (src/preload/edge.ts, custom)."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:main|renderer|canvas)(?:/|$)",
+                "message": "src/preload only talks to src/shared and src/contract: never import main, renderer, or canvas."
               }
             ]
           }
@@ -1432,6 +1684,10 @@
               {
                 "group": ["electron", "electron/*"],
                 "message": "An edge builds into the renderer's program too: a custom part reaches Electron through the Pipe it is given (src/preload/edge.ts, custom)."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:main|renderer|canvas)(?:/|$)",
+                "message": "src/preload only talks to src/shared and src/contract: never import main, renderer, or canvas."
               }
             ]
           }
@@ -1453,6 +1709,32 @@
               {
                 "group": ["electron", "electron/*"],
                 "message": "src/shared builds into both main and the renderer, which has no Electron: take what it needs from Electron as a parameter, and leave the Electron call to main."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:main|renderer|canvas)(?:/|$)",
+                "message": "src/shared is a leaf shared by main and renderer: never import main, renderer, or canvas."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:preload)(?:/|$)",
+                "allowTypeImports": true,
+                "message": "src/shared may only use `import type` from src/preload."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/contract/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "regex": "^(?:\\.\\./)+(?:main|renderer|preload|canvas)(?:/|$)",
+                "message": "src/contract is a leaf layer: only src/shared may be imported here."
               }
             ]
           }
