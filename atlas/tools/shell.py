@@ -369,8 +369,8 @@ _RUNS = (
     " asked for it.\n\n"
     "- Do not truncate output with `head`, `tail`, or `sed -n` solely to limit its size;"
     " large output comes back as its start and end and is saved whole in saved/ for Read.\n"
-    "- Run independent commands as parallel Shell calls. Chain dependent commands with"
-    " `&&`.\n\n"
+    "- Start independent long-running commands in the background with `block_until_ms: 0`."
+    " Chain dependent commands with `&&`.\n\n"
 )
 _ON_A_MACHINE = (
     "Omit machineId to run on your cloud computer. To run on one of the user's computers"

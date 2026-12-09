@@ -589,8 +589,20 @@ async def _tool_round(
         if len(batch) > 1:
             for call in batch:
                 yield tool_start(call, at=run.now())
+            parked = False
             async for event in together([run_tool(run, call, offered) for call in batch]):
                 yield event
+                parked = parked or (isinstance(event, ToolComplete) and event.parks)
+            if parked:
+                for event in stopped_calls.not_run(
+                    run,
+                    reply.tool_calls[index:],
+                    stopped_calls.PARKED,
+                    summary=stopped_calls.NOT_RUN_PARKED,
+                ):
+                    yield event
+                yield MessageComplete("yielded", "", usage=total, parked=True)
+                return
             continue
         [tool_call] = batch
         name, arguments = concrete_call(tool_call.name, tool_call.arguments)

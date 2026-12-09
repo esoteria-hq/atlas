@@ -12,9 +12,10 @@ import pytest
 
 from atlas.config import Efforts, LanguageModelConfig
 from atlas.harness.agent import Agent
-from atlas.harness.tool_batches import together
+from atlas.harness.tool_batches import batches, together
 from atlas.integrations.tavily import Found
 from atlas.store.db import connect
+from atlas.store.sessions import ToolCall as SessionToolCall
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.fakes.fake_tavily import KEY, FakeTavily
 
@@ -138,3 +139,38 @@ async def test_closing_a_batch_closes_every_call_still_running() -> None:
         assert await anext(stream) in {"search started", "page started"}
 
     assert sorted(closed) == ["page", "search"]
+
+
+def test_batches_group_adjacent_read_only_tools_and_keep_writes_separate() -> None:
+    calls = [
+        SessionToolCall("r1", "Read", '{"path": "notepad/a.md"}'),
+        SessionToolCall("m1", "SearchEmailThreads", '{"query": "Acme"}'),
+        SessionToolCall("s1", "Shell", '{"command": "ls"}'),
+        SessionToolCall("x1", "ReadRolodexFile", '{"path": "people/priya.md"}'),
+        SessionToolCall("c1", "ListCalendarEvents", "{}"),
+    ]
+
+    grouped = [[call.call_id for call in group] for group in batches(calls)]
+
+    assert grouped == [["r1", "m1"], ["s1"], ["x1", "c1"]]
+
+
+def test_batches_unwrap_dynamic_read_calls() -> None:
+    calls = [
+        SessionToolCall(
+            "d1",
+            "CallDynamicTool",
+            '{"namespace": "email", "toolName": "ReadEmailThread",'
+            ' "arguments": {"thread_id": "t1"}}',
+        ),
+        SessionToolCall(
+            "d2",
+            "CallDynamicTool",
+            '{"namespace": "slack", "toolName": "ReadSlackConversation",'
+            ' "arguments": {"channel_id": "C1"}}',
+        ),
+    ]
+
+    grouped = [[call.call_id for call in group] for group in batches(calls)]
+
+    assert grouped == [["d1", "d2"]]

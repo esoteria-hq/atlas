@@ -1,5 +1,5 @@
 """Which of the calls the model made in one step run at the same time: runs of calls that only read
-the web, each with nothing of its own to share (Hermes's `_plan_tool_batch_segments` and
+without mutating shared state (Hermes's `_plan_tool_batch_segments` and
 `_PARALLEL_SAFE_TOOLS`, `agent/tool_dispatch_helpers.py`)."""
 
 import asyncio
@@ -10,7 +10,43 @@ from typing import cast
 from atlas.store.sessions import ToolCall
 from atlas.tools.registry import concrete_call
 
-TOGETHER = frozenset({"WebSearch", "WebFetch"})
+TOGETHER = frozenset(
+    {
+        "WebSearch",
+        "WebFetch",
+        "Read",
+        "SearchFiles",
+        "SearchConnectedFiles",
+        "ReadConnectedFile",
+        "SearchComputerFiles",
+        "ListComputerFolder",
+        "SearchEmailThreads",
+        "ReadEmailThread",
+        "FindContacts",
+        "ListCalendarEvents",
+        "FindFreeTime",
+        "SearchSlack",
+        "ReadSlackConversation",
+        "FindSlackPeopleAndChannels",
+        "SearchLinear",
+        "ReadLinearIssue",
+        "ReadLinearProject",
+        "ListLinearComments",
+        "SearchNotion",
+        "ReadNotionPage",
+        "ListNotionBlocks",
+        "FindNotionRows",
+        "ListGitHubRepositories",
+        "ReadFigmaFile",
+        "ListFigmaFileItems",
+        "SearchRolodex",
+        "ReadRolodexFile",
+        "RecallMemory",
+        "SearchPastChats",
+        "ReadTranscript",
+        "GetDynamicTools",
+    }
+)
 
 
 def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
