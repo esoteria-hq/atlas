@@ -28,7 +28,8 @@ const textOf = (name: string) => FILES.find((file) => file.name === name)?.text 
 describe("one fresh-press guard per page", () => {
   it("every React root is a page that puts the guard on its window", () => {
     expect(named(/\bcreateRoot\(/)).toEqual(["canvas/runtime.tsx", "renderer/main.tsx"]);
-    expect(textOf("renderer/app/MainWindow.tsx")).toMatch(/guardKeys\(window\)/);
+    expect(textOf("renderer/app/MainWindow.tsx")).toMatch(/useGuardKeys\(\)/);
+    expect(textOf("renderer/components/fresh-press-guard.ts")).toMatch(/guardKeys\(window\)/);
     expect(textOf("renderer/app/capsule/Capsule.tsx")).toMatch(/guardKeys\(window\)/);
     expect(textOf("canvas/runtime.tsx")).toMatch(/guardKeys\(window\)/);
   });

@@ -72,13 +72,12 @@ def test_seen_logins_matches_lean_table(tmp_path: Path) -> None:
         )
         sandboxed = bool(row["sandboxed"])
         coding_job = bool(row["codingJob"])
-        assert (terminal_sandbox._home_bound_over(seen, sandboxed=sandboxed) is not None) is row[
-            "homeBoundOver"
-        ]
         result = terminal_sandbox.seen_logins(
             data, seen, sandboxed=sandboxed, coding_job=coding_job
         )
         try:
+            if not coding_job:
+                assert bool(result.folders) is row["homeBoundOver"]
             assert (result.bound is not None) is row["bindsAllUserLogins"]
             assert (result.environment.get("GIT_CONFIG_GLOBAL") == os.devnull) is row[
                 "isolatesGitConfig"

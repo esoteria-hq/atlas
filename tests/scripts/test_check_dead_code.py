@@ -1,6 +1,7 @@
+import subprocess
 from pathlib import Path
 
-from check_dead_code import unimported_modules, unused_added_definitions
+from check_dead_code import check_repo, unimported_modules, unused_added_definitions
 
 
 def _write(root: Path, rel: str, text: str) -> Path:
@@ -59,3 +60,30 @@ def test_existing_definitions_and_decorated_or_all_exported_definitions_are_not_
     _write(tmp_path, "atlas/feature.py", new)
 
     assert unused_added_definitions(tmp_path, lambda _: old, {"atlas/feature.py"}) == []
+
+
+def test_check_repo_flags_unimported_modules_and_unused_added_definitions(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "Test")
+    _write(tmp_path, "atlas/feature.py", "def existing() -> int:\n    return 1\n")
+    _write(tmp_path, "tests/test_feature.py", "from atlas.feature import existing\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    base = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    _write(
+        tmp_path,
+        "atlas/feature.py",
+        "def existing() -> int:\n    return 1\n\ndef unused_new() -> int:\n    return 2\n",
+    )
+    _write(tmp_path, "atlas/orphan.py", "VALUE = 1\n")
+
+    found = check_repo(tmp_path, base=base)
+    assert any("atlas/orphan.py:1:" in item for item in found)
+    assert any("atlas/feature.py:4: `unused_new`" in item for item in found)

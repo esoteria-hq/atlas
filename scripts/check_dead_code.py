@@ -1,6 +1,6 @@
 """Dead-code checks for the Python engine: unimported modules under `atlas/` (whole tree), and
 newly added public top-level functions or classes with no caller outside their defining file
-(changed files, called from `scripts/check_changes.py`).
+(changed files since `origin/main`).
 """
 
 from __future__ import annotations
@@ -165,9 +165,25 @@ def unused_added_definitions(
     return problems
 
 
+def check_repo(root: Path, base: str | None = None) -> list[str]:
+    """Run both whole-tree orphan module detection and changed-file unused-definition checks."""
+    found = unimported_modules(root)
+    import check_changes
+
+    repo = check_changes.Repo(root)
+    resolved = base or repo.base()
+    if resolved is not None:
+        changed = set(repo.git("diff", "--name-only", "--no-renames", resolved).splitlines())
+        untracked = set(repo.git("ls-files", "--others", "--exclude-standard").splitlines())
+        found += unused_added_definitions(
+            root, lambda path: repo.old_text(resolved, path), changed | untracked
+        )
+    return found
+
+
 def main() -> int:
     root = Path(__file__).resolve().parent.parent
-    found = unimported_modules(root)
+    found = check_repo(root)
     for problem in found:
         print(problem)
     if found:

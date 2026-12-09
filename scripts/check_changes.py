@@ -31,7 +31,6 @@ from pathlib import Path
 from typing import cast
 
 import boundary_moves
-import check_dead_code
 import comment_width
 import glossary_words
 import hand_rolled_waits
@@ -364,9 +363,6 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + _page_effect_problems(repo, base)
         + boundary_moves.problems(
             root, lambda path: repo.old_text(base, path), changed | set(added), added, adrs
-        )
-        + check_dead_code.unused_added_definitions(
-            root, lambda path: repo.old_text(base, path), changed | set(added)
         )
         + _desktop_unused_export_problems(root, base, changed | set(added))
     )

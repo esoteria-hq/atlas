@@ -104,11 +104,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     "{takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}",
     PRESS,
   ],
-  [
-    "app/home/home-parts.tsx",
-    "if (before) nextFrame(() => nextFrame(() => revealed(scope, before)?.focus()));",
-    FRAME,
-  ],
   ["app/home/home-parts.tsx", "row.current?.focus();", PRESS],
   [
     "app/first-launch/ChooseAi.tsx",
@@ -231,6 +226,11 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     "components/drawer.tsx",
     "if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus();",
     PRESS,
+  ],
+  [
+    "components/fold-row.tsx",
+    "if (before) nextFrame(() => nextFrame(() => revealed(scope, before)?.focus()));",
+    FRAME,
   ],
   ["components/long-list.tsx", "row?.focus();", LONG_LIST],
   ["components/open-layer.tsx", "back.current?.focus();", PRESS],
