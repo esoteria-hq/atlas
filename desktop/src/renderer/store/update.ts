@@ -116,3 +116,8 @@ export function useShownArrival(version: string | null): void {
     if (version) arrivalShown(version);
   }, [version, arrivalShown]);
 }
+
+/** Starts the desktop update store listener while mounted. */
+export function useStartUpdates(update: Pick<UpdateStore, "start">): void {
+  useEffect(() => update.start(), [update]);
+}

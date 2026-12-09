@@ -650,14 +650,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
           starting.delete(params.job_id);
         }
       },
-      "coding.reply": async ({
-        job_id,
-        prompt,
-        mode = "queue",
-        relay,
-        attachments,
-        secrets: given,
-      }) => {
+      "coding.reply": async ({ job_id, prompt, mode, relay, attachments, secrets: given }) => {
         const kept = found(job_id);
         kept.relay_url = relayed(job_id, relay) ?? kept.relay_url;
         if (relay?.wire) kept.relay_wire = relay.wire;

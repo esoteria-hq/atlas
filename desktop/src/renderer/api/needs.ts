@@ -271,9 +271,9 @@ export function needsOf({
   );
   const held = sorted.filter((need) => need.heldBy);
   if (!held.length) return sorted;
-  return sorted
-    .filter((need) => !need.heldBy)
-    .flatMap((need) => [need, ...held.filter((each) => each.heldBy === need.key)]);
+  return sorted.flatMap((need) =>
+    need.heldBy ? [] : [need, ...held.filter((each) => each.heldBy === need.key)],
+  );
 }
 
 /** The figure a need's row shows and the sort counts: a card group's total (`groupWorth`), never

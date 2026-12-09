@@ -79,7 +79,7 @@ describe("Spotlight", () => {
   });
 
   it("reads the pages Spotlight counts, leaving out the files it doesn't know", async () => {
-    const { run, runs } = programs(() => "15\0\0" + "3");
+    const { run, runs } = programs(() => ["15", "", "3"].join("\0"));
 
     const pages = await spotlight(run).pages(["/d/a.pdf", "/d/b.md", "/d/c.pdf"]);
 

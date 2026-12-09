@@ -198,7 +198,6 @@ export const LEFT_OFF = {
   "eslint/no-negated-condition": "pedantic: 74 findings, stricter than the desktop's style",
   "eslint/no-nested-ternary":
     "style: 393 findings, written the other way here (layout is bun fmt's)",
-  "eslint/no-new": "suspicious: 1 findings to fix first",
   "eslint/no-new-func": "style: 1 findings, written the other way here (layout is bun fmt's)",
   "eslint/no-param-reassign": "restriction: 10 findings, a ban on what the desktop uses on purpose",
   "eslint/no-plusplus": "restriction: 191 findings, a ban on what the desktop uses on purpose",
@@ -212,10 +211,8 @@ export const LEFT_OFF = {
   "eslint/no-undefined": "restriction: 1,624 findings, a ban on what the desktop uses on purpose",
   "eslint/no-underscore-dangle": "suspicious: 28 findings to fix first",
   "eslint/no-unmodified-loop-condition": "suspicious: 1 findings to fix first",
-  "eslint/no-unneeded-ternary": "suspicious: 1 findings to fix first",
   "eslint/no-use-before-define":
     "restriction: 2,279 findings, a ban on what the desktop uses on purpose",
-  "eslint/no-useless-concat": "suspicious: 1 findings to fix first",
   "eslint/no-useless-return": "pedantic: 2 findings, stricter than the desktop's style",
   "eslint/no-void": "restriction: 652 findings, a ban on what the desktop uses on purpose",
   "eslint/object-shorthand": "style: 10 findings, written the other way here (layout is bun fmt's)",
@@ -364,7 +361,6 @@ export const LEFT_OFF = {
   "node/no-unsupported-features/es-builtins": "14 findings, written the other way here",
   "node/no-unsupported-features/es-syntax": "68 findings, written the other way here",
   "node/no-unsupported-features/node-builtins": "48 findings, written the other way here",
-  "oxc/no-accumulating-spread": "perf: 2 findings to fix first",
   "oxc/no-async-await": "restriction: 6,422 findings, a ban on what the desktop uses on purpose",
   "oxc/no-map-spread": "perf: 39 findings to fix first",
   "oxc/no-optional-chaining":
@@ -485,7 +481,6 @@ export const LEFT_OFF = {
     "restriction: 8 findings, a ban on what the desktop uses on purpose",
   "typescript/no-magic-numbers":
     "14,680 findings, reported as eslint/no-magic-numbers, which is off for them",
-  "typescript/no-meaningless-void-operator": "correctness: 2 findings to fix first",
   "typescript/no-misused-promises": "pedantic: 7 findings, stricter than the desktop's style",
   "typescript/no-misused-spread": "correctness: 17 findings to fix first",
   "typescript/no-mixed-enums":
@@ -509,7 +504,6 @@ export const LEFT_OFF = {
     "type-aware: finds nothing today, but the rules that need types cost about a second together",
   "typescript/no-use-before-define":
     "2,279 findings, reported as eslint/no-use-before-define, which is off for them",
-  "typescript/no-useless-default-assignment": "correctness: 1 findings to fix first",
   "typescript/non-nullable-type-assertion-style":
     "restriction: 152 findings, a ban on what the desktop uses on purpose",
   "typescript/only-throw-error": "pedantic: 1 findings, stricter than the desktop's style",
@@ -584,7 +578,6 @@ export const LEFT_OFF = {
   "unicorn/no-negated-condition": "pedantic: 74 findings, stricter than the desktop's style",
   "unicorn/no-nested-ternary":
     "style: 317 findings, written the other way here (layout is bun fmt's)",
-  "unicorn/no-new-array": "correctness: 2 findings to fix first",
   "unicorn/no-null": "style: 6,010 findings, written the other way here (layout is bun fmt's)",
   "unicorn/no-object-as-default-parameter":
     "pedantic: 2 findings, stricter than the desktop's style",
@@ -607,7 +600,6 @@ export const LEFT_OFF = {
     "style: 784 findings, written the other way here (layout is bun fmt's)",
   "unicorn/prefer-add-event-listener": "suspicious: 27 findings to fix first",
   "unicorn/prefer-array-find": "perf: 31 findings to fix first",
-  "unicorn/prefer-array-flat-map": "perf: 2 findings to fix first",
   "unicorn/prefer-array-index-of":
     "style: 2 findings, written the other way here (layout is bun fmt's)",
   "unicorn/prefer-at": "pedantic: 8 findings, stricter than the desktop's style",
@@ -651,7 +643,6 @@ export const LEFT_OFF = {
     "style: 3 findings, written the other way here (layout is bun fmt's)",
   "unicorn/require-array-join-separator":
     "style: 2 findings, written the other way here (layout is bun fmt's)",
-  "unicorn/require-module-specifiers": "suspicious: 2 findings to fix first",
   "unicorn/require-post-message-target-origin": "suspicious: 5 findings to fix first",
   "unicorn/switch-case-braces":
     "style: 341 findings, written the other way here (layout is bun fmt's)",
@@ -719,5 +710,4 @@ export const LEFT_OFF = {
   "vitest/require-top-level-describe":
     "style: 1,462 findings, written the other way here (layout is bun fmt's)",
   "vitest/valid-expect": "correctness: 84 findings to fix first",
-  "vitest/valid-title": "correctness: 1 findings to fix first",
 };

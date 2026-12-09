@@ -40,7 +40,7 @@
     "src/renderer/app/home/HomeOutput.tsx": 2,
     "src/renderer/app/home/HomeResult.tsx": 1,
     "src/renderer/app/home/HomeScreen.tsx": 3,
-    "src/renderer/app/MainWindow.tsx": 25,
+    "src/renderer/app/MainWindow.tsx": 16,
     "src/renderer/app/make/Gallery.tsx": 1,
     "src/renderer/app/make/MakePage.tsx": 4,
     "src/renderer/app/make/MakingTile.tsx": 1,

@@ -34,7 +34,7 @@ const DAY: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day:
 function onClock(moment: Date, zone: string): { day: string; clock: string; zone: string } {
   let options: Intl.DateTimeFormatOptions = zone ? { timeZone: zone } : {};
   try {
-    new Intl.DateTimeFormat("en-US", options);
+    Intl.DateTimeFormat("en-US", options);
   } catch {
     options = {};
   }
