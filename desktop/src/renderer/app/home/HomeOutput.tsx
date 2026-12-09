@@ -3,7 +3,7 @@ import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { useEffect, useState } from "react";
 import { type DocSummary, useDocuments } from "../../api/documents";
-import { resultsOf, useExecutionCards } from "../../api/executions";
+import { isUrgentAlert, resultsOf, useExecutionCards } from "../../api/executions";
 import { useHomeResults, useResultsShown, useTodayRecords } from "../../api/home-results";
 import { needCounts, useNeeds } from "../../api/needs";
 import type { TrailRecord } from "../../api/trail";
@@ -67,7 +67,7 @@ export function HomeOutput() {
     cards.data && !timeZone.isPending
       ? foundToday(cards.data.cards, resultsOf(cards.data.cards), zone, new Date(now), leaving)
       : []
-  ).filter((work) => !work.status_card && today(work.scheduled_at * 1000));
+  ).filter((work) => !work.status_card && !isUrgentAlert(work) && today(work.scheduled_at * 1000));
   const asking = findings.some((work) => work.id === leaving?.id) ? 1 : 0;
   const [opened, setOpened] = useState<string | null>(null);
   useEffect(() => (opened ? () => dropRow(opened) : undefined), [opened]);

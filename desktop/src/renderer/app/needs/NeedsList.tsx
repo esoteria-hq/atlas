@@ -12,13 +12,21 @@ import {
 import { NOTHING_SEEN, seenOf, useCardSeen } from "../../api/card-seen";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
-import { liveTasks, useExecutionCards, waitsOnRep, workOf } from "../../api/executions";
+import {
+  isUrgentAlert,
+  liveTasks,
+  needingCardsOf,
+  useExecutionCards,
+  waitsOnRep,
+  workOf,
+} from "../../api/executions";
 import {
   KIND_WORDS,
   type Need,
   type NeedKind,
   type NeedWhen,
   $openNeed,
+  $openNeedKey,
   needCounts,
   needWords,
   needWorth,
@@ -52,7 +60,9 @@ import { useCardState } from "../approvals/CardActionState";
 import { useLostApp } from "../approvals/lost-app";
 import { CategoryTag, type CategoryOf, WorkCategoryTag } from "../approvals/CategoryTag";
 import { ReasonPlace } from "../cards/DismissReasons";
+import { ResultCard } from "../cards/ResultCard";
 import { WorkAsks } from "../cards/WorkAsks";
+import { RowQuickActions, rowPreview } from "./RowQuickActions";
 import { HomeMore, HomeRow, HomeRows } from "../home/home-parts";
 import { after, nextFrame } from "../../lib/timers";
 import { focusFree, notePress, type PressNote } from "../shell/keep-place";
@@ -157,6 +167,7 @@ export function NeedsList({
   clampLetters = false,
   startShut = false,
   onShut,
+  quickActions,
 }: {
   items: readonly Need[];
   grouped?: boolean;
@@ -166,6 +177,7 @@ export function NeedsList({
   clampLetters?: boolean;
   startShut?: boolean;
   onShut?: (openFirst: (() => void) | null) => void;
+  quickActions?: boolean;
 }) {
   const [mine, setMine] = useState<{
     key: string;
@@ -266,10 +278,15 @@ export function NeedsList({
     [],
   );
   const openCardId = open?.from === "approval" ? open.part.card.id : null;
+  const openNeedKey = open?.key ?? null;
   useEffect(() => {
     $openNeed.set(openCardId);
-    return () => $openNeed.set(null);
-  }, [openCardId]);
+    $openNeedKey.set(openNeedKey);
+    return () => {
+      $openNeed.set(null);
+      $openNeedKey.set(null);
+    };
+  }, [openCardId, openNeedKey]);
   const approvals = useApprovals();
   const fromOf = workOf(useExecutionCards().data?.cards ?? []);
   const openThis = (need: Need) => {
@@ -288,7 +305,12 @@ export function NeedsList({
   const aside = (need: Need) => need !== open;
   const rowOf = (need: Need) => (
     <ReasonPlace key={need.key} place={{ list: "needs", need }}>
-      <NeedRow need={need} fromOf={fromOf} plain={!grouped} onOpen={() => openThis(need)} />
+      <NeedRow
+        need={need}
+        fromOf={fromOf}
+        plain={quickActions !== undefined ? !quickActions : !grouped}
+        onOpen={() => openThis(need)}
+      />
     </ReasonPlace>
   );
   const firstShut = shutNow && !grouped ? items[0] : undefined;
@@ -549,12 +571,14 @@ function NeedLine({
     : [need.kind === "yes" ? null : KIND_WORDS[need.kind], line || from]
         .filter(Boolean)
         .join(" · ");
+  const preview = !plain && !detail && !second ? rowPreview(need) : undefined;
   return (
     <HomeRow
       icon={card ? ICON[card.kind] : KIND_ICON[need.kind]}
       title={question ?? title}
-      line={detail ?? (plain ? undefined : second || undefined)}
+      line={detail ?? (plain ? undefined : second || preview || undefined)}
       end={<NeedTag need={need} fromOf={fromOf} />}
+      hoverActions={!plain ? <RowQuickActions need={need} /> : undefined}
       label={`${question ?? title}, ${KIND_WORDS[need.kind].toLowerCase()}`}
       description={[
         stopped ? "Atlas is stopped on this" : null,
@@ -676,6 +700,8 @@ function OpenNeed({ need, fromOf }: { need: Need; fromOf: FromOf }) {
   if (need.from === "approval" && need.group) return <CardGroupView parts={need.group} lit />;
   if (need.from === "approval")
     return <ApprovalCardView part={need.part} from={fromOf(need.part.card)} />;
+  if (!needingCardsOf(need.work).length && isUrgentAlert(need.work))
+    return <ResultCard work={need.work} />;
   return <WorkAsks work={need.work} />;
 }
 

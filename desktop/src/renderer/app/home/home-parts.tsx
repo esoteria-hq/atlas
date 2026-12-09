@@ -217,6 +217,7 @@ export function HomeRow({
   onClose,
   after,
   afterRoom = "pr-[90px]",
+  hoverActions,
   className,
   item,
   listKey: key,
@@ -240,6 +241,7 @@ export function HomeRow({
   onClose?: () => void;
   after?: ReactNode;
   afterRoom?: string;
+  hoverActions?: ReactNode;
   className?: string;
   item?: Omit<ComponentProps<"li">, "className" | "children">;
   listKey?: string;
@@ -261,7 +263,7 @@ export function HomeRow({
       className={cn(
         ROW_ITEM,
         !marked && "-mx-3",
-        after !== undefined && "relative",
+        (after !== undefined || hoverActions !== undefined) && "group/row relative",
         className,
         unread && "[&+li>button>div]:border-transparent",
         open && OPEN_ITEM,
@@ -323,7 +325,14 @@ export function HomeRow({
             {line && <span className="truncate text-meta leading-[18px] text-ink-3">{line}</span>}
           </span>
           {end && (
-            <span className="flex flex-none items-center gap-2 text-meta text-ink-3">{end}</span>
+            <span
+              className={cn(
+                "flex flex-none items-center gap-2 text-meta text-ink-3",
+                hoverActions !== undefined && "transition-opacity group-hover/row:opacity-0",
+              )}
+            >
+              {end}
+            </span>
           )}
         </div>
       </button>
@@ -334,6 +343,11 @@ export function HomeRow({
       )}
       {after !== undefined && (
         <span className="absolute inset-y-0 right-3 z-[2] flex items-center gap-2">{after}</span>
+      )}
+      {hoverActions !== undefined && !open && (
+        <span className="pointer-events-none absolute inset-y-0 right-2 z-[2] flex items-center gap-1 rounded-full bg-paper pl-3 opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100">
+          {hoverActions}
+        </span>
       )}
       {open && (
         <>

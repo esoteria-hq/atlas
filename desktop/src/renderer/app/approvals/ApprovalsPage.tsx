@@ -7,8 +7,10 @@ import { useCardSeen } from "../../api/card-seen";
 import { useEngine } from "../../api/engine-context";
 import { kept } from "../../api/page-copy";
 import { needingCardsOf, resultWords, useExecutionCards } from "../../api/executions";
-import { type Need, needCounts, useNeeds } from "../../api/needs";
+import { $openNeedKey, type Need, needCounts, useNeeds } from "../../api/needs";
+import { useTodayActivity } from "../../api/today-activity";
 import { Empty, Page, ReadFailed, Skeleton } from "../../components/page";
+import { Button } from "../../components/ui/button";
 import { variant } from "../../lib/variant";
 import { SayHint } from "../../components/say";
 import { useModelOff } from "../../api/health";
@@ -23,6 +25,13 @@ import { WorkAsks } from "../cards/WorkAsks";
 import { DoneToday } from "../needs/DoneToday";
 import { NeedsLine } from "../needs/NeedsLine";
 import { NeedsList } from "../needs/NeedsList";
+import {
+  DoneTodayList,
+  filterNeeds,
+  type NeedsTab,
+  NeedsToolbar,
+  QueueStepper,
+} from "../needs/NeedsToolbar";
 import { focusFree } from "../shell/keep-place";
 import { useScreenMeta } from "../shell/screen-meta";
 import { ActionUpdates } from "./ActionUpdates";
@@ -48,10 +57,28 @@ export function ApprovalsPage() {
   const offline = useShownReach() === "offline";
   // The cards set aside are read on their own timer; theirs failing on and on says it too.
   const setAside = useSetAside();
+  const setAsideCount = setAside.data?.length ?? 0;
+  const doneCount = useTodayActivity().acted.length;
   const setAsideOutOfDate = useOutOfDate([setAside]);
   const stale = (failingLong || setAsideOutOfDate) && !offline;
   const drawn = bothListsRead || (readFailed && items.length > 0);
   const [t1] = useState(() => variant("needs"));
+  const [tab, setTab] = useState<NeedsTab>("all");
+  const [steppedKey, setSteppedKey] = useState<string | null>(null);
+  const openKey = useStore($openNeedKey);
+  const queueTab = tab !== "aside" && tab !== "done";
+  const tabShown = queueTab ? filterNeeds(shown, tab) : [];
+  const activePicked =
+    steppedKey && tabShown.some((need) => need.key === steppedKey)
+      ? steppedKey
+      : pickedBy(tabShown, selected, openedCard);
+  const openIndex = tabShown.findIndex((need) => need.key === (openKey ?? activePicked));
+  const stepQueue = (delta: -1 | 1) => {
+    if (tabShown.length < 2) return;
+    const base = Math.max(openIndex, 0);
+    const next = tabShown[(base + delta + tabShown.length) % tabShown.length];
+    if (next) setSteppedKey(next.key);
+  };
   const opened = works.find((work) => work.id === selected && !needingCardsOf(work).length);
   const unlisted = !!selected && read.isSuccess && !works.some((work) => work.id === selected);
   const leaving = leavingOpened(useStore($whyDismissed));
@@ -65,13 +92,35 @@ export function ApprovalsPage() {
     <Page
       title="Needs you"
       measure="read"
-      right={stale ? <OutOfDateNote /> : undefined}
+      right={
+        <div className="flex items-center gap-2">
+          {stale && <OutOfDateNote />}
+          {queueTab && drawn && (
+            <QueueStepper index={openIndex} total={tabShown.length} onStep={stepQueue} />
+          )}
+          <Button size="sm" variant="quiet" onClick={() => nav.go("trail")}>
+            What Atlas did
+          </Button>
+        </div>
+      }
       line={
         t1 === "b" || !bothListsRead ? undefined : (
           <NeedsLine items={items} headOnly={t1 === "d" && needCounts(items).stops > 0} />
         )
       }
     >
+      {drawn && (
+        <NeedsToolbar
+          items={items}
+          tab={tab}
+          setAsideCount={setAsideCount}
+          doneCount={doneCount}
+          onTab={(next) => {
+            setTab(next);
+            setSteppedKey(null);
+          }}
+        />
+      )}
       {result && resultWords(result) !== null && (
         <SeenWork key={result.id} id={result.id}>
           <ReasonPlace place={{ list: "opened", work: result }}>
@@ -88,29 +137,63 @@ export function ApprovalsPage() {
         <ReadFailed what="its cards" busy={read.isFetching} onRetry={() => void read.refetch()} />
       )}
       {!bothListsRead && !readFailed && <Skeleton rows={4} />}
-      {bothListsRead && !readFailed && shown.length === 0 && (
-        <Empty title="Nothing is stopping Atlas.">
-          {/* It asks what only the model answers, so with the model off it gives way. */}
-          {!modelOff && <EmptySay />}
-        </Empty>
+      {tab === "aside" ? (
+        <SetAsideCards read={setAside} showEmpty />
+      ) : tab === "done" ? (
+        <DoneTodayList />
+      ) : (
+        <>
+          {bothListsRead && !readFailed && tabShown.length === 0 && (
+            <Empty
+              title={tab === "all" ? "Nothing is stopping Atlas." : `Nothing in ${tabLabel(tab)}.`}
+            >
+              {tab === "all" && (doneCount > 0 || setAsideCount > 0) && (
+                <p className="m-0 text-meta text-ink-3">
+                  {[
+                    doneCount > 0 ? `${doneCount} handled today` : null,
+                    setAsideCount > 0 ? `${setAsideCount} set aside` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
+              {/* It asks what only the model answers, so with the model off it gives way. */}
+              {tab === "all" && !modelOff && <EmptySay />}
+            </Empty>
+          )}
+          <section
+            ref={walkRef}
+            onKeyDown={walkKeys}
+            onFocus={walkFocus}
+            aria-label="What needs you"
+            data-ui-anchor="cards"
+            className="flex flex-col gap-8"
+          >
+            {drawn && (
+              <NeedsList
+                items={tabShown}
+                grouped={tab === "all"}
+                quickActions
+                picked={activePicked}
+              />
+            )}
+          </section>
+          {tab === "all" && <ActionUpdates recentOnly />}
+          {tab === "all" && <SetAsideCards read={setAside} />}
+        </>
       )}
-      <section
-        ref={walkRef}
-        onKeyDown={walkKeys}
-        onFocus={walkFocus}
-        aria-label="What needs you"
-        data-ui-anchor="cards"
-        className="flex flex-col gap-8"
-      >
-        {drawn && (
-          <NeedsList items={shown} grouped picked={pickedBy(shown, selected, openedCard)} />
-        )}
-      </section>
-      <ActionUpdates recentOnly />
-      <SetAsideCards read={setAside} />
       <DoneToday />
     </Page>
   );
+}
+
+function tabLabel(tab: NeedsTab): string {
+  if (tab === "stopping") return "Stopping";
+  if (tab === "questions") return "Questions";
+  if (tab === "approvals") return "Approvals";
+  if (tab === "aside") return "Set aside";
+  if (tab === "done") return "Done";
+  return "Needs you";
 }
 
 function EmptySay() {
