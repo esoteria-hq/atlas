@@ -6,7 +6,7 @@ function credentialScan(own) {
       if (frames === 'readable' && node.tagName === 'IFRAME') {
         // Only the frames the page can read; another site's is the frame inspection's to check.
         let inner = null;
-        try { inner = node.contentDocument; } catch (_) {}
+        try { inner = node.contentDocument; } catch (_) { /* cross-origin frame */ }
         if (inner && check(inner, frames, empty)) return true;
       } else if (frames && node.tagName === 'IFRAME') {
         try {
@@ -90,7 +90,7 @@ function shownText() {
   const documents = [document];
   for (let i = 0; i < documents.length && documents.length < 64; i++)
     for (const frame of documents[i].querySelectorAll('iframe, frame')) {
-      try { if (frame.contentDocument) documents.push(frame.contentDocument); } catch (_) {}
+      try { if (frame.contentDocument) documents.push(frame.contentDocument); } catch (_) { /* cross-origin frame */ }
     }
   const texts = [], whole = [];
   for (const inside of documents) {

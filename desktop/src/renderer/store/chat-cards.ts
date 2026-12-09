@@ -34,6 +34,18 @@ export interface CardsShown {
 /** The fields of a card the user changed before approving. */
 export type CardEdits = NonNullable<ApprovalDecideParams["edits"]>;
 
+export type Decide = (
+  cardId: string,
+  decision: ApprovalDecision,
+  by: DecisionBy,
+  edits?: CardEdits,
+  expectedRevision?: number,
+  decisionId?: string,
+  draft?: DraftSubmission,
+  allowRecipients?: boolean,
+  spoken?: SpokenDecide,
+) => void;
+
 /** Send the user's decision on card `id`, pressed or spoken; the card shows it is on its way, then
  * what the engine answered or why it couldn't be decided. Resolves with the card as the engine
  * answered, null when it refused. */

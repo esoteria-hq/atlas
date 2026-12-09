@@ -1,6 +1,6 @@
 // A message's files in words and limits, from the engine's own table (`MESSAGE_FILES`).
 // Ported from old Atlas apps/desktop/src/renderer/lib/attachments.ts.
-import { MESSAGE_FILES } from "../../../contract/generated";
+import { MESSAGE_FILES } from "../../contract/generated";
 
 interface Kind {
   word: string;

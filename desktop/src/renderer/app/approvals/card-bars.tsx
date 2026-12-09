@@ -1,7 +1,7 @@
 // The bars at a card's foot: its keys while it waits, a failed card's keys, Open in once it went.
 import { Icon } from "../../components/icon";
 import { OpenIn } from "./CardActionState";
-import { ruleAfterSend } from "./rule-after-send";
+import { ruleAfterSend } from "../../../shared/rule-after-send";
 import type { ApprovalCard } from "../../../contract/generated";
 import { endsWords, setAsideWords } from "../../../shared/card-outcome";
 import { useStore } from "@nanostores/react";

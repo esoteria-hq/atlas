@@ -5,7 +5,7 @@ import { atom, type WritableAtom } from "nanostores";
 import { useRef } from "react";
 import { afterEach, expect, it } from "vitest";
 import { comeBackByKey, useKeepPlace } from "../../src/renderer/app/shell/keep-place";
-import { back, navigate, navInit, type NavState } from "../../src/renderer/app/shell/nav-stack";
+import { back, navigate, navInit, type NavState } from "../../src/renderer/lib/nav-stack";
 import { ROVING_ROW, useRovingList } from "../../src/renderer/components/use-roving-list";
 import { ROW_CLEAR_PX, UNDER_LABEL_PX } from "../../src/renderer/lib/scroll-into-view";
 

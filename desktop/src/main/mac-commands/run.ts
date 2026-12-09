@@ -97,7 +97,7 @@ export function macCommands(ports: CommandPorts): Pick<DeviceHandlers, "commands
             },
             seconds,
             keepBytes: KEEP_BYTES,
-            signal,
+            ...(signal !== undefined && { signal }),
           },
         );
         if (ran.code === NO_BOX && ran.output.startsWith("sandbox-exec:")) {

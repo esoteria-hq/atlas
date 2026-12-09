@@ -144,3 +144,9 @@ export function trailQuery(sources: Pick<AtlasSources, "trail">, words = "") {
     ...(find ? {} : followed("trail")),
   });
 }
+
+export const isQuiet = (record: TrailRecord): boolean =>
+  !record.live &&
+  !record.out &&
+  !record.worth &&
+  (record.kind === "learned" || record.kind === "did" || !!record.ack);

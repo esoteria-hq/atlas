@@ -30,3 +30,19 @@ def test_check_node_syntax_catches_invalid_js(tmp_path: Path) -> None:
     failures = check_extra_scripts.check_node_syntax(tmp_path)
     assert len(failures) == 1
     assert "scripts/broken.mjs" in failures[0]
+
+
+def test_check_bun_lint_catches_cloud_computer_warning(tmp_path: Path) -> None:
+    cloud = tmp_path / "cloud_computer"
+    (cloud / "cloud_computer" / "in_page").mkdir(parents=True)
+    (cloud / ".oxlintrc.json").write_text(
+        '{"env": {"es2022": true, "browser": true}, "rules": {"no-empty": "error"}}\n',
+        encoding="utf-8",
+    )
+    (cloud / "cloud_computer" / "in_page" / "bad.js").write_text(
+        "try { doWork(); } catch {}\n", encoding="utf-8"
+    )
+    failures = check_extra_scripts.check_bun_lint(tmp_path, required=False)
+    if check_extra_scripts.shutil.which("bun"):
+        assert failures
+        assert "no-empty" in failures[0]

@@ -13,7 +13,7 @@ import {
   type SlackDestination,
   type YesForms,
 } from "../../src/contract/generated";
-import { kindsWhere } from "../../src/renderer/app/approvals/kind-facts";
+import { kindsWhere } from "../../src/shared/card-kind-facts";
 import { afterItsYes, notThrough, underWay, wentThrough } from "../../src/shared/yes-word";
 
 /** What the engine keeps of a card besides the card: an email it saved to a mailbox's Drafts

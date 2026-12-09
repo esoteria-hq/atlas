@@ -1,6 +1,7 @@
 // When an approval card the user set aside comes back, in words the window and the capsule share.
-import type { ApprovalCard } from "../contract/generated";
+import type { ApprovalCard, CardOutcome } from "../contract/generated";
 import { clockWords } from "./clock-words";
+import { olderEngineOutcome } from "./older-engine-outcome";
 
 const DAY_MS = 86_400_000;
 
@@ -57,3 +58,9 @@ export function notNowWords(now: number = Date.now(), zone?: string): string {
 
 export const setAside = (card: Pick<ApprovalCard, "set_aside_until">, now = Date.now()) =>
   !!card.set_aside_until && card.set_aside_until * 1000 > now;
+
+/** The card's outcome: the engine's, or for a card an older engine sent, worked out as it was. */
+export const outcomeOf = (card: ApprovalCard): CardOutcome =>
+  card.outcome ?? olderEngineOutcome(card);
+
+export const doing = (card: ApprovalCard): string => outcomeOf(card).yes.under_way;

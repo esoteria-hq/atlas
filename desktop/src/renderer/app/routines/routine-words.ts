@@ -12,8 +12,11 @@ import {
   endsSaid,
   eventSaid,
   scheduleSaid,
+  sentenceOf,
   watchingSaid,
 } from "../../api/routines";
+
+export { sentenceOf };
 import { clockIn, dateIn, daysFrom, monthDayOf, nextWhenOf, weekdayOf } from "../../lib/time";
 import { cap, lower } from "../../lib/words";
 
@@ -204,17 +207,6 @@ export function howOften(r: Pick<Routine, "trigger" | "cadence">): string {
   }
   if (trigger?.kind === "once") return "Once";
   return eventSaid(trigger) ?? cap(r.cadence);
-}
-
-export function sentenceOf(r: Pick<Routine, "cadence" | "does" | "endsAt" | "timezone">): string {
-  const sentence = r.does ? `${cap(r.cadence)}, ${lower(r.does)}` : cap(r.cadence);
-  if (r.endsAt == null) return sentence;
-  const end = new Date(r.endsAt * 1000).toLocaleString("en-US", {
-    dateStyle: "long",
-    timeStyle: "short",
-    timeZone: r.timezone,
-  });
-  return `${sentence.replace(/[.\s]+$/, "")}. Stop on ${end}.`;
 }
 
 /** The row's words for a schedule, at most 40 characters. */

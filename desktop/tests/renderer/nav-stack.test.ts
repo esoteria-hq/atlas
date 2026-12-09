@@ -1,5 +1,7 @@
 // Back and forward.
 import { describe, expect, it } from "vitest";
+import { EVERY_PAGE } from "../../src/renderer/app/shell/nav";
+import { RETURNABLE_SECTIONS } from "../../src/renderer/lib/nav-places";
 import {
   back,
   navigate,
@@ -10,7 +12,7 @@ import {
   settle,
   swipeBack,
   swipeForward,
-} from "../../src/renderer/app/shell/nav-stack";
+} from "../../src/renderer/lib/nav-stack";
 
 const home = () => navInit("home");
 
@@ -123,5 +125,10 @@ describe("swiping", () => {
     expect(remember(again, { tab: "files" }).opened).toBe(again.opened);
     const fresh = navigate(home(), "session");
     expect(settle(fresh, "c").opened).toBe(fresh.opened);
+  });
+
+  it("RETURNABLE_SECTIONS covers every page in EVERY_PAGE", () => {
+    const allowed = new Set<string>(RETURNABLE_SECTIONS);
+    for (const page of EVERY_PAGE) expect(allowed.has(page.section)).toBe(true);
   });
 });

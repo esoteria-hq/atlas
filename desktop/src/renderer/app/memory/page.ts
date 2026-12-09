@@ -5,7 +5,7 @@ export const pages = {
   memory: { loads: "lazy", view: () => import("./MemoryPage").then((page) => page.MemoryPage) },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     memory: typeof pages.memory;
   }

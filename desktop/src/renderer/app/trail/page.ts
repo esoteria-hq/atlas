@@ -5,7 +5,7 @@ export const pages = {
   trail: { loads: "lazy", view: () => import("./TrailPage").then((page) => page.TrailPage) },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     trail: typeof pages.trail;
   }

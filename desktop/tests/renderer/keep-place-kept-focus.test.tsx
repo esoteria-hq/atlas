@@ -7,7 +7,7 @@ import { useRef } from "react";
 import { expect, it, vi } from "vitest";
 import type { CampaignView } from "../../src/contract/generated";
 import { useKeepPlace } from "../../src/renderer/app/shell/keep-place";
-import { back, navigate, navInit, type NavState } from "../../src/renderer/app/shell/nav-stack";
+import { back, navigate, navInit, type NavState } from "../../src/renderer/lib/nav-stack";
 import type { MenuCommand } from "../../src/renderer/app/shell/use-menu-commands";
 import { AREAS } from "../../src/renderer/app/work/areas";
 import { FakeEngine } from "./fake-engine";

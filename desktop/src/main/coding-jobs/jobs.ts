@@ -340,7 +340,7 @@ export function localCodingJobs(ports: CodingJobPorts): LocalCodingJobs {
       ? await makeSideCopy(
           run,
           kept.project,
-          { ended: kept.branch, work: kept.work_branch },
+          { ...(kept.branch !== undefined && { ended: kept.branch }), work: kept.work_branch },
           repository,
         )
       : existsSync(join(repository, ".git"))

@@ -11,7 +11,7 @@ import {
   navInit,
   type NavState,
   swipeForward,
-} from "../../src/renderer/app/shell/nav-stack";
+} from "../../src/renderer/lib/nav-stack";
 import type { Section } from "../../src/renderer/app/shell/nav";
 import { ROVING_ROW, useRovingList } from "../../src/renderer/components/use-roving-list";
 import { ROW_CLEAR_PX } from "../../src/renderer/lib/scroll-into-view";

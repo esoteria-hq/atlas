@@ -752,5 +752,17 @@ describe("waits in tests", () => {
         'import { app } from "electron";\nexport { app };\n',
       ),
     ).toContainEqual(expect.stringMatching(/^no-restricted-imports:/));
+    expect(
+      await said(
+        "src/renderer/api/probe.ts",
+        'import { x } from "../app/shell/nav";\nexport { x };\n',
+      ),
+    ).toContainEqual(expect.stringMatching(/^no-restricted-imports:/));
+    expect(
+      await said(
+        "src/renderer/store/probe.ts",
+        'import { x } from "../app/approvals";\nexport { x };\n',
+      ),
+    ).toContainEqual(expect.stringMatching(/^no-restricted-imports:/));
   });
 });

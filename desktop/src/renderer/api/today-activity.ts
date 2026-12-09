@@ -1,8 +1,7 @@
 // Today's completed activity, read across Trail pages for Needs you's daily count (Done today).
 import { useEffect } from "react";
-import { isQuiet } from "../app/trail/trail-words";
 import { useMinute } from "../lib/use-now";
-import { useTrail } from "./trail";
+import { isQuiet, useTrail } from "./trail";
 
 export function useTodayActivity() {
   const trail = useTrail();

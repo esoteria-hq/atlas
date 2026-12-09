@@ -115,3 +115,23 @@ export const RENDERER_UI_LAYERS = {
     },
   ],
 };
+
+export const RENDERER_API_LAYERS = {
+  patterns: [
+    {
+      regex: up("app", "canvas"),
+      message:
+        "src/renderer/api stays page-agnostic: never import page code under src/renderer/app or canvas.",
+    },
+  ],
+};
+
+export const RENDERER_STORE_LAYERS = {
+  patterns: [
+    {
+      regex: up("app", "canvas"),
+      message:
+        "src/renderer/store stays page-agnostic: never import page code under src/renderer/app or canvas.",
+    },
+  ],
+};

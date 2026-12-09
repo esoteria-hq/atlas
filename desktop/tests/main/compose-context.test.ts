@@ -19,7 +19,8 @@ it.each(["screen", "selection"])(
   async (stage) => {
     const compose = composeHarness();
     let finish: () => void = () => {};
-    const capture = { ...compose.helper.capture, target: "field", selection: undefined };
+    const { selection: _ignored, ...rest } = compose.helper.capture;
+    const capture = { ...rest, target: "field" };
     if (stage === "screen")
       compose.helper.captureScreen = () =>
         new Promise((resolve) => {

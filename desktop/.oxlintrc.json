@@ -1277,6 +1277,100 @@
       }
     },
     {
+      "files": ["src/renderer/api/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "The renderer runs in a web page: do Node's work in src/main and reach it through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "regex": "^(?:\\.\\./)+main(?:/|$)",
+                "message": "The renderer never imports from src/main/: put shared types or helpers in src/shared/, or expose main's capability through window.atlas (src/preload/edges/)."
+              },
+              {
+                "group": [
+                  "lucide",
+                  "lucide-react",
+                  "lucide-react/*",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@radix-ui/react-icons",
+                  "@tabler/icons-react"
+                ],
+                "message": "Icons are old Atlas's set: draw one with Icon (src/renderer/components/icon.tsx), adding its path to PATHS there when it is new."
+              },
+              {
+                "group": ["**/preload/edge", "**/preload/edges/*"],
+                "allowTypeImports": true,
+                "message": "The renderer takes only an edge's types (import type): what it builds is window.atlas, which the preload makes from it."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:app|canvas)(?:/|$)",
+                "message": "src/renderer/api stays page-agnostic: never import page code under src/renderer/app or canvas."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/renderer/store/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [],
+            "patterns": [
+              {
+                "group": ["node:*", "fs", "path", "child_process", "os"],
+                "message": "The renderer runs in a web page: do Node's work in src/main and reach it through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "group": ["electron", "electron/*"],
+                "message": "Only main and the preload import Electron: ask main through window.atlas (its shape and channels: a file under src/preload/edges/)."
+              },
+              {
+                "regex": "^(?:\\.\\./)+main(?:/|$)",
+                "message": "The renderer never imports from src/main/: put shared types or helpers in src/shared/, or expose main's capability through window.atlas (src/preload/edges/)."
+              },
+              {
+                "group": [
+                  "lucide",
+                  "lucide-react",
+                  "lucide-react/*",
+                  "react-icons",
+                  "react-icons/*",
+                  "@heroicons/*",
+                  "@radix-ui/react-icons",
+                  "@tabler/icons-react"
+                ],
+                "message": "Icons are old Atlas's set: draw one with Icon (src/renderer/components/icon.tsx), adding its path to PATHS there when it is new."
+              },
+              {
+                "group": ["**/preload/edge", "**/preload/edges/*"],
+                "allowTypeImports": true,
+                "message": "The renderer takes only an edge's types (import type): what it builds is window.atlas, which the preload makes from it."
+              },
+              {
+                "regex": "^(?:\\.\\./)+(?:app|canvas)(?:/|$)",
+                "message": "src/renderer/store stays page-agnostic: never import page code under src/renderer/app or canvas."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/renderer/components/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [

@@ -11,9 +11,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 
-def js_targets(root: Path = REPO) -> list[Path]:
-    """Every root `scripts/*.mjs` and `cloud_computer/**/*.{js,mjs}` (excluding `node_modules`)."""
-    found: list[Path] = sorted((root / "scripts").glob("*.mjs"))
+def cloud_js_targets(root: Path = REPO) -> list[Path]:
+    """Every `cloud_computer/**/*.{js,mjs}` (excluding `node_modules`)."""
+    found: list[Path] = []
     cloud = root / "cloud_computer"
     if cloud.is_dir():
         for ext in ("*.js", "*.mjs"):
@@ -23,13 +23,14 @@ def js_targets(root: Path = REPO) -> list[Path]:
     return found
 
 
+def js_targets(root: Path = REPO) -> list[Path]:
+    """Every root `scripts/*.mjs` and `cloud_computer/**/*.{js,mjs}` (excluding `node_modules`)."""
+    return [*sorted((root / "scripts").glob("*.mjs")), *cloud_js_targets(root)]
+
+
 def bun_lint_targets(root: Path = REPO) -> list[Path]:
-    """Every ESM script outside desktop/ linted with `bun lint --deny-warnings`."""
-    found: list[Path] = sorted((root / "scripts").glob("*.mjs"))
-    worker = root / "cloud_computer" / "run_code" / "worker.mjs"
-    if worker.is_file():
-        found.append(worker)
-    return found
+    """Every root `scripts/*.mjs` linted with `bun lint --deny-warnings`."""
+    return sorted((root / "scripts").glob("*.mjs"))
 
 
 def check_node_syntax(root: Path = REPO) -> list[str]:
@@ -52,23 +53,45 @@ def check_node_syntax(root: Path = REPO) -> list[str]:
 
 
 def check_bun_lint(root: Path = REPO, *, required: bool = False) -> list[str]:
-    """Run `bun lint --no-script --deny-warnings` on root `scripts/*.mjs` and `worker.mjs`."""
+    """Run `bun lint --no-script --deny-warnings` on root `scripts/*.mjs` and `cloud_computer/`."""
     bun = shutil.which("bun")
     if not bun:
         return ["bun is not installed in PATH"] if required else []
-    targets = bun_lint_targets(root)
-    if not targets:
-        return []
-    proc = subprocess.run(
-        [bun, "lint", "--no-script", "--deny-warnings", *[str(p) for p in targets]],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        return [proc.stdout.strip() or proc.stderr.strip() or "bun lint failed"]
-    return []
+    failures: list[str] = []
+    scripts_targets = bun_lint_targets(root)
+    if scripts_targets:
+        proc = subprocess.run(
+            [bun, "lint", "--no-script", "--deny-warnings", *[str(p) for p in scripts_targets]],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            failures.append(proc.stdout.strip() or proc.stderr.strip() or "bun lint failed")
+    cloud_targets = cloud_js_targets(root)
+    cloud_config = root / "cloud_computer" / ".oxlintrc.json"
+    if cloud_targets and cloud_config.is_file():
+        proc = subprocess.run(
+            [
+                bun,
+                "lint",
+                "--no-script",
+                "-c",
+                str(cloud_config),
+                "--deny-warnings",
+                *[str(p) for p in cloud_targets],
+            ],
+            cwd=root / "cloud_computer",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            failures.append(
+                proc.stdout.strip() or proc.stderr.strip() or "cloud_computer bun lint failed"
+            )
+    return failures
 
 
 def check_claude_ruff(root: Path = REPO) -> list[str]:
@@ -112,7 +135,8 @@ def main(argv: list[str] | None = None) -> int:
             print(line, file=sys.stderr)
         return 1
     if args.bun_lint_only:
-        print(f"check-extra-scripts: {len(bun_lint_targets(REPO))} ESM scripts lint clean")
+        total = len(bun_lint_targets(REPO)) + len(cloud_js_targets(REPO))
+        print(f"check-extra-scripts: {total} JS/MJS scripts lint clean")
     else:
         print(
             f"check-extra-scripts: {len(js_targets(REPO))} JS/MJS scripts parsed and "

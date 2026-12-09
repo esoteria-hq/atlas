@@ -330,7 +330,12 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       const turn = async (prompt: string) => {
         const before = ended.length;
         const relay = ATLAS.relay;
-        await runner.handlers["coding.reply"]({ job_id: JOB, prompt, relay, mode: "queue" });
+        await runner.handlers["coding.reply"]({
+          job_id: JOB,
+          prompt,
+          ...(relay !== undefined && { relay }),
+          mode: "queue",
+        });
         await until(() => ended.length === before + 1);
       };
 
@@ -365,7 +370,7 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       await runner.handlers["coding.reply"]({
         job_id: JOB,
         prompt: "Carry on SLOW",
-        relay: ATLAS.relay,
+        ...(ATLAS.relay !== undefined && { relay: ATLAS.relay }),
         mode: "queue",
       });
       await until(() => JSON.parse(readFileSync(record, "utf8")).end === null);
@@ -506,7 +511,12 @@ describe("Atlas's coding agent's job on this Mac", { timeout: 30_000 }, () => {
       request.on("data", (chunk: Buffer) => (body += chunk.toString()));
       request.on("end", () => {
         const { authorization: key, "x-api-key": other } = request.headers;
-        calls.push({ path: request.url, key, ...(other ? { other: String(other) } : {}), body });
+        calls.push({
+          ...(request.url !== undefined && { path: request.url }),
+          ...(key !== undefined && { key }),
+          ...(other ? { other: String(other) } : {}),
+          body,
+        });
         response.writeHead(200, { "content-type": "text/event-stream" }).end("data: [DONE]\n\n");
       });
     });

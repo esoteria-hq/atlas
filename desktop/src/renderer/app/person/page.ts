@@ -10,7 +10,7 @@ export const pages = {
   topic: { loads: "lazy", view },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     person: typeof pages.person;
     company: typeof pages.company;

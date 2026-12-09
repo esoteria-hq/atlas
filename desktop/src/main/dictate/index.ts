@@ -37,8 +37,8 @@ export function startDictate(shared: {
     onTakeEnded: () => gesture.reset(),
     newTakeId: randomUUID,
     pasteKey: shared.pasteKey,
-    beadAtKeyDown: shared.beadAtKeyDown,
-    teach: shared.teach,
+    ...(shared.beadAtKeyDown && { beadAtKeyDown: shared.beadAtKeyDown }),
+    ...(shared.teach && { teach: shared.teach }),
   });
   const gesture: DictateGesture = new DictateGesture(
     dictateHears(controller, () => gesture, shared.compose),

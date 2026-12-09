@@ -15,8 +15,10 @@ import {
   MAIN_PROVIDER_DIRS,
   MAIN_PROVIDER_LAYERS,
   PRELOAD_LAYERS,
+  RENDERER_API_LAYERS,
   RENDERER_COMPONENT_LAYERS,
   RENDERER_LIB_LAYERS,
+  RENDERER_STORE_LAYERS,
   RENDERER_UI_LAYERS,
   SHARED_LAYERS,
 } from "./layer-rules.mjs";
@@ -502,6 +504,14 @@ const config = {
     {
       files: ["src/renderer/lib/**/*.{ts,tsx}"],
       rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_LIB_LAYERS),
+    },
+    {
+      files: ["src/renderer/api/**/*.{ts,tsx}"],
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_API_LAYERS),
+    },
+    {
+      files: ["src/renderer/store/**/*.{ts,tsx}"],
+      rules: imports(RENDERER_WORLDS, RENDERER_MAIN, ICONS, EDGE_TYPES, RENDERER_STORE_LAYERS),
     },
     {
       files: ["src/renderer/components/**/*.{ts,tsx}"],

@@ -6,7 +6,7 @@ export const pages = {
   settingUpHere: { loads: "first-chunk", view: SettingUpHere },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     settingUpHere: typeof pages.settingUpHere;
   }

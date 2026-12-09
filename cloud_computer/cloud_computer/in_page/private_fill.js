@@ -5,7 +5,7 @@ function roots(root, found) {
   for (const node of root.querySelectorAll('*')) {
     if (node.shadowRoot) roots(node.shadowRoot, found);
     if (node.tagName === 'IFRAME') {
-      try { if (node.contentDocument) roots(node.contentDocument, found); } catch (_) {}
+      try { if (node.contentDocument) roots(node.contentDocument, found); } catch (_) { /* cross-origin frame */ }
     }
   }
   return found;
@@ -75,7 +75,7 @@ function findField(root, how, target) {
       .map((id) => node.getRootNode().getElementById?.(id)?.textContent),
   ].map(words);
   for (const each of roots(root, [])) {
-    let field = null;
+    let field;
     if (how === 'selector') {
       try { field = each.querySelector(target); } catch (_) { return null; }
     } else {
@@ -107,7 +107,7 @@ function inRoot(how, target) {
 function markElement(key, kind, origin) {
   try {
     if (origin && window.top.location.origin !== origin) return JSON.stringify({left_site: true});
-  } catch (_) {}
+  } catch (_) { /* cross-origin top window */ }
   return JSON.stringify(mark(this, key, kind));
 }
 

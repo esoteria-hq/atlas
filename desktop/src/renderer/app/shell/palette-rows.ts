@@ -3,7 +3,7 @@
 import type { SnippetPart } from "../../../contract/generated";
 import type { IconName } from "../../components/icon";
 import type { Section } from "./nav";
-import type { NavOpts } from "./nav-stack";
+import type { NavOpts } from "../../lib/nav-stack";
 
 export type PaletteGroup =
   | "Go to"

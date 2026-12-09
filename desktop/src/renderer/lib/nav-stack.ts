@@ -1,6 +1,6 @@
 // The back/forward stack behind every way out of a screen.
 // Ported from old Atlas apps/desktop/src/renderer/lib/nav-stack.ts.
-import { type Section, TAKEOVERS } from "./nav";
+import { type Section, TAKEOVERS } from "./nav-places";
 
 /** What a navigation names; anything it doesn't name is cleared, never inherited. */
 export interface NavOpts {

@@ -1,13 +1,8 @@
 // What became of an approval card, as the engine decided it (`ApprovalCard.outcome`).
-import type { ApprovalCard, CardOutcome, CardOutcomeState } from "../../../contract/generated";
+import type { CardOutcomeState } from "../../../contract/generated";
 import type { CardStateTone, SettledTone } from "../../components/card-frame";
-import { olderEngineOutcome } from "./older-engine-outcome";
 
-/** The card's outcome: the engine's, or for a card an older engine sent, worked out as it was. */
-export const outcomeOf = (card: ApprovalCard): CardOutcome =>
-  card.outcome ?? olderEngineOutcome(card);
-
-export const doing = (card: ApprovalCard): string => outcomeOf(card).yes.under_way;
+export { doing, outcomeOf } from "../../../shared/card-outcome";
 
 /** Each state's pill tone once the user did their part, and settled-line tone once it settled;
  * null while it waits on the user. */
