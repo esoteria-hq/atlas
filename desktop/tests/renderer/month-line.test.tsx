@@ -30,13 +30,19 @@ function routine(id: string, name: string, worth: MonthFigure[], builtIn = false
 }
 
 describe("Home's line of money", () => {
-  it("in a development build reads the engine's money too, never the sample's", async () => {
+  it("in a development build reads the engine's realized money, never the sample's", async () => {
     const engine = new FakeEngine();
-    engine.money.financial = { month: "2026-10", in_play: [figure("grow", 5_000)], realized: [] };
+    engine.money.financial = {
+      month: "2026-10",
+      in_play: [figure("grow", 31_200)],
+      realized: [figure("grow", 5_000)],
+    };
     // The window as `bun run dev` opens it, with the samples where it reads them.
     await openMainWindow({ engine, build: "dev" });
 
-    expect(await screen.findByRole("group", { name: "In play · Grow $5,000" })).toBeVisible();
+    expect(
+      await screen.findByRole("group", { name: "Realized this month · Grow $5,000" }),
+    ).toBeVisible();
     expect(screen.queryByText(/31,200/)).toBeNull();
   });
 
@@ -75,13 +81,13 @@ describe("Home's line of money", () => {
     engine.money.tally = { month: "2026-10", figures: [], answers: 1 };
     engine.money.financial = {
       month: "2026-10",
-      in_play: [figure("save", 9_000, "EUR")],
-      realized: [],
+      in_play: [],
+      realized: [figure("save", 9_000, "EUR")],
     };
     await openMainWindow({ engine });
 
     expect(
-      await screen.findByRole("group", { name: "In play · Save €9,000 · 1 answer" }),
+      await screen.findByRole("group", { name: "Realized this month · Save €9,000 · 1 answer" }),
     ).toBeVisible();
   });
 
@@ -174,7 +180,7 @@ describe("What makes it up", () => {
     expect(behind).not.toHaveTextContent("Globex expansion");
   });
 
-  it("with nothing realized, its doors are what is in play, and a door's benefits add up to it", async () => {
+  it("with nothing realized yet, Home and Trail doors do not show unrealized in-play money", async () => {
     const engine = new FakeEngine();
     engine.money.financial = {
       month: "2026-10",
@@ -183,19 +189,14 @@ describe("What makes it up", () => {
       outcomes: BENEFITS.map((b) => ({ ...b, realized_cents: 0 })),
     };
     const { user } = await openMainWindow({ engine });
-    await user.click(await screen.findByRole("button", { name: /Grow \$31,200/ }));
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
-    expect(screen.queryByText(/press one to see what makes it up/)).toBeNull();
-    const doors = screen.getByRole("group", { name: "This month's doors" });
-    expect(within(doors).getByRole("button", { name: /^Grow/ })).toHaveTextContent("$31,200");
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("group", { name: /Grow \$31,200/ })).toBeNull();
+    expect(screen.queryByText(/31,200/)).toBeNull();
 
-    expect(within(doors).getByRole("button", { name: /^Grow/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    const behind = screen.getByRole("region", { name: "What makes up Grow" });
-    expect(behind).toHaveTextContent("$10,000Grow· Acme pilot");
-    expect(behind).toHaveTextContent("$21,200Grow· Globex expansion");
+    await searchTo(user, "What Atlas did");
+    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    expect(screen.queryByRole("group", { name: "This month's doors" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Grow/ })).toBeNull();
   });
 });
 

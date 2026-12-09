@@ -4,6 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import type { FinancialView } from "../../src/contract/generated";
 import { FinancialLine } from "../../src/renderer/app/approvals/FinancialLine";
+import {
+  shownCategory,
+  shownValue,
+  WorkCategoryTag,
+} from "../../src/renderer/app/approvals/CategoryTag";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { atlasWork } from "./fake-atlas-work";
@@ -88,7 +93,7 @@ it("keeps a built-in brief's stuck card an Answer without money even when stale 
   expect(card).not.toHaveTextContent("$");
 });
 
-it("refreshes Home's line on a financial event without an approval event", async () => {
+it("hides unrealized in-play money on Home and appears once a financial event realizes it", async () => {
   const engine = new FakeEngine();
   engine.money.financial = {
     month: "2026-10",
@@ -96,7 +101,9 @@ it("refreshes Home's line on a financial event without an approval event", async
     realized: [],
   };
   await openMainWindow({ engine });
-  expect(await screen.findByRole("group", { name: "In play · Grow $500" })).toBeVisible();
+  await screen.findByRole("heading", { level: 1 });
+  expect(screen.queryByRole("group", { name: /Grow \$500/ })).toBeNull();
+  expect(screen.queryByText(/\$500/)).toBeNull();
   await act(async () => {
     engine.money.financial = {
       month: "2026-10",
@@ -113,6 +120,91 @@ it("refreshes Home's line on a financial event without an approval event", async
   expect(
     await screen.findByRole("group", { name: "Realized this month · Grow $500" }),
   ).toBeVisible();
+});
+
+it("keeps an assessed Answer card an Answer even when legacy worth or an estimate is present", async () => {
+  const work = {
+    routine_id: null,
+    category: "answer" as const,
+    worth: {
+      deal_id: "companies/acme.md#Acme pilot",
+      amount_cents: 4_000_000,
+      currency: "USD",
+      book: "grow" as const,
+      basis: "Acme pilot",
+      how: "Acme's open deal, $40,000",
+      source: "HubSpot",
+      by: "atlas" as const,
+    },
+    estimate: {
+      amount_cents: 50_000,
+      currency: "USD",
+      basis: "Estimate",
+      how: "Old estimate",
+      source: "Email",
+    },
+    financial: {
+      status: "assessed",
+      revision: 1,
+      assessed_revision: 1,
+      eligible: true,
+      category: "answer" as const,
+      amount_cents: null,
+      currency: null,
+      cadence: null,
+      outcome_id: "o-lunch",
+      assessment: null,
+      error: null,
+    },
+  };
+  const { container } = render(<WorkCategoryTag work={work} />);
+  expect(container).toHaveTextContent("Answer");
+  expect(container).not.toHaveTextContent("$40,000");
+  expect(container).not.toHaveTextContent("$500");
+  expect(shownCategory(work)).toBe("answer");
+  expect(
+    shownValue({ financial: work.financial, estimate: work.estimate, category: "grow" }),
+  ).toBeNull();
+});
+
+it("keeps an assessed Grow card with unknown or $0 amount an Answer rather than falling back to legacy worth", async () => {
+  const worth = {
+    deal_id: "companies/acme.md#Acme pilot",
+    amount_cents: 4_000_000,
+    currency: "USD",
+    book: "grow" as const,
+    basis: "Acme pilot",
+    how: "Acme's open deal, $40,000",
+    source: "HubSpot",
+    by: "atlas" as const,
+  };
+  for (const amount_cents of [null, 0]) {
+    const work = {
+      routine_id: null,
+      category: "grow" as const,
+      worth,
+      estimate: null,
+      financial: {
+        status: "assessed",
+        revision: 1,
+        assessed_revision: 1,
+        eligible: true,
+        category: "grow" as const,
+        amount_cents,
+        currency: amount_cents === 0 ? "USD" : null,
+        cadence: null,
+        outcome_id: "o-unknown",
+        assessment: null,
+        error: null,
+      },
+    };
+    const { container, unmount } = render(<WorkCategoryTag work={work} />);
+    expect(container).toHaveTextContent("Answer");
+    expect(container).not.toHaveTextContent("$40,000");
+    expect(container).not.toHaveTextContent("$0");
+    expect(shownCategory(work)).toBe("answer");
+    unmount();
+  }
 });
 
 it("How? reads what it assumes as sentences, never with '.;' between them", async () => {
