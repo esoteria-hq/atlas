@@ -138,26 +138,28 @@ describe("a draft card's Needs approval menu", () => {
     expect(within(rules).getByRole("row", { name: new RegExp(RULE) })).toHaveTextContent("Allow");
   });
 
-  it("shows the rule for the recipients typed, and saves exactly that sentence once it went", async () => {
-    const { engine, user } = await proposed();
-    const typed =
+  it("shows the rule for the draft's recipients, and saves exactly that sentence once it went", async () => {
+    const email = DRAFT.email;
+    if (!email) throw new Error("DRAFT must have email");
+    const expected =
       "Send emails from rowan@example.com to sam@acme.com and priya@acme.com without a draft card";
+    const { engine, user } = await proposed({
+      email: { ...email, cc: ["priya@acme.com"] },
+      draft_rule: expected,
+    });
     await user.click(menu());
     await user.click(screen.getByRole("menuitemradio", { name: "Allow these recipients" }));
 
-    await user.click(within(card()).getByRole("button", { name: "Add Cc" }));
-    await user.type(within(card()).getByRole("combobox", { name: "Cc" }), "priya@acme.com");
-
     const box = within(card()).getByRole("region", { name: "Adding to your Allow rules" });
-    await waitFor(() => expect(box).toHaveTextContent(typed));
+    await waitFor(() => expect(box).toHaveTextContent(expected));
     await user.click(within(card()).getByRole("button", { name: "Send" }));
     await waitFor(() =>
-      expect(engine.decisions).toEqual([
-        expect.objectContaining({ allow_recipients: true, edits: { cc: ["priya@acme.com"] } }),
-      ]),
+      expect(engine.decisions).toEqual([expect.objectContaining({ allow_recipients: true })]),
     );
     await engineDoes(() => engine.settleCard("card-1", "sent"));
-    await waitFor(() => expect(engine.autoReview.rules.map((rule) => rule.text)).toEqual([typed]));
+    await waitFor(() =>
+      expect(engine.autoReview.rules.map((rule) => rule.text)).toEqual([expected]),
+    );
   });
 
   it("says Allow these recipients wasn't added when the send didn't go", async () => {
@@ -189,23 +191,18 @@ describe("a draft card's Needs approval menu", () => {
     expect(engine.decisions[0]?.allow_recipients).toBeUndefined();
   });
 
-  it("falls back to Needs approval, saying why, when the recipients typed can't be allowed", async () => {
-    const { engine, user } = await proposed();
+  it("omits Allow these recipients when the engine provides no rule for the draft's recipients", async () => {
+    const email = DRAFT.email;
+    if (!email) throw new Error("DRAFT must have email");
+    const many = Array.from({ length: 10 }, (_, n) => `guest${n}@acme.com`);
+    const { engine, user } = await proposed({
+      email: { ...email, cc: many },
+      draft_rule: null,
+    });
     await user.click(menu());
-    await user.click(screen.getByRole("menuitemradio", { name: "Allow these recipients" }));
 
-    const many = Array.from({ length: 10 }, (_, n) => `guest${n}@acme.com`).join(", ");
-    await user.click(within(card()).getByRole("button", { name: "Add Cc" }));
-    await user.click(within(card()).getByRole("combobox", { name: "Cc" }));
-    await user.paste(many);
-
-    await waitFor(() =>
-      expect(within(card()).getByRole("status")).toHaveTextContent(
-        "Can't allow these recipients: more than 10 people.",
-      ),
-    );
-    expect(menu("Needs approval")).toBeVisible();
-    expect(within(card()).queryByRole("region", { name: "Adding to your Allow rules" })).toBeNull();
+    expect(screen.queryByRole("menuitemradio", { name: "Allow these recipients" })).toBeNull();
+    await user.keyboard("{Escape}");
     await user.click(within(card()).getByRole("button", { name: "Send" }));
 
     await waitFor(() => expect(engine.decisions).toHaveLength(1));

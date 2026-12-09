@@ -8,7 +8,7 @@ import { openCard, openMainWindow, railTo, shownCard } from "./open-main-window"
 const before = (first: HTMLElement, second: HTMLElement) =>
   expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-it("a result says what happened, then the rep's next move, then why", async () => {
+it("a result says what happened, then the user's next move, without raw Why disclosure", async () => {
   const engine = new FakeEngine();
   atlasWork(engine, "deck", {
     title: "Send Priya the Acme pricing deck by Friday",
@@ -22,7 +22,7 @@ it("a result says what happened, then the rep's next move, then why", async () =
   const move = card.getByText("Check the reply and send it.");
   expect(card.getByText("Your move")).toBeVisible();
   before(happened, move);
-  before(move, card.getByText("Why"));
+  expect(card.queryByText("Why")).toBeNull();
 });
 
 it("a result with no next move has no Your move line", async () => {
@@ -144,7 +144,7 @@ describe.each([
   ["on Needs you", true],
   ["on Home", false],
 ])("a question of Atlas's work %s carries its tag", (_, needsYou) => {
-  it("its figure's when its work reaches a deal, else Answer, grey, on its top line", async () => {
+  it("its figure's when its work reaches a deal, and no Answer badge when unpriced", async () => {
     const engine = new FakeEngine();
     twoQuestions(engine);
     const { user } = await openMainWindow({ engine });
@@ -153,8 +153,8 @@ describe.each([
     expect(tagOf(tier)).toContain("$40,000");
     expect(answerTags(tier)).toEqual([]);
     const lunch = await openCard(user, "Which day suits Dana for lunch?");
-    expect(tagOf(lunch)).toContain("Answer");
-    expect(answerTags(lunch)).toHaveLength(1);
+    expect(tagOf(lunch)).not.toContain("Answer");
+    expect(answerTags(lunch)).toEqual([]);
   });
 });
 

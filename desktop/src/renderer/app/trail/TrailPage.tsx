@@ -1,47 +1,48 @@
-// What Atlas did: the statement behind Home's month line, newest first by day, with Find.
-import { benefitsBehind, financialTally, moneyBasis, useFinancial } from "../../api/financial";
+// Activity: the chronological log of what Atlas did, wrote and dismissed, with tabs and Find.
+import { FocusScope } from "@radix-ui/react-focus-scope";
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { useFile } from "../../api/files";
-import { useSources } from "../../api/sources";
 import type { FinancialView } from "../../../contract/generated";
+import { useDismissedCards } from "../../api/executions";
+import { useFile } from "../../api/files";
+import { benefitsBehind, financialTally, realizedBasis, useFinancial } from "../../api/financial";
+import { useSources } from "../../api/sources";
 import { type TrailRecord, useTrail } from "../../api/trail";
 import { bookWords, hasMoney, type Tally, useTally } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
+import { OpenLayer } from "../../components/open-layer";
 import { Page, ReadFailed, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { SearchField } from "../../components/ui/search-field";
+import { bringIntoView } from "../../lib/scroll-into-view";
+import { after } from "../../lib/timers";
+import { useMinute } from "../../lib/use-now";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
+import { FinancialLine } from "../approvals";
 import { FileView } from "../files/FileView";
 import { PictureViewer } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
-import { LineAsk } from "../page-ask/LineAsk";
-import { trailAsk } from "../page-ask/page-asks";
 import { fileOnTrail, trailIdOfFile, useLinks } from "../shell/links";
 import { useScreenMeta } from "../shell/screen-meta";
-import { ShowEarlier, TrailEmpty, TrailList } from "./TrailList";
-import { rowId } from "./trail-rows";
 import { DismissedCards } from "./DismissedCards";
+import { ShowEarlier, TrailEmpty, TrailList } from "./TrailList";
 import { TrailReceipt } from "./TrailReceipt";
-import { FocusScope } from "@radix-ui/react-focus-scope";
-import { OpenLayer } from "../../components/open-layer";
-import { bringIntoView } from "../../lib/scroll-into-view";
+import { rowId } from "./trail-rows";
 import {
   EMPTY_SAYS,
   inTab,
+  isAction,
   isTrailTab,
+  isWritten,
   matches,
   TRAIL_TABS,
   type TrailTab,
   troubleSaid,
 } from "./trail-words";
-import { after } from "../../lib/timers";
-import { useMinute } from "../../lib/use-now";
-import { FinancialLine } from "../approvals";
 
 const SAY_MATCHES_MS = 400;
 const FIND_MS = 300;
@@ -60,9 +61,10 @@ export function TrailPage() {
   const offline = useStore(useReach().$reach) === "offline";
   const [find, setFind] = useState("");
   const { trail, records, said } = useTrailRead(find, offline);
+  const dismissedCount = useDismissedCards().data?.cards.length ?? 0;
   const previous = useTally();
   const financial = useFinancial();
-  const basis = financial ? moneyBasis(financial) : null;
+  const basis = financial ? realizedBasis(financial) : null;
   const tally = financial ? financialTally(basis?.figures ?? [], previous?.answers ?? 0) : previous;
   const behind =
     financial && (tab === "grow" || tab === "save")
@@ -73,8 +75,13 @@ export function TrailPage() {
   const asked = !openFile && nav.id ? nav.id : null;
   const now = useMinute();
   const shown = records.filter((record) => inTab(record, tab, now) && matches(record, find));
+  const counts = {
+    actions: records.filter(isAction).length,
+    written: records.filter(isWritten).length,
+    dismissed: dismissedCount,
+  };
   useSeenOnLeaving(shown);
-  useWholeMonth(trail, tab !== "all", now);
+  useWholeMonth(trail, tab === "grow" || tab === "save" || tab === "answer", now);
   const links = useLinks();
   const { open, openRun, closeRun, closeFile, receipt, closeReceipt } = useOpening(tab, records);
   const receiptOf = receipt
@@ -90,91 +97,102 @@ export function TrailPage() {
     if (panel) bringIntoView(panel, { smooth: true });
   }, [fileBeside]);
   const beside = fileBeside !== null || receiptOf !== undefined;
+  const regionLabel = `Activity: ${TRAIL_TABS.find((t) => t.key === tab)?.label ?? "All"}`;
 
   return (
-    <Page
-      title="What Atlas did"
-      measure="read"
-      className="@container"
-      line={
-        trail.isError && !trail.data ? undefined : (
-          <LineAsk text={said.line} spec={trailAsk(records.map((record) => record.text))} />
-        )
-      }
-    >
-      <TrailBar tab={tab} tally={tally} find={find} onFind={setFind} shown={shown} onOpen={open} />
+    <Page title="Activity" measure="read" className="@container">
+      <div className="-mt-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 max-[760px]:-mt-4">
+        {!(trail.isError && !trail.data) && (
+          <p className="m-0 max-w-[540px] text-lead text-ink-3">{said.line}</p>
+        )}
+        {tally && <StatDoors tab={tab} tally={tally} />}
+      </div>
+      <TrailBar
+        tab={tab}
+        counts={counts}
+        find={find}
+        onFind={setFind}
+        shown={shown}
+        onOpen={open}
+      />
       {behind && (tab === "grow" || tab === "save") && <Behind book={tab} benefits={behind} />}
       {said.partly && (
         <PartlyRead said={said.partly} offline={offline} onTryAgain={() => void trail.refetch()} />
       )}
-      <div
-        className={cn(
-          "grid items-start gap-[18px]",
-          fileBeside && "@min-[700px]:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]",
-          !openFile &&
-            receiptOf &&
-            "@min-[700px]:grid-cols-[minmax(220px,1fr)_minmax(320px,420px)]",
-        )}
-      >
+      {tab === "dismissed" ? (
+        <div className="min-w-0" role="region" aria-label={regionLabel}>
+          <DismissedCards find={find} />
+        </div>
+      ) : (
         <div
-          className="min-w-0"
-          role="region"
-          aria-label={`What Atlas did: ${TRAIL_TABS.find((t) => t.key === tab)?.label}`}
+          className={cn(
+            "grid items-start gap-[18px]",
+            fileBeside && "@min-[700px]:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]",
+            !openFile &&
+              receiptOf &&
+              "@min-[700px]:grid-cols-[minmax(220px,1fr)_minmax(320px,420px)]",
+          )}
         >
-          {behind ? null : trail.data ? (
-            <TrailList
-              records={shown}
-              offline={offline}
-              openRun={openRun}
-              narrow={beside}
-              finding={find.trim() !== ""}
-              isOpen={(record) =>
-                record.id === asked ||
-                record.id === receipt ||
-                (record.link?.to === "file" && record.link.id === openFile)
-              }
-              canOpen={(record) => hasReceipt(record) || links.leads(record.link)}
-              onOpen={open}
-              onCloseRun={closeRun}
-              inView={asked}
-            >
-              {shown.length === 0 && (
-                <Nothing
-                  tab={tab}
-                  finding={find.trim() !== ""}
-                  onShowEverything={() => {
-                    navigator.remember({ kind: "all" });
-                    setFind("");
-                  }}
-                />
-              )}
-              {trail.hasNextPage && <Earlier trail={trail} offline={offline} />}
-            </TrailList>
-          ) : (
-            <NotRead
-              failed={trail.isError}
-              cantRead={said.cantRead}
-              offline={offline}
-              onTryAgain={() => void trail.refetch()}
+          <div className="min-w-0" role="region" aria-label={regionLabel}>
+            {behind ? null : trail.data ? (
+              <TrailList
+                records={shown}
+                offline={offline}
+                openRun={openRun}
+                narrow={beside}
+                finding={find.trim() !== ""}
+                showKindBadge={tab === "all"}
+                isOpen={(record) =>
+                  record.id === asked ||
+                  record.id === receipt ||
+                  (record.link?.to === "file" && record.link.id === openFile)
+                }
+                canOpen={(record) => hasReceipt(record) || links.leads(record.link)}
+                onOpen={open}
+                onCloseRun={closeRun}
+                inView={asked}
+              >
+                {shown.length === 0 && (
+                  <Nothing
+                    tab={tab}
+                    finding={find.trim() !== ""}
+                    onShowEverything={() => {
+                      navigator.remember({ kind: "all" });
+                      setFind("");
+                    }}
+                  />
+                )}
+                {trail.hasNextPage && <Earlier trail={trail} offline={offline} />}
+              </TrailList>
+            ) : (
+              <NotRead
+                failed={trail.isError}
+                cantRead={said.cantRead}
+                offline={offline}
+                onTryAgain={() => void trail.refetch()}
+              />
+            )}
+          </div>
+          {fileBeside && <Beside id={fileBeside} onClose={closeFile} />}
+          {picture && (
+            <PictureViewer
+              pictures={[viewedPicture(sources, picture)]}
+              at={0}
+              onClose={closeFile}
             />
           )}
+          {!openFile && receiptOf && (
+            <div
+              ref={receiptRef}
+              className="order-first @min-[700px]:sticky @min-[700px]:top-3 @min-[700px]:order-none @min-[700px]:max-h-[calc(100dvh-80px)] @min-[700px]:overflow-auto"
+            >
+              <Panel key={receiptOf.id} onClose={closeReceipt}>
+                <TrailReceipt record={receiptOf} onClose={closeReceipt} />
+              </Panel>
+            </div>
+          )}
         </div>
-        {fileBeside && <Beside id={fileBeside} onClose={closeFile} />}
-        {picture && (
-          <PictureViewer pictures={[viewedPicture(sources, picture)]} at={0} onClose={closeFile} />
-        )}
-        {!openFile && receiptOf && (
-          <div
-            ref={receiptRef}
-            className="order-first @min-[700px]:sticky @min-[700px]:top-3 @min-[700px]:order-none @min-[700px]:max-h-[calc(100dvh-80px)] @min-[700px]:overflow-auto"
-          >
-            <Panel key={receiptOf.id} onClose={closeReceipt}>
-              <TrailReceipt record={receiptOf} onClose={closeReceipt} />
-            </Panel>
-          </div>
-        )}
-      </div>
-      {tab === "all" && !find.trim() && <DismissedCards />}
+      )}
     </Page>
   );
 }
@@ -182,9 +200,7 @@ export function TrailPage() {
 function useTrailCrumbs(openFile: string | null) {
   const openFileName = useFile(openFile).data?.name;
   useScreenMeta({
-    crumbs: openFile
-      ? [["What Atlas did", ["trail"]], [openFileName ?? "File"]]
-      : [["What Atlas did"]],
+    crumbs: openFile ? [["Activity", ["trail"]], [openFileName ?? "File"]] : [["Activity"]],
   });
 }
 
@@ -313,16 +329,54 @@ function Beside({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+function StatDoors({ tab, tally }: { tab: TrailTab; tally: Tally }) {
+  const navigator = useNavigator();
+  const hasAny = hasMoney(tally, "grow") || hasMoney(tally, "save") || tally.answers > 0;
+  if (!hasAny) return null;
+  const pick = (kind: TrailTab) => navigator.remember({ kind: tab === kind ? "all" : kind });
+  return (
+    <div
+      role="group"
+      aria-label="This month's doors"
+      className="flex flex-wrap items-center gap-2 text-meta tabular-nums"
+    >
+      {(["grow", "save"] as const).map(
+        (book) =>
+          hasMoney(tally, book) && (
+            <Door key={book} on={tab === book} onPress={() => pick(book)}>
+              <BookMark book={book} /> {book === "grow" ? "Grow" : "Save"}{" "}
+              <b className="font-medium text-ink">{bookWords(tally, book)}</b>
+            </Door>
+          ),
+      )}
+      {tally.answers > 0 && (
+        <Door on={tab === "answer"} onPress={() => pick("answer")}>
+          <b className="font-medium text-ink">{tally.answers}</b>{" "}
+          {tally.answers === 1 ? "answer" : "answers"}
+        </Door>
+      )}
+    </div>
+  );
+}
+
+const SECTION_TABS: readonly { key: "all" | "actions" | "written" | "dismissed"; label: string }[] =
+  [
+    { key: "all", label: "All" },
+    { key: "actions", label: "Actions" },
+    { key: "written", label: "Written" },
+    { key: "dismissed", label: "Dismissed" },
+  ];
+
 function TrailBar({
   tab,
-  tally,
+  counts,
   find,
   onFind,
   shown,
   onOpen,
 }: {
   tab: TrailTab;
-  tally: Tally | null;
+  counts: { actions: number; written: number; dismissed: number };
   find: string;
   onFind: (find: string) => void;
   shown: readonly TrailRecord[];
@@ -336,43 +390,54 @@ function TrailBar({
     const [only, ...more] = shown;
     if (only && more.length === 0) onOpen(only);
   };
-  const pick = (kind: TrailTab) => navigator.remember({ kind: tab === kind ? "all" : kind });
-  const findBox = (
-    <SearchField
-      value={find}
-      onValue={onFind}
-      onSubmit={openTheOne}
-      placeholder="Find"
-      label="Find in What Atlas did"
-      anchor="find"
-      className={tally ? "w-[240px] max-[640px]:w-full" : "w-[420px] max-w-full"}
-    />
-  );
+  const countOf = (key: "all" | "actions" | "written" | "dismissed") =>
+    key === "all" ? 0 : counts[key];
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5 min-[641px]:flex-nowrap">
-      {tally && (
-        <div
-          role="group"
-          aria-label="This month's doors"
-          className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta text-ink-3 tabular-nums"
-        >
-          {(["grow", "save"] as const).map(
-            (book) =>
-              hasMoney(tally, book) && (
-                <Door key={book} on={tab === book} onPress={() => pick(book)}>
-                  <BookMark book={book} /> {book === "grow" ? "Grow" : "Save"}{" "}
-                  <b className="font-medium text-ink">{bookWords(tally, book)}</b>
-                </Door>
-              ),
-          )}
-          {tally.answers > 0 && (
-            <Door on={tab === "answer"} onPress={() => pick("answer")}>
-              {tally.answers} {tally.answers === 1 ? "answer" : "answers"}
-            </Door>
-          )}
-        </div>
-      )}
-      <div className={cn("ml-auto flex-none", tally && "max-[640px]:basis-full")}>{findBox}</div>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-hair-2 pb-1">
+      <div
+        role="tablist"
+        aria-label="Activity sections"
+        className="flex flex-wrap items-center gap-1"
+      >
+        {SECTION_TABS.map((item) => {
+          const active = tab === item.key;
+          const count = countOf(item.key);
+          return (
+            <button
+              key={item.key}
+              data-raw="tab"
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => navigator.remember({ kind: item.key })}
+              className={cn(
+                "relative inline-flex items-center gap-1.5 px-2.5 pt-1.5 pb-2.5 text-body transition-colors",
+                active
+                  ? "font-medium text-ink after:absolute after:inset-x-2 after:-bottom-[5px] after:h-[2px] after:rounded-full after:bg-ink"
+                  : "font-normal text-ink-3 hover:text-ink",
+              )}
+            >
+              <span>{item.label}</span>
+              {count > 0 && (
+                <span className="rounded-full bg-paper-3 px-1.5 py-0.5 text-faint font-medium text-ink-2 tabular-nums">
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mb-1.5 ml-auto flex-none max-[640px]:basis-full">
+        <SearchField
+          value={find}
+          onValue={onFind}
+          onSubmit={openTheOne}
+          placeholder="Find in Activity"
+          label="Find in Activity"
+          anchor="find"
+          className="w-[240px] max-[640px]:w-full"
+        />
+      </div>
       <p role="status" aria-live="polite" className="sr-only">
         {matchesSaid}
       </p>
@@ -409,8 +474,10 @@ function Door({
       aria-pressed={on}
       onClick={onPress}
       className={cn(
-        "inline-flex max-w-full flex-wrap items-center gap-x-1.5 rounded-[6px] px-1 py-0.5 text-left transition-colors hover:text-ink",
-        on && "text-ink underline decoration-ink-3 underline-offset-[5px]",
+        "inline-flex h-8 max-w-full items-center gap-1.5 rounded-[10px] px-3 text-left text-ink-2 transition-colors hover:bg-paper",
+        on
+          ? "bg-paper-3 text-ink shadow-[inset_0_0_0_1px_var(--color-ink)]"
+          : "bg-paper-2 shadow-[inset_0_0_0_1px_var(--color-hair)]",
       )}
     >
       {children}

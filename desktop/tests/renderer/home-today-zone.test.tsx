@@ -31,7 +31,7 @@ const engineMeeting = (title: string): EngineMeeting => ({
   transcript_state: "absent",
 });
 
-const regions = () => screen.findAllByRole("region", { name: "Today" });
+const regions = () => screen.findAllByRole("region", { name: "Updates" });
 
 describe("Home's Today in the user's time zone", () => {
   beforeEach(() => {

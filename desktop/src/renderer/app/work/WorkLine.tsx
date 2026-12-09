@@ -1,16 +1,11 @@
 // An area's account: Atlas's line, with no orb, with up to two sentences, then the area's money:
 // each book's dot, word and figure as Home's money line draws them, then the basis words Home uses,
-// lower case. With a sentence of the area's own, the cue follows (`Hold ⌥ Space and ask “…”`):
-// hidden while a card is lit, and moved whole to a line of its own when it does not fit beside the
-// words, never cut short. With anything drawn below the box, the line that says there is nothing
-// here is not drawn; the money stands alone, or with no money the whole line is not drawn.
+// lower case. With anything drawn below the box, the line that says there is nothing here is not
+// drawn; the money stands alone, or with no money the whole line is not drawn.
 import { Fragment } from "react";
 import { financialWords } from "../../api/financial";
-import { useModelOff } from "../../api/health";
 import { BOOK, BookMark } from "../../components/book-mark";
 import { AtlasLine } from "../../components/page";
-import { useNavigator } from "../../store/nav";
-import { startSession, useChatStores } from "../session";
 import type { AreaMoney } from "./area-money";
 import type { Area } from "./areas";
 import { AREA_GUIDE, NOTHING_HERE } from "./work-words";
@@ -28,18 +23,6 @@ export function WorkLine({
   money: AreaMoney | null;
   quiet?: boolean;
 }) {
-  const { chat } = useChatStores();
-  const navigator = useNavigator();
-  const modelOff = useModelOff();
-  const ask = area.ask;
-  const example =
-    ask && !modelOff
-      ? {
-          words: ask,
-          run: () =>
-            void startSession(chat, navigator, ask, { from: { area: area.id, starter: null } }),
-        }
-      : undefined;
   const books = money
     ? (["grow", "save"] as const).filter((book) => money.figures.some((f) => f.book === book))
     : [];
@@ -84,7 +67,6 @@ export function WorkLine({
           )}
         </div>
       }
-      example={example}
     />
   );
 }

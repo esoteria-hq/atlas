@@ -27,31 +27,31 @@ export function ConnectMailAndCalendar({
   onNext: () => void;
 }) {
   const computer = useEngineComputer();
+  const anyConnected = offers.some((offer) => offer.connected);
   return (
     <TakeoverFrame
       center
       foot={
         <TakeoverFoot
           left={
-            <Button variant="ghost" onClick={onNext}>
-              Not now
-            </Button>
+            <span className="text-faint text-ink-3">
+              Signing in goes straight to Google or Microsoft and back to {computer}.
+            </span>
           }
           next={onNext}
-          nextLabel="Next"
+          nextLabel={anyConnected ? "Continue" : "Skip for now"}
         />
       }
     >
       <div className="flex flex-col items-center gap-2">
         <h1 className="m-0 font-display text-page font-normal">Connect your mail and calendar</h1>
-        <p className="m-0 max-w-[58ch] text-body text-ink-2">
-          Atlas reads them to find the emails and meetings that need you. Signing in goes straight
-          to Google or Microsoft and back to {computer}.
+        <p className="m-0 max-w-[52ch] text-body text-ink-2">
+          Atlas reads them to find the emails and meetings that need you.
         </p>
       </div>
       <ul
         aria-label="Mail and calendar"
-        className="m-0 flex w-full max-w-[560px] list-none flex-col gap-2.5 p-0"
+        className="m-0 flex w-full max-w-[540px] list-none flex-col overflow-hidden rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)"
       >
         {offers.map((offer) => (
           <MailRow key={offer.provider} offer={offer} />
@@ -67,7 +67,7 @@ function MailRow({ offer }: { offer: MailOffer }) {
   const mark = <ProviderMark provider={offer.provider} />;
   if (offer.connected)
     return (
-      <ChoiceRow mark={mark} title={name} says={offer.account ?? brings}>
+      <ChoiceRow mark={mark} title={name} says={offer.account ?? brings} ready>
         <Chip tone="ok">Connected</Chip>
       </ChoiceRow>
     );
@@ -82,14 +82,19 @@ function MailRow({ offer }: { offer: MailOffer }) {
           </span>
         }
       >
-        <Button variant="quiet" onClick={() => void signIn.start()}>
+        <Button size="sm" variant="quiet" onClick={() => void signIn.start()}>
           Reopen
         </Button>
       </ChoiceRow>
     );
   return (
     <ChoiceRow mark={mark} title={name} says={brings}>
-      <Button variant="quiet" aria-label={`Connect ${name}`} onClick={() => void signIn.start()}>
+      <Button
+        size="sm"
+        variant="quiet"
+        aria-label={`Connect ${name}`}
+        onClick={() => void signIn.start()}
+      >
         Connect
       </Button>
       {signIn.asking && (

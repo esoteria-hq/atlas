@@ -53,13 +53,13 @@ Each line names the recipe that drives it in the real app
 | Cloud computer | Opens a browser or an app on Atlas's own cloud computer (or local Docker) when the work needs one | `cloud-computer` |
 | Atlas's own service | Hosted only: runs a campaign itself for a user with nothing connected, on a Quote card with its price | `stackless` |
 | Suggestions | Offers what to ask next, on pages and in a new chat | `suggestions` |
-| What Atlas did | Lists everything Atlas did, made and learned, newest first | `what-atlas-did` |
+| Activity | Lists everything Atlas did, made, learned and dismissed, grouped in day cards with section tabs | `what-atlas-did` |
 | What Atlas knows | Shows what Atlas remembers about the user, to search, add to, edit or forget | `what-atlas-knows` |
 | Settings | Appearance (Light, Dark, System), Skills browser, Model, Vault, Permissions, Where Atlas runs, and more | `settings` |
 | Inviting | Hosted only: passes Atlas on from Settings › Invite with a link or QR code | `website` |
 | Your own AI key | Runs Atlas on your Claude or ChatGPT plan, an API key (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi, Gemini), or a local model server | `settings` |
 | The website | Hosted only: the same Atlas in a browser, signed in with Google or Microsoft | `website` |
-| Tell us and a guest's week | Hosted only: Tell us in the rail sends Esoteria feedback, and invited guests get a free week | `website`, `chat` |
+| Tell us and a guest's week | Hosted only: Tell us in Settings sends Esoteria feedback, and invited guests get a free week | `website`, `chat` |
 
 Atlas also runs coding jobs (a pull request opens when the job ends) and pays for purchases the
 user approves with a passkey; both are described in `AGENTS.md`.

@@ -42,31 +42,27 @@ This Mac.
 - `settings/reach`: Settings › Auto-review: what Atlas can do without asking: the user's rules,
   what always asks, texts (Text anyone without asking, People Atlas can text without asking), apps
   on the Mac.
-- `settings/bringing`: Settings › What Atlas brings you: how much Atlas brings (Quiet, Balanced,
-  Eager), the hours and the number a day it may write first, standing checks, the user's
-  Preferences, what Atlas noticed (Remove, Correct) and this week with Undo.
-- `settings/keys`: Settings › Voice and keys: the two keys, microphone, Sounds, the capsule in
-  recordings, open at login.
+- `settings/bringing`: Settings › What Atlas brings: cadence (Quiet, Balanced, Eager), quiet
+  hours and daily cap, standing checks to watch for, what Atlas learned, and advanced event filter
+  and webhooks.
+- `settings/keys`: Settings › Voice & keys: Talk to Atlas and Dictate shortcuts, microphone,
+  Sounds, Show the capsule in recordings, Open Atlas at login.
 - `settings/billing`: Settings › Billing: plan, Atlas balance and its history, card, invoices,
   cancelling. Not on a self-hosted Atlas, which has no plan or balance.
 - `settings/invite`: Settings › Invite: the user's invite link as a QR code and a link to copy,
   its places left, On your phone (Put it on my phone shows a code that opens the invite's phone
   page, its QR filling the phone's screen with no sign-in; Email it to me emails that page), who
   joined and whether their free week started. Not on a self-hosted Atlas.
-- `settings/model`: Settings › Language: whose AI Atlas runs on: Atlas's or the user's own key, and
-  on a self-hosted Atlas the user's Claude or ChatGPT plan.
-- `settings/speech`: Settings › Speech: what Atlas hears the user with (free local models on this
-  computer by default, or cloud services with the user's own key).
+- `settings/model`: Settings › Models: unified Language, Speech, and Image model selection
+  (Claude/ChatGPT subscriptions with selectable or custom models, API key providers, local servers,
+  local and cloud speech, and image providers).
 - `settings/search`: Settings › Search (a self-hosted Atlas): where Atlas searches the web and
   reads pages: DuckDuckGo in Atlas's own browser for free, or the user's own key for Tavily,
   Perplexity, Exa, Brave Search or Firecrawl.
-- `settings/image`: Settings › Image: who makes Atlas's pictures, each provider on the user's own
-  key; with nobody set up, Atlas makes none.
 - `settings/coding`: Settings › Coding: default coding harness (Atlas's OpenCode, Pi, or custom
-  open-source ACP harnesses) and ACP harness configuration.
-- `settings/skills`: Settings › Skills: installed bundled and personal skills, enable/disable,
-  inspect, import, and remove.
-- `settings/vault`: Settings › Vault: saved logins, addresses, phones and people, secrets.
+  open-source ACP harnesses), run location (Local or Cloud), and custom harness configuration.
+- `settings/vault`: Settings › Vault: saved logins, details (addresses, phones and people), and
+  secrets.
 - `settings/privacy`: Settings › Privacy: what Atlas knows and did, export, forget everything,
   Glances on a Mac.
 - `settings/permissions`: Settings › This Mac (a Mac): every permission macOS gives Atlas and the
@@ -74,6 +70,7 @@ This Mac.
 - `settings/where`: Settings › Where Atlas runs (the desktop app): which computer Atlas runs on,
   connecting to Atlas on another computer by its connect code, and Use this Mac.
 - `settings/updates`: Settings › Updates.
+- `settings/tellUs`: Settings › Tell us: send a short note to the Atlas team.
 - `what-atlas-knows`: What Atlas knows: memory.
-- `what-atlas-did`: What Atlas did: everything Atlas did.
+- `what-atlas-did`: Activity: everything Atlas did.
 - `documents`: Documents.

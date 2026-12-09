@@ -24,6 +24,7 @@ export function PrivacyTab() {
   const navigator = useNavigator();
   return (
     <SettingsFrame tab="privacy">
+      <MacPermissions />
       <Group title="Your data">
         <ul className={ROWS}>
           <Row anchor="what-atlas-knows" title="What Atlas knows">
@@ -31,7 +32,7 @@ export function PrivacyTab() {
               Open
             </Button>
           </Row>
-          <Row anchor="what-atlas-did" title="What Atlas did">
+          <Row anchor="what-atlas-did" title="Activity">
             <Button size="sm" variant="quiet" onClick={() => navigator.go("trail")}>
               Open
             </Button>
@@ -39,48 +40,19 @@ export function PrivacyTab() {
           {doors && <DataDoors />}
         </ul>
       </Group>
-      <Group title="Esoteria">
-        <ul className={ROWS}>
-          <Row
-            anchor="privacy-policy"
-            label="Privacy policy"
-            title="Privacy policy"
-            sub="How Esoteria handles your data."
-          >
-            <Button
-              size="sm"
-              variant="quiet"
-              onClick={() => window.atlas.links.open(PRIVACY_POLICY)}
-            >
-              Open
-            </Button>
-          </Row>
-          <Row
-            anchor="delete-your-data"
-            label="Delete your data"
-            title="Delete your data"
-            sub="Disconnect an app and delete what Atlas read, forget everything, or remove Atlas."
-          >
-            <Button
-              size="sm"
-              variant="quiet"
-              onClick={() => window.atlas.links.open(DELETE_YOUR_DATA)}
-            >
-              Open
-            </Button>
-          </Row>
-          <Row anchor="esoteria-website" label="Website" title="Website" sub="esoteria.ai">
-            <Button
-              size="sm"
-              variant="quiet"
-              onClick={() => window.atlas.links.open(ESOTERIA_HOME)}
-            >
-              Open
-            </Button>
-          </Row>
-        </ul>
-      </Group>
-      <MacPermissions />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-faint text-ink-3">
+        <Button variant="link" onClick={() => window.atlas.links.open(PRIVACY_POLICY)}>
+          Privacy policy
+        </Button>
+        <span aria-hidden="true">·</span>
+        <Button variant="link" onClick={() => window.atlas.links.open(DELETE_YOUR_DATA)}>
+          Delete your data
+        </Button>
+        <span aria-hidden="true">·</span>
+        <Button variant="link" onClick={() => window.atlas.links.open(ESOTERIA_HOME)}>
+          esoteria.ai
+        </Button>
+      </div>
     </SettingsFrame>
   );
 }
@@ -91,12 +63,8 @@ function DataDoors() {
   const { busy, left, exportAll, forgetAll, keep } = useExportAndForget(() => setAsking(false));
   return (
     <Row
-      title="Export or forget everything"
-      sub={
-        offline
-          ? `${NOT_ANSWERED} Exporting and forgetting wait until it's back.`
-          : "A copy of every chat and what Atlas knows goes to your Downloads. Forgetting deletes them and your Rolodex for good."
-      }
+      title="Export or delete"
+      sub={offline ? `${NOT_ANSWERED} Exporting and forgetting wait until it's back.` : undefined}
     >
       <span className="flex flex-wrap gap-2">
         <Button

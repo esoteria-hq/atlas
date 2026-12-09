@@ -1,6 +1,6 @@
 [project]
 name = "atlas"
-version = "0.1.12"
+version = "0.1.13"
 description = "Atlas engine: the open-source proactive AI agent that runs on your computer or server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -276,7 +276,7 @@ layers = [
     credential_shapes : \
     credential_values : crm_account : document_models : file_kinds : \
     file_limits : file_locks : files_computer : folder_delete : forgotten_topics : home_paths : \
-    http_pools : install_git : item_links : key_file : \
+    host_load : http_pools : install_git : item_links : key_file : \
     linear_event_route : local_models : \
     local_secrets : model_providers : model_relay_route : model_settings : no_follow : \
     one_off_tasks : \

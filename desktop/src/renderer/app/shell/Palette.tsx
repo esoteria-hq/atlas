@@ -1,7 +1,7 @@
 // ⌘K: one box over the page to go to any page, find a session, or ask Atlas in a new one.
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/Palette.tsx.
 import { useStore } from "@nanostores/react";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { Fragment, type KeyboardEvent, useEffect, useState } from "react";
 import { Icon } from "../../components/icon";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { Keycap } from "../../components/ui/keycap";
@@ -10,10 +10,15 @@ import { useNeedingCount } from "../../api/needs";
 import { useNavigator } from "../../store/nav";
 import { sessionName, startSession, useChatStores } from "../session";
 import { PaletteOption } from "./PaletteOption";
-import { MAX_HITS, type PaletteRow, rankRows } from "./palette-rows";
+import { MAX_HITS, type PaletteGroup, type PaletteRow, rankRows } from "./palette-rows";
 import { useMadeRows, usePaletteRows } from "./palette-sources";
 
 const ASK = "ask";
+
+function groupHeading(group: PaletteGroup, typing: boolean): string {
+  if (group === "Sessions") return typing ? "Chats" : "Recent chats";
+  return group;
+}
 
 export function Palette({
   open,
@@ -67,11 +72,11 @@ function PaletteBox({ onClose, railWidth }: { onClose: () => void; railWidth: nu
     <DialogContent
       aria-label="Search"
       style={{ left: railWidth, width: `min(560px, calc(100vw - ${railWidth}px - 32px))` }}
-      className="top-[72px] right-0 mx-auto flex max-h-[calc(100dvh-84px)] animate-cap-in flex-col motion-reduce:animate-none"
+      className="top-[72px] right-0 mx-auto flex max-h-[calc(100dvh-84px)] animate-cap-in flex-col overflow-hidden rounded-[16px] border border-hair-2 bg-paper-2 shadow-pop motion-reduce:animate-none"
     >
       <DialogTitle className="sr-only">Search</DialogTitle>
-      <div className="flex h-[58px] flex-none items-center gap-3 rounded-[16px] bg-paper-2 pr-4 pl-4 shadow-pop">
-        <Icon name="search" size="l" />
+      <div className="flex h-[52px] flex-none items-center gap-3 border-b border-hair-2 px-4">
+        <Icon name="search" size="s" className="flex-none text-ink-3" />
         <input
           autoFocus
           value={typed}
@@ -87,40 +92,67 @@ function PaletteBox({ onClose, railWidth }: { onClose: () => void; railWidth: nu
           aria-controls="palette-results"
           aria-autocomplete="list"
           aria-activedescendant={keys.length ? optionId(keys[at] ?? null) : undefined}
-          className="min-w-0 flex-1 border-0 bg-transparent text-body outline-none placeholder:text-ink-3"
+          className="min-w-0 flex-1 border-0 bg-transparent text-body text-ink outline-none placeholder:text-ink-3"
         />
-        <Keycap>esc</Keycap>
+        {typed && (
+          <button
+            type="button"
+            data-raw="chip"
+            aria-label="Clear search"
+            onClick={() => {
+              setTyped("");
+              setSelected(null);
+              sessions.search("");
+            }}
+            className="grid size-5 flex-none place-items-center rounded-full bg-paper text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink"
+          >
+            <Icon name="x" size="xs" />
+          </button>
+        )}
       </div>
       <div
         id="palette-results"
         role="listbox"
         aria-label="Results"
-        className="mt-2 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[16px] bg-paper-2 p-1.5 shadow-pop"
+        className="flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain p-2"
       >
-        {hits.map((row) => (
-          <PaletteOption
-            key={row.key}
-            id={optionId(row.key)}
-            selected={keys[at] === row.key}
-            icon={row.icon}
-            group={row.group}
-            sub={row.sub}
-            snippet={row.snippet}
-            onPick={() => choose(row.key)}
-          >
-            {row.label}
-          </PaletteOption>
-        ))}
+        {hits.map((row, index) => {
+          const prev = hits[index - 1];
+          const showGroup = !prev || prev.group !== row.group;
+          return (
+            <Fragment key={row.key}>
+              {showGroup && (
+                <div
+                  aria-hidden="true"
+                  className="px-3 pt-2 pb-1 text-[11px] font-medium tracking-[0.04em] text-ink-3 uppercase first:pt-1"
+                >
+                  {groupHeading(row.group, !!asking)}
+                </div>
+              )}
+              <PaletteOption
+                id={optionId(row.key)}
+                selected={keys[at] === row.key}
+                group={row.group}
+                sub={row.sub}
+                snippet={row.snippet}
+                onPick={() => choose(row.key)}
+              >
+                {row.label}
+              </PaletteOption>
+            </Fragment>
+          );
+        })}
         {asking && (
-          <PaletteOption
-            id={optionId(ASK)}
-            selected={keys[at] === ASK}
-            icon="spark"
-            group="Ask"
-            onPick={() => choose(ASK)}
-          >
-            Ask Atlas: “{asking}”
-          </PaletteOption>
+          <div className="mt-1 border-t border-hair-2 pt-1.5">
+            <PaletteOption
+              id={optionId(ASK)}
+              selected={keys[at] === ASK}
+              end="New chat"
+              onPick={() => choose(ASK)}
+            >
+              Ask Atlas: “{asking}”
+            </PaletteOption>
+          </div>
         )}
         {keys.length === 0 && (
           <div className="flex flex-col items-center gap-1.5 p-[18px] text-meta text-ink-3">
@@ -129,6 +161,26 @@ function PaletteBox({ onClose, railWidth }: { onClose: () => void; railWidth: nu
             {composeKeyWords(composeKeyOf(window.atlas.keys.now()))} and say it
           </div>
         )}
+      </div>
+      <div
+        aria-hidden="true"
+        className="flex flex-none items-center justify-between border-t border-hair-2 bg-paper px-4 py-2 text-faint text-ink-3"
+      >
+        <span className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1">
+            <Keycap>↑</Keycap>
+            <Keycap>↓</Keycap>
+            <span>Navigate</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Keycap>↵</Keycap>
+            <span>Open</span>
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Keycap>esc</Keycap>
+          <span>Close</span>
+        </span>
       </div>
     </DialogContent>
   );

@@ -27,15 +27,15 @@ describe("⌘K's selection", () => {
   it("says one option is selected, and it is the one Return takes", async () => {
     const user = await openPaletteWithWhatWaits();
 
-    expect(selectedWords()).toEqual(["Needs you · 1"]);
+    expect(selectedWords()).toEqual(["Needs you · 1↵"]);
     expect(saidSelected()).toEqual([field().getAttribute("aria-activedescendant")]);
 
     await user.type(field(), "updates");
-    expect(selectedWords()).toEqual(["UpdatesSettings"]);
+    expect(selectedWords()).toEqual(["Updates↵"]);
     expect(saidSelected()).toEqual([field().getAttribute("aria-activedescendant")]);
 
     await user.keyboard("{ArrowDown}");
-    expect(selectedWords()).toEqual(["Ask Atlas: “updates”Ask"]);
+    expect(selectedWords()).toEqual(["Ask Atlas: “updates”New chat"]);
     expect(saidSelected()).toEqual([field().getAttribute("aria-activedescendant")]);
   });
 

@@ -228,7 +228,7 @@ describe("the purchase card", () => {
     );
 
     const receipt = screen.getByRole("region", { name: cardOf("Receipt") });
-    expect(receipt).toHaveTextContent("Answer");
+    expect(receipt).not.toHaveTextContent("Answer");
     expect(within(receipt).getByText("Paid $399.00 · Visa ·· 4242")).toBeVisible();
     expect(receipt).not.toHaveTextContent("Order");
     expect(within(receipt).queryByRole("link")).toBeNull();

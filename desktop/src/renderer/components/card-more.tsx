@@ -15,16 +15,22 @@ export interface MoreItem {
   disabled?: boolean;
 }
 
-export function CardMore({ items }: { items: readonly MoreItem[] }) {
+export function CardMore({
+  items,
+  align = "end",
+}: {
+  items: readonly MoreItem[];
+  align?: "start" | "end";
+}) {
   if (!items.length) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="ghost" aria-label="More">
+        <Button size="icon-sm" variant="ghost" aria-label="More">
           <Icon name="more" size="s" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent aria-label="More" align="end">
+      <DropdownMenuContent aria-label="More" align={align}>
         {items.map((item) => (
           <DropdownMenuItem
             key={item.label}

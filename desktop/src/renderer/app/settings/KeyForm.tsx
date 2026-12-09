@@ -13,8 +13,9 @@ import type {
   ModelKeyView,
   ModelProviderName,
   ModelProviderView,
+  ReasoningEffort,
 } from "../../../contract/generated";
-import { reason } from "../../../shared/engine-client";
+import { AlreadyDone, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import {
   localServersQuery,
@@ -29,7 +30,14 @@ import { attempt } from "../../lib/attempt";
 import { useTimer } from "../../lib/timers";
 import { useOffline } from "../../store/reach";
 import { type ChosenModel, choicesOf, ModelChoice, modelWords } from "./ModelChoice";
-import { Commands, FIELD, Group, Row, ROWS } from "./settings-parts";
+import { Commands, FIELD, Group, Row, ROWS, Segmented } from "./settings-parts";
+
+const EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+  { value: "max", label: "Max" },
+];
 
 /** The fewest characters of a key the engine takes (`store.model_keys.LEAST_KEY`): a shorter one
  * typed so far lists nothing with it. */
@@ -72,6 +80,7 @@ export function KeyForm({
     shown.provider === MODEL_SERVER && shown.address ? typedAddress(shown.address) : "",
   );
   const [key, setKey] = useState("");
+  const [effort, setEffort] = useState<ReasoningEffort>(shown.effort ?? "medium");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // The model list is asked again a moment after the key or the address stops changing, so each
@@ -130,7 +139,13 @@ export function KeyForm({
       engine.once("model_key.save", server ? { ...asked, address: address.trim() } : asked),
     );
     if (saved.ok) {
-      queries.setQueryData(MODEL_KEY, saved.value);
+      let next = saved.value instanceof AlreadyDone ? null : saved.value;
+      if (next && effort !== (next.effort ?? "medium")) {
+        const applied = await attempt(engine.once("model_key.set_effort", { effort }));
+        if (applied.ok && !(applied.value instanceof AlreadyDone)) next = applied.value;
+      }
+      if (next) queries.setQueryData(MODEL_KEY, next);
+      else void queries.invalidateQueries({ queryKey: MODEL_KEY });
       // Emptied once kept: the key stays only while Save may be pressed again with it.
       setKey("");
       ask({ key: "", address });
@@ -256,6 +271,15 @@ export function KeyForm({
                 setKey(event.target.value);
                 askSoon({ key: event.target.value, address });
               }}
+            />
+          </Row>
+          <Row title="Effort">
+            <Segmented
+              label="Reasoning effort"
+              value={effort}
+              options={EFFORT_OPTIONS}
+              disabled={busy}
+              onChange={setEffort}
             />
           </Row>
         </ul>

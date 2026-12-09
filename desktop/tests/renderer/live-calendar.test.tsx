@@ -42,7 +42,7 @@ it("creates a real invite from the calendar form and opens its meeting page with
   await railTo(user, "Calendar");
   expect(await screen.findByRole("button", { name: "New meeting" })).toHaveAttribute(
     "data-variant",
-    "ghost",
+    "quiet",
   );
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
   await user.click(await screen.findByRole("button", { name: "Set the time by hand" }));
@@ -67,12 +67,10 @@ it("creates a real invite from the calendar form and opens its meeting page with
     connection_id: "rep",
     conference: true,
   });
-  expect(screen.queryByRole("heading", { level: 2, name: "Brief" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("heading", { level: 2, name: "Write-up" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("heading", { level: 2, name: "Transcript" })).not.toBeInTheDocument();
-  expect(
-    screen.getByText("The write-up and transcript land here after the call."),
-  ).toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Brief" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Write-up" })).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByText("After the call, from the recording.")).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: /Ask about/ })).toBeInTheDocument();
   expect(
     screen.getByRole("region", { name: "What you asked about this meeting" }),
@@ -435,6 +433,7 @@ it("renaming a speaker offers the rewrite, and Undo puts the earlier write-up ba
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
   await railTo(user, "Calendar");
   await user.click(await screen.findByRole("button", { name: /Open the meeting/ }));
+  await user.click(await screen.findByRole("tab", { name: "Transcript" }));
   await user.click(await screen.findByRole("button", { name: "Show" }));
   await user.click(await screen.findByRole("button", { name: "Speaker 2" }));
   await user.type(screen.getByLabelText("Who is Speaker 2"), "Dana{Enter}");
@@ -442,6 +441,7 @@ it("renaming a speaker offers the rewrite, and Undo puts the earlier write-up ba
   await waitFor(() =>
     expect(statuses()).toContain("Atlas rewrote the write-up with the new names.Undo"),
   );
+  await user.click(screen.getByRole("tab", { name: "Write-up" }));
   const writeUp = within(screen.getByRole("region", { name: "Write-up" }));
   expect(await writeUp.findByText("Dana takes the three-year renewal to the board.")).toBeVisible();
   expect(writeUp.getByText("Atlas rewrote this from the corrected transcript.")).toBeVisible();

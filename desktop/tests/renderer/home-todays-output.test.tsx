@@ -85,8 +85,8 @@ describe("Home's Today's output", () => {
     expect(emailed).toHaveTextContent("Grow $48,000");
     expect(moved).toHaveTextContent("Allowed by Auto Review");
     expect(moved).not.toHaveTextContent("Answer");
-    expect(within(emailed).getByRole("img", { name: "Done" })).toBeInTheDocument();
-    expect(within(moved).getByRole("img", { name: "Done" })).toBeInTheDocument();
+    expect(within(emailed).queryByRole("img", { name: "Done" })).toBeNull();
+    expect(within(moved).queryByRole("img", { name: "Done" })).toBeNull();
     expect(within(found).queryByRole("img", { name: "Done" })).toBeNull();
     const seen = within(region).getByRole("button", { name: "Emailed Sam Lee: Follow-up" });
     expect(within(seen).getByText("Emailed Sam Lee: Follow-up")).toHaveClass("font-normal");
@@ -174,7 +174,7 @@ describe("Home's Today's output", () => {
     expect(region).not.toHaveTextContent(/Nothing here needs you|What Atlas wrote, found and did/);
     expect(within(region).queryByRole("button", { name: "All documents" })).toBeNull();
     await user.click(within(region).getByRole("button", { name: "All" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   });
 
   it("counts what Atlas produced today, seen or not; a seen Result stays, lighter", async () => {
@@ -577,9 +577,9 @@ describe("Home's Today's output", () => {
     expect(body).not.toHaveTextContent("Wingtip is hiring 40 sales reps"); // allow-word: rep
     expect(body).not.toHaveTextContent("Found");
     expect(body.querySelector("[data-card]")).toBeNull();
-    for (const key of ["Not now", "Dismiss", "Ask Atlas"])
+    for (const key of ["Dismiss", "Ask Atlas"])
       expect(within(body).getByRole("button", { name: key })).toBeVisible();
-    expect(within(body).queryByRole("button", { name: "More" })).toBeNull();
+    expect(within(body).getByRole("button", { name: "More" })).toBeVisible();
     const surface = row.closest("li");
     expect([...document.querySelectorAll(".dotlight")]).toEqual([surface]);
     expect(surface?.querySelector("[data-open-surface]")).toHaveClass("raise");
@@ -669,9 +669,9 @@ describe("Home for a returning user", () => {
       "Updated company 2",
       "Updated company 3",
     ]);
-    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
     await user.click(within(since).getByRole("button", { name: "All" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   });
 
   it("shows five at most", async () => {
@@ -707,7 +707,7 @@ describe("Home for a returning user", () => {
     await openMainWindow({ engine, served: { meetings: "engine" } });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByRole("region", { name: "Since you were last here" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
   });
 });
 

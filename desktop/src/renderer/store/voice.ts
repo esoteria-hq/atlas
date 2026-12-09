@@ -289,7 +289,7 @@ export const finishOffScreen = (heard: Heard, finish?: (heard: Heard) => void) =
 /** The card is on screen again: it counts down `target`'s verb itself. */
 export const countOnScreen = (target: string) => finishing.cancel(target);
 
-let pressedUndoMs = UNDO_MS;
+let pressedUndoMs = 0;
 export const pressUndoMs = () => pressedUndoMs;
 export const setPressUndoMs = (ms: number) => {
   pressedUndoMs = ms;

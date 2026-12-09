@@ -9,8 +9,9 @@ import type { Helper } from "../helper";
 import type { Teaching } from "../listening";
 import { DictateGesture } from "../hotkeys";
 import { type ComposeOnMic, dictateHears } from "../one-mic";
+import { createElectronClipboard } from "./clipboard";
 import type { PasteKey } from "./deliver";
-import { type ClipboardPort, TakeController } from "./take";
+import { TakeController } from "./take";
 import { voiceOpener } from "./voice";
 
 export interface Dictate {
@@ -46,24 +47,7 @@ export function startDictate(shared: {
   return { gesture, controller };
 }
 
-/** Every format the user had copied, read in full now: a lazy item would read our text back. */
-type ClipboardSnapshot = ClipboardItem[];
-
-export const electronClipboard: ClipboardPort<ClipboardSnapshot> = {
-  snapshot: async () => {
-    const items = await clipboard.read();
-    return Promise.all(
-      items.map(async (item) => {
-        const data: Record<string, Blob | ClipboardBookmark> = {};
-        for (const type of item.types) data[type] = await item.getType(type);
-        return new ClipboardItem(data);
-      }),
-    );
-  },
-  readText: () => clipboard.readText(),
-  writeText: (text) => clipboard.writeText(text),
-  restore: async (saved) => {
-    if (saved.length > 0) await clipboard.write(saved);
-    else clipboard.clear();
-  },
-};
+export const electronClipboard = createElectronClipboard<Blob | ClipboardBookmark, ClipboardItem>(
+  clipboard,
+  (data) => new ClipboardItem(data),
+);

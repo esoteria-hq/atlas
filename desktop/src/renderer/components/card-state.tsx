@@ -21,12 +21,12 @@ export type SettledTone = Exclude<CardStateTone, "working">;
 
 /** Each state's icon and colours: every state says its word beside its icon, never colour alone. */
 export const STATE_LOOK: Record<CardStateTone, { icon: IconName; className: string }> = {
-  working: { icon: "clock", className: "bg-paper text-answer" },
-  success: { icon: "check", className: "bg-done-soft text-done" },
+  working: { icon: "clock", className: "bg-work-soft text-work" },
+  success: { icon: "check", className: "bg-settled-soft text-settled" },
   failure: { icon: "alert", className: "bg-warn-soft text-warn" },
-  stopped: { icon: "pause", className: "bg-paper text-ink" },
+  stopped: { icon: "pause", className: "bg-paused-soft text-paused" },
   quiet: { icon: "x", className: "bg-paper text-answer" },
-  handed: { icon: "hand", className: "bg-paper text-answer" },
+  handed: { icon: "hand", className: "bg-paused-soft text-paused" },
 };
 
 /** A card's money as its pill says it: its figure and book ("$14,000", "Grow"), or Answer alone. */

@@ -8,7 +8,6 @@ import { phrasesSaid } from "../../src/renderer/store/say";
 import { atlasSuggests } from "./atlas-suggests";
 import { FakeEngine } from "./fake-engine";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
-import { FakeTrail } from "./fake-trail";
 import { openMainWindow, searchTo } from "./open-main-window";
 import { sessionLog } from "./open-session";
 
@@ -63,7 +62,7 @@ async function openBrief(
       suggestAsks: suggests.suggestAsks,
     },
   });
-  const written = await screen.findByRole("region", { name: "Today" });
+  const written = await screen.findByRole("region", { name: "Updates" });
   await page.user.click(within(written).getByRole("button", { name: /^Your Friday brief, / }));
   await screen.findByRole("article", { name: "Your Friday brief" });
   return { ...page, box: () => screen.getByRole("textbox", { name: "Ask about this brief" }) };
@@ -202,33 +201,13 @@ describe("the page ask in a list's Atlas line", () => {
       },
     });
     await searchTo(user, "Documents");
-    const line = await screen.findByRole("button", { name: /^Atlas wrote 1 document/ });
-    expect(line).toHaveAccessibleName(
-      "Atlas wrote 1 document for you today. Ask about your documents",
-    );
-    expect(line.querySelector("[data-ask-cue]")).toBeNull();
-    const cues = document.querySelectorAll("[data-ask-cue]");
-    expect(cues).toHaveLength(1);
-    await waitFor(() =>
-      expect(cues[0]).toHaveTextContent(/^Hold\s*⌥\s*Space\s*and ask\s*“What is new\?”$/),
-    );
-    expect(cues[0]).not.toHaveClass("opacity-0");
-    expect(cues[0]?.parentElement?.contains(line)).toBe(true);
-    expect(cues[0]?.className).not.toMatch(/(^|\s)hidden(\s|$)/);
-
-    await user.click(line);
-    const box = screen.getByRole("textbox", { name: LIST_BOX });
-    expect(box).toHaveFocus();
+    const box = await screen.findByRole("textbox", { name: LIST_BOX });
     expect(box).toHaveAttribute("placeholder", LIST_BOX);
-    await user.click(screen.getByRole("button", { name: "“What is new?”" }));
+    expect(document.querySelector("[data-ask-cue]")).toBeNull();
+    const say = await screen.findByRole("group", { name: "Things to say" });
+    await user.click(await within(say).findByRole("button", { name: "“What is new?”" }));
     expect(await within(answers()).findByText("Your Friday brief is new.")).toBeInTheDocument();
     expect(atlas.asks[0]?.question).toBe("What is new in my unread documents?");
-
-    await user.click(screen.getByRole("textbox", { name: LIST_BOX }));
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: LIST_BOX })).toBeNull());
-    expect(screen.getByRole("button", { name: /^Atlas wrote 1 document/ })).toHaveFocus();
-    expect(within(answers()).getByText("Your Friday brief is new.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Documents" })).toBeInTheDocument();
   });
 });
@@ -271,49 +250,28 @@ describe("the one example sentence on a list's Atlas line", () => {
     expect(within(sessionLog()).getByText("What files do I have?")).toBeInTheDocument();
   });
 
-  it("clicked on What Atlas did, it opens a new chat whose first message is the sentence", async () => {
+  it("clicked on Documents, it opens a new chat whose first message is the sentence", async () => {
     const engine = new FakeEngine();
-    const trail = new FakeTrail(
-      [
-        {
-          id: "e:priya",
-          kind: "did",
-          text: "Emailed Priya the security answers",
-          detail: "Acme pilot",
-          from: "inbox-sweep",
-          hoursAgo: 2,
-        },
-      ],
-      NOW,
-    );
     const { user } = await openMainWindow({
       engine,
-      sources: { ...new FakeDocuments(DOCS, NOW).sources, ...trail.sources },
+      sources: new FakeDocuments(DOCS, NOW).sources,
     });
-    await searchTo(user, "What Atlas did");
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
-    const cue = await waitFor(() => {
-      const found = document.querySelector("[data-ask-cue]");
-      expect(found).not.toBeNull();
-      return found as HTMLElement;
-    });
-    expect(cue).toHaveTextContent(
-      /^Hold\s*⌥\s*Space\s*and ask\s*“Which emails went out this month\?”$/,
-    );
+    await searchTo(user, "Documents");
+    await screen.findByRole("heading", { level: 1, name: "Documents" });
+    const say = await screen.findByRole("group", { name: "Things to say" });
+    expect(document.querySelector("[data-ask-cue]")).toBeNull();
 
-    await user.click(
-      within(cue).getByRole("button", { name: "“Which emails went out this month?”" }),
-    );
+    await user.click(within(say).getByRole("button", { name: "“What files do I have?”" }));
 
-    expect((await engine.nextRun()).prompt).toBe("Which emails went out this month?");
-    expect(within(sessionLog()).getByText("Which emails went out this month?")).toBeInTheDocument();
+    expect((await engine.nextRun()).prompt).toBe("What files do I have?");
+    expect(within(sessionLog()).getByText("What files do I have?")).toBeInTheDocument();
   });
 
   it("a page with nothing to ask about offers no sentence and registers none", async () => {
     const { user } = await openMainWindow({ sources: new FakeDocuments([], NOW).sources });
     await searchTo(user, "Documents");
     await screen.findByRole("heading", { level: 1, name: "Documents" });
-    expect(document.querySelector("[data-ask-cue]")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Things to say" })).toBeNull();
     expect(phrasesSaid("What files do I have?")).toHaveLength(0);
   });
 });

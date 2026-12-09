@@ -165,7 +165,7 @@ describe("the capsule's Compose views", () => {
     await waitFor(() => expect(article()).toHaveTextContent("Hi Sam, Thursday works."));
     expect(within(article()).getByText("Sam").tagName).toBe("STRONG");
     const foot = document.querySelector(".sheet-foot");
-    expect(foot).toHaveTextContent(/^Tabputs it in$/);
+    expect(foot).toHaveTextContent(/^InsertTab$/);
     expect(document.querySelector(".sheet-head")).toBeNull();
     expect(screen.queryByText(/Esc closes/)).toBeNull();
     await capsule.user.click(screen.getByRole("button", { name: "Copy" }));

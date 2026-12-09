@@ -74,14 +74,19 @@ describe("Needs you with 200 cards", () => {
     const { user } = await openNeeds();
     const card = () => screen.getByRole("region", { name: summary(0) });
     await screen.findByRole("region", { name: summary(0) });
-    await user.click(within(card()).getByRole("button", { name: "Add Cc" }));
-    expect(within(card()).getByRole("combobox", { name: "Cc" })).toBeInTheDocument();
+    await user.click(within(card()).getByRole("textbox", { name: "Body" }));
+    await user.type(within(card()).getByRole("textbox", { name: "Body" }), " Kept edit.");
+    expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveValue(
+      "Hi,\n\nFollowing up. Kept edit.",
+    );
 
     await scrollPageTo(151 * 60);
     await screen.findByRole("button", { name: lineOf(150) });
     await scrollPageTo(0);
 
-    expect(within(card()).getByRole("combobox", { name: "Cc" })).toBeInTheDocument();
+    expect(within(card()).getByRole("textbox", { name: "Body" })).toHaveTextContent(
+      "Following up. Kept edit.",
+    );
   });
 
   it("reads as one list of every card, each saying where it stands in the whole", async () => {
@@ -139,9 +144,9 @@ describe("Needs you with 200 cards", () => {
   });
 });
 
-describe("What Atlas did with 150 records", () => {
+describe("Activity with 150 records", () => {
   const sent = (n: number) => new RegExp(`^Sent update ${n}(?!\\d)`);
-  const list = () => screen.getByRole("region", { name: /^What Atlas did: / });
+  const list = () => screen.getByRole("region", { name: /^Activity: / });
 
   async function openTrail() {
     fakeLayout();
@@ -158,8 +163,8 @@ describe("What Atlas did with 150 records", () => {
       }),
     );
     const page = await openMainWindow({ engine });
-    await searchTo(page.user, "What Atlas did");
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await searchTo(page.user, "Activity");
+    await screen.findByRole("heading", { level: 1, name: "Activity" });
     await within(list()).findByRole("button", { name: sent(49) });
     await page.user.click(screen.getByRole("button", { name: "Show earlier" }));
     await eventually(() => expect(drawnRows()).toBeGreaterThan(0));
@@ -212,9 +217,9 @@ describe("What Atlas did with 150 records", () => {
   });
 });
 
-describe("What Atlas did growing long under the reader", () => {
+describe("Activity growing long under the reader", () => {
   const sent = (n: number) => new RegExp(`^Sent update ${n}(?!\\d)`);
-  const SHEET = '[role="region"][aria-label^="What Atlas did:"] ol > li > ul';
+  const SHEET = '[role="region"][aria-label^="Activity:"] ol > li > div > ul';
 
   it("keeps the record the user reads in place as Show earlier makes the list long", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -233,7 +238,7 @@ describe("What Atlas did growing long under the reader", () => {
       }),
     );
     const { user } = await openMainWindow({ engine });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await screen.findByRole("button", { name: sent(49) });
     await scrollPageTo(30 * 60 + 20);
     expect(screen.getByRole("button", { name: sent(30) }).getBoundingClientRect().top).toBe(-20);
@@ -264,11 +269,11 @@ describe("What Atlas did growing long under the reader", () => {
       }),
     );
     const { user } = await openMainWindow({ engine });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await screen.findByRole("button", { name: /^Account plan 49\.md/ });
     await user.click(screen.getByRole("button", { name: "Show earlier" }));
     await eventually(() => expect(drawnRows()).toBeGreaterThan(0));
-    await scrollPageTo(87 * 60 + 20);
+    await scrollPageTo(86 * 60 + 20);
     const reading = () => screen.getByRole("button", { name: /^Account plan 85\.md/ });
     expect(reading().getBoundingClientRect().top).toBe(-20);
 

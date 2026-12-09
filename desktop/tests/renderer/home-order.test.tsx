@@ -92,6 +92,6 @@ describe("Home's order under the box", () => {
     const main = screen.getByRole("main");
     await waitFor(() => expect(main.querySelector("[data-first-run]")).not.toBeNull());
     expect(screen.queryByRole("region", { name: "Stopping Atlas" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
   });
 });

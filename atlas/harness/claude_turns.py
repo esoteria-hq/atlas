@@ -13,7 +13,7 @@ from contextlib import aclosing, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Protocol, Self, cast
+from typing import TYPE_CHECKING, Any, Literal, Protocol, Self, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -42,7 +42,7 @@ from claude_agent_sdk.types import (
 )
 
 from atlas import paths
-from atlas.config import execution_policy
+from atlas.config import Effort, execution_policy
 from atlas.harness import (
     claude_subscription,
     conversation_notes,
@@ -64,7 +64,7 @@ from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
 from atlas.source_evidence import tool_result
-from atlas.store import model_holds, runs, task_progress, tasks, waits
+from atlas.store import model_holds, model_keys, runs, task_progress, tasks, waits
 from atlas.store import sessions as stored
 from atlas.store.db import transaction
 from atlas.store.sessions import JsonObject, ToolCall, active_history, add_message
@@ -220,6 +220,10 @@ class _Turn:
         self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
             run.connection
         )
+        chosen_sub = model_keys.subscription(run.connection)
+        self._chosen_model: str | None = (
+            chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
+        )
         self._resets_at: float | None = None
         self._ended = False
 
@@ -227,7 +231,16 @@ class _Turn:
         """The session's events, ending with the run's MessageComplete, or with none when the run
         goes on in a fresh session (the user sent a message while Claude worked)."""
         if subscription_choice.atlas_folder_gone("claude", self._sign_in):
-            yield self._failed(claude_subscription.SIGN_IN_WORDS["atlas-signed-out"], "your_key")
+            words = claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
+            model_holds.noted(
+                self._run.connection,
+                words,
+                cause="claude sign-in",
+                now=self._run.now(),
+                raises=True,
+                kind="subscription_auth",
+            )
+            yield self._failed(words, "your_key")
             return
         body = self._run.transport.responses_body(request)
         # Closing a generator inside the SDK's client would tear its task group down from the wrong
@@ -255,7 +268,16 @@ class _Turn:
                         if not asked.answer.done():
                             asked.answer.set_result(_NOT_ANSWERED)
         except CLINotFoundError:
-            ending = self._failed(claude_subscription.not_installed(self._sign_in), "your_key")
+            said = claude_subscription.not_installed(self._sign_in)
+            model_holds.noted(
+                self._run.connection,
+                said,
+                cause="claude sign-in",
+                now=self._run.now(),
+                raises=True,
+                kind="subscription_auth",
+            )
+            ending = self._failed(said, "your_key")
         except TimeoutError:
             logger.warning("the Claude session timed out waiting for output")
             ending = self._failed(NOT_FINISHED, "other")
@@ -441,13 +463,32 @@ class _Turn:
             self.spent = self._ended = True
             return []
         failed = result is not None and result.is_error
-        if self._error == "rate_limit" and (
-            waiting := plan_limit.waits(self._run, self.total, self._resets_at)
-        ):
-            logger.info("Claude's plan is at its usage limit until %s", self._resets_at)
-            return [self._end(waiting)]
+        if self._error in ("rate_limit", "billing_error"):
+            model_holds.noted(
+                self._run.connection,
+                AT_ITS_LIMIT,
+                cause="claude plan limit",
+                now=self._run.now(),
+                raises=True,
+                kind="plan_limit",
+                resets_at=self._resets_at,
+            )
+            if self._error == "rate_limit" and (
+                waiting := plan_limit.waits(self._run, self.total, self._resets_at)
+            ):
+                logger.info("Claude's plan is at its usage limit until %s", self._resets_at)
+                return [self._end(waiting)]
         if failed or self._error is not None:
             said, why = failure(self._error, self._sign_in)
+            if why == "your_key":
+                model_holds.noted(
+                    self._run.connection,
+                    said,
+                    cause="claude sign-in",
+                    now=self._run.now(),
+                    raises=True,
+                    kind="subscription_auth",
+                )
             logger.warning(
                 "Claude's turn failed: %s %s", result.subtype if result else "", self._error
             )
@@ -542,6 +583,8 @@ class _Turn:
             for tool in _function_tools(self._run.tools)
         ]
         return ClaudeAgentOptions(
+            model=self._chosen_model,
+            effort=_claude_effort(self._run.effort),
             system_prompt={"type": "file", "path": str(instructions)},
             mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
             tools=[],
@@ -585,6 +628,18 @@ class _Turn:
             return PermissionResultAllow()
         logger.warning("refused Claude a tool that isn't Atlas's: %s", name)
         return PermissionResultDeny(message=NOT_ATLAS)
+
+
+def _claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "max"]:
+    if effort in ("none", "minimal", "low"):
+        return "low"
+    if effort == "medium":
+        return "medium"
+    if effort == "xhigh":
+        return "xhigh"
+    if effort == "max":
+        return "max"
+    return "high"
 
 
 def _function_tools(tools: object) -> list[JsonObject]:

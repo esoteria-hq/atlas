@@ -147,6 +147,7 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
             ' s=$?; rm -f "$f"; exit $s)'
         ),
         "sign_in": "~/.local/bin/claude setup-token",
+        "models": ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
     }
     assert found["chatgpt"] == {
         "state": "missing",
@@ -157,6 +158,7 @@ def test_neither_installed_on_linux_says_missing_with_the_pinned_installs_there(
             f' && sh "$f" --release {codex_program.KNOWN_GOOD}; s=$?; rm -f "$f"; exit $s)'
         ),
         "sign_in": "~/.local/bin/codex login --device-auth",
+        "models": [codex_program.model(), "gpt-6-luna", "gpt-5.6-luna"],
     }
     assert fake_codex.started == []
 

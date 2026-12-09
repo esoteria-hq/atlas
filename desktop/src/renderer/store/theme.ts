@@ -25,7 +25,7 @@ function resolveTheme(choice: ThemeChoice): ResolvedTheme {
 
 function readInitialChoice(): ThemeChoice {
   const saved = readKept(THEME_KEY);
-  return isThemeChoice(saved) ? saved : "system";
+  return isThemeChoice(saved) ? saved : "light";
 }
 
 export const $themeChoice = atom<ThemeChoice>(readInitialChoice());

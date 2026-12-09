@@ -1,12 +1,70 @@
-// Settings › Language: auto-detected local Ollama/LM Studio servers, saving a companion API key
-// beside an active subscription, configuring a dedicated Background work model, and Usage display.
-import { within } from "@testing-library/react";
+// Settings › Models › Language: subscriptions with model choice, API providers with live & custom
+// models, local servers, background model, and usage.
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
-import { CLAUDE_KEY, openLanguage, pasteKey, sheetOf } from "./settings-language-page";
+import { openMainWindow, railTo } from "./open-main-window";
+import { engineDoes, openSessionPage, sessionLog } from "./open-session";
 
-describe("Settings › Language — mixed models, local servers and usage", () => {
-  it("offers one-click fill for detected local Ollama servers", async () => {
+const CLAUDE_KEY = "sk-ant-api03-the-users-own-key";
+const OPENAI_KEY = "sk-proj-the-users-own-openai-key";
+
+async function openModels(engine = new FakeEngine()) {
+  const page = await openMainWindow({ engine });
+  await railTo(page.user, "Settings");
+  await page.user.click(
+    within(screen.getByRole("navigation", { name: "Settings" })).getByRole("button", {
+      name: "Models",
+    }),
+  );
+  const section = within(await screen.findByRole("region", { name: "Models" }));
+  return { ...page, engine, section };
+}
+
+describe("Settings › Models › Language", () => {
+  it("connects Claude and ChatGPT subscriptions with a chosen or custom model", async () => {
+    const engine = new FakeEngine();
+    const { user, section } = await openModels(engine);
+    const subs = await section.findByRole("region", { name: "Subscriptions" });
+
+    await user.click(within(subs).getByRole("button", { name: /Claude/ }));
+    await user.selectOptions(within(subs).getByLabelText("Claude model"), "claude-opus-5-5");
+    await user.click(within(subs).getByRole("button", { name: "Connect" }));
+
+    expect(await section.findByText("Claude · claude-opus-5-5")).toBeVisible();
+    expect(engine.modelKey.view.subscription?.model).toBe("claude-opus-5-5");
+
+    await user.click(within(subs).getByRole("button", { name: /ChatGPT/ }));
+    await user.selectOptions(within(subs).getByLabelText("ChatGPT model"), "__custom__");
+    await user.type(within(subs).getByLabelText("ChatGPT custom model"), "gpt-5.3-codex");
+    await user.click(within(subs).getByRole("button", { name: "Connect" }));
+
+    expect(await section.findByText("ChatGPT · gpt-5.3-codex")).toBeVisible();
+    expect(engine.modelKey.view.subscription?.model).toBe("gpt-5.3-codex");
+  });
+
+  it("connects an API provider with a key and custom model ID, then switches model without repasting key", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.takes.add(OPENAI_KEY);
+    const { user, section } = await openModels(engine);
+    const providers = await section.findByRole("region", { name: "API providers & local" });
+
+    await user.click(within(providers).getByRole("button", { name: /OpenAI/ }));
+    await user.type(within(providers).getByLabelText("OpenAI key"), OPENAI_KEY);
+    await user.selectOptions(within(providers).getByLabelText("OpenAI model"), "__custom__");
+    await user.type(within(providers).getByLabelText("OpenAI custom model"), "gpt-5.4");
+    await user.click(within(providers).getByRole("button", { name: "Connect" }));
+
+    expect(await section.findByText("OpenAI · gpt-5.4")).toBeVisible();
+
+    await user.click(within(providers).getByRole("button", { name: /OpenAI/ }));
+    await user.selectOptions(within(providers).getByLabelText("OpenAI model"), "gpt-5.6-luna");
+    await user.click(within(providers).getByRole("button", { name: "Save" }));
+
+    expect(await section.findByText("OpenAI · gpt-5.6-luna")).toBeVisible();
+  });
+
+  it("fills detected local Ollama server in one click and connects", async () => {
     const engine = new FakeEngine();
     engine.modelKey.localServers = [
       {
@@ -17,20 +75,18 @@ describe("Settings › Language — mixed models, local servers and usage", () =
       },
     ];
     engine.modelKey.servers.set("http://127.0.0.1:11434", ["qwen3:8b"]);
-    const { user, section } = await openLanguage(engine);
-    const sheet = await sheetOf(user, section, "My own model", {
-      key: "Set up",
-      title: "My own model",
-    });
+    const { user, section } = await openModels(engine);
+    const providers = await section.findByRole("region", { name: "API providers & local" });
 
-    await user.click(await sheet.findByRole("button", { name: "Use Ollama (1)" }));
-    expect(sheet.getByRole("textbox", { name: "Address" })).toHaveValue("http://127.0.0.1:11434");
-    await user.click(sheet.getByRole("button", { name: "Save" }));
-    const runsOn = within(section.getByRole("region", { name: "Runs on" }));
-    expect(await runsOn.findByText(/qwen3:8b at http:\/\/127\.0\.0\.1:11434/)).toBeInTheDocument();
+    await user.click(within(providers).getByRole("button", { name: /Local server/ }));
+    await user.click(await within(providers).findByRole("button", { name: "Ollama (1)" }));
+    expect(within(providers).getByLabelText("Server URL")).toHaveValue("http://127.0.0.1:11434");
+    await user.click(within(providers).getByRole("button", { name: "Connect" }));
+
+    expect(await section.findByText("Local server · qwen3:8b")).toBeVisible();
   });
 
-  it("keeps an active subscription when saving a companion key and configures a background model", async () => {
+  it("keeps subscription when saving a companion API key and configures a background model", async () => {
     const engine = new FakeEngine();
     engine.modelKey.takes.add(CLAUDE_KEY);
     engine.modelKey.servers.set("http://127.0.0.1:11434", ["qwen3:8b"]);
@@ -42,21 +98,22 @@ describe("Settings › Language — mixed models, local servers and usage", () =
         needs_key: false,
       },
     ];
-    const { user, section } = await openLanguage(engine);
-    await user.click(await section.findByRole("button", { name: "Use Claude" }));
-    await section.findByText("Your Claude subscription");
+    const { user, section } = await openModels(engine);
+    const subs = await section.findByRole("region", { name: "Subscriptions" });
+    await user.click(within(subs).getByRole("button", { name: /Claude/ }));
+    await user.click(within(subs).getByRole("button", { name: "Connect" }));
+    expect(await section.findByText("Claude subscription")).toBeVisible();
 
-    const sheet = await sheetOf(user, section, "Anthropic");
-    await pasteKey(user, sheet, "Anthropic key", CLAUDE_KEY);
-    await user.click(sheet.getByRole("button", { name: "Keep subscription & save" }));
+    const providers = section.getByRole("region", { name: "API providers & local" });
+    await user.click(within(providers).getByRole("button", { name: /Anthropic/ }));
+    await user.type(within(providers).getByLabelText("Anthropic key"), CLAUDE_KEY);
+    await user.click(within(providers).getByRole("button", { name: "Keep subscription & save" }));
 
-    expect(await section.findByText("Your Claude subscription")).toBeInTheDocument();
-    expect(
-      section.getByText(/Looking at pictures, coding jobs and reruns run on your Anthropic key/),
-    ).toBeInTheDocument();
+    expect(await section.findByText("Claude subscription")).toBeVisible();
+    expect(engine.modelKey.view.provider).toBe("anthropic");
 
-    const bgRegion = within(section.getByRole("region", { name: "Background work" }));
-    await user.click(bgRegion.getByRole("button", { name: "Choose model" }));
+    const bgRegion = within(section.getByRole("region", { name: "Background tasks" }));
+    await user.click(bgRegion.getByRole("button", { name: "Customize" }));
     const bgForm = within(bgRegion.getByRole("form", { name: "Background work model" }));
     await user.selectOptions(
       bgForm.getByRole("combobox", { name: "Background provider" }),
@@ -66,11 +123,11 @@ describe("Settings › Language — mixed models, local servers and usage", () =
     await user.click(bgForm.getByRole("button", { name: "Save background model" }));
     expect(await bgRegion.findByText("Your model server · qwen3:8b")).toBeInTheDocument();
 
-    await user.click(bgRegion.getByRole("button", { name: "Remove" }));
-    expect(await bgRegion.findByText("Same as your main model")).toBeInTheDocument();
+    await user.click(bgRegion.getByRole("button", { name: "Reset" }));
+    expect(await bgRegion.findByText("Same as active model")).toBeInTheDocument();
   });
 
-  it("shows recorded tokens and spend in Usage without developer mode", async () => {
+  it("shows recorded tokens and spend in Usage when non-zero", async () => {
     const engine = new FakeEngine();
     engine.handlers["cost.read"] = (_params, { answer }) =>
       answer({
@@ -88,10 +145,108 @@ describe("Settings › Language — mixed models, local servers and usage", () =
         reasoning_tokens: 250,
         research_usage: [],
       });
-    const { section } = await openLanguage(engine);
-    expect(
-      await section.findByText("4,200 in · 1,000 cached · 800 out · 250 reasoning"),
-    ).toBeVisible();
-    expect(section.getByText("$0.1234")).toBeVisible();
+    const { section } = await openModels(engine);
+    expect(await section.findByText("4,200 in · 1,000 cached · 800 out · $0.1234")).toBeVisible();
+  });
+
+  it("routes legacy speech deep-link into Models on the Speech sub-tab", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Where is speech settings?{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => run.complete("Check [Speech](#atlas/settings/speech)."));
+
+    await user.click(within(sessionLog()).getByRole("link", { name: "Speech" }));
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Speech" })).toHaveAttribute("aria-checked", "true"),
+    );
+  });
+
+  it("routes legacy image deep-link into Models on the Image sub-tab", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Where is image settings?{Enter}");
+    const run = await engine.nextRun();
+    await engineDoes(() => run.complete("Check [Image](#atlas/settings/image)."));
+
+    await user.click(within(sessionLog()).getByRole("link", { name: "Image" }));
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Image" })).toHaveAttribute("aria-checked", "true"),
+    );
+  });
+
+  it("supports Claude setup-token, shows provider refusals, and disconnects cleanly", async () => {
+    const engine = new FakeEngine();
+    engine.modelKey.claude = "signed-out";
+    engine.modelKey.takesTokens.add("sk-ant-oat01-a-setup-token-from-claude");
+    const { user, section } = await openModels(engine);
+
+    const subs = await section.findByRole("region", { name: "Subscriptions" });
+    await user.click(within(subs).getByRole("button", { name: /Claude/ }));
+    await user.type(
+      within(subs).getByLabelText("Sign-in token"),
+      "sk-ant-oat01-a-setup-token-from-claude",
+    );
+    await user.click(within(subs).getByRole("button", { name: "Connect" }));
+    expect(await section.findByText("Claude subscription")).toBeVisible();
+
+    await user.click(section.getByRole("button", { name: "Disconnect" }));
+    expect(await section.findByText("Atlas's AI")).toBeVisible();
+
+    const providers = section.getByRole("region", { name: "API providers & local" });
+    await user.click(within(providers).getByRole("button", { name: /OpenAI/ }));
+    await user.type(within(providers).getByLabelText("OpenAI key"), "sk-refused-key-12345678");
+    await user.click(within(providers).getByRole("button", { name: "Connect" }));
+    expect(await within(providers).findByRole("alert")).toHaveTextContent(/refused/i);
+  });
+
+  it("changes reasoning effort from Settings › Models › Language", async () => {
+    const engine = new FakeEngine();
+    const { user, section } = await openModels(engine);
+    const effort = within(await section.findByRole("radiogroup", { name: "Reasoning effort" }));
+
+    expect(effort.getByRole("radio", { name: "High" })).toHaveAttribute("aria-checked", "true");
+
+    await user.click(effort.getByRole("radio", { name: "Max" }));
+    await waitFor(() =>
+      expect(effort.getByRole("radio", { name: "Max" })).toHaveAttribute("aria-checked", "true"),
+    );
+    expect(engine.modelKey.effort).toBe("max");
+
+    await user.click(effort.getByRole("radio", { name: "Low" }));
+    await waitFor(() =>
+      expect(effort.getByRole("radio", { name: "Low" })).toHaveAttribute("aria-checked", "true"),
+    );
+    expect(engine.modelKey.effort).toBe("low");
+  });
+
+  it("filters long provider model lists like OpenRouter", async () => {
+    const engine = new FakeEngine();
+    const routerKey = "sk-or-v1-the-users-own-openrouter-key";
+    engine.modelKey.takes.add(routerKey);
+    engine.modelKey.lists.set("openrouter", {
+      listed: true,
+      models: [
+        ...Array.from({ length: 14 }, (_, i) => ({
+          name: `vendor/model-${i}`,
+          shown: null,
+          recommended: false,
+        })),
+        { name: "deepseek/deepseek-r1", shown: "DeepSeek R1", recommended: false },
+      ],
+    });
+    const { user, section } = await openModels(engine);
+    const providers = await section.findByRole("region", { name: "API providers & local" });
+
+    await user.click(within(providers).getByRole("button", { name: /OpenRouter/ }));
+    await user.type(within(providers).getByLabelText("OpenRouter key"), routerKey);
+
+    const filterBox = await within(providers).findByLabelText("Filter OpenRouter models");
+    await user.type(filterBox, "deepseek");
+    const select = within(providers).getByLabelText("OpenRouter model") as HTMLSelectElement;
+    expect(select.value).toBe("deepseek/deepseek-r1");
+    await user.click(within(providers).getByRole("button", { name: "Connect" }));
+
+    expect(await section.findByText("OpenRouter · deepseek/deepseek-r1")).toBeVisible();
   });
 });

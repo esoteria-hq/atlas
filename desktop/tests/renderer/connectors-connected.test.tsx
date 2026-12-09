@@ -75,7 +75,7 @@ describe("Connectors: connected apps", () => {
         .getAllByRole("article")
         .map((a) => a.getAttribute("aria-label")),
     ).toEqual(["HubSpot, needs you", "Google", "Gong"]);
-    expect(screen.getByText("3 connected, and 1 needs you.")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("3 connected");
     expect(
       within(screen.getByRole("region", { name: "HubSpot stopped working" })).getByRole("button", {
         name: "Reconnect HubSpot",
@@ -437,13 +437,10 @@ describe("Connectors: connected apps", () => {
     expect(screen.queryByRole("region", { name: "Other ways in" })).toBeNull();
   });
 
-  it("with nothing connected, the line says how to start and Connected isn't drawn", async () => {
+  it("with nothing connected, Connected isn't drawn and Other ways in still appears", async () => {
     await openConnectors(new FakeConnectors([SLACK]));
-    expect(
-      await screen.findByText(
-        "Nothing is connected yet. Add the apps you sell with below: Atlas reads them, and drafts what you ask.",
-      ),
-    ).toBeInTheDocument();
+    await screen.findByRole("region", { name: "Add an app" });
+    expect(screen.queryByText(/Nothing is connected yet/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Connected" })).toBeNull();
     expect(screen.getByRole("region", { name: "Other ways in" })).toBeInTheDocument();
   });
@@ -528,11 +525,11 @@ it("a failed read of an app's monitoring waits for Try again rather than a timer
 
 // The line counts what is connected and what needs the user; each lost app says what
 // stopped on its own banner, the engine's words its title.
-describe("the page line and banners for a lost connection", () => {
-  it("counts it on the line, and its banner says what Atlas can't read until it is reconnected", async () => {
+describe("the banners for a lost connection", () => {
+  it("shows a banner saying what Atlas can't read until it is reconnected", async () => {
     await openConnectors();
-    expect(await screen.findByText("3 connected, and 1 needs you.")).toBeInTheDocument();
-    const banner = screen.getByRole("region", { name: "HubSpot stopped working" });
+    const banner = await screen.findByRole("region", { name: "HubSpot stopped working" });
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("3 connected");
     expect(banner).toHaveTextContent(
       "HubSpot stopped working. Atlas can't read contacts, companies, deals until you reconnect it.",
     );
@@ -540,11 +537,12 @@ describe("the page line and banners for a lost connection", () => {
     expect(banner).toHaveAttribute("title", "HubSpot stopped accepting Atlas's sign-in on Oct 7.");
   });
 
-  it("with two, counts both and gives each its banner, the first's key the black one", async () => {
+  it("with two, gives each its banner, the first's key the black one", async () => {
     await openConnectors(
       new FakeConnectors([GOOGLE, GONG, HUBSPOT, { ...SLACK, status: "need", reads: "channels" }]),
     );
-    expect(await screen.findByText("4 connected, and 2 need you.")).toBeInTheDocument();
+    await screen.findByRole("region", { name: "HubSpot stopped working" });
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("4 connected");
     expect(
       within(screen.getByRole("region", { name: "HubSpot stopped working" })).getByRole("button", {
         name: "Reconnect HubSpot",

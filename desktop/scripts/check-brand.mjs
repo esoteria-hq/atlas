@@ -45,9 +45,9 @@ const flag = (name) => {
 const src = flag("--src") ?? join(desktop, "src");
 const renderer = join(src, "renderer");
 
-/** Brand v5's colours, light and dark (tokens.json, Colour values), plus black for shadows. */
+/** Brand v5 colours, status pill tokens (done/paused), plus black for shadows. */
 export const BRAND = new Set(
-  "121117 f3f2f4 09090d ffffff 6e6b76 e2e0e6 edebf0 8e8b97 24232c 5b2a63 2440ff 5a1f22 e23d28 a970b6 6c85ff d06b73 ff5a44 131319 000000".split(
+  "121117 f3f2f4 09090d ffffff 6e6b76 e2e0e6 edebf0 8e8b97 24232c 5b2a63 2440ff 5a1f22 e23d28 a970b6 6c85ff d06b73 ff5a44 131319 000000 15803d 4ade80 b45309 d97706 fbbf24".split(
     " ",
   ),
 );
@@ -56,7 +56,8 @@ export const BRAND = new Set(
 // mark keeps its owner's colours; the capsule and answer visuals are their own glass and chart
 // sets; main-window.css holds the app's tokens. A new colour anywhere fails.
 const COLOUR_AS_IS = new Map([
-  ["renderer/components/provider-mark.tsx", 8],
+  // Google (4), Microsoft (4), and Claude (1) official brand mark colours.
+  ["renderer/components/provider-mark.tsx", 9],
   ["renderer/app/main-window.css", 7],
   ["renderer/components/answer-visual/answer-visual.css", 3],
   ["renderer/components/orb/atlas-orb.js", 3],
@@ -84,6 +85,8 @@ const MEANING = {
   // A work colour anywhere else fails, a soft fill included (live: any element whose text or fill is
   // plum outside [data-working] or a working dot light).
   work: new Map([
+    // A working card's pill ("Sending…", "Retrying in …").
+    ["renderer/components/card-state.tsx", 2],
     // The side pane's dot light while Atlas works on what it shows.
     ["renderer/app/side-pane/SidePane.tsx", 1],
     // A brief Atlas is drafting, on the day rail and the meeting's brief tab.
@@ -157,6 +160,11 @@ const MEANING = {
     // Disconnect, the key that stops Atlas reading an app (red in the developer's design): the
     // `.btn-sever` rule alone, its words, edge, hover wash and focus ring.
     ["renderer/components/ui/paper.css", 6],
+    // Destructive menu items (Delete chat, Delete routine): warning red text and soft red hover
+    // highlight in the developer's approved design.
+    ["renderer/components/ui/dropdown-menu.tsx", 3],
+    // Interrupted chat reply card: subtle warning red icon badge on a failed turn.
+    ["renderer/app/session/ReplyErrorCard.tsx", 2],
     // A send whose outcome is not known: app/approvals/card-outcome.ts gives "cant_tell" the
     // failure tone, so it is drawn through card-state.tsx above and counted there.
   ]),

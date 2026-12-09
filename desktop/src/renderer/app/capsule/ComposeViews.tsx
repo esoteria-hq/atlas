@@ -226,10 +226,14 @@ function AnswerView({
               </button>
             )}
             {insertable && !connect && (
-              <span className="sheet-puts">
+              <button
+                type="button"
+                className="sheet-puts"
+                onClick={() => window.atlas.capsule.act({ kind: "insert" })}
+              >
+                <span>{app ? `Insert in ${app}` : "Insert"}</span>
                 <Caps caps={["Tab"]} />
-                <span>{app ? `puts it in ${app}` : "puts it in"}</span>
-              </span>
+              </button>
             )}
             {retry && (
               <button

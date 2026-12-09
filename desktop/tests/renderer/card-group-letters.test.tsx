@@ -75,14 +75,14 @@ describe("an open letter's chip", () => {
     expect(line).toHaveTextContent(/Email Sam Lee.*\$9,000.*Close$/);
   });
 
-  it("says Answer once when the head and the letter are both an Answer", async () => {
+  it("prints no Answer chip when neither the head nor the letter carries a dollar figure", async () => {
     const { group, header } = await openLetter(
       { ...PRIYA, heading: "Email Priya Rao" },
       { ...SAM, heading: "Email Sam Lee" },
       /Email Sam Lee/,
     );
-    expect(count(group, "Answer")).toBe(1);
-    expect(count(header, "Answer")).toBe(1);
+    expect(count(group, "Answer")).toBe(0);
+    expect(count(header, "Answer")).toBe(0);
   });
 
   it("puts a lone priced letter's figure on the head, once", async () => {

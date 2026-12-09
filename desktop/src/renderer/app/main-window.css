@@ -55,11 +55,13 @@
   --color-answer: #6e6b76;
   --color-warn: #b4361f;
   --color-warn-soft: rgba(180, 54, 31, 0.08);
-  /* A settled card's pill when it went; denied or failed is warn.
-     The brand retires green (esoteria-brand v5); done is ink on chalk, as the brand's done
-     glow is chalk. One token, so another colour is a one-line change. */
+  /* Done is ink on chalk everywhere; card-state settled/answered pills use --color-settled. */
   --color-done: var(--color-ink);
   --color-done-soft: var(--color-paper);
+  --color-settled: #15803d;
+  --color-settled-soft: rgba(21, 128, 61, 0.1);
+  --color-paused: #b45309;
+  --color-paused-soft: rgba(217, 119, 6, 0.11);
   --color-deny: #121117;
   --color-deny-soft: rgba(18, 17, 23, 0.06);
 
@@ -235,19 +237,38 @@
   --color-answer: #8e8b97;
   --color-warn: #ff5a44;
   --color-warn-soft: rgba(255, 90, 68, 0.16);
+  --color-done: var(--color-ink);
+  --color-done-soft: var(--color-paper);
+  --color-settled: #4ade80;
+  --color-settled-soft: rgba(74, 222, 128, 0.14);
+  --color-paused: #fbbf24;
+  --color-paused-soft: rgba(251, 191, 36, 0.15);
   --color-deny: #f3f2f4;
   --color-deny-soft: rgba(243, 242, 244, 0.1);
+  --surface-elevated: color-mix(in srgb, var(--color-paper-3) 46%, var(--color-paper-2));
   --shadow-lift:
-    0 0 0 1px var(--color-hair-2), 0 1px 2px rgba(0, 0, 0, 0.28),
-    0 10px 28px -20px rgba(0, 0, 0, 0.65);
-  --shadow-pop: 0 0 0 1px var(--color-hair), 0 24px 60px -24px rgba(0, 0, 0, 0.8);
-  --shadow-sheet: 0 0 0 1px var(--color-hair-2), 0 1px 3px rgba(0, 0, 0, 0.36);
-  --shadow-raise: 0 0 0 1px var(--color-hair), 0 8px 18px -12px rgba(0, 0, 0, 0.72);
-  --shadow-card: 0 0 0 1px var(--color-hair), 0 8px 22px -20px rgba(0, 0, 0, 0.7);
+    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(243, 242, 244, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 28px -20px rgba(0, 0, 0, 0.65);
+  --shadow-pop:
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(243, 242, 244, 0.08),
+    0 24px 60px -24px rgba(0, 0, 0, 0.84);
+  --shadow-sheet:
+    0 0 0 1px var(--color-hair-2), inset 0 1px 0 rgba(243, 242, 244, 0.05),
+    0 1px 3px rgba(0, 0, 0, 0.36);
+  --shadow-raise:
+    0 0 0 1px rgba(243, 242, 244, 0.24), inset 0 1px 0 rgba(243, 242, 244, 0.08),
+    0 10px 26px -14px rgba(0, 0, 0, 0.78);
+  --shadow-card:
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(243, 242, 244, 0.06),
+    0 8px 22px -20px rgba(0, 0, 0, 0.74);
   --shadow-line: 0 0 0 1px var(--color-hair-2);
   --shadow-edge: 0 0 0 1px var(--color-hair);
-  --shadow-ask: 0 0 0 1px var(--color-hair), 0 10px 30px -22px rgba(0, 0, 0, 0.78);
-  --shadow-ask-lit: 0 0 0 1px var(--color-hair), 0 14px 34px -22px rgba(0, 0, 0, 0.85);
+  --shadow-ask:
+    0 0 0 1px var(--color-hair), inset 0 1px 0 rgba(243, 242, 244, 0.07),
+    0 12px 32px -20px rgba(0, 0, 0, 0.8);
+  --shadow-ask-lit:
+    0 0 0 1px rgba(243, 242, 244, 0.22), inset 0 1px 0 rgba(243, 242, 244, 0.08),
+    0 16px 36px -20px rgba(0, 0, 0, 0.86);
 }
 
 /* shadcn/ui's theme names, on paper and ink. */
@@ -459,4 +480,26 @@
     outline: 2px solid CanvasText;
     outline-offset: -2px;
   }
+}
+
+/* Dark elevation tier: lift cards, inputs, active rail rows, and floating overlays above the
+   #131319 page canvas while keeping the outer shell and sticky headers on --color-paper-2. */
+:root[data-theme="dark"]
+  :is(
+    main .rounded-sheet.bg-paper-2,
+    main .rounded-paper.bg-paper-2,
+    main .rounded-paper-2.bg-paper-2,
+    main .card-frame.bg-paper-2,
+    main .reply-error-card,
+    main form.bg-paper-2,
+    main .field-raise.bg-paper-2,
+    .rail-here,
+    .toast.bg-paper-2,
+    [role="menu"].bg-paper,
+    [role="menu"].bg-paper-2,
+    [role="dialog"].bg-paper-2,
+    [role="dialog"].bg-paper-2 .sticky.bg-paper-2,
+    [role="dialog"] .shadow-pop.bg-paper-2
+  ) {
+  background-color: var(--surface-elevated);
 }

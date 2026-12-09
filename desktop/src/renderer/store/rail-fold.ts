@@ -1,9 +1,8 @@
 // The rail's fold (old Atlas apps/desktop/src/renderer/paper/shell/rail-mini.ts):
 // it folds to icons on the user's press, and on its own at 1000px and below. The user's
 // press is remembered per width, so the fold never fights a choice they made at that width. At
-// 760px and below the rail is a menu, which always shows its words. The work areas under the Work
-// row fold away by its chevron. Per-viewer conveniences, kept in localStorage; the one owner of
-// their keys (stored-values.json).
+// 760px and below the rail is a menu, which always shows its words. Per-viewer conveniences, kept
+// in localStorage; the one owner of their keys (stored-values.json).
 import { useEffect, useState } from "react";
 import { holdKept, keep, readKept } from "./kept";
 
@@ -51,18 +50,5 @@ export function useRailFold(): RailFold {
   return { folded, menu, toggle };
 }
 
-const WORK_AREAS_KEY = "atlas.rail.workAreas";
-
-/** The work areas under the rail's Work row: shown until the user hides them with its chevron,
- * and kept as they left them. */
-export function useWorkAreasShown(): { shown: boolean; toggle(): void } {
-  const [shown, setShown] = useState(() => readKept(WORK_AREAS_KEY) !== "0");
-  const toggle = () => {
-    keep(WORK_AREAS_KEY, shown ? "0" : null);
-    setShown(!shown);
-  };
-  return { shown, toggle };
-}
-
 /** Holds what this owner keeps across Sign out's emptying of the storage (store/sign-out.ts). */
-export const holdRailFold = () => holdKept([WIDE_KEY, NARROW_KEY, WORK_AREAS_KEY]);
+export const holdRailFold = () => holdKept([WIDE_KEY, NARROW_KEY]);

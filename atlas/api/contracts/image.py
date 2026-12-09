@@ -37,6 +37,8 @@ class ImageModelView(BaseModel):
     name: str
     provider: ImageProviderView
     cannot: str
+    model: str = ""
+    models: list[str] = Field(default_factory=list)
 
 
 class ImageView(BaseModel):
@@ -61,10 +63,12 @@ class ImageModelParams(Keyed):
 
 
 class ImageSaveKeyParams(Keyed):
-    """The key the user pasted for `provider`, checked with it before it is kept."""
+    """The key the user pasted for `provider`, checked with it before it is kept. When `key` is
+    omitted, keeps the already-saved key to switch `model`."""
 
     provider: ImageProviderId
-    key: Annotated[SecretStr, Field(max_length=8192)]
+    key: Annotated[SecretStr, Field(max_length=8192)] | None = None
+    model: Annotated[str, Field(max_length=200)] | None = None
 
 
 class ImageTestKeyParams(BaseModel):

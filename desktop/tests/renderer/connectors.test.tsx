@@ -60,17 +60,18 @@ afterEach(() => vi.useRealTimers());
 describe("Connectors: adding apps", () => {
   it("sits at the foot of the rail, and says what is connected and what there is to add", async () => {
     await openConnectors();
-    expect(await screen.findByText("1 connected. Nothing needs you.")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "At a glance" })).toBeNull();
+    const glance = await screen.findByRole("list", { name: "At a glance" });
+    expect(glance).toHaveTextContent("1 connected");
+    expect(screen.queryByText("1 connected. Nothing needs you.")).toBeNull();
     expect(screen.getByRole("region", { name: "Connected" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Add an app" })).toBeInTheDocument();
   });
 
   it("a tile with no logo wears its first letter, never two letters guessed from its name", async () => {
-    const apollo = connector({ id: "apollo", name: "Apollo", shelf: "mail_and_calendar" });
-    await openConnectors(new FakeConnectors([GOOGLE, apollo], SHELVES));
-    const mark = await screen.findByRole("article", { name: "Apollo" });
-    expect(mark).not.toHaveTextContent(/\bAP\b/);
+    const mystery = connector({ id: "unknown_app", name: "Acmetool", shelf: "mail_and_calendar" });
+    await openConnectors(new FakeConnectors([GOOGLE, mystery], SHELVES));
+    const mark = await screen.findByRole("article", { name: "Acmetool" });
+    expect(mark).not.toHaveTextContent(/\bAC\b/);
     expect(mark.querySelector("[data-letter-mark]")).toHaveTextContent(/^A$/);
     expect(tile("Google")).not.toHaveTextContent(/\bGO\b/);
     expect(tile("Google").querySelector("[data-letter-mark]")).toBeNull();
@@ -197,7 +198,7 @@ describe("Connectors: adding apps", () => {
     expect(screen.queryByRole("dialog", { name: "Connect Google" })).toBeNull();
     expect(fake.calls).toEqual(["sign in google"]);
     await waitFor(() =>
-      expect(screen.getByText("2 connected. Nothing needs you.")).toBeInTheDocument(),
+      expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("2 connected"),
     );
   });
 
@@ -242,7 +243,7 @@ describe("Connectors: adding apps", () => {
     expect(fake.calls).toEqual(["key hubspot wrong", "key hubspot pat-na1-1234"]);
   });
 
-  it("with nothing connected, the line starts with email, whichever tile comes first", async () => {
+  it("with nothing connected, omits the redundant top orb line and shows each app's Connect button", async () => {
     const { user } = await openConnectors(
       new FakeConnectors(
         [
@@ -254,16 +255,14 @@ describe("Connectors: adding apps", () => {
         SHELVES,
       ),
     );
-    expect(
-      await screen.findByText(
-        "Nothing is connected yet. Start with your email: Atlas reads it, and sends or drafts what you ask.",
-      ),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await screen.findByRole("region", { name: "Add an app" });
+    expect(screen.queryByText(/Nothing is connected yet/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Connect Google" }));
     expect(screen.getByRole("dialog", { name: "Connect Google" })).toBeInTheDocument();
   });
 
-  it("with no email to connect, the line doesn't promise one", async () => {
+  it("with no email to connect, omits the top orb line and shows available tiles", async () => {
     await openConnectors(
       new FakeConnectors(
         [
@@ -274,23 +273,19 @@ describe("Connectors: adding apps", () => {
         SHELVES,
       ),
     );
-    expect(
-      await screen.findByText(
-        "Nothing is connected yet. Add the apps you sell with below: Atlas reads them, and drafts what you ask.",
-      ),
-    ).toBeInTheDocument();
+    await screen.findByRole("region", { name: "Add an app" });
+    expect(screen.queryByText(/Nothing is connected yet/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 
-  it("a connector that stopped is said first, and Reconnect opens its drawer", async () => {
+  it("a connector that stopped is shown on its banner, and Reconnect opens its drawer", async () => {
     const stopped = {
       ...GOOGLE,
       status: "need" as const,
       note: "stopped accepting Atlas's sign-in on Oct 7",
     };
     const { user, fake } = await openConnectors(new FakeConnectors([stopped, GONG], SHELVES));
-    expect(await screen.findByText("2 connected, and 1 needs you.")).toBeInTheDocument();
-    const banner = screen.getByRole("region", { name: "Google stopped working" });
+    const banner = await screen.findByRole("region", { name: "Google stopped working" });
     expect(banner).toHaveTextContent(/Google stopped working\. Atlas can't read Gmail/);
     expect(banner).toHaveAttribute("title", "Google stopped accepting Atlas's sign-in on Oct 7.");
     await user.click(within(banner).getByRole("button", { name: "Reconnect Google" }));
@@ -299,7 +294,10 @@ describe("Connectors: adding apps", () => {
     await agreeToGoogle(user, drawer);
     fake.land();
     await waitFor(() => expect(statuses()).toContain("Connected."));
-    expect(await screen.findByText("2 connected. Nothing needs you.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Google stopped working" })).toBeNull(),
+    );
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("2 connected");
   });
 
   it("says when Atlas can't reach the connectors, with Try again", async () => {
@@ -311,7 +309,9 @@ describe("Connectors: adding apps", () => {
     );
     fake.failing = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("1 connected. Nothing needs you.")).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "At a glance" })).toHaveTextContent(
+      "1 connected",
+    );
   });
 
   it("the Calendar with no calendar connected leads here", async () => {

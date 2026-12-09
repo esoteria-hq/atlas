@@ -214,7 +214,11 @@ def _rolodex(looking: _Looking) -> object:
 
 
 def _model(looking: _Looking) -> object:
-    return model_health.reported(looking.database, atlas_key=looking.agent.atlas_key)
+    return model_health.reported(
+        looking.database,
+        atlas_key=looking.agent.atlas_key,
+        now=looking.accounts.clock().timestamp(),
+    )
 
 
 def _browser(_looking: _Looking) -> object:

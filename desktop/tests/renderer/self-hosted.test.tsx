@@ -63,12 +63,13 @@ async function openSettings(
 }
 
 describe("a self-hosted Atlas", () => {
-  it("leaves Billing and Invite out of Settings", async () => {
+  it("leaves Billing, Invite and Tell us out of Settings", async () => {
     await openSettings();
     await screen.findByRole("region", { name: "Account" });
     expect(sections()).not.toContain("Billing");
     expect(sections()).not.toContain("Invite");
-    expect(sections()).toContain("Language");
+    expect(sections()).not.toContain("Tell us");
+    expect(sections()).toContain("Models");
   });
 
   it("offers no Tell us in the rail", async () => {
@@ -246,7 +247,7 @@ describe("a self-hosted Atlas", () => {
   it("keeps all of them on Esoteria's server", async () => {
     await openSettings(DEV_SERVER);
     await screen.findByRole("button", { name: "Sign out of Atlas" });
-    expect(sections()).toEqual(expect.arrayContaining(["Billing", "Invite"]));
-    expect(within(rail()).getByRole("button", { name: "Tell us" })).toBeInTheDocument();
+    expect(sections()).toEqual(expect.arrayContaining(["Billing", "Invite", "Tell us"]));
+    expect(within(rail()).queryByRole("button", { name: "Tell us" })).not.toBeInTheDocument();
   });
 });

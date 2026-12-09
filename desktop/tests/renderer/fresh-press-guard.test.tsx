@@ -12,7 +12,7 @@ import { Textarea } from "../../src/renderer/components/ui/textarea";
 import { ROVING_ROW, useRovingList } from "../../src/renderer/components/use-roving-list";
 import { routineRun } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, railTo, shownCard } from "./open-main-window";
+import { openMainWindow, shownCard } from "./open-main-window";
 import { openFromRail, sessionLog } from "./open-session";
 
 const repeat = (element: Element, init: Partial<KeyboardEventInit> = {}) =>
@@ -258,39 +258,6 @@ describe("the main window installs the guard itself", () => {
     vi.setSystemTime(new Date(2026, 9, 12, 8, 0));
   });
   afterEach(() => vi.useRealTimers());
-
-  it("Calendar's send-link field: repeats never send; a fresh Return sends once", async () => {
-    const engine = new FakeEngine();
-    engine.calendar.accounts = [{ id: "user", address: "user@example.com", provider: "google" }];
-    engine.calendar.meetings = [
-      {
-        id: "buyer",
-        title: "Buyer call",
-        start: new Date(2026, 9, 12, 9).toISOString(),
-        end: new Date(2026, 9, 12, 10).toISOString(),
-        attendees: ["buyer@example.com"],
-        join_url: "https://meet.google.com/abc-defg-hij",
-        transcript_state: "absent",
-        brief_state: "absent",
-        write_up_state: "absent",
-      },
-    ];
-    engine.calendar.draftRefusal = "The engine said no.";
-    const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-    await railTo(user, "Calendar");
-    await user.click(await screen.findByRole("button", { name: "Send the link" }));
-    const field = screen.getByRole("textbox", { name: "Email to send the link to" });
-    await user.type(field, "raj@acme.com");
-    const sends = () => engine.requests.filter((r) => r.method === "calendar.send_link");
-    for (let i = 0; i < 6; i++) repeat(field);
-    await settle();
-    expect(sends()).toEqual([]);
-    fresh(field);
-    await screen.findByText(/couldn't draft the email/i);
-    for (let i = 0; i < 6; i++) repeat(field);
-    await settle();
-    expect(sends()).toHaveLength(1);
-  });
 
   it("a Result's ask box: repeats never ask; a fresh Return asks once", async () => {
     const engine = new FakeEngine();

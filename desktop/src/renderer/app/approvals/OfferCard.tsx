@@ -26,11 +26,6 @@ function doneLine(offer: LessonsOffer): string {
   }
 }
 
-const beforeLine = (offer: LessonsOffer) =>
-  offer.offer === "set_eager"
-    ? "Nothing changes until you press it. Your Preference leaves, since the level says it."
-    : "Nothing changes until you press it.";
-
 const verbOf = (offer: LessonsOffer) => {
   if (offer.offer === "still_want") return "Takes out of";
   if (offer.offer === "set_eager") return "Sets";
@@ -40,14 +35,17 @@ const verbOf = (offer: LessonsOffer) => {
 export function OfferShown({ offer, done }: { offer: LessonsOffer; done: boolean }) {
   const takesOut = offer.offer === "still_want";
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       <Lines lines={[[verbOf(offer), WHERE[offer.changes]]]} />
       <p
-        className={takesOut ? "mt-2 whitespace-pre-wrap line-through" : "mt-2 whitespace-pre-wrap"}
+        className={`m-0 rounded-inset bg-paper px-3 py-2 text-body whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]${takesOut ? " line-through" : ""}`}
       >
         {offer.change}
       </p>
-      <p className={QUIET}>{done ? doneLine(offer) : beforeLine(offer)}</p>
+      {done && <p className={QUIET}>{doneLine(offer)}</p>}
+      {!done && offer.offer === "set_eager" && (
+        <p className={QUIET}>Your Preference leaves, since the level says it.</p>
+      )}
     </div>
   );
 }

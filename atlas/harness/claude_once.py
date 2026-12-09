@@ -33,7 +33,12 @@ _BUSY = 429
 
 
 async def reply(
-    request: ModelRequest, body: dict[str, Any], claude: Path, sign_in: ClaudeSignIn
+    request: ModelRequest,
+    body: dict[str, Any],
+    claude: Path,
+    sign_in: ClaudeSignIn,
+    *,
+    chosen_model: str | None = None,
 ) -> ModelReply:
     """The request's reply from Claude, `claude` the user's own Claude Code, signed in as `sign_in`
     says (`claude_subscription.signed_in_with`), and `body` the Responses API call the request makes
@@ -49,7 +54,7 @@ async def reply(
     limits = Limits.of(config.execution_policy(), quiet_thinking=True)
     try:
         async with claude_turns.open_session(
-            _options(instructions, schema, claude, sign_in)
+            _options(instructions, schema, claude, sign_in, chosen_model=chosen_model)
         ) as client:
             await client.query(one_shot(cast(list[JsonObject], body["input"])))
             stream = client.receive_response().__aiter__()
@@ -140,9 +145,15 @@ def _schema(request: ModelRequest, answer: str | None) -> JsonObject | None:
 
 
 def _options(
-    instructions: Path, schema: JsonObject | None, claude: Path, sign_in: ClaudeSignIn
+    instructions: Path,
+    schema: JsonObject | None,
+    claude: Path,
+    sign_in: ClaudeSignIn,
+    *,
+    chosen_model: str | None = None,
 ) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
+        model=chosen_model,
         system_prompt={"type": "file", "path": str(instructions)},
         tools=[],
         strict_mcp_config=True,

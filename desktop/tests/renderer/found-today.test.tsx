@@ -22,8 +22,8 @@ it("an opened Finding stays in Today, counted, at the read weight, after the eng
     scheduled_at: Date.now() / 1000 - 240,
   });
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const today = await screen.findByRole("region", { name: /^Today/ });
-  await waitFor(() => expect(today).toHaveTextContent(/Today\s*·?\s*2/));
+  const today = await screen.findByRole("region", { name: /^Updates/ });
+  await waitFor(() => expect(today).toHaveTextContent(/Updates\s*·?\s*2/));
   const row = within(today).getByRole("button", { name: actOf("Wingtip is hiring 40 sales reps") }); // allow-word: rep
   await user.click(row);
   await user.keyboard("{Escape}");
@@ -34,6 +34,6 @@ it("an opened Finding stays in Today, counted, at the read weight, after the eng
   const still = within(today).getByRole("button", {
     name: actOf("Wingtip is hiring 40 sales reps"), // allow-word: rep
   });
-  expect(today).toHaveTextContent(/Today\s*·?\s*2/);
+  expect(today).toHaveTextContent(/Updates\s*·?\s*2/);
   expect(still.querySelector(".font-normal.text-ink-2")).not.toBeNull();
 });

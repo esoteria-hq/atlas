@@ -146,21 +146,19 @@ describe("what the website leaves to the app", () => {
     await railTo(user, "Settings");
 
     const tabs = within(screen.getByRole("navigation", { name: "Settings" }));
-    expect(tabs.queryByRole("button", { name: "Voice and keys" })).toBeNull();
+    expect(tabs.queryByRole("button", { name: "Voice & keys" })).toBeNull();
     expect(tabs.queryByRole("button", { name: "Updates" })).toBeNull();
     expect(tabs.getAllByRole("button").map((tab) => tab.textContent)).toEqual([
       "Account",
       "Auto-review",
-      "What Atlas brings you",
+      "What Atlas brings",
       "Billing",
       "Invite",
-      "Language",
-      "Speech",
-      "Image",
+      "Models",
       "Coding",
-      "Skills",
       "Vault",
       "Privacy",
+      "Tell us",
     ]);
   });
 

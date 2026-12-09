@@ -60,7 +60,6 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
       {words && <Markdown text={withoutMedia(words)} />}
       {work.your_move && <CardYourMove>{work.your_move}</CardYourMove>}
       <WorkFiles work={work} />
-      <Why work={work} />
       <TaskDetails work={work} />
       <Discussion work={work} sent={sent?.text ?? null} />
       {answering && (
@@ -76,41 +75,38 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
       {asking && (
         <AskAbout
           work={work}
+          onCancel={() => setAsking(false)}
           onAsked={(text, taskId) => {
             setSent({ text, taskId });
             setAsking(false);
           }}
         />
       )}
-      <CardFoot>
-        <CardMore
-          items={
-            work.own_work
-              ? [{ label: STOP_BRINGING, run: attention.stopBringing, disabled: attention.busy }]
-              : []
-          }
-        />
-        <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.notNow}>
-          Not now
-        </Button>
-        <Button size="sm" variant="decline" disabled={attention.busy} onClick={attention.dismiss}>
+      <CardFoot
+        menu={
+          <CardMore
+            align="start"
+            items={[
+              { label: "Not now", run: attention.notNow, disabled: attention.busy },
+              ...(work.tracking === "active"
+                ? [{ label: "Pause", run: attention.pause, disabled: attention.busy }]
+                : []),
+              ...(work.tracking === "paused" || work.tracking === "stopped"
+                ? [{ label: "Resume", run: attention.resume, disabled: attention.busy }]
+                : []),
+              ...(work.tracking === "active" || work.tracking === "paused"
+                ? [{ label: "Stop", run: attention.stop, disabled: attention.busy }]
+                : []),
+              ...(work.own_work
+                ? [{ label: STOP_BRINGING, run: attention.stopBringing, disabled: attention.busy }]
+                : []),
+            ]}
+          />
+        }
+      >
+        <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.dismiss}>
           Dismiss
         </Button>
-        {work.tracking === "active" && (
-          <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.pause}>
-            Pause
-          </Button>
-        )}
-        {(work.tracking === "paused" || work.tracking === "stopped") && (
-          <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.resume}>
-            Resume
-          </Button>
-        )}
-        {(work.tracking === "active" || work.tracking === "paused") && (
-          <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.stop}>
-            Stop
-          </Button>
-        )}
         {!asking && !answering && executionSettled(work) && (
           <CardMainKey onClick={() => setAsking(true)}>Ask Atlas</CardMainKey>
         )}
@@ -120,7 +116,7 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
   );
   if (bare)
     return (
-      <div data-open-row="" className="flex flex-col gap-2">
+      <div data-open-row="" className="flex flex-col gap-2.5">
         <CardAboutOpen from={work} />
         {body}
       </div>
@@ -167,32 +163,6 @@ function WorkFiles({ work }: { work: ExecutionCard }) {
   );
 }
 
-function Why({ work }: { work: ExecutionCard }) {
-  const evidence = work.evidence ?? [];
-  const answers = work.answers ?? [];
-  if (!evidence.length && !answers.length) return null;
-  return (
-    <details className="group text-meta text-ink-3">
-      <summary className="w-fit cursor-pointer text-ink-2 underline decoration-hair underline-offset-[3px] hover:text-ink">
-        Why
-      </summary>
-      <ul className="m-0 mt-2 flex list-disc flex-col gap-1 pl-5">
-        {evidence.map((fact, index) => (
-          <li key={`${index}:${fact}`}>
-            <Markdown text={fact} />
-          </li>
-        ))}
-        {answers.map((answer) => (
-          <li key={answer.task_id + answer.question_id}>
-            You told Atlas: {answer.answer}
-            {(answer.files ?? []).map((file) => ` (attached ${file.name})`).join("")}
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
 const ANSWERING = new Set(["ready", "running"]);
 
 function Discussion({ work, sent }: { work: ExecutionCard; sent: string | null }) {
@@ -233,9 +203,11 @@ function Discussion({ work, sent }: { work: ExecutionCard; sent: string | null }
 
 function AskAbout({
   work,
+  onCancel,
   onAsked,
 }: {
   work: ExecutionCard;
+  onCancel: () => void;
   onAsked: (text: string, taskId: string) => void;
 }) {
   const engine = useEngine();
@@ -258,11 +230,15 @@ function AskAbout({
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && text.trim() && !busy) void ask();
+            if (event.key === "Escape" && !busy) onCancel();
           }}
           className="h-8 min-w-0 flex-1 bg-transparent text-row leading-[1.55] text-ink outline-none placeholder:text-ink-3"
         />
+        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+          Cancel
+        </Button>
         <CardMainKey disabled={busy || !text.trim()} onClick={() => void ask()}>
-          Ask
+          {busy ? "Asking…" : "Ask"}
         </CardMainKey>
       </div>
       {problem && <CardProblem>{problem}</CardProblem>}

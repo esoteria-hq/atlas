@@ -52,7 +52,15 @@ from atlas.memory.context import MEMORY_CHANGED
 from atlas.memory.store import MemoryStore
 from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
-from atlas.store import connect_cards, review_sources, run_kind, runs, task_directions, tasks
+from atlas.store import (
+    connect_cards,
+    model_keys,
+    review_sources,
+    run_kind,
+    runs,
+    task_directions,
+    tasks,
+)
 from atlas.store.allowances import ExecutionAllowance, execution_allowance
 from atlas.store.approvals import take_outcomes, tell_again_from, told_in
 from atlas.store.db import transaction
@@ -480,7 +488,7 @@ class Agent:
         sent_pictures.remember(task.session_id, message_id, sent)
         is_background = task.trigger not in {"chat", "compose"}
         effort = (
-            self._language_model.effort.run
+            (model_keys.effort(self._connection) or self._language_model.effort.run)
             if not is_background
             else self._language_model.effort.background_run
         )

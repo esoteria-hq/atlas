@@ -46,8 +46,10 @@ def people() -> None:
         ("Acme pilot", None, False, "grow"),
         ("Acme 2027 renewal", "Proposal", False, "save"),
         ("Acme pilot", "Renewal negotiation", False, "save"),
-        ("Acme seat expansion", None, False, "save"),
-        ("Acme upsell", None, False, "save"),
+        ("Acme seat expansion", None, False, "grow"),
+        ("Acme seat expansion", None, True, "grow"),
+        ("Acme upsell", None, False, "grow"),
+        ("Acme upsell", None, True, "grow"),
         ("Acme EU rollout", "Contract sent", True, "save"),
     ],
 )

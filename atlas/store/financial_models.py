@@ -148,16 +148,77 @@ class AmountInputs(Finding):
 
 
 class Realization(Finding):
-    evidence_divisor: Literal[1, 100] = 1
-    coverage_start: float | None = None
-    coverage_end: float | None = None
-    corrects_event: str | None = Field(default=None, max_length=500)
-    event_id: str = Field(min_length=1, max_length=500)
-    amount_cents: int
-    effective_at: float | None = None
-    stage: Literal["secured", "earned", "received", "correction", "reversal"]
-    evidence: list[Evidence] = Field(min_length=1, max_length=32)
-    allocation: str = Field(min_length=1, max_length=500)
+    evidence_divisor: Literal[1, 100] = Field(
+        default=1,
+        description=(
+            "Use 1 when evidence quotes major units (e.g. $3,000), or 100 for evidenced minor "
+            "units (cents)."
+        ),
+    )
+    coverage_start: float | None = Field(
+        default=None,
+        description=(
+            "Unix timestamp (seconds) starting the covered recurring period; required for "
+            "recurring cadences."
+        ),
+    )
+    coverage_end: float | None = Field(
+        default=None,
+        description=(
+            "Unix timestamp (seconds) ending the covered recurring period; required for "
+            "recurring cadences."
+        ),
+    )
+    corrects_event: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Original event_id when making a timing correction; omit for new realizations.",
+    )
+    event_id: str = Field(
+        min_length=1,
+        max_length=500,
+        description=(
+            "Stable unique identifier for this realization or adjustment event (never starting "
+            "with 'timing:')."
+        ),
+    )
+    amount_cents: int = Field(
+        description=(
+            "Amount in minor units (cents, e.g. 300000 for $3,000). Cumulative value of this "
+            "allocation for secured/earned/received; signed delta for correction/reversal."
+        ),
+    )
+    effective_at: float | None = Field(
+        default=None,
+        description=(
+            "Unix timestamp (seconds, <= now) when the realization took effect from the evidence; "
+            "needed for monthly realized totals. Leave null only if the date is genuinely unknown."
+        ),
+    )
+    stage: Literal["secured", "earned", "received", "correction", "reversal"] = Field(
+        description=(
+            "Financial stage established by independent proof: secured (binding commitment/"
+            "signed), earned (delivered/invoiced), received (paid/credited), or correction/"
+            "reversal."
+        ),
+    )
+    evidence: list[Evidence] = Field(
+        min_length=1,
+        max_length=32,
+        description=(
+            "Exact passages from independently retrieved external tool calls (never 'card', "
+            "'context', 'user' or 'profile') naming identity.resource and the realized amount."
+        ),
+    )
+    allocation: str = Field(
+        min_length=1,
+        max_length=500,
+        description=(
+            "Stable label for the distinct portion of the benefit (e.g. 'full-deal', "
+            "'first-delivery', '2026-11'); reuse the same allocation when advancing a portion "
+            "from secured to earned to received."
+        ),
+    )
 
 
 def _unescaped(said: str) -> str:
@@ -253,7 +314,11 @@ class Assessment(Finding):
     realizations: list[Realization] = Field(
         default_factory=list[Realization],
         max_length=64,
-        description="Adjustments to an earlier benefit: corrections and reversals.",
+        description=(
+            "Evidence-backed realizations (secured, earned, received) once independent external "
+            "records show the success condition or a portion of it was met, and signed adjustments "
+            "(correction, reversal) to earlier realizations."
+        ),
     )
 
     @field_validator(*READ_FIELDS)

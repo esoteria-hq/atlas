@@ -159,31 +159,6 @@ export interface RoutineTemplate {
   doneBy?: string | null;
 }
 
-/** One run to come: whose (a pre-meeting brief by its meeting), and when (ISO). */
-export interface UpcomingRun {
-  key: string;
-  name: string;
-  at: string;
-}
-
-/** What runs in the user's next days, as Atlas lists them: the user's routines, each morning
- * brief and each pre-meeting brief, under the user's day ("2026-10-12"). */
-export interface Upcoming {
-  /** The user's time zone, whose days and clock these are; absent from an Atlas that doesn't
-   * say, when this computer's stand in. */
-  timezone?: string | null;
-  days: {
-    date: string;
-    runs: UpcomingRun[];
-    /** The routines that run more often that day than its runs list, by name. */
-    more?: string[];
-  }[];
-  /** Pre-meeting briefs are on and Atlas couldn't read the calendar, so none are listed. */
-  calendarUnread: boolean;
-  /** The first run of the user's own routines. */
-  next: { name: string; at: string } | null;
-}
-
 /** A suggestion as the user changed it first in New routine: what Add saves in its place. */
 export interface SuggestionChanges {
   name: string;
@@ -252,8 +227,6 @@ export const ENDED_WORDS: Record<RoutineEnd, { word: string; line: string }> = {
 export const ROUTINES_KEY = ["routines"] as const;
 export const SUGGESTIONS_KEY = ["routine-suggestions"] as const;
 export const TEMPLATES_KEY = ["routine-templates"] as const;
-export const UPCOMING_KEY = ["routine-upcoming"] as const;
-const UPCOMING_DAYS = 7;
 
 const landing = (runs: readonly { status: string }[]): boolean =>
   runs.some((run) => run.status === "ready" || run.status === "running");
@@ -316,26 +289,6 @@ export const routineSuggestionsQuery = (sources: Pick<AtlasSources, "routineSugg
     queryKey: SUGGESTIONS_KEY,
     queryFn: () => sources.routineSuggestions(),
     ...kept,
-  });
-
-/** What runs in the next seven days, read again when Atlas says it changed (a meeting on the
- * calendar, a routine, the brief settings); null from an Atlas that lists none. */
-export function useUpcoming() {
-  return useQuery(upcomingQuery(useSources()));
-}
-
-/** The user's time zone, as the runs to come are listed in it: Routines says every day and time
- * Atlas gives in it, so its lines agree with Coming up. Undefined until read, when this
- * computer's clock stands in. */
-export function useRoutinesZone(): string | null | undefined {
-  return useUpcoming().data?.timezone;
-}
-
-export const upcomingQuery = (sources: Pick<AtlasSources, "upcomingRuns">) =>
-  queryOptions({
-    queryKey: UPCOMING_KEY,
-    queryFn: async () => (await sources.upcomingRuns?.(UPCOMING_DAYS)) ?? null,
-    ...followed("upcoming", RECHECK_MS),
   });
 
 /** The templates Atlas lists; none from an Atlas that lists none. */

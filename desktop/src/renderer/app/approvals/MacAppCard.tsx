@@ -3,5 +3,5 @@
 export const LASTS_THE_REQUEST = "Allow lasts for this request.";
 
 export function LastsTheRequest() {
-  return <span className="text-faint text-ink-3">{LASTS_THE_REQUEST}</span>;
+  return <p className="m-0 text-meta text-ink-3">{LASTS_THE_REQUEST}</p>;
 }

@@ -3,8 +3,7 @@ import { useState } from "react";
 import type { MemoryFiles } from "../../api/memory";
 import { Icon } from "../../components/icon";
 import { usePassingStatus } from "../../components/toast";
-import { AtlasLine, type LineExample, Page, type Stat } from "../../components/page";
-import { useLineExample } from "../page-ask/use-line-example";
+import { AtlasLine, Page, type Stat } from "../../components/page";
 import { whenOf } from "../../lib/time";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
@@ -25,7 +24,6 @@ export function FileDetails({ section }: { section: MemorySection }) {
   const changes = useFileChanges();
   const asking = usePageAsk(spec.page);
   const question = useMemoryQuestion(asking);
-  const example = useLineExample(spec);
   const [lit, setLit] = useState<ReadonlySet<string>>(() => new Set());
   const [landed, setLanded] = usePassingStatus();
   const files = read.data;
@@ -52,7 +50,6 @@ export function FileDetails({ section }: { section: MemorySection }) {
       stats={stats}
       line={
         <WeekLine
-          example={example}
           files={files}
           pending={read.isPending}
           week={week}
@@ -64,7 +61,7 @@ export function FileDetails({ section }: { section: MemorySection }) {
       <p className="sr-only" role="status" aria-live="polite">
         {changes.said || landed}
       </p>
-      <div className="grid grid-cols-[230px_minmax(0,1fr)] items-start gap-[18px] max-[760px]:grid-cols-1">
+      <div className="grid grid-cols-[196px_minmax(0,1fr)] items-start gap-5 max-[760px]:grid-cols-1">
         <SectionNav current={section} counts={counts} pending={read.isPending} onGo={go} />
         <article aria-label={name} className={CARD}>
           <Unread
@@ -197,14 +194,12 @@ const newestFrom = (line: NewLine) =>
 const USERS_OWN_WORD = new Set(["told", "corrected", "kept"]);
 
 function WeekLine({
-  example,
   files,
   pending,
   week,
   now,
   onSee,
 }: {
-  example: LineExample | undefined;
   files: MemoryFiles | undefined;
   pending: boolean;
   week: NewLine[];
@@ -218,16 +213,9 @@ function WeekLine({
     );
   }
   const newest = week[0];
-  if (!newest)
-    return (
-      <AtlasLine
-        text="Nothing new this week; Atlas adds what it hears, with the source."
-        example={example}
-      />
-    );
+  if (!newest) return null;
   return (
     <AtlasLine
-      example={example}
       text={`Atlas learned ${week.length} ${week.length === 1 ? "thing" : "things"} this week, most recently ${newestFrom(newest)}, ${whenOf(new Date(newest.at), now).replace(/^today /, "")}.`}
       acts={onSee ? [{ label: "See them", run: onSee }] : []}
     />
@@ -260,17 +248,16 @@ function SectionNav({
             aria-current={on ? "page" : undefined}
             onClick={() => onGo(s.key)}
             className={cn(
-              "flex w-full items-center gap-2.5 rounded-inset px-2.5 py-[9px] text-left text-ink-3 max-[760px]:w-auto max-[760px]:flex-none",
+              "flex w-full items-center gap-2 rounded-inset px-2.5 py-2 text-left text-ink-3 max-[760px]:w-auto max-[760px]:flex-none",
               on
                 ? "bg-paper-2 text-ink shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
-                : "[@media(hover:hover)]:hover:bg-paper-2",
+                : "[@media(hover:hover)]:hover:bg-paper-2/70 [@media(hover:hover)]:hover:text-ink-2",
             )}
           >
             <Icon name={s.icon} size="s" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <b className={cn("text-meta font-medium", on && "text-ink")}>{s.name}</b>
-              <span className="text-faint max-[760px]:hidden">{s.from}</span>
-            </span>
+            <b className={cn("min-w-0 flex-1 truncate text-meta font-medium", on && "text-ink")}>
+              {s.name}
+            </b>
             <em className="text-faint not-italic tabular-nums">
               {counts[s.key] ??
                 (pending ? <i className="inline-block h-2.5 w-4 rounded-[6px] bg-paper-3" /> : "")}

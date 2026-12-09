@@ -103,17 +103,17 @@ describe("reading pages before they open", () => {
     expect(screen.getByRole("button", { name: /Priya Shah/ })).toBeInTheDocument();
   });
 
-  it("reads Routines' templates and what comes up as the pointer comes over it", async () => {
+  it("reads Routines' templates as the pointer comes over it, never routine.upcoming", async () => {
     const engine = new FakeEngine();
     const { user } = await openMainWindow({ engine });
-    expect(asked(engine, "routine.upcoming") + asked(engine, "routine.templates")).toBe(0);
+    expect(asked(engine, "routine.templates")).toBe(0);
 
     await user.hover(rail().getByRole("button", { name: "Routines" }));
 
     await waitFor(() => {
-      expect(asked(engine, "routine.upcoming")).toBe(1);
       expect(asked(engine, "routine.templates")).toBe(1);
     });
+    expect(asked(engine, "routine.upcoming")).toBe(0);
   });
 
   it("reads the Work page and each area's own reads as the pointer comes over them, never the money apps", async () => {
@@ -135,11 +135,13 @@ describe("reading pages before they open", () => {
         ),
       ),
     );
-    await user.hover(rail().getByRole("button", { name: "Operations" }));
+    await user.click(rail().getByRole("button", { name: "Work" }));
+    const workMenu = within(await screen.findByRole("menu", { name: "Work" }));
+    await user.hover(workMenu.getByRole("menuitem", { name: "Operations" }));
     await waitFor(() => expect(asked(engine, "open_item.list")).toBe(1));
-    await user.hover(rail().getByRole("button", { name: "Sales" }));
+    await user.hover(workMenu.getByRole("menuitem", { name: "Sales" }));
     await waitFor(() => expect(asked(engine, "prospect_list.list")).toBe(1));
-    await user.hover(rail().getByRole("button", { name: "Finance" }));
+    await user.hover(workMenu.getByRole("menuitem", { name: "Finance" }));
     await waitFor(() =>
       expect(asks("financial.summary")).toContain(JSON.stringify({ area: "finance" })),
     );

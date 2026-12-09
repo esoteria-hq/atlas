@@ -1,5 +1,5 @@
 {
-  "sync": "7d992d19c4e9855011f32ae92561d8f026251152",
+  "sync": "3e4de57f8ad4991aa3549b460815c03abf1a9842",
   "skill": "formal-chat-cards",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -42,7 +42,7 @@
       "unheard": "8a2d08d9c4d50051"
     },
     "atlas/store/failed_cards.py": {
-      "*": "2c24c75a4824025d"
+      "*": "4a13055878173ed4"
     },
     "atlas/store/action_reviews.py": {
       "resolve": "b5688dba1ebab987"

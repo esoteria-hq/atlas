@@ -23,6 +23,26 @@ describe("sessions in the rail", () => {
     expect(names).not.toContain("Session 2");
   });
 
+  it("draws chat titles with crisp ellipsis and no cloudy fade mask in the sidebar", async () => {
+    const engine = new FakeEngine();
+    engine.seed(
+      "long",
+      [["rep", "Track all customer renewals"]],
+      "60-day relationship tracker with customers",
+    );
+    await openSessionPage(engine);
+    const title = await within(sessionsGroup()).findByText(
+      "60-day relationship tracker with customers",
+    );
+    expect(title).toHaveClass("truncate");
+    expect(title.className).not.toContain("mask-image");
+    const list = document.querySelector<HTMLElement>("[data-rail-chats]");
+    expect(list).not.toBeNull();
+    expect(list).toHaveClass("overflow-y-auto");
+    expect(list).not.toHaveAttribute("data-fade-scroll");
+    expect(list?.className).not.toContain("mask-image");
+  });
+
   it("moves a chat Atlas wrote in by itself up once the engine says the chats changed", async () => {
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");

@@ -147,7 +147,7 @@ describe("a returned card on Needs you", () => {
     const heading = within(card).getByRole("heading", { name: "Post in #deals" });
     expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.closest("header")).toBe(heading.closest("header"));
-    const body = within(card).getByDisplayValue("Acme pilot update: kickoff held.");
+    const body = within(card).getByText("Acme pilot update: kickoff held.");
     expect(line.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.className).toContain("text-ink-2");
     expect(line.className).not.toMatch(/warn|oxblood|vermilion|danger|red/);

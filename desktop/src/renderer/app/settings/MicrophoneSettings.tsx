@@ -6,7 +6,13 @@ import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { MicrophoneDialog } from "./MicrophoneDialog";
 import { AdvancedAudio } from "./AdvancedAudio";
-import { choiceName, primaryChoice } from "./microphone-choices";
+import {
+  availableChoices,
+  choiceName,
+  choiceValue,
+  primaryChoice,
+  withPrimary,
+} from "./microphone-choices";
 import { BOX, Group } from "./settings-parts";
 import { useMicrophoneSettings } from "./use-microphone-settings";
 
@@ -18,7 +24,7 @@ export function MicrophoneSettings({
   more?: ReactNode;
 }) {
   return window.atlas.audio ? (
-    <Group title="Sound">
+    <Group title="Audio">
       <Choices audio={window.atlas.audio} more={more} />
     </Group>
   ) : null;
@@ -37,16 +43,17 @@ function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; mo
   const defaultName =
     inputs.kind === "ready" ? inputs.devices.find((device) => device.isDefault)?.name : undefined;
   const primary = preferences ? primaryChoice(preferences.microphones) : null;
+  const choices = preferences ? availableChoices({ inputs, saved: preferences.microphones }) : [];
   const using = primary?.kind === "system" ? defaultName : undefined;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
       <div className={BOX}>
         <section
           aria-label="Microphone"
           data-ui-anchor="microphone"
           className="flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
         >
-          <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
+          <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
             <h4 className="m-0 text-body font-medium text-ink">Microphone</h4>
             <span className="text-faint text-ink-3">
               {[using, preferences?.meetings === null ? null : "Meetings use their own"]
@@ -54,23 +61,39 @@ function Choices({ audio, more }: { audio: NonNullable<AtlasBridge["audio"]>; mo
                 .join(" · ") || "For dictation and meetings"}
             </span>
           </span>
-          <span className="text-meta text-ink-3">
-            {primary ? choiceName(primary) : "Reading microphones…"}
-          </span>
-          <Button
-            size="sm"
-            data-ui-anchor="microphone-choice"
-            disabled={!preferences || saving}
-            onClick={() => open("microphone")}
-          >
-            Change
-          </Button>
+          {preferences && primary ? (
+            <select
+              aria-label="Microphone"
+              data-ui-anchor="microphone-choice"
+              disabled={saving}
+              value={choiceValue(primary)}
+              onChange={(event) =>
+                void state.save({
+                  ...preferences,
+                  microphones: withPrimary({
+                    order: preferences.microphones,
+                    value: event.target.value,
+                  }),
+                })
+              }
+              className="max-w-[240px] cursor-pointer rounded-paper bg-paper px-3 py-1.5 text-meta text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-60"
+            >
+              {choices.map((choice) => (
+                <option key={choiceValue(choice)} value={choiceValue(choice)}>
+                  {choiceName(choice)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-meta text-ink-3">Reading microphones…</span>
+          )}
         </section>
         {more}
       </div>
-      <div className="flex flex-col items-start gap-3">
+      <div className="flex flex-col items-start gap-2.5">
         <Button
           size="sm"
+          variant="quiet"
           aria-expanded={advanced}
           aria-controls="advanced-audio"
           onClick={() => setAdvanced(!advanced)}

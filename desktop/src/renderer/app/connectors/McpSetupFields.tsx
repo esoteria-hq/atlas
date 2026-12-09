@@ -20,10 +20,12 @@ export function McpSetupFields({
   state,
   reconnect,
   preset,
+  showName = true,
 }: {
   state: ReturnType<typeof useMcpSetup>;
   reconnect: boolean;
   preset?: McpPresetView;
+  showName?: boolean;
 }) {
   const selfHosted = useSelfHosted();
   const {
@@ -46,9 +48,17 @@ export function McpSetupFields({
     reveal,
     setReveal,
   } = state;
+  const needsBearer = transport === "http" && auth === "bearer";
+  if (preset && !showName && !needsBearer) return null;
   return (
     <div className="space-y-4">
-      <DrawerField label="Connection name" value={name} onChange={(e) => setName(e.target.value)} />
+      {showName && (
+        <DrawerField
+          label="Connection name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      )}
       {!preset && selfHosted && (
         <label className="block text-sm">
           Server type
@@ -127,16 +137,7 @@ export function McpSetupFields({
           </label>
         </>
       )}
-      {preset && (
-        <p>
-          {auth === "oauth"
-            ? `Sign in with ${preset.name}.`
-            : auth === "bearer"
-              ? `Paste an access token from ${preset.name}.`
-              : "No account sign-in is required for this endpoint."}
-        </p>
-      )}
-      {transport === "http" && auth === "bearer" && (
+      {needsBearer && (
         <div className="space-y-2">
           <DrawerField
             label="Bearer token"

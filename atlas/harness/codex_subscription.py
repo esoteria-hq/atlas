@@ -234,4 +234,6 @@ async def once(
         raise YourKeyNeeded(not_installed(sign_in), cause="Codex is not installed")
     from atlas.harness import codex_once
 
-    return await codex_once.reply(request, body, codex, sign_in)
+    chosen_sub = model_keys.subscription(database) if database is not None else None
+    chosen_model = chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
+    return await codex_once.reply(request, body, codex, sign_in, chosen_model=chosen_model)

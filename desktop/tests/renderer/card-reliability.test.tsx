@@ -283,9 +283,7 @@ it("200 decided cards draw as three rows and one fold, a sending one above them"
   expect(fold.closest("li")).toHaveAttribute("data-fold-row");
   await page.user.click(fold);
   expect(rows()).toHaveLength(51);
-  expect(
-    within(region).getByRole("button", { name: /See all in What Atlas did/ }),
-  ).toBeInTheDocument();
+  expect(within(region).getByRole("button", { name: /See all in Activity/ })).toBeInTheDocument();
 });
 
 it("keeps edited content but immediately blocks Send when current task authority changes", async () => {
@@ -431,7 +429,7 @@ it("takes a newer recipient under this editor's words, never another editor's", 
     screen.getByRole("textbox", { name: "Other window body" }),
     " A newer draft.",
   );
-  expect(await shown.findByRole("combobox", { name: "To" })).toHaveValue("newer@example.com");
+  expect(await shown.findByText("newer@example.com")).toBeInTheDocument();
   expect(shown.getByText(/^Atlas updated this draft/)).toHaveTextContent(
     "Your changes to the body are kept.",
   );

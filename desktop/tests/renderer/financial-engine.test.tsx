@@ -4,6 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import type { FinancialView } from "../../src/contract/generated";
 import { FinancialLine } from "../../src/renderer/app/approvals/FinancialLine";
+import {
+  shownCategory,
+  shownValue,
+  WorkCategoryTag,
+} from "../../src/renderer/app/approvals/CategoryTag";
 import { FakeEngine } from "./fake-engine";
 import { PRICING_DRAFT } from "./fake-execution-reviews";
 import { atlasWork } from "./fake-atlas-work";
@@ -88,7 +93,7 @@ it("keeps a built-in brief's stuck card an Answer without money even when stale 
   expect(card).not.toHaveTextContent("$");
 });
 
-it("refreshes Home's line on a financial event without an approval event", async () => {
+it("hides unrealized in-play money on Home and appears once a financial event realizes it", async () => {
   const engine = new FakeEngine();
   engine.money.financial = {
     month: "2026-10",
@@ -96,7 +101,9 @@ it("refreshes Home's line on a financial event without an approval event", async
     realized: [],
   };
   await openMainWindow({ engine });
-  expect(await screen.findByRole("group", { name: "In play · Grow $500" })).toBeVisible();
+  await screen.findByRole("heading", { level: 1 });
+  expect(screen.queryByRole("group", { name: /Grow \$500/ })).toBeNull();
+  expect(screen.queryByText(/\$500/)).toBeNull();
   await act(async () => {
     engine.money.financial = {
       month: "2026-10",
@@ -115,6 +122,91 @@ it("refreshes Home's line on a financial event without an approval event", async
   ).toBeVisible();
 });
 
+it("keeps an assessed Answer card an Answer even when legacy worth or an estimate is present", async () => {
+  const work = {
+    routine_id: null,
+    category: "answer" as const,
+    worth: {
+      deal_id: "companies/acme.md#Acme pilot",
+      amount_cents: 4_000_000,
+      currency: "USD",
+      book: "grow" as const,
+      basis: "Acme pilot",
+      how: "Acme's open deal, $40,000",
+      source: "HubSpot",
+      by: "atlas" as const,
+    },
+    estimate: {
+      amount_cents: 50_000,
+      currency: "USD",
+      basis: "Estimate",
+      how: "Old estimate",
+      source: "Email",
+    },
+    financial: {
+      status: "assessed",
+      revision: 1,
+      assessed_revision: 1,
+      eligible: true,
+      category: "answer" as const,
+      amount_cents: null,
+      currency: null,
+      cadence: null,
+      outcome_id: "o-lunch",
+      assessment: null,
+      error: null,
+    },
+  };
+  const { container } = render(<WorkCategoryTag work={work} />);
+  expect(container).toBeEmptyDOMElement();
+  expect(container).not.toHaveTextContent("$40,000");
+  expect(container).not.toHaveTextContent("$500");
+  expect(shownCategory(work)).toBe("answer");
+  expect(
+    shownValue({ financial: work.financial, estimate: work.estimate, category: "grow" }),
+  ).toBeNull();
+});
+
+it("keeps an assessed Grow card with unknown or $0 amount an Answer rather than falling back to legacy worth", async () => {
+  const worth = {
+    deal_id: "companies/acme.md#Acme pilot",
+    amount_cents: 4_000_000,
+    currency: "USD",
+    book: "grow" as const,
+    basis: "Acme pilot",
+    how: "Acme's open deal, $40,000",
+    source: "HubSpot",
+    by: "atlas" as const,
+  };
+  for (const amount_cents of [null, 0]) {
+    const work = {
+      routine_id: null,
+      category: "grow" as const,
+      worth,
+      estimate: null,
+      financial: {
+        status: "assessed",
+        revision: 1,
+        assessed_revision: 1,
+        eligible: true,
+        category: "grow" as const,
+        amount_cents,
+        currency: amount_cents === 0 ? "USD" : null,
+        cadence: null,
+        outcome_id: "o-unknown",
+        assessment: null,
+        error: null,
+      },
+    };
+    const { container, unmount } = render(<WorkCategoryTag work={work} />);
+    expect(container).toBeEmptyDOMElement();
+    expect(container).not.toHaveTextContent("$40,000");
+    expect(container).not.toHaveTextContent("$0");
+    expect(shownCategory(work)).toBe("answer");
+    unmount();
+  }
+});
+
 it("How? reads what it assumes as sentences, never with '.;' between them", async () => {
   const assumptions = [
     "The figure is the pilot's price.",
@@ -128,4 +220,117 @@ it("How? reads what it assumes as sentences, never with '.;' between them", asyn
   expect(
     screen.getByText("The figure is the pilot's price. No cost is known. one rate; no fee"),
   ).toBeInTheDocument();
+});
+
+it("marks researched estimated cards with Est. and realized cards with Realized", () => {
+  const base = {
+    status: "assessed",
+    revision: 1,
+    assessed_revision: 1,
+    eligible: true,
+    category: "grow" as const,
+    amount_cents: 300_000,
+    currency: "USD",
+    cadence: "once",
+    outcome_id: "o-tag",
+    assessment: null,
+    error: null,
+  };
+  const work = (
+    financial: typeof base & {
+      basis?: "observed" | "estimated" | "user";
+      history?: {
+        event_id: string;
+        book: "grow" | "save";
+        currency: string;
+        allocation: string;
+        stage: string;
+        amount_cents: number;
+        effective_at: number | null;
+        observed_at: number;
+        evidence: string[];
+      }[];
+    },
+  ) => ({
+    routine_id: null,
+    category: "grow" as const,
+    worth: null,
+    estimate: null,
+    financial,
+  });
+
+  const observed = render(
+    <WorkCategoryTag work={work({ ...base, basis: "observed", history: [] })} />,
+  );
+  expect(observed.container).toHaveTextContent("$3,000 Grow");
+  expect(observed.container).not.toHaveTextContent("Est.");
+  expect(observed.container).not.toHaveTextContent("Realized");
+  observed.unmount();
+
+  const estimated = render(
+    <WorkCategoryTag work={work({ ...base, basis: "estimated", history: [] })} />,
+  );
+  expect(estimated.container).toHaveTextContent("$3,000 Grow · Est.");
+  estimated.unmount();
+
+  const realized = render(
+    <WorkCategoryTag
+      work={work({
+        ...base,
+        basis: "estimated",
+        history: [
+          {
+            event_id: "paid-1",
+            book: "grow",
+            currency: "USD",
+            allocation: "full",
+            stage: "received",
+            amount_cents: 300_000,
+            effective_at: 1_760_000_000,
+            observed_at: 1_760_000_000,
+            evidence: ["Paid $3,000"],
+          },
+        ],
+      })}
+    />,
+  );
+  expect(realized.container).toHaveTextContent("$3,000 Grow · Realized");
+  expect(realized.container).not.toHaveTextContent("Est.");
+  realized.unmount();
+
+  const reversed = render(
+    <WorkCategoryTag
+      work={work({
+        ...base,
+        basis: "observed",
+        history: [
+          {
+            event_id: "paid-1",
+            book: "grow",
+            currency: "USD",
+            allocation: "full",
+            stage: "received",
+            amount_cents: 300_000,
+            effective_at: 1_760_000_000,
+            observed_at: 1_760_000_000,
+            evidence: ["Paid $3,000"],
+          },
+          {
+            event_id: "refund-1",
+            book: "grow",
+            currency: "USD",
+            allocation: "full",
+            stage: "reversal",
+            amount_cents: -300_000,
+            effective_at: 1_760_000_100,
+            observed_at: 1_760_000_100,
+            evidence: ["Refunded $3,000"],
+          },
+        ],
+      })}
+    />,
+  );
+  expect(reversed.container).toHaveTextContent("$3,000 Grow");
+  expect(reversed.container).not.toHaveTextContent("Realized");
+  reversed.unmount();
 });

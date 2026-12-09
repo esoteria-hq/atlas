@@ -17,26 +17,27 @@ from tests.api.test_automatic_routines import follow_up, waiting_to_retry
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.fakes.fake_tavily import KEY, FakeTavily
-from tests.waits import HANG_GUARD, until
+from tests.waits import until
 
 
 def shown(rpc: Rpc) -> list[str]:
     return [card["id"] for card in rpc.call("execution.list")["cards"]]
 
 
+def _waited_for_retry(rpc: Rpc, clock: MovableClock, task_id: str, step: int) -> bool:
+    task = rpc.call("task.list", {"task_id": task_id})["tasks"][0]
+    return task["updated_at"] > clock().timestamp() - step and task["status"] == "waiting"
+
+
 def failed_after_retries(rpc: Rpc, clock: MovableClock, routine_id: str) -> str:
     task_id = rpc.call("routine.run", {"routine_id": routine_id})["task_id"]
     wait_for(rpc, task_id, "waiting")
     assert task_id not in shown(rpc)
-    clock.now += timedelta(seconds=6)
-    deadline = time.monotonic() + HANG_GUARD
-    while time.monotonic() < deadline:
-        task = rpc.call("task.list", {"task_id": task_id})["tasks"][0]
-        if task["updated_at"] > clock().timestamp() - 6 and task["status"] == "waiting":
-            break
-        time.sleep(0.01)
-    assert task_id not in shown(rpc)
-    clock.now += timedelta(seconds=11)
+    for step in (20, 75):
+        clock.now += timedelta(seconds=step)
+        until(lambda step=step: _waited_for_retry(rpc, clock, task_id, step))
+        assert task_id not in shown(rpc)
+    clock.now += timedelta(seconds=215)
     wait_for(rpc, task_id, "failed")
     return task_id
 
@@ -138,7 +139,7 @@ def test_retry_survives_engine_restart_and_stays_on_its_original_card(
         task_id = waiting_to_retry(fake_openai, rpc, clock, saved["id"])
     fake_openai.reply(ToolCall("UpdateRoutineProgress", {"action": "update", "quiet": False}))
     fake_openai.reply("Invoice receipt verified.")
-    clock.now += timedelta(seconds=6)
+    clock.now += timedelta(seconds=20)
     with rep_client(app()) as client, client.websocket_connect("/ws") as socket:
         rpc = Rpc(socket)
         wait_for(rpc, task_id, "completed")

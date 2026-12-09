@@ -99,9 +99,12 @@ def refusal_words(response: httpx.Response) -> str:
 
 
 class Deepgram:
-    def __init__(self, key: str, http: httpx.AsyncClient | None = None) -> None:
+    def __init__(
+        self, key: str, http: httpx.AsyncClient | None = None, *, model: str = "nova-3"
+    ) -> None:
         self._key = key
         self._http = http
+        self._model = model
 
     async def listen(
         self,
@@ -169,7 +172,7 @@ class Deepgram:
         keyterms: Sequence[str],
     ) -> httpx.Response:
         params = (
-            ("model", "nova-3"),
+            ("model", self._model),
             ("diarize", "true"),
             *([("multichannel", "true")] if multichannel else []),
             ("smart_format", "true"),
@@ -199,11 +202,11 @@ class Deepgram:
         return await asyncio.to_thread(transcript_from, heard)
 
 
-def deepgram_from_config() -> Deepgram | None:
+def deepgram_from_config(model: str = "nova-3") -> Deepgram | None:
     """Deepgram with the user's key (`provider_keys`: the key file, else the environment);
     None without one."""
     key = provider_keys.value(KEY_NAME)
-    return Deepgram(key) if key else None
+    return Deepgram(key, model=model) if key else None
 
 
 def transcript_from(body: Json) -> Transcript:

@@ -35,8 +35,10 @@ def recognize(
             continue
         if event.effective_at is not None and event.effective_at > now:
             raise ValueError("Future financial evidence cannot already be realized.")
-        if finding.identity and finding.identity.resource not in " ".join(
-            e.quote for e in event.evidence
+        if (
+            finding.identity
+            and finding.identity.resource.casefold()
+            not in " ".join(e.quote for e in event.evidence).casefold()
         ):
             raise ValueError("Recognition evidence must identify the same financial resource.")
         _financial_source_proof(database, session, event)

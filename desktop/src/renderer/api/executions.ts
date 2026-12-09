@@ -161,6 +161,19 @@ const ACTED = new Set(["sending", "sent", "dismissed"]);
 const actedOn = (work: ExecutionCard) =>
   !!work.reviews?.length && work.reviews.every((review) => ACTED.has(review.status));
 
+/** An urgent completed finding (for example a failed renewal or imminent deadline) that should
+ * surface in Needs you under Stopping Atlas instead of sitting passively on Home. */
+export function isUrgentAlert(work: ExecutionCard): boolean {
+  return (
+    work.urgency === "now" &&
+    !work.status_card &&
+    !work.dismissed &&
+    !work.set_aside_until &&
+    resultWords(work) !== null &&
+    !actedOn(work)
+  );
+}
+
 /** Home's result cards: the work with one the user hasn't acted on, newest first. */
 export const resultsOf = (works: ExecutionCard[]) =>
   works

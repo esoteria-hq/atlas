@@ -3,8 +3,10 @@ import { useId, useState } from "react";
 import type { DocSummary } from "../../api/documents";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
+import { ROVING_ROW } from "../../components/use-roving-list";
+import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { FoldRow, HomeRow, HomeRows, ROW_TIME } from "../home";
+import { HomeRow } from "../home";
 import { type DocTab, docIcon, headingOf, KEEPS, topLine } from "./documents-words";
 import { titleLook, unreadName } from "./unread-look";
 
@@ -24,9 +26,14 @@ export function DocRow({
     <HomeRow
       listKey={`doc:${doc.id}`}
       icon={docIcon(doc)}
-      title={<span className={titleLook(read)}>{heading}</span>}
+      title={
+        <span className="inline-flex min-w-0 items-center gap-2">
+          {!read && <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-ink" />}
+          <span className={cn("truncate", titleLook(read))}>{heading}</span>
+        </span>
+      }
       line={line || undefined}
-      end={<span className={ROW_TIME}>{when}</span>}
+      end={<span className="text-faint text-ink-3 tabular-nums">{when}</span>}
       label={unreadName(heading, !read)}
       description={[topLine(doc), doc.from, doc.line, when].filter(Boolean).join(", ")}
       onOpen={() => onOpen(doc.id)}
@@ -39,24 +46,34 @@ export function Keeps({ tab, text }: { tab: DocTab; text?: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <HomeRows>
-        <FoldRow
-          words="How long documents stay"
-          expanded={open}
-          controls={id}
-          indent={false}
-          onOpen={() => setOpen(!open)}
+    <div className="flex flex-col gap-1.5 pt-1">
+      <button
+        type="button"
+        data-raw="row"
+        {...ROVING_ROW}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="inline-flex w-fit items-center gap-1.5 rounded-[6px] py-1 text-left text-faint text-ink-3 transition-colors hover:text-ink"
+      >
+        <Icon
+          name="chev"
+          size="xs"
+          className={cn(
+            "transition-transform duration-150 motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
         />
-      </HomeRows>
+        How long documents stay
+      </button>
       <p
         id={id}
         hidden={!open}
-        className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-faint text-ink-3"
+        className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 pl-4 text-faint text-ink-3"
       >
         {text ?? KEEPS[tab]}
         {(tab === "all" || tab === "meeting") && (
-          <Button size="sm" onClick={() => navigator.go("calendar")}>
+          <Button variant="ghost" size="sm" onClick={() => navigator.go("calendar")}>
             <Icon name="cal" size="xs" />
             Open Calendar
           </Button>

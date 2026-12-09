@@ -80,8 +80,8 @@ export function financialTally(figures: readonly FinancialFigure[], answers: num
   };
 }
 
-/** Which money Home's line and What Atlas did's doors say: what was realized this month once
- * anything was, else what is still in play, else none. */
+/** Which money an area says: what was realized this month once anything was, else what is still
+ * in play, else none. */
 export interface MoneyBasis {
   label: "Realized this month" | "In play";
   realized: boolean;
@@ -96,10 +96,18 @@ export function moneyBasis(summary: FinancialSummary): MoneyBasis | null {
   return null;
 }
 
-/** Home's one line of money: "Realized this month · Grow $5,000", else "In play · Grow $84,000 ·
- * Save $22,500", else null; a book with nothing is left out. */
+/** Realized money this month only: Home's line beneath the greeting and What Atlas did's doors
+ * never display unrealized in-play amounts as generated value. */
+export function realizedBasis(summary: FinancialSummary): MoneyBasis | null {
+  if (someOf(summary.realized))
+    return { label: "Realized this month", realized: true, figures: summary.realized };
+  return null;
+}
+
+/** Home's one line of money: "Realized this month · Grow $5,000", else null when nothing has been
+ * realized yet; a book with nothing is left out. */
 export function moneyLine(summary: FinancialSummary): string | null {
-  const basis = moneyBasis(summary);
+  const basis = realizedBasis(summary);
   if (!basis) return null;
   const books = (["grow", "save"] as const)
     .filter((book) => basis.figures.some((f) => f.book === book && f.amount_cents !== 0))

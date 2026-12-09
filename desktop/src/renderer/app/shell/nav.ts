@@ -68,7 +68,7 @@ export const GO_MENU: readonly GoItem[] = GO_KEYS.flatMap((place) => {
 });
 
 export const ACCOUNT_MENU: readonly Destination[] = [
-  { section: "trail", label: "What Atlas did", icon: "layers" },
+  { section: "trail", label: "Activity", icon: "layers" },
   { section: "connectors", label: "Connectors", icon: "plug" },
   { section: "settings", label: "Settings", icon: "gear" },
 ];

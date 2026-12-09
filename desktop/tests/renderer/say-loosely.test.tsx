@@ -102,8 +102,7 @@ describe("loose words for one phrase showing", () => {
       asked.push(question);
       return { text: "Sep 28, the launch plan.", looked: [] };
     };
-    const { user, say } = await openCalendarOn(engine, { askAboutPage });
-    await user.click(await screen.findByRole("button", { name: /Ask about your calendar$/ }));
+    const { say } = await openCalendarOn(engine, { askAboutPage });
     await screen.findByRole("button", { name: "“When did I last meet…?”" });
     engine.reader.fits("when did I last meet someone", "When did I last meet someone I name?");
 

@@ -18,23 +18,42 @@ import { useRef, useState } from "react";
 import type {
   ModelKeyProgramsView,
   ModelKeyView,
-  ModelProviderName,
+  ReasoningEffort,
 } from "../../../contract/generated";
 import type { PlanName, PlanProgram, SignInFolder } from "../../../shared/self-hosting";
-import { reason } from "../../../shared/engine-client";
+import { AlreadyDone, reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { localServersQuery, MODEL_KEY, PROGRAMS, programsQuery } from "../../api/model-key";
 import { useEngineComputer, useEngineHere } from "../../api/self-hosted";
 import { planKey, planQuery, selfHosting } from "../../api/self-hosting";
 import { Icon } from "../../components/icon";
+import { ProviderMark } from "../../components/provider-mark";
 import { TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
 import { bringIntoView } from "../../lib/scroll-into-view";
-import { accountWords, Commands, capital, isModelServer, KeyForm } from "../settings";
+import {
+  accountWords,
+  capital,
+  Commands,
+  FIELD,
+  isModelServer,
+  KeyForm,
+  Segmented,
+} from "../settings";
 import { ChoiceRow } from "./ChoiceRow";
 import { PLAN_WORDS, PlanSetUp, type Stage } from "./PlanSetUp";
 import { PlanSetUpThere } from "./PlanSetUpThere";
+
+const EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+  { value: "max", label: "Max" },
+];
+const CUSTOM_MODEL = "__custom__";
+
+type OpenRow = PlanName | "key" | "model-server";
 
 export function ChooseAi({ model }: { model: ModelKeyView }) {
   const engine = useEngine();
@@ -55,26 +74,51 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
   } | null>(null);
   // The plan being set up on the other computer Atlas runs on.
   const [there, setThere] = useState<PlanName | null>(null);
-  // The key form, once a row's button opens it: on the first provider, or on My own model.
-  const [form, setForm] = useState<KeyFormOn | null>(null);
+  // Which row's inline configuration drawer is expanded.
+  const [openRow, setOpenRow] = useState<OpenRow | null>(null);
   const [using, setUsing] = useState<PlanName | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const currentSetUp = useRef(0);
   const opening = useRef(false);
-  const open = (on: KeyFormOn) => {
-    opening.current = form !== on;
-    setForm(on);
+  const toggleRow = (target: OpenRow) => {
+    opening.current = openRow !== target;
+    setOpenRow((prev) => (prev === target ? null : target));
+    setProblem(null);
   };
 
-  /** Runs the plan's subscription in Atlas: the engine checks the program again, signed in with
-   * Claude's pasted `token` when there is one, else in the folder named, and keeps the choice, and
-   * onboarding goes on once it says Atlas has an AI. */
-  const use = async (name: PlanName, how: { token?: string; sign_in?: SignInFolder }) => {
+  /** Runs the plan's subscription in Atlas with optional model and reasoning effort: persists both
+   * before updating the model query so onboarding advances only once everything is saved. */
+  const use = async (
+    name: PlanName,
+    how: {
+      token?: string;
+      sign_in?: SignInFolder;
+      model?: string | null;
+      effort?: ReasoningEffort;
+    },
+  ) => {
     setUsing(name);
     setProblem(null);
-    const used = await attempt(engine.once("model_key.use_subscription", { name, ...how }));
-    if (used.ok) queries.setQueryData(MODEL_KEY, used.value);
-    else setProblem(reason(used.error));
+    const { effort, model: chosenModel, ...rest } = how;
+    const used = await attempt(
+      engine.once("model_key.use_subscription", {
+        name,
+        ...rest,
+        ...(chosenModel ? { model: chosenModel } : {}),
+      }),
+    );
+    if (!used.ok) {
+      setProblem(reason(used.error));
+      setUsing(null);
+      return;
+    }
+    let next = used.value instanceof AlreadyDone ? null : used.value;
+    if (next && effort && effort !== (next.effort ?? "medium")) {
+      const applied = await attempt(engine.once("model_key.set_effort", { effort }));
+      if (applied.ok && !(applied.value instanceof AlreadyDone)) next = applied.value;
+    }
+    if (next) queries.setQueryData(MODEL_KEY, next);
+    else void queries.invalidateQueries({ queryKey: MODEL_KEY });
     setUsing(null);
   };
 
@@ -140,33 +184,64 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
         stage={setting.stage}
         folder={setting.folder}
         account={signedInAs(setting.name, setting.folder, programs.data)}
+        models={programs.data?.[setting.name].models ?? []}
+        defaultEffort={model.effort ?? "medium"}
         using={using === setting.name}
         problem={problem}
         onBack={back}
         onTryAgain={(from) => void setUp(setting.name, from, setting.folder)}
-        onUse={() => void use(setting.name, { sign_in: setting.folder })}
+        onUse={(choice) =>
+          void use(setting.name, {
+            sign_in: setting.folder,
+            model: choice?.model ?? null,
+            effort: choice?.effort,
+          })
+        }
       />
     );
+
+  const keyDrawer = (provider?: "model-server") => (
+    <div
+      key={provider ?? "key"}
+      ref={(box) => {
+        if (!box || !opening.current) return;
+        opening.current = false;
+        bringIntoView(box, { smooth: true });
+        box.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });
+      }}
+      className="text-left"
+    >
+      <KeyForm shown={model} provider={provider} />
+    </div>
+  );
 
   return (
     <TakeoverFrame center>
       <div className="flex flex-col items-center gap-2">
-        <h1 className="m-0 font-display text-page font-normal">Which AI should Atlas use?</h1>
-        <p className="m-0 max-w-[58ch] text-body text-ink-2">
-          Use a plan you already pay for, and Atlas costs you nothing more. Its use counts toward
-          that plan&apos;s limits.
+        <h1 className="m-0 font-display text-page font-normal">Choose your AI</h1>
+        <p className="m-0 max-w-[52ch] text-body text-ink-2">
+          Connect a subscription, paste an API key, or use a local model.
         </p>
       </div>
       <ul
         aria-label="Which AI"
-        className="m-0 flex w-full max-w-[560px] list-none flex-col gap-2.5 p-0"
+        className="m-0 flex w-full max-w-[560px] list-none flex-col overflow-hidden rounded-[14px] bg-paper-2 p-0 shadow-(--shadow-card)"
       >
         {(["claude", "chatgpt"] as const).map((name) => (
           <PlanRow
             key={name}
             name={name}
+            open={openRow === name}
+            defaultEffort={model.effort ?? "medium"}
             using={using === name}
-            onUse={() => void use(name, { sign_in: "program" })}
+            onToggle={() => toggleRow(name)}
+            onUse={(choice) =>
+              void use(name, {
+                sign_in: "program",
+                model: choice?.model ?? null,
+                effort: choice?.effort,
+              })
+            }
             onSetUp={(found) => {
               setProblem(null);
               if (found.at === "here") void setUp(name, found.program);
@@ -178,23 +253,37 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
             }}
           />
         ))}
-        <ChoiceRow mark={<Icon name="key" size="s" />} title="An AI key" says={keyWords(model)}>
-          <Button variant="quiet" onClick={() => open("key")}>
-            Add a key
-          </Button>
+        <ChoiceRow
+          mark={<Icon name="key" size="s" />}
+          title="API key"
+          says={keyWords(model)}
+          open={openRow === "key"}
+          onToggle={() => toggleRow("key")}
+          drawer={keyDrawer()}
+        >
+          {openRow !== "key" && (
+            <Button size="sm" variant="quiet" onClick={() => toggleRow("key")}>
+              Add key
+            </Button>
+          )}
         </ChoiceRow>
         <ChoiceRow
           mark={<Icon name="computer" size="s" />}
-          title="My own model"
+          title="Local model"
           says={
             localServers.length > 0
-              ? `Found ${localServers.map((s) => (s.models.length > 0 ? `${s.name} (${s.models[0]})` : s.name)).join(" and ")} running on ${computer}. Free, private, no API key needed.`
-              : `A model you run with Ollama, LM Studio, llama.cpp or vLLM, on ${computer} or another on your network. Free, but slow without a graphics card.`
+              ? `Found ${localServers.map((s) => (s.models.length > 0 ? `${s.name} (${s.models[0]})` : s.name)).join(" and ")} on ${computer}.`
+              : `Ollama, LM Studio, llama.cpp, or vLLM on ${computer} or your network.`
           }
+          open={openRow === "model-server"}
+          onToggle={() => toggleRow("model-server")}
+          drawer={keyDrawer("model-server")}
         >
-          <Button variant="quiet" onClick={() => open("model-server")}>
-            Set it up
-          </Button>
+          {openRow !== "model-server" && (
+            <Button size="sm" variant="quiet" onClick={() => toggleRow("model-server")}>
+              Connect
+            </Button>
+          )}
         </ChoiceRow>
       </ul>
       {problem && (
@@ -202,37 +291,16 @@ export function ChooseAi({ model }: { model: ModelKeyView }) {
           <Commands words={problem} />
         </p>
       )}
-      {form && (
-        <div
-          key={form}
-          ref={(box) => {
-            if (!box || !opening.current) return;
-            opening.current = false;
-            bringIntoView(box, { smooth: true });
-            box.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });
-          }}
-          className="w-full max-w-[560px] text-left"
-        >
-          <KeyForm shown={model} provider={form === "key" ? undefined : form} />
-        </div>
-      )}
-      <p className="m-0 text-faint text-ink-3">You can switch any time in Settings › Language.</p>
+      <p className="m-0 text-faint text-ink-3">You can switch any time in Settings › Models.</p>
     </TakeoverFrame>
   );
 }
-
-type KeyFormOn = "key" | Extract<ModelProviderName, "model-server">;
 
 const PROVIDERS = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
 function keyWords(model: ModelKeyView): string {
   const keyed = model.providers.filter((each) => !isModelServer(each));
-  const names = PROVIDERS.format(keyed.map((each) => each.shown));
-  const free = keyed.filter((each) => each.free_tier).map((each) => each.shown);
-  const nothing = free.length
-    ? `, or nothing within ${PROVIDERS.format(free.map((each) => `${each}'s`))} free allowance`
-    : "";
-  return `${names}. You pay that provider for what Atlas uses${nothing}.`;
+  return PROVIDERS.format(keyed.map((each) => each.shown));
 }
 
 /** The account a sign-in landed on, for its step once it is done: the program's own, or the one
@@ -253,9 +321,6 @@ interface Found {
   program: PlanProgram;
 }
 
-/** What a plan's program says on its row, on `computer` the engine runs on: this one, where Atlas
- * installs it, or another, where the user does; still looking until both are known. Signed in, the
- * account it is signed in to, once the engine says it. */
 function programSays(
   name: PlanName,
   found: Found | undefined,
@@ -274,7 +339,7 @@ function programSays(
     case "missing":
       return found.at === "here"
         ? `${app} isn't on ${computer} yet. Atlas installs it for you.`
-        : `${app} isn't on ${computer} yet. Set it up to see how to install it there.`;
+        : `${app} isn't on ${computer} yet. Connect to see how to install it there.`;
     default: {
       const _exhaustive: never = found.program;
       return _exhaustive;
@@ -284,14 +349,20 @@ function programSays(
 
 function PlanRow({
   name,
+  open,
+  defaultEffort,
   using,
+  onToggle,
   onUse,
   onSetUp,
   onOtherAccount,
 }: {
   name: PlanName;
+  open: boolean;
+  defaultEffort: ReasoningEffort;
   using: boolean;
-  onUse: () => void;
+  onToggle: () => void;
+  onUse: (choice?: { model?: string | null; effort?: ReasoningEffort }) => void;
   onSetUp: (found: Found) => void;
   /** Signs the program in to another account for Atlas alone: on this computer only. */
   onOtherAccount: () => void;
@@ -306,27 +377,107 @@ function PlanRow({
   const found: Found | undefined = at && program ? { at, program } : undefined;
   const computer = useEngineComputer();
   const words = PLAN_WORDS[name];
+  const signedIn = found?.program === "signed-in";
+  const account = accountWords(name, programs?.[name].account);
+  const models = programs?.[name].models ?? [];
+  const [selectedModel, setSelectedModel] = useState("");
+  const [customModel, setCustomModel] = useState("");
+  const [effort, setEffort] = useState<ReasoningEffort>(defaultEffort);
+  const effectiveModel = selectedModel === CUSTOM_MODEL ? customModel.trim() : selectedModel.trim();
+
   return (
     <ChoiceRow
-      mark={<span className="text-meta font-bold">{words.letter}</span>}
-      title={`My ${words.plan} plan`}
-      says={programSays(name, found, computer, accountWords(name, programs?.[name].account))}
-      ready={found?.program === "signed-in"}
+      mark={<ProviderMark provider={name} />}
+      title={words.plan}
+      says={programSays(name, found, computer, account)}
+      ready={signedIn}
+      open={signedIn && open}
+      onToggle={signedIn ? onToggle : undefined}
+      drawer={
+        signedIn ? (
+          <div className="flex flex-col gap-3">
+            {found.at === "here" && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-inset border border-hair-2 bg-paper-2 px-3 py-2 text-meta">
+                <span className="min-w-0 truncate text-ink">
+                  {account ? capital(account) : `${words.program} signed in`}
+                </span>
+                <Button size="sm" variant="ghost" disabled={using} onClick={onOtherAccount}>
+                  Use a different account
+                </Button>
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`onb-model-${name}`} className="text-faint font-medium text-ink-2">
+                  Model
+                </label>
+                <select
+                  id={`onb-model-${name}`}
+                  aria-label={`${words.plan} model`}
+                  className={FIELD}
+                  value={selectedModel}
+                  disabled={using}
+                  onChange={(event) => setSelectedModel(event.target.value)}
+                >
+                  <option value="">Default ({words.plan})</option>
+                  {models.map((each) => (
+                    <option key={each} value={each}>
+                      {each}
+                    </option>
+                  ))}
+                  <option value={CUSTOM_MODEL}>Custom model ID…</option>
+                </select>
+                {selectedModel === CUSTOM_MODEL && (
+                  <input
+                    aria-label={`${words.plan} custom model`}
+                    className={FIELD}
+                    type="text"
+                    value={customModel}
+                    disabled={using}
+                    placeholder="Enter model ID"
+                    onChange={(event) => setCustomModel(event.target.value)}
+                  />
+                )}
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-faint font-medium text-ink-2">Effort</span>
+                <Segmented
+                  label={`${words.plan} reasoning effort`}
+                  value={effort}
+                  options={EFFORT_OPTIONS}
+                  disabled={using}
+                  onChange={setEffort}
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={using}
+                onClick={() => onUse({ model: effectiveModel || null, effort })}
+              >
+                {using ? `Checking ${words.program}…` : "Continue"}
+              </Button>
+            </div>
+          </div>
+        ) : undefined
+      }
     >
-      {found?.program === "signed-in" ? (
-        <span className="flex flex-none flex-col items-end gap-1">
-          <Button variant="primary" disabled={using} onClick={onUse}>
-            {using ? `Checking ${words.program}…` : "Use it"}
-          </Button>
-          {found.at === "here" && (
-            <Button variant="quiet" size="sm" disabled={using} onClick={onOtherAccount}>
-              Use a different account
+      {signedIn ? (
+        !open ? (
+          <span className="flex flex-none items-center gap-1.5">
+            <Button size="sm" variant="ghost" disabled={using} onClick={onToggle}>
+              Configure
             </Button>
-          )}
-        </span>
+            <Button size="sm" variant="primary" disabled={using} onClick={() => onUse({ effort })}>
+              {using ? `Checking ${words.program}…` : "Continue"}
+            </Button>
+          </span>
+        ) : null
       ) : (
-        <Button variant="quiet" disabled={!found} onClick={() => found && onSetUp(found)}>
-          Set it up
+        <Button size="sm" variant="quiet" disabled={!found} onClick={() => found && onSetUp(found)}>
+          Connect
         </Button>
       )}
     </ChoiceRow>

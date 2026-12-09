@@ -82,6 +82,7 @@ enum System {
         case "accessibility":
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(options)
+            _ = CGRequestPostEventAccess()
         case "input_monitoring":
             _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
         case "screen_recording":
@@ -97,7 +98,7 @@ enum System {
         for bundleId in automationOf { automationNow[bundleId] = automation(bundleId) }
         return [
             "ok": true,
-            "accessibility": AXIsProcessTrusted(),
+            "accessibility": AXIsProcessTrusted() && CGPreflightPostEventAccess(),
             "input_monitoring":
                 IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted,
             "screen_recording": CGPreflightScreenCaptureAccess(),

@@ -59,6 +59,7 @@ class SpeechProvider:
     name: str
     key: str
     keys_at: str
+    models: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -187,26 +188,53 @@ LOCAL: tuple[LocalSpeechModel, ...] = (
 LOCAL_MODELS: tuple[LocalModel, ...] = (*LOCAL, VOICE_DETECTOR, SPEAKER_LABELS)
 
 DEEPGRAM = SpeechProvider(
-    "deepgram", "Deepgram", "DEEPGRAM_API_KEY", "https://console.deepgram.com/"
+    "deepgram",
+    "Deepgram",
+    "DEEPGRAM_API_KEY",
+    "https://console.deepgram.com/",
+    ("nova-3", "nova-2", "flux"),
 )
 OPENAI = SpeechProvider(
-    "openai", "OpenAI", "OPENAI_API_KEY", "https://platform.openai.com/api-keys"
+    "openai",
+    "OpenAI",
+    "OPENAI_API_KEY",
+    "https://platform.openai.com/api-keys",
+    ("gpt-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"),
 )
-GROQ = SpeechProvider("groq", "Groq", "GROQ_API_KEY", "https://console.groq.com/keys")
+GROQ = SpeechProvider(
+    "groq",
+    "Groq",
+    "GROQ_API_KEY",
+    "https://console.groq.com/keys",
+    ("whisper-large-v3-turbo", "whisper-large-v3"),
+)
 ELEVENLABS = SpeechProvider(
     "elevenlabs",
     "ElevenLabs",
     "ELEVENLABS_API_KEY",
     "https://elevenlabs.io/app/settings/api-keys",
+    ("scribe_v3", "scribe_v2", "scribe_v1"),
 )
 ASSEMBLYAI = SpeechProvider(
-    "assemblyai", "AssemblyAI", "ASSEMBLYAI_API_KEY", "https://www.assemblyai.com/dashboard"
+    "assemblyai",
+    "AssemblyAI",
+    "ASSEMBLYAI_API_KEY",
+    "https://www.assemblyai.com/dashboard",
+    ("universal-3-6-pro", "universal-2"),
 )
 MISTRAL = SpeechProvider(
-    "mistral", "Mistral", "MISTRAL_API_KEY", "https://console.mistral.ai/api-keys"
+    "mistral",
+    "Mistral",
+    "MISTRAL_API_KEY",
+    "https://console.mistral.ai/api-keys",
+    ("voxtral-mini-transcribe-3", "voxtral-mini-latest"),
 )
 GEMINI = SpeechProvider(
-    "gemini", "Google Gemini", "GEMINI_API_KEY", "https://aistudio.google.com/apikey"
+    "gemini",
+    "Google Gemini",
+    "GEMINI_API_KEY",
+    "https://aistudio.google.com/apikey",
+    ("gemini-3.5-transcribe", "gemini-2.5-flash"),
 )
 
 DEEPGRAM_NOVA_3 = CloudModel("deepgram-nova-3", "Nova-3", DEEPGRAM, "nova-3")
@@ -254,7 +282,29 @@ def runtime_supported(system: str | None = None, machine: str | None = None) -> 
     return (os_name, arch) in RUNTIMES
 
 
+def for_provider(provider_id: ProviderId, model_name: str | None = None) -> CloudModel:
+    """Resolve `model_name` under `provider_id`, returning the built-in default when blank or
+    equal to the provider's default model id."""
+    default = next(model for model in CLOUD if model.provider.id == provider_id)
+    if model_name is None:
+        return default
+    clean = model_name.strip()
+    if not clean or clean == default.model:
+        return default
+    return CloudModel(f"{provider_id}:{clean}", clean, default.provider, clean)
+
+
 def choice(model_id: str) -> SpeechModel | None:
     if model_id == "openai-transcribe":
         return OPENAI_TRANSCRIBE
-    return next((model for model in CHOICES if model.id == model_id), None)
+    found = next((model for model in CHOICES if model.id == model_id), None)
+    if found is not None:
+        return found
+    if ":" in model_id:
+        provider_part, model_part = model_id.split(":", 1)
+        clean = model_part.strip()
+        if clean:
+            default = next((m for m in CLOUD if m.provider.id == provider_part), None)
+            if default is not None:
+                return for_provider(default.provider.id, clean)
+    return None

@@ -39,8 +39,9 @@ re-checks no card (the memory revision hashes the files' text alone); a status c
 Atlas card and a blocked card are no longer followed
 (`docs/adr/2026-11-04-money-checks-rerun-only-on-a-real-change.md`).
 Work toward a possible sale (a reply, discovery questions, a proposal, a follow-up) takes the
-category of the deal it moves forward, conditional on that deal: Grow for new business, Save for
-keeping a customer (a renewal, an expansion, a customer won before; the glossary's Grow / Save).
+category of the deal it moves forward, conditional on that deal: Grow for new business, an
+expansion or an upsell, Save for keeping a customer (a renewal or retention; the glossary's Grow /
+Save).
 Nothing agreed, signed or paid yet leaves its goal active, never Answer (the research prompt's
 settled cases, `harness.financial_prompt`; in live checks 1 in 10 read a possible pilot
 as Answer, and a first wording that said only Grow read the Acme renewal nudge as Grow).

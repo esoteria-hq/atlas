@@ -404,17 +404,15 @@ async def test_a_retry_stays_quiet_until_retrying_is_used_up(
     routine = saved_routine(database)
     task_id = scheduler.enqueue(agent, database, routine, NOW).task_id or ""
 
-    assert _retry(database, task_id, NOW) is True
-    assert routine_recovery.retries_used(database, task_id) == 1
-    assert _quiet(database, task_id)
-    routine_recovery.wake(database, NOW + 10)
-    assert _retry(database, task_id, NOW + 10) is True
-    assert routine_recovery.retries_used(database, task_id) == routine_recovery.MOST_RETRIES
-    assert _quiet(database, task_id)
+    at = NOW
+    for expected in range(1, routine_recovery.MOST_RETRIES + 1):
+        assert _retry(database, task_id, at) is True
+        assert routine_recovery.retries_used(database, task_id) == expected
+        assert _quiet(database, task_id)
+        at += routine_recovery.retry_delay(task_id, expected) + 1
+        routine_recovery.wake(database, at)
 
-    routine_recovery.wake(database, NOW + 30)
-
-    assert _retry(database, task_id, NOW + 30) is False
+    assert _retry(database, task_id, at) is False
 
 
 async def test_a_retry_that_would_come_after_the_routines_end_date_is_shown_instead(
@@ -422,15 +420,16 @@ async def test_a_retry_that_would_come_after_the_routines_end_date_is_shown_inst
 ) -> None:
     routine = saved_routine(database)
     with transaction(database):
-        database.execute("UPDATE routines SET ends_at=? WHERE id=?", (NOW + 7, routine.id))
+        database.execute("UPDATE routines SET ends_at=? WHERE id=?", (NOW + 30, routine.id))
     found = routines.find(database, routine.id)
     assert found is not None
     task_id = scheduler.enqueue(agent, database, found, NOW).task_id or ""
 
     assert _retry(database, task_id, NOW) is True
-    routine_recovery.wake(database, NOW + 6)
+    after_first = NOW + routine_recovery.retry_delay(task_id, 1) + 1
+    routine_recovery.wake(database, after_first)
 
-    assert _retry(database, task_id, NOW + 6) is False
+    assert _retry(database, task_id, after_first) is False
 
 
 async def test_a_retry_pending_still_lets_the_run_say_the_user_must_act(
@@ -441,11 +440,12 @@ async def test_a_retry_pending_still_lets_the_run_say_the_user_must_act(
     assert _retry(database, task_id, NOW) is True
     assert _quiet(database, task_id)
 
-    routine_recovery.wake(database, NOW + 10)
-    claimed = tasks.claim(database, task_id, "engine", now=NOW + 10)
+    after_first = NOW + routine_recovery.retry_delay(task_id, 1) + 1
+    routine_recovery.wake(database, after_first)
+    claimed = tasks.claim(database, task_id, "engine", now=after_first)
     assert claimed is not None
     assert stuck_cards.stuck(
-        database, task_id, "Gmail needs reconnecting.", now=NOW + 10, fix="connect"
+        database, task_id, "Gmail needs reconnecting.", now=after_first, fix="connect"
     )
 
     card = execution_cards.find(database, task_id)
@@ -461,11 +461,12 @@ async def test_routine_progress_says_how_many_retries_this_run_has_used(
     routine = saved_routine(database)
     task_id = scheduler.enqueue(agent, database, routine, NOW).task_id or ""
     _retry(database, task_id, NOW)
-    routine_recovery.wake(database, NOW + 10)
-    claimed = tasks.claim(database, task_id, "engine", now=NOW + 10)
+    after_first = NOW + routine_recovery.retry_delay(task_id, 1) + 1
+    routine_recovery.wake(database, after_first)
+    claimed = tasks.claim(database, task_id, "engine", now=after_first)
     assert claimed is not None
 
-    read = json.loads(progress({"action": "read"}, _context(database, claimed, NOW + 10)))
+    read = json.loads(progress({"action": "read"}, _context(database, claimed, after_first)))
 
     assert read["retries"] == {"used": 1, "most": routine_recovery.MOST_RETRIES}
 

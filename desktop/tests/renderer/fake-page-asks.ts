@@ -47,7 +47,10 @@ export class FakePageAsks {
       this.history.set(keyOf(page), asks);
       answer({ text: this.reply, status: "complete", session_id: this.sessionOf(page) });
     },
-    "page.history": ({ page }, { answer }) => answer({ asks: this.history.get(keyOf(page)) ?? [] }),
+    "page.history": ({ page }, { answer }) => {
+      const asks = this.history.get(keyOf(page)) ?? [];
+      answer({ asks, session_id: asks.length > 0 ? this.sessionOf(page) : null });
+    },
   };
 
   /** The session a page's asks are kept in, where whatever Atlas proposes there waits. */

@@ -141,21 +141,15 @@ const hintPhrases = (hint: Element) =>
     }));
 
 describe("the lit card's hint on a narrow card", () => {
-  it("always prints its first phrase; the later ones and their joins only from 480px of room", async () => {
+  it("keeps its voice phrases accessible in sr-only without crowding the footer bar", async () => {
     await chatWithCards();
     const hints = document.querySelectorAll("[data-card-say]");
     expect(hints).toHaveLength(1);
     const hint = hints[0] as HTMLElement;
-    expect(hint.classList.contains("hidden")).toBe(false);
-    expect(hint).toHaveClass("flex");
+    expect(hint).toHaveClass("sr-only");
     const phrases = hintPhrases(hint);
     expect(phrases.length).toBe(3);
-    expect(phrases.map((phrase) => phrase.wide)).toEqual([false, true, true]);
     expect(phrases[0]?.words).toBe("“Send”");
-    const comma = [...hint.querySelectorAll("span")].find((span) => span.textContent === ",");
-    expect(comma).toHaveClass("hidden", "@min-[480px]:inline");
-    const or = [...hint.querySelectorAll("span")].find((span) => span.textContent === "or");
-    expect(or).toHaveClass("hidden", "@min-[480px]:inline");
   });
 
   it("a click-only card's first phrase is never its yes word", async () => {

@@ -26,34 +26,44 @@ export function TeachingButton({
     const recording = demo.state === "recording";
     return (
       <span className="inline-flex flex-wrap items-center gap-2">
-        <span role="status" className="text-meta text-ink-2">
+        <span
+          role="status"
+          className="inline-flex items-center gap-2 text-meta font-medium text-ink tabular-nums"
+        >
+          {recording && (
+            <span aria-hidden="true" className="size-2 flex-none rounded-full bg-save" />
+          )}
           {recording
             ? `Recording · ${clock(remaining)}`
             : "Recording ended · Atlas learns from it once it's free"}
           {recording && remaining <= WARN_SECONDS && " · Less than a minute left"}
         </span>
-        {recording && (
+        <span className="inline-flex items-center gap-1.5">
           <Button
-            variant="primary"
+            variant="quiet"
             size="sm"
+            aria-label="Discard recording"
             disabled={busy}
             onClick={() =>
-              void act(() => engine.once("teaching.finish", { id: demo.id }).then(answerOf))
+              void act(() => engine.once("teaching.cancel", { id: demo.id }).then(answerOf))
             }
           >
-            Stop recording
+            Discard
           </Button>
-        )}
-        <Button
-          variant="quiet"
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            void act(() => engine.once("teaching.cancel", { id: demo.id }).then(answerOf))
-          }
-        >
-          Discard recording
-        </Button>
+          {recording && (
+            <Button
+              variant="primary"
+              size="sm"
+              aria-label="Stop recording"
+              disabled={busy}
+              onClick={() =>
+                void act(() => engine.once("teaching.finish", { id: demo.id }).then(answerOf))
+              }
+            >
+              Stop
+            </Button>
+          )}
+        </span>
         {problem && <span role="alert">{problem}</span>}
       </span>
     );

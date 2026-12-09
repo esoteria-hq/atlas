@@ -60,7 +60,7 @@ export function SessionPage() {
   const list = useStore(sessions.$sessions);
   const known = [...list.sessions, ...(list.found ?? [])];
   const entry = known.find((s) => s.id === state.sessionId) ?? null;
-  const title = entry?.title ?? "";
+  const title = entry?.title ?? nav.view?.title ?? "";
   useScreenMeta({ crumbs: [["Chats"], [title || NEW_CHAT]] });
   const started = state.messages.some((message) => message.role === "rep");
   const shownReach = useShownReach();
@@ -219,6 +219,7 @@ export function SessionPage() {
               onAskAgain={chat.regenerate}
               onRate={(request) => void chat.rate(request)}
               working={working}
+              stopping={turn.state === "stopping"}
               jobLine={job.line}
               plan={
                 <ChatTaskPlan
@@ -278,6 +279,7 @@ export function SessionPage() {
             <FullBox
               waiting={waiting}
               working={working}
+              stopping={turn.state === "stopping"}
               jobLine={job.line}
               onShow={() => sidePane.toggleExpanded(state.sessionId)}
               onBeside={() => {

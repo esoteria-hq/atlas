@@ -156,9 +156,7 @@ describe("the Eager offer on Needs you", () => {
     expect(keysOf(card)).toEqual(["Not now", "Set to Eager"]);
     expect(card).toHaveTextContent("Sets What Atlas brings you");
     expect(card).toHaveTextContent("Eager");
-    expect(card).toHaveTextContent(
-      "Nothing changes until you press it. Your Preference leaves, since the level says it.",
-    );
+    expect(card).toHaveTextContent("Your Preference leaves, since the level says it.");
     await user.click(within(card).getByRole("button", { name: "Set to Eager" }));
     await waitFor(() => expect(engine.decisions.at(-1)?.decision).toBe("approve"));
   });

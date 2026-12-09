@@ -322,7 +322,9 @@ it("Stop gives up a first message whose new chat Atlas hasn't opened yet", async
 
   await user.click(screen.getByRole("button", { name: "Stop" }));
 
-  expect(await within(sessionLog()).findByText("Stopped before it answered.")).toBeVisible();
+  expect(
+    await within(sessionLog()).findByText("You stopped this before Atlas answered."),
+  ).toBeVisible();
   expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
   await wait(31_000);
   await engineDoes(() => held.splice(0).forEach((answer) => answer()));
@@ -433,7 +435,9 @@ it("a stopped new chat never takes another chat's running work as its own", asyn
 
   await user.click(screen.getByRole("button", { name: "Stop" }));
 
-  expect(await within(sessionLog()).findByText("Stopped before it answered.")).toBeVisible();
+  expect(
+    await within(sessionLog()).findByText("You stopped this before Atlas answered."),
+  ).toBeVisible();
   await wait(1_500);
   expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();

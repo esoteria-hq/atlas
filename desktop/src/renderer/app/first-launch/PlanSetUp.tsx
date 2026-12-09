@@ -1,7 +1,8 @@
 // Setting up a Claude or ChatGPT plan whose program is missing or signed out
 // (docs/adr/2026-11-30-the-mac-apps-first-launch-sets-up-a-self-hosted-atlas.md), or signing it in
 // to an account for Atlas alone (docs/adr/2026-12-07-atlas-names-the-account-its-plan-runs-on.md).
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import type { ReasoningEffort } from "../../../contract/generated";
 import { selfHosting } from "../../api/self-hosting";
 import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
@@ -9,7 +10,15 @@ import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import type { PlanName, PlanProgram, SignInFolder } from "../../../shared/self-hosting";
-import { Commands } from "../settings";
+import { Commands, FIELD, Segmented } from "../settings";
+
+const EFFORT_OPTIONS: readonly { value: ReasoningEffort; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+  { value: "max", label: "Max" },
+];
+const CUSTOM = "__custom__";
 
 export type Stage = "installing" | "install-failed" | "signing-in" | "sign-in-failed" | "ready";
 
@@ -55,6 +64,8 @@ export function PlanSetUp({
   stage,
   folder,
   account,
+  models = [],
+  defaultEffort = "medium",
   using,
   problem,
   onBack,
@@ -67,13 +78,20 @@ export function PlanSetUp({
   folder: SignInFolder;
   /** The account the sign-in landed on, as the program says it, once it is known. */
   account: string | null;
+  /** Suggested models reported by the program for this subscription. */
+  models?: readonly string[];
+  defaultEffort?: ReasoningEffort;
   using: boolean;
   problem: string | null;
   onBack: () => void;
   onTryAgain: (from: PlanProgram) => void;
-  onUse: () => void;
+  onUse: (choice?: { model?: string | null; effort?: ReasoningEffort }) => void;
 }) {
   const words = PLAN_WORDS[name];
+  const [selectedModel, setSelectedModel] = useState("");
+  const [customModel, setCustomModel] = useState("");
+  const [effort, setEffort] = useState<ReasoningEffort>(defaultEffort);
+  const effectiveModel = selectedModel === CUSTOM ? customModel.trim() : selectedModel.trim();
   const installAt: RowAt =
     stage === "installing" ? "now" : stage === "install-failed" ? "failed" : "done";
   const signInAt: RowAt =
@@ -90,7 +108,7 @@ export function PlanSetUp({
       foot={
         <TakeoverFoot
           onBack={onBack}
-          next={onUse}
+          next={() => onUse({ model: effectiveModel || null, effort })}
           nextLabel={using ? `Checking ${words.program}…` : `Use my ${words.plan} plan`}
           canGoOn={stage === "ready" && !using}
         />
@@ -154,6 +172,55 @@ export function PlanSetUp({
           )}
         </Step>
       </ol>
+      {stage === "ready" && (
+        <div className="flex w-full max-w-[480px] flex-col gap-3 rounded-[14px] bg-paper-2 p-4 text-left shadow-(--shadow-card)">
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor={`plan-setup-model-${name}`}
+              className="text-faint font-medium text-ink-2"
+            >
+              Model
+            </label>
+            <select
+              id={`plan-setup-model-${name}`}
+              aria-label="Model"
+              className={FIELD}
+              value={selectedModel}
+              disabled={using}
+              onChange={(event) => setSelectedModel(event.target.value)}
+            >
+              <option value="">Default ({words.plan})</option>
+              {models.map((each) => (
+                <option key={each} value={each}>
+                  {each}
+                </option>
+              ))}
+              <option value={CUSTOM}>Custom model ID…</option>
+            </select>
+            {selectedModel === CUSTOM && (
+              <input
+                aria-label="Custom model ID"
+                className={FIELD}
+                type="text"
+                value={customModel}
+                disabled={using}
+                placeholder="Enter model ID"
+                onChange={(event) => setCustomModel(event.target.value)}
+              />
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-faint font-medium text-ink-2">Effort</span>
+            <Segmented
+              label="Reasoning effort"
+              value={effort}
+              options={EFFORT_OPTIONS}
+              disabled={using}
+              onChange={setEffort}
+            />
+          </div>
+        </div>
+      )}
       {problem && (
         <p role="alert" className="m-0 max-w-[56ch] text-meta text-ink-2">
           <Commands words={problem} />

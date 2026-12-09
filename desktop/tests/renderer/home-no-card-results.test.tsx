@@ -9,7 +9,7 @@ import { openMainWindow, railTo } from "./open-main-window";
 
 const RULE = "Send my follow-up emails without asking";
 const now = () => Date.now() / 1000;
-const list = () => screen.getByRole("region", { name: /^What Atlas did: / });
+const list = () => screen.getByRole("region", { name: /^Activity: / });
 
 function went(record: Pick<WireRecord, "id" | "text" | "by"> & Partial<WireRecord>): WireRecord {
   return wireRecord({
@@ -45,9 +45,9 @@ describe("What Atlas did, for work that went with no card", () => {
       ),
     ];
     const { user } = await openMainWindow({ engine });
-    await railTo(user, "What Atlas did");
+    await railTo(user, "Activity");
 
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await screen.findByRole("heading", { level: 1, name: "Activity" });
     expect(await within(list()).findByRole("button", { name: /^Updated company 4/ })).toBeVisible();
     expect(within(list()).getAllByRole("button", { name: /^Updated company/ })).toHaveLength(5);
     expect(within(list()).queryByRole("button", { name: /^Read a note/ })).toBeNull();
@@ -70,7 +70,7 @@ describe("What Atlas did, for work that went with no card", () => {
       }),
     ];
     const { user } = await openMainWindow({ engine });
-    await railTo(user, "What Atlas did");
+    await railTo(user, "Activity");
 
     const row = await within(list()).findByRole("button", {
       name: /^Emailed Sam Lee: Follow-up/,
@@ -81,7 +81,7 @@ describe("What Atlas did, for work that went with no card", () => {
     const lit = screen.getByRole("button", { name: /^Emailed Sam Lee: Follow-up/, current: true });
     expect(lit).toHaveTextContent(`Allowed by your rule “${RULE}”`);
     const receipt = await screen.findByRole("article", { name: "Emailed Sam Lee: Follow-up" });
-    expect(receipt).toHaveTextContent(`Say-soAllowed by your rule “${RULE}”`);
+    expect(receipt).toHaveTextContent(`Authorized byAllowed by your rule “${RULE}”`);
   });
 
   it("says Auto Review for what Auto Review allowed, never the user's yes", async () => {
@@ -95,7 +95,7 @@ describe("What Atlas did, for work that went with no card", () => {
       }),
     ];
     const { user } = await openMainWindow({ engine });
-    await railTo(user, "What Atlas did");
+    await railTo(user, "Activity");
 
     const row = await within(list()).findByRole("button", {
       name: /^Updated Acme pilot in HubSpot/,
@@ -123,7 +123,7 @@ describe("What Atlas did, for work that went with no card", () => {
       }),
     ];
     const { user } = await openMainWindow({ engine });
-    await railTo(user, "What Atlas did");
+    await railTo(user, "Activity");
 
     const acted = await within(list()).findByRole("button", {
       name: /^Acted on crm.test on the cloud computer/,
@@ -149,7 +149,7 @@ describe("What Atlas did, for work that went with no card", () => {
       }),
     ];
     const { user } = await openMainWindow({ engine });
-    await railTo(user, "What Atlas did");
+    await railTo(user, "Activity");
 
     const decided = await within(list()).findByRole("button", {
       name: /^Emailed Priya Shah: Pilot terms/,

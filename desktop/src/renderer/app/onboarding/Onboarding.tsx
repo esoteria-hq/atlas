@@ -10,6 +10,7 @@ import { modelKeyQuery } from "../../api/model-key";
 import { selfHostedQuery } from "../../api/self-hosted";
 import { useSources } from "../../api/sources";
 import { ChooseAi } from "../first-launch";
+import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
 import { TakeoverFoot, TakeoverFrame } from "../../components/takeover";
 import { toast } from "../../components/toast";
@@ -163,10 +164,17 @@ function LetAtlasIn({
       </div>
       <GrantRows rows={needed} checklist={checklist} />
       {later.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h2 className="m-0 px-1 text-meta font-normal text-ink-3">{LATER}</h2>
-          <GrantRows rows={later} checklist={checklist} label={LATER} />
-        </div>
+        <details className="group flex flex-col gap-2">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-0.5 text-meta text-ink-3 select-none hover:text-ink [&::-webkit-details-marker]:hidden">
+            <span>
+              {LATER} ({later.length})
+            </span>
+            <Icon name="down" size="xs" className="transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-2">
+            <GrantRows rows={later} checklist={checklist} label={LATER} />
+          </div>
+        </details>
       )}
       {unfinished && (
         <p role="alert" className="m-0 text-meta text-ink-2">

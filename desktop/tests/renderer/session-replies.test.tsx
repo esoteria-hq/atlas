@@ -197,7 +197,7 @@ describe("the Session page's replies", () => {
     );
   });
 
-  it("a reply that ends with an error keeps what was written and says what went wrong", async () => {
+  it("a reply that ends with an error keeps what was written and shows a calm interrupted card with Try again", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "Draft the Acme follow-up{Enter}");
@@ -208,12 +208,42 @@ describe("the Session page's replies", () => {
       run.fail("Atlas's model had a problem on its side. Try again in a moment."),
     );
 
-    expect(within(sessionLog()).getByText("Here is a draft")).toBeInTheDocument();
-    expect(within(sessionLog()).getByRole("alert")).toHaveTextContent(
-      "Atlas couldn't finish this reply. Atlas's model had a problem on its side. Try again in a moment.",
+    const log = within(sessionLog());
+    expect(log.getByText("Here is a draft")).toBeInTheDocument();
+    expect(log.getByText("Reply interrupted")).toBeInTheDocument();
+    expect(log.getByRole("alert")).toHaveTextContent(
+      "Atlas's model had a problem on its side. Try again in a moment.",
     );
+    expect(log.queryByText(/Atlas couldn't finish this reply/)).toBeNull();
+    expect(log.getByRole("button", { name: "Try again" })).toBeEnabled();
     await user.type(messageBox(), "Try again");
     expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
+  it("a technical provider error tucks raw jargon into Details and offers Try again and Language settings", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "Cheapest flight from Bangalore to Goa{Enter}");
+    const run = await engine.nextRun();
+
+    await engineDoes(() =>
+      run.fail(
+        "Codex started a tool of its own, which Atlas doesn't allow, so Atlas stopped this turn. Send it again, or switch back to a key in Settings > Language.",
+      ),
+    );
+
+    const log = within(sessionLog());
+    expect(log.getByText("Reply interrupted")).toBeInTheDocument();
+    expect(log.getByRole("alert")).toHaveTextContent(
+      "Something went wrong with the selected AI provider before Atlas finished.",
+    );
+    expect(log.getByText("Details")).toBeInTheDocument();
+    expect(
+      log.getByText(/Codex started a tool of its own, which Atlas doesn't allow/),
+    ).toBeInTheDocument();
+    expect(log.getByRole("button", { name: "Try again" })).toBeEnabled();
+    await user.click(log.getByRole("button", { name: "Language settings" }));
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("a reply held while the model is off says Atlas will answer it later, not that it failed", async () => {
@@ -289,7 +319,7 @@ describe("the Session page's replies", () => {
       /^Atlas has no AI to run on yet\. Choose your Claude or ChatGPT subscription, or add your own AI key, in Settings › Language\.$/,
     );
     await user.click(log.getByRole("button", { name: "Open Settings › Language" }));
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("on a self-hosted Atlas whose saved key was refused, a held reply still names the subscriptions and the key", async () => {
@@ -360,7 +390,7 @@ describe("the Session page's replies", () => {
     await user.click(
       await within(sessionLog()).findByRole("button", { name: "Open Settings › Language" }),
     );
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("on a Claude subscription that can't run, a failed reply names it and what fixes it, and opens Settings › Language", async () => {
@@ -375,7 +405,7 @@ describe("the Session page's replies", () => {
     const log = within(sessionLog());
     expect((await log.findByRole("alert")).textContent).toBe(CLAUDE_SIGNED_OUT);
     await user.click(log.getByRole("button", { name: "Open Settings › Language" }));
-    expect(await screen.findByRole("region", { name: "Language" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Models" })).toBeInTheDocument();
   });
 
   it("a reply held on a Claude subscription that can't run names it, not a key", async () => {

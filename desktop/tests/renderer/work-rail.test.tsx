@@ -1,65 +1,54 @@
 // The rail's pages: the day and the records, groups a screen reader hears, with the Work row
 // between them and the work areas it shows or hides under it (its own tests are
-// rail-menus.test.tsx); the rail's fade, its fold and its pinned head and foot.
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// rail-menus.test.tsx); its fold and its pinned head and foot.
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SHORT_OPEN_ROWS } from "../../src/renderer/app/shell/Rail";
-import { bringClear, FadeScroll } from "../../src/renderer/components/fade-scroll";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
 
-it("reads the day, the work areas and the records as groups, the Work row before the areas", async () => {
+it("reads the day and the records as groups, with the Work row between them", async () => {
   await openMainWindow({ engine: new FakeEngine() });
-  const groups = ["Today", "Work areas", "Records"].map((name) =>
+  const groups = ["Today", "Records"].map((name) =>
     within(rail()).getByRole("group", { name }).querySelectorAll("button"),
   );
   expect(groups.map((buttons) => [...buttons].map((b) => b.textContent))).toEqual([
     ["Home", "Needs you"],
-    ["Sales", "Marketing", "Finance", "Operations", "Make"],
     ["Calendar", "Rolodex", "Routines"],
   ]);
   const work = within(rail()).getByRole("button", { name: "Work" });
-  expect(
-    work.compareDocumentPosition(within(rail()).getByRole("group", { name: "Work areas" })),
-  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(within(rail()).getByRole("group", { name: "Today" }).compareDocumentPosition(work)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(work.compareDocumentPosition(within(rail()).getByRole("group", { name: "Records" }))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
   const words = rail().textContent ?? "";
-  for (const absent of ["Documents", "All chats", "What Atlas did"])
-    expect(words).not.toContain(absent);
+  for (const absent of ["Documents", "All chats", "Activity"]) expect(words).not.toContain(absent);
 });
 
-it("fades the chat list's top edge too once a row is cut or hidden above", async () => {
+it("scrolls the open rail and chat list cleanly without a cloudy fade mask", async () => {
   const engine = new FakeEngine();
   for (const n of [1, 2, 3, 4, 5, 6])
     engine.seed(`chat-${n}`, [["rep", `Question ${n}`]], `Chat ${n}`);
   await openMainWindow({ engine });
+  const middle = rail().querySelector<HTMLElement>("[data-rail-open-middle]");
   const list = await waitFor(() => {
     const found = document.querySelector<HTMLElement>("[data-rail-chats]");
     if (!found) throw new Error("no chat list");
     return found;
   });
-  let top = 0;
-  Object.defineProperty(list, "scrollTop", { get: () => top, configurable: true });
-  Object.defineProperty(list, "clientHeight", { get: () => 100, configurable: true });
-  Object.defineProperty(list, "scrollHeight", { get: () => 200, configurable: true });
-  const rows = [...list.querySelectorAll<HTMLElement>("[data-fade-row]")];
-  expect(rows).toHaveLength(6);
-  stubBoxes(
-    list,
-    0,
-    100,
-    rows.map((row, n) => [row, n * 33, n * 33 + 32] as const),
-    () => top,
-  );
-  fireEvent.scroll(list);
-  expect(list).not.toHaveAttribute("data-scrolled-off");
-  top = 40;
-  fireEvent.scroll(list);
-  expect(list).toHaveAttribute("data-scrolled-off");
+  for (const scroller of [middle, list]) {
+    expect(scroller).not.toBeNull();
+    expect(scroller).toHaveClass("overflow-y-auto");
+    expect(scroller).not.toHaveAttribute("data-fade-scroll");
+    expect(scroller?.className).not.toContain("mask-image");
+  }
 });
 
-it("folded, pins the head and the foot and scrolls only the middle, under its fade", async () => {
+it("folded, pins the head and the foot and scrolls only the middle without a fade mask", async () => {
   const { user } = await openMainWindow({ engine: new FakeEngine() });
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   const middle = rail().querySelector<HTMLElement>("[data-rail-middle]");
@@ -68,30 +57,13 @@ it("folded, pins the head and the foot and scrolls only the middle, under its fa
     expect(within(middle).getByRole("button", { name })).toBeTruthy();
   expect(within(middle).getByRole("button", { name: /^Chats/ })).toBeTruthy();
   expect(within(middle).queryByRole("button", { name: "Search or ask" })).toBeNull();
-  for (const name of ["What Atlas did", "Connectors", "Settings"])
+  for (const name of ["Activity", "Connectors", "Settings"])
     expect(within(middle).queryByRole("button", { name })).toBeNull();
   expect(middle).toHaveClass("overflow-y-auto");
-  let top = 0;
-  Object.defineProperty(middle, "scrollTop", { get: () => top, configurable: true });
-  Object.defineProperty(middle, "clientHeight", { get: () => 200, configurable: true });
-  Object.defineProperty(middle, "scrollHeight", { get: () => 400, configurable: true });
-  const marks = [...middle.querySelectorAll<HTMLElement>("[data-fade-row]")];
-  stubBoxes(
-    middle,
-    0,
-    200,
-    marks.map((row, n) => [row, n * 45, n * 45 + 28] as const),
-    () => top,
-  );
-  top = 50;
-  fireEvent.scroll(middle);
-  expect(middle).toHaveAttribute("data-scrolled-off");
-  expect(middle).toHaveAttribute("data-more");
+  expect(middle).not.toHaveAttribute("data-fade-scroll");
+  expect(middle.className).not.toContain("mask-image");
 });
 
-// jsdom draws no layout, so each box is stubbed: a box and its rows, whose tops move up as it
-// scrolls.
-type Row = readonly [HTMLElement, number, number];
 /** A window whose width the test changes, telling each media query that changed with it. */
 function resizableWindow(px: number) {
   let width = px;
@@ -126,420 +98,21 @@ function resizableWindow(px: number) {
 
 const rect = (top: number, bottom: number) =>
   ({ top, bottom, height: bottom - top, left: 0, right: 64, width: 64, x: 0, y: top }) as DOMRect;
-function stubBoxes(
-  box: HTMLElement,
-  top: number,
-  foot: number | (() => number),
-  rows: readonly Row[],
-  scroll: () => number,
-) {
-  const real = Element.prototype.getBoundingClientRect;
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    if (this === box) return rect(top, typeof foot === "function" ? foot() : foot);
-    const row = rows.find(([element]) => element === this);
-    if (row) return rect(row[1] - scroll(), row[2] - scroll());
-    return real.call(this);
-  });
-}
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   delete document.documentElement.dataset.keyboard;
 });
 
-function fadeBox(
-  foot: number,
-  rows: readonly (readonly [string, number, number])[],
-  end: number,
-  keepClear?: string,
-  lit?: string,
-) {
-  const observed: ResizeObserverCallback[] = [];
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      constructor(callback: ResizeObserverCallback) {
-        observed.push(callback);
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  render(
-    <FadeScroll data-test-box="" keepClear={keepClear}>
-      <div>
-        {rows.map(([name]) => (
-          <button
-            key={name}
-            type="button"
-            data-fade-row=""
-            aria-current={name === lit ? "page" : undefined}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-    </FadeScroll>,
-  );
-  const box = document.querySelector<HTMLElement>("[data-test-box]");
-  if (!box) throw new Error("no box");
-  let top = 0;
-  let room = foot;
-  Object.defineProperty(box, "scrollTop", {
-    get: () => top,
-    set: (value: number) => {
-      top = Math.max(0, Math.min(value, end - room));
-    },
-    configurable: true,
-  });
-  Object.defineProperty(box, "clientHeight", { get: () => room, configurable: true });
-  Object.defineProperty(box, "scrollHeight", { get: () => end, configurable: true });
-  const elements = rows.map(
-    ([name, a, b]) => [screen.getByRole("button", { name }), a, b] as const,
-  );
-  stubBoxes(
-    box,
-    0,
-    () => room,
-    elements,
-    () => top,
-  );
-  const row = (name: string) => screen.getByRole("button", { name });
-  const fade = () =>
-    ["--fade-top", "--fade-top-end", "--fade-foot-start", "--fade-foot"].map((name) =>
-      box.style.getPropertyValue(name),
-    );
-  const resize = () => observed.forEach((callback) => callback([], {} as ResizeObserver));
-  const resizeTo = (to: number) => {
-    room = to;
-    top = Math.max(0, Math.min(top, end - room));
-    resize();
-  };
-  return { box, row, fade, resize, resizeTo, scrolled: () => top };
-}
-
-const FOLDED_560 = [
-  ["Home", 4, 32],
-  ["Needs you", 34, 62],
-  ["Make", 68, 96],
-  ["Sales", 98, 126],
-  ["Marketing", 128, 156],
-  ["Finance", 158, 186],
-  ["Operations", 188, 216],
-  ["Calendar", 222, 250],
-  ["Rolodex", 252, 280],
-  ["Routines", 282, 310],
-  ["Chats", 316, 344],
-] as const;
-
-describe("the fade is one fading row", () => {
-  it("folded at 560: Calendar fades from its top, nothing is drawn under it, the rows past it take no pointer", () => {
-    const { box, row, fade } = fadeBox(256, FOLDED_560, 348);
-    fireEvent.scroll(box);
-    expect(box).toHaveAttribute("data-fade-scroll");
-    expect(box).toHaveAttribute("data-more");
-    expect(box).not.toHaveAttribute("data-scrolled-off");
-    expect(row("Calendar")).toHaveAttribute("data-fade-peek", "foot");
-    expect(fade()).toEqual(["0px", "0px", "226px", "246px"]);
-    for (const name of ["Rolodex", "Routines", "Chats"])
-      expect(row(name), name).toHaveAttribute("data-fade-out");
-    for (const name of ["Home", "Operations", "Calendar"]) {
-      expect(row(name), name).not.toHaveAttribute("data-fade-out");
-      expect(row(name), name).not.toHaveAttribute("data-fade-out-outer");
-    }
-    expect(box).toHaveClass(
-      "[&_[data-fade-out]]:pointer-events-none",
-      "[&_[data-fade-out-outer]]:pointer-events-none",
-    );
-    expect(box.className).not.toMatch(/calc\(100%-24px\)/);
-    expect(box.className).toMatch(/var\(--fade-foot-start\)/);
-  });
-
-  it("open at 570: Rolodex fades with 22 px of it in the box", () => {
-    const open = [
-      ["Home", 4, 33],
-      ["Needs you", 33, 62],
-      ["Make", 74, 103],
-      ["Sales", 103, 132],
-      ["Marketing", 132, 161],
-      ["Finance", 161, 190],
-      ["Operations", 190, 219],
-      ["Calendar", 231, 260],
-      ["Rolodex", 260, 289],
-      ["Routines", 289, 318],
-      ["New chat", 334, 362],
-    ] as const;
-    const { box, row, fade } = fadeBox(282, open, 380);
-    fireEvent.scroll(box);
-    expect(row("Rolodex")).toHaveAttribute("data-fade-peek", "foot");
-    expect(row("Calendar")).not.toHaveAttribute("data-fade-peek");
-    expect(fade()).toEqual(["0px", "0px", "264px", "282px"]);
-  });
-
-  it("draws no fade where only padding is below", () => {
-    const { box, row, fade } = fadeBox(
-      100,
-      [
-        ["A", 4, 32],
-        ["B", 34, 62],
-        ["C", 64, 92],
-      ],
-      104,
-    );
-    fireEvent.scroll(box);
-    expect(box).not.toHaveAttribute("data-more");
-    const classes = box.className.split(" ");
-    expect(classes.filter((c) => c.startsWith("[mask-image:"))).toEqual([]);
-    expect(classes.filter((c) => c.startsWith("[&[data-more]]:[mask-image:"))).toHaveLength(1);
-    expect(classes.filter((c) => c.startsWith("[&[data-scrolled-off]]:[mask-image:"))).toHaveLength(
-      1,
-    );
-    expect(fade()).toEqual(["0px", "0px", "100%", "100%"]);
-    for (const name of ["A", "B", "C"]) expect(row(name)).not.toHaveAttribute("data-fade-peek");
-  });
-
-  it("mirrors at the top: the highest row whose last 22 px fit fades, its count not drawn", () => {
-    const { box, row, fade } = fadeBox(256, FOLDED_560, 348);
-    box.scrollTop = 20;
-    fireEvent.scroll(box);
-    expect(box).toHaveAttribute("data-scrolled-off");
-    expect(row("Needs you")).toHaveAttribute("data-fade-peek", "top");
-    expect(fade().slice(0, 2)).toEqual(["18px", "38px"]);
-    expect(row("Home")).toHaveAttribute("data-fade-out");
-  });
-
-  it("follows a list that scrolls inside it: the open middle's fade moves with the chats' own scroll", () => {
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    const chats = ["c1", "c2", "c3", "c4", "c5", "c6"];
-    render(
-      <FadeScroll data-test-box="">
-        <div>
-          <button type="button" data-fade-row="">
-            Home
-          </button>
-          <FadeScroll data-test-chats="">
-            <div>
-              {chats.map((name) => (
-                <button key={name} type="button" data-fade-row="">
-                  {name}
-                </button>
-              ))}
-            </div>
-          </FadeScroll>
-        </div>
-      </FadeScroll>,
-    );
-    const middle = document.querySelector<HTMLElement>("[data-test-box]");
-    const list = document.querySelector<HTMLElement>("[data-test-chats]");
-    if (!middle || !list) throw new Error("no boxes");
-    let listTop = 0;
-    Object.defineProperty(list, "scrollTop", {
-      get: () => listTop,
-      set: (value: number) => {
-        listTop = value;
-      },
-      configurable: true,
-    });
-    const row = (name: string) => screen.getByRole("button", { name });
-    const real = Element.prototype.getBoundingClientRect;
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
-      this: Element,
-    ) {
-      if (this === middle) return rect(0, 100);
-      if (this === list) return rect(60, 140);
-      if (this === row("Home")) return rect(4, 30);
-      const at = chats.findIndex((name) => this === row(name));
-      if (at >= 0) return rect(60 + 28 * at - listTop, 88 + 28 * at - listTop);
-      return real.call(this);
-    });
-    fireEvent.scroll(middle);
-    expect(row("c1")).toHaveAttribute("data-fade-peek", "foot");
-    expect(row("c2")).toHaveAttribute("data-fade-out-outer");
-    list.scrollTop = 10;
-    fireEvent.scroll(list);
-    expect(row("c2")).toHaveAttribute("data-fade-peek");
-    expect(row("c2")).not.toHaveAttribute("data-fade-out-outer");
-    expect(
-      ["--fade-foot-start", "--fade-foot"].map((name) => middle.style.getPropertyValue(name)),
-    ).toEqual(["82px", "100px"]);
-    expect(row("c3")).toHaveAttribute("data-fade-out-outer");
-  });
-
-  // React moves a reordered row's node, so the box neither resizes nor scrolls.
-  it("follows its rows when they are reordered, with no resize and no scroll", async () => {
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    const List = ({ order }: { order: readonly string[] }) => (
-      <FadeScroll data-test-box="">
-        <div>
-          {order.map((name) => (
-            <button key={name} type="button" data-fade-row="">
-              {name}
-            </button>
-          ))}
-        </div>
-      </FadeScroll>
-    );
-    const { rerender } = render(<List order={["A", "B", "C", "D", "E"]} />);
-    const box = document.querySelector<HTMLElement>("[data-test-box]");
-    if (!box) throw new Error("no box");
-    const real = Element.prototype.getBoundingClientRect;
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
-      this: Element,
-    ) {
-      if (this === box) return rect(0, 100);
-      const at = [...box.querySelectorAll("[data-fade-row]")].indexOf(this);
-      if (at >= 0) return rect(at * 30, at * 30 + 28);
-      return real.call(this);
-    });
-    const row = (name: string) => screen.getByRole("button", { name });
-    fireEvent.scroll(box);
-    expect(row("C")).toHaveAttribute("data-fade-peek", "foot");
-    expect(row("E")).toHaveAttribute("data-fade-out");
-    rerender(<List order={["E", "A", "B", "C", "D"]} />);
-    await waitFor(() => expect(row("E")).not.toHaveAttribute("data-fade-out"));
-    expect(row("E")).not.toHaveAttribute("data-fade-peek");
-    expect(row("B")).toHaveAttribute("data-fade-peek", "foot");
-    expect(row("C")).not.toHaveAttribute("data-fade-peek");
-    expect(row("C")).toHaveAttribute("data-fade-out");
-    expect(row("D")).toHaveAttribute("data-fade-out");
-  });
-});
-
-describe("the lit row is brought clear", () => {
-  it("does nothing when the row is whole and not a fading row", () => {
-    const { box, row } = fadeBox(256, FOLDED_560, 348);
-    bringClear(box, row("Operations"));
-    expect(box.scrollTop).toBe(0);
-  });
-
-  it("scrolls the least that leaves the fading lit row whole above the next one fading", () => {
-    const { box, row } = fadeBox(256, FOLDED_560, 348);
-    bringClear(box, row("Calendar"));
-    expect(box.scrollTop).toBe(20);
-    fireEvent.scroll(box);
-    expect(row("Calendar")).not.toHaveAttribute("data-fade-peek");
-    expect(row("Rolodex")).toHaveAttribute("data-fade-peek", "foot");
-  });
-
-  it("goes to the end when less than 24 px of scroll would be left", () => {
-    const { box, row } = fadeBox(256, FOLDED_560, 348);
-    bringClear(box, row("Routines"));
-    expect(box.scrollTop).toBe(92);
-  });
-
-  it("goes up the least, and to 0 at the start", () => {
-    const { box, row } = fadeBox(256, FOLDED_560, 348);
-    box.scrollTop = 92;
-    bringClear(box, row("Needs you"));
-    expect(box.scrollTop).toBe(0);
-    box.scrollTop = 92;
-    bringClear(box, row("Sales"));
-    expect(box.scrollTop).toBe(72);
-  });
-
-  it("after a resize, keeps the lit row clear (keepClear), never on a scroll", () => {
-    const { box, resize, scrolled } = fadeBox(
-      256,
-      FOLDED_560,
-      348,
-      '[aria-current="page"]',
-      "Calendar",
-    );
-    fireEvent.scroll(box);
-    expect(scrolled()).toBe(0);
-    resize();
-    expect(scrolled()).toBe(20);
-  });
-
-  it("after a resize, leaves the scroll where the keyboard put it while its place is inside", () => {
-    const { box, row, resize, scrolled } = fadeBox(
-      256,
-      FOLDED_560,
-      348,
-      '[aria-current="page"]',
-      "Calendar",
-    );
-    document.documentElement.dataset.keyboard = "";
-    row("Home").focus();
-    resize();
-    expect(scrolled()).toBe(0);
-    expect(box.contains(document.activeElement)).toBe(true);
-  });
-
-  it("a window made taller goes back to the top once the lit row is whole there", () => {
-    const { resize, resizeTo, scrolled } = fadeBox(
-      256,
-      FOLDED_560,
-      348,
-      '[aria-current="page"]',
-      "Calendar",
-    );
-    resize();
-    expect(scrolled()).toBe(20);
-    resizeTo(300);
-    expect(scrolled()).toBe(0);
-  });
-
-  // The browser pulls a scroll at the list's end back to the shrinking end as the box grows.
-  it("a window made taller goes back to the top from the list's end too", () => {
-    const { resize, resizeTo, scrolled } = fadeBox(
-      256,
-      FOLDED_560,
-      348,
-      '[aria-current="page"]',
-      "Routines",
-    );
-    resize();
-    expect(scrolled()).toBe(92);
-    resizeTo(340);
-    expect(scrolled()).toBe(0);
-  });
-
-  it("leaves a scroll the rail did not make on a resize", () => {
-    const { box, resizeTo, scrolled } = fadeBox(
-      256,
-      FOLDED_560,
-      348,
-      '[aria-current="page"]',
-      "Calendar",
-    );
-    box.scrollTop = 12;
-    resizeTo(300);
-    expect(scrolled()).toBe(12);
-  });
-});
-
-it("names the rail's rows for the fade, and the folded Chats mark while it is here", async () => {
+it("marks the folded Chats button while a chat is open", async () => {
   const engine = new FakeEngine();
   engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme renewal");
   const { user } = await openMainWindow({ engine });
-  for (const name of ["Search or ask", "Home", "Work", "Routines"])
-    expect(within(rail()).getByRole("button", { name }), name).toHaveAttribute("data-fade-row", "");
-  expect(within(rail()).getByRole("button", { name: "Start a new chat" })).toHaveAttribute(
-    "data-fade-row",
-    "",
-  );
   const acme = await within(rail()).findByRole("button", { name: "Acme renewal" });
-  expect(acme).toHaveAttribute("data-fade-row", "");
   await user.click(acme);
   await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   const mark = within(rail()).getByRole("button", { name: /^Chats/ });
-  expect(mark).toHaveAttribute("data-fade-row", "");
   expect(mark).toHaveAttribute("data-rail-here", "");
   await user.click(within(rail()).getByRole("button", { name: "Home" }));
   expect(within(rail()).getByRole("button", { name: /^Chats/ })).not.toHaveAttribute(

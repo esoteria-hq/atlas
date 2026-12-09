@@ -45,7 +45,7 @@ async function openedOnThisMac(fake = new FakeSelfHosting(), platform = "darwin"
     platform,
     bridge: { selfHosting: fake.bridge },
   });
-  await heading("Which AI should Atlas use?");
+  await heading("Choose your AI");
   return { ...page, fake, engine, computer };
 }
 
@@ -402,18 +402,18 @@ describe("a first launch on Linux", () => {
     const { user, computer } = await openedOnThisMac(fake, "linux");
 
     expect(
-      await within(rowOf("My Claude plan")).findByText(
+      await within(rowOf("Claude")).findByText(
         "Claude Max 20x on dana@example.com, through Claude Code on this computer.",
       ),
     ).toBeVisible();
     expect(
-      await within(rowOf("My ChatGPT plan")).findByText(
+      await within(rowOf("ChatGPT")).findByText(
         "Codex isn't on this computer yet. Atlas installs it for you.",
       ),
     ).toBeVisible();
     expect(document.body.textContent).not.toMatch(/Mac/);
 
-    await user.click(within(rowOf("My Claude plan")).getByRole("button", { name: "Use it" }));
+    await user.click(within(rowOf("Claude")).getByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("navigation", { name: "Atlas" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^Let Atlas in/ })).toBeNull();
     expect(computer.onboarded).toBe(true);
@@ -426,81 +426,79 @@ describe("Which AI on Windows, with the engine on this PC (WSL or Docker)", () =
     await openedOnThisMac(new FakeSelfHosting(), "win32");
 
     expect(
-      await within(rowOf("My Claude plan")).findByText(
+      await within(rowOf("Claude")).findByText(
         "Claude Max 20x on dana@example.com, through Claude Code on this PC.",
       ),
     ).toBeVisible();
     expect(
-      within(rowOf("My own model")).getByText(
-        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this PC or another on your network. Free, but slow without a graphics card.",
+      within(rowOf("Local model")).getByText(
+        "Ollama, LM Studio, llama.cpp, or vLLM on this PC or your network.",
       ),
     ).toBeVisible();
     expect(document.body.textContent).not.toMatch(/Mac/);
   });
 });
 
-describe("Which AI should Atlas use?", () => {
+describe("Choose your AI", () => {
   it("comes first in onboarding on a Self-hosted Atlas with no AI, each plan saying what's on this Mac", async () => {
     const fake = new FakeSelfHosting();
     fake.plans.chatgpt = "missing";
     await openedOnThisMac(fake);
 
-    expect(await heading("Which AI should Atlas use?")).toBeVisible();
+    expect(await heading("Choose your AI")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Let Atlas in on this Mac." })).toBeNull();
     expect(
-      await within(rowOf("My Claude plan")).findByText(
+      await within(rowOf("Claude")).findByText(
         "Claude Max 20x on dana@example.com, through Claude Code on this Mac.",
       ),
     ).toBeVisible();
     expect(
-      await within(rowOf("My ChatGPT plan")).findByText(
+      await within(rowOf("ChatGPT")).findByText(
         "Codex isn't on this Mac yet. Atlas installs it for you.",
       ),
     ).toBeVisible();
     expect(
-      within(rowOf("An AI key")).getByText(
-        "OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini. You pay that provider for what Atlas uses, or nothing within Gemini's free allowance.",
-      ),
+      within(rowOf("API key")).getByText("OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi or Gemini"),
     ).toBeVisible();
-    expect(rowOf("An AI key")).not.toHaveTextContent("Your model server");
+    expect(rowOf("API key")).not.toHaveTextContent("Your model server");
     expect(
-      within(rowOf("My own model")).getByText(
-        "A model you run with Ollama, LM Studio, llama.cpp or vLLM, on this Mac or another on your network. Free, but slow without a graphics card.",
+      within(rowOf("Local model")).getByText(
+        "Ollama, LM Studio, llama.cpp, or vLLM on this Mac or your network.",
       ),
     ).toBeVisible();
-    expect(screen.getByText("You can switch any time in Settings › Language.")).toBeVisible();
+    expect(screen.getByText("You can switch any time in Settings › Models.")).toBeVisible();
   });
 
-  it("on a PC offers both plans, and Set it up installs the plan's program on this PC", async () => {
+  it("on a PC offers both plans, and Connect installs the plan's program on this PC", async () => {
     const fake = new FakeSelfHosting();
     fake.plans.claude = "missing";
     fake.plans.chatgpt = "signed-out";
     const { user } = await openedOnThisMac(fake, "win32");
 
     expect(
-      await within(rowOf("My Claude plan")).findByText(
+      await within(rowOf("Claude")).findByText(
         "Claude Code isn't on this PC yet. Atlas installs it for you.",
       ),
     ).toBeVisible();
     expect(
-      await within(rowOf("My ChatGPT plan")).findByText(
+      await within(rowOf("ChatGPT")).findByText(
         "Codex is on this PC but not signed in to your plan.",
       ),
     ).toBeVisible();
 
-    await user.click(within(rowOf("My Claude plan")).getByRole("button", { name: "Set it up" }));
+    await user.click(within(rowOf("Claude")).getByRole("button", { name: "Connect" }));
 
     expect(await heading("Setting up your Claude plan")).toBeVisible();
     expect(screen.getByText("Installing Claude Code…")).toBeVisible();
     expect(fake.isInstalling("claude")).toBe(true);
   });
 
-  it("Use it on a signed-in plan runs Atlas on it, and onboarding goes on to Let Atlas in", async () => {
+  it("Continue on a signed-in plan runs Atlas on it, and onboarding goes on to Let Atlas in", async () => {
     const { user, engine } = await openedOnThisMac();
 
     await user.click(
-      await within(rowOf("My Claude plan")).findByRole("button", {
-        name: "Use it",
+      await within(rowOf("Claude")).findByRole("button", {
+        name: "Continue",
       }),
     );
 
@@ -512,8 +510,9 @@ describe("Which AI should Atlas use?", () => {
   it("Use a different account signs Claude Code in for Atlas alone, its own sign-in left as it was", async () => {
     const { user, fake, engine } = await openedOnThisMac();
 
+    await user.click(await within(rowOf("Claude")).findByRole("button", { name: "Configure" }));
     await user.click(
-      await within(rowOf("My Claude plan")).findByRole("button", {
+      await within(rowOf("Claude")).findByRole("button", {
         name: "Use a different account",
       }),
     );
@@ -542,8 +541,9 @@ describe("Which AI should Atlas use?", () => {
 
   it("a sign-in for Atlas alone that didn't finish says so, and Try again starts it again", async () => {
     const { user, fake } = await openedOnThisMac();
+    await user.click(await within(rowOf("Claude")).findByRole("button", { name: "Configure" }));
     await user.click(
-      await within(rowOf("My Claude plan")).findByRole("button", {
+      await within(rowOf("Claude")).findByRole("button", {
         name: "Use a different account",
       }),
     );
@@ -563,20 +563,20 @@ describe("Which AI should Atlas use?", () => {
     engine.modelKey.claude = "signed-out";
 
     await user.click(
-      await within(rowOf("My Claude plan")).findByRole("button", {
-        name: "Use it",
+      await within(rowOf("Claude")).findByRole("button", {
+        name: "Continue",
       }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Claude Code isn't signed in.");
-    expect(screen.getByRole("heading", { name: "Which AI should Atlas use?" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Choose your AI" })).toBeVisible();
   });
 
-  it("Add a key opens Settings › Language's key form, and a saved key goes on", async () => {
+  it("Add key opens the key form inline, and a saved key goes on", async () => {
     const { user, engine } = await openedOnThisMac();
     engine.modelKey.takes.add("sk-the-users-own-key-1234");
 
-    await user.click(await screen.findByRole("button", { name: "Add a key" }));
+    await user.click(await screen.findByRole("button", { name: "Add key" }));
     expect(screen.getByRole("combobox", { name: "Model" })).toHaveValue("gpt-6-luna");
     await user.type(screen.getByLabelText("OpenAI key"), "sk-the-users-own-key-1234");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -585,11 +585,11 @@ describe("Which AI should Atlas use?", () => {
     expect(engine.modelKey.view.use).toBe("own-key");
   });
 
-  it("Set it up on My own model opens the key form on it, and a saved model server goes on", async () => {
+  it("Connect on Local model opens the key form on it, and a saved model server goes on", async () => {
     const { user, engine } = await openedOnThisMac();
     engine.modelKey.servers.set("http://localhost:11434", ["qwen3:4b"]);
 
-    await user.click(within(rowOf("My own model")).getByRole("button", { name: "Set it up" }));
+    await user.click(within(rowOf("Local model")).getByRole("button", { name: "Connect" }));
     expect(screen.getByRole("combobox", { name: "Provider" })).toHaveDisplayValue("My own model");
     await user.type(screen.getByRole("textbox", { name: "Address" }), "http://localhost:11434");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -598,22 +598,22 @@ describe("Which AI should Atlas use?", () => {
     expect(engine.modelKey.view.provider).toBe("model-server");
   });
 
-  it("Add a key after Set it up on My own model goes back to the first provider", async () => {
+  it("Add key after Connect on Local model goes back to the first provider", async () => {
     const { user } = await openedOnThisMac();
 
-    await user.click(within(rowOf("My own model")).getByRole("button", { name: "Set it up" }));
-    await user.click(screen.getByRole("button", { name: "Add a key" }));
+    await user.click(within(rowOf("Local model")).getByRole("button", { name: "Connect" }));
+    await user.click(screen.getByRole("button", { name: "Add key" }));
 
     expect(screen.getByRole("combobox", { name: "Provider" })).toHaveDisplayValue("OpenAI");
     expect(screen.queryByRole("textbox", { name: "Address" })).toBeNull();
   });
 
-  it("Add a key brings its form into view, Save included, with the cursor in Provider", async () => {
+  it("Add key brings its form into view, Save included, with the cursor in Provider", async () => {
     const { user } = await openedOnThisMac();
     const asked: { element: HTMLElement; smooth: boolean }[] = [];
     brought.watch = (element, smooth) => asked.push({ element, smooth });
     try {
-      await user.click(await screen.findByRole("button", { name: "Add a key" }));
+      await user.click(await screen.findByRole("button", { name: "Add key" }));
 
       expect(asked).toHaveLength(1);
       expect(asked[0]?.element).toContainElement(screen.getByRole("button", { name: "Save" }));
@@ -629,8 +629,8 @@ describe("Setting up your ChatGPT plan", () => {
     const { user, fake, engine } = await openedOnThisMac();
 
     await user.click(
-      await within(rowOf("My ChatGPT plan")).findByRole("button", {
-        name: "Set it up",
+      await within(rowOf("ChatGPT")).findByRole("button", {
+        name: "Connect",
       }),
     );
 
@@ -665,8 +665,8 @@ describe("Setting up your ChatGPT plan", () => {
   it("an install that fails says so with Try again; Back stops a sign-in and returns", async () => {
     const { user, fake } = await openedOnThisMac();
     await user.click(
-      await within(rowOf("My ChatGPT plan")).findByRole("button", {
-        name: "Set it up",
+      await within(rowOf("ChatGPT")).findByRole("button", {
+        name: "Connect",
       }),
     );
 
@@ -678,9 +678,9 @@ describe("Setting up your ChatGPT plan", () => {
 
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(fake.cancelled).toEqual(["chatgpt"]);
-    expect(await heading("Which AI should Atlas use?")).toBeVisible();
+    expect(await heading("Choose your AI")).toBeVisible();
     expect(
-      await within(rowOf("My ChatGPT plan")).findByText(
+      await within(rowOf("ChatGPT")).findByText(
         "Codex is on this Mac but not signed in to your plan.",
       ),
     ).toBeVisible();
@@ -689,32 +689,28 @@ describe("Setting up your ChatGPT plan", () => {
   it("an install that ends after Back stays unshown", async () => {
     const { user, fake } = await openedOnThisMac();
     await user.click(
-      await within(rowOf("My ChatGPT plan")).findByRole("button", {
-        name: "Set it up",
+      await within(rowOf("ChatGPT")).findByRole("button", {
+        name: "Connect",
       }),
     );
     expect(await screen.findByText("Installing Codex…")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(await heading("Which AI should Atlas use?")).toBeVisible();
+    expect(await heading("Choose your AI")).toBeVisible();
 
     await act(async () => fake.installed("chatgpt"));
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Which AI should Atlas use?",
-    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Choose your AI");
     expect(fake.isSigningIn("chatgpt")).toBe(false);
   });
 
-  it("Back, then Set it up again while the install still runs, opens one sign-in, from the new set-up", async () => {
+  it("Back, then Connect again while the install still runs, opens one sign-in, from the new set-up", async () => {
     const { user, fake } = await openedOnThisMac();
     const setUp = async () =>
-      user.click(
-        await within(rowOf("My ChatGPT plan")).findByRole("button", { name: "Set it up" }),
-      );
+      user.click(await within(rowOf("ChatGPT")).findByRole("button", { name: "Connect" }));
     await setUp();
     expect(await screen.findByText("Installing Codex…")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(await heading("Which AI should Atlas use?")).toBeVisible();
+    expect(await heading("Choose your AI")).toBeVisible();
     await setUp();
     expect(await screen.findByText("Installing Codex…")).toBeVisible();
 
@@ -744,10 +740,10 @@ describe("the whole first launch", () => {
 
     cleanup();
     const { engine } = await openedOnThisMac(fake);
-    expect(await heading("Which AI should Atlas use?")).toBeVisible();
+    expect(await heading("Choose your AI")).toBeVisible();
     await user.click(
-      await within(rowOf("My Claude plan")).findByRole("button", {
-        name: "Set it up",
+      await within(rowOf("Claude")).findByRole("button", {
+        name: "Connect",
       }),
     );
     expect(await heading("Setting up your Claude plan")).toBeVisible();

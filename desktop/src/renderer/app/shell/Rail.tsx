@@ -1,8 +1,7 @@
 // The rail (old Atlas apps/desktop/src/renderer/paper/shell/Shell.tsx `Rail`): the brand, Search,
-// the pages (Home, Needs you, the Work row with the work areas its chevron shows or hides under it,
-// then the records), the user's chats taking all the room left, and the foot: a new Atlas's card,
-// Tell us, which opens a box for a few words to Esoteria (TellUs.tsx; not on a self-hosted Atlas,
-// whose notes nobody at Esoteria reads), and the account row, whose
+// the pages (Home, Needs you, the Work row with its flyout menu beside the rail,
+// then the records), the user's chats taking all the room left, and the foot: a new Atlas's card
+// and the account row, whose
 // menu opens upward with the account line, What Atlas did, Connectors, counting the apps that need
 // the user (old Atlas paper/shell/connectors-need.ts), and Settings. The pages are few rows so the
 // chats have the rail's room. RAIL_WIDTH wide or folded to icons, a menu over the page on a narrow
@@ -13,7 +12,6 @@ import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCustomMcp } from "../../api/custom-mcp";
 import { useLostConnectors } from "../../api/local-connectors";
-import { useSelfHosted } from "../../api/self-hosted";
 import { APP_LOCKUP, AtlasMark, Lockup } from "../../components/brand";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
@@ -24,9 +22,8 @@ import { useNavigator } from "../../store/nav";
 import { lostIds } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
-import { ACCOUNT_MENU, type Destination, DAY, RECORDS } from "./nav";
+import { ACCOUNT_MENU, type Destination, DAY, RECORDS, WORK, WORK_PAGE } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
-import { bringClear, FadeScroll } from "../../components/fade-scroll";
 import type { RailFold } from "../../store/rail-fold";
 import { AccountMenu } from "./RailMenus";
 import { RailWork } from "./RailWork";
@@ -34,7 +31,6 @@ import { RailIcon } from "./RailIcon";
 import { UpdateCard } from "./UpdateCard";
 import { useUpdateFoot } from "./use-update";
 import { type Badge, RailButton, railPlace } from "./RailRow";
-import { TellUsDialog } from "./TellUs";
 
 const SHORT_FOLDED_ROWS_GAP = "[@media(max-height:674px)]:gap-0.5!";
 
@@ -77,16 +73,10 @@ export function Rail({
   const readAhead = useReadPageAhead();
   const middleRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const box = middleRef.current?.closest<HTMLElement>("[data-fade-scroll]");
-    if (!box) return;
-    const here = [...box.querySelectorAll<HTMLElement>(LIT_ROW)].find(
-      (row) => row.parentElement?.closest("[data-fade-scroll]") === box,
-    );
-    if (here) bringClear(box, here);
+    const here = middleRef.current?.querySelector<HTMLElement>(LIT_ROW);
+    here?.scrollIntoView?.({ block: "nearest" });
   }, [lit, fold.folded]);
   const [foldPressShield, setFoldPressShield] = useState<DOMRect | null>(null);
-  const [tellingUs, setTellingUs] = useState(false);
-  const selfHosted = useSelfHosted();
   const [foldSeen, setFoldSeen] = useState({ folded: fold.folded, held: false });
   if (foldSeen.folded !== fold.folded)
     setFoldSeen({
@@ -138,7 +128,10 @@ export function Rail({
       <div role="group" aria-label="Today" className={rows}>
         {DAY.map(page)}
       </div>
-      <RailWork lit={lit} folded={fold.folded} rows={rows} />
+      <RailWork
+        here={lit === WORK_PAGE.section || WORK.some(({ section }) => section === lit)}
+        folded={fold.folded}
+      />
       <div role="group" aria-label="Records" className={rows}>
         {RECORDS.map(page)}
       </div>
@@ -172,21 +165,19 @@ export function Rail({
         />
       )}
       {fold.folded ? (
-        <FadeScroll
+        <div
           data-rail-middle=""
-          keepClear={LIT_ROW}
-          className="-mx-2.5 flex flex-1 scroll-pt-1 flex-col px-2.5"
+          className="-mx-2.5 flex min-h-0 flex-1 scroll-pt-1 flex-col overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <div ref={middleRef} className="flex flex-none flex-col py-1">
             {pages}
             <RailSessions folded />
           </div>
-        </FadeScroll>
+        </div>
       ) : (
-        <FadeScroll
+        <div
           data-rail-open-middle=""
-          keepClear={LIT_ROW}
-          className="-mx-2.5 flex flex-1 flex-col px-2.5"
+          className="-mx-2.5 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <div ref={middleRef} className="flex flex-[1_0_auto] flex-col pt-1">
             {pages}
@@ -194,7 +185,7 @@ export function Rail({
               <RailSessions folded={false} />
             </div>
           </div>
-        </FadeScroll>
+        </div>
       )}
       <div
         data-rail-foot=""
@@ -206,17 +197,6 @@ export function Rail({
       >
         {fold.folded && !fold.menu && foldKey}
         <RailUpdate folded={fold.folded} offScreen={fold.menu && !menuOpen} />
-        {!selfHosted && (
-          <RailButton
-            label="Tell us"
-            here={false}
-            folded={fold.folded}
-            onClick={() => setTellingUs(true)}
-          >
-            <RailIcon name="pen" />
-          </RailButton>
-        )}
-        {tellingUs && <TellUsDialog onClose={() => setTellingUs(false)} />}
         <AccountMenu
           folded={fold.folded}
           here={onAccount || ACCOUNT_MENU.some(({ section }) => section === lit)}

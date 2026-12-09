@@ -262,7 +262,6 @@ function LineExampleCue({ example }: { example: LineExample }) {
  */
 export function LineActs({ acts, className }: { acts: readonly LineAct[]; className?: string }) {
   const shown = acts.slice(0, 2);
-  const key = useComposeKey();
   const waiting = useSaid(
     shown.flatMap(({ label, ...act }) =>
       act.primary && typeof label === "string" ? [{ ...act, words: label }] : [],
@@ -274,31 +273,15 @@ export function LineActs({ acts, className }: { acts: readonly LineAct[]; classN
     );
   }
   if (shown.length === 0) return null;
-  const said = shown.some((act) => act.primary && typeof act.label === "string");
   return (
     <div className={cn("flex items-center gap-1.5 max-[760px]:basis-full", className)}>
-      {said && key && (
-        <span className="mr-0.5 flex flex-none items-center gap-1 text-faint text-ink-3">
-          <span>{key.how}</span>
-          <ComposeKeycaps />
-          <span>and say</span>
-        </span>
-      )}
       {[...shown]
         .sort((a, b) => Number(!!b.primary) - Number(!!a.primary))
         .map((act, i) =>
           act.primary && typeof act.label === "string" ? (
-            <button
-              key={i}
-              type="button"
-              data-line-act=""
-              onClick={act.run}
-              className="cursor-pointer border-0 bg-transparent p-0 text-faint font-medium text-ink underline-offset-2 hover:underline focus-visible:underline"
-            >
-              <span aria-hidden="true">“</span>
+            <Button key={i} variant="quiet" size="sm" data-line-act="" onClick={act.run}>
               {act.label}
-              <span aria-hidden="true">”</span>
-            </button>
+            </Button>
           ) : (
             <Button key={i} variant="ghost" size="sm" onClick={act.run}>
               {act.label}

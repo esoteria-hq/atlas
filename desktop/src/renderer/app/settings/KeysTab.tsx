@@ -15,10 +15,9 @@ import { composeKeyName } from "../../lib/platform";
 import { MicrophoneSettings } from "./MicrophoneSettings";
 import { KeyPicker } from "./KeyPicker";
 import { SettingsFrame } from "./SettingsFrame";
-import { OpenAtLoginGroup } from "./OpenAtLoginGroup";
 import { SoundsRow } from "./SoundsRow";
-import { CapsuleRecordingsGroup } from "./CapsuleRecordingsGroup";
-import { BOX, Group } from "./settings-parts";
+import { Switch } from "../../components/ui/switch";
+import { BOX, Group, Row, ROWS, StatusDot, useKeptSwitch } from "./settings-parts";
 
 const DICTATE_DOES = "Types what you say into any app.";
 const COMPOSE_DOES = "Ask or tell Atlas anything.";
@@ -32,12 +31,15 @@ export function KeysTab() {
   const key = dictateKeyWord(choices, health, window.atlas.platform);
   const words = { dictate: key, compose: composeKeyName(), platform: window.atlas.platform };
   const backup = backupLine(health, words);
-  const here = window.atlas.platform === "darwin" ? "your Mac" : "this computer";
+  const notices = keyNotices(health, words);
   return (
-    <SettingsFrame tab="keys">
+    <SettingsFrame
+      tab="keys"
+      action={notices.length === 0 ? <StatusDot tone="ok">Keys active</StatusDot> : undefined}
+    >
       <Group
-        title="Keys"
-        sub={`${keysHold(window.atlas.platform) ? "Hold or tap" : "Tap"} one anywhere on ${here}`}
+        title="Shortcuts"
+        sub={keysHold(window.atlas.platform) ? "Click a key to change" : undefined}
       >
         <div className={BOX}>
           <KeyPicker
@@ -61,14 +63,53 @@ export function KeysTab() {
             {backup && ` ${backup}`}
           </KeyPicker>
         </div>
-        {keyNotices(health, words).map((notice) => (
+        {notices.map((notice) => (
           <KeyNoticeView key={notice.title} notice={notice} onChange={change} />
         ))}
       </Group>
       <MicrophoneSettings more={<SoundsRow />} />
-      <CapsuleRecordingsGroup />
-      <OpenAtLoginGroup />
+      <BehaviorGroup />
     </SettingsFrame>
+  );
+}
+
+function BehaviorGroup() {
+  const recordings = useKeptSwitch("capsule-in-recordings", window.atlas.capsuleRecordings);
+  const login = useKeptSwitch("open-at-login", window.atlas.openAtLogin);
+  if (!recordings && !login) return null;
+  return (
+    <Group title="App behavior">
+      <ul className={ROWS}>
+        {recordings && (
+          <Row
+            anchor="capsule-in-recordings"
+            title="Show capsule in recordings"
+            sub="Visible in screen shares and screenshots"
+          >
+            <Switch
+              on={recordings.on}
+              label="Show the capsule in recordings"
+              disabled={recordings.saving}
+              onFlip={recordings.flip}
+            />
+          </Row>
+        )}
+        {login && (
+          <Row
+            anchor="open-at-login"
+            title="Open Atlas at login"
+            sub="Shortcuts work right after signing in"
+          >
+            <Switch
+              on={login.on}
+              label="Open Atlas at login"
+              disabled={login.saving}
+              onFlip={login.flip}
+            />
+          </Row>
+        )}
+      </ul>
+    </Group>
   );
 }
 

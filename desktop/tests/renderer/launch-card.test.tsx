@@ -321,7 +321,7 @@ describe("the launch card for an app", () => {
     expect(appCard()).toHaveTextContent("Sequence 42");
     expect(appCard()).toHaveTextContent("People everyone in the sequence");
     expect(appCard()).not.toHaveTextContent("press Launch");
-    expect(within(appCard()).getByRole("region", { name: "Runs on" })).toHaveTextContent("id 42");
+    expect(appCard()).toHaveTextContent("id 42");
     for (const name of ["Launch", "Deny"])
       expect(within(appCard()).getByRole("button", { name })).toBeEnabled();
     expect(within(appCard()).queryByRole("button", { name: "Edit" })).toBeNull();

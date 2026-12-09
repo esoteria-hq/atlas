@@ -20,12 +20,7 @@ describe("the rail's look", () => {
       "home 1.7",
       "yes 1.7",
       "work 1.7",
-      "down 1.7",
-      "sales 1.7",
-      "marketing 1.7",
-      "finance 1.7",
-      "ops 1.7",
-      "pen 1.7",
+      "chev 1.7",
       "cal 1.7",
       "people 1.7",
       "repeat 1.7",
@@ -57,20 +52,26 @@ describe("the rail's look", () => {
     );
   });
 
-  it("draws the work areas and the account menu's items in the rail's glyphs and look", async () => {
+  it("draws the Work menu and the account menu's items in the rail's glyphs and look", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
-    const work = within(rail()).getByRole("group", { name: "Work areas" });
+    await user.click(within(rail()).getByRole("button", { name: "Work" }));
+    const work = await screen.findByRole("menu", { name: "Work" });
+    expect(work).toHaveAttribute("data-look", "rail");
     expect(strokes(work)).toEqual([
+      "work 1.7",
       "sales 1.7",
       "marketing 1.7",
       "finance 1.7",
       "ops 1.7",
       "pen 1.7",
     ]);
+    await user.keyboard("{Escape}");
     await user.click(within(rail()).getByRole("button", { name: /account and settings/ }));
     const account = await screen.findByRole("menu", { name: "Account and settings" });
     expect(account).toHaveAttribute("data-look", "rail");
     expect(strokes(account)).toEqual(["layers 1.7", "plug 1.7", "gear 1.7"]);
+    const gearPath = account.querySelector("svg[data-icon='gear'] path")?.getAttribute("d") ?? "";
+    expect(gearPath).toMatch(/z$/i);
   });
 
   it("draws the folded Chats mark and its menu in the rail's glyphs and look", async () => {

@@ -1,8 +1,7 @@
 // Home: the greeting, the day's line and the ask box, then what stops Atlas and Today's output.
 import { useStore } from "@nanostores/react";
-import { financialWords, moneyBasis, moneyLine, useFinancial } from "../../api/financial";
+import { financialWords, moneyLine, realizedBasis, useFinancial } from "../../api/financial";
 import { BOOK, BookMark } from "../../components/book-mark";
-import { useTally } from "../../api/worth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState } from "react";
 import { useEngine } from "../../api/engine-context";
@@ -21,16 +20,19 @@ import { needsSentence } from "../needs/NeedsLine";
 import { useScreenMeta } from "../shell/screen-meta";
 import { AskBox } from "./AskBox";
 import { HomeToday, useToday } from "./HomeToday";
+import { HomeModelStatus } from "./HomeModelStatus";
 import { HomeNeeds } from "./HomeNeeds";
 import { $homeOutput, HomeOutput } from "./HomeOutput";
 import { homeGreeting, momentIn } from "./greeting";
 import { useFirstDiscovery, discoveryWords } from "../../api/first-discovery";
+import { useTodayRecords } from "../../api/home-results";
 import { useMailAccount } from "../../api/mail";
+import { useRoutines } from "../../api/routines";
 import { ConnectMail } from "./ConnectMail";
 import { asksForMailOf, connectFirstRun } from "./first-run";
 import { DiscoveryProgress } from "./DiscoveryProgress";
 import { SayHint } from "../../components/say";
-import { useDayPhrase } from "../session";
+import { startSession, useChatStores, useDayPhrase } from "../session";
 import { every } from "../../lib/timers";
 import { useRovingList } from "../../components/use-roving-list";
 import { useShorterThan } from "../../lib/use-window-height";
@@ -109,7 +111,7 @@ export function HomeScreen() {
         {firstRun && <Orb size={72} state={orbState} />}
         <div className="flex w-full flex-col gap-1.5">
           <div data-home-head="" className="flex items-center justify-center gap-3.5">
-            {!firstRun && <Orb size={tight ? 36 : 48} state={orbState} />}
+            {!firstRun && <Orb size={tight ? 36 : 48} state={orbState} level="full" />}
             <h1 className="m-0 min-h-[33px] min-w-0 font-display text-page" tabIndex={-1}>
               {greeting}
             </h1>
@@ -152,10 +154,12 @@ export function HomeScreen() {
             firstRun !== "connect" &&
             !(needsFailed && !firstRun) && <OutOfDateNote />}
           {!firstRun && <FinancialLines />}
+          <HomeModelStatus />
         </div>
       </section>
       <AskBox rest={false} />
       {invitation === "door" && <HomeSay />}
+      {!firstRun && !modelOff && <HomeStarters nextMeeting={next?.title ?? null} />}
       <DiscoveryProgress state={discovery} />
       <div
         ref={walkRef}
@@ -167,8 +171,65 @@ export function HomeScreen() {
         <HomeNeeds onShut={onShut} showMe={invitation === "show-me" ? openFirst : null} />
         <HomeOutput />
         <HomeToday today={today} />
+        <HomePulseFooter />
       </div>
     </div>
+  );
+}
+
+function HomeStarters({ nextMeeting }: { nextMeeting: string | null }) {
+  const { chat } = useChatStores();
+  const navigator = useNavigator();
+  const prompts = [
+    nextMeeting ? `Prep for ${nextMeeting}` : "Brief me on today",
+    "Check my unread emails",
+    "Summarize my open work",
+  ];
+  return (
+    <div
+      aria-label="Quick prompts"
+      className="-mt-4 flex flex-wrap items-center justify-center gap-1.5"
+    >
+      {prompts.map((prompt) => (
+        <button
+          key={prompt}
+          type="button"
+          data-raw="chip"
+          onClick={() => startSession(chat, navigator, prompt)}
+          className="rounded-full border border-hair bg-paper-2 px-3 py-1 text-faint font-medium text-ink-2 transition-colors hover:bg-paper hover:text-ink"
+        >
+          {prompt}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function HomePulseFooter() {
+  const navigator = useNavigator();
+  const routines = useRoutines().data?.routines ?? [];
+  const activeRoutines = routines.filter((routine) => routine.on).length;
+  const handledToday = (useTodayRecords().data ?? []).filter(
+    (record) => record.kind === "did",
+  ).length;
+  if (activeRoutines === 0 && handledToday === 0) return null;
+  const parts = [
+    activeRoutines > 0
+      ? `${activeRoutines} ${activeRoutines === 1 ? "routine" : "routines"} watching`
+      : null,
+    handledToday > 0 ? `${handledToday} handled today` : null,
+  ].filter(Boolean);
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-3 text-meta text-ink-3">
+      <span className="tabular-nums">{parts.join(" · ")}</span>
+      <button
+        type="button"
+        onClick={() => navigator.go("trail")}
+        className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
+      >
+        What Atlas did →
+      </button>
+    </footer>
   );
 }
 
@@ -181,21 +242,18 @@ function HomeSay() {
 
 function FinancialLines() {
   const summary = useFinancial();
-  const answers = useTally()?.answers ?? 0;
   const navigator = useNavigator();
-  const basis = summary ? moneyBasis(summary) : null;
+  const basis = summary ? realizedBasis(summary) : null;
   const books = basis
     ? (["grow", "save"] as const).filter((book) =>
         basis.figures.some((f) => f.book === book && f.amount_cents !== 0),
       )
     : [];
   if (!basis || !summary || books.length === 0) return null;
-  const answered = `${answers} ${answers === 1 ? "answer" : "answers"}`;
-  const said = [moneyLine(summary), answers ? answered : null].filter(Boolean);
   return (
     <p
       role="group"
-      aria-label={said.join(" · ")}
+      aria-label={moneyLine(summary) ?? undefined}
       className="m-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-meta text-ink-3 tabular-nums"
     >
       {books.map((book) => (
@@ -209,6 +267,7 @@ function FinancialLines() {
           <b className="font-medium text-ink">{financialWords(basis.figures, book)}</b>
         </button>
       ))}
+      <span aria-hidden="true">this month</span>
     </p>
   );
 }

@@ -10,6 +10,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from functools import partial
 from typing import TYPE_CHECKING, Protocol
 
 from atlas import config
@@ -25,6 +26,7 @@ from atlas.api.contracts.trail import (
     TrailDismissReasonParams,
     TrailDismissReasonResult,
 )
+from atlas.api.method_answers import after_the_answer
 from atlas.api.routines import Connection, RoutineAccounts
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals.approvals import CardRefused
@@ -75,17 +77,24 @@ async def attention(
         if params.action == "not_now":
             until = execution_attention.next_morning(now, config.rep_timezone() or UTC)
             execution_attention.not_now(database, params.task_id, until)
+            after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
             return ExecutionAttentionResult(accepted=True, until_at=until)
         if params.action == "back_now":
             back = execution_attention.back_now(database, params.task_id, now)
+            if back:
+                after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
             return ExecutionAttentionResult(accepted=back)
         if params.action in {"pause_tracking", "stop_tracking"}:
-            return ExecutionAttentionResult(accepted=_track_less(connection, params, now))
+            changed = _track_less(connection, params, now)
+            if changed:
+                after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
+            return ExecutionAttentionResult(accepted=changed)
         if params.action == "resume_tracking":
             card = execution_cards.find(database, params.task_id)
             if card is None or card.open_item_id is None:
                 raise ValueError("This card follows no open item to resume.")
             next_checks.resume(database, card.open_item_id, now)
+            after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
             return ExecutionAttentionResult(accepted=True)
         if params.action == "stop_bringing":
             card = _own_work(database, "atlas", params.task_id)
@@ -98,6 +107,7 @@ async def attention(
         card = find_card(database, card_id)
         if card is not None and card.status == "pending":
             connection.accounts.desk.dismiss(card_id, by="pressed", with_card=params.task_id)
+    after_the_answer(partial(connection.sessions.invalidate_pages, "cards", "trail"))
     return ExecutionAttentionResult(accepted=True)
 
 
@@ -219,6 +229,8 @@ async def _chat_question(
         if params.action == "back_now":
             execution_attention.question_back_now(database, params.task_id)
             return ExecutionAttentionResult(accepted=True)
+        if params.action != "dismiss":
+            raise ValueError("A chat question only takes Not now, Bring back, or Dismiss.")
         execution_attention.chat_question(database, params.task_id)
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
@@ -287,6 +299,7 @@ async def bring_back(
                 database, params.id, connection.accounts.clock().timestamp()
             )
             desk.bring_back(params.id)
+            after_the_answer(partial(connection.sessions.invalidate_pages, "trail"))
             return TrailBringBackResult(accepted=True)
         brought = execution_attention.bring_back(
             database, params.id, connection.accounts.clock().timestamp()
@@ -298,6 +311,7 @@ async def bring_back(
             desk.bring_back(card_id)
         except CardRefused:
             card_dismissals.forget(database, card_id)
+    after_the_answer(partial(connection.sessions.invalidate_pages, "cards", "trail"))
     return TrailBringBackResult(accepted=True, brought=brought.kind)
 
 

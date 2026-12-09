@@ -300,6 +300,33 @@ describe("onboarding, on main", () => {
     expect(mac.shown).toEqual([]);
   });
 
+  it("restarts the helper without alerting when a live Accessibility denial contradicts a fresh granted read", async () => {
+    const mac = computer({ onboarded: true, grantsSeen: ["accessibility"] }, ALLOWED);
+    const restarted = vi.fn();
+    mac.ports.helper.restart = restarted;
+
+    await mac.onboarding.observeAccessibilityDenied();
+
+    expect(restarted).toHaveBeenCalledOnce();
+    expect(mac.onboarding.lost()).toEqual([]);
+    expect(mac.shown).toEqual([]);
+  });
+
+  it("alerts Let Atlas back in when a live Accessibility denial is confirmed by a fresh read", async () => {
+    const mac = computer(
+      { onboarded: true, grantsSeen: ["accessibility"] },
+      { ...ALLOWED, accessibility: "prompt" },
+    );
+    const restarted = vi.fn();
+    mac.ports.helper.restart = restarted;
+
+    await mac.onboarding.observeAccessibilityDenied();
+
+    expect(restarted).not.toHaveBeenCalled();
+    expect(mac.onboarding.lost()).toEqual(["accessibility"]);
+    expect(mac.shown).toEqual(["Let Atlas back in"]);
+  });
+
   it("does not open Let Atlas back in when the user opens a second browser never asked during onboarding", async () => {
     const mac = computer({ onboarded: true, grantsSeen: ["browser_calls"] }, ALLOWED);
     const base = await mac.ports.grantsNow([]);

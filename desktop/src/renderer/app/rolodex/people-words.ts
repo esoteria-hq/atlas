@@ -137,16 +137,35 @@ function firstName(person: { name: string | null; email: string }): string {
 export const firstNameOf = (name: string) =>
   name.includes("@") ? name : firstName({ name, email: name });
 
-export function initials(name: string): string {
+function wordLetters(name: string): string[] {
   return name
     .replace(/\(.*?\)/g, "")
     .trim()
     .split(/\s+/)
     .map((w) => [...w].find((c) => /\p{L}/u.test(c)) ?? "")
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+    .filter(Boolean);
+}
+
+export function initials(name: string): string {
+  return wordLetters(name).slice(0, 2).join("").toUpperCase();
+}
+
+function firstAndLastInitials(name: string): string {
+  const letters = wordLetters(name);
+  if (letters.length === 0) return "";
+  const first = letters[0] ?? "";
+  const last = letters.length > 1 ? (letters.at(-1) ?? "") : "";
+  return `${first}${last}`.toUpperCase();
+}
+
+/** Initials for the user's own avatar: first letter of first name and first letter of last name,
+ * else derived from their email, else "Y" for "You" so the circle is never empty. */
+export function accountInitials(name: string | null | undefined, email?: string | null): string {
+  const fromName = name ? firstAndLastInitials(name) : "";
+  if (fromName) return fromName;
+  const local = email?.trim().split("@")[0] ?? "";
+  const fromEmail = local ? firstAndLastInitials(local.replace(/[._+-]+/g, " ")) : "";
+  return fromEmail || "Y";
 }
 
 const FREEMAIL = new Set([

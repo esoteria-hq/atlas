@@ -1,5 +1,6 @@
 """Durable bounded routine read retries, deadline escalation and expiry."""
 
+import hashlib
 import sqlite3
 
 from atlas.store import execution_cards, routine_automation, routine_states, routines, tasks
@@ -8,7 +9,19 @@ from atlas.store.lifecycles import TASKS
 
 _DEADLINE_PASSED = "Its routine's deadline passed."
 
-MOST_RETRIES = 2
+RETRY_DELAYS: tuple[float, ...] = (15.0, 60.0, 180.0)
+MOST_RETRIES = len(RETRY_DELAYS)
+_JITTER_FRACTION = 0.15
+
+
+def retry_delay(task_id: str, attempt: int) -> float:
+    """Jittered backoff delay for `attempt` (1-indexed), deterministic per `(task_id, attempt)` so
+    many routines waking together spread out instead of spiking the host at once."""
+    base = RETRY_DELAYS[min(max(attempt, 1), MOST_RETRIES) - 1]
+    digest = hashlib.blake2b(f"{task_id}:{attempt}".encode(), digest_size=4).digest()
+    unit = int.from_bytes(digest, "big") / 0xFFFFFFFF  # 0.0 .. 1.0
+    factor = (1.0 - _JITTER_FRACTION) + (2.0 * _JITTER_FRACTION * unit)
+    return round(base * factor, 3)
 
 
 def retries_used(database: sqlite3.Connection, task_id: str) -> int:
@@ -35,7 +48,7 @@ def defer(database: sqlite3.Connection, task: tasks.Task, reason: str, now: floa
             "SELECT attempts FROM routine_retries WHERE task_id=?", (task.id,)
         ).fetchone()
         attempt = (previous[0] if previous else 0) + 1
-        moment = now + 5 * 2 ** (attempt - 1)
+        moment = now + retry_delay(task.id, attempt)
         automation = routine_automation.find(database, card.routine_id) if card.routine_id else None
         routine = routines.find(database, card.routine_id) if card.routine_id else None
         deadlines = [routine.ends_at if routine else None, card.deliver_at]

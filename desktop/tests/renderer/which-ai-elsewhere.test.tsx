@@ -57,7 +57,7 @@ async function openedElsewhere(claude: "missing" | "signed-out" | "signed-in" = 
     platform: "darwin",
     bridge: { selfHosting: here.bridge, whereAtlasRuns: where },
   });
-  await heading("Which AI should Atlas use?");
+  await heading("Choose your AI");
   return { ...page, here, engine };
 }
 
@@ -66,7 +66,7 @@ describe("Which AI with Atlas on another computer", () => {
     await openedElsewhere("signed-in");
 
     expect(
-      await within(rowOf("My Claude plan")).findByText(
+      await within(rowOf("Claude")).findByText(
         "Claude Max 20x on dana@example.com, through Claude Code on Mac mini.",
       ),
     ).toBeVisible();
@@ -77,14 +77,12 @@ describe("Which AI with Atlas on another computer", () => {
     await openedElsewhere();
 
     expect(
-      await within(rowOf("My Claude plan")).findByText(
-        "Claude Code isn't on Mac mini yet. Set it up to see how to install it there.",
+      await within(rowOf("Claude")).findByText(
+        "Claude Code isn't on Mac mini yet. Connect to see how to install it there.",
       ),
     ).toBeVisible();
     expect(
-      within(rowOf("My ChatGPT plan")).getByText(
-        "Codex is on Mac mini but not signed in to your plan.",
-      ),
+      within(rowOf("ChatGPT")).getByText("Codex is on Mac mini but not signed in to your plan."),
     ).toBeVisible();
   });
 
@@ -92,9 +90,7 @@ describe("Which AI with Atlas on another computer", () => {
     const { user, here, engine } = await openedElsewhere();
     engine.modelKey.takesTokens.add(TOKEN);
 
-    await user.click(
-      await within(rowOf("My Claude plan")).findByRole("button", { name: "Set it up" }),
-    );
+    await user.click(await within(rowOf("Claude")).findByRole("button", { name: "Connect" }));
 
     expect(await heading("Setting up your Claude plan on Mac mini")).toBeVisible();
     expect(within(stepOf("Install Claude Code")).getByText("On Mac mini, run:")).toBeVisible();
@@ -126,9 +122,7 @@ describe("Which AI with Atlas on another computer", () => {
   it("sets ChatGPT up with Codex's device sign-in there, and Check again ticks it off", async () => {
     const { user, here, engine } = await openedElsewhere();
 
-    await user.click(
-      await within(rowOf("My ChatGPT plan")).findByRole("button", { name: "Set it up" }),
-    );
+    await user.click(await within(rowOf("ChatGPT")).findByRole("button", { name: "Connect" }));
 
     expect(await heading("Setting up your ChatGPT plan on Mac mini")).toBeVisible();
     expect(screen.getByText("Codex installed")).toBeVisible();
@@ -180,17 +174,15 @@ describe("Which AI with Atlas on another computer", () => {
       </QueryClientProvider>,
     );
 
-    const claude = rowOf("My Claude plan");
+    const claude = rowOf("Claude");
     expect(within(claude).getByText("Looking for Claude Code on this computer…")).toBeVisible();
-    expect(within(claude).getByRole("button", { name: "Set it up" })).toBeDisabled();
+    expect(within(claude).getByRole("button", { name: "Connect" })).toBeDisabled();
   });
 
   it("a token Claude refuses says why, in the engine's words", async () => {
     const { user, engine } = await openedElsewhere("signed-out");
 
-    await user.click(
-      await within(rowOf("My Claude plan")).findByRole("button", { name: "Set it up" }),
-    );
+    await user.click(await within(rowOf("Claude")).findByRole("button", { name: "Connect" }));
     await user.type(await screen.findByLabelText("Sign-in token"), "not-a-token");
     await user.click(screen.getByRole("button", { name: "Use my Claude plan" }));
 

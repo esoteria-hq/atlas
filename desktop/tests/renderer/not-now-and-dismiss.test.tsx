@@ -164,7 +164,8 @@ it("an Atlas card's Not now says when it comes back", async () => {
   const { user } = await openMainWindow({ engine });
   const card = within(await shownCard("Pilot proposal"));
 
-  await user.click(card.getByRole("button", { name: "Not now" }));
+  await user.click(card.getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Not now" }));
 
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "Pilot proposal" })).not.toBeInTheDocument(),
@@ -247,10 +248,16 @@ it.each([
     const name = "stuck_reason" in card ? card.title : "Which region should Atlas look in?";
     const shown = within(await screen.findByRole("region", { name }));
 
-    await user.click(shown.getByRole("button", { name: "Stop" }));
+    if ("stuck_reason" in card) {
+      await user.click(shown.getByRole("button", { name: "More" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Stop" }));
+    } else {
+      await user.click(shown.getByRole("button", { name: "Stop" }));
+    }
 
     await waitFor(() => expect(screen.queryByRole("region", { name })).not.toBeInTheDocument());
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
+    await user.click(await screen.findByRole("tab", { name: /^Dismissed/ }));
     const dismissed = within(await shownCard("Dismissed"));
     const row = within(dismissed.getByRole("listitem", { name: card.title }));
     await user.click(row.getByRole("button", { name: "Bring back" }));
@@ -277,7 +284,8 @@ it("a result's Dismiss takes the approval card its work prepared, and What Atlas
   });
   expect(engine.cards.get(PRICING_DRAFT.id)?.status).toBe("dismissed");
 
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
+  await user.click(await screen.findByRole("tab", { name: /^Dismissed/ }));
   const dismissed = within(await shownCard("Dismissed"));
   const row = within(dismissed.getByRole("listitem", { name: "Pricing follow-up" }));
   await user.click(row.getByRole("button", { name: "Bring back" }));
@@ -299,7 +307,8 @@ it("a refused Bring back says the engine's reason on its row", async () => {
     { card: "approval", id: "gone", heading: "Email to Lee", dismissed_at: Date.now() / 1000 },
   ];
   const { user } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
+  await user.click(await screen.findByRole("tab", { name: /^Dismissed/ }));
   const row = within(
     within(await shownCard("Dismissed")).getByRole("listitem", {
       name: "Email to Lee",
@@ -323,14 +332,16 @@ it("a card Atlas withdrew says why on its row, and still has Bring back", async 
     },
   ];
   const { user } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
+  await user.click(await screen.findByRole("tab", { name: /^Dismissed/ }));
   const row = within(
     within(await shownCard("Dismissed")).getByRole("listitem", {
       name: "Dana wants pricing",
     }),
   );
 
-  expect(row.getByText("Withdrawn by Atlas: You replied to Dana yourself in Gmail.")).toBeVisible();
+  expect(row.getByText("Withdrawn by Atlas")).toBeVisible();
+  expect(row.getByText("You replied to Dana yourself in Gmail.")).toBeVisible();
   expect(row.getByRole("button", { name: "Bring back" })).toBeEnabled();
 });
 
@@ -341,7 +352,8 @@ it("a Bring back the engine didn't take says so on its row, which stays", async 
   ];
   engine.attention.bringsBack = false;
   const { user } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
+  await user.click(await screen.findByRole("tab", { name: /^Dismissed/ }));
   const row = within(
     within(await shownCard("Dismissed")).getByRole("listitem", {
       name: "Email to Lee",
@@ -404,9 +416,8 @@ it("an Atlas card's set-aside toast has Undo, which brings the card back at once
   const engine = new FakeEngine();
   atlasWork(engine, "pilot", { title: "Pilot proposal", communication: "Wingtip might buy." });
   const { user } = await openMainWindow({ engine });
-  await user.click(
-    within(await shownCard("Pilot proposal")).getByRole("button", { name: "Not now" }),
-  );
+  await user.click(within(await shownCard("Pilot proposal")).getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Not now" }));
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "Pilot proposal" })).not.toBeInTheDocument(),
   );

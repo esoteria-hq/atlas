@@ -1,6 +1,5 @@
-// The pieces of a Rolodex page: a part under its label, named facts, and a fact's quiet key.
+// The pieces of a Rolodex page: a part under its bold heading, named facts, and a fact's quiet key.
 import { Fragment, type ReactNode, useId } from "react";
-import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
 
 export function PageSection({
@@ -14,12 +13,19 @@ export function PageSection({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
+    <section aria-labelledby={id} className="flex flex-col gap-2.5">
       {aside === undefined ? (
-        <SectionLabel id={id}>{label}</SectionLabel>
+        <h2 id={id} className="m-0 text-[15px] leading-snug font-bold tracking-[-0.01em] text-ink">
+          {label}
+        </h2>
       ) : (
-        <div className="flex min-h-8 items-center justify-between gap-3 border-b border-hair-2 pb-1">
-          <SectionLabel id={id}>{label}</SectionLabel>
+        <div className="flex min-h-8 items-center justify-between gap-3 border-b border-hair-2 pb-1.5">
+          <h2
+            id={id}
+            className="m-0 text-[15px] leading-snug font-bold tracking-[-0.01em] text-ink"
+          >
+            {label}
+          </h2>
           {aside}
         </div>
       )}

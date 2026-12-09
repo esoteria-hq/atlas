@@ -180,6 +180,7 @@ describe("the Slack card", () => {
       warnings.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
+    await user.click(within(card()).getByRole("textbox", { name: "Message" }));
     const words = within(card()).getByRole("textbox", { name: "Message" });
     await user.clear(words);
     await user.type(words, "Thursday works, @Priya Rao.");
@@ -202,6 +203,7 @@ describe("the Slack card", () => {
     };
     const { user } = await proposed(new FakeEngine(), here);
 
+    await user.click(within(card()).getByRole("textbox", { name: "Message" }));
     const words = within(card()).getByRole("textbox", { name: "Message" });
     await user.clear(words);
     await user.type(words, "@here Thursday works.");
@@ -218,6 +220,7 @@ describe("the Slack card", () => {
     const { user } = await proposed(engine);
 
     expect(within(card()).queryByRole("button", { name: "Edit" })).toBeNull();
+    await user.click(within(card()).getByRole("textbox", { name: "Message" }));
     const words = within(card()).getByRole("textbox", { name: "Message" });
     expect(words).toHaveValue("@channel Thursday works, @Priya Rao.");
     expect(within(card()).getAllByRole("textbox")).toHaveLength(1);

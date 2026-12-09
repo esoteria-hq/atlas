@@ -212,7 +212,7 @@ export interface StartedFrom {
 
 /** What the user reads for each way a reply, or opening a session, can fail. */
 export const ERRORS = {
-  runFailed: (why: string | null) => `Atlas couldn't finish this reply. ${why ?? ""}`.trim(),
+  runFailed: (why: string | null) => why?.trim() || "Something went wrong before Atlas finished.",
   heldOnModel: "Atlas will answer this once its model is back.",
   heldOnAllowance:
     "Your free week's AI allowance is used up. Atlas will answer this once you start a plan.",

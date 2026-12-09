@@ -6,7 +6,7 @@ import { Fragment, type ReactNode, useId, useState } from "react";
 import type { Connector, SignInProblem } from "../../api/connectors";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
-import { logoOf } from "./connector-logos";
+import { iconOf, logoOf } from "./connector-logos";
 import type { ConnectionStatus } from "./connector-words";
 import { cn } from "../../lib/utils";
 import { actsOnReturn } from "../../components/fresh-press-guard";
@@ -185,7 +185,9 @@ export function ConnectorMark({
   large?: boolean;
   small?: boolean;
 }) {
-  const logo = logoOf(c.connector ?? c.id);
+  const key = c.connector ?? c.id;
+  const logo = logoOf(key);
+  const icon = logo ? undefined : iconOf(key);
   const size = large
     ? "size-11 rounded-inset text-title"
     : small
@@ -198,6 +200,19 @@ export function ConnectorMark({
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-[50%]">
           <path d={logo.d} />
         </svg>
+      </span>
+    );
+  }
+  if (icon) {
+    return (
+      <span className={square}>
+        <img
+          src={icon}
+          alt=""
+          aria-hidden="true"
+          data-brand-icon=""
+          className="size-[62%] object-contain"
+        />
       </span>
     );
   }

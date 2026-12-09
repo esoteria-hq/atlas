@@ -63,7 +63,7 @@ from atlas.card_kinds import KINDS, CardKind
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.devices.devices import Devices
 from atlas.integrations.errors import AuthorityChanged
-from atlas.store import action_permissions, action_reviews
+from atlas.store import action_permissions, action_reviews, failed_cards
 from atlas.store import approvals as cards
 from atlas.store import email_draft_saves as stored_draft_saves
 from atlas.store import purchases as purchase_store
@@ -184,10 +184,18 @@ def dismiss(
 
 
 def bring_back(database: sqlite3.Connection, card_id: str) -> Card:
-    """The user's dismissed card waits for their yes again. Raises CardRefused when it isn't
-    dismissed, its work was stopped or changed since, or what it held was let go."""
+    """The user's dismissed card waits for their yes again (or returns as a stuck failed card
+    when it was dismissed after failing). Raises CardRefused when it isn't dismissed, its work
+    was stopped or changed since, or what it held was let go."""
     card = cards.find_card(database, card_id)
-    if card is None or card.status != "dismissed":
+    if card is None:
+        raise CardRefused("This card isn't dismissed.")
+    if card.status == "failed":
+        restored = failed_cards.undismiss(database, card_id)
+        if restored is None:
+            raise CardRefused("This card isn't dismissed.")
+        return restored
+    if card.status != "dismissed":
         raise CardRefused("This card isn't dismissed.")
     if (let_go := carrying(card.kind).let_go(card)) is not None:
         raise CardRefused(let_go)

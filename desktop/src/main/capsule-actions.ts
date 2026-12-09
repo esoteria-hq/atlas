@@ -6,7 +6,9 @@ import type { CapsuleWindow } from "./capsule";
 import type { CapsuleFront } from "./capsule-front";
 import type { Compose } from "./compose";
 import type { Dictate } from "./dictate";
-import { micSettingsUrl, soundSettingsUrl, typingSettingsUrl } from "./grants";
+import { askGrant, micSettingsUrl, soundSettingsUrl } from "./grants";
+import type { Helper } from "./helper";
+import { systemGrantPorts } from "./permissions";
 import { answer } from "./answer";
 import { capsuleEdge } from "../preload/edges/capsule";
 import type { MeetingController } from "./meetings/controller";
@@ -18,7 +20,13 @@ export function bindCapsule(
   compose: Compose,
   meetings: MeetingController,
   front: CapsuleFront | null,
+  helper: Helper,
 ): void {
+  const grants = systemGrantPorts(helper);
+  const noticeDeps: NoticeActDeps = {
+    askAccessibility: () => askGrant(grants, "accessibility"),
+    openExternal: (url) => shell.openExternal(url),
+  };
   answer(capsuleEdge, {
     sendMic: (event, mic: MicEvent) => {
       if (!capsule.owns(event.sender)) return;
@@ -35,7 +43,7 @@ export function bindCapsule(
       else if (action.kind === "reading") compose.controller.readingPressed(action.held);
       else if (action.kind === "notice-act") {
         const act = capsule.takeNoticeAct();
-        if (act) carryOutNoticeAct(act);
+        if (act) carryOutNoticeAct(act, noticeDeps);
       } else if (action.kind === "retry-dictation") dictate.controller.retryPressed();
       else if (action.kind === "close") {
         if (dictate.controller.recovering) dictate.controller.closePressed();
@@ -43,7 +51,8 @@ export function bindCapsule(
       } else if (action.kind === "copy") {
         if (dictate.controller.recovering) dictate.controller.copyPressed(action.text);
         else compose.controller.copyPressed(action.text);
-      } else if (action.kind === "meeting-answer")
+      } else if (action.kind === "insert") compose.controller.insertPressed();
+      else if (action.kind === "meeting-answer")
         void meetings.answer(action.yes).catch(() => undefined);
       else if (action.kind === "meeting-stop")
         meetings
@@ -68,16 +77,20 @@ export function bindCapsule(
   });
 }
 
-function carryOutNoticeAct(act: NoticeAct): void {
+interface NoticeActDeps {
+  askAccessibility: () => Promise<unknown>;
+  openExternal: (url: string) => Promise<void>;
+}
+
+export function carryOutNoticeAct(act: NoticeAct, deps: NoticeActDeps): void {
   if (act.does === "mic-settings") {
     const url = micSettingsUrl(process.platform);
-    if (url) void shell.openExternal(url);
+    if (url) void deps.openExternal(url);
   } else if (act.does === "sound-settings") {
     const url = soundSettingsUrl(process.platform);
-    if (url) void shell.openExternal(url);
+    if (url) void deps.openExternal(url);
   } else if (act.does === "typing-settings") {
-    const url = typingSettingsUrl(process.platform);
-    if (url) void shell.openExternal(url);
+    void deps.askAccessibility();
   } else if (act.does === "open-card" && act.card)
     showMainPage({ section: "approvals", card: act.card });
   else if (act.does === "model-settings") showMainPage({ section: "settings", tab: "model" });

@@ -2,7 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { clockWords } from "../../../shared/clock-words";
-import { ROUTINES_KEY, UPCOMING_KEY } from "../../api/routines";
+import { ROUTINES_KEY } from "../../api/routines";
 import { type SettingsRead, SETTINGS_KEY, useSettings } from "../../api/settings";
 import { useSources } from "../../api/sources";
 import { ReadFailed, Section } from "../../components/page";
@@ -104,7 +104,6 @@ function useMorningBrief() {
           was ? { ...was, morningBrief: on } : was,
         );
         void queries.invalidateQueries({ queryKey: ROUTINES_KEY });
-        void queries.invalidateQueries({ queryKey: UPCOMING_KEY });
         toast(
           on
             ? "The morning brief is on."
@@ -141,7 +140,6 @@ function MorningTime({ settings, time }: { settings: SettingsRead; time: string 
       setMorningTime(value).then(async () => {
         await queries.invalidateQueries({ queryKey: SETTINGS_KEY });
         await queries.invalidateQueries({ queryKey: ROUTINES_KEY });
-        await queries.invalidateQueries({ queryKey: UPCOMING_KEY });
         setDraft(null);
         toast("Morning brief time saved.");
       }),

@@ -26,9 +26,9 @@ afterEach(() => {
   delete document.documentElement.dataset.keyboard;
 });
 
-const today = () => screen.findByRole("region", { name: "Today" });
+const today = () => screen.findByRole("region", { name: "Updates" });
 const row = (name: RegExp) =>
-  within(screen.getByRole("region", { name: "Today" })).getByRole("button", { name });
+  within(screen.getByRole("region", { name: "Updates" })).getByRole("button", { name });
 const isRow = (element: Element | null) => !!element?.matches("[data-roving]");
 
 async function backToHome() {

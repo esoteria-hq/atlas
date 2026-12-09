@@ -33,7 +33,7 @@ import type { PaletteRow } from "./palette-rows";
 const ALSO: Partial<Record<string, string>> = {
   work: "areas business",
   memory: "Memory remembers",
-  trail: "Trail history log",
+  trail: "What Atlas did Trail history log",
 };
 
 function usePageRows(): PaletteRow[] {
@@ -156,6 +156,7 @@ function useSettingsRows(): PaletteRow[] {
       group: "Settings" as const,
       label,
       icon,
+      ...(tab === "model" ? { also: "language speech image" } : {}),
       to: { section: "settings" as const, opts: { tab } },
     })),
     {

@@ -4,6 +4,7 @@
 import { useStore } from "@nanostores/react";
 import { type ComponentProps, useState } from "react";
 import { useMailAccount } from "../../api/mail";
+import { useAccountView } from "../../api/plan";
 import { useRep } from "../../api/rep"; // allow-word: rep - the existing hook keeps its name
 import {
   DropdownMenu,
@@ -16,13 +17,13 @@ import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { needYou } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
-import { companyLine, initials } from "../rolodex/people-words";
+import { accountInitials, companyLine } from "../rolodex/people-words";
 import { ACCOUNT_MENU } from "./nav";
 import { RailIcon } from "./RailIcon";
 import { RailCount, railPlace } from "./RailRow";
 import { UPDATING, useInstallUpdate, useUpdateFoot } from "./use-update";
 
-class MenuChoice {
+export class MenuChoice {
   private key: HTMLButtonElement | null = null;
   private chosen: (() => void) | null = null;
 
@@ -61,8 +62,11 @@ export function AccountMenu({
   lost: number;
   connectors: number;
 }) {
-  const name = useRep().data?.name?.trim() || "You";
+  const userName = useRep().data?.name?.trim() ?? "";
+  const name = userName || "You";
   const mailbox = useMailAccount().data?.account ?? null;
+  const signedUpAs = useAccountView().data?.email ?? null;
+  const avatar = accountInitials(userName, mailbox ?? signedUpAs);
   const domain = mailbox ? companyLine({ email: mailbox }) : null;
   const [open, setOpen] = useState(false);
   const waiting = useUpdateFoot(folded).waiting;
@@ -77,6 +81,7 @@ export function AccountMenu({
           <AccountRow
             ref={keyRef}
             name={name}
+            avatar={avatar}
             line={lost ? "Connectors need a look" : domain}
             lost={lost > 0}
             waiting={waiting}
@@ -173,6 +178,7 @@ function AccountItems({
 
 function AccountRow({
   name,
+  avatar,
   line,
   lost,
   waiting,
@@ -181,6 +187,7 @@ function AccountRow({
   ...trigger
 }: {
   name: string;
+  avatar: string;
   line: string | null;
   lost: boolean;
   waiting: boolean;
@@ -207,7 +214,7 @@ function AccountRow({
         aria-hidden="true"
         className="relative grid size-7 flex-none place-items-center rounded-full bg-paper-3 text-[max(10px,0.6875rem)] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
       >
-        {name === "You" ? "" : initials(name)}
+        {avatar}
         {(lost || waiting) && (
           <span
             data-rail-lost-dot=""

@@ -534,3 +534,130 @@ async def test_deepseek_and_kimi_keys_are_checked_by_listing_models_and_unreache
 
     assert await own_model.check_key(PROVIDERS[name], SecretStr(key)) == "unreached"  # pyright: ignore[reportArgumentType] - names from the table
     assert providers.checks == [read, read]
+
+
+async def test_openai_transport_steps_down_and_omits_effort_when_model_refuses_it(
+    database: sqlite3.Connection, providers: FakeProviders
+) -> None:
+    import json
+    from typing import Any
+
+    import httpx2
+
+    sent_bodies: list[dict[str, Any]] = []
+    users_openai = FakeOpenAI()
+    users_openai.reply("Answered without reasoning.")
+    users_openai.reply("Second turn remembers.")
+
+    class _OpenAiOnly(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            body: dict[str, Any] = json.loads(request.content)
+            sent_bodies.append(body)
+            if "reasoning" in body:
+                return httpx2.Response(
+                    400,
+                    json={
+                        "error": {
+                            "message": (
+                                "Unsupported parameter: 'reasoning.effort' is not supported"
+                                " with this model."
+                            ),
+                            "type": "invalid_request_error",
+                            "param": "reasoning.effort",
+                        }
+                    },
+                )
+            return await users_openai.handle_async_request(request)
+
+    own_model.use_http(_OpenAiOnly())
+    model_keys.save(database, "openai", "gpt-4.1", SecretStr(OPENAI_KEY), now=NOW)
+    transport = _atlas(FakeOpenAI(), database)
+
+    req_max = replace(_request(), effort="max")
+    first = await _parts(transport, req_max)
+    second = await _parts(transport, req_max)
+
+    assert isinstance(first[-1], ModelReply) and first[-1].text == "Answered without reasoning."
+    assert isinstance(second[-1], ModelReply) and second[-1].text == "Second turn remembers."
+    # First turn tries xhigh -> high -> omitted; second turn goes straight to omitted.
+    assert [body.get("reasoning") for body in sent_bodies] == [
+        {"effort": "xhigh"},
+        {"effort": "high"},
+        None,
+        None,
+    ]
+
+
+async def test_messages_and_gemini_transports_omit_effort_when_model_refuses_it(
+    database: sqlite3.Connection,
+) -> None:
+    import json
+    from typing import Any
+
+    import httpx2
+
+    from tests.fakes.fake_model_providers import GoogleError
+
+    # Anthropic / OpenRouter Messages fallback
+    msg_bodies: list[dict[str, Any]] = []
+    fake = FakeProviders(keys={CLAUDE_KEY, "AIzaSy-test-gemini-key"})
+    fake.reply("Works without effort.")
+    fake.reply("Second turn remembers.")
+
+    class _MessagesGate(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            if request.method == "POST":
+                body: dict[str, Any] = json.loads(request.content)
+                msg_bodies.append(body)
+                if "output_config" in body and "effort" in body["output_config"]:
+                    return httpx2.Response(
+                        400,
+                        json={
+                            "type": "error",
+                            "error": {
+                                "type": "invalid_request_error",
+                                "message": "This model does not support the effort parameter.",
+                            },
+                        },
+                    )
+            return await fake.handle_async_request(request)
+
+    own_model.use_http(_MessagesGate())
+    model_keys.save(database, "anthropic", "claude-3-5-sonnet", SecretStr(CLAUDE_KEY), now=NOW)
+    transport = _atlas(FakeOpenAI(), database)
+
+    first = await _parts(transport, replace(_request(), effort="high"))
+    second = await _parts(transport, replace(_request(), effort="high"))
+    assert isinstance(first[-1], ModelReply) and first[-1].text == "Works without effort."
+    assert isinstance(second[-1], ModelReply) and second[-1].text == "Second turn remembers."
+    assert [body.get("output_config") for body in msg_bodies] == [{"effort": "high"}, None, None]
+
+    # Gemini generateContent fallback
+    gem_bodies: list[dict[str, Any]] = []
+    gem_fake = FakeProviders(keys={"AIzaSy-test-gemini-key"})
+    gem_fake.reply("Gemini works without thinkingLevel.")
+
+    class _GeminiGate(httpx2.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+            if request.method == "POST":
+                body: dict[str, Any] = json.loads(request.content)
+                gem_bodies.append(body)
+                gen = body.get("generationConfig")
+                if isinstance(gen, dict) and "thinkingConfig" in gen:
+                    return GoogleError(
+                        400, "INVALID_ARGUMENT", "Thinking level is not supported for this model."
+                    ).answer()
+            return await gem_fake.handle_async_request(request)
+
+    own_model.use_http(_GeminiGate())
+    model_keys.save(
+        database, "gemini", "gemini-2.0-flash", SecretStr("AIzaSy-test-gemini-key"), now=NOW + 1
+    )
+    gem_reply = await _parts(transport, replace(_request(), effort="high"))
+    assert isinstance(gem_reply[-1], ModelReply)
+    assert gem_reply[-1].text == "Gemini works without thinkingLevel."
+    assert [
+        isinstance(body.get("generationConfig"), dict)
+        and "thinkingConfig" in body["generationConfig"]
+        for body in gem_bodies
+    ] == [True, False]

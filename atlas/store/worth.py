@@ -19,8 +19,12 @@ def book_named(word: object) -> Book | None:
 
 type SaidBy = Literal["atlas", "rep"]
 
+_GROWING = re.compile(
+    r"expan|upsell|up-sell|upgrade|cross-?sell|add-?on",
+    re.IGNORECASE,
+)
 _KEEPING = re.compile(
-    r"renew|expan|upsell|up-sell|upgrade|cross-?sell|retention|retain|existing customer|add-?on",
+    r"renew|retention|retain|existing customer",
     re.IGNORECASE,
 )
 _SYMBOLS = {"USD": "$", "EUR": "€", "GBP": "£"}
@@ -44,6 +48,8 @@ class Worth:
 
 
 def book_of(name: str, crm_stage: str | None, *, customer: bool) -> Book:
+    if _GROWING.search(name) or (crm_stage and _GROWING.search(crm_stage)):
+        return "grow"
     if customer or _KEEPING.search(name) or (crm_stage and _KEEPING.search(crm_stage)):
         return "save"
     return "grow"

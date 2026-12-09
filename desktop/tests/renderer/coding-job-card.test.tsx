@@ -78,8 +78,8 @@ describe("the coding job card", () => {
     );
     expect(pill(card)).toHaveTextContent("Starting");
     expect(card).toHaveTextContent("On the cloud computer");
-    expect(card).toHaveTextContent("Repositorynorthwind/site");
-    expect(card).not.toHaveTextContent(/Branch|Changes|Pull request/);
+    expect(card).toHaveTextContent("northwind/site");
+    expect(card).not.toHaveTextContent(/PR ·|files/);
     expect(within(card).getByRole("button", { name: "Stop" })).toBeEnabled();
     expect(within(card).getByRole("button", { name: "Open" })).toBeEnabled();
     expect(card).not.toHaveTextContent(/Grow|Save|Answer/);
@@ -175,9 +175,9 @@ describe("the coding job card", () => {
     );
 
     await waitFor(() => expect(pill(card)).toHaveTextContent("Done"));
-    expect(card).toHaveTextContent("Branchfix/login-loop");
-    expect(card).toHaveTextContent("Changes+12 −3 · 2 files");
-    expect(card).toHaveTextContent("Pull requestOpen");
+    expect(card).toHaveTextContent("fix/login-loop");
+    expect(card).toHaveTextContent("+12 −3 · 2 files");
+    expect(card).toHaveTextContent("PR · Open");
     const link = within(card).getByRole("link", { name: "View PR" });
     expect(link).toHaveAttribute("href", PR);
     expect(link).toHaveAttribute("target", "_blank");
@@ -219,7 +219,7 @@ describe("the coding job card", () => {
   ])("says a pull request that is %s", async (state, word) => {
     await launched({ jobs: [{ state: "done", pull_request: { url: PR, state } }] });
 
-    expect(await theCard()).toHaveTextContent(`Pull request${word}`);
+    expect(await theCard()).toHaveTextContent(`PR · ${word}`);
   });
 
   it("names the user's own coding agent, their Mac and a new project, never an internal id", async () => {
@@ -230,7 +230,7 @@ describe("the coding job card", () => {
 
     expect(card.querySelector("[data-card-top]")).toHaveTextContent("Claude Code · Coding job");
     expect(card).toHaveTextContent("On your Mac");
-    expect(card).toHaveTextContent("ProjectNew project");
+    expect(card).toHaveTextContent("New project");
     expect(card).not.toHaveTextContent(/OpenCode|job-1|coding-jobs/);
   });
 
@@ -524,7 +524,7 @@ describe("the coding job card", () => {
     await launched({ jobs: [{ state: "done", changes: { added: 1742, removed: 0, files: 14 } }] });
 
     const card = await theCard();
-    expect(card).toHaveTextContent("Changes+1742 · 14 files");
+    expect(card).toHaveTextContent("+1742 · 14 files");
     expect(card).not.toHaveTextContent("−0");
   });
 
@@ -532,7 +532,7 @@ describe("the coding job card", () => {
     await launched({ jobs: [{ state: "done", changes: { added: 0, removed: 5, files: 1 } }] });
 
     const card = await theCard();
-    expect(card).toHaveTextContent("Changes−5 · 1 file");
+    expect(card).toHaveTextContent("−5 · 1 file");
     expect(card).not.toHaveTextContent("+0");
   });
 

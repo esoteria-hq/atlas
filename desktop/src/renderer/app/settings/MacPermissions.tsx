@@ -13,11 +13,7 @@ import { onWindows } from "../../lib/platform";
 import { useOffline } from "../../store/reach";
 import { Confirm, Group, OffNote, Row, ROWS, useKeptSwitch } from "./settings-parts";
 
-const GLANCES_READS =
-  "Reads the words in the window you're using as you move between apps and pages, so Atlas remembers what you saw. Never a picture, a password, a private window, or bank, payroll, health and sign-in pages.";
-
-const WAITING_FOR_ACCESSIBILITY =
-  "Glances is waiting for Accessibility. Turn Atlas on there in System Settings and it starts.";
+const WAITING_FOR_ACCESSIBILITY = "Waiting for Accessibility in System Settings.";
 
 const PRIVACY_KEY = ["mac", "glances-privacy"] as const;
 
@@ -51,54 +47,15 @@ export function MacPermissions() {
   });
   const accessibility = useAccessibility();
   const privacy = useGlancePrivacy(glances !== null);
-  if (!glances) return null;
-  const waiting = glances.on && (accessibility === "denied" || accessibility === "prompt");
-  const here = onWindows() ? "On this PC" : "On this Mac";
-  return (
-    <Group title={here}>
-      <ul className={ROWS} aria-label={here}>
-        <Row
-          anchor="glances"
-          title="Glances"
-          sub={
-            <>
-              {GLANCES_READS}
-              {waiting && (
-                <span role="status" className="mt-1.5 flex flex-wrap items-center gap-2 text-ink-2">
-                  {WAITING_FOR_ACCESSIBILITY}
-                  <Button
-                    size="sm"
-                    variant="quiet"
-                    aria-label="Open System Settings for Accessibility"
-                    onClick={() => void window.atlas.grants.openSettings("accessibility")}
-                  >
-                    Open System Settings
-                  </Button>
-                </span>
-              )}
-              <GlanceControls glancesOn={glances.on} privacy={privacy} />
-            </>
-          }
-        >
-          <Switch on={glances.on} label="Glances" disabled={glances.saving} onFlip={glances.flip} />
-        </Row>
-      </ul>
-    </Group>
-  );
-}
-
-function GlanceControls({
-  glancesOn,
-  privacy,
-}: {
-  glancesOn: boolean;
-  privacy: ReturnType<typeof useGlancePrivacy>;
-}) {
   const sources = useSources();
   const offline = useOffline();
   const [entry, setEntry] = useState("");
   const [askingClear, setAskingClear] = useState(false);
   const [clearing, setClearing] = useState(false);
+  if (!glances) return null;
+
+  const waiting = glances.on && (accessibility === "denied" || accessibility === "prompt");
+  const here = onWindows() ? "this PC" : "this Mac";
   const pausedUntil = privacy.state.pausedUntil;
 
   const addBlocked = async (event: FormEvent) => {
@@ -138,13 +95,34 @@ function GlanceControls({
   };
 
   return (
-    <div className="mt-3 flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {pausedUntil ? (
-          <>
-            <span className="text-faint text-ink-2">
-              Paused until {formatPausedUntil(pausedUntil)}
-            </span>
+    <Group title="Glances">
+      <ul className={ROWS} aria-label="Glances">
+        <Row
+          anchor="glances"
+          title={`Glances on ${here}`}
+          sub={
+            waiting ? (
+              <span role="status" className="inline-flex flex-wrap items-center gap-2 text-ink-2">
+                {WAITING_FOR_ACCESSIBILITY}
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  aria-label="Open System Settings for Accessibility"
+                  onClick={() => void window.atlas.grants.openSettings("accessibility")}
+                >
+                  Open System Settings
+                </Button>
+              </span>
+            ) : !glances.on ? (
+              "Off"
+            ) : pausedUntil ? (
+              `Paused until ${formatPausedUntil(pausedUntil)}`
+            ) : (
+              "Active"
+            )
+          }
+        >
+          {pausedUntil ? (
             <Button
               size="sm"
               variant="quiet"
@@ -153,35 +131,35 @@ function GlanceControls({
             >
               Resume Glances
             </Button>
-          </>
-        ) : (
+          ) : (
+            glances.on && (
+              <Button
+                size="sm"
+                variant="quiet"
+                disabled={privacy.saving}
+                onClick={() => void privacy.pause(60)}
+              >
+                Pause for 1 hour
+              </Button>
+            )
+          )}
           <Button
             size="sm"
-            variant="quiet"
-            disabled={!glancesOn || privacy.saving}
-            onClick={() => void privacy.pause(60)}
+            variant="ghost"
+            disabled={offline || clearing}
+            onClick={() => setAskingClear(true)}
           >
-            Pause for 1 hour
+            Clear Glances history
           </Button>
-        )}
-        <Button
-          size="sm"
-          variant="quiet"
-          disabled={offline || clearing}
-          onClick={() => setAskingClear(true)}
-        >
-          Clear Glances history
-        </Button>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <span className="text-faint text-ink-2">Never read these apps or sites</span>
-        {(privacy.state.apps.length > 0 || privacy.state.hosts.length > 0) && (
-          <div className="flex flex-wrap gap-1.5" aria-label="Blocked apps and sites">
+          <Switch on={glances.on} label="Glances" disabled={glances.saving} onFlip={glances.flip} />
+        </Row>
+        <li className="flex flex-col gap-2 px-5 py-3">
+          <span className="text-faint font-medium text-ink-3">Never read</span>
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Blocked apps and sites">
             {privacy.state.apps.map((app) => (
               <span
                 key={`app:${app}`}
-                className="inline-flex items-center gap-1 rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-2"
+                className="inline-flex items-center gap-1 rounded-full bg-paper px-2.5 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
               >
                 {app}
                 <button
@@ -197,7 +175,7 @@ function GlanceControls({
             {privacy.state.hosts.map((host) => (
               <span
                 key={`host:${host}`}
-                className="inline-flex items-center gap-1 rounded-[6px] bg-paper-3 px-2 py-0.5 text-faint text-ink-2"
+                className="inline-flex items-center gap-1 rounded-full bg-paper px-2.5 py-0.5 text-faint text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair)]"
               >
                 {host}
                 <button
@@ -210,27 +188,29 @@ function GlanceControls({
                 </button>
               </span>
             ))}
+            <form
+              onSubmit={(event) => void addBlocked(event)}
+              className="inline-flex items-center gap-1.5"
+            >
+              <input
+                value={entry}
+                onChange={(event) => setEntry(event.target.value)}
+                placeholder="App or domain…"
+                aria-label="Block app or site"
+                className="w-[150px] rounded-paper bg-paper px-2.5 py-1 text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-ink"
+              />
+              <Button
+                size="sm"
+                variant="quiet"
+                type="submit"
+                disabled={!entry.trim() || privacy.saving}
+              >
+                Block
+              </Button>
+            </form>
           </div>
-        )}
-        <form onSubmit={(event) => void addBlocked(event)} className="flex flex-wrap gap-2">
-          <input
-            value={entry}
-            onChange={(event) => setEntry(event.target.value)}
-            placeholder="App name or domain (e.g. Signal, docs.internal)"
-            aria-label="Block app or site"
-            className="min-w-[200px] flex-1 rounded-[10px] bg-paper-2 px-2.5 py-1 text-faint text-ink shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none placeholder:text-ink-3"
-          />
-          <Button
-            size="sm"
-            variant="quiet"
-            type="submit"
-            disabled={!entry.trim() || privacy.saving}
-          >
-            Block
-          </Button>
-        </form>
-      </div>
-
+        </li>
+      </ul>
       {askingClear && (
         <Confirm
           title="Clear Glances history?"
@@ -249,7 +229,7 @@ function GlanceControls({
           {offline && <OffNote waits="Clearing Glances waits" />}
         </Confirm>
       )}
-    </div>
+    </Group>
   );
 }
 

@@ -1,4 +1,4 @@
-// A Rolodex page's facts, in one bar above the page's markdown, folded to a line that sums them up.
+// A Rolodex page's inline header handles (A1) and open Details sections.
 import { Fragment, useState } from "react";
 import { flushSync } from "react-dom";
 import type {
@@ -9,8 +9,8 @@ import type {
   RolodexPage,
 } from "../../api/rolodex-pages";
 import { useRepZone } from "../../api/settings";
-import { Icon } from "../../components/icon";
 import { inSentence } from "../../lib/time";
+import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { ROVING_ROW, rovingRows } from "../../components/use-roving-list";
 import { type Fact, Facts, PageSection, present, Quiet } from "./record-parts";
@@ -53,6 +53,111 @@ function companyAt(page: RolodexPage): { site: string | null; domains: string[] 
     ?.replace(/^www\./i, "")
     .toLowerCase();
   return { site, domains: page.domains.filter((domain) => domain.toLowerCase() !== host) };
+}
+
+function linkedInUrl(handle: string): string | null {
+  const raw = handle.trim();
+  if (/^linkedin:/i.test(raw)) {
+    const rest = raw.replace(/^linkedin:/i, "").replace(/^\/+/, "");
+    return `https://www.linkedin.com/${rest}`;
+  }
+  if (/^(https?:\/\/)?(www\.)?linkedin\.com\//i.test(raw)) {
+    return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  }
+  return null;
+}
+
+function copyText(value: string) {
+  void navigator.clipboard?.writeText(value).then(
+    () => toast(`Copied ${value}`),
+    () => toast("Couldn't copy to the clipboard."),
+  );
+}
+
+interface InlineItem {
+  key: string;
+  label: string;
+  title: string;
+  run: () => void;
+}
+
+function inlineItemsOf(page: RolodexPage): InlineItem[] {
+  const items: InlineItem[] = [];
+  for (const handle of page.handles) {
+    const li = linkedInUrl(handle);
+    if (li) {
+      items.push({
+        key: handle,
+        label: "LinkedIn",
+        title: li,
+        run: () => {
+          window.atlas.links.open(li);
+        },
+      });
+    } else {
+      items.push({
+        key: handle,
+        label: handle,
+        title: `Copy ${handle}`,
+        run: () => copyText(handle),
+      });
+    }
+  }
+  const { site } = companyAt(page);
+  if (site && page.website) {
+    const url = /^https?:\/\//i.test(page.website) ? page.website : `https://${page.website}`;
+    items.push({
+      key: `site:${site}`,
+      label: site,
+      title: url,
+      run: () => {
+        window.atlas.links.open(url);
+      },
+    });
+  }
+  return items;
+}
+
+/** A1 plain inline contact handles (email, phone, LinkedIn, website) directly under the role. */
+export function InlineHandles({ page, now }: { page: RolodexPage; now: number }) {
+  const zone = useRepZone();
+  const deal = page.entry.kind === "deal" ? page.entry.deal : null;
+  const dealLine = deal
+    ? [
+        stageWord(deal.stage),
+        deal.amount !== null ? fmtAmount(deal.amount, deal.currency) : null,
+        deal.close ? `closes ${inSentence(dayOf(deal.close, now, zone))}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
+  const items = inlineItemsOf(page);
+  if (!dealLine && items.length === 0) return null;
+  return (
+    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-ink-3">
+      {dealLine && (
+        <span data-content="" className="text-ink-2">
+          {dealLine}
+        </span>
+      )}
+      {dealLine && items.length > 0 && <span aria-hidden="true">·</span>}
+      {items.map((item, i) => (
+        <Fragment key={item.key}>
+          {i > 0 && <span aria-hidden="true">·</span>}
+          <button
+            type="button"
+            data-raw="word"
+            data-content=""
+            title={item.title}
+            onClick={item.run}
+            className="-mx-1 rounded-[6px] px-1 py-0.5 text-ink-2 transition-colors hover:bg-paper hover:text-ink"
+          >
+            {item.label}
+          </button>
+        </Fragment>
+      ))}
+    </div>
+  );
 }
 
 function ShowMore({ more, onShow }: { more: number; onShow: () => void }) {
@@ -175,56 +280,8 @@ function TopFacts({
   );
 }
 
-interface SummaryPart {
-  words: string;
-  content?: boolean;
-}
-
-const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-function factsSummary(page: RolodexPage, now: number, zone: string | undefined): SummaryPart[] {
-  const { entry } = page;
-  const owe = (who: PageOwed["who"]) => page.owes.filter((owed) => owed.who === who).length;
-  const tied = tiedOf(page);
-  const { site, domains } = companyAt(page);
-  const reach = page.handles[0] ?? site ?? domains[0];
-  const deal = entry.kind === "deal" ? entry.deal : null;
-  const people = counted(page.people.length, "person", "people");
-  const parts: (SummaryPart | null)[] = [
-    deal ? { words: stageWord(deal.stage), content: true } : null,
-    deal && deal.amount !== null
-      ? { words: fmtAmount(deal.amount, deal.currency), content: true }
-      : null,
-    deal?.close
-      ? { words: `closes ${inSentence(dayOf(deal.close, now, zone))}`, content: true }
-      : null,
-    reach ? { words: reach, content: true } : null,
-    page.people.length > 0
-      ? { words: entry.kind === "company" ? `${people} at ${entry.name}` : people }
-      : null,
-    entry.kind === "topic" && page.companies.length > 0
-      ? { words: counted(page.companies.length, "company", "companies") }
-      : null,
-    entry.waiting_on_user ? { words: "They wrote last and wait on you" } : null,
-    entry.left_out ? { words: "Left out of every draft" } : null,
-    owe("user") > 0 ? { words: `You owe ${owe("user")}` } : null,
-    owe("them") > 0 ? { words: `They owe ${owe("them")}` } : null,
-    page.deals.length > 0 ? { words: counted(page.deals.length, "deal", "deals") } : null,
-    tied.length > 0
-      ? {
-          words: tied.every((link) => link.path.startsWith("people/"))
-            ? `Tied to ${counted(tied.length, "person", "people")}`
-            : `Tied to ${counted(tied.length, "page", "pages")}`,
-        }
-      : null,
-  ];
-  const said = parts.filter((part): part is SummaryPart => part !== null);
-  return said.length > 0
-    ? said
-    : [{ words: `Page updated ${inSentence(dayOf(entry.updated, now, zone))}` }];
-}
-
-export function FactsBar({
+/** Structured contact, commitment, deal, and link sections inside Details & notes. */
+export function PageDetails({
   page,
   now,
   onOpen,
@@ -233,40 +290,14 @@ export function FactsBar({
   now: number;
   onOpen: (path: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const zone = useRepZone();
   return (
-    <section aria-label="On this page" className="rounded-[10px] shadow-line">
-      <button
-        type="button"
-        {...ROVING_ROW}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex w-full min-w-0 items-center gap-3 rounded-[10px] px-4 py-3 text-left text-meta"
-      >
-        <Icon name="chev" size="xs" className={open ? "shrink-0 rotate-90" : "shrink-0"} />
-        <span className="flex-none font-medium text-ink">On this page</span>
-        <span className="min-w-0 flex-1 truncate text-ink-3">
-          {factsSummary(page, now, zone).map((part, i) => (
-            <Fragment key={part.words}>
-              {i > 0 && " · "}
-              {part.content ? <span data-content="">{part.words}</span> : part.words}
-            </Fragment>
-          ))}
-        </span>
-        <span className="flex-none text-ink-3">{open ? "Hide" : "Show"}</span>
-      </button>
-      {open && (
-        <div className="@container border-t border-hair-2 px-4 pt-4 pb-5">
-          <div className="grid gap-x-7 gap-y-6 @lg:grid-cols-2 @2xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            <TopFacts page={page} now={now} zone={zone} onOpen={onOpen} />
-            <Owes owes={page.owes} now={now} zone={zone} />
-            <Deals deals={page.deals} now={now} zone={zone} onOpen={onOpen} />
-            <TiedTo page={page} onOpen={onOpen} />
-          </div>
-        </div>
-      )}
-    </section>
+    <div className="flex flex-col gap-6">
+      <TopFacts page={page} now={now} zone={zone} onOpen={onOpen} />
+      <Owes owes={page.owes} now={now} zone={zone} />
+      <Deals deals={page.deals} now={now} zone={zone} onOpen={onOpen} />
+      <TiedTo page={page} onOpen={onOpen} />
+    </div>
   );
 }
 
@@ -277,7 +308,7 @@ function owedWords(owed: PageOwed, now: number, zone: string | undefined): strin
 
 const OWES_SHOWN = 3;
 
-function Owes({
+export function Owes({
   owes,
   now,
   zone,

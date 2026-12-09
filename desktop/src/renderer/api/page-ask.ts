@@ -56,6 +56,8 @@ export const placeOf = (page: PageRef): SuggestionPlace =>
 export interface AnsweredAsk {
   question: string;
   answer: string;
+  /** The engine session holding this page's asks, when the page keeps one. */
+  session?: string | null;
 }
 
 /** Where Atlas looked for an answer, besides the page. */

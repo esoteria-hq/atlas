@@ -30,7 +30,7 @@ import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
-import { initials } from "../rolodex";
+import { accountInitials } from "../rolodex";
 import { AtlasMailboxesSection } from "./AtlasMailboxes";
 import { SettingsFrame } from "./SettingsFrame";
 import {
@@ -43,16 +43,17 @@ import {
   OffNote,
   Row,
   ROWS,
+  Segmented,
+  StatusDot,
   VALUE,
-  ValueRow,
 } from "./settings-parts";
 
 const MAX_NAME = 60;
 
-const THEME_OPTIONS: { value: ThemeChoice; label: string; icon?: IconName }[] = [
+const THEME_OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
   { value: "system", label: "System" },
-  { value: "light", label: "Light", icon: "sun" },
-  { value: "dark", label: "Dark", icon: "moon" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 function Appearance() {
@@ -60,30 +61,14 @@ function Appearance() {
   return (
     <Group title="Appearance">
       <ul className={ROWS}>
-        <Row
-          anchor="appearance"
-          title="Theme"
-          sub="Matches your computer's setting, or stays Light or Dark."
-        >
-          <div role="radiogroup" aria-label="Theme" className="flex flex-wrap gap-1.5">
-            {THEME_OPTIONS.map((option) => {
-              const active = choice === option.value;
-              return (
-                <Button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  size="sm"
-                  variant={active ? "primary" : "quiet"}
-                  onClick={() => setTheme(option.value)}
-                >
-                  {option.icon && <Icon name={option.icon} size="xs" />}
-                  {option.label}
-                </Button>
-              );
-            })}
-          </div>
+        <Row anchor="appearance" title="Theme">
+          <Segmented
+            label="Theme"
+            value={choice}
+            options={THEME_OPTIONS}
+            size="sm"
+            onChange={setTheme}
+          />
         </Row>
       </ul>
     </Group>
@@ -102,26 +87,7 @@ export function AccountTab() {
   return (
     <SettingsFrame tab="account">
       <section aria-label="You" className={cn(BOX, "overflow-hidden")}>
-        <div className="flex items-center gap-4 px-5 py-[18px]">
-          <span
-            aria-hidden="true"
-            className="grid size-12 flex-none place-items-center rounded-full bg-paper-3 text-body font-bold text-ink-2"
-          >
-            {name ? initials(name) : ""}
-          </span>
-          <span className="flex min-w-0 flex-col gap-0.5 [&>*]:truncate">
-            <b className="text-row font-bold text-ink">{name || "You"}</b>
-            {email && <span className="text-meta text-ink-3">{email}</span>}
-          </span>
-        </div>
-        <ul className="m-0 flex list-none flex-col p-0 [&>li+li]:border-t [&>li+li]:border-hair-2">
-          <NameField key={name} name={name} fixed={!changes} />
-          {email && (
-            <ValueRow label="Email">
-              <span className="min-w-0 truncate text-body text-ink">{email}</span>
-            </ValueRow>
-          )}
-        </ul>
+        <ProfileHeader key={name} name={name} email={email} fixed={!changes} />
       </section>
       {browserAlerts && <BrowserAlerts alerts={browserAlerts} />}
       <Appearance />
@@ -137,7 +103,15 @@ export function AccountTab() {
   );
 }
 
-function NameField({ name, fixed }: { name: string; fixed: boolean }) {
+function ProfileHeader({
+  name,
+  email,
+  fixed,
+}: {
+  name: string;
+  email: string | null;
+  fixed: boolean;
+}) {
   const sources = useSources();
   const queries = useQueryClient();
   const offline = useOffline();
@@ -171,32 +145,37 @@ function NameField({ name, fixed }: { name: string; fixed: boolean }) {
     }
   };
   return (
-    <ValueRow label="Name" anchor="name">
-      <input
-        aria-label="Name"
-        aria-describedby={long ? "name-note" : undefined}
-        readOnly={readOnly}
-        title={readOnly && !fixed ? `${NOT_ANSWERED} Rename when it's back.` : undefined}
-        spellCheck={false}
-        maxLength={MAX_NAME}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={onKey}
-        onBlur={() => void save()}
-        className="peer -ml-2.5 h-9 min-w-0 flex-1 rounded-inset bg-transparent px-2.5 text-body text-ink outline-none [&:not(:read-only)]:hover:bg-paper-3 focus-visible:bg-paper focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)]"
-      />
-      {long ? (
-        <span id="name-note" className="flex-none text-faint text-ink-3">
-          {`Names can be up to ${MAX_NAME} characters.`}
+    <div data-ui-anchor="name" className="flex flex-wrap items-center gap-3.5 px-4 py-3.5">
+      <span
+        aria-hidden="true"
+        className="grid size-11 flex-none place-items-center rounded-full bg-paper-3 text-body font-bold text-ink-2"
+      >
+        {accountInitials(name, email)}
+      </span>
+      <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
+        <span className="flex items-center gap-2">
+          <input
+            aria-label="Name"
+            aria-describedby={long ? "name-note" : undefined}
+            readOnly={readOnly}
+            title={readOnly && !fixed ? `${NOT_ANSWERED} Rename when it's back.` : undefined}
+            spellCheck={false}
+            maxLength={MAX_NAME}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            onKeyDown={onKey}
+            onBlur={() => void save()}
+            className="peer -ml-2 h-8 min-w-0 flex-1 rounded-paper bg-transparent px-2 text-row font-bold text-ink outline-none [&:not(:read-only)]:hover:bg-paper-3 focus-visible:bg-paper focus-visible:shadow-[inset_0_0_0_1px_var(--color-hair)]"
+          />
+          {long && (
+            <span id="name-note" className="flex-none text-faint text-ink-3">
+              {`Names can be up to ${MAX_NAME} characters.`}
+            </span>
+          )}
         </span>
-      ) : (
-        !readOnly && (
-          <span aria-hidden="true" className="flex-none text-faint text-ink-3 peer-focus:hidden">
-            Click to change
-          </span>
-        )
-      )}
-    </ValueRow>
+        {email && <span className="truncate text-meta text-ink-3">{email}</span>}
+      </span>
+    </div>
   );
 }
 
@@ -264,7 +243,7 @@ function Devices() {
   const devices = read.data;
   const now = useMinute();
   return (
-    <Group title="Devices" sub="Where you're signed in to Atlas" anchor="signed-in-on">
+    <Group title="Devices" anchor="signed-in-on">
       {read.isPending ? (
         <Skeleton />
       ) : !devices ? (
@@ -281,7 +260,7 @@ function Devices() {
             <article
               key={d.id}
               aria-label={d.name}
-              className="flex min-h-[60px] flex-wrap items-center gap-x-3.5 gap-y-2 px-5 py-3"
+              className="flex min-h-[54px] flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3"
             >
               <Icon name={DEVICE_ICONS[d.kind ?? "desktop"]} size="m" className="text-ink-2" />
               <span className="flex min-w-[160px] flex-1 flex-col gap-0.5">
@@ -303,7 +282,11 @@ function Devices() {
                 </span>
                 <SourceMonitoring connectionId={d.id} />
               </span>
-              {d.signedInAs && !d.here && <SignOutDevice device={d} />}
+              {d.here ? (
+                <StatusDot tone="ok">Active</StatusDot>
+              ) : (
+                d.signedInAs && <SignOutDevice device={d} />
+              )}
             </article>
           ))}
         </div>

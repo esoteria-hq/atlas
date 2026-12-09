@@ -3,6 +3,7 @@
 import type {
   AtlasBalance,
   AtlasMailbox,
+  ModelProblemKind,
   RolodexChange,
   RolodexCreateResult,
   RolodexMergeResult,
@@ -73,7 +74,6 @@ import type {
   SuggestionChanges,
   RoutineToSave,
   RunAnswer,
-  Upcoming,
 } from "./routines";
 import type { ChatExtras, SessionMark } from "./chat-extras";
 import type { AccountTimeZone, BriefChanges, Device, Forgotten, SettingsRead } from "./settings";
@@ -120,9 +120,13 @@ export interface HealthAlert {
   /** The model is held because an invited guest's free week's AI allowance is used up: the line's
    * key starts a plan, which lifts it. */
   startsPlan?: boolean;
-  /** The model is held on the user's own AI: the line's key opens Settings › Language, which fixes
+  /** The model is held on the user's own AI: the line's key opens Settings › Models, which fixes
    * it. */
   opensModel?: boolean;
+  /** What class of model blocker stopped Atlas, when `kind === "model"`. */
+  modelKind?: ModelProblemKind | null;
+  /** Unix seconds when a usage limit resets, when known (`modelKind === "plan_limit"`). */
+  resetsAt?: number | null;
 }
 
 export interface AtlasSources extends VaultSources, FeedbackSources {
@@ -236,8 +240,6 @@ export interface AtlasSources extends VaultSources, FeedbackSources {
   saveRoutine(routine: RoutineToSave): Promise<string | null>;
   /** The routines Atlas suggests; none from an Atlas that suggests none. */
   routineSuggestions(): Promise<RoutineSuggestion[]>;
-  /** What runs in the user's next `days`, Atlas's own briefs included. */
-  upcomingRuns?(days: number): Promise<Upcoming>;
   /** The routines to start from, with whether the apps each needs are connected. */
   routineTemplates?(): Promise<RoutineTemplate[]>;
   /** Makes a suggestion a routine of the user's own, as it was suggested or as they changed it

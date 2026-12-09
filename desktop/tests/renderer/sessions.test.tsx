@@ -385,7 +385,7 @@ const results = () => screen.getByRole("listbox", { name: "Results" });
 const found = () =>
   within(results())
     .queryAllByRole("option")
-    .filter((option) => option.textContent?.endsWith("Chat"))
+    .filter((option) => option.getAttribute("data-group") === "Sessions")
     .map((option) => option.querySelector("[data-label]")?.textContent);
 
 describe("finding sessions in ⌘K", () => {
@@ -480,10 +480,20 @@ describe("deleting a session", () => {
 
     await menuItem("How is Acme doing?", "Delete");
     expect(screen.getByRole("alertdialog", { name: "Delete this chat?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete chat" })).toHaveAttribute(
+      "data-variant",
+      "sever",
+    );
     await user.click(screen.getByRole("button", { name: "Keep it" }));
     expect(listed()).toEqual(["Draft the Globex follow-up", "How is Acme doing?"]);
 
-    await menuItem("How is Acme doing?", "Delete");
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("button", { name: "How is Acme doing?" }),
+    });
+    const deleteItem = await screen.findByRole("menuitem", { name: "Delete" });
+    expect(deleteItem.className).toContain("text-warn");
+    await user.click(deleteItem);
     await user.click(screen.getByRole("button", { name: "Delete chat" }));
 
     await waitFor(() => expect(listed()).toEqual(["Draft the Globex follow-up"]));

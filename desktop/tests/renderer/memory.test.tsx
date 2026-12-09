@@ -405,14 +405,11 @@ describe("What Atlas knows, drawn by the same hand", () => {
     expect(document.activeElement).toHaveAttribute("data-roving");
   });
 
-  it("Everything Atlas knows is the one fold row, with its arrow, not an underlined link", async () => {
+  it("Everything Atlas knows is a quiet button in the header, not an underlined link", async () => {
     await openMemory();
     const key = await screen.findByRole("button", { name: "Everything Atlas knows" });
     expect(key.className).not.toMatch(/underline/);
-    expect(key).toHaveAttribute("data-roving");
-    expect(key.closest("li")).toHaveAttribute("data-fold-row");
-    expect(key.querySelector("div")).toHaveClass("min-h-11");
-    expect(key).toHaveTextContent("→");
+    expect(key).toBeVisible();
   });
 });
 
@@ -745,7 +742,7 @@ describe("ways into Memory", () => {
     await user.type(screen.getByRole("combobox", { name: "Search" }), "voice");
     await user.click(
       await within(screen.getByRole("listbox", { name: "Results" })).findByRole("option", {
-        name: /Your voice.*Memory$/,
+        name: /Your voice/,
       }),
     );
     expect(await screen.findByRole("article", { name: "Your voice" })).toBeInTheDocument();
@@ -765,7 +762,7 @@ describe("ways into Memory", () => {
       NOW,
     );
     const { user } = await openMainWindow({ sources: { ...memory().sources, ...trail.sources } });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await unfoldTrail(user);
     await user.click(
       await screen.findByRole("button", { name: /Priya Shah decides Acme's renewals/ }),

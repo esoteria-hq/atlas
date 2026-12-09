@@ -223,7 +223,7 @@ describe("the Approvals page", () => {
     await waitFor(() =>
       expect(
         within(screen.getByRole("region", { name: "Action updates" })).getByRole("status"),
-      ).toHaveTextContent(/^Sent · /),
+      ).toHaveTextContent(/^Sent/),
     );
     expect(screen.queryByRole("region", { name: "Decided" })).toBeNull();
     expect(waiting()).toEqual(["Invite priya@acme.com: Intro call"]);
@@ -265,7 +265,7 @@ describe("the Approvals page", () => {
     expect(await screen.findByText("Nothing is stopping Atlas.")).toBeInTheDocument();
     expect(screen.queryByText(/Atlas will bring the next thing here/)).toBeNull();
     expect(screen.getByRole("button", { name: "“What did you do today?”" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /See all in What Atlas did/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /See all in Activity/ })).toBeInTheDocument();
   });
 
   it("asks “What did you do today?” in a new chat when the empty screen's door is clicked", async () => {
@@ -275,7 +275,7 @@ describe("the Approvals page", () => {
     await user.click(door);
 
     expect((await engine.nextRun()).prompt).toBe("What did you do today?");
-    expect(screen.queryByRole("heading", { level: 1, name: "What Atlas did" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Activity" })).toBeNull();
   });
 
   it("is in the rail and palette even without a pending decision", async () => {
@@ -470,22 +470,16 @@ describe("Needs you with its approval list answering after the work list", () =>
 });
 
 describe("an email's yes", () => {
-  it("says Send, never who it reaches, however the people change", async () => {
+  it("says Send, never who it reaches, and sends edited body words", async () => {
     const { user, engine } = await openApprovals([{ ...EMAIL, yes_key: "Send to Sam" }]);
     const email = await screen.findByRole("region", { name: EMAIL.summary });
     expect(within(email).getByRole("button", { name: "Send" })).toBeEnabled();
     expect(within(email).queryByRole("button", { name: /Send to/ })).toBeNull();
+    expect(within(email).queryByRole("button", { name: "Add Cc" })).toBeNull();
+    expect(within(email).queryByRole("combobox")).toBeNull();
 
-    expect(within(email).queryByRole("combobox", { name: "Cc" })).toBeNull();
-    await user.click(within(email).getByRole("button", { name: "Add Cc" }));
-    const cc = within(email).getByRole("combobox", { name: "Cc" });
-    await user.type(cc, "priya@globex.com");
-    expect(within(email).queryByRole("button", { name: /Send to/ })).toBeNull();
-    expect(within(email).getByRole("button", { name: "Send" })).toBeEnabled();
-
-    await user.clear(cc);
-    expect(within(email).getByRole("button", { name: "Send" })).toBeEnabled();
-    await user.type(within(email).getByRole("combobox", { name: "To" }), ", lee@globex.com");
+    await user.click(within(email).getByRole("textbox", { name: "Body" }));
+    await user.type(within(email).getByRole("textbox", { name: "Body" }), " Confirmed.");
     await user.click(within(email).getByRole("button", { name: "Send" }));
     await waitFor(() =>
       expect(engine.decisions).toMatchObject([
@@ -493,7 +487,7 @@ describe("an email's yes", () => {
           approval_id: EMAIL.id,
           decision: "approve",
           by: "pressed",
-          edits: { to: ["sam@globex.com", "lee@globex.com"] },
+          edits: { body: `${EMAIL.email?.body ?? ""} Confirmed.` },
         },
       ]),
     );
@@ -563,7 +557,7 @@ describe("an email's words being written", () => {
     await user.click(within(email).getByRole("textbox", { name: "Body" }));
     const writing = () => email.querySelector("textarea[aria-label='Body']") !== null;
     expect(writing()).toBe(true);
-    const key = within(email).getByRole("button", { name: "Add Cc" });
+    const key = within(email).getByRole("button", { name: "More" });
     let writingAtClick: boolean | null = null;
     key.addEventListener("click", () => {
       writingAtClick = writing();

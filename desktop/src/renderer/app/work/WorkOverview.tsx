@@ -8,7 +8,8 @@
 // user errors the page, the first run asks for email, out of reach the box and the starts wait.
 import { useStore } from "@nanostores/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
+import { useChatExtras } from "../../api/chat-extras";
 import type { Connector } from "../../api/connectors";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
@@ -20,6 +21,7 @@ import { Page, ReadFailed, SectionLabel, Skeleton } from "../../components/page"
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { useRovingList } from "../../components/use-roving-list";
+import { DictateKey } from "../../components/voice-keys";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useKeysWait, useReachNow } from "../../store/reach";
@@ -28,7 +30,15 @@ import { logoOf } from "../connectors";
 import { ConnectMail, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
 import { KIND_ICON } from "../needs/NeedsList";
 import { MAKE_PROMPTS, piecesFrom } from "../make";
-import { startSession, useChatStores } from "../session";
+import {
+  AttachKey,
+  FileChips,
+  FileDrop,
+  startSession,
+  startSessionWithFiles,
+  useChatStores,
+  useMessageFiles,
+} from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
 import { type Area, areaById, BUSINESS, type ListedStarter, starterMark } from "./areas";
 import { useStartHere } from "./AreaBox";
@@ -139,20 +149,46 @@ export function WorkOverview() {
   );
 }
 
-/** The page's one ask box: the words start a chat about any area. */
+/** The page's one ask box: the words start a chat about any area, matching Home's ask bar. */
 function WorkBox({ disabled }: { disabled: boolean }) {
-  const { chat } = useChatStores();
+  const { chat, unsent } = useChatStores();
   const navigator = useNavigator();
+  const field = useRef<HTMLTextAreaElement | null>(null);
   const [words, setWords] = useState("");
-  const ready = !disabled && words.trim().length > 0;
-  const submit = (event: FormEvent) => {
+  const takesFiles = useChatExtras().messageFiles;
+  const files = useMessageFiles(unsent, "work");
+  const [busy, setBusy] = useState(false);
+  const ready = !disabled && (words.trim().length > 0 || (takesFiles && files.files.length > 0));
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (ready && startSession(chat, navigator, words.trim())) setWords("");
+    if (!ready || busy) return;
+    const going = takesFiles ? files.files : [];
+    if (going.length === 0) {
+      if (startSession(chat, navigator, words.trim())) setWords("");
+      return;
+    }
+    setBusy(true);
+    const went = await startSessionWithFiles(chat, navigator, words.trim(), going);
+    setBusy(false);
+    if (went.kind === "kept") {
+      if (went.why) files.keep(went.why);
+      return;
+    }
+    files.clear();
+    if (went.kind === "started") setWords("");
   };
   const placeholder = disabled ? BOX_OFFLINE : WORK.box;
   return (
-    <AskFrame onSubmit={submit}>
+    <AskFrame
+      onSubmit={(event) => void submit(event)}
+      above={takesFiles && <FileChips files={files} />}
+      attach={takesFiles && <AttachKey onFiles={files.add} disabled={disabled || busy} />}
+    >
+      {takesFiles && !disabled && (
+        <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />
+      )}
       <PromptField
+        ref={field}
         aria-label={WORK.boxName}
         data-search-field=""
         placeholder={placeholder}
@@ -160,9 +196,13 @@ function WorkBox({ disabled }: { disabled: boolean }) {
         dir="auto"
         value={words}
         onChange={(event) => setWords(event.target.value)}
+        onPaste={takesFiles && !disabled ? files.onPaste : undefined}
         className="flex-1 self-center py-2 text-base leading-6"
       />
-      <AskSend ready={ready} label={START} rest={false} />
+      {!disabled && (
+        <DictateKey onWords={(said) => setWords(words ? `${words.trimEnd()} ${said}` : said)} />
+      )}
+      <AskSend ready={ready} label={START} rest={false} busy={busy} />
     </AskFrame>
   );
 }
