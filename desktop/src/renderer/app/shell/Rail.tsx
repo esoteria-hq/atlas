@@ -26,7 +26,6 @@ import { useReadPageAhead } from "../page-reads";
 import { RailSessions } from "../session";
 import { ACCOUNT_MENU, type Destination, DAY, RECORDS } from "./nav";
 import { Keycap } from "../../components/ui/keycap";
-import { bringClear, FadeScroll } from "../../components/fade-scroll";
 import type { RailFold } from "../../store/rail-fold";
 import { AccountMenu } from "./RailMenus";
 import { RailWork } from "./RailWork";
@@ -77,12 +76,8 @@ export function Rail({
   const readAhead = useReadPageAhead();
   const middleRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const box = middleRef.current?.closest<HTMLElement>("[data-fade-scroll]");
-    if (!box) return;
-    const here = [...box.querySelectorAll<HTMLElement>(LIT_ROW)].find(
-      (row) => row.parentElement?.closest("[data-fade-scroll]") === box,
-    );
-    if (here) bringClear(box, here);
+    const here = middleRef.current?.querySelector<HTMLElement>(LIT_ROW);
+    here?.scrollIntoView?.({ block: "nearest" });
   }, [lit, fold.folded]);
   const [foldPressShield, setFoldPressShield] = useState<DOMRect | null>(null);
   const [tellingUs, setTellingUs] = useState(false);
@@ -172,21 +167,19 @@ export function Rail({
         />
       )}
       {fold.folded ? (
-        <FadeScroll
+        <div
           data-rail-middle=""
-          keepClear={LIT_ROW}
-          className="-mx-2.5 flex flex-1 scroll-pt-1 flex-col px-2.5"
+          className="-mx-2.5 flex min-h-0 flex-1 scroll-pt-1 flex-col overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <div ref={middleRef} className="flex flex-none flex-col py-1">
             {pages}
             <RailSessions folded />
           </div>
-        </FadeScroll>
+        </div>
       ) : (
-        <FadeScroll
+        <div
           data-rail-open-middle=""
-          keepClear={LIT_ROW}
-          className="-mx-2.5 flex flex-1 flex-col px-2.5"
+          className="-mx-2.5 flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <div ref={middleRef} className="flex flex-[1_0_auto] flex-col pt-1">
             {pages}
@@ -194,7 +187,7 @@ export function Rail({
               <RailSessions folded={false} />
             </div>
           </div>
-        </FadeScroll>
+        </div>
       )}
       <div
         data-rail-foot=""

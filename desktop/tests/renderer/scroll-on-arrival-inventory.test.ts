@@ -114,6 +114,7 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     'scroller.scrollTop += event.key === "ArrowDown" ? ARROW_STEP_PX : -ARROW_STEP_PX;',
     WITHIN,
   ],
+  ["app/shell/Rail.tsx", 'here?.scrollIntoView?.({ block: "nearest" });', OTHER_PANE],
   ["app/shell/lit-in-view.ts", "bringLitOnArrival(frame);", ARRIVAL],
   [
     "app/shell/lit-in-view.ts",
@@ -141,9 +142,6 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     WITHIN,
   ],
   ["components/card-details.tsx", "bringOpenedIntoView(() =>", WITHIN],
-  ["components/fade-scroll.tsx", "box.scrollTop = end - to < FADE_LENGTH ? end : to;", OTHER_PANE],
-  ["components/fade-scroll.tsx", "box.scrollTop = to < FADE_LENGTH ? 0 : to;", OTHER_PANE],
-  ["components/fade-scroll.tsx", "element.scrollTop = 0;", OTHER_PANE],
   ["components/long-list.tsx", "initialScrollIndex={start ?? undefined}", ARRIVAL],
   ["components/long-list.tsx", "list.current?.scrollToIndex({", WITHIN],
   ["components/long-list.tsx", 'row?.scrollIntoView({ block: "nearest" });', WITHIN],
