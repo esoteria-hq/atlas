@@ -59,7 +59,7 @@ Each line names the recipe that drives it in the real app
 | Inviting | Hosted only: passes Atlas on from Settings › Invite with a link or QR code | `website` |
 | Your own AI key | Runs Atlas on your Claude or ChatGPT plan, an API key (OpenAI, Anthropic, OpenRouter, DeepSeek, Kimi, Gemini), or a local model server | `settings` |
 | The website | Hosted only: the same Atlas in a browser, signed in with Google or Microsoft | `website` |
-| Tell us and a guest's week | Hosted only: Tell us in the rail sends Esoteria feedback, and invited guests get a free week | `website`, `chat` |
+| Tell us and a guest's week | Hosted only: Tell us in Settings sends Esoteria feedback, and invited guests get a free week | `website`, `chat` |
 
 Atlas also runs coding jobs (a pull request opens when the job ends) and pays for purchases the
 user approves with a passkey; both are described in `AGENTS.md`.

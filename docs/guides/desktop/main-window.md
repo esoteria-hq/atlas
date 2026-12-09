@@ -56,19 +56,18 @@ user only walked past.
   (`useToastFloor`) that a toast over it rises above, so it never covers their keys; one beside the
   toast (the message box with the side pane open) leaves it at the foot. `components/crash.tsx`
   catches a page that throws.
-  Tell us sits in the rail's foot just above the account row, open or folded, in the app and on the
-  website, but not on a Self-hosted Atlas, whose notes nobody at Esoteria reads:
-  it opens a small box (`TellUs.tsx`) where the user writes Esoteria a few words.
-  Send stays off while the box is blank and sends the note once (`feedback.send`, under one
-  request key); a sent note closes the box with the thanks toast, and one that couldn't go keeps
-  its words and offers Try again. Return makes a new line there; only Send sends.
+  Tell us sits in Settings (`settings/TellUsTab.tsx`, behind the line beside Updates on desktop and
+  at the bottom of Settings on the website), hidden on a Self-hosted Atlas, whose notes nobody at
+  Esoteria reads. Send stays off while the box is blank and sends the note once (`feedback.send`,
+  under one request key); a sent note clears the box with the thanks toast, and one that couldn't
+  go keeps its words and offers Try again. Return makes a new line there; only Send sends.
 
 - The rail (`shell/Rail.tsx`, the Work row in `RailWork.tsx`, the account menu in
   `RailMenus.tsx`), top to bottom: the brand, Search or ask (⌘K), the pages in one even column
   (the day, Home and Needs you, the Work row and the work areas under it, and the user's records,
   Calendar, Rolodex and Routines, each a group for a screen reader), then Chats, with New chat as
   the + beside the word, taking all the room left, and at the foot a new Atlas's card while one is
-  ready, Tell us, then the account row. The Work row (a briefcase) opens the Work page
+  ready, then the account row. The Work row (a briefcase) opens the Work page
   (`work/WorkOverview.tsx`); the chevron beside it (`Show or hide the areas`) shows or hides
   Sales, Marketing, Finance, Operations and Make under it, kept as the user left it
   (`store/rail-fold.ts`). Each area's row opens its page and carries the count of what needs the
