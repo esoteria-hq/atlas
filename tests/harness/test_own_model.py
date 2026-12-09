@@ -499,6 +499,52 @@ def test_a_responses_body_says_the_same_as_a_messages_request() -> None:
     assert sent["cache_control"] == {"type": "ephemeral"}
 
 
+async def test_failed_tool_results_carry_is_error_on_messages_transport(
+    fake_openai: FakeOpenAI, database: sqlite3.Connection, providers: FakeProviders
+) -> None:
+    from atlas.store.sessions import DisplayMetadata, Message, ToolCall
+
+    model_keys.save(database, "anthropic", "claude-sonnet-5-5", SecretStr(CLAUDE_KEY), now=NOW)
+    providers.reply("Handled.")
+    messages = [
+        Message("user", "Check both."),
+        Message(
+            "assistant",
+            "",
+            tool_calls=[
+                ToolCall("c-fail", "Read", '{"path": "missing.txt"}'),
+                ToolCall("c-ok", "Read", '{"path": "ok.txt"}'),
+            ],
+        ),
+        Message(
+            "tool",
+            '{"error": "not found"}',
+            tool_call_id="c-fail",
+            tool_name="Read",
+            display_metadata=DisplayMetadata(ok=False),
+        ),
+        Message(
+            "tool",
+            '{"content": "hello"}',
+            tool_call_id="c-ok",
+            tool_name="Read",
+            display_metadata=DisplayMetadata(ok=True),
+        ),
+    ]
+    request = replace(_request(), history=messages)
+
+    await _parts(_atlas(fake_openai, database), request)
+
+    _, sent = providers.requests[0]
+    results = {
+        block["tool_use_id"]: block
+        for block in sent["messages"][-1]["content"]
+        if block.get("type") == "tool_result"
+    }
+    assert results["c-fail"].get("is_error") is True
+    assert "is_error" not in results["c-ok"]
+
+
 @pytest.mark.parametrize(
     ("name", "key", "said"),
     [

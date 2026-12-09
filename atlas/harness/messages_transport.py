@@ -6,7 +6,7 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, cast
@@ -80,7 +80,11 @@ _DECLINED = "The model declined to answer this. Try asking another way."
 
 
 def messages_request(
-    body: dict[str, Any], *, effort: Effort | None, summaries: bool
+    body: dict[str, Any],
+    *,
+    effort: Effort | None,
+    summaries: bool,
+    failed_calls: Collection[str] = (),
 ) -> dict[str, Any]:
     """The Messages API request saying what the Responses API body `body` says: its instructions
     as the system prompt, its input as alternating turns (developer notes as the user's, each
@@ -91,7 +95,7 @@ def messages_request(
         "system": [
             {"type": "text", "text": body["instructions"], "cache_control": {"type": "ephemeral"}}
         ],
-        "messages": _turns(cast(list[JsonObject], body["input"])),
+        "messages": _turns(cast(list[JsonObject], body["input"]), failed_calls),
         "cache_control": {"type": "ephemeral"},
     }
     output_config: dict[str, Any] = {}
@@ -123,8 +127,8 @@ def messages_request(
     return request
 
 
-def _turns(items: list[JsonObject]) -> list[JsonObject]:
-    blocks = [block for item in items for block in _blocks(item)]
+def _turns(items: list[JsonObject], failed_calls: Collection[str] = ()) -> list[JsonObject]:
+    blocks = [block for item in items for block in _blocks(item, failed_calls)]
     turns: list[JsonObject] = []
     for role, block in blocks:
         if turns and turns[-1]["role"] == role:
@@ -140,7 +144,7 @@ def _turns(items: list[JsonObject]) -> list[JsonObject]:
     return turns
 
 
-def _blocks(item: JsonObject) -> list[tuple[str, JsonObject]]:
+def _blocks(item: JsonObject, failed_calls: Collection[str] = ()) -> list[tuple[str, JsonObject]]:
     match item:
         case {"type": "message", "role": "assistant", "content": str() as text} if text:
             return [("assistant", {"type": "text", "text": text})]
@@ -154,7 +158,13 @@ def _blocks(item: JsonObject) -> list[tuple[str, JsonObject]]:
         case {"type": "function_call", "call_id": str() as call_id, "name": str() as name}:
             return [("assistant", _tool_use(call_id, name, str(item.get("arguments") or "")))]
         case {"type": "function_call_output", "call_id": str() as call_id}:
-            result = {"type": "tool_result", "tool_use_id": call_id, "content": item["output"]}
+            result: JsonObject = {
+                "type": "tool_result",
+                "tool_use_id": call_id,
+                "content": item["output"],
+            }
+            if call_id in failed_calls:
+                result["is_error"] = True
             return [("user", result)]
         # The Messages API wants a tool turn's thinking blocks back unchanged, to the same model.
         case {"type": str() as kind} if kind in _THINKING:
@@ -276,8 +286,18 @@ class MessagesTransport:
     async def _stream(self, request: ModelRequest, heard: Heard) -> AsyncGenerator[StreamPart]:
         body = self._shape.responses_body(request)
         chosen_effort = effective_effort(request.effort, self._effort_mode)
+        failed = frozenset(
+            message.tool_call_id
+            for message in request.history
+            if message.role == "tool"
+            and message.tool_call_id
+            and message.display_metadata.ok is False
+        )
         sent = messages_request(
-            body, effort=chosen_effort, summaries=request.reasoning_summary != "none"
+            body,
+            effort=chosen_effort,
+            summaries=request.reasoning_summary != "none",
+            failed_calls=failed,
         )
         policy = config.execution_policy()
         limits = Limits.of(policy, quiet_thinking=True)
