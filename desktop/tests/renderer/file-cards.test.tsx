@@ -108,6 +108,8 @@ describe("pictures", () => {
       expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
 
       const card = within(sessionLog()).getByRole("group", { name: "acme-sales.png" });
+      expect(within(card).queryByText("acme-sales.png")).toBeNull();
+      expect(within(card).queryByText(/Image · /)).toBeNull();
       await user.click(within(card).getByRole("button", { name: "View" }));
       expect(await screen.findByRole("dialog", { name: "acme-sales.png" })).toBeInTheDocument();
       expect(
