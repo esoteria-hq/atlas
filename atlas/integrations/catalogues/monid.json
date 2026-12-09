@@ -1,0 +1,303 @@
+{
+  "source": "https://monid.ai/openapi.json",
+  "operations": [
+    {
+      "id": "get_me",
+      "method": "GET",
+      "path": "/auth/me",
+      "about": "Get the authenticated Monid user, workspace and credential scopes.",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "list_workspaces",
+      "method": "GET",
+      "path": "/auth/workspaces",
+      "about": "List the Monid workspaces this credential can access.",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_balance",
+      "method": "GET",
+      "path": "/wallet/balance",
+      "about": "Get the live Monid workspace wallet balance and held amount in USD.",
+      "reads": true,
+      "parameters": {},
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "discover",
+      "method": "POST",
+      "path": "/discover/endpoints",
+      "about": "Search read-only Monid endpoints by plain-language intent, returning ranked cards with price, tags and health.",
+      "hints": "find tools endpoints reddit youtube tiktok instagram linkedin web search scrape",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "q": "string: Natural-language search query, e.g. 'reddit subreddit posts' or 'youtube transcript'.",
+        "limit": "integer: Maximum endpoint cards to return (default 5).",
+        "category": "string: Optional category slug, e.g. 'reddit', 'youtube', 'linkedin'.",
+        "tags": "array: Optional tag filter such as ['free'] or ['no-markup'].",
+        "minScore": "number: Optional relevance score floor between 0 and 2.",
+        "includeUnavailable": "boolean: Include endpoints currently in outage (default false)."
+      },
+      "sends": {
+        "readonly": true
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["free", "promotion", "no-markup"]
+            }
+          },
+          "minScore": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "includeUnavailable": {
+            "type": "boolean"
+          }
+        },
+        "required": ["q"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "inspect",
+      "method": "POST",
+      "path": "/inspect",
+      "about": "Inspect one Monid endpoint to read its inputSchema, exact price, rate limits, health and notes before running it.",
+      "hints": "schema price limits endpoint details",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "provider": "string: Provider slug, e.g. 'sft', 'tinyfish', 'scrapecreators'.",
+        "endpoint": "string: Endpoint path, e.g. '/free/reddit/search' or '/free/youtube/transcript'."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "endpoint": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["provider", "endpoint"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "run_free",
+      "method": "POST",
+      "path": "/run",
+      "about": "Run an allowlisted $0 read-only Monid endpoint (sft/free/* Reddit, YouTube, TikTok, Instagram, LinkedIn search; tinyfish/free/* web search/fetch; apollo/mixed_people/api_search; defillama/free/*). Hard-locked to maxCost=0.",
+      "hints": "reddit subreddit posts comments youtube transcript video search tiktok instagram linkedin people web fetch free",
+      "reads": true,
+      "parameters": {},
+      "body": {
+        "provider": "string: Allowlisted free provider slug ('sft', 'tinyfish', 'defillama', 'apollo', 'keenable').",
+        "endpoint": "string: Allowlisted free endpoint path, e.g. '/free/reddit/search' or '/free/youtube/transcript'.",
+        "input": "object: Composite endpoint input matching inspect's inputSchema (optional body, queryParams, pathParams).",
+        "tag": "string: Optional run label for grouping."
+      },
+      "sends": {
+        "maxCost": 0
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "endpoint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "queryParams": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "pathParams": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "additionalProperties": false
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["provider", "endpoint"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "run_paid",
+      "method": "POST",
+      "path": "/run",
+      "about": "Run a paid read-only Monid endpoint from the user's Monid wallet, bounded by maxCost in USD. Inspect first; requires user approval.",
+      "hints": "paid scrape serpapi scrapecreators apify ahrefs dataforseo litescrape apollo enrich",
+      "reads": false,
+      "parameters": {},
+      "body": {
+        "provider": "string: Read-only provider slug from discover.",
+        "endpoint": "string: Read-only endpoint path from discover.",
+        "maxCost": "number: Maximum estimated USD cost for this run (required, > 0 and <= 25).",
+        "input": "object: Composite endpoint input matching inspect's inputSchema (optional body, queryParams, pathParams).",
+        "tag": "string: Optional run label for grouping."
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "endpoint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxCost": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 25
+          },
+          "input": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "queryParams": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "pathParams": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "additionalProperties": false
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["provider", "endpoint", "maxCost"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "get_run",
+      "method": "GET",
+      "path": "/runs/{runId}",
+      "about": "Get the status, cost and output of an asynchronous Monid run.",
+      "reads": true,
+      "parameters": {
+        "runId": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "The runId returned by a 202 Accepted run."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["runId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "stop_run",
+      "method": "POST",
+      "path": "/runs/{runId}/stop",
+      "about": "Stop an in-progress stoppable Monid run. Stopped runs are not charged.",
+      "reads": true,
+      "parameters": {
+        "runId": {
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "about": "The runId of the in-progress run to stop."
+        }
+      },
+      "body": {},
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["runId"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
