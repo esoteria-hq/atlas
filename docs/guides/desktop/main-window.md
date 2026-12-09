@@ -78,14 +78,14 @@ user only walked past.
   the user says ", waits on you" in its name. The Right arrow on the Work row shows the areas and goes
   to the first; the Left arrow on an area comes back. The account row (initials, name, its company's domain, an
   up-chevron) opens a menu upward, by a click, Return or the Up arrow: the account line (the
-  mailbox), which opens Settings' Account, then What Atlas did, Connectors, carrying the count of
+  mailbox), which opens Settings' Account, then Activity, Connectors, carrying the count of
   lost connectors that Needs you does not already say (R70), and Settings (`ACCOUNT_MENU` in
   `nav.ts`). While a connector is lost the initials wear an ink dot, the second line reads
   "Connectors need a look" and the row's name ends ", connectors need a look", so the warning is
   never only in the menu. Folded (64 px), the Work row and its areas are their icons alone, with no
   chevron, the chats one Chats mark and the account row its initials, opening its menu beside the
   rail; on a narrow window the
-  rail is the menu over the page and keeps the open rail's rows. What Atlas did, Connectors and
+  rail is the menu over the page and keeps the open rail's rows. Activity, Connectors and
   Settings are reached too from the app menu, their keys, ⌘K and other pages' links. Every menu the
   rail opens takes the dropdown's rail look (`look="rail"` on `DropdownMenuContent`: a brighter
   panel, 34 px rows in the body's size, the page the window is on lit), and the rail's icons are

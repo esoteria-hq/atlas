@@ -53,7 +53,7 @@ Each line names the recipe that drives it in the real app
 | Cloud computer | Opens a browser or an app on Atlas's own cloud computer (or local Docker) when the work needs one | `cloud-computer` |
 | Atlas's own service | Hosted only: runs a campaign itself for a user with nothing connected, on a Quote card with its price | `stackless` |
 | Suggestions | Offers what to ask next, on pages and in a new chat | `suggestions` |
-| What Atlas did | Lists everything Atlas did, made and learned, newest first | `what-atlas-did` |
+| Activity | Lists everything Atlas did, made, learned and dismissed, grouped in day cards with section tabs | `what-atlas-did` |
 | What Atlas knows | Shows what Atlas remembers about the user, to search, add to, edit or forget | `what-atlas-knows` |
 | Settings | Appearance (Light, Dark, System), Skills browser, Model, Vault, Permissions, Where Atlas runs, and more | `settings` |
 | Inviting | Hosted only: passes Atlas on from Settings › Invite with a link or QR code | `website` |
