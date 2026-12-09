@@ -79,7 +79,11 @@ export async function deliver({
     if (!active()) return null;
     await clipboard.writeText(text);
     if (!active()) return null;
-    if (!(await helper.paste(target))) return leaveOnClipboard(NOTICES.copied);
+    const pasted = await helper.paste(target);
+    if (!active()) return null;
+    if (pasted === "accessibility_denied") return leaveOnClipboard(NOTICES.noAccessibility);
+    if (pasted === "elevated_window") return leaveOnClipboard(NOTICES.elevated);
+    if (pasted !== "pasted") return leaveOnClipboard(NOTICES.copied);
     if (keep) return { outcome: "pasted" };
     setTimeout(() => {
       // The user may have copied something new meanwhile; only undo our own write.

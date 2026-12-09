@@ -3,7 +3,7 @@ import { composeBlocked, onlyTheName } from "../compose/never-look";
 import { type KeyChoices, helperChord } from "../../shared/keys";
 import { isFiniteNumber, isRecord } from "../../shared/narrow";
 import type { Capture, ComposeHelper } from "../compose/controller";
-import type { InsertResult } from "../dictate/take";
+import type { InsertResult, PasteResult } from "../dictate/take";
 import type { Front } from "../listening";
 import type { HelperClient, HelperRequest } from "./client";
 import type { HelperReply } from "./protocol";
@@ -204,8 +204,17 @@ export class Helper implements ComposeHelper {
     return "not_insertable";
   }
 
-  async paste(target?: string): Promise<boolean> {
-    return (await this.client.request({ cmd: "paste", ...(target ? { target } : {}) })).ok;
+  async paste(target?: string): Promise<PasteResult> {
+    const reply = await this.client.request({ cmd: "paste", ...(target ? { target } : {}) });
+    if (reply.ok) return "pasted";
+    if (
+      reply.error === "accessibility_denied" ||
+      reply.error === "elevated_window" ||
+      reply.error === "target_changed"
+    ) {
+      return reply.error;
+    }
+    return "failed";
   }
 
   /** What is in front for a Compose press; of a window it never looks at (never-look.ts), only the

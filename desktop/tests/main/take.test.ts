@@ -708,6 +708,24 @@ describe("a Dictate take", () => {
       act: { label: "Allow typing", does: "typing-settings" },
     });
   });
+
+  it("names the Accessibility grant when insert-text falls back to paste and paste is denied", async () => {
+    const take = harness();
+    take.helper.insertResult = "not_insertable";
+    take.helper.pasteResult = "accessibility_denied";
+    take.voice.final = async () => "Hello";
+
+    await holdAndRelease(take);
+
+    expect(take.helper.pastes).toBe(1);
+    expect(take.clipboard.text).toBe("Hello");
+    expect(take.voice.outcome).toBe("left_on_clipboard");
+    expect(take.capsule.views.at(-1)).toEqual({
+      kind: "notice",
+      text: "Copied. Atlas can't type here yet.",
+      act: { label: "Allow typing", does: "typing-settings" },
+    });
+  });
 });
 
 describe("an administrator's window on Windows", () => {
@@ -722,6 +740,23 @@ describe("an administrator's window on Windows", () => {
     await holdAndRelease(take);
 
     expect(take.helper.pastes).toBe(0);
+    expect(take.clipboard.text).toBe("Hello");
+    expect(take.voice.outcome).toBe("left_on_clipboard");
+    expect(take.capsule.views.at(-1)).toEqual({
+      kind: "notice",
+      text: "Copied. Windows won't let Atlas type here.",
+    });
+  });
+
+  it("keeps the elevated notice when insert-text falls back to paste and paste hits an elevated window", async () => {
+    const take = harness();
+    take.helper.insertResult = "not_insertable";
+    take.helper.pasteResult = "elevated_window";
+    take.voice.final = async () => "Hello";
+
+    await holdAndRelease(take);
+
+    expect(take.helper.pastes).toBe(1);
     expect(take.clipboard.text).toBe("Hello");
     expect(take.voice.outcome).toBe("left_on_clipboard");
     expect(take.capsule.views.at(-1)).toEqual({
