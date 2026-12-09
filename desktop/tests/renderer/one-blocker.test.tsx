@@ -219,16 +219,12 @@ describe("one lost connection is one blocker", () => {
     expect(drawn()).toBe(1);
   });
 
-  it("the lit card's light is its focus mark, and its Details share the foot with its words", async () => {
+  it("the live card keeps its focus outline without dotlight, and its Details share the foot with its words", async () => {
     const page = await openMainWindow({ engine: lostSlack() });
     await railTo(page.user, /^Needs you/);
     const card = await screen.findByRole("region", { name: "Slack stopped letting Atlas in" });
     await waitFor(() => expect(card.closest(".dotlight")).not.toBeNull());
-    expect(card).toHaveClass(
-      "focus-visible:outline-none",
-      "forced-colors:focus-visible:outline-2",
-      "contrast-more:focus-visible:outline-2",
-    );
+    expect(card).not.toHaveClass("focus-visible:outline-none");
     const details = within(card).getByRole("button", { name: "Details" });
     const say = card.querySelector("[data-card-say]");
     const foot = details.closest(".flex-wrap.justify-between");

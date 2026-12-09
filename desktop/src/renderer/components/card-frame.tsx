@@ -236,11 +236,6 @@ export function CardFrame({
           FRAME,
           compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3",
           id && !stop && "outline-none",
-          // Lit, its light is its focus mark: no outline round it while it holds focus, but
-          // under forced colours or more contrast, where the light may not show, the outline is
-          // drawn. Its keys, fields and rows keep their own.
-          glows &&
-            "focus-visible:outline-none contrast-more:focus-visible:outline-2 contrast-more:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid",
         )}
       >
         <CardBook value={book ?? null}>

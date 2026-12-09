@@ -280,14 +280,7 @@ export function HomeRow({
         aria-describedby={said ? described : undefined}
         aria-expanded={expanded}
         onClick={onOpen}
-        className={cn(
-          ROW_BUTTON,
-          unread && "unread-rest [&>div]:border-transparent",
-          open &&
-            lit &&
-            !plain &&
-            "focus-visible:outline-none contrast-more:focus-visible:outline-2 contrast-more:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid",
-        )}
+        className={cn(ROW_BUTTON, unread && "unread-rest [&>div]:border-transparent")}
       >
         {lead ??
           (!marked ? null : done ? (
