@@ -130,26 +130,28 @@ const drafted = (card: Partial<CapsuleCard> = {}): CapsuleView => ({
   },
 });
 
-describe("the light behind a drafted card", () => {
-  it("is ink with no dollar, the book's colour with one", () => {
+describe("the drafted card marker", () => {
+  it("marks ink with no dollar and the book's name with one, without painting a dot halo", () => {
     const { view } = openCapsule();
     view(drafted({ book: null }));
     expect(document.querySelector(".sheet-wrap")?.getAttribute("data-lit")).toBe("ink");
+    expect(document.querySelector(".sheet-light")).toBeNull();
     view(drafted({ id: "card-2", book: "grow" }));
     expect(document.querySelector(".sheet-wrap")?.getAttribute("data-lit")).toBe("grow");
+    expect(document.querySelector(".sheet-light")).toBeNull();
   });
 
-  it("never starts again for the same card sent again", () => {
+  it("keeps the card marker steady when the same card is updated", () => {
     const { view } = openCapsule();
     view(drafted());
-    const light = document.querySelector(".sheet-light");
     view(drafted({ outcome: "Changed. It waits for your yes." }));
     view(
       drafted({ confirm: { question: "Book it?", endsAt: Date.now() + 30_000, waitMs: 30_000 } }),
     );
     view(drafted({ unreached: true, outcome: "Atlas can't be reached." }));
     view(drafted());
-    expect(document.querySelector(".sheet-light")).toBe(light);
+    expect(document.querySelector(".sheet-wrap")?.getAttribute("data-lit")).toBe("ink");
+    expect(document.querySelector(".sheet-light")).toBeNull();
   });
 });
 
@@ -246,10 +248,11 @@ describe("only a card this press drafted is lit", () => {
     );
   });
 
-  it("a drafted click-only card stays lit and invites only what voice can do", () => {
+  it("a drafted click-only card stays marked and invites only what voice can do", () => {
     const { view } = openCapsule();
     view(drafted({ clickOnly: true }));
-    expect(document.querySelector(".sheet-light")).not.toBeNull();
+    expect(document.querySelector(".sheet-wrap")?.getAttribute("data-lit")).toBe("ink");
+    expect(document.querySelector(".sheet-light")).toBeNull();
     expect(document.querySelector("[data-main-key]")?.textContent).toBe("Open in Needs you");
     expect(document.querySelector("[data-invite]")?.textContent).toMatch(/and say “Not now”$/);
   });
