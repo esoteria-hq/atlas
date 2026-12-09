@@ -80,6 +80,33 @@ describe("the helper's commands", () => {
     child.reply({ ok: false, error: "helper_exited" });
     await expect(failed).resolves.toBe("failed");
   });
+
+  it("notifies accessibility-denied listeners when insert-text or paste is refused by TCC", async () => {
+    const { helper: commands, child } = helper();
+    const denied = vi.fn();
+    const unsubscribe = commands.onAccessibilityDenied(denied);
+
+    const inserted = commands.insertText({ text: "Hi" });
+    child.reply({ ok: false, error: "accessibility_denied" });
+    await inserted;
+    expect(denied).toHaveBeenCalledTimes(1);
+
+    const pasted = commands.paste();
+    child.reply({ ok: false, error: "accessibility_denied" });
+    await pasted;
+    expect(denied).toHaveBeenCalledTimes(2);
+
+    const okPaste = commands.paste();
+    child.reply({ ok: true });
+    await okPaste;
+    expect(denied).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    const afterUnsub = commands.paste();
+    child.reply({ ok: false, error: "accessibility_denied" });
+    await afterUnsub;
+    expect(denied).toHaveBeenCalledTimes(2);
+  });
   it("capture sends the press's never-look list and reads back what it saw", async () => {
     const { helper: commands, child } = helper();
 
