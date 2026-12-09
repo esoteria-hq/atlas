@@ -11,6 +11,7 @@ import { useOffline } from "../../store/reach";
 import { setViewsShown, useViewsShown } from "../../store/views-off";
 import { SHOW_VIEWS } from "../views/view-words";
 import { ConnectorActions } from "./ConnectorActions";
+import { ConnectorSkills } from "./ConnectorSkills";
 import {
   ConnectorMark,
   type Fact,
@@ -66,18 +67,22 @@ export function CustomMcpManage({
     );
   }
   const facts: Fact[] = [
-    [
-      "people",
-      "Name",
-      <NameField
-        key="name"
-        name={name}
-        saved={current.name}
-        busy={waits}
-        onName={setName}
-        onSave={() => void run("save")}
-      />,
-    ],
+    ...(!preset
+      ? ([
+          [
+            "people",
+            "Name",
+            <NameField
+              key="name"
+              name={name}
+              saved={current.name}
+              busy={waits}
+              onName={setName}
+              onSave={() => void run("save")}
+            />,
+          ],
+        ] as const)
+      : []),
     current.transport === "stdio"
       ? ["globe", "Command", [current.command ?? "", ...(current.args ?? [])].join(" ").trim()]
       : ["globe", "Address", current.url],
@@ -87,7 +92,7 @@ export function CustomMcpManage({
       current.transport === "stdio" ? "Local process" : AUTHENTICATION[current.auth],
     ],
     ...(preset ? [["spark", "From", preset.name] as const] : []),
-    ["eye", "On its own", notesCheck(preset) ?? "No background monitoring"],
+    ["eye", "Background sync", notesCheck(preset) ?? "Off"],
   ];
   return (
     <ManagePanel
@@ -123,6 +128,7 @@ export function CustomMcpManage({
       {connection.problem && (
         <SignInProblemNote problem={{ text: connection.problem, adminLink: null }} />
       )}
+      {preset && <ConnectorSkills connectorId={preset.service_id} connected />}
       <ConnectorActions
         connectionId={current.id}
         action={
@@ -145,10 +151,12 @@ export function CustomMcpManage({
       </PanelGroup>
       <PanelGroup label="Account">
         <FactRows rows={facts} />
-        <p className="m-0 text-faint text-ink-3">
-          The name is your label: Atlas hasn&apos;t checked which account the server signs in as. To
-          use another server address, add another account.
-        </p>
+        {!preset && (
+          <p className="m-0 text-faint text-ink-3">
+            The name is your label: Atlas hasn&apos;t checked which account the server signs in as.
+            To use another server address, add another account.
+          </p>
+        )}
       </PanelGroup>
       <Problem text={error} />
     </ManagePanel>

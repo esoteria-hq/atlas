@@ -80,8 +80,8 @@ describe("a custom connector's Manage panel", () => {
     ).toBeInTheDocument();
     const account = group(it, "Account");
     expect(account).toHaveTextContent("https://tools.example/mcp");
-    expect(account).toHaveTextContent("Sign in with the provider");
-    expect(account).toHaveTextContent("No background monitoring");
+    expect(account).toHaveTextContent("OAuth sign-in");
+    expect(account).toHaveTextContent("Off");
     expect(within(it).getByRole("button", { name: "Reconnect" })).toBeEnabled();
     expect(within(it).getByRole("button", { name: "Add another account" })).toBeEnabled();
     expect(within(it).getByRole("button", { name: "Disconnect" })).toHaveAttribute(

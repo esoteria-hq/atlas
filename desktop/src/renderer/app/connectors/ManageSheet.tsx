@@ -23,6 +23,7 @@ import { useOffline } from "../../store/reach";
 import { ConnectFlow, useLanded, useSignInWait } from "./ConsentSheet";
 import { ConnectorActions } from "./ConnectorActions";
 import { ConnectorAsks } from "./ConnectorAsks";
+import { ConnectorSkills } from "./ConnectorSkills";
 import {
   ConnectorMark,
   type Fact,
@@ -185,6 +186,7 @@ export function ManageSheet({
           />
         </PanelGroup>
       )}
+      <ConnectorSkills connectorId={c.connector ?? c.id} connected />
       <ConnectorActions connectionId={c.id} />
       <SourceMonitoring connectionId={c.id} />
       <Answers c={c} />
