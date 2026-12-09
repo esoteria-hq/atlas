@@ -102,3 +102,12 @@
   min-height: 400px;
   min-width: 0;
 }
+
+[data-piece-open] .file-preview-stage {
+  height: calc(100dvh - 165px);
+  min-height: 520px;
+}
+
+[data-piece-open] .file-preview-stage > :not(.pdf-reader) {
+  padding: 24px;
+}

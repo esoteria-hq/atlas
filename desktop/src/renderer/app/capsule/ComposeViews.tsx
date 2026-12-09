@@ -86,7 +86,6 @@ function SheetFrame({
   tallest,
   lit,
   settled,
-  litFor,
   sheet,
   measured,
   mirror,
@@ -98,7 +97,6 @@ function SheetFrame({
   tallest?: number;
   lit?: "ink" | "grow" | "save";
   settled?: boolean;
-  litFor?: string;
   sheet?: RefObject<HTMLDivElement | null>;
   measured?: string;
   mirror?: RefObject<HTMLSpanElement | null>;
@@ -107,7 +105,6 @@ function SheetFrame({
   const reading = useReading();
   return (
     <div className="sheet-wrap" data-lit={lit}>
-      {lit && <span key={litFor} className="sheet-light" aria-hidden="true" />}
       <div
         className="sheet"
         data-kind={kind}
@@ -195,7 +192,6 @@ function AnswerView({
       widest={sheetWidest}
       tallest={sheetTallest}
       lit={waiting ? (waiting.book ?? "ink") : undefined}
-      litFor={waiting?.id}
       settled={settled}
       writing={!whole}
     >

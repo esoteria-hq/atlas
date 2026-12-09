@@ -1,11 +1,8 @@
 // `Atlas noticed`: two tiles at most and the rest wait their turn; none drawn with none; a tile is
 // one button with no keys; pressed, one card says the sentence once with one black key; `Not now`
 // dismisses once and the tile is gone before the engine answers. Its money is the row money every
-// row ends in. `Tune` keeps what the user asks the area to bring them as the area's standing check
-// (bringing.add_check with its area), and draws once that read answers, with or without anything
-// noticed.
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+// row ends in.
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import {
@@ -16,7 +13,7 @@ import {
   noteAdded,
 } from "../../src/renderer/app/work/added-here";
 import { areaById } from "../../src/renderer/app/work/areas";
-import { Noticed, subjectsOf, TuneCard } from "../../src/renderer/app/work/Noticed";
+import { Noticed, subjectsOf } from "../../src/renderer/app/work/Noticed";
 import { draw, must } from "./board-fixtures";
 import { memoryShelf } from "./memory-shelf";
 import { engineWith, open, quiet } from "./work-fixtures";
@@ -62,115 +59,13 @@ it("draws two of three at most, with no count, and the third arrives when one is
   expect(tiles()).toHaveLength(2);
 });
 
-it("draws nothing at all with nothing noticed and no answer about what to bring", async () => {
+it("draws nothing at all with nothing noticed", async () => {
   const engine = engineWith();
-  engine.handlers["bringing.read"] = () => undefined;
   await open(engine, "Sales");
   await within(main()).findByRole("button", { name: "People to sell to" });
   expect(noticed()).toBeNull();
   expect(main().textContent).not.toContain("Atlas noticed");
-});
-
-/** Tune, beside the page's title: in the page's head, never in a section below the box. */
-const tuneKey = async () => {
-  const tune = await within(main()).findByRole("button", { name: "Tune" });
-  const title = within(main()).getByRole("heading", { level: 1 });
-  expect(tune.parentElement?.parentElement).toBe(title.parentElement?.parentElement);
-  return tune;
-};
-
-it("keeps Tune reachable with nothing noticed, beside the title, with no empty Atlas noticed", async () => {
-  const { user } = await open(engineWith(), "Marketing");
-  const tune = await tuneKey();
-  expect(noticed()).toBeNull();
-  expect(main().textContent).not.toContain("Atlas noticed");
-  await user.click(tune);
-  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
-  expect(field).toHaveValue("");
-  // Its card opens where Atlas noticed stands, at the head of the area's work.
-  expect(field.closest("[data-area-work]")).not.toBeNull();
-});
-
-it("reaches Tune by keyboard: Return opens its card, Escape closes it and gives Tune focus back", async () => {
-  const { user } = await open(engineWith(), "Marketing");
-  const tune = await tuneKey();
-  tune.focus();
-  await user.keyboard("{Enter}");
-  expect(tune).toHaveAttribute("aria-expanded", "true");
-  await user.click(
-    within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" }),
-  );
-  // The first Escape leaves the field, the next closes the card.
-  await user.keyboard("{Escape}{Escape}");
-  await waitFor(() =>
-    expect(
-      within(main()).queryByRole("textbox", { name: "Tell Atlas what to bring you here" }),
-    ).toBeNull(),
-  );
-  await waitFor(() => expect(tune).toHaveFocus());
-});
-
-it("keeps Tune beside the title when Atlas noticed something, and out of its heading", async () => {
-  const engine = engineWith();
-  engine.work.suggestions = [quiet("deals-gone-cold", "Acme pilot has gone quiet.")];
-  await open(engine, "Sales");
-  await within(main()).findByRole("button", { name: "Acme pilot has gone quiet." });
-  await tuneKey();
-  expect(within(must(noticed())).queryByRole("button", { name: "Tune" })).toBeNull();
-});
-
-it("saves what to bring here as the area's check, and shows it when Tune opens again", async () => {
-  const engine = engineWith();
-  engine.bringing.page.standing_checks = [
-    { check: "Watch for any charge over $100", area: null },
-    { check: "Deals over $50k", area: "sales" },
-  ];
-  const { user } = await open(engine, "Marketing");
-  await user.click(await within(main()).findByRole("button", { name: "Tune" }));
-  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
-  expect(field).toHaveValue("");
-  await user.type(field, "Watch Fieldline's pricing page");
-  await user.click(within(main()).getByRole("button", { name: "Save" }));
-  await waitFor(() =>
-    expect(engine.bringing.changes).toEqual([
-      {
-        method: "bringing.add_check",
-        params: { check: "Watch Fieldline's pricing page", area: "marketing" },
-      },
-    ]),
-  );
-  expect(
-    within(main()).queryByRole("textbox", { name: "Tell Atlas what to bring you here" }),
-  ).toBeNull();
-  await user.click(within(main()).getByRole("button", { name: "Tune" }));
-  expect(
-    within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" }),
-  ).toHaveValue("Watch Fieldline's pricing page");
-});
-
-it("opens Tune on the area's saved check, and saving it empty takes the check out", async () => {
-  const engine = engineWith();
-  engine.bringing.page.standing_checks = [
-    { check: "Watch Fieldline's pricing page", area: "marketing" },
-    { check: "Deals over $50k", area: "sales" },
-  ];
-  const { user } = await open(engine, "Marketing");
-  await user.click(await within(main()).findByRole("button", { name: "Tune" }));
-  const field = within(main()).getByRole("textbox", { name: "Tell Atlas what to bring you here" });
-  expect(field).toHaveValue("Watch Fieldline's pricing page");
-  await user.clear(field);
-  await user.click(within(main()).getByRole("button", { name: "Save" }));
-  await waitFor(() =>
-    expect(engine.bringing.changes).toEqual([
-      {
-        method: "bringing.remove_check",
-        params: { check: "Watch Fieldline's pricing page", area: "marketing" },
-      },
-    ]),
-  );
-  expect(engine.bringing.page.standing_checks).toEqual([
-    { check: "Deals over $50k", area: "sales" },
-  ]);
+  expect(within(main()).queryByRole("button", { name: "Tune" })).toBeNull();
 });
 
 it("closes its card with Escape and gives focus back to the tile", async () => {
@@ -288,7 +183,7 @@ it("places each finding on the page of the area the engine says, whatever its na
   cleanup();
 
   await open(engine, "Sales");
-  await within(main()).findByRole("button", { name: "Tune" });
+  await within(main()).findByRole("button", { name: "People to sell to" });
   expect(tiles()).toHaveLength(0);
 });
 
@@ -300,21 +195,6 @@ it("reads up to three people the evidence names, and none from anything else", (
   ).toEqual(["Priya Shah", "Dana Lee", "Sam Ito"]);
   expect(subjectsOf({})).toEqual([]);
   expect(subjectsOf({ subjects: [{ path: "x" }, 4] })).toEqual([]);
-});
-
-it("builds Tune's card from a fixture: the user's sentence, Cancel and Save", async () => {
-  const save = vi.fn();
-  const onClose = vi.fn();
-  render(<TuneCard brief={{ text: "Deals over $50k", save }} onClose={onClose} />);
-  expect(screen.getByText("What to bring you here")).toBeVisible();
-  const field = screen.getByRole("textbox", { name: "Tell Atlas what to bring you here" });
-  expect(field).toHaveValue("Deals over $50k");
-  const user = userEvent.setup();
-  await user.clear(field);
-  await user.type(field, "Only renewals");
-  await user.click(screen.getByRole("button", { name: "Save" }));
-  expect(save).toHaveBeenCalledWith("Only renewals");
-  expect(onClose).toHaveBeenCalled();
 });
 
 it("puts focus in the card it opens, and Escape gives it back to the tile (fix round, item 6)", async () => {

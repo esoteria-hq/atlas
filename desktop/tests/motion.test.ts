@@ -9,7 +9,6 @@ const WHILE_WORKING: Record<string, { why: string; only?: RegExp }> = {
   "wave-waking": { why: "the mic opening, about a second" },
   "sheet-dot": { why: "Compose writing, seconds" },
   "sheet-breathe": { why: "Compose's step going, seconds" },
-  "capsule-breathe": { why: "Atlas working", only: /\[data-view="working"\]/ },
 };
 
 const CLASSES_WHILE_WORKING: Record<string, string> = {

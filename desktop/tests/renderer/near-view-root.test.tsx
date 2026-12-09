@@ -60,7 +60,7 @@ const TILES: [string, () => ReactNode, string][] = [
     "PieceTile",
     () => (
       <PieceTile
-        piece={must(piecesFrom([file("f1", "Launch.pptx", "chat-m")], [])[0])}
+        piece={must(piecesFrom([file("f1", "Launch.png", "chat-m")], [])[0])}
         now={NOW}
         showSize={false}
         onOpen={() => {}}

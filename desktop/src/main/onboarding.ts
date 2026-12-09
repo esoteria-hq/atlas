@@ -7,19 +7,34 @@ import { GRANT_KEYS, type GrantKey } from "../preload/bridge";
 import { type DesktopState, readDesktopState, writeDesktopState } from "./desktop-state";
 import {
   askGrant,
+  browserCallsLapsed,
   type GrantPorts,
-  lapsed,
+  type GrantSnapshot,
+  isHelperSwitch,
+  lapsedWithAutomation,
   openGrantSettings,
-  readGrants,
+  readGrantsWithAutomation,
   rememberedAfter,
+  rememberedAutomationAfter,
+  SYSTEM_EVENTS,
   withAllowed,
+  withGrantedAutomation,
 } from "./grants";
 import { showLostGrants } from "./windows";
 import type { Helper, ScreenRecordingObservation } from "./helper/commands";
 
-const LAPSE_CHECK_MS = 4_000;
+export const LAPSE_CHECK_MS = 4_000;
+/** Mac login-at-boot starts launch before WindowServer and tccd settle; wait longer before the
+ * first lapse check so boot-time helper reads don't pull the hidden window forward falsely. */
+export const LOGIN_LAPSE_CHECK_MS = 15_000;
+/** Settle window before confirming a newly lost helper switch (`accessibility`, `input_monitoring`,
+ * `screen_recording`), guarding against transient boot or Squirrel relaunch TCC attribution lag. */
+const CONFIRM_LAPSE_MS = 2_500;
 /** Coming back to the window checks again, at most this often. */
 const RECHECK_MS = 60_000;
+
+export const initialLapseDelayMs = (openedAtLogin: boolean): number =>
+  openedAtLogin ? LOGIN_LAPSE_CHECK_MS : LAPSE_CHECK_MS;
 
 export interface OnboardingPorts {
   grants: GrantPorts;
@@ -33,6 +48,7 @@ export function createOnboarding(ports: OnboardingPorts) {
   let lost: GrantKey[] = [];
   let screenRecording: { allowed: boolean; authoritative: boolean; order: number } | null = null;
   let observation = 0;
+  let checkOrder = 0;
   const remember = (change: Partial<DesktopState>) => {
     state = { ...state, ...change };
     try {
@@ -46,9 +62,10 @@ export function createOnboarding(ports: OnboardingPorts) {
     lost = next;
     if (newlyLost) ports.showLostGrants();
   };
-  const read = async (keys?: readonly GrantKey[]) => {
+  const read = async (keys?: readonly GrantKey[]): Promise<GrantSnapshot> => {
     const began = ++observation;
-    const now = await readGrants(ports.grants, keys);
+    const snapshot = await readGrantsWithAutomation(ports.grants, keys);
+    const now = snapshot.states;
     if (now.screen_recording !== "unknown") {
       if (!screenRecording || began > screenRecording.order)
         screenRecording = {
@@ -63,7 +80,20 @@ export function createOnboarding(ports: OnboardingPorts) {
       (now.screen_recording !== "unknown" || !screenRecording.allowed)
     )
       now.screen_recording = screenRecording.allowed ? "granted" : "prompt";
-    return now;
+    return snapshot;
+  };
+  const sameList = (a: readonly string[] | undefined, b: readonly string[]) =>
+    a !== undefined && a.length === b.length && a.every((item, index) => item === b[index]);
+  const rememberSeen = (snapshot: GrantSnapshot) => {
+    const grantsSeen = withAllowed(state.grantsSeen, snapshot.states);
+    const change: Partial<DesktopState> = {};
+    if (grantsSeen.length !== state.grantsSeen.length) change.grantsSeen = grantsSeen;
+    if (Object.keys(snapshot.automation).length > 0 && grantsSeen.includes("browser_calls")) {
+      const base = state.automationSeen ?? [SYSTEM_EVENTS];
+      const automationSeen = withGrantedAutomation(base, snapshot.automation);
+      if (!sameList(state.automationSeen, automationSeen)) change.automationSeen = automationSeen;
+    }
+    if (Object.keys(change).length > 0) remember(change);
   };
   return {
     observeScreenRecording(value: ScreenRecordingObservation) {
@@ -90,10 +120,9 @@ export function createOnboarding(ports: OnboardingPorts) {
     /** Reads each permission in `keys` (every one when none are named; the rest say unknown);
      * every one allowed is remembered, to notice if macOS takes it. */
     async grants(keys?: readonly GrantKey[]) {
-      const now = await read(keys);
-      const seen = withAllowed(state.grantsSeen, now);
-      if (seen.length !== state.grantsSeen.length) remember({ grantsSeen: seen });
-      return now;
+      const snapshot = await read(keys);
+      rememberSeen(snapshot);
+      return snapshot.states;
     },
     ask: (key: GrantKey) => askGrant(ports.grants, key),
     openSettings: (key: GrantKey) => openGrantSettings(ports.grants, key),
@@ -106,20 +135,61 @@ export function createOnboarding(ports: OnboardingPorts) {
       ports.onOnboarded();
     },
     /** On a Mac that finished onboarding: the permissions lost since they were allowed; a lost one
-     * stays lost until it is back on or the user lets it go with Not now. */
+     * stays lost until it is back on or the user lets it go with Not now. Newly lost helper
+     * switches and browser Automation targets are confirmed across a second independent read after
+     * `CONFIRM_LAPSE_MS` so transient boot or update-relaunch TCC lag never triggers a false
+     * takeover. */
     async checkForLost() {
       if (!state.onboarded || ports.grants.platform !== "darwin") return;
-      const now = await read();
-      const next = lapsed(state.grantsSeen, now);
-      const seen = withAllowed(state.grantsSeen, now);
-      if (seen.length !== state.grantsSeen.length) remember({ grantsSeen: seen });
+      const myCheck = ++checkOrder;
+      const first = await read();
+      if (myCheck !== checkOrder) return;
+      const firstLost = lapsedWithAutomation(state.grantsSeen, state.automationSeen, first);
+      const unconfirmed = firstLost.filter(
+        (key) =>
+          (isHelperSwitch(key) || key === "browser_calls") &&
+          !lost.includes(key) &&
+          !(
+            key === "screen_recording" &&
+            screenRecording?.authoritative &&
+            !screenRecording.allowed
+          ),
+      );
+      let finalNow = first;
+      if (unconfirmed.length > 0) {
+        await ports.grants.wait(CONFIRM_LAPSE_MS);
+        if (myCheck !== checkOrder) return;
+        finalNow = await read();
+        if (myCheck !== checkOrder) return;
+      }
+      const next = lapsedWithAutomation(state.grantsSeen, state.automationSeen, finalNow);
+      rememberSeen(finalNow);
       reportLost(next);
     },
     /** Not now on Let Atlas back in: the ones still off are let go, so they aren't told again. */
     async letLostGo() {
-      const now = await read();
+      checkOrder += 1;
+      const snapshot = await read();
       lost = [];
-      remember({ grantsSeen: rememberedAfter(state.grantsSeen, now) });
+      const hadBrowserCalls = state.grantsSeen.includes("browser_calls");
+      const tracked = state.automationSeen ?? (hadBrowserCalls ? [SYSTEM_EVENTS] : []);
+      const keptAutomation = rememberedAutomationAfter(tracked, snapshot.automation);
+      const browserLost = browserCallsLapsed(state.grantsSeen, state.automationSeen, snapshot);
+      const nonBrowser = rememberedAfter(
+        state.grantsSeen.filter((key) => key !== "browser_calls"),
+        snapshot.states,
+      ).filter((key) => key !== "browser_calls");
+      const keepBrowserCalls = browserLost
+        ? keptAutomation.length > 0
+        : hadBrowserCalls || snapshot.states.browser_calls === "granted";
+      const grantsSeen = keepBrowserCalls ? [...nonBrowser, "browser_calls"] : nonBrowser;
+      const orderedGrants = GRANT_KEYS.filter((key) => grantsSeen.includes(key));
+      const saveAutomation =
+        state.automationSeen !== undefined || keptAutomation.length > 0 || browserLost;
+      remember({
+        grantsSeen: orderedGrants,
+        ...(saveAutomation ? { automationSeen: keptAutomation } : {}),
+      });
     },
   };
 }
@@ -133,6 +203,7 @@ export function startOnboarding(
   grants: GrantPorts,
   onOnboarded: () => void,
   observations: Pick<Helper, "onScreenRecording">,
+  openedAtLogin = false,
 ): void {
   const ready = readDesktopState().then((saved) =>
     createOnboarding({
@@ -171,6 +242,6 @@ export function startOnboarding(
     });
     if (!onboarding.isFinished()) return;
     onOnboarded();
-    setTimeout(check, LAPSE_CHECK_MS);
+    setTimeout(check, initialLapseDelayMs(openedAtLogin));
   });
 }

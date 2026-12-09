@@ -345,7 +345,7 @@ export function NeedsList({
         data-need={need.key}
         {...listKey(need.key)}
         className={cn(
-          "flex flex-col gap-3 motion-reduce:animate-none has-[.dotlight]:my-2",
+          "flex flex-col gap-3 motion-reduce:animate-none",
           closing === need.key ? "animate-close" : "animate-open",
         )}
       >

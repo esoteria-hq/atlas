@@ -41,12 +41,12 @@ it("says what was not read, and offers one key", async () => {
   ).toEqual(["Try again"]);
 });
 
-it("disables the box and Teach while Atlas can't be reached", async () => {
+it("disables the box and hides prompt chips while Atlas can't be reached", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   await openMake(engine);
   await goOffline(engine);
   await waitFor(() => expect(makeBox()).toBeDisabled());
   expect(makeBox()).toHaveAttribute("placeholder", "Atlas can't make anything until it's back.");
-  expect(screen.getByRole("button", { name: "Teach" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Your look" })).toBeNull();
 });

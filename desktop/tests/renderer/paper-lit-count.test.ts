@@ -1,4 +1,5 @@
-// The window's lit card brightens three times as it lights, then holds at its brightest.
+// The window paints no dot-matrix halo behind cards; only the floating capsule keeps its halo, and
+// Atlas working's words still stop breathing after three rounds.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -13,50 +14,14 @@ const rulesNaming = (name: string): { selector: string; body: string }[] =>
     .map(([, selector = "", body = ""]) => ({ selector: selector.trim(), body }))
     .filter(({ selector }) => selector.includes(name));
 
-describe("the lit card and the working words stop breathing", () => {
-  it("no .dotlight or .working rule animates without end", () => {
-    for (const name of [".dotlight", ".working"])
-      for (const rule of rulesNaming(name)) expect(rule.body).not.toMatch(/infinite/);
+describe("the window's dot halo is removed and working words stop breathing", () => {
+  it("paper.css defines no .dotlight visual rules or radial-gradient dot layers", () => {
+    expect(rulesNaming(".dotlight")).toEqual([]);
+    expect(css).not.toMatch(/dotlight-near|dotlight-far|--dl\b|radial-gradient/);
   });
 
-  it("the two dot-light layers play two and a half rounds and hold", () => {
-    const near = rulesNaming(".dotlight::before").find((r) => /dotlight-near/.test(r.body));
-    const far = rulesNaming(".dotlight::after").find((r) => /dotlight-far/.test(r.body));
-    expect(near?.body).toMatch(
-      /animation:\s*dotlight-near 3\.2s var\(--ease-paper\) 2\.5 forwards;/,
-    );
-    expect(far?.body).toMatch(/animation:\s*dotlight-far 3\.2s var\(--ease-paper\) 2\.5 forwards;/);
-  });
-
-  it("a light come back to is drawn at the held frame, with no breath (change 4)", () => {
-    const near = rulesNaming(".dotlight-held::before")[0]?.body ?? "";
-    const far = rulesNaming(".dotlight-held::after")[0]?.body ?? "";
-    expect(near).toMatch(/animation:\s*none/);
-    expect(near).toMatch(/opacity:\s*var\(--dl-near-held\)/);
-    expect(far).toMatch(/opacity:\s*var\(--dl-far-held\)/);
-    const dot = rulesNaming(".dotlight").find((r) => r.selector === ".dotlight")?.body ?? "";
-    expect(dot).toMatch(/--dl-near-held:\s*1;/);
-    expect(dot).toMatch(/--dl-far-held:\s*0\.3;/);
-    expect(css).toMatch(/50% \{\s*opacity: var\(--dl-near-held\);/);
-  });
-
-  it("a lit card at rest takes its book, ink with no dollar; plum is only for working", () => {
-    const dot = rulesNaming(".dotlight").find((r) => r.selector === ".dotlight")?.body ?? "";
-    expect(dot).toMatch(/--dl:\s*18, 17, 23;/);
-    const plum = rulesNaming(".dotlight").filter((r) => /--dl:\s*91, 42, 99/.test(r.body));
-    expect(plum.map((r) => r.selector)).toEqual([".dotlight-working"]);
-  });
-
-  it("under Reduce Motion the light is still at the held frame, and the Compose key still brightens it (change 3)", () => {
-    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reduced).toMatch(
-      /\.dotlight::before\s*\{\s*animation: none;\s*opacity: var\(--dl-near-held\);/,
-    );
-    expect(reduced).toMatch(
-      /\.dotlight::after\s*\{\s*animation: none;\s*opacity: var\(--dl-far-held\);/,
-    );
-    const pressing = rulesNaming("[data-pressing] .dotlight::after")[0]?.body ?? "";
-    expect(pressing).toMatch(/opacity: 1;/);
+  it("no .working rule animates without end", () => {
+    for (const rule of rulesNaming(".working")) expect(rule.body).not.toMatch(/infinite/);
   });
 
   it("Atlas working's words breathe three times", () => {

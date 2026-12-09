@@ -34,8 +34,8 @@ import { useStartStarter } from "./start";
 import { useStartOrder } from "./use-start-order";
 import { type AreaView, useAreas } from "./use-area";
 import {
-  AREA_ABOUT,
   allOf,
+  AREA_SUBTITLE,
   areaStatus,
   BOX_OFFLINE,
   FIRST_RUN,
@@ -82,11 +82,22 @@ export function WorkOverview() {
   const did = views.reduce((sum, view) => sum + view.actsThisWeek, 0);
   const status = counted ? workStatus(waiting.length, did) : null;
   return (
-    <Page title={WORK.title} measure="wide">
-      <div className="-mt-6 flex max-w-[640px] flex-col gap-2 max-[760px]:-mt-4">
-        <p className="m-0 text-lead text-ink-2">{WORK.about}</p>
-        {status && <p className="m-0 text-body text-ink-3">{status}</p>}
-      </div>
+    <Page
+      measure="wide"
+      className="gap-6"
+      head={
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1
+            tabIndex={-1}
+            className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
+          >
+            {WORK.title}
+          </h1>
+          <p className="m-0 text-body text-ink-3">{WORK.about}</p>
+          {status && <p className="m-0 text-meta text-ink-3">{status}</p>}
+        </div>
+      }
+    >
       <WorkBox disabled={disabled} />
       {firstRun && (
         <div
@@ -104,7 +115,7 @@ export function WorkOverview() {
       )}
       <section aria-labelledby="work-areas" className="@container flex flex-col gap-3">
         <SectionLabel id="work-areas">{WORK.areas}</SectionLabel>
-        <div className="grid grid-cols-1 gap-4 @[856px]:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 @[720px]:grid-cols-2">
           {BUSINESS.map((area, i) => {
             const view = views[i];
             return view ? (
@@ -234,34 +245,44 @@ function AreaCard({
     if (starter.whole && !starter.acts) startHere(starter.say, starter.id);
     else startStarter(starter, area.id);
   };
+  const subtitle = status ?? AREA_SUBTITLE[area.id];
   return (
     <article
       aria-label={area.label}
       data-work-card={area.id}
-      className="flex flex-col gap-3.5 rounded-sheet bg-paper-2 p-5 shadow-(--shadow-card)"
+      className="flex flex-col gap-3 rounded-sheet bg-paper-2 p-4 shadow-(--shadow-card)"
     >
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="grid size-10 flex-none place-items-center rounded-paper bg-ink text-paper-2"
+          className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper text-ink-2 shadow-(--shadow-line)"
         >
-          <Icon name={area.icon} />
+          <Icon name={area.icon} size="s" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="m-0 text-title font-bold text-ink">{area.label}</h3>
-          {status && <span className="text-meta text-ink-3">{status}</span>}
+          <h3 className="m-0 text-title font-medium text-ink">{area.label}</h3>
+          {subtitle && <span className="truncate text-meta text-ink-3">{subtitle}</span>}
         </div>
         {count > 0 && (
           <span
             aria-hidden="true"
             data-work-count=""
-            className="grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1.5 text-faint font-medium text-paper-2 tabular-nums"
+            className="grid h-5 min-w-5 place-items-center rounded-full bg-paper-3 px-1.5 text-faint font-medium text-ink shadow-(--shadow-line) tabular-nums"
           >
             {count}
           </span>
         )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={openArea(area)}
+          onClick={() => navigator.go(area.id)}
+        >
+          {WORK.open}
+          <Icon name="right" size="xs" />
+        </Button>
       </div>
-      <p className="m-0 text-body text-ink-2">{AREA_ABOUT[area.id]}</p>
       {running && (
         <RunningBar
           inset
@@ -271,46 +292,41 @@ function AreaCard({
         />
       )}
       {starts.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <span className="text-faint font-medium text-ink-3">{WORK.start}</span>
-          <div className="flex flex-wrap gap-1.5">
-            {starts.map((one) => (
-              <Button
-                key={one.id}
-                type="button"
-                variant="start"
-                size="sm"
-                data-work-start=""
-                aria-disabled={waits || undefined}
-                onClick={() => press(one)}
-              >
-                <Icon name={starterMark(area, one)} size="s" />
-                {one.title}
-              </Button>
-            ))}
-          </div>
+        <div className="flex flex-wrap gap-1.5">
+          {starts.map((one) => (
+            <Button
+              key={one.id}
+              type="button"
+              variant="start"
+              size="sm"
+              data-work-start=""
+              aria-disabled={waits || undefined}
+              onClick={() => press(one)}
+            >
+              <Icon name={starterMark(area, one)} size="s" />
+              {one.title}
+            </Button>
+          ))}
         </div>
       )}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5 border-t border-hair-2 pt-3">
-        <Apps apps={view.connected} />
-        <Button type="button" variant="soft" size="sm" onClick={() => navigator.go(area.id)}>
-          {openArea(area)}
-          <Icon name="right" size="xs" />
-        </Button>
-      </div>
+      {view.connected.length > 0 && (
+        <div className="mt-auto border-t border-hair-2 pt-2.5">
+          <Apps apps={view.connected} />
+        </div>
+      )}
     </article>
   );
 }
 
 /** The apps connected for an area: each one's mark, then their names. */
 function Apps({ apps }: { apps: readonly Connector[] }) {
-  if (apps.length === 0) return <span />;
+  if (apps.length === 0) return null;
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-meta text-ink-3">
+    <span className="flex min-w-0 items-center gap-1.5 text-faint text-ink-3">
       {apps.slice(0, 4).map((app) => (
         <AppLogo key={app.id} app={app} />
       ))}
-      <span className="ml-1 min-w-0 truncate">{apps.map((app) => app.name).join(", ")}</span>
+      <span className="ml-0.5 min-w-0 truncate">{apps.map((app) => app.name).join(", ")}</span>
     </span>
   );
 }
@@ -321,7 +337,7 @@ function AppLogo({ app }: { app: Connector }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid size-6 flex-none place-items-center rounded-md bg-ink text-paper-2",
+        "grid size-6 flex-none place-items-center rounded-[6px] bg-paper text-ink-2 shadow-(--shadow-line)",
         !logo && "text-label font-medium",
       )}
     >

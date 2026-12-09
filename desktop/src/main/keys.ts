@@ -23,6 +23,8 @@ import {
 
 const CHECK_MS = 5_000;
 const ALSO_EVERY_MS = 60_000;
+/** Minimum gap between fresh permission probes triggered by a helper permission denial. */
+const REFRESH_PERMISSIONS_MS = 15_000;
 
 export interface KeyWatchPorts {
   helper: { armKeys(keys?: KeyChoices): Promise<HelperReply>; readonly keysArmed: boolean };
@@ -40,6 +42,9 @@ export interface KeyWatchPorts {
   words(): KeyWords;
   changed(health: KeysHealth): void;
   log(line: string): void;
+  /** Called when arming fails with a permission denial, so main can check fresh OS grants and
+   * restart a stale helper that cached false on cold boot or update relaunch. */
+  refreshPermissions?: ((error: string) => void) | undefined;
 }
 
 /** Keeps the tap armed, and says why not while it isn't. */
@@ -55,6 +60,7 @@ export class KeyWatch {
   private chosenTaken: KeyName[] = [];
   private backupsTaken = false;
   private alsoAt = Number.NEGATIVE_INFINITY;
+  private refreshedAt = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly ports: KeyWatchPorts) {
     this.health = { ...HEALTHY, app: ports.app };
@@ -141,6 +147,14 @@ export class KeyWatch {
     this.lastError = error;
     this.strikes += 1;
     const trouble = troubleOf(error);
+    if (
+      isPermission(trouble) &&
+      this.ports.refreshPermissions &&
+      Date.now() - this.refreshedAt >= REFRESH_PERMISSIONS_MS
+    ) {
+      this.refreshedAt = Date.now();
+      this.ports.refreshPermissions(error);
+    }
     const onFn = chosen === undefined || chosen.dictate === "fn";
     if (!onFn) this.release();
     else if (!this.health.backup && !this.capturingNow) this.hold();

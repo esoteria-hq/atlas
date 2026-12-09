@@ -1,18 +1,22 @@
-// Make: the title, the make box holding focus on arrival, then what Atlas made.
+// Make: the studio header, the ask box with prompt chips, clean two-tone paper covers, and a
+// full-width focus reader when a piece is opened.
 import { useStore } from "@nanostores/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import type { CanvasSelection } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
-import { ALL_PUBLISHED_KEY, allPublishedQuery } from "../../api/published-files";
+import { ALL_PUBLISHED_KEY, allPublishedQuery, chatOf, openFile } from "../../api/published-files";
+import { useSkills } from "../../api/skills";
 import { Orb } from "../../components/orb/Orb";
 import { Page } from "../../components/page";
+import { useSaid } from "../../components/say";
 import { every, nextFrame } from "../../lib/timers";
 import { useNow } from "../../lib/use-now";
-import { useSaid } from "../../components/say";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useReach } from "../../store/reach";
+import { PieceCanvas } from "../files/PieceCanvas";
 import {
   jobWorks,
   startSession,
@@ -20,8 +24,6 @@ import {
   useSessionsWaitingOnUser,
   useTasks,
 } from "../session";
-import { useSkills } from "../../api/skills";
-import { newestOf, SiteView, useSite } from "./sites";
 import { useScreenMeta } from "../shell/screen-meta";
 import { areaLabel } from "../work";
 import { Gallery, type GalleryRead } from "./Gallery";
@@ -40,23 +42,15 @@ import {
 } from "./kinds";
 import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
 import { MakeBox, referencesOf } from "./MakeBox";
-import { aboutVersion, MAKE_WORDS, makingLine } from "./make-words";
-import { PieceView } from "./PieceView";
-import type { CanvasSelection } from "../../../contract/generated";
-import { chatOf, openFile } from "../../api/published-files";
-import { PieceCanvas } from "../files/PieceCanvas";
-import { YourLook } from "./YourLook";
-import { MAKE_READS, type MakeReads, useBrandKit, useServedKinds } from "./served";
+import { aboutVersion, MAKE_PROMPTS, MAKE_WORDS, type MakePrompt, makingLine } from "./make-words";
 import { type Piece, piecesFrom, waitingMakes } from "./pieces";
+import { PieceView } from "./PieceView";
+import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
+import { newestOf, SiteView, useSite } from "./sites";
 import { sendToPiece, startPiece } from "./start-piece";
 
-const CLICK_ONLY_WORDS = [
-  MAKE_WORDS.remove,
-  MAKE_WORDS.removeForGood,
-  MAKE_WORDS.saveToDrive,
-  MAKE_WORDS.teach,
-];
-const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive|teach)\b/i;
+const CLICK_ONLY_WORDS = [MAKE_WORDS.remove, MAKE_WORDS.removeForGood, MAKE_WORDS.saveToDrive];
+const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive)\b/i;
 
 export const MAKING_EVERY_MS = 3_000;
 
@@ -71,13 +65,13 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     (skill) => skill.name === TOOL_SKILL && skill.enabled === true && skill.problem === null,
   );
   const kinds = kindsFor(useServedKinds(reads.makeKinds), true, toolOffered);
-  const kit = useBrandKit(reads.brand);
   const [kind, setKind] = useState<MakeKind>(ANY);
   const [ratio, setRatio] = useState<Ratio>(DEFAULT_RATIO);
   const [words, setWords] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [again, setAgain] = useState<string | null>(null);
+  const [revising, setRevising] = useState(false);
   const references = referencesOf(files, setFiles, refusal, setRefusal);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -125,11 +119,12 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
 
   const reopened = useStore(navigator.$nav).opened;
   useEffect(() => {
+    if (opened) return;
     const active = document.activeElement;
     if (active && active !== document.body && active.tagName !== "MAIN" && active.closest("main"))
       return;
     field.current?.focus({ preventScroll: true });
-  }, [reopened]);
+  }, [reopened, opened]);
 
   const { refetch } = read;
   const reading = making.length > 0 || !!changing;
@@ -208,6 +203,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     );
     return made ? { acted: MAKE_WORDS.making } : false;
   });
+
   const newestPiece = pieces[0];
   useSaid([
     ...(newestPiece
@@ -232,15 +228,19 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       : []),
   ]);
 
-  const teach = () => {
-    setKind(ANY);
-    setWords(MAKE_WORDS.teachStarts);
+  const focusBoxEnd = () => {
     nextFrame(() => {
       const box = field.current;
       if (!box) return;
       box.focus();
       box.setSelectionRange(box.value.length, box.value.length);
     });
+  };
+
+  const applyPrompt = (prompt: MakePrompt) => {
+    setKind(kindById(prompt.kind, kinds));
+    setWords(prompt.words);
+    focusBoxEnd();
   };
 
   const tryAgain = (made: MadeHere) => {
@@ -270,9 +270,16 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     setPicked(null);
   };
 
+  const toggleRevise = (next?: boolean) => {
+    const target = next ?? !revising;
+    setRevising(target);
+    if (target) nextFrame(() => field.current?.focus());
+  };
+
   const open = (piece: Piece) => {
     scrollAt.current = document.querySelector("main")?.scrollTop ?? 0;
     setSelected(null);
+    setRevising(false);
     navigator.remember({ piece: piece.id });
   };
 
@@ -280,6 +287,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     navigator.remember({ piece: "" });
     setChanging(null);
     setPicked(null);
+    setRevising(false);
     nextFrame(() => {
       const main = document.querySelector("main");
       const tile = focusId
@@ -310,52 +318,114 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   };
 
   const newest = making[0];
-  return (
-    <Page
-      title={areaLabel("make")}
-      measure="wide"
-      line={newest ? <MakingLine text={makingLine(makingWord(newest.kind))} /> : undefined}
-    >
-      <MakeBox
-        kinds={kinds}
-        kind={kind}
-        onKind={setKind}
-        ratio={ratio}
-        onRatio={setRatio}
-        words={words}
-        onWords={setWords}
-        references={references}
-        onSubmit={start}
-        disabled={offline || modelOff}
-        changing={!!opened || !!site}
-        holds={site?.name ?? null}
-        fieldRef={field}
-        picked={picked}
-        onUnpick={() => setPicked(null)}
-      />
-      {opened && shownId ? (
+  const disabled = offline || modelOff;
+
+  if (opened && shownId) {
+    return (
+      <Page
+        ownTitle
+        measure="wide"
+        className="max-w-[1360px] gap-3 px-6 pt-2 pb-6 max-[760px]:px-3"
+      >
         <PieceView
           piece={opened}
           selected={shownId}
           onSelect={setSelected}
           changing={!!changing}
+          revising={revising}
+          onToggleRevise={toggleRevise}
           onClose={() => close()}
           onDeleted={deleted}
-          onAsk={() => field.current?.focus()}
+          reviseBox={
+            <MakeBox
+              kinds={kinds}
+              kind={kind}
+              onKind={setKind}
+              ratio={ratio}
+              onRatio={setRatio}
+              words={words}
+              onWords={setWords}
+              references={references}
+              onSubmit={start}
+              disabled={disabled}
+              changing
+              fieldRef={field}
+              picked={picked}
+              onUnpick={() => setPicked(null)}
+            />
+          }
           canvas={
             shownFile && (
               <PieceCanvas
                 file={openFile(shownFile)}
                 onPick={(selection) => {
                   setPicked(selection);
-                  field.current?.focus();
+                  toggleRevise(true);
                 }}
                 onReply={replyFromCanvas}
               />
             )
           }
         />
-      ) : siteId ? (
+      </Page>
+    );
+  }
+
+  return (
+    <Page
+      measure="wide"
+      head={
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1
+            tabIndex={-1}
+            className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
+          >
+            {make}
+          </h1>
+          {!siteId && (
+            <p className="m-0 text-body text-ink-3">
+              {toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
+            </p>
+          )}
+        </div>
+      }
+      line={newest ? <MakingLine text={makingLine(makingWord(newest.kind))} /> : undefined}
+    >
+      <div className="flex flex-col gap-2.5">
+        <MakeBox
+          kinds={kinds}
+          kind={kind}
+          onKind={setKind}
+          ratio={ratio}
+          onRatio={setRatio}
+          words={words}
+          onWords={setWords}
+          references={references}
+          onSubmit={start}
+          disabled={disabled}
+          changing={!!site}
+          holds={site?.name ?? null}
+          fieldRef={field}
+          picked={picked}
+          onUnpick={() => setPicked(null)}
+        />
+        {!siteId && !disabled && (
+          <div className="flex flex-wrap items-center gap-1.5" data-make-prompts="">
+            {MAKE_PROMPTS.map((prompt) => (
+              <button
+                key={prompt.label}
+                type="button"
+                data-raw="chip"
+                onClick={() => applyPrompt(prompt)}
+                className="inline-flex h-7 items-center rounded-full bg-paper px-3 text-faint font-medium text-ink-2 transition-colors duration-150 hover:bg-paper-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                {prompt.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {siteId ? (
         <SiteView site={siteId} onClose={() => closeSite(siteId)} />
       ) : (
         <Gallery
@@ -370,7 +440,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           onTryAgain={tryAgain}
         />
       )}
-      {!opened && !siteId && <YourLook kit={kit} onTeach={teach} disabled={offline || modelOff} />}
     </Page>
   );
 }

@@ -1,16 +1,14 @@
-// What Make reads from an engine newer than this window knows: `make.kinds` and `brand.get`.
+// What Make reads from an engine newer than this window knows: `make.kinds`.
 import { useQuery } from "@tanstack/react-query";
 import { RPC_ERROR_CODES } from "../../../contract/generated";
 import { EngineError } from "../../../shared/engine-client";
 import type { ServedKind } from "./kinds";
-import type { BrandKit } from "./YourLook";
 
 export interface MakeReads {
   makeKinds: (() => Promise<readonly ServedKind[]>) | null;
-  brand: (() => Promise<BrandKit | null>) | null;
 }
 
-export const MAKE_READS: MakeReads = { makeKinds: null, brand: null };
+export const MAKE_READS: MakeReads = { makeKinds: null };
 
 const absent = new Set<string>();
 
@@ -38,14 +36,4 @@ export function useServedKinds(read: MakeReads["makeKinds"]): readonly ServedKin
     queryFn: () => (read ? readServed("make.kinds", read) : Promise.resolve(null)),
   });
   return kinds.data ?? null;
-}
-
-export function useBrandKit(read: MakeReads["brand"]): BrandKit | null {
-  const kit = useQuery({
-    queryKey: ["brand-kit"],
-    enabled: !!read,
-    retry: false,
-    queryFn: () => (read ? readServed("brand.get", read) : Promise.resolve(null)),
-  });
-  return kit.data ?? null;
 }

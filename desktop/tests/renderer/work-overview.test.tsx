@@ -44,7 +44,7 @@ function stuckInSales(engine: FakeEngine, ids: readonly string[]) {
 it("with nothing waiting, says what Work is, offers one box and a card per area that opens it", async () => {
   const { user } = await open(engineWith(), "Work");
   expect(
-    within(main()).getByText(/^What Atlas does for your business, in four areas\./),
+    within(main()).getByText("Sales, marketing, finance, and operations in one place."),
   ).toBeVisible();
   expect(box()).toHaveAttribute(
     "placeholder",
@@ -57,9 +57,11 @@ it("with nothing waiting, says what Work is, offers one box and a card per area 
         .map((one) => one.getAttribute("aria-label")),
     ).toEqual(AREAS),
   );
-  expect(card("Sales")).toHaveTextContent(
-    "Finds people to sell to, writes your outreach, keeps deals moving and gets you ready for every call.",
-  );
+  expect(card("Sales")).toHaveTextContent("Deals, outreach, and buyer follow-ups.");
+  // Uniform Paper & Ink styling: chalk icon seats and medium headings, never black icon boxes.
+  expect(card("Sales").querySelector("h3")).toHaveClass("font-medium");
+  expect(card("Sales").querySelector("h3")).not.toHaveClass("font-bold");
+  expect(card("Sales").querySelector(".bg-ink")).toBeNull();
   // Three starts at most on a card, each what the area page itself offers first.
   expect(
     await within(card("Finance")).findByRole("button", { name: "Cash for the next 13 weeks" }),

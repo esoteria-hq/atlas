@@ -43,7 +43,7 @@ const DRAWN_BY: Record<string, string> = {
   thup: "app/session/AnswerKeys.tsx",
   thdn: "app/session/AnswerKeys.tsx",
   pin: "app/work/StarterTile.tsx",
-  more: "app/make/PieceView.tsx",
+  more: "components/card-more.tsx",
   plus: "app/calendar/GuestsField.tsx",
   trash: "app/routines/RoutineRows.tsx",
   stop: "app/cards/CodingJobCard.tsx",

@@ -77,7 +77,9 @@ describe("⌘K and the areas", () => {
     await user.type(within(palette()).getByRole("combobox", { name: "Search" }), "pipeline");
     const option = await within(results()).findByRole("option", { name: /Q4 pipeline review/ });
     await user.click(option);
-    expect(await screen.findByRole("heading", { level: 1, name: "Make" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Q4 pipeline review" }),
+    ).toBeVisible();
   });
 
   it("shows a piece under Made when the gallery read answers after the words were typed", async () => {
