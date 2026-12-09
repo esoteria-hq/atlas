@@ -5941,6 +5941,71 @@ export type StuckFix = "connect" | "take_over" | "try_again";
 
 export type OpenItemTracking = "active" | "paused" | "stopped";
 
+/** A stuck card whose fix opens a connector on Connectors. */
+export interface StuckConnect {
+  fix: "connect";
+  reason: string;
+  /** The connector Connect opens (a provider id, such as hubspot). */
+  connector?: string | null;
+  /** One plain sentence of what Atlas needs from the user and why. */
+  need?: string | null;
+  /** Atlas wrote the stuck card; false when the engine raised it. */
+  by_atlas?: boolean;
+}
+
+/** A stuck card whose fix hands the cloud computer to the user. */
+export interface StuckTakeOver {
+  fix: "take_over";
+  reason: string;
+  need?: string | null;
+  by_atlas?: boolean;
+}
+
+/** A stuck card whose fix runs the work again via task.continue. */
+export interface StuckTryAgain {
+  fix: "try_again";
+  reason: string;
+  need?: string | null;
+  by_atlas?: boolean;
+}
+
+export type ExecutionStuck = StuckConnect | StuckTakeOver | StuckTryAgain;
+
+/** The Open item an execution card follows and how Atlas tracks it while open. */
+export interface ExecutionOpenItem {
+  /** The Open item the card follows, by id. */
+  id: string;
+  /**
+   * How Atlas follows that item while it is open: active (Pause and Stop), paused or stopped
+   * (Resume); null when the item closed.
+   */
+  tracking?: OpenItemTracking | null;
+}
+
+/** An execution card that is neither set aside nor dismissed. */
+export interface ActiveExecution {
+  kind: "active";
+}
+
+/** An execution card set aside by the user's Not now until `until` (Unix seconds). */
+export interface SetAsideExecution {
+  kind: "set_aside";
+  /**
+   * Set aside until this moment (the next 8am in the user's time zone), when it comes back as it
+   * was.
+   */
+  until: number;
+}
+
+/** An execution card dismissed by the user or withdrawn by Atlas. */
+export interface DismissedExecution {
+  kind: "dismissed";
+  /** Why Atlas withdrew the card itself, in Atlas's words; null when the user dismissed it. */
+  withdrawn_reason?: string | null;
+}
+
+export type ExecutionDisposition = ActiveExecution | SetAsideExecution | DismissedExecution;
+
 /**
  * The work behind Atlas cards: its result card's heading (`title`)
  * and message (`communication`), its stuck reason and fix, and the approval cards and questions
@@ -5961,15 +6026,8 @@ export interface ExecutionCard {
    * own moment or its Open item's deadline, `CardEnd`); null when it needs nothing.
    */
   ends?: CardEnd | null;
-  /**
-   * The Open item the card follows, by id; null for a card no item owns (Pause and Stop act on it).
-   */
-  open_item_id?: string | null;
-  /**
-   * How Atlas follows that item while it is open: active (Pause and Stop), paused or stopped
-   * (Resume); null for a card no open item owns, or whose item closed: nothing to follow.
-   */
-  tracking?: OpenItemTracking | null;
+  /** The Open item the card follows and its tracking state; null when none owns it. */
+  open_item?: ExecutionOpenItem | null;
   /**
    * Work Atlas started itself, nobody asking: Dismiss asks the user why for a few seconds
    * (trail.dismiss_reason), and Stop bringing these is offered. False for a chat's work, a routine
@@ -5977,24 +6035,10 @@ export interface ExecutionCard {
    */
   own_work?: boolean;
   /**
-   * Why the work can't go on, in Atlas's words, while it is stuck (it then needs the user), and the
-   * one fix the engine can carry out, which every stuck card has; both null while it isn't.
+   * Why the work can't go on and the fix the engine can carry out, discriminated by `fix`; null
+   * while it isn't stuck.
    */
-  stuck_reason?: string | null;
-  stuck_fix?: StuckFix | null;
-  /** The connector Connect opens (a provider id, such as hubspot); null for any other fix. */
-  stuck_connector?: string | null;
-  /**
-   * The card's first line while it is stuck: one plain sentence of what Atlas needs from the user
-   * and why, which its main key does (`store.stuck_needs.need`), with `stuck_reason` and
-   * `communication` folded under Details; null while it isn't stuck.
-   */
-  stuck_need?: string | null;
-  /**
-   * Atlas wrote the stuck card, so `communication` is what happened before it got stuck; false when
-   * the engine raised it, whose `communication` may be an earlier result.
-   */
-  stuck_by_atlas?: boolean;
+  stuck?: ExecutionStuck | null;
   about?: CardAbout;
   /**
    * The open deal the work reaches, worked out by the engine from the Rolodex: an approval card it
@@ -6040,21 +6084,8 @@ export interface ExecutionCard {
    * dismissed or done on the screen here, and the work that asked carries on.
    */
   secure_forms?: SecureForm[];
-  /**
-   * Set aside by the user's Not now until this moment (the next 8am in their time zone), when it
-   * comes back as it was (sooner, and told, when its work needs them afresh); null while it isn't.
-   */
-  set_aside_until?: number | null;
-  /**
-   * Removed for good by the user's Dismiss, or withdrawn by Atlas; What Atlas did can bring it back
-   * (trail.bring_back).
-   */
-  dismissed?: boolean;
-  /**
-   * Why Atlas withdrew the card itself, in Atlas's words (its ask was already done or no longer
-   * applied); null when the user dismissed it or it isn't dismissed.
-   */
-  withdrawn_reason?: string | null;
+  /** Whether this card is active, set aside until a time, or dismissed/withdrawn. */
+  disposition: ExecutionDisposition;
   /** The card's heading: Atlas's for its result, else its question's, else the routine's name. */
   title: string;
   scheduled_at: number;

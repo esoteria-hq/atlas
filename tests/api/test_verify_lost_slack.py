@@ -90,8 +90,8 @@ def test_lost_slack_seed_is_turned_back_at_the_provider_and_raises_its_real_conn
 
     until(lambda: bool(reconnect_cards()))
     [stuck] = reconnect_cards()
-    assert stuck["stuck_fix"] == "connect"
-    assert stuck["stuck_connector"] == "slack"
+    assert stuck["stuck"]["fix"] == "connect"
+    assert stuck["stuck"]["connector"] == "slack"
     assert not [
         task
         for task in rpc.call("task.list")["tasks"]

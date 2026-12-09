@@ -68,8 +68,8 @@ def test_lost_access_holds_the_work_on_one_stuck_card_and_connecting_again_resum
     [card] = until(lambda: stuck(rpc))
     assert card["title"] == "Google stopped letting Atlas in"
     assert card["needs_you"] is True
-    assert "Connect it again" in card["stuck_reason"]
-    assert (card["stuck_fix"], card["stuck_connector"]) == ("connect", "google")
+    assert "Connect it again" in card["stuck"]["reason"]
+    assert (card["stuck"]["fix"], card["stuck"]["connector"]) == ("connect", "google")
     assert card["communication"] is None
     assert card["task"]["wait_reason"] == "connect"
     held = until(
@@ -111,11 +111,11 @@ def test_a_lost_custom_connection_s_card_calls_it_by_the_name_the_user_gave_it(
 
     [card] = until(lambda: stuck(rpc))
     assert card["title"] == "Company CRM stopped letting Atlas in"
-    assert card["stuck_need"] == "Reconnect Company CRM so Atlas can read and act there again."
-    assert card["stuck_reason"].startswith("Company CRM no longer accepts Atlas's sign-in")
-    assert "Custom MCP" not in f"{card['title']} {card['stuck_need']} {card['stuck_reason']}"
+    assert card["stuck"]["need"] == "Reconnect Company CRM so Atlas can read and act there again."
+    assert card["stuck"]["reason"].startswith("Company CRM no longer accepts Atlas's sign-in")
+    assert "Custom MCP" not in f"{card['title']} {card['stuck']['need']} {card['stuck']['reason']}"
     assert card["about"]["item"]["app"] == "Company CRM"
-    assert (card["stuck_fix"], card["stuck_connector"]) == ("connect", "custom_mcp")
+    assert (card["stuck"]["fix"], card["stuck"]["connector"]) == ("connect", "custom_mcp")
     with closing(db.connect()) as database:
         told = database.execute(
             "SELECT heading FROM task_notifications WHERE task_id=?", (card["id"],)
@@ -158,11 +158,12 @@ def test_a_source_that_stays_interrupted_is_stuck_until_it_answers_again(
     [card] = until(lambda: stuck(rpc))
     assert card["title"] == "Atlas stopped watching Gmail"
     assert card["needs_you"] is True
-    assert "Try again checks it now" in card["stuck_reason"]
-    assert card["stuck_need"] == (
+    assert "Try again checks it now" in card["stuck"]["reason"]
+    assert card["stuck"]["need"] == (
         "Press Try again so Atlas checks Google now; it keeps trying by itself meanwhile."
     )
-    assert (card["stuck_fix"], card["stuck_connector"]) == ("try_again", None)
+    assert card["stuck"]["fix"] == "try_again"
+    assert "connector" not in card["stuck"]
     assert notifications_of(card["id"]) == 1
 
     fake_google.heal_gmail("rep@acme.com")
@@ -190,7 +191,7 @@ def test_a_stopped_connection_card_stays_off_while_its_trouble_holds(
     passes.wait()
     assert stuck(rpc) == []
     stopped = rpc.call("execution.get", {"task_id": card["id"]})["card"]
-    assert (stopped["stuck_reason"], stopped["needs_you"]) == (None, False)
+    assert (stopped["stuck"], stopped["needs_you"]) == (None, False)
     assert notifications_of(card["id"]) == 1
 
 

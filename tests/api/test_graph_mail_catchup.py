@@ -283,7 +283,7 @@ def test_a_restart_gives_an_interrupted_mailbox_its_quiet_retries_again_before_a
 
         clock.now += timedelta(minutes=16)
         [card] = until(lambda: stopped_watching(rpc))
-        assert "Try again checks it now" in card["stuck_reason"]
+        assert "Try again checks it now" in card["stuck"]["reason"]
 
 
 def stopped_watching(rpc: Rpc) -> list[dict[str, Any]]:

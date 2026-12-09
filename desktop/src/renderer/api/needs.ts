@@ -126,7 +126,7 @@ export function chatWaitKind(task: TaskView): NeedKind | null {
 export const isBlocker = (need: Need): need is Extract<Need, { from: "work" }> =>
   need.from === "work" &&
   need.work.origin.kind === "connection" &&
-  need.work.stuck_fix === "connect";
+  need.work.stuck?.fix === "connect";
 
 function holderOf(
   part: CardPart,
@@ -139,7 +139,9 @@ function holderOf(
   if (lost?.fix !== "Reconnect") return undefined;
   const holders = blockers.filter(
     (blocker) =>
-      blocker.work.stuck_connector === lost.app.connector && blocker.work.origin.id === lost.app.id,
+      blocker.work.stuck?.fix === "connect" &&
+      blocker.work.stuck.connector === lost.app.connector &&
+      blocker.work.origin.id === lost.app.id,
   );
   return holders.length === 1 ? holders[0]?.key : undefined;
 }

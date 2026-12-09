@@ -56,8 +56,7 @@ it("a card a notice opened leaves focus on the rail key the user moved to while 
     {
       title: "Atlas can't keep up: second-job",
       needs_you: true,
-      stuck_reason: "Atlas has failed at this for a day.",
-      stuck_fix: "try_again",
+      stuck: { fix: "try_again", reason: "Atlas has failed at this for a day." },
     },
     { status: "failed" },
   );

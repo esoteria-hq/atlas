@@ -371,8 +371,7 @@ describe("on Home", () => {
       {
         title: "Atlas can't read the pilot thread",
         needs_you: true,
-        stuck_reason: "Gmail stopped letting Atlas read the thread.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "Gmail stopped letting Atlas read the thread." },
       },
       { status: "failed", updated_at: AT },
     );

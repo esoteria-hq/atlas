@@ -216,8 +216,7 @@ it.each([
     {
       title: "The pipeline read is stuck",
       needs_you: true,
-      stuck_reason: "HubSpot timed out.",
-      stuck_fix: "try_again" as const,
+      stuck: { fix: "try_again" as const, reason: "HubSpot timed out." },
     },
     { status: "waiting" as const, wait_reason: "try-again" },
   ],
@@ -245,10 +244,10 @@ it.each([
       });
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
-    const name = "stuck_reason" in card ? card.title : "Which region should Atlas look in?";
+    const name = "stuck" in card ? card.title : "Which region should Atlas look in?";
     const shown = within(await screen.findByRole("region", { name }));
 
-    if ("stuck_reason" in card) {
+    if ("stuck" in card) {
       await user.click(shown.getByRole("button", { name: "More" }));
       await user.click(await screen.findByRole("menuitem", { name: "Stop" }));
     } else {

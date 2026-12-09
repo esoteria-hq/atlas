@@ -20,7 +20,7 @@ export function rowPreview(need: Need): string | undefined {
       return body.slack.destination.label;
     return undefined;
   }
-  if (need.work.stuck_reason) return need.work.stuck_reason;
+  if (need.work.stuck) return need.work.stuck.reason;
   if (isUrgentAlert(need.work)) return aboutWords(need.work) ?? undefined;
   return undefined;
 }
@@ -74,7 +74,7 @@ export function RowQuickActions({ need }: { need: Need }) {
     );
   }
 
-  if (work && work.stuck_reason && work.stuck_fix === "try_again") {
+  if (work?.stuck?.fix === "try_again") {
     const retry = () => {
       if (busy) return;
       setBusy(true);
@@ -83,7 +83,7 @@ export function RowQuickActions({ need }: { need: Need }) {
           ? {
               ...prev,
               cards: prev.cards.map((each) =>
-                each.id === work.id ? { ...each, stuck_reason: null, needs_you: false } : each,
+                each.id === work.id ? { ...each, stuck: null, needs_you: false } : each,
               ),
             }
           : prev,

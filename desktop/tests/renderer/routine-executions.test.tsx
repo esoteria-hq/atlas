@@ -425,7 +425,7 @@ it("Dismiss takes a result off for good, and a refusal says why and keeps it", a
   );
   const next = await region("Globex renewal");
   expect(screen.queryByRole("region", { name: "Wingtip opportunity" })).toBeNull();
-  expect(engine.executions.get("opportunity")?.dismissed).toBe(true);
+  expect(engine.executions.get("opportunity")?.disposition.kind).toBe("dismissed");
   engine.tasks.delete("obligation");
   await user.click(next.getByRole("button", { name: "Dismiss" }));
   expect(await next.findByRole("alert")).toHaveTextContent("This card is no longer kept.");

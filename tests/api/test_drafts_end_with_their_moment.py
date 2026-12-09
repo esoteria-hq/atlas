@@ -113,7 +113,9 @@ def test_a_draft_whose_moment_passed_ends_with_its_card_and_leaves_needs_you(
 
     until(lambda: made not in waiting(rpc))
     assert status(made) == "dismissed"
-    assert rpc.call("execution.get", {"task_id": card})["card"]["withdrawn_reason"]
+    assert rpc.call("execution.get", {"task_id": card})["card"]["disposition"].get(
+        "withdrawn_reason"
+    )
 
 
 def test_a_draft_still_in_its_moment_stays_on_needs_you(rpc: Rpc, clock: MovableClock) -> None:
@@ -126,7 +128,10 @@ def test_a_draft_still_in_its_moment_stays_on_needs_you(rpc: Rpc, clock: Movable
     until(lambda: passed not in waiting(rpc))
     assert made in waiting(rpc)
     assert status(made) == "pending"
-    assert rpc.call("execution.get", {"task_id": card})["card"]["withdrawn_reason"] is None
+    assert (
+        rpc.call("execution.get", {"task_id": card})["card"]["disposition"].get("withdrawn_reason")
+        is None
+    )
 
 
 def test_a_draft_the_user_brought_back_after_its_card_was_dismissed_stays(

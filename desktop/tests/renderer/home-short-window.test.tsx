@@ -273,9 +273,11 @@ describe("the light after opening a Stopping row", () => {
       {
         title: "Slack stopped letting Atlas in",
         origin: { kind: "connection", id: "conn-1" },
-        stuck_reason: "Slack no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: "slack",
+        stuck: {
+          fix: "connect",
+          reason: "Slack no longer accepts Atlas's sign-in.",
+          connector: "slack",
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );

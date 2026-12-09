@@ -175,7 +175,7 @@ it("a review whose card is set aside still waits on Approvals", async () => {
     "Pricing follow-up",
     PRICING_DRAFT,
     { kind: "event", id: "pricing-change" },
-    { set_aside_until: Date.now() / 1000 + 3600 },
+    { disposition: { kind: "set_aside", until: Date.now() / 1000 + 3600 } },
   );
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);

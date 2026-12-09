@@ -29,8 +29,7 @@ it("collapses an expanded card when clicking its non-interactive surface, not wh
   const engine2 = new FakeEngine();
   atlasWork(engine2, "work-linear", {
     title: "Atlas stopped watching Linear",
-    stuck_reason: "Linear sync paused.",
-    stuck_fix: "try_again",
+    stuck: { fix: "try_again", reason: "Linear sync paused." },
     needs_you: true,
     scheduled_at: NOW + 120,
   });

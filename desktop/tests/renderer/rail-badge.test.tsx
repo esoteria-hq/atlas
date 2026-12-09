@@ -48,7 +48,11 @@ it("shows what stops Atlas on ink, and says the total too", async () => {
   atlasWork(
     engine,
     "stalled-run",
-    { title: "The inbox sweep stopped making progress", needs_you: true, stuck_fix: "try_again" },
+    {
+      title: "The inbox sweep stopped making progress",
+      needs_you: true,
+      stuck: { fix: "try_again", reason: "The inbox sweep stopped making progress." },
+    },
     { status: "waiting", wait_reason: "stalled" },
   );
   engine.cards.set("card-1", invite("card-1"));

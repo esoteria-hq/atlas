@@ -107,8 +107,7 @@ describe("the one list", () => {
       "stuck",
       {
         title: "The pipeline read is stuck",
-        stuck_reason: "HubSpot timed out.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "HubSpot timed out." },
       },
       { status: "waiting", wait_reason: "try-again" },
     );
@@ -177,9 +176,11 @@ describe("one lost connection is one blocker", () => {
       {
         title: `${connector} stopped letting Atlas in`,
         origin: { kind: "connection", id: connection },
-        stuck_reason: "It no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: connector,
+        stuck: {
+          fix: "connect",
+          reason: "It no longer accepts Atlas's sign-in.",
+          connector,
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );

@@ -88,13 +88,13 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
             align="start"
             items={[
               { label: "Not now", run: attention.notNow, disabled: attention.busy },
-              ...(work.tracking === "active"
+              ...(work.open_item?.tracking === "active"
                 ? [{ label: "Pause", run: attention.pause, disabled: attention.busy }]
                 : []),
-              ...(work.tracking === "paused" || work.tracking === "stopped"
+              ...(work.open_item?.tracking === "paused" || work.open_item?.tracking === "stopped"
                 ? [{ label: "Resume", run: attention.resume, disabled: attention.busy }]
                 : []),
-              ...(work.tracking === "active" || work.tracking === "paused"
+              ...(work.open_item?.tracking === "active" || work.open_item?.tracking === "paused"
                 ? [{ label: "Stop", run: attention.stop, disabled: attention.busy }]
                 : []),
               ...(work.own_work

@@ -32,8 +32,7 @@ it("steps through queued items with the header stepper and filters with tabs", a
   engine.cards.set(EMAIL.id, structuredClone(EMAIL));
   atlasWork(engine, "work-linear", {
     title: "Atlas stopped watching Linear",
-    stuck_reason: "Linear sync timed out.",
-    stuck_fix: "try_again",
+    stuck: { fix: "try_again", reason: "Linear sync timed out." },
     needs_you: true,
     scheduled_at: NOW + 60,
   });

@@ -638,7 +638,7 @@ function HeldRow({
 function frameOf(need: Need): string | null {
   if (need.from === "approval") return need.group ? null : need.part.card.id;
   const work = need.work;
-  if (work.stuck_reason && work.stuck_fix) return work.task.id;
+  if (work.stuck) return work.task.id;
   return liveTasks(work).find((task) => waitsOnRep(task, work))?.id ?? null;
 }
 
@@ -699,7 +699,7 @@ function useChatQuestion(need: Need): string | null {
 
 function workNeedIcon(need: Need): IconName {
   if (need.from !== "work") return KIND_ICON[need.kind];
-  if (need.work.stuck_fix === "try_again") return "reload";
+  if (need.work.stuck?.fix === "try_again") return "reload";
   if (isUrgentAlert(need.work)) {
     const source = (aboutWords(need.work) ?? "").toLowerCase();
     if (source.includes("mail") || source.includes("gmail") || source.includes("outlook"))

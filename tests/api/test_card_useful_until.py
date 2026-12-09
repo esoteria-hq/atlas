@@ -87,8 +87,8 @@ def test_a_question_useful_until_a_moment_leaves_at_that_moment(
         assert time.monotonic() < deadline, "the card is still on Home"
         time.sleep(0.05)
     after = rpc.call("execution.get", {"task_id": card})["card"]
-    assert after["dismissed"] is True
-    assert "went unanswered" in after["withdrawn_reason"]
+    assert after["disposition"]["kind"] == "dismissed"
+    assert "went unanswered" in after["disposition"]["withdrawn_reason"]
     with closing(connect()) as database:
         found = open_items.get(database, item)
     assert found is not None and found.status == "open"

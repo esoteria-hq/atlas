@@ -456,8 +456,7 @@ describe("Needs you with its approval list answering after the work list", () =>
       {
         title: "Main still red",
         needs_you: true,
-        stuck_reason: "Atlas couldn't read why main is failing.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "Atlas couldn't read why main is failing." },
       },
       { status: "waiting", wait_reason: "try-again" },
     );

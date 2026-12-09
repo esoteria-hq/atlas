@@ -171,7 +171,7 @@ export class FakeTaskEngine {
         cards: [...this.executions.values()]
           .filter(
             (card) =>
-              !card.dismissed &&
+              card.disposition.kind !== "dismissed" &&
               (set_aside ? FakeCardAttention.aside(card) : !FakeCardAttention.aside(card)),
           )
           .map((card) => listedDiscussion(this.asListed(card), { discussion, followups })),

@@ -39,7 +39,7 @@ def reads(fake_openai: FakeOpenAI) -> list[str]:
 
 def stuck_reasons(rpc: Rpc) -> list[str]:
     cards = rpc.call("execution.list")["cards"]
-    return [card["stuck_reason"] for card in cards if card["stuck_reason"]]
+    return [card["stuck"]["reason"] for card in cards if card["stuck"]]
 
 
 def one_stuck_reason(rpc: Rpc) -> str:

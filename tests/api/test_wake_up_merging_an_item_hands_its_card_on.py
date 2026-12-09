@@ -62,5 +62,5 @@ def test_a_wake_up_merging_an_item_hands_its_card_to_the_kept_item(
     assert set(live(kept)) == {kept_card, card["id"]} and live(merged) == []
     assert [each["id"] for each in rpc.call("approval.list")["cards"]] == [draft["id"]]
     handed = rpc.call("execution.get", {"task_id": card["id"]})["card"]
-    assert handed["withdrawn_reason"] is None
+    assert handed["disposition"].get("withdrawn_reason") is None
     assert handed["task"]["status"] == "waiting"

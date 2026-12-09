@@ -57,16 +57,14 @@ def test_an_atlas_cards_broken_send_makes_that_card_stuck_and_tells_the_rep_once
     rpc.call("notification.ack", {"device_id": "mac", "ids": [n["id"] for n in before]})
     rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "approve"})
     deadline = time.monotonic() + HANG_GUARD
-    while not (card := rpc.call("execution.get", {"task_id": cards[0]["id"]})["card"])[
-        "stuck_reason"
-    ]:
+    while not (card := rpc.call("execution.get", {"task_id": cards[0]["id"]})["card"])["stuck"]:
         assert time.monotonic() < deadline
         time.sleep(0.02)
     [review] = card["reviews"]
     assert review["status"] == "unknown"
     assert card["needs_you"] is True
-    assert card["stuck_fix"] == "try_again"
-    assert card["stuck_reason"] == (
+    assert card["stuck"]["fix"] == "try_again"
+    assert card["stuck"]["reason"] == (
         f"Atlas ran into a problem carrying out “{draft['summary']}”."
         " Atlas can't tell whether it went: check your Sent folder."
     )
@@ -118,7 +116,7 @@ def test_an_atlas_cards_stamped_send_that_broke_shows_atlas_checking_not_stuck(
     card = rpc.call("execution.get", {"task_id": task["id"]})["card"]
     [review] = card["reviews"]
     assert (review["status"], review["checking"], review["problem"]) == ("unknown", True, None)
-    assert not card["stuck_reason"]
+    assert card["stuck"] is None
     # Past when the send could still land and Gmail's search still not list it.
     clock.now += timedelta(minutes=5)
 

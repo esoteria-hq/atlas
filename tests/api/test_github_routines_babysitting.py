@@ -133,10 +133,8 @@ def failed_close(
     fake_openai.fail(400, "failed")
     deliver(browser, route, "pull_request", pull_request("closed", merged=True), delivery="c-1")
     clock.now += timedelta(minutes=6)
-    found = eventually(
-        lambda: runs_of(rpc, routine), lambda cards: any(c["stuck_fix"] for c in cards)
-    )
-    [closing] = [card for card in found if card["stuck_fix"]]
+    found = eventually(lambda: runs_of(rpc, routine), lambda cards: any(c["stuck"] for c in cards))
+    [closing] = [card for card in found if card["stuck"]]
     return routine, closing
 
 
@@ -150,14 +148,14 @@ def test_a_failed_close_run_waits_on_needs_you_with_try_again_and_ends_the_routi
     routine, closing = failed_close(fake_openai, rpc, browser, route, clock)
 
     assert closing["task"]["status"] == "failed"
-    assert (closing["needs_you"], closing["stuck_fix"]) == (True, "try_again")
+    assert (closing["needs_you"], closing["stuck"]["fix"]) == (True, "try_again")
     quiet(rpc, routine)
     assert [r["id"] for r in listed(rpc)] == [routine["id"]]
     fake_openai.reply("The login fix landed; nothing more to watch.")
     assert rpc.call("task.continue", {"task_id": closing["id"]})["accepted"] is True
     eventually(lambda: listed(rpc), lambda found: found == [])
     [again] = [card for card in runs_of(rpc, routine) if card["id"] == closing["id"]]
-    assert (again["task"]["status"], again["stuck_fix"]) == ("completed", None)
+    assert (again["task"]["status"], again["stuck"]) == ("completed", None)
 
 
 @pytest.mark.parametrize("stopped_from", ["its card", "Routines"])

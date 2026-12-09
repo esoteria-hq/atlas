@@ -268,6 +268,7 @@ it("shows the next workflow choice page as a fresh question card even if its clo
     followups: [],
     discussion: [],
     category: "answer",
+    disposition: { kind: "active" },
   });
   let page = 0;
   engine.handlers["task.questions"] = (_params, { answer }) =>

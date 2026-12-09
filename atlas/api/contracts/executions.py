@@ -1,8 +1,8 @@
 """Typed routine execution results, evidence and scoped discussion over the engine socket."""
 
-from typing import Literal, Self
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.approvals import ApprovalCard, CardAbout, CardEnd, CardUrgency
 from atlas.api.contracts.artifacts import ArtifactView
@@ -39,13 +39,119 @@ class ExecutionOrigin(BaseModel):
     id: str
 
 
-# Connect opens `stuck_connector` on the Connectors page, and once the user connects it the work
+# Connect opens `connector` on the Connectors page, and once the user connects it the work
 # carries on by itself; Take over hands the user the cloud computer (screen.take_over on the card's
 # session), and Hand back with continue_session carries the work on; Try again is task.continue
 # on the card. Stop is task.stop.
 type StuckFix = Literal["connect", "take_over", "try_again"]
 # An open Open item's tracking (its `monitoring`).
 type OpenItemTracking = Literal["active", "paused", "stopped"]
+
+
+class StuckConnect(BaseModel):
+    """A stuck card whose fix opens a connector on Connectors."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fix: Literal["connect"] = "connect"
+    reason: str
+    connector: str | None = Field(
+        default=None,
+        description="The connector Connect opens (a provider id, such as hubspot).",
+    )
+    need: str | None = Field(
+        default=None,
+        description="One plain sentence of what Atlas needs from the user and why.",
+    )
+    by_atlas: bool = Field(
+        default=False,
+        description="Atlas wrote the stuck card; false when the engine raised it.",
+    )
+
+
+class StuckTakeOver(BaseModel):
+    """A stuck card whose fix hands the cloud computer to the user."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fix: Literal["take_over"] = "take_over"
+    reason: str
+    need: str | None = None
+    by_atlas: bool = False
+
+
+class StuckTryAgain(BaseModel):
+    """A stuck card whose fix runs the work again via task.continue."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fix: Literal["try_again"] = "try_again"
+    reason: str
+    need: str | None = None
+    by_atlas: bool = False
+
+
+type ExecutionStuck = Annotated[
+    StuckConnect | StuckTakeOver | StuckTryAgain,
+    Field(discriminator="fix"),
+]
+
+
+class ExecutionOpenItem(BaseModel):
+    """The Open item an execution card follows and how Atlas tracks it while open."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(description="The Open item the card follows, by id.")
+    tracking: OpenItemTracking | None = Field(
+        default=None,
+        description=(
+            "How Atlas follows that item while it is open: active (Pause and Stop), paused or "
+            "stopped (Resume); null when the item closed."
+        ),
+    )
+
+
+class ActiveExecution(BaseModel):
+    """An execution card that is neither set aside nor dismissed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["active"] = "active"
+
+
+class SetAsideExecution(BaseModel):
+    """An execution card set aside by the user's Not now until `until` (Unix seconds)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["set_aside"] = "set_aside"
+    until: float = Field(
+        description=(
+            "Set aside until this moment (the next 8am in the user's time zone), when it comes "
+            "back as it was."
+        ),
+    )
+
+
+class DismissedExecution(BaseModel):
+    """An execution card dismissed by the user or withdrawn by Atlas."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["dismissed"] = "dismissed"
+    withdrawn_reason: str | None = Field(
+        default=None,
+        description=(
+            "Why Atlas withdrew the card itself, in Atlas's words; null when the user dismissed it."
+        ),
+    )
+
+
+type ExecutionDisposition = Annotated[
+    ActiveExecution | SetAsideExecution | DismissedExecution,
+    Field(discriminator="kind"),
+]
 
 
 class ExecutionCard(BaseModel):
@@ -74,19 +180,10 @@ class ExecutionCard(BaseModel):
             "nothing."
         ),
     )
-    open_item_id: str | None = Field(
+    open_item: ExecutionOpenItem | None = Field(
         default=None,
         description=(
-            "The Open item the card follows, by id; null for a card no item owns (Pause and Stop "
-            "act on it)."
-        ),
-    )
-    tracking: OpenItemTracking | None = Field(
-        default=None,
-        description=(
-            "How Atlas follows that item while it is open: active (Pause and Stop), paused or "
-            "stopped (Resume); null for a card no open item owns, or whose item closed: nothing "
-            "to follow."
+            "The Open item the card follows and its tracking state; null when none owns it."
         ),
     )
     own_work: bool = Field(
@@ -97,36 +194,11 @@ class ExecutionCard(BaseModel):
             "chat's work, a routine the user made, and work they asked for."
         ),
     )
-    stuck_reason: str | None = Field(
+    stuck: ExecutionStuck | None = Field(
         default=None,
         description=(
-            "Why the work can't go on, in Atlas's words, while it is stuck (it then needs the "
-            "user), and the one fix the engine can carry out, which every stuck card has; both "
-            "null while it isn't."
-        ),
-    )
-    stuck_fix: StuckFix | None = None
-    stuck_connector: str | None = Field(
-        default=None,
-        description=(
-            "The connector Connect opens (a provider id, such as hubspot); null for any other fix."
-        ),
-    )
-    stuck_need: str | None = Field(
-        default=None,
-        description=(
-            "The card's first line while it is stuck: one plain sentence of what Atlas "
-            "needs from the user and why, which its main key does "
-            "(`store.stuck_needs.need`), with `stuck_reason` and `communication` folded "
-            "under Details; null while it isn't stuck."
-        ),
-    )
-    stuck_by_atlas: bool = Field(
-        default=False,
-        description=(
-            "Atlas wrote the stuck card, so `communication` is what happened before it "
-            "got stuck; false when the engine raised it, whose `communication` may be an "
-            "earlier result."
+            "Why the work can't go on and the fix the engine can carry out, discriminated by "
+            "`fix`; null while it isn't stuck."
         ),
     )
     about: CardAbout = Field(default_factory=CardAbout)
@@ -200,28 +272,8 @@ class ExecutionCard(BaseModel):
             "asked carries on."
         ),
     )
-    set_aside_until: float | None = Field(
-        default=None,
-        description=(
-            "Set aside by the user's Not now until this moment (the next 8am in their "
-            "time zone), when it comes back as it was (sooner, and told, when its work "
-            "needs them afresh); null while it isn't."
-        ),
-    )
-    dismissed: bool = Field(
-        default=False,
-        description=(
-            "Removed for good by the user's Dismiss, or withdrawn by Atlas; What Atlas "
-            "did can bring it back (trail.bring_back)."
-        ),
-    )
-    withdrawn_reason: str | None = Field(
-        default=None,
-        description=(
-            "Why Atlas withdrew the card itself, in Atlas's words (its ask was already "
-            "done or no longer applied); null when the user dismissed it or it isn't "
-            "dismissed."
-        ),
+    disposition: ExecutionDisposition = Field(
+        description="Whether this card is active, set aside until a time, or dismissed/withdrawn."
     )
     title: str = Field(
         description=(
@@ -257,12 +309,6 @@ class ExecutionCard(BaseModel):
             "but the newest), which `execution.get` carries; 0 when it carries them all."
         ),
     )
-
-    @model_validator(mode="after")
-    def stuck_with_its_fix(self) -> Self:
-        if (self.stuck_reason is None) != (self.stuck_fix is None):
-            raise ValueError("A stuck card has its reason and its fix together.")
-        return self
 
 
 # How much of each card's discussion a list carries: all of it, or its newest exchange (the

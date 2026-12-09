@@ -54,10 +54,12 @@ function lostSlack({ blocker = true } = {}) {
       {
         title: "Slack stopped letting Atlas in",
         origin: { kind: "connection", id: slack.id },
-        stuck_reason: "Slack no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: "slack",
-        stuck_need: "Connect Slack so Atlas can carry on with this work.",
+        stuck: {
+          fix: "connect",
+          reason: "Slack no longer accepts Atlas's sign-in.",
+          connector: "slack",
+          need: "Connect Slack so Atlas can carry on with this work.",
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );

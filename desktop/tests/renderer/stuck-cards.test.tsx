@@ -18,8 +18,7 @@ it("a morning brief Atlas couldn't start sits open on Approvals and tries again"
       origin: { kind: "routine", id: "brief:morning" },
       title: "Morning brief",
       needs_you: true,
-      stuck_reason: words,
-      stuck_fix: "try_again",
+      stuck: { fix: "try_again", reason: words },
     },
     { status: "waiting", wait_reason: "try-again", result: words },
   );
@@ -45,8 +44,7 @@ it("a stuck card whose work failed, or that has no run of its own, is stopped by
       origin: { kind: "check", id: "job:rolodex.read" },
       title: "Atlas can't keep reading your inbox",
       needs_you: true,
-      stuck_reason: "Atlas has failed at reading your inbox for a day.",
-      stuck_fix: "try_again",
+      stuck: { fix: "try_again", reason: "Atlas has failed at reading your inbox for a day." },
     },
     { status: "failed" },
   );
@@ -76,8 +74,7 @@ it("clicking a notice opens its one card on Approvals, brought into view and foc
       {
         title: `Atlas can't keep up: ${id}`,
         needs_you: true,
-        stuck_reason: "Atlas has failed at this for a day.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "Atlas has failed at this for a day." },
       },
       { status: "failed" },
     );
@@ -204,8 +201,10 @@ it("paused work is one stuck card, with the fix the engine names, counted once",
     {
       title: "The inbox sweep stopped making progress",
       needs_you: true,
-      stuck_reason: "Atlas kept repeating a step here without getting anywhere, so it paused.",
-      stuck_fix: "try_again",
+      stuck: {
+        fix: "try_again",
+        reason: "Atlas kept repeating a step here without getting anywhere, so it paused.",
+      },
     },
     { status: "waiting", wait_reason: "stalled" },
   );
@@ -259,9 +258,7 @@ it("a connection Atlas lost access to sits open, says what it needs and opens it
       },
       title: "Google stopped letting Atlas in",
       needs_you: true,
-      stuck_reason: words,
-      stuck_fix: "connect",
-      stuck_connector: "google",
+      stuck: { fix: "connect", reason: words, connector: "google" },
     },
     { status: "waiting", wait_reason: "connect", result: words },
   );
@@ -290,11 +287,13 @@ it("a stuck card leads with what Atlas needs; its reason and what happened fold 
     title: "Main still red on one test shard",
     needs_you: true,
     communication: happened,
-    stuck_by_atlas: true,
-    stuck_reason: story,
-    stuck_need: "Connect GitHub so Atlas can read why main is failing.",
-    stuck_fix: "connect",
-    stuck_connector: "github",
+    stuck: {
+      fix: "connect",
+      reason: story,
+      connector: "github",
+      need: "Connect GitHub so Atlas can read why main is failing.",
+      by_atlas: true,
+    },
   });
   const { user } = await openMainWindow({ engine });
   await railTo(user, /^Needs you/);
@@ -350,8 +349,7 @@ it("a stuck card hears its fix and Not now said over the window, as clicked", as
     {
       title: "The pipeline read is stuck",
       needs_you: true,
-      stuck_reason: "HubSpot timed out three times.",
-      stuck_fix: "try_again",
+      stuck: { fix: "try_again", reason: "HubSpot timed out three times." },
     },
     { status: "waiting", wait_reason: "try-again" },
   );
@@ -380,9 +378,11 @@ describe("the printed word is the key's word", () => {
         origin: { kind: "connection", id: "google-1" },
         title: "Google stopped letting Atlas in",
         needs_you: true,
-        stuck_reason: "Google no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: "google",
+        stuck: {
+          fix: "connect",
+          reason: "Google no longer accepts Atlas's sign-in.",
+          connector: "google",
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );
@@ -420,9 +420,7 @@ describe("the printed word is the key's word", () => {
     atlasWork(engine, "main-red", {
       title: "Main still red on one test shard",
       needs_you: true,
-      stuck_reason: "Atlas can't read GitHub.",
-      stuck_fix: "connect",
-      stuck_connector: "github",
+      stuck: { fix: "connect", reason: "Atlas can't read GitHub.", connector: "github" },
     });
     const page = await openMainWindow({ engine });
     await railTo(page.user, /^Needs you/);

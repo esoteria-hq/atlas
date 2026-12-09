@@ -34,10 +34,12 @@ function lostCard(engine: FakeEngine, id: string, app: string, connector: string
       title: `${app} stopped letting Atlas in`,
       origin: { kind: "connection", id },
       needs_you: true,
-      stuck_reason: `${app} no longer accepts Atlas's sign-in.`,
-      stuck_fix: "connect",
-      stuck_connector: connector,
-      stuck_need: `Reconnect ${app} so Atlas can read and act there again.`,
+      stuck: {
+        fix: "connect",
+        reason: `${app} no longer accepts Atlas's sign-in.`,
+        connector,
+        need: `Reconnect ${app} so Atlas can read and act there again.`,
+      },
     },
     { status: "waiting", wait_reason: "connect" },
   );
@@ -96,10 +98,12 @@ describe("a lost connection's Reconnect", () => {
       {
         title: "Review Acme's accounts",
         needs_you: true,
-        stuck_reason: "Company CRM stopped letting Atlas in.",
-        stuck_fix: "connect",
-        stuck_connector: "custom_mcp",
-        stuck_need: "Reconnect Company CRM so Atlas can read Acme's accounts.",
+        stuck: {
+          fix: "connect",
+          reason: "Company CRM stopped letting Atlas in.",
+          connector: "custom_mcp",
+          need: "Reconnect Company CRM so Atlas can read Acme's accounts.",
+        },
       },
       { status: "waiting", wait_reason: "blocked" },
     );

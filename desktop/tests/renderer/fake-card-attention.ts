@@ -6,6 +6,7 @@ import {
   type CardAttentionAction,
   type CardDismissReason,
   type DismissedCard,
+  type ExecutionDisposition,
   type OpenItemTracking,
   type RpcFailure,
 } from "../../src/contract/generated";
@@ -52,8 +53,16 @@ export class FakeCardAttention {
 
   constructor(private readonly engine: FakeEngine) {}
 
-  static aside(card: { set_aside_until?: number | null }): boolean {
-    return !!card.set_aside_until && card.set_aside_until > Date.now() / 1000;
+  static aside(
+    card: { set_aside_until?: number | null } | { disposition: ExecutionDisposition },
+  ): boolean {
+    const until =
+      "disposition" in card
+        ? card.disposition.kind === "set_aside"
+          ? card.disposition.until
+          : null
+        : card.set_aside_until;
+    return !!until && until > Date.now() / 1000;
   }
 
   /** `approval.decide {decision: "not_now"}`: the waiting card is set aside, still waiting. */
@@ -72,7 +81,9 @@ export class FakeCardAttention {
 
   /** The morning came: every card set aside is back, and each approval card shown again. */
   morningCame(): void {
-    for (const work of this.engine.executions.values()) work.set_aside_until = null;
+    for (const work of this.engine.executions.values()) {
+      if (work.disposition.kind === "set_aside") work.disposition = { kind: "active" };
+    }
     for (const card of this.engine.cards.values()) {
       if (!card.set_aside_until) continue;
       card.set_aside_until = null;
@@ -100,14 +111,13 @@ export class FakeCardAttention {
     const task = this.engine.tasks.get(id);
     if (!work || !task) return;
     Object.assign(task, { status: "stopped", wait_reason: null });
-    Object.assign(work, { task, stuck_reason: null, stuck_fix: null, needs_you: false });
+    Object.assign(work, { task, stuck: null, needs_you: false });
   }
 
   private dismissWork(id: string): void {
     const work = this.engine.executions.get(id);
     if (!work) return;
-    work.dismissed = true;
-    work.set_aside_until = null;
+    work.disposition = { kind: "dismissed" };
     this.record({ card: "atlas", id, heading: work.title });
     for (const review of work.reviews ?? []) {
       const card = this.engine.cards.get(review.id);
@@ -125,7 +135,7 @@ export class FakeCardAttention {
     this.dismissed = this.dismissed.filter((each) => each.id !== id);
     if (kind === "approval") return this.waitingAgain(id);
     const work = this.engine.executions.get(id);
-    if (work) work.dismissed = false;
+    if (work) work.disposition = { kind: "active" };
     for (const card of this.taken.get(id) ?? []) this.waitingAgain(card);
     this.taken.delete(id);
     return null;
@@ -149,11 +159,12 @@ export class FakeCardAttention {
       if (!work || !this.engine.tasks.has(task_id))
         return refuse(refused("This card is no longer kept."));
       if (action === "not_now") {
-        work.set_aside_until = nextMorning();
-        return answer({ accepted: true, until_at: work.set_aside_until });
+        const until = nextMorning();
+        work.disposition = { kind: "set_aside", until };
+        return answer({ accepted: true, until_at: until });
       }
       if (action === "back_now") {
-        work.set_aside_until = null;
+        if (work.disposition.kind === "set_aside") work.disposition = { kind: "active" };
         return answer({ accepted: true, until_at: null });
       }
       if (action === "stop_bringing") {
@@ -164,13 +175,13 @@ export class FakeCardAttention {
       }
       const tracking = trackingAfter(action);
       if (tracking) {
-        if (!work.tracking)
+        if (!work.open_item?.tracking)
           return refuse(refused("This card follows no open item to pause or stop."));
-        work.tracking = tracking;
+        work.open_item = { ...work.open_item, tracking };
         return answer({ accepted: true, until_at: null });
       }
       const asks = work.task.status === "waiting" && work.task.wait_reason !== "approval";
-      if (work.stuck_reason || asks) this.stopWork(task_id);
+      if (work.stuck || asks) this.stopWork(task_id);
       this.dismissWork(task_id);
       answer({ accepted: true, until_at: null });
     },
@@ -198,10 +209,10 @@ export class FakeCardAttention {
     "trail.bring_back": ({ card, id }, { answer, refuse }) => {
       if (!this.bringsBack) return answer({ accepted: false, brought: "card" });
       const work = card === "atlas" ? this.engine.executions.get(id) : undefined;
-      const stopped = !!work && work.task.status === "stopped" && !work.stuck_reason;
+      const stopped = !!work && work.task.status === "stopped" && !work.stuck;
       const why = this.bringBack(card, id);
       if (why) return refuse(refused(why));
-      if (stopped && work) work.dismissed = true;
+      if (stopped && work) work.disposition = { kind: "dismissed" };
       answer({ accepted: true, brought: stopped ? "check" : "card" });
     },
   };

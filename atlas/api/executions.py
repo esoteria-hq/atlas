@@ -16,18 +16,27 @@ from atlas.api.connection_holds import holds_by_connection
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.artifacts import ArtifactParams
 from atlas.api.contracts.executions import (
+    ActiveExecution,
+    DismissedExecution,
     ExecutionAnswer,
     ExecutionAskParams,
     ExecutionAskResult,
     ExecutionCard,
+    ExecutionDisposition,
     ExecutionGetResult,
     ExecutionListParams,
     ExecutionListResult,
+    ExecutionOpenItem,
     ExecutionOrigin,
     ExecutionOriginKind,
     ExecutionParams,
+    ExecutionStuck,
     OpenItemTracking,
     ProductivityCategory,
+    SetAsideExecution,
+    StuckConnect,
+    StuckTakeOver,
+    StuckTryAgain,
 )
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.message_files import MessageFileView
@@ -259,18 +268,16 @@ def _view(
         prepared_files=execution_cards.prepared(connection.database, card.task_id),
         reviews=reviews,
         secure_forms=secure_forms.of_tasks(connection.database, sorted(family)),
-        set_aside_until=attention.until_at,
-        dismissed=attention.dismissed,
-        withdrawn_reason=_withdrawn(connection.database, card.task_id, attention),
-        stuck_reason=stuck.reason if stuck else None,
-        stuck_fix=stuck.fix if stuck else None,
-        stuck_connector=stuck.connector if stuck else None,
-        stuck_need=_stuck_need(connection.database, card, stuck, reads) if stuck else None,
-        stuck_by_atlas=bool(stuck and stuck.said),
+        disposition=_disposition(connection.database, card.task_id, attention),
+        stuck=_stuck_view(connection.database, card, stuck, reads),
         needs_you=work.needs_you,
         status_card=execution_cards.is_status(connection.database, card.task_id),
-        open_item_id=card.open_item_id,
-        tracking=_tracking(connection.database, card),
+        open_item=ExecutionOpenItem(
+            id=card.open_item_id,
+            tracking=_tracking(connection.database, card),
+        )
+        if card.open_item_id
+        else None,
         own_work=execution_cards.own_work_card(connection.database, card.task_id) is not None,
         urgency=card_urgency.of(
             connection.database, card, now=connection.accounts.clock().timestamp()
@@ -516,11 +523,39 @@ async def _evidence(connection: Connection, card: ExecutionCard) -> tuple[str, l
     return json.dumps(evidence, ensure_ascii=False), cut
 
 
-def _withdrawn(
+def _stuck_view(
+    database: sqlite3.Connection,
+    card: execution_cards.Card,
+    stuck: stuck_cards.Stuck | None,
+    reads: _Reads,
+) -> ExecutionStuck | None:
+    if stuck is None:
+        return None
+    need = _stuck_need(database, card, stuck, reads)
+    by_atlas = bool(stuck.said)
+    if stuck.fix == "connect":
+        return StuckConnect(
+            reason=stuck.reason,
+            connector=stuck.connector,
+            need=need,
+            by_atlas=by_atlas,
+        )
+    if stuck.fix == "take_over":
+        return StuckTakeOver(reason=stuck.reason, need=need, by_atlas=by_atlas)
+    return StuckTryAgain(reason=stuck.reason, need=need, by_atlas=by_atlas)
+
+
+def _disposition(
     database: sqlite3.Connection, task_id: str, attention: execution_attention.Attention
-) -> str | None:
-    dismissal = card_dismissals.find(database, task_id) if attention.dismissed else None
-    return dismissal.withdrawn_reason if dismissal else None
+) -> ExecutionDisposition:
+    if attention.dismissed:
+        dismissal = card_dismissals.find(database, task_id)
+        return DismissedExecution(
+            withdrawn_reason=dismissal.withdrawn_reason if dismissal else None
+        )
+    if attention.until_at is not None:
+        return SetAsideExecution(until=attention.until_at)
+    return ActiveExecution()
 
 
 def _financial_fields(

@@ -76,12 +76,13 @@ function useKind(work: ExecutionCard, fix: Fix): string {
   const connectors = useConnectors().data?.connectors;
   const customs = useCustomMcp().data?.connections ?? [];
   if (fix !== "connect") return FIX_KIND[fix];
-  const app = connectors?.find((each) => (each.connector ?? each.id) === work.stuck_connector);
+  const connector = work.stuck?.fix === "connect" ? work.stuck.connector : null;
+  const app = connectors?.find((each) => (each.connector ?? each.id) === connector);
   const had =
     work.origin.kind === "connection" ||
     app?.status === "on" ||
     app?.status === "need" ||
-    (work.stuck_connector === CUSTOM && customs.some(customLost));
+    (connector === CUSTOM && customs.some(customLost));
   return had ? CARD_KIND.reconnect : CARD_KIND.connect;
 }
 
@@ -90,7 +91,8 @@ function connectsTo(
   customs: readonly McpConnectionView[],
 ): string | undefined {
   if (work.origin.kind === "connection") return work.origin.id;
-  if (work.stuck_connector !== CUSTOM) return work.stuck_connector ?? undefined;
+  const connector = work.stuck?.fix === "connect" ? work.stuck.connector : null;
+  if (connector !== CUSTOM) return connector ?? undefined;
   const lost = customs.filter(customLost);
   return lost.length === 1 ? lost[0]?.id : undefined;
 }
@@ -115,7 +117,7 @@ export function StuckCard({
   const place = placeWords(browser);
   const reason = typeof given === "function" ? given(place) : given;
   const paused = { tone: "stopped", word: CARD_KIND.stuck, why: reason } as const;
-  const need = reason === work.stuck_reason ? (work.stuck_need ?? reason) : reason;
+  const need = reason === work.stuck?.reason ? (work.stuck.need ?? reason) : reason;
   const folded = need === reason ? null : reason;
   const holding = holder === "user";
   const picked = useStore($target) === task.id;

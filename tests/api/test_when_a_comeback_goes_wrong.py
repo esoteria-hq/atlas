@@ -52,7 +52,11 @@ def _is_check(body: dict[str, Any]) -> bool:
 
 
 def _shown_on(rpc: Rpc, item: str) -> list[dict[str, Any]]:
-    return [c for c in rpc.call("execution.list")["cards"] if c["open_item_id"] == item]
+    return [
+        c
+        for c in rpc.call("execution.list")["cards"]
+        if c["open_item"] and c["open_item"]["id"] == item
+    ]
 
 
 def _turns(session: str) -> list[str]:
@@ -86,7 +90,7 @@ def test_try_again_on_a_twice_failed_comeback_comes_back_again(
     assert _shown_on(rpc, item) == []
     fails(at(9, 21), 2)
     [stuck] = _shown_on(rpc, item)
-    assert stuck["stuck_fix"] == "try_again"
+    assert stuck["stuck"]["fix"] == "try_again"
     fake_openai.reply(says("The Harbour is still €210."), when=is_comeback)
     clock.now = at(9, 30)
 

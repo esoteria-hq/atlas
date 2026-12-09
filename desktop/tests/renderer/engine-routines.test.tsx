@@ -675,6 +675,7 @@ it("a routine's runs are rows in their own words: a cut one opens in place, and 
     followups: [],
     discussion: [],
     category: "answer",
+    disposition: { kind: "active" },
   });
   engine.routines.set("digest", {
     skipped: [],

@@ -59,7 +59,7 @@ export function useSetAside() {
           card: "atlas" as const,
           id: work.id,
           heading: work.title,
-          until: work.set_aside_until ?? 0,
+          until: work.disposition.kind === "set_aside" ? work.disposition.until : 0,
         })),
         ...approvals.cards.map((card) => ({
           card: "approval" as const,
