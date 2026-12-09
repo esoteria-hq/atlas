@@ -199,12 +199,15 @@
     --ring: var(--color-ink);
   }
   .btn-sever {
-    --btn-fg: var(--color-warn);
-    --btn-fg-h: var(--color-warn);
-    --btn-sh: inset 0 0 0 1px color-mix(in srgb, var(--color-warn) 28%, transparent);
-    --btn-sh-h: inset 0 0 0 1px color-mix(in srgb, var(--color-warn) 45%, transparent);
-    --btn-bg-h: var(--color-warn-soft);
-    --ring: var(--color-warn);
+    --sever: var(--color-warn);
+    --btn-bg: var(--color-warn-soft);
+    --btn-fg: var(--sever);
+    --btn-bg-h: var(--sever);
+    --btn-fg-h: var(--color-paper-2);
+    --btn-sh: inset 0 0 0 1px color-mix(in srgb, var(--sever) 32%, transparent);
+    --btn-sh-h: 0 1px 2px color-mix(in srgb, var(--sever) 28%, transparent);
+    --btn-bg-a: color-mix(in srgb, var(--sever) 88%, var(--color-ink));
+    --ring: var(--sever);
   }
   .btn-decline {
     --btn-fg: var(--color-ink-3);
@@ -247,6 +250,11 @@
       color: var(--btn-fg-h, var(--btn-fg, inherit));
       box-shadow: var(--btn-sh-h, var(--btn-sh, none));
       transform: var(--btn-y-h, none);
+    }
+    [data-app-tile]:hover .btn-quiet:not(:disabled, [aria-disabled="true"]) {
+      background: var(--color-ink);
+      color: var(--color-paper-2);
+      box-shadow: 0 1px 2px rgba(18, 17, 23, 0.22);
     }
   }
   .btn:not(:disabled, [aria-disabled="true"]):active {
