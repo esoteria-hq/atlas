@@ -2,7 +2,7 @@
 // at once as the briefs' settings.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { ROUTINES_KEY, UPCOMING_KEY } from "../../api/routines";
+import { ROUTINES_KEY } from "../../api/routines";
 import { type BriefChanges, SETTINGS_KEY, useSettings } from "../../api/settings";
 import { useSources } from "../../api/sources";
 import { toast } from "../../components/toast";
@@ -46,7 +46,6 @@ function useBriefChange() {
         await Promise.all([
           queries.invalidateQueries({ queryKey: SETTINGS_KEY }),
           queries.invalidateQueries({ queryKey: ROUTINES_KEY }),
-          queries.invalidateQueries({ queryKey: UPCOMING_KEY }),
         ]);
         toast(said);
       }),

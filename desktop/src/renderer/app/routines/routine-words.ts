@@ -259,7 +259,6 @@ export const PAGE_WORDS = {
   ideas: "Ideas that fit your apps",
   own: "Atlas's own",
   ownAbout: "Built in. Atlas runs these for every meeting and morning.",
-  comingUp: "Coming up",
   reads: "What routines can read",
   connectMore: "Connect more",
   noApps: "No apps connected yet.",
@@ -313,22 +312,19 @@ const counted = (n: number) => COUNTS[n] ?? String(n);
 const routinesWord = (n: number) => (n === 1 ? "routine" : "routines");
 
 /** The page's first line, before what the month put in play: how many of the user's routines run
- * and which runs next (the first of theirs Atlas lists to come, `next`; until that list is read,
- * or when it holds none of theirs in its days, the soonest next run of those on and not stuck,
- * which is where Atlas's list starts); with none of theirs, Atlas's own that are on and what it
- * suggests. When is said on the clock of `zone`, the user's time zone. */
+ * and which runs next (the soonest next run of those on and not stuck); with none of theirs,
+ * Atlas's own that are on and what it suggests. When is said on the clock of `zone`, the user's
+ * time zone. */
 export function summarySaid({
   mine,
   ownOn,
   suggested,
-  next,
   now,
   zone,
 }: {
   mine: readonly Routine[];
   ownOn: number;
   suggested: number;
-  next?: { name: string; at: string } | null;
   now: Date;
   zone: string | null | undefined;
 }): string {
@@ -342,21 +338,9 @@ export function summarySaid({
   const on = mine.filter((r) => r.on);
   const soonest = on
     .filter((r) => r.next && !r.stuck)
-    .sort((a, b) => (a.next ?? "").localeCompare(b.next ?? ""))[0];
-  const first = next ?? (soonest?.next ? { name: soonest.name, at: soonest.next } : null);
+    .sort((a, b) => (a.next ?? "").localeCompare(b.next ?? "") || a.name.localeCompare(b.name))[0];
   const running = on.length ? `${on.length} of your routines running` : "None of your routines on";
-  return first ? `${running} · next is ${first.name}, ${nextWhen(first.at, now, zone)}` : running;
+  return soonest?.next
+    ? `${running} · next is ${soonest.name}, ${nextWhen(soonest.next, now, zone)}`
+    : running;
 }
-
-/** A day of Coming up ("2026-10-12"), seen from `today` ("2026-10-09"): "Today", "Tomorrow",
- * else its weekday ("Mon"). */
-export function dayHeading(day: string, today: string): string {
-  const noon = (date: string) => Date.parse(`${date}T12:00:00Z`);
-  const ahead = Math.round((noon(day) - noon(today)) / 86_400_000);
-  if (ahead === 0) return "Today";
-  if (ahead === 1) return "Tomorrow";
-  return new Date(noon(day)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
-}
-
-/** "1 run", "5 runs". */
-export const runsCounted = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;

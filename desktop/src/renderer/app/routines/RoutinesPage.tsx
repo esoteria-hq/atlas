@@ -1,5 +1,5 @@
-// Routines: the user's routines, what Atlas suggests, ideas from the templates, Atlas's own briefs
-// and what comes up.
+// Routines: the user's routines, what Atlas suggests, ideas from the templates and Atlas's own
+// briefs.
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@nanostores/react";
@@ -12,7 +12,6 @@ import {
   useRoutines,
   useRoutineSuggestions,
   useRoutineTemplates,
-  useUpcoming,
 } from "../../api/routines";
 import { useRepZone } from "../../api/settings";
 import type { Worth } from "../../api/worth";
@@ -29,7 +28,6 @@ import { REVEALED } from "../shell/reveal-row";
 import { useScreenMeta } from "../shell/screen-meta";
 import { useWatchedApps } from "../trail";
 import { AtlasOwn } from "./AtlasOwn";
-import { ComingUp } from "./ComingUp";
 import { MORNING_BRIEF, MorningBriefGroup } from "./MorningBrief";
 import { NewRoutine } from "./NewRoutine";
 import { Figures, RoutineRow } from "./RoutineCards";
@@ -84,7 +82,6 @@ export function RoutinesPage() {
   const suggestionsRead = useRoutineSuggestions();
   const suggested = suggestionsRead.data ?? [];
   const templates = useRoutineTemplates().data ?? [];
-  const upcoming = useUpcoming();
   const offers = useSuggestionMoves();
   const [menu, setMenu] = useState(false);
   const settled = useOnceTrue(read.isError || !!read.data) && !suggestionsRead.isPending;
@@ -98,12 +95,7 @@ export function RoutinesPage() {
   return (
     <Page title="Routines" measure="wide">
       {settled && page.mine && (
-        <Summary
-          page={page}
-          worth={read.data?.worth ?? []}
-          suggested={suggested.length}
-          next={upcoming.data === undefined ? undefined : (upcoming.data?.next ?? null)}
-        />
+        <Summary page={page} worth={read.data?.worth ?? []} suggested={suggested.length} />
       )}
       {/* The say box holds the app map's "templates" anchor, so a link to templates
           (`#atlas/routines/templates`) opens the composer's Templates tab. */}
@@ -173,7 +165,6 @@ export function RoutinesPage() {
                 onLatest={(r) => page.setOpen({ what: "runs", id: r.id })}
                 onConnect={page.connect}
               />
-              <ComingUp upcoming={upcoming.data} failed={upcoming.isError} now={page.now} />
               <ReadableApps />
             </aside>
           </>
@@ -197,12 +188,10 @@ function Summary({
   page,
   worth,
   suggested,
-  next,
 }: {
   page: RoutinesPageMoves;
   worth: readonly Worth[];
   suggested: number;
-  next: { name: string; at: string } | null | undefined;
 }) {
   const mine = page.mine ?? [];
   const found = worth.filter((w) => w.usd > 0 || !!w.other);
@@ -211,7 +200,6 @@ function Summary({
     mine,
     ownOn: (page.builtIns ?? []).filter((r) => r.on).length,
     suggested,
-    next,
     now: page.now,
     zone: page.zone,
   });

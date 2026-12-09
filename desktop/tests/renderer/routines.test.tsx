@@ -700,14 +700,14 @@ describe("Routines", () => {
       },
     });
     expect(sayBox()).toBeInTheDocument();
-    for (const label of ["Suggested for you", "Your routines", "Atlas's own", "Coming up"])
+    for (const label of ["Suggested for you", "Your routines", "Atlas's own"])
       expect(screen.queryByText(label)).toBeNull();
     expect(document.querySelector("main [data-skeleton]")).not.toBeNull();
     await act(async () => answer());
     await screen.findByRole("region", { name: "Your routines" });
     expect(screen.getByRole("region", { name: "Suggested for you" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Atlas's own" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Coming up" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
     expect(document.querySelector("main [data-skeleton]")).toBeNull();
   });
 
