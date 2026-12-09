@@ -42,7 +42,7 @@ it("creates a real invite from the calendar form and opens its meeting page with
   await railTo(user, "Calendar");
   expect(await screen.findByRole("button", { name: "New meeting" })).toHaveAttribute(
     "data-variant",
-    "ghost",
+    "quiet",
   );
   await user.click(await screen.findByRole("button", { name: "New meeting" }));
   await user.click(await screen.findByRole("button", { name: "Set the time by hand" }));

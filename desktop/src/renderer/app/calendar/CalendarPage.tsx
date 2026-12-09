@@ -323,14 +323,17 @@ function CalendarKeys({
   onCreate: () => void;
 }) {
   const sources = useSources();
+  const hasActions = Boolean(sources.createMeeting);
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {sources.createMeeting && <RecordingKeys meetingId={null} />}
       {sources.createMeeting && !noCalendar && (
-        <Button ref={createKey} size="sm" variant="ghost" disabled={!connected} onClick={onCreate}>
+        <Button ref={createKey} size="sm" variant="quiet" disabled={!connected} onClick={onCreate}>
+          <Icon name="plus" size="xs" />
           New meeting
         </Button>
       )}
+      {hasActions && <span aria-hidden="true" className="mx-1 h-4 w-px bg-hair-2" />}
       <MonthKeys atToday={atToday} onShift={view.shift} onToday={view.toToday} />
     </div>
   );
