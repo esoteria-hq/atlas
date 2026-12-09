@@ -611,6 +611,11 @@ export class FakeEngine extends FakeWorkEngine {
       answer({ title: named });
       this.title(session_id, named);
     },
+    "session.set_area": ({ session_id, area }, { answer, refuse }) => {
+      if (!this.stored.has(session_id)) return refuse(notFound(session_id));
+      this.stored.setArea(session_id, area);
+      answer({ area });
+    },
     "voice_memo.segments": ({ tool_call_id }, { answer, refuse }) => {
       const memo = this.voiceMemos[tool_call_id];
       if (!memo)

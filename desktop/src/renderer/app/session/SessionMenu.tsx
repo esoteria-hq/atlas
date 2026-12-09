@@ -1,8 +1,8 @@
 // A session's menu in the rail: Rename, or Delete after "Delete this chat?".
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/session-menu.tsx.
 import { useState } from "react";
-import type { SessionListEntry } from "../../../contract/generated";
-import { Icon } from "../../components/icon";
+import type { SessionListEntry, SessionSetAreaParams } from "../../../contract/generated";
+import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import {
@@ -16,11 +16,38 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { useNavigator } from "../../store/nav";
 import { deleteSession, useChatStores } from "./chat-context";
 import { sessionName } from "./session-name";
+
+type WorkAreaId = NonNullable<SessionSetAreaParams["area"]>;
+
+const NO_AREA = "none";
+
+const AREA_META: Record<WorkAreaId, { label: string; icon: IconName }> = {
+  sales: { label: "Sales", icon: "sales" },
+  marketing: { label: "Marketing", icon: "marketing" },
+  finance: { label: "Finance", icon: "finance" },
+  operations: { label: "Operations", icon: "ops" },
+  make: { label: "Make", icon: "pen" },
+};
+
+const MENU_AREA_ORDER: readonly WorkAreaId[] = [
+  "sales",
+  "marketing",
+  "finance",
+  "operations",
+  "make",
+];
+
+function isWorkArea(value: string): value is WorkAreaId {
+  return Object.hasOwn(AREA_META, value);
+}
 
 export function SessionMenu({
   session,
@@ -55,18 +82,26 @@ export function SessionMenu({
     if (current) navigator.go("home");
   };
 
+  const pickArea = (value: string) => {
+    const next = value === NO_AREA ? null : isWorkArea(value) ? value : null;
+    if (next === (session.area ?? null)) return;
+    stores.sessions.setArea(session.id, next);
+  };
+
   return (
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger asChild>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-2 bottom-0 size-px"
+            className="pointer-events-none absolute inset-y-0 right-0 w-px"
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           aria-label={`${name}: more`}
-          align="end"
+          side="right"
+          align="start"
+          sideOffset={8}
           // Focus goes back to the row the user pressed, not to the hidden trigger.
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
@@ -80,6 +115,17 @@ export function SessionMenu({
             <Icon name="pen" size="s" />
             Rename
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <div className="px-2.5 pt-1 pb-0.5 text-faint text-ink-3 select-none">Work area</div>
+          <DropdownMenuRadioGroup value={session.area ?? NO_AREA} onValueChange={pickArea}>
+            <DropdownMenuRadioItem value={NO_AREA}>No area</DropdownMenuRadioItem>
+            {MENU_AREA_ORDER.map((id) => (
+              <DropdownMenuRadioItem key={id} value={id} mark={AREA_META[id].icon}>
+                {AREA_META[id].label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
           <DropdownMenuItem variant="deny" onSelect={() => setAsking(true)}>
             <Icon name="trash" size="s" />
             Delete
