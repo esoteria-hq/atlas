@@ -333,18 +333,7 @@ class MessagesTransport:
                     if first_token is None:
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
                     for part in _parts(event, open_calls):
-                        match part:
-                            case TextDelta(text=text):
-                                reply = replace(reply, text=reply.text + text)
-                            case ReasoningThought(text=text):
-                                thoughts.append(text)
-                            case ReasoningDone(item=item):
-                                items = [*reply.reasoning_items, item]
-                                reply = replace(reply, reasoning_items=items)
-                            case ToolCallDone(call=call):
-                                reply = replace(reply, tool_calls=[*reply.tool_calls, call])
-                            case _:
-                                pass
+                        reply = _accumulate(reply, part, thoughts)
                         yield part
                 try:
                     final = await events.get_final_message()
@@ -405,6 +394,21 @@ class MessagesTransport:
             output_tokens=reported.output_tokens,
             reasoning_tokens=0,
         )
+
+
+def _accumulate(reply: ModelReply, part: StreamPart, thoughts: list[str]) -> ModelReply:
+    match part:
+        case TextDelta(text=text):
+            return replace(reply, text=reply.text + text)
+        case ReasoningThought(text=text):
+            thoughts.append(text)
+            return reply
+        case ReasoningDone(item=item):
+            return replace(reply, reasoning_items=[*reply.reasoning_items, item])
+        case ToolCallDone(call=call):
+            return replace(reply, tool_calls=[*reply.tool_calls, call])
+        case _:
+            return reply
 
 
 _TOO_LONG_FOR_USER = (
