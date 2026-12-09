@@ -55,7 +55,7 @@ describe("two-tone paper covers", () => {
     expect(cover).toHaveTextContent("Globex renewal banner");
   });
 
-  it("marks a picture's room as waiting until its bytes come", async () => {
+  it("marks a picture's room as waiting until its bytes come, then fills full-bleed with an integrated paper footer", async () => {
     const held = holding("fileBytes");
     const { container } = draw(
       <PieceTile piece={pieceOf("Ad.png", "p1")} now={NOW} showSize={false} onOpen={() => {}} />,
@@ -65,7 +65,11 @@ describe("two-tone paper covers", () => {
     expect(container.querySelector("[data-tile-waiting]")).not.toBeNull();
     held.release(new Uint8Array([1, 2, 3]));
     await waitFor(() => expect(container.querySelector("[data-tile-waiting]")).toBeNull());
-    expect(container.querySelector("[data-piece-picture]")).not.toBeNull();
+    const img = must(container.querySelector("[data-piece-picture]"));
+    expect(img).toHaveClass("object-cover");
+    const caption = must(container.querySelector("[data-tile-caption]"));
+    expect(caption).toHaveTextContent("Ad");
+    expect(caption).toHaveTextContent("Picture");
   });
 });
 

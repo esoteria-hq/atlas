@@ -1,4 +1,5 @@
-// One piece in Make's gallery: a clean two-tone paper cover, or a picture tile.
+// One piece in Make's gallery: a clean two-tone paper cover, or a full-bleed picture card with an
+// integrated paper footer.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ArtifactView } from "../../../contract/generated";
 import { openFile } from "../../api/published-files";
@@ -13,13 +14,13 @@ import { sizeOf } from "../files/file-words";
 import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
 import { KIND_MARK } from "./kinds";
-import { MAKE_WORDS, PIECE_KIND_WORD, versionShort, versionsWords } from "./make-words";
+import { MAKE_WORDS, PIECE_KIND_WORD, versionShort } from "./make-words";
 import { type Piece, titleOf } from "./pieces";
 
 /** Make's grid of tiles, which the area boards share. */
 export const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 p-0";
 export const CELL = "aspect-[4/3] w-full overflow-hidden rounded-[10px]";
-export const COVER_CELL = "aspect-[16/10] w-full overflow-hidden rounded-[10px]";
+export const COVER_CELL = CELL;
 export const AT_REST = "shadow-(--shadow-line)";
 export const COVER_AT_REST = "shadow-(--shadow-card)";
 
@@ -67,7 +68,7 @@ export function PieceTile({
   const versionTag = versionShort(piece.versions.length);
   const sizeLabel = face.size ? sizeOf(face.size) : null;
   const meta = [age, sizeLabel].filter(Boolean).join(" · ");
-  const pictureCaption = [age, versionsWords(piece.versions.length), showSize ? sizeLabel : null]
+  const pictureMeta = [PIECE_KIND_WORD.picture, age, showSize ? sizeLabel : null]
     .filter(Boolean)
     .join(" · ");
   const isPicture = piece.kind === "picture";
@@ -80,7 +81,7 @@ export function PieceTile({
     <li
       data-arrived={arrived || undefined}
       className={cn(
-        "group/tile relative flex min-w-0 flex-col gap-1.5 [contain-intrinsic-size:auto_180px] [content-visibility:auto] [overflow-clip-margin:8px]",
+        "group/tile relative flex min-w-0 flex-col [contain-intrinsic-size:auto_190px] [content-visibility:auto] [overflow-clip-margin:8px]",
         arrived && "animate-open motion-reduce:animate-none",
       )}
     >
@@ -98,56 +99,42 @@ export function PieceTile({
         className="block w-full rounded-[10px] text-left outline-offset-2"
       >
         <span
-          className={cn(
-            COVER_CELL,
-            "group/cell relative block",
-            raised
-              ? "raise"
-              : isPicture
-                ? cn(AT_REST, "has-[[data-cover]]:shadow-(--shadow-card)")
-                : COVER_AT_REST,
-          )}
+          className={cn(COVER_CELL, "group/cell relative block", raised ? "raise" : COVER_AT_REST)}
           data-tile-cell=""
         >
           {isPicture ? (
-            <PictureFace file={face} title={title} meta={meta} versionTag={versionTag} />
+            <PictureCard
+              file={face}
+              title={title}
+              meta={pictureMeta}
+              fallbackMeta={meta}
+              versionTag={versionTag}
+            />
           ) : thumbnailOf(face) ? (
             <img
               alt=""
               data-tile-visual=""
               src={`data:image/png;base64,${thumbnailOf(face)}`}
-              className="size-full bg-paper-3 object-contain"
+              className="size-full bg-paper-3 object-cover"
             />
           ) : (
             <PaperCover kind={piece.kind} title={title} meta={meta} versionTag={versionTag} />
           )}
-          {isPicture && !raised && <PictureRing />}
         </span>
       </button>
-      {isPicture ? (
-        <p
-          aria-hidden="true"
-          data-tile-caption=""
-          className="m-0 flex h-5 min-w-0 items-baseline justify-between gap-2 px-0.5 text-faint whitespace-nowrap"
+      <span className="absolute right-2.5 bottom-2 z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100">
+        <Button
+          type="button"
+          variant="quiet"
+          size="icon-xs"
+          disabled={saving}
+          aria-label={MAKE_WORDS.download}
+          title={MAKE_WORDS.download}
+          onClick={() => void download()}
         >
-          <span className="min-w-0 truncate text-ink">{title}</span>
-          <span className="flex-none text-ink-3">{pictureCaption}</span>
-        </p>
-      ) : (
-        <span className="absolute right-2.5 bottom-2 z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100">
-          <Button
-            type="button"
-            variant="quiet"
-            size="icon-xs"
-            disabled={saving}
-            aria-label={MAKE_WORDS.download}
-            title={MAKE_WORDS.download}
-            onClick={() => void download()}
-          >
-            <Icon name="download" size="xs" />
-          </Button>
-        </span>
-      )}
+          <Icon name="download" size="xs" />
+        </Button>
+      </span>
     </li>
   );
 }
@@ -194,6 +181,73 @@ function PaperCover({
   );
 }
 
+function PictureCard({
+  file,
+  title,
+  meta,
+  fallbackMeta,
+  versionTag,
+}: {
+  file: ArtifactView;
+  title: string;
+  meta: string;
+  fallbackMeta: string;
+  versionTag: string | null;
+}) {
+  const sources = useSources();
+  const box = useRef<HTMLSpanElement>(null);
+  const near = useNearView(box);
+  const { attach, bytes, failed } = usePicture(
+    near
+      ? viewedPicture(sources, { id: file.id, name: file.name, mediaType: file.media_type })
+      : null,
+  );
+  if (failed)
+    return <PaperCover kind="picture" title={title} meta={fallbackMeta} versionTag={versionTag} />;
+  return (
+    <span data-picture-card="" className="flex size-full flex-col bg-paper-2">
+      <span
+        ref={box}
+        data-tile-visual=""
+        data-tile-waiting={bytes ? undefined : ""}
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-paper-3"
+      >
+        {bytes && (
+          <img
+            ref={attach}
+            alt=""
+            loading="lazy"
+            data-piece-picture=""
+            className="size-full object-cover"
+          />
+        )}
+        <span
+          aria-hidden="true"
+          data-picture-ring=""
+          className="pointer-events-none absolute inset-0 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+        />
+        {versionTag && (
+          <span
+            data-version-badge=""
+            className="absolute top-2 right-2 rounded-full bg-paper-2 px-2 py-0.5 text-label font-medium text-ink shadow-(--shadow-line) tabular-nums"
+          >
+            {versionTag}
+          </span>
+        )}
+      </span>
+      <span
+        data-tile-caption=""
+        className="flex flex-none flex-col gap-0.5 border-t border-hair-2 bg-paper-2 px-3.5 py-2.5"
+      >
+        <span className="truncate text-body font-medium text-ink">{title}</span>
+        <span className="truncate text-faint text-ink-3 group-focus-within/tile:pr-8 group-hover/tile:pr-8">
+          {meta}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 export type CoverKind = Piece["kind"] | "list";
 
 const COVER_GLYPH: Readonly<Record<CoverKind, IconName>> = { ...KIND_MARK, list: "people" };
@@ -207,57 +261,6 @@ export function CoverGlyph({ kind }: { kind: CoverKind }) {
       className="inline-flex text-ink-3"
     >
       <Icon name={COVER_GLYPH[kind]} size="l" />
-    </span>
-  );
-}
-
-function PictureRing() {
-  return (
-    <span
-      aria-hidden="true"
-      data-picture-ring=""
-      className="pointer-events-none absolute inset-0 rounded-[10px] shadow-[inset_0_0_0_1px_var(--color-hair-2)] group-has-[[data-cover]]/cell:hidden"
-    />
-  );
-}
-
-function PictureFace({
-  file,
-  title,
-  meta,
-  versionTag,
-}: {
-  file: ArtifactView;
-  title: string;
-  meta: string;
-  versionTag: string | null;
-}) {
-  const sources = useSources();
-  const box = useRef<HTMLSpanElement>(null);
-  const near = useNearView(box);
-  const { attach, bytes, failed } = usePicture(
-    near
-      ? viewedPicture(sources, { id: file.id, name: file.name, mediaType: file.media_type })
-      : null,
-  );
-  if (failed)
-    return <PaperCover kind="picture" title={title} meta={meta} versionTag={versionTag} />;
-  return (
-    <span
-      ref={box}
-      data-tile-visual=""
-      data-tile-waiting={bytes ? undefined : ""}
-      className="flex size-full items-center justify-center bg-paper-3"
-    >
-      {bytes && (
-        <img
-          ref={attach}
-          alt=""
-          loading="lazy"
-          data-piece-picture=""
-          className="size-full object-contain"
-        />
-      )}
     </span>
   );
 }

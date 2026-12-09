@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMake, publish, tiles } from "./make-world";
 
-it("draws a cover's edge with the card's own line, a picture's with the hairline", async () => {
+it("draws every tile's edge with the card's own line at rest", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Plan.pptx", kind: "office" });
   publish(engine, { name: "Wide.png", kind: "image" });
@@ -17,10 +17,10 @@ it("draws a cover's edge with the card's own line, a picture's with the hairline
       .find((tile) => tile.getAttribute("aria-label")?.startsWith(name))
       ?.querySelector("[data-tile-cell]");
   expect(cell("Plan.pptx")).toHaveClass("shadow-(--shadow-card)");
-  expect(cell("Wide.png")).toHaveClass("shadow-(--shadow-line)");
+  expect(cell("Wide.png")).toHaveClass("shadow-(--shadow-card)");
 });
 
-it("rings a white picture's cell inside on all four sides at rest, in the line token", async () => {
+it("rings a white picture's visual frame inside on all four sides at rest, in the line token", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Open pipeline by account.png", kind: "image" });
   await openMake(engine);
@@ -29,6 +29,7 @@ it("rings a white picture's cell inside on all four sides at rest, in the line t
   const ring = cell?.querySelector("[data-picture-ring]");
   expect(ring).toHaveClass("absolute", "inset-0", "shadow-[inset_0_0_0_1px_var(--color-hair-2)]");
   expect(ring).toHaveAttribute("aria-hidden", "true");
+  expect(cell?.querySelector("[data-piece-picture]")).toHaveClass("object-cover");
 });
 
 it("gives a piece's li a clip margin beside its content-visibility, so its edge, raise and outline draw whole", async () => {
@@ -42,11 +43,7 @@ it("gives a piece's li a clip margin beside its content-visibility, so its edge,
     expect(li).toHaveClass("[content-visibility:auto]", "[overflow-clip-margin:8px]");
   }
   const picture = tiles().find((tile) => tile.getAttribute("aria-label")?.startsWith("Wide.png"));
-  const cell = picture?.querySelector("[data-tile-cell]");
-  expect(cell).toHaveClass("group/cell", "has-[[data-cover]]:shadow-(--shadow-card)");
-  expect(cell?.querySelector("[data-picture-ring]")).toHaveClass(
-    "group-has-[[data-cover]]/cell:hidden",
-  );
+  expect(picture?.querySelector("[data-picture-card]")).not.toBeNull();
 });
 
 const CONTAINED_AS_IS: Record<string, string> = {
