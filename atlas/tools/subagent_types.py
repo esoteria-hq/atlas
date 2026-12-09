@@ -233,6 +233,7 @@ _RUN_CONTROLS = frozenset(
         "WriteRoundNote",
         "StartWakeUp",
         "UpdateRoutineProgress",
+        "ReportEnvironmentProblem",
         "ShowReport",
         "MarkReportStuck",
         "RewriteReportRoutine",

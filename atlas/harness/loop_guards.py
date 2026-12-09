@@ -402,7 +402,7 @@ def _recovery_hint(tool: str, count: int) -> str:
         return common + (
             "For Shell failures, run a small diagnostic such as `pwd && ls -la` in the same "
             "tool, then try an absolute path, a simpler command, a different working directory, "
-            "or a different tool such as Read/write_file/patch."
+            "or a different tool such as Read/WriteFile/EditFile."
         )
     return common + (
         "Try different arguments, a narrower query/path, an absolute path when relevant, or a "

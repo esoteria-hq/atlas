@@ -69,6 +69,13 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     # and Delete stop (`LocalModels.cancel`) and the engine's model loop awaits
     # (docs/adr/2026-12-07-settings-speech-chooses-how-atlas-hears-the-user.md).
     ("atlas/local_models.py", "LocalModels.start"): (1, "a speech model's download"),
+    # A local embedding model's download, one at a time per model, which Settings › Models ›
+    # Embeddings' Cancel and Delete stop (`LocalEmbeddingDownloads.cancel`)
+    # (docs/adr/2026-12-09-settings-embeddings-selects-how-atlas-matches-skills.md).
+    ("atlas/local_embeddings.py", "LocalEmbeddingDownloads.start"): (
+        1,
+        "an embedding model's download",
+    ),
     # A keyed request's own work, awaited (shielded) by the request and any repeat of its key.
     ("atlas/api/request_keys.py", "RequestsGoing.start"): (1, "a keyed request's work"),
     # A chat's run forwarded to its clients; the session that holds it stops it.

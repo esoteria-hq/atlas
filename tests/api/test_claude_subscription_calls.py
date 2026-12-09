@@ -304,3 +304,26 @@ def test_a_call_on_the_account_for_atlas_alone_with_its_program_gone_says_sign_i
             asyncio.run(transport.reply(request))
 
     assert str(failed.value) == claude_subscription.SIGN_IN_WORDS["atlas-not-installed"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "expected"),
+    [("none", "low"), ("low", "low"), ("medium", "medium"), ("high", "high"), ("max", "max")],
+)
+def test_side_calls_on_claude_pass_mapped_effort(
+    fake_claude: FakeClaude, asked: config.Effort, expected: str
+) -> None:
+    fake_claude.answer("Ok.")
+    request = ModelRequest(
+        "Check this.",
+        [Message("user", "Hi")],
+        asked,
+        100,
+        cache_scope="auto_review",
+        runs_own=False,
+    )
+
+    _reply(request)
+
+    [call] = fake_claude.calls
+    assert call.options.effort == expected

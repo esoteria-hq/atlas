@@ -379,6 +379,7 @@ def _accounts(app: FastAPI, sign_ins: SignIns, rolodex: SideModel, engine: Engin
         relay_broker=engine.relay_broker,
         startup_webhooks=webhook_config.load(),
         speech_downloads=engine.speech_downloads,
+        embedding_downloads=engine.embedding_downloads,
     )
 
 
