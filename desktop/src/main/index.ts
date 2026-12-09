@@ -532,7 +532,7 @@ function startKeys({
           atlasFocused: () => BrowserWindow.getFocusedWindow() !== null,
         })
       : null;
-  bindCapsule(capsule, dictate, compose, meetings, front);
+  bindCapsule(capsule, dictate, compose, meetings, front, helper);
   pauseOnSleep(dictate, compose, capsule);
   tellOnWake([compose.engine]);
   offerEsoteriaAppsOver(compose.engine);

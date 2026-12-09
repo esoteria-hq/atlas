@@ -4,8 +4,9 @@ import { currentNeeds } from "../needs";
 import type { ConnectionState, EngineClient } from "../../shared/engine-client";
 import { PLAN_WORDS, isPlanVerdict } from "../../shared/sign-in-verdict";
 import { randomUUID } from "node:crypto";
-import { app, globalShortcut, net, shell } from "electron";
-import { screenSettingsUrl, typingSettingsUrl } from "../grants";
+import { app, globalShortcut, net } from "electron";
+import { askGrant } from "../grants";
+import { systemGrantPorts } from "../permissions";
 import { watchOnline } from "../device/online";
 import { answer } from "../answer";
 import { composeEdge } from "../../preload/edges/compose";
@@ -19,7 +20,7 @@ import { electronClipboard } from "../dictate";
 import type { PasteKey } from "../dictate/deliver";
 import { voiceOpener } from "../dictate/voice";
 import type { KeyPort } from "../global-key";
-import type { Helper } from "../helper";
+import { grantsNow, type Helper } from "../helper";
 import { KeyGesture } from "../hotkeys";
 import { composeHears, type DictateOnMic } from "../one-mic";
 import type { SignInState } from "../sign-in";
@@ -89,6 +90,7 @@ export function startCompose(shared: {
     outcome: (event, id: string, outcome: HeardOutcome) =>
       atlasWindow.answered(event.sender, id, outcome),
   });
+  const grants = systemGrantPorts(shared.helper);
   const controller: ComposeController = new ComposeController({
     helper: shared.helper,
     capsule: shared.capsule,
@@ -115,13 +117,9 @@ export function startCompose(shared: {
     resetGesture: () => gesture.reset(),
     beadAtKeyDown: shared.beadAtKeyDown,
     teach: shared.teach,
-    accessibilityOn: async () => (await shared.helper.grants())?.accessibility === true,
+    accessibilityOn: async () => (await grantsNow([]))?.accessibility === true,
     openSettings: (page) => {
-      const url =
-        page === "screen-settings"
-          ? screenSettingsUrl(process.platform)
-          : typingSettingsUrl(process.platform);
-      if (url) void shell.openExternal(url);
+      void askGrant(grants, page === "screen-settings" ? "screen_recording" : "accessibility");
     },
     askMore: answersTaught(),
     newPressId: randomUUID,
