@@ -129,6 +129,14 @@ def messages_request(
     return request
 
 
+def _failed_calls(request: ModelRequest) -> frozenset[str]:
+    return frozenset(
+        message.tool_call_id
+        for message in request.history
+        if message.role == "tool" and message.tool_call_id and message.display_metadata.ok is False
+    )
+
+
 def _turns(items: list[JsonObject], failed_calls: Collection[str] = ()) -> list[JsonObject]:
     blocks = [block for item in items for block in _blocks(item, failed_calls)]
     turns: list[JsonObject] = []
@@ -288,18 +296,11 @@ class MessagesTransport:
     async def _stream(self, request: ModelRequest, heard: Heard) -> AsyncGenerator[StreamPart]:
         body = self._shape.responses_body(request)
         chosen_effort = effective_effort(request.effort, self._effort_mode)
-        failed = frozenset(
-            message.tool_call_id
-            for message in request.history
-            if message.role == "tool"
-            and message.tool_call_id
-            and message.display_metadata.ok is False
-        )
         sent = messages_request(
             body,
             effort=chosen_effort,
             summaries=request.reasoning_summary != "none",
-            failed_calls=failed,
+            failed_calls=_failed_calls(request),
         )
         policy = config.execution_policy()
         limits = Limits.of(policy, quiet_thinking=True)
