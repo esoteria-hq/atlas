@@ -117,7 +117,7 @@ export function AnsweredQuestionCard({
       settled={{
         icon: "help",
         source: CARD_KIND.question,
-        outcome: "Your answer",
+        outcome: "Answered",
         tone: "success",
         detail: answers.map(answerWords).join(" · "),
       }}

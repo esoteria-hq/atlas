@@ -115,7 +115,7 @@ it("a said option waits out one Undo, then answers as the rep's next message, as
   );
   expect(
     within(screen.getByRole("region", { name: "Which contract version?" })).getByRole("status"),
-  ).toHaveTextContent("Your answerCurrent");
+  ).toHaveTextContent("AnsweredCurrent");
   expect(submitted(engine)).toEqual([]);
 });
 

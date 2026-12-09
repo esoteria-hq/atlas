@@ -181,7 +181,7 @@ describe("chats that open at once", () => {
       ),
     );
     await first.user.click(within(asks).getByRole("button", { name: "Current" }));
-    await screen.findByText("Your answer");
+    await screen.findByText("Answered");
     cleanup();
 
     const next = await openMainWindow({ engine: silentAcme(), pageCopy: shelf });
@@ -192,7 +192,7 @@ describe("chats that open at once", () => {
 
     expect(screen.queryByRole("button", { name: "Current" })).toBeNull();
     expect((await chats()).queryByRole("button", { name: /waits on you/ })).toBeNull();
-    expect(await screen.findByText("Your answer", {}, { timeout: 300 })).toBeInTheDocument();
+    expect(await screen.findByText("Answered", {}, { timeout: 300 })).toBeInTheDocument();
   });
 
   it("the rail stops saying a chat waits on the user as soon as its question is answered", async () => {
