@@ -63,7 +63,7 @@ export function FinancialHow({ value }: { value: FinancialView }) {
   const why = value.assessment;
   return (
     <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-t border-hair-2 pt-1.5 first:border-t-0 first:pt-0">
-      <Row label="Worked out" words={why?.calculation} />
+      <Row label={hasFigure(value) ? "Worked out" : "Why no figure"} words={why?.calculation} />
       <Row label="From" words={why?.sources.join(" · ")} />
       <Row label="Assumes" words={why ? assumed(why.assumptions) : undefined} />
       <Row label="Counts when" words={why?.success_condition} />
