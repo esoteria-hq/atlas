@@ -73,7 +73,7 @@ it("offers two picked times: the engine drafts the email, and it waits on Approv
   expect(screen.getByRole("heading", { level: 1, name: /October 2026/ })).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Find a time" })).toBeNull();
   await railTo(user, /^Needs you/);
-  expect(await screen.findByDisplayValue("Times for a 30-minute call")).toBeInTheDocument();
+  expect(await screen.findByText("Times for a 30-minute call")).toBeInTheDocument();
 }, 15_000);
 
 it("with several guests the rep may name one to pick the time for everyone", async () => {
@@ -160,7 +160,7 @@ it("sends a meeting's link: the engine drafts the email for the person picked", 
   expect(send?.params).toEqual({ meeting_id: "buyer", people: ["raj@acme.com"] });
   expect(engine.calls).not.toContain("prompt.submit");
   await railTo(user, /^Needs you/);
-  expect(await screen.findByDisplayValue("Link for Buyer call")).toBeInTheDocument();
+  expect(await screen.findByText("Link for Buyer call")).toBeInTheDocument();
 });
 
 it("the card to book the time a guest picked says it adds a call link", async () => {

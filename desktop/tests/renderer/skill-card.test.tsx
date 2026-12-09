@@ -19,14 +19,13 @@ async function opened() {
 }
 
 describe("the Save as a skill? card", () => {
-  it("says why it is offered, the skill and when it is used, and that nothing is saved yet", async () => {
+  it("says why it is offered, the skill and when it is used, with the recipe folded cleanly", async () => {
     const { card } = await opened();
 
     expect(card.getByRole("heading", { name: "Save as a skill?" })).toBeInTheDocument();
     expect(card.getByText(/before three renewal calls this week/)).toBeInTheDocument();
     expect(card.getByText("renewal-account-summary")).toBeInTheDocument();
     expect(card.getByText("The recipe")).toBeInTheDocument();
-    expect(card.getByText("Nothing is saved until you press it.")).toBeInTheDocument();
     expect(card.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 

@@ -7,6 +7,7 @@ import type { TaskStepView, TaskView } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import {
   CARD_KIND,
+  CardFoot,
   CardFrame,
   type CardFrom,
   CardHead,
@@ -93,14 +94,14 @@ export function DidItGoThrough({
           </p>
         </div>
         <Options question={asked} answer={chosen} disabled={busy} onPick={pick} />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-hair-2 pt-3">
-          <AnswerBox
-            label="What you saw (optional)"
-            value={saw}
-            disabled={busy}
-            maxLength={4000}
-            onChange={setSaw}
-          />
+        <AnswerBox
+          label="What you saw (optional)"
+          value={saw}
+          disabled={busy}
+          maxLength={4000}
+          onChange={setSaw}
+        />
+        <CardFoot>
           {notNow && <NotNowKey disabled={notNow.busy} onClick={notNow.press} />}
           <CardMainKey
             disabled={busy}
@@ -108,7 +109,7 @@ export function DidItGoThrough({
           >
             {ANSWER}
           </CardMainKey>
-        </div>
+        </CardFoot>
         {nudged && (
           <p role="status" className="m-0 text-meta text-ink-2">
             Pick one first.

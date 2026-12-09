@@ -2,6 +2,7 @@
 import { use, useState } from "react";
 import type { ApprovalCard, AutoReviewBlock } from "../../../contract/generated";
 import { CardFoot, CardMainKey, CardRuleBox } from "../../components/card-frame";
+import { CardMore } from "../../components/card-more";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { NavigatorContext } from "../../store/nav";
@@ -142,9 +143,23 @@ export function AutoReviewKeys({
   const no = card.paused_by_rule ? NOT_NOW : DENY;
   const deny = () => press(card.id, "dismiss", no, undefined, card);
   const notNow = notNowOf(card, deciding);
+  const foldNotNow = !!notNow.key && !!block.rule;
   return (
     <CardFoot lit={lit} card={card.id} say={[{ words: card.yes_word, run: allow }, ...notNow.say]}>
-      {notNow.key}
+      <CardMore
+        items={
+          foldNotNow
+            ? [
+                {
+                  label: NOT_NOW,
+                  run: () => press(card.id, "not_now", NOT_NOW, undefined, card),
+                  disabled: deciding,
+                },
+              ]
+            : []
+        }
+      />
+      {!foldNotNow && notNow.key}
       <Button
         size="sm"
         variant={no === DENY ? "decline" : "ghost"}

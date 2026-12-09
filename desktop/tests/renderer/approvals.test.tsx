@@ -335,15 +335,13 @@ describe("approval cards", () => {
     expect(shown()).not.toHaveTextContent("Done.");
   });
 
-  it("the rep can retitle a meeting before approving, and only that is sent", async () => {
+  it("a calendar card is clean and read-only, with no hidden Fix box on click", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine, INVITE);
     const shown = () => screen.getByRole("region", { name: cardOf(INVITE.summary) });
 
     await user.click(within(shown()).getByText("priya@acme.com"));
-    const title = within(shown()).getByRole("textbox", { name: "Title" });
-    await user.clear(title);
-    await user.type(title, "Acme pricing review");
+    expect(within(shown()).queryByRole("textbox")).toBeNull();
     await user.click(within(shown()).getByRole("button", { name: /^(Send|Book|Run)$/ }));
 
     await waitFor(() =>
@@ -352,7 +350,6 @@ describe("approval cards", () => {
           approval_id: "card-2",
           decision: "approve",
           by: "pressed",
-          edits: { title: "Acme pricing review" },
         },
       ]),
     );
@@ -438,14 +435,12 @@ describe("a send on a website", () => {
     expect(within(shown).getByRole("button", { name: "Discard" })).toBeEnabled();
   });
 
-  it("a click on its words lets the user reword a field, and Send sends only the words they changed", async () => {
+  it("is clean and read-only, with no hidden Fix box on click, and Send approves as filled", async () => {
     const engine = new FakeEngine();
     const { user } = await proposed(engine, INMAIL);
 
     await user.click(within(inmail()).getByText("Q3 numbers"));
-    const message = within(inmail()).getByRole("textbox", { name: "Message" });
-    await user.clear(message);
-    await user.type(message, "Hi Priya, numbers attached.");
+    expect(within(inmail()).queryByRole("textbox")).toBeNull();
     await user.click(within(inmail()).getByRole("button", { name: /^(Send|Book|Run)$/ }));
 
     await waitFor(() =>
@@ -454,11 +449,9 @@ describe("a send on a website", () => {
           approval_id: "card-4",
           decision: "approve",
           by: "pressed",
-          edits: { fields: { Message: "Hi Priya, numbers attached." } },
         },
       ]),
     );
-    await waitFor(() => expect(inmail()).toHaveTextContent("Message Hi Priya, numbers attached."));
   });
 
   it.each([

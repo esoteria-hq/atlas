@@ -1,33 +1,10 @@
-// A calendar card's body: the change as it would be made, who is told, and the user's fields.
+// A calendar card's body: the change as it would be made and who is told.
 // Every time names its zone (docs/adr/2026-10-12-the-reps-clock-follows-their-computer.md).
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import { useDraftFields } from "../../store/card-drafts";
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../../components/icon";
-import type { CalendarChange, CalendarEdits } from "../../../contract/generated";
-import { Button } from "../../components/ui/button";
-import { Field, Lines, revisedLabels } from "./card-parts";
-import { CardMainKey } from "../../components/card-frame";
+import type { CalendarChange } from "../../../contract/generated";
+import { Lines, revisedLabels } from "./card-parts";
 import { ManyGuests } from "../calendar";
-
-const RESPONSES: Record<string, string> = {
-  accepted: "Accept",
-  declined: "Decline",
-  tentative: "Maybe",
-};
-
-function heading(change: CalendarChange): string {
-  switch (change.action) {
-    case "create":
-      return "New meeting";
-    case "update":
-      return "Change to a meeting";
-    case "cancel":
-      // Someone else's meeting is declined, which tells only its organizer.
-      return change.declines ? "Decline meeting (its organizer is told)" : "Cancel meeting";
-    case "respond":
-      return `Reply to invite: ${RESPONSES[change.response ?? ""] ?? change.response}`;
-  }
-}
 
 const DAY: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" };
 
@@ -95,10 +72,11 @@ const NOTE_CHARS = 90;
 
 function OneLine({ words, onLong }: { words: string; onLong: () => void }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const report = useEffectEvent(onLong);
   useLayoutEffect(() => {
     const line = ref.current;
-    if (line && line.scrollHeight > line.clientHeight + 1) onLong();
-  });
+    if (line && line.scrollHeight > line.clientHeight + 1) report();
+  }, [words]);
   return (
     <span ref={ref} title={words} aria-label={words} className="line-clamp-1">
       {firstLineOf(words)}
@@ -227,84 +205,5 @@ function YourDay({ change, zone }: { change: CalendarChange; zone: string }) {
         ))}
       </ol>
     </section>
-  );
-}
-
-function local(iso: string): string {
-  const moment = new Date(iso);
-  if (Number.isNaN(moment.getTime())) return "";
-  const shifted = new Date(moment.getTime() - moment.getTimezoneOffset() * 60_000);
-  return shifted.toISOString().slice(0, 16);
-}
-
-/** The change's fields as the user edits them; Approve sends only the ones they changed. */
-export function CalendarEditor({
-  change,
-  disabled,
-  yes,
-  onYes,
-  onCancel,
-}: {
-  change: CalendarChange;
-  disabled: boolean;
-  yes: string;
-  onYes: (edits: CalendarEdits) => void;
-  onCancel: () => void;
-}) {
-  const proposed = {
-    title: change.title,
-    start: local(change.start),
-    end: local(change.end),
-    attendees: change.attendees.join(", "),
-    location: change.location,
-    description: change.description,
-  };
-  const [draft, setDraft] = useDraftFields(proposed, { together: ["start", "end"] });
-  const changed = (): CalendarEdits => {
-    const edits: CalendarEdits = {};
-    for (const name of ["title", "location", "description"] as const)
-      if (draft[name] !== proposed[name]) edits[name] = draft[name];
-    for (const name of ["start", "end"] as const)
-      if (draft[name] !== proposed[name] && draft[name])
-        edits[name] = new Date(draft[name]).toISOString();
-    if (draft.attendees !== proposed.attendees)
-      edits.attendees = draft.attendees
-        .split(",")
-        .map((address) => address.trim())
-        .filter(Boolean);
-    return edits;
-  };
-  const field = (name: keyof typeof draft, label: string, type = "text") => (
-    <Field
-      label={label}
-      type={type}
-      value={draft[name]}
-      onChange={(value) => setDraft({ ...draft, [name]: value })}
-    />
-  );
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="font-medium">{heading(change)}</p>
-      {field("title", "Title")}
-      {change.action !== "cancel" && change.action !== "respond" && (
-        <>
-          {/* The fields hold this computer's clock, so they name its zone. */}
-          {field("start", `Starts (${onClock(new Date(change.start), "").zone})`, "datetime-local")}
-          {field("end", `Ends (${onClock(new Date(change.end), "").zone})`, "datetime-local")}
-          {field("attendees", "Guests")}
-          {field("location", "Where")}
-          {/* Outlook gives only a cut preview of the notes: changing them would replace them. */}
-          {!change.notes_cut && field("description", "Notes")}
-        </>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <CardMainKey disabled={disabled} onClick={() => onYes(changed())}>
-          {yes}
-        </CardMainKey>
-      </div>
-    </div>
   );
 }

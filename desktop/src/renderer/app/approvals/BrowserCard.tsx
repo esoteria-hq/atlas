@@ -1,12 +1,8 @@
 // A browser.send card's body: the page Atlas filled on the cloud computer and the fields it sends.
-import { useDraftFields } from "../../store/card-drafts";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext } from "react";
-import type { BrowserEdits, BrowserSend } from "../../../contract/generated";
-import { Button } from "../../components/ui/button";
-import { Textarea } from "../../components/ui/textarea";
+import type { BrowserSend } from "../../../contract/generated";
 import { Lines } from "./card-parts";
-import { CardMainKey } from "../../components/card-frame";
 
 /** A card's picture of its page (a JPEG, base64), or null when the engine has none. */
 export type FetchPicture = (cardId: string) => Promise<string | null>;
@@ -41,83 +37,23 @@ export function useCardPicture(cardId: string, wanted = true): string | null {
 export function BrowserShown({ cardId, page }: { cardId: string; page: BrowserSend }) {
   const picture = useCardPicture(cardId);
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2.5">
       <Lines
-        lines={[
-          ...page.fields.map(({ label, value }): [string, ReactNode] => [
-            label,
-            <span className="whitespace-pre-wrap">{value}</span>,
-          ]),
-        ]}
+        divided={!!picture}
+        lines={page.fields.map(({ label, value }): [string, ReactNode] => [
+          label,
+          <span key={label} className="whitespace-pre-wrap">
+            {value}
+          </span>,
+        ])}
       />
       {picture && (
         <img
           alt="The page Atlas filled"
-          className="mt-1 max-h-64 rounded-inset object-contain object-top shadow-[inset_0_0_0_1px_var(--color-hair)]"
+          className="max-h-64 rounded-inset object-contain object-top shadow-[inset_0_0_0_1px_var(--color-hair)]"
           src={`data:image/jpeg;base64,${picture}`}
         />
       )}
-    </div>
-  );
-}
-
-/** Each text field's words as the user edits them; Approve sends only the ones they changed. */
-export function BrowserEditor({
-  page,
-  disabled,
-  yes,
-  onYes,
-  onCancel,
-}: {
-  page: BrowserSend;
-  disabled: boolean;
-  yes: string;
-  onYes: (edits: BrowserEdits) => void;
-  onCancel: () => void;
-}) {
-  const [draft, setDraft] = useDraftFields(
-    Object.fromEntries(page.fields.map(({ label, value }) => [label, value])),
-    { names: Object.fromEntries(page.fields.map(({ label }) => [label, label])) },
-  );
-  const changed = (): BrowserEdits => ({
-    fields: Object.fromEntries(
-      page.fields
-        .filter(({ label, value }) => draft[label] !== value)
-        .map(({ label }) => [label, draft[label] ?? ""]),
-    ),
-  });
-  return (
-    <div className="flex flex-col gap-2">
-      {page.fields.map(({ label, one_line }) => (
-        <label key={label} className="flex flex-col gap-1">
-          <span className="text-meta text-ink-3">{label}</span>
-          {one_line ? (
-            // A one-line web field takes no line break: an Enter there can submit the page.
-            <input
-              aria-label={label}
-              className="h-8 rounded-[10px] bg-paper-2 px-2.5 text-body shadow-[inset_0_0_0_1px_var(--color-hair)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--color-ink)]"
-              value={draft[label] ?? ""}
-              onChange={(event) => setDraft({ ...draft, [label]: event.target.value })}
-              onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
-            />
-          ) : (
-            <Textarea
-              aria-label={label}
-              rows={Math.min(8, Math.max(1, (draft[label] ?? "").split("\n").length))}
-              value={draft[label] ?? ""}
-              onChange={(event) => setDraft({ ...draft, [label]: event.target.value })}
-            />
-          )}
-        </label>
-      ))}
-      <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <CardMainKey disabled={disabled} onClick={() => onYes(changed())}>
-          {yes}
-        </CardMainKey>
-      </div>
     </div>
   );
 }

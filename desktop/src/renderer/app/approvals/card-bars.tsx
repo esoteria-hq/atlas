@@ -57,11 +57,7 @@ export const noKey = (card: ApprovalCard): string =>
 export function heldBack(card: ApprovalCard): string | null {
   if (card.review_problem) return card.review_problem;
   if (card.quote) return card.quote.held_back;
-  const spend = card.spend;
-  if (!spend || spend.balance === null) return null;
-  return spend.estimated_credits > spend.balance
-    ? "That's more than your balance: change how many first."
-    : null;
+  return null;
 }
 
 export function CardKeys({
@@ -124,12 +120,7 @@ export function CardKeys({
   ].map((extra) => ({ ...extra, disabled: deciding }));
   const keys = (notNow.key ? 1 : 0) + 2 + extras.length;
   const moved = new Set(
-    card.place === "chat"
-      ? []
-      : MOVES_FIRST.filter((key) => extras.some((e) => e.key === key)).slice(
-          0,
-          Math.max(0, keys - 3),
-        ),
+    MOVES_FIRST.filter((key) => extras.some((e) => e.key === key)).slice(0, Math.max(0, keys - 3)),
   );
   const more = MOVES_FIRST.flatMap((key) =>
     moved.has(key) ? extras.filter((extra) => extra.key === key) : [],
@@ -145,7 +136,7 @@ export function CardKeys({
   };
   return (
     <>
-      {card.ends && <p className="m-0 text-ink-2">{endsWords(card.ends, now, zone)}</p>}
+      {card.ends && <p className="m-0 text-meta text-ink-2">{endsWords(card.ends, now, zone)}</p>}
       <CardFoot
         lit={lit}
         card={card.id}
@@ -300,7 +291,9 @@ export function SetAsideKeys({
   const now = useNow(60_000);
   return (
     <>
-      <p className="m-0 text-ink-2">{setAsideWords(card.set_aside_until ?? 0, now, zone)}</p>
+      <p className="m-0 text-meta text-ink-2">
+        {setAsideWords(card.set_aside_until ?? 0, now, zone)}
+      </p>
       <CardFoot card={card.id}>
         <Button size="sm" variant="ghost" disabled={deciding} onClick={onBringBack}>
           Bring it back now

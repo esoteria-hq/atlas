@@ -24,7 +24,7 @@ describe("a card group", () => {
     const lines = within(group).getByRole("list", { name: "3 emails to send" });
     expect(within(lines).getAllByRole("listitem")).toHaveLength(3);
     for (const line of within(lines).getAllByRole("listitem"))
-      expect(line).toHaveTextContent(/^Email .+ · Following up/);
+      expect(line).toHaveTextContent(/^Email .+Following up/);
     expect(within(group).getByRole("button", { name: "Send all 3" })).toBeEnabled();
     const rail = screen.getByRole("navigation", { name: "Atlas" });
     expect(within(rail).getByRole("button", { name: /^Needs you/ })).toHaveTextContent(

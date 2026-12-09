@@ -522,14 +522,14 @@ describe("the health line when Atlas's AI model can't be called", () => {
 
     await openMainWindow({ engine });
 
-    const line = (await screen.findByText("Atlas can't reach its AI model.")).closest(
-      "[data-bar-line]",
+    const banner = (await screen.findByText("Atlas can't reach its AI model.")).closest(
+      "[data-model-banner]",
     ) as HTMLElement;
-    expect(line).toHaveAttribute("role", "status");
-    expect(line).toHaveTextContent("Atlas can't reach its AI model");
-    expect(line).toHaveTextContent("That's on our side, not something you did.");
-    expect(line).not.toHaveTextContent(/_API_KEY/);
-    expect(line).toHaveTextContent("carries on by itself once it's fixed");
+    expect(banner).toHaveAttribute("role", "status");
+    expect(banner).toHaveTextContent("Atlas can't reach its AI model");
+    expect(banner).toHaveTextContent("That's on our side, not something you did.");
+    expect(banner).not.toHaveTextContent(/_API_KEY/);
+    expect(banner).toHaveTextContent("carries on by itself once it's fixed");
   });
 
   it("shows nothing while the model works", async () => {

@@ -1,7 +1,13 @@
 // The "Waiting for permission on <Mac>" card under a Mac tool's step that macOS keeps out.
 import { useThisDevice } from "../../lib/this-device";
 import type { MacPermissionWait } from "../../../contract/generated";
-import { CardFrame, CardHead, CardHeading } from "../../components/card-frame";
+import {
+  CardFoot,
+  CardFrame,
+  CardHead,
+  CardHeading,
+  CardMainKey,
+} from "../../components/card-frame";
 import { Button } from "../../components/ui/button";
 
 function needed({ permission, connector }: MacPermissionWait): string {
@@ -39,22 +45,22 @@ export function MacPermissionCard({ wait }: { wait: MacPermissionWait }) {
         ; Atlas carries on once it&apos;s allowed.
       </p>
       {here && (
-        <div className="flex flex-wrap gap-2">
-          {asks ? (
-            <Button size="sm" onClick={() => void window.atlas.mac.switchOn(wait.connector)}>
-              Allow
-            </Button>
-          ) : (
-            <Button size="sm" onClick={() => void window.atlas.mac.openSettings(wait.connector)}>
-              Open settings
-            </Button>
-          )}
+        <CardFoot>
           {reopens && (
             <Button size="sm" variant="ghost" onClick={() => void window.atlas.mac.reopen()}>
               Reopen Atlas
             </Button>
           )}
-        </div>
+          {asks ? (
+            <CardMainKey onClick={() => void window.atlas.mac.switchOn(wait.connector)}>
+              Allow
+            </CardMainKey>
+          ) : (
+            <CardMainKey onClick={() => void window.atlas.mac.openSettings(wait.connector)}>
+              Open settings
+            </CardMainKey>
+          )}
+        </CardFoot>
       )}
     </CardFrame>
   );

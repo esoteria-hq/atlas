@@ -84,11 +84,20 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
       )}
       <CardFoot>
         <CardMore
-          items={
-            work.own_work
+          items={[
+            ...(work.tracking === "active"
+              ? [{ label: "Pause", run: attention.pause, disabled: attention.busy }]
+              : []),
+            ...(work.tracking === "paused" || work.tracking === "stopped"
+              ? [{ label: "Resume", run: attention.resume, disabled: attention.busy }]
+              : []),
+            ...(work.tracking === "active" || work.tracking === "paused"
+              ? [{ label: "Stop", run: attention.stop, disabled: attention.busy }]
+              : []),
+            ...(work.own_work
               ? [{ label: STOP_BRINGING, run: attention.stopBringing, disabled: attention.busy }]
-              : []
-          }
+              : []),
+          ]}
         />
         <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.notNow}>
           Not now
@@ -96,21 +105,6 @@ export function ResultCard({ work, bare = false }: { work: ExecutionCard; bare?:
         <Button size="sm" variant="decline" disabled={attention.busy} onClick={attention.dismiss}>
           Dismiss
         </Button>
-        {work.tracking === "active" && (
-          <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.pause}>
-            Pause
-          </Button>
-        )}
-        {(work.tracking === "paused" || work.tracking === "stopped") && (
-          <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.resume}>
-            Resume
-          </Button>
-        )}
-        {(work.tracking === "active" || work.tracking === "paused") && (
-          <Button size="sm" variant="ghost" disabled={attention.busy} onClick={attention.stop}>
-            Stop
-          </Button>
-        )}
         {!asking && !answering && executionSettled(work) && (
           <CardMainKey onClick={() => setAsking(true)}>Ask Atlas</CardMainKey>
         )}

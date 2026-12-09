@@ -66,7 +66,6 @@ import {
   useDraftSaveProblem,
 } from "../../store/card-drafts";
 import { useEditingHold } from "./editing-hold";
-import { LastsTheRequest } from "./MacAppCard";
 import { ApprovalHead, ICON, lineSource, RequestShown, risksOf, titleOf } from "./card-view-parts";
 import { Warnings } from "./card-parts";
 
@@ -145,6 +144,7 @@ export function ApprovalCardView({
       book={bookOf(shown.money)}
       aimable={waiting}
       compact={compact}
+      nested={letter}
       roving={roving}
       settled={
         outcome && {
@@ -508,8 +508,6 @@ function WaitingKeys({
             cantAllow={recipients.cantAllow}
             onAllowRecipients={recipients.choose}
           />
-        ) : card.kind === "mac_app.use" ? (
-          <LastsTheRequest />
         ) : undefined
       }
       onYes={onYes}

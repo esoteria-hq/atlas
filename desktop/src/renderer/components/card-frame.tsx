@@ -163,6 +163,7 @@ export function CardFrame({
   book,
   aimable = false,
   compact = false,
+  nested = false,
   roving = false,
   caption = [],
   settled,
@@ -180,6 +181,8 @@ export function CardFrame({
   book?: Book | null;
   aimable?: boolean;
   compact?: boolean;
+  /** Drawn inside an outer card (e.g. expanded in CardGroupView): flat inset, no shadow. */
+  nested?: boolean;
   /** One of a list the arrows walk: the card takes Tab and shows its focus ring. */
   roving?: boolean;
   /** What to know before saying yes, as a caption under the sheet: the card's warning, never a
@@ -233,8 +236,9 @@ export function CardFrame({
         aria-current={shines ? "true" : undefined}
         aria-describedby={describedBy}
         className={cn(
-          FRAME,
-          compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3",
+          nested
+            ? "card-frame flex flex-col gap-2 rounded-[10px] bg-paper p-3 text-body"
+            : cn(FRAME, compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3"),
           id && !stop && "outline-none",
           // Lit, its light is its focus mark: no outline round it while it holds focus, but
           // under forced colours or more contrast, where the light may not show, the outline is

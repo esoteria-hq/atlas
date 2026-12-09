@@ -444,10 +444,10 @@ describe.each(Object.entries(KINDS))("the %s card", (_, kindOf) => {
     expect(chatShown.yes).toBe("yes");
     expect(chatShown.title).toBe(shown.title ?? card.heading);
     expect(within(approvals).getByText(FROM)).toBeVisible();
-    expect([...approvalsKeys.filter((words) => words !== "Not now"), ...more].sort()).toEqual(
+    expect([...approvalsKeys, ...more].filter((words) => words !== "Not now").sort()).toEqual(
       chatKeys.filter((words) => words !== "Send it myself" && words !== "Not now").sort(),
     );
-    expect(approvalsKeys.filter((words) => words === "Not now")).toHaveLength(1);
+    expect([...approvalsKeys, ...more].filter((words) => words === "Not now")).toHaveLength(1);
     expect(approvalsKeys.at(-1)).toBe(shown.yes);
   });
 });

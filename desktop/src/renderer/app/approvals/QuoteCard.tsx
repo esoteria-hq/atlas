@@ -8,7 +8,6 @@ import type {
   SalesQuote,
 } from "../../../contract/generated";
 import { useQuoteMonths } from "../../api/quote-months";
-import { Button } from "../../components/ui/button";
 import { dollars } from "../../lib/dollars";
 import { fullDateOf } from "../../lib/time";
 import { Lines } from "./card-parts";
@@ -165,18 +164,25 @@ function MonthsChoice({
         className="flex flex-wrap items-center gap-2 text-meta text-ink-2"
       >
         <span className="text-ink-3">{label}</span>
-        {MONTHS.map((each) => (
-          <Button
-            key={each}
-            size="sm"
-            variant={each === months ? "primary" : "quiet"}
-            aria-pressed={each === months}
-            disabled={!choose}
-            onClick={() => each !== months && choose?.(each)}
-          >
-            {monthsWords(each)}
-          </Button>
-        ))}
+        <span className="inline-flex items-center gap-0.5 rounded-full bg-paper p-0.5 shadow-[inset_0_0_0_1px_var(--color-hair-2)]">
+          {MONTHS.map((each) => (
+            <button
+              key={each}
+              type="button"
+              data-raw="chip"
+              aria-pressed={each === months}
+              disabled={!choose}
+              onClick={() => each !== months && choose?.(each)}
+              className={`rounded-full px-2.5 py-1 text-meta font-medium transition-colors disabled:opacity-50 ${
+                each === months
+                  ? "bg-paper-2 text-ink shadow-(--shadow-card)"
+                  : "text-ink-3 hover:text-ink"
+              }`}
+            >
+              {monthsWords(each)}
+            </button>
+          ))}
+        </span>
         {!offered && <span>{monthsWords(months)}</span>}
       </div>
       {problem && (
@@ -207,11 +213,11 @@ function FooterPreview({ footer }: { footer: string }) {
     <div
       role="group"
       aria-label="Every email ends with"
-      className="flex flex-col gap-0.5 rounded-[6px] bg-paper-3 px-3 py-2 text-faint text-ink-3"
+      className="flex flex-col gap-0.5 rounded-inset bg-paper px-3 py-2 text-faint text-ink-3"
     >
       <span className="text-ink-2">Every email ends with</span>
-      {footer.split("\n").map((line) => (
-        <span key={line}>{line}</span>
+      {footer.split("\n").map((line, index) => (
+        <span key={index}>{line}</span>
       ))}
     </div>
   );

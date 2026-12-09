@@ -19,8 +19,19 @@ async function pilotCard(tracking: ExecutionCard["tracking"]) {
   return { ...page, engine, card: within(await shownCard("Pilot proposal")) };
 }
 
-const keys = (card: ReturnType<typeof within>) =>
-  ["Pause", "Resume", "Stop"].filter((name) => card.queryByRole("button", { name }));
+async function menuKeys(
+  user: Awaited<ReturnType<typeof openMainWindow>>["user"],
+  card: ReturnType<typeof within>,
+) {
+  const more = card.queryByRole("button", { name: "More" });
+  if (!more) return [];
+  await user.click(more);
+  const found = ["Pause", "Resume", "Stop"].filter((name) =>
+    screen.queryByRole("menuitem", { name }),
+  );
+  await user.keyboard("{Escape}");
+  return found;
+}
 
 it.each([
   ["Pause", "pause_tracking", /^Paused\./],
@@ -29,10 +40,8 @@ it.each([
 ])("%s on a card asks the engine and says what it did", async (button, action, said) => {
   const { user, engine, card } = await pilotCard("active");
 
-  if (button === "Stop bringing these") {
-    await user.click(card.getByRole("button", { name: "More" }));
-    await user.click(await screen.findByRole("menuitem", { name: button }));
-  } else await user.click(card.getByRole("button", { name: button }));
+  await user.click(card.getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("menuitem", { name: button }));
 
   await waitFor(() => expect(statuses()).toContainEqual(expect.stringMatching(said)));
   expect(
@@ -50,20 +59,23 @@ it.each([
   ["stopped", ["Resume"]],
   [null, []],
 ] as const)("an item %s offers %j", async (tracking, offered) => {
-  const { card } = await pilotCard(tracking);
+  const { user, card } = await pilotCard(tracking);
 
-  expect(keys(card)).toEqual(offered);
+  expect(await menuKeys(user, card)).toEqual(offered);
 });
 
 it("Pause, then Resume: the card's keys follow, and Resume asks the engine", async () => {
   const { user, engine, card } = await pilotCard("active");
 
-  await user.click(card.getByRole("button", { name: "Pause" }));
-  await waitFor(() => expect(keys(card)).toEqual(["Resume", "Stop"]));
-  await user.click(card.getByRole("button", { name: "Resume" }));
+  await user.click(card.getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Pause" }));
+  await waitFor(() => expect(statuses()).toContainEqual(expect.stringMatching(/^Paused\./)));
+  expect(await menuKeys(user, card)).toEqual(["Resume", "Stop"]);
+  await user.click(card.getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Resume" }));
 
   await waitFor(() => expect(statuses()).toContainEqual(expect.stringMatching(/^Resumed\./)));
-  await waitFor(() => expect(keys(card)).toEqual(["Pause", "Stop"]));
+  expect(await menuKeys(user, card)).toEqual(["Pause", "Stop"]);
   expect(
     engine.requests
       .filter((request) => request.method === "execution.attention")
@@ -84,9 +96,10 @@ it("a card of Atlas's own work that follows no Open item offers Stop bringing th
   const { user } = await openMainWindow({ engine });
   const card = within(await shownCard("Globex renewed"));
 
-  expect(keys(card)).toEqual([]);
   await user.click(card.getByRole("button", { name: "More" }));
   expect(await screen.findByRole("menuitem", { name: "Stop bringing these" })).toBeVisible();
+  for (const name of ["Pause", "Resume", "Stop"])
+    expect(screen.queryByRole("menuitem", { name })).toBeNull();
 });
 
 it("a card of work the user asked for offers no Stop bringing these", async () => {
@@ -96,5 +109,6 @@ it("a card of work the user asked for offers no Stop bringing these", async () =
   const card = within(await shownCard("Morning brief"));
 
   expect(card.queryByRole("button", { name: "More" })).toBeNull();
-  expect(keys(card)).toEqual([]);
+  for (const name of ["Pause", "Resume", "Stop"])
+    expect(card.queryByRole("button", { name })).toBeNull();
 });

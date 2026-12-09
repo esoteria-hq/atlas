@@ -189,3 +189,51 @@ export function InPlaceWords({
     </>
   );
 }
+
+/** Shared click-to-edit text body for draft cards (Slack, Messages, Notes): readable preview with
+ * subtle hover wash and "Click to edit" cue, switching to a textarea on click or Enter. */
+export function ClickToEditWords({
+  label,
+  value,
+  rows,
+  placeholder,
+  changed = false,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  rows: number;
+  placeholder?: string;
+  changed?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [writing, setWriting] = useState(false);
+  const leave = useLeaveAfterPress(() => setWriting(false));
+  if (writing)
+    return (
+      <InPlaceWords
+        label={label}
+        rows={rows}
+        value={value}
+        changed={changed}
+        focused
+        onChange={onChange}
+        onBlur={leave}
+      />
+    );
+  return (
+    <div className="group relative">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1.5 right-2 text-faint text-ink-3 opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-100"
+      >
+        Click to edit
+      </span>
+      <InPlacePreview label={label} changed={changed} onEdit={() => setWriting(true)}>
+        <p className="m-0 border-l-2 border-hair pl-3.5 text-body leading-[1.6] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
+          {value.trim() ? value : <span className="text-ink-3">{placeholder ?? "Add text"}</span>}
+        </p>
+      </InPlacePreview>
+    </div>
+  );
+}
