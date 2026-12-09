@@ -176,6 +176,29 @@ def _computer_use(cloud_computer: bool) -> str:
     )
 
 
+def _user_computer_use(cloud_computer: bool, browser: bool) -> str:
+    if cloud_computer:
+        return OFFERED_TYPES["userComputerUse"]
+    placement = (
+        "The user's apps are outside Atlas's browser: computerUse cannot see them. Use it when "
+        "the request points at apps on the user's computer, such as their screen, anything they "
+        "have open, apps installed there, or sound and video they should see or hear; websites "
+        "go to computerUse."
+        if browser
+        else "Use it when the request points at apps on the user's computer, such as their "
+        "screen, anything they have open, apps installed there, or sound and video they should "
+        "see or hear."
+    )
+    return OFFERED_TYPES["userComputerUse"].replace(
+        "The user's computer is a second computer: computerUse and Screenshot cannot see it. "
+        "Use it when the request points at the user's computer, such as their screen, anything "
+        "they have open, apps installed there, or sound and video they should see or hear; the "
+        "user hears sound only from the user's computer. When nothing points at the user's "
+        "computer, use your cloud computer; websites go to computerUse.",
+        placement,
+    )
+
+
 def offered_in(toolset: str) -> dict[SubagentType, str]:
     """The types a run of `toolset` may start, with what each is for: those `ONLY_IN_CHAT` in the
     user's chat alone, the video types only once their model has its key, and computerUse only while
@@ -186,6 +209,7 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
         "executor": _executor(computer, browser),
         "knowledgeWork": _knowledge_work(computer),
         "computerUse": _computer_use(computer),
+        "userComputerUse": _user_computer_use(computer, browser),
     }
     return {
         name: text

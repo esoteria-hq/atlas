@@ -125,7 +125,8 @@ The shared base, then "## Your report" (the Status line and each file's check,
 ## userComputerUse
 
 - **The user's computer**: "Your app tools drive apps on the user's own computer, a Mac or a
-  Windows PC, through Atlas running there, not your cloud computer." Its tools: ListComputerApps,
+  Windows PC, through Atlas running there, not your cloud computer." (dropping ", not your cloud
+  computer" on a profile with no cloud computer). Its tools: ListComputerApps,
   FindComputerApp, LookAtComputerApp, ReadComputerAppState, WaitForComputerApp, SetComputerAppValue, TypeInComputerApp,
   PerformComputerAppAction, PressKeyInComputerApp and CheckComputerAppPermissions.
 - "pass its pid on every action"; ReadComputerAppState names the ids, an older snapshot is refused, and

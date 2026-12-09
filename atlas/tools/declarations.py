@@ -318,6 +318,7 @@ class Declaration:
     device: Literal["cloud computer"] | None
     namespace: Namespace
     in_toolset: Callable[[str], JsonObject] | None = None
+    in_slim: Callable[[str], JsonObject] | None = None
     spends_credits: bool = False
     makes_file: bool = False
     status: StatusFor | None = None
@@ -387,6 +388,7 @@ def register(
     card: Declared | None = None,
     device: Literal["cloud computer"] | None = None,
     in_toolset: Callable[[str], JsonObject] | None = None,
+    in_slim: Callable[[str], JsonObject] | None = None,
     spends_credits: bool = False,
     makes_file: bool = False,
     namespace: Namespace,
@@ -402,52 +404,17 @@ def register(
     hands_on: tuple[str, ...] = (),
     from_others: bool | None = None,
 ) -> None:
-    """Make a tool callable. `schema` has its description and JSON-schema parameters;
-    `in_toolset` gives the schema a toolset offers instead, for a tool that differs by toolset;
-    `for_others` the one work the user's own words didn't start is offered, for a tool that
-    always refuses that work some of what it does.
-    `namespace` is the group GetDynamicTools lists it in and CallDynamicTool names it by.
-    `check_fn` answers "is this configured?"; a tool whose check fails is left out of every
-    toolset. A handler returns a JSON string, and a JSON object with "error" when it failed.
-    `ends_run` says whether a call ends the run: True for every call of it that works
-    (`AskUserQuestion`: the user answers next), or read from the call and its result.
-    `waits_on` is what the task then waits on, for a tool whose call ends the run on the user:
-    their answer or a sign-in (`WaitsOn`), or a function of the call's arguments.
-    `needs` is the connection or Mac it can't work without, None when it needs neither:
-    discovery checks it, and the handler still refuses for itself when nothing serves it. Left
-    out, unlike None, it says nothing, which a tool reaching an account or a Mac may not do.
-    `card` is how a write the user reviews reads on its `tool.action` card (`action_cards`).
-    `device` identifies a tool that always executes on the cloud computer, for scope checks.
-    `spends_credits` marks a tool a call of which can cost money or credits (a paid research read,
-    Atlas's own paid lookups, a Clay or Apollo spend, Tavily's web reads), `makes_file` one that
-    publishes a file; both are checked against the code (`tests/tools/test_tool_costs.py`).
-    `step` is what the step line says of a call (`Step`; its words alone for most tools).
-    `status` is the kind of work its steps are on the Status line, for a tool whose kind isn't
-    its namespace's (`status_line.kind_of_namespace`): a web search, a read, Atlas speaking;
-    or a function of a call's arguments, for a tool whose kind depends on them (a `Task` to a
-    helper on the cloud computer).
-    `effects` are the gates a call goes through (`Effects`); a tool that declares none only reads. A
-    write reviewed on a card must say how its card reads (`card`). `in_a_run` is how the run a call
-    is in counts it (`InARun`): progress or honest waiting for the loop guards, Atlas speaking or
-    keeping its own records.
-    `row` is its row on its account's Connectors page (`connector_action_words.Row`: the row's
-    label and what the action does), required of a tool that works through one of the user's
-    accounts (`needs=Account(...)`), None for one that is no action of its own there (the generic
-    app tools, whose rows are the app's own actions, and the campaign machinery, whose launches
-    carry their own cards). `drafts` is the draft card a send's call makes first, which the
-    account's Drafts off skips (`connector_action_words.Drafts`).
-    `screen` is where on the cloud computer's screen it works (`browser_state.OnTheScreen`): its
-    browser, by an input to the page or otherwise, its desktop and apps, a look at it or a
-    recording of it; None for a tool that works no screen there.
-    `hands_on` names the arguments that are files the call sends or uploads as they are (an
-    attachment, an upload's file), which it hands on without looking inside: an argument named
-    `attachments` or `file_attachments` must be among them.
-    `from_others`: its results hold words others wrote (`Declaration.from_others`).
-    `target` is how a call finds which of the user's accounts it acts through
-    (`account_actions.AccountTarget`; the kinds are `call_targets`'), for a tool whose search
-    isn't the account its arguments name; None for one that names it
-    (`call_targets.NAMED_ACCOUNT`, read only for a tool with a row). The permission gate finds it
-    once; a `call_targets.Target`'s handler takes what it found."""
+    """Make a tool callable. `schema` holds its description and parameters; `in_toolset` and
+    `in_slim` override it by toolset or on a slim prompt; `for_others` overrides it for work the
+    user didn't start. `namespace` groups it in GetDynamicTools/CallDynamicTool; `check_fn` gates
+    whether it is configured. A handler returns a JSON string (with "error" on failure). `ends_run`
+    and `waits_on` mark runs ending on the user; `needs` declares the required account or Mac
+    (None if none). `card` formats `tool.action` review cards; `device` marks cloud-computer tools;
+    `spends_credits` and `makes_file` are checked against code (`test_tool_costs.py`). `step` and
+    `status` drive step/status lines; `effects` declares permission gates; `in_a_run` controls loop
+    accounting; `row` and `drafts` configure Connectors actions; `screen` declares cloud-screen
+    use; `hands_on` lists passthrough file args; `from_others` marks untrusted results; `target`
+    resolves account targets."""
     declared = Declaration(
         step if isinstance(step, Step) else Step(step),
         schema,
@@ -459,6 +426,7 @@ def register(
         device,
         namespace,
         in_toolset,
+        in_slim,
         spends_credits,
         makes_file,
         status,

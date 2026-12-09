@@ -156,6 +156,7 @@ def frozen(
             working=_working(database, kind, devices),
             users_own=users_own,
             unserved=unserved_sent(database, toolset),
+            size=size,
         )
         tools = _sent((tools, catalog), kind, size)
         freeze_tools(database, session_id, tools)
@@ -227,6 +228,7 @@ def _refreshed(
         renamed=renamed,
         users_own=users_own,
         unserved=unserved_sent(database, toolset),
+        size=size,
     )
     tools = _sent((tools, catalog), kind, size)
     freeze_tools(database, session_id, tools)
