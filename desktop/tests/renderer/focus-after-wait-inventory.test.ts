@@ -176,12 +176,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/settings/SettingsPage.tsx", "section.focus();", PRESS],
   ["app/shell/Rail.tsx", "key.focus({ preventScroll: true });", FOLD_KEY],
   ["app/shell/RailMenus.tsx", "this.key?.focus({ preventScroll: true });", PRESS],
-  [
-    "app/shell/RailWork.tsx",
-    'group.current?.querySelector<HTMLButtonElement>("button")?.focus();',
-    PRESS,
-  ],
-  ["app/shell/RailWork.tsx", "workRow.current?.focus();", PRESS],
   ["app/shell/Shell.tsx", "if (main) main.focus({ preventScroll: true });", PRESS],
   ["app/shell/Updates.tsx", "box.current?.focus();", TAKEOVER],
   ["app/shell/keep-place.ts", 'if (focusFree(target.closest("main"), note)) target.focus();', RULE],
@@ -277,7 +271,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(79);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(77);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

@@ -63,7 +63,7 @@ describe("the open rail's rows under 760 px of window height", () => {
     const named = (group: HTMLElement) =>
       group.getAttribute("aria-label") ??
       (group.hasAttribute("data-rail-pages") ? "pages" : "foot");
-    expect(all.map(named)).toEqual(["pages", "Today", "Work areas", "Records", "foot"]);
+    expect(all.map(named)).toEqual(["pages", "Today", "Records", "foot"]);
     for (const group of all) expect(group).toHaveClass("gap-0.5", SHORT_OPEN_ROWS);
   });
 });

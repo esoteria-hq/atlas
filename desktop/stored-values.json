@@ -16,13 +16,6 @@
       "what": "The rail's fold on a narrow window (761 to 1000px), as the user pressed it: \"1\" or \"0\"."
     },
     {
-      "key": "atlas.rail.workAreas",
-      "in": "localStorage",
-      "owner": "src/renderer/store/rail-fold.ts",
-      "signOut": "keep",
-      "what": "The work areas hidden under the rail's Work row by its chevron: \"0\"; shown when unset."
-    },
-    {
       "key": "atlas.sidePane.width",
       "in": "localStorage",
       "owner": "src/renderer/store/side-pane.ts",

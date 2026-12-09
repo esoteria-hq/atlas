@@ -1,121 +1,120 @@
-// The rail's Work row and the work areas under it.
-import { useId, useRef } from "react";
-import { flushSync } from "react-dom";
-import { cn } from "../../lib/utils";
-import { useWorkAreasShown } from "../../store/rail-fold";
+// The rail's Work row: opens a floating menu beside the rail with All work and the five areas,
+// so opening Work never shifts the rows or chats under it.
+import { useStore } from "@nanostores/react";
+import { useId, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { useNavigator } from "../../store/nav";
+import { needYou } from "../connectors/connector-words";
 import { useReadPageAhead } from "../page-reads";
 import { isAreaId, useAreaNeeds } from "../work";
-import { AREAS_GROUP, AREAS_KEY } from "../work/work-words";
 import { type Section, WORK, WORK_PAGE } from "./nav";
 import { RailIcon } from "./RailIcon";
-import { RAIL_ROW, RailButton } from "./RailRow";
+import { MenuChoice } from "./RailMenus";
+import { RailButton, RailCount, railPlace } from "./RailRow";
 
 export function RailWork({
-  lit,
+  here,
   folded,
-  rows,
 }: {
-  /** The page the rail lights. */
-  lit: Section | null;
+  /** The window is on Work or one of its areas' pages. */
+  here: boolean;
   folded: boolean;
-  /** The rail's column of rows, for the areas' group. */
-  rows: string;
 }) {
-  const navigator = useNavigator();
   const readAhead = useReadPageAhead();
   const needsIn = useAreaNeeds();
-  const { shown, toggle } = useWorkAreasShown();
-  const workRow = useRef<HTMLButtonElement>(null);
-  const group = useRef<HTMLDivElement>(null);
-  const groupId = useId();
-  const waiting = (section: Section) => (isAreaId(section) ? needsIn(section) : []);
-  const stopped = (section: Section) => waiting(section).some((need) => need.when === "now");
-  const onArea = WORK.some(({ section }) => section === lit);
-  const toAreas = () => {
-    if (!shown) flushSync(toggle);
-    group.current?.querySelector<HTMLButtonElement>("button")?.focus();
-  };
-  const row = (
-    <RailButton
-      ref={workRow}
-      label={WORK_PAGE.label}
-      here={lit === WORK_PAGE.section || (!shown && onArea)}
-      folded={folded}
-      stopped={!shown && WORK.some(({ section }) => stopped(section))}
-      onClick={() => navigator.go(WORK_PAGE.section)}
-      onAhead={() => readAhead(WORK_PAGE.section)}
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowRight") return;
-        event.preventDefault();
-        toAreas();
-      }}
-    >
-      <RailIcon name={WORK_PAGE.icon} />
-    </RailButton>
+  const [open, setOpen] = useState(false);
+  const [{ keyRef, choose, onCloseAutoFocus }] = useState(() => new MenuChoice());
+  const stopped = (section: Section) =>
+    isAreaId(section) && needsIn(section).some((need) => need.when === "now");
+
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <RailButton
+          ref={keyRef}
+          label={WORK_PAGE.label}
+          here={here}
+          folded={folded}
+          stopped={WORK.some(({ section }) => stopped(section))}
+          end={
+            <RailIcon
+              name="chev"
+              size="xs"
+              className="size-3.5 flex-none text-ink-3 [stroke-width:2]"
+            />
+          }
+          onAhead={() => readAhead(WORK_PAGE.section)}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowRight") return;
+            event.preventDefault();
+            setOpen(true);
+          }}
+        >
+          <RailIcon name={WORK_PAGE.icon} />
+        </RailButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        look="rail"
+        side="right"
+        align="start"
+        aria-label={WORK_PAGE.label}
+        className="w-[220px]"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <WorkItems choose={choose} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
+}
+
+/** Drawn only while the Work menu is open, so a page change redraws the menu only then. */
+function WorkItems({ choose }: { choose: (go: () => void) => void }) {
+  const navigator = useNavigator();
+  const { lit } = railPlace(useStore(navigator.$nav));
+  const readAhead = useReadPageAhead();
+  const needsIn = useAreaNeeds();
+  const stoppedId = useId();
   return (
     <>
-      {folded ? (
-        row
-      ) : (
-        <div className="flex items-center gap-0.5">
-          <div className="min-w-0 flex-1">{row}</div>
-          <button
-            data-raw="tab"
-            type="button"
-            aria-label={AREAS_KEY}
-            aria-expanded={shown}
-            aria-controls={shown ? groupId : undefined}
-            title={AREAS_KEY}
-            onClick={toggle}
-            className={cn(
-              "grid w-8 flex-none place-items-center rounded-[10px] text-ink-3 transition-colors duration-150 hover:bg-paper-3 hover:text-ink",
-              RAIL_ROW,
-            )}
+      <DropdownMenuItem
+        aria-current={lit === WORK_PAGE.section ? "page" : undefined}
+        onPointerEnter={() => readAhead(WORK_PAGE.section)}
+        onFocus={() => readAhead(WORK_PAGE.section)}
+        onSelect={() => choose(() => navigator.go(WORK_PAGE.section))}
+      >
+        <RailIcon name={WORK_PAGE.icon} size="s" />
+        <span className="min-w-0 flex-1 truncate">All work</span>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      {WORK.map((area) => {
+        const waiting = isAreaId(area.section) ? needsIn(area.section) : [];
+        const count = waiting.length;
+        const stops = waiting.some((need) => need.when === "now");
+        return (
+          <DropdownMenuItem
+            key={area.section}
+            aria-label={count ? `${area.label}, ${needYou(count)}` : undefined}
+            aria-current={lit === area.section ? "page" : undefined}
+            aria-describedby={stops ? stoppedId : undefined}
+            onPointerEnter={() => readAhead(area.section)}
+            onFocus={() => readAhead(area.section)}
+            onSelect={() => choose(() => navigator.go(area.section))}
           >
-            <RailIcon
-              name={shown ? "down" : "chev"}
-              size="xs"
-              className="size-3.5 [stroke-width:2]"
-            />
-          </button>
-        </div>
-      )}
-      {shown && (
-        <div
-          ref={group}
-          id={groupId}
-          role="group"
-          aria-label={AREAS_GROUP}
-          className={cn(rows, !folded && "ml-[21px] border-l border-hair-2 pl-2")}
-        >
-          {WORK.map((area) => {
-            const count = waiting(area.section).length;
-            const stops = stopped(area.section);
-            return (
-              <RailButton
-                key={area.section}
-                label={area.label}
-                here={lit === area.section}
-                folded={folded}
-                needs={count}
-                badge={{ tone: stops ? "ink" : "grey" }}
-                stopped={stops}
-                onClick={() => navigator.go(area.section)}
-                onAhead={() => readAhead(area.section)}
-                onKeyDown={(event) => {
-                  if (event.key !== "ArrowLeft") return;
-                  event.preventDefault();
-                  workRow.current?.focus();
-                }}
-              >
-                <RailIcon name={area.icon} size="s" />
-              </RailButton>
-            );
-          })}
-        </div>
-      )}
+            <RailIcon name={area.icon} size="s" />
+            <span className="min-w-0 flex-1 truncate">{area.label}</span>
+            {count > 0 && <RailCount tone={stops ? "ink" : "grey"}>{count}</RailCount>}
+          </DropdownMenuItem>
+        );
+      })}
+      <span id={stoppedId} hidden>
+        Atlas is stopped on something here
+      </span>
     </>
   );
 }

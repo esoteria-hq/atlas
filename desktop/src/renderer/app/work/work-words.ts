@@ -133,7 +133,3 @@ export const openArea = (area: Pick<Area, "label">) => `Open ${area.label}`;
 /** A row of the Work page's `Needs you`: the area it belongs to, then its own line. */
 export const inArea = (area: Pick<Area, "label">, line: string | null | undefined) =>
   line ? `${area.label} · ${line}` : area.label;
-
-/** The rail's key that shows or hides the areas under Work. */
-export const AREAS_KEY = "Show or hide the areas";
-export const AREAS_GROUP = "Work areas";
