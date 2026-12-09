@@ -1,8 +1,8 @@
 // A session's menu in the rail: Rename, or Delete after "Delete this chat?".
 // Ported from old Atlas apps/desktop/src/renderer/paper/shell/session-menu.tsx.
 import { useState } from "react";
-import type { SessionListEntry, SessionSetAreaParams } from "../../../contract/generated";
-import { Icon, type IconName } from "../../components/icon";
+import type { SessionListEntry } from "../../../contract/generated";
+import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import {
@@ -24,30 +24,7 @@ import {
 import { useNavigator } from "../../store/nav";
 import { deleteSession, useChatStores } from "./chat-context";
 import { sessionName } from "./session-name";
-
-type WorkAreaId = NonNullable<SessionSetAreaParams["area"]>;
-
-const NO_AREA = "none";
-
-const AREA_META: Record<WorkAreaId, { label: string; icon: IconName }> = {
-  sales: { label: "Sales", icon: "sales" },
-  marketing: { label: "Marketing", icon: "marketing" },
-  finance: { label: "Finance", icon: "finance" },
-  operations: { label: "Operations", icon: "ops" },
-  make: { label: "Make", icon: "pen" },
-};
-
-const MENU_AREA_ORDER: readonly WorkAreaId[] = [
-  "sales",
-  "marketing",
-  "finance",
-  "operations",
-  "make",
-];
-
-function isWorkArea(value: string): value is WorkAreaId {
-  return Object.hasOwn(AREA_META, value);
-}
+import { isWorkArea, NO_AREA, WORK_AREA_META, WORK_AREA_ORDER } from "./work-area-options";
 
 export function SessionMenu({
   session,
@@ -119,9 +96,9 @@ export function SessionMenu({
           <div className="px-2.5 pt-1 pb-0.5 text-faint text-ink-3 select-none">Work area</div>
           <DropdownMenuRadioGroup value={session.area ?? NO_AREA} onValueChange={pickArea}>
             <DropdownMenuRadioItem value={NO_AREA}>No area</DropdownMenuRadioItem>
-            {MENU_AREA_ORDER.map((id) => (
-              <DropdownMenuRadioItem key={id} value={id} mark={AREA_META[id].icon}>
-                {AREA_META[id].label}
+            {WORK_AREA_ORDER.map((id) => (
+              <DropdownMenuRadioItem key={id} value={id} mark={WORK_AREA_META[id].icon}>
+                {WORK_AREA_META[id].label}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
