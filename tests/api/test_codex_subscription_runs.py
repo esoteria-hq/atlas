@@ -210,9 +210,9 @@ def test_codex_chat_receives_delegation_nudges_after_two_rounds_and_on_handoff(
     rpc.submit(rpc.call("session.create")["session_id"], "Review Acme, Globex and Contoso")
 
     chat = fake_codex.runs[-1]
-    assert DELEGATE_NOW not in str(chat.answers["call_one"])
-    assert DELEGATE_NOW in str(chat.answers["call_two"])
-    assert DELEGATE_NOW not in str(chat.answers["call_three"])
+    assert DELEGATE_NOW not in chat.answers["call_one"]["contentItems"][0]["text"]
+    assert DELEGATE_NOW in chat.answers["call_two"]["contentItems"][0]["text"]
+    assert DELEGATE_NOW not in chat.answers["call_three"]["contentItems"][0]["text"]
 
     fake_codex.turn(
         Step(Call("Task", RESEARCH, "call_task")),
@@ -225,4 +225,4 @@ def test_codex_chat_receives_delegation_nudges_after_two_rounds_and_on_handoff(
     rpc.events_until_complete(session_id=session)
 
     parent = next(s for s in fake_codex.runs if "call_task" in s.answers)
-    assert HANDED_OFF in str(parent.answers["call_task"])
+    assert HANDED_OFF in parent.answers["call_task"]["contentItems"][0]["text"]

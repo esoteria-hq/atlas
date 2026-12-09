@@ -44,6 +44,7 @@ from claude_agent_sdk.types import (
 from atlas import paths
 from atlas.config import Effort, execution_policy
 from atlas.harness import (
+    after_step,
     claude_subscription,
     conversation_notes,
     early_wake,
@@ -216,6 +217,8 @@ class _Turn:
         self._asked: list[_Asked] = []
         self._words = ""
         self._model = "claude"
+        self._message_id: str | None = None
+        self._nudged_message_id: str | None = None
         self._usage: dict[str, Usage] = {}
         self._recorded: set[str] = set()
         self._error: str | None = None
@@ -466,6 +469,7 @@ class _Turn:
         # The plan answered: held work goes on, as after a call on a key (`model_holds.works`).
         model_holds.works(self._run.connection, now=self._run.now())
         self._model = message.model or self._model
+        self._message_id = message.message_id
         if message.message_id and message.usage:
             self._usage[message.message_id] = usage_of(message.usage)
         for block in message.content:
@@ -540,6 +544,13 @@ class _Turn:
                 "complete", before, usage=self.total, before_steps=bool(before.strip())
             )
             return [self._end(ended)]
+        started = done is not None and done.ok and done.name == "Task"
+        if started or self._message_id is None or self._message_id != self._nudged_message_id:
+            run.delegate_note = ""
+            after_step.nudge(run, [asked.call.name], started=started)
+            self._nudged_message_id = self._message_id
+        conversation_notes.write(run, False)
+        run.delegate_note = ""
         asked.answer.set_result(self._result(asked.call))
         return []
 
@@ -651,6 +662,7 @@ class _Turn:
                     from_others=from_others(message.tool_name),
                     call_id=message.tool_call_id,
                     references=message.source_refs,
+                    news=tuple(note.news for note in message.notes if note.news),
                 )
         return _NOT_ANSWERED
 

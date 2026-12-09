@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from atlas.config import execution_policy
 from atlas.harness import (
+    after_step,
     codex_program,
     codex_subscription,
     conversation_notes,
@@ -535,6 +536,11 @@ class _Turn:
                 "complete", before, usage=self.total, before_steps=bool(before.strip())
             )
             return [self._end(ended)]
+        started = done is not None and done.ok and done.name == "Task"
+        run.delegate_note = ""
+        after_step.nudge(run, [call.name], started=started)
+        conversation_notes.write(run, False)
+        run.delegate_note = ""
         return []
 
     def _finished(self, turn: JsonObject) -> list[RunEvent]:
@@ -637,6 +643,7 @@ class _Turn:
                     from_others=from_others(message.tool_name),
                     call_id=message.tool_call_id,
                     references=message.source_refs,
+                    news=tuple(note.news for note in message.notes if note.news),
                 )
         return "Not run: the turn ended."
 
