@@ -7,6 +7,7 @@ import { NOTHING_SEEN, useCardSeen } from "../../api/card-seen";
 import { WithoutLight, WORK_LIT } from "../../components/lit-card";
 import { ListItem, listKey } from "../../components/long-list";
 import { OpenLayer } from "../../components/open-layer";
+import { shouldCollapseOnClick } from "../../components/card-frame";
 import { Icon, type IconName } from "../../components/icon";
 import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
@@ -249,6 +250,7 @@ export function HomeRow({
 }) {
   const described = useId();
   const row = useRef<HTMLButtonElement>(null);
+  const editingAtPress = useRef(false);
   useCardSeen(row, seen);
   const said = description || (typeof line === "string" ? line : undefined);
   const open = body !== undefined && body !== null && body !== false;
@@ -359,7 +361,21 @@ export function HomeRow({
                 row.current?.focus();
               }}
             >
-              <div className="relative z-[1]">{body}</div>
+              <div
+                className="relative z-[1] cursor-pointer"
+                onPointerDownCapture={(event) => {
+                  editingAtPress.current = !!event.currentTarget.querySelector(
+                    "input, textarea, select, [contenteditable='true']",
+                  );
+                }}
+                onClick={(event) => {
+                  const wasEditing = editingAtPress.current;
+                  editingAtPress.current = false;
+                  if (!wasEditing && shouldCollapseOnClick(event, event.currentTarget)) onClose();
+                }}
+              >
+                {body}
+              </div>
             </OpenLayer>
           ) : (
             <div className="relative z-[1]">{body}</div>

@@ -474,7 +474,7 @@ describe("What Atlas did, from the engine", () => {
     ];
     const { user } = await openMainWindow({ engine });
 
-    const output = await screen.findByRole("region", { name: "Today" });
+    const output = await screen.findByRole("region", { name: "Updates" });
     expect(
       within(output).getByRole("button", { name: actOf("Wingtip is hiring 40 sales reps") }), // allow-word: rep
     ).toBeVisible();

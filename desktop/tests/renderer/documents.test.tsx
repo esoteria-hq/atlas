@@ -39,7 +39,7 @@ const DOCS: FakeDocument[] = [
 ];
 
 const breadcrumb = () => screen.getByRole("navigation", { name: "Breadcrumb" });
-const homeWritten = () => screen.findByRole("region", { name: "Today" });
+const homeWritten = () => screen.findByRole("region", { name: "Updates" });
 const reader = (title: string) => screen.findByRole("article", { name: title });
 
 async function openDocuments(fake: FakeDocuments) {
@@ -116,7 +116,7 @@ describe("Home's Today's output", () => {
     await screen.findByRole("textbox", { name: "Ask Atlas" });
     await settle();
 
-    expect(screen.queryByRole("region", { name: "Today" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Updates" })).not.toBeInTheDocument();
   });
 
   it("an Atlas that writes no documents yet shows no stack on Home and no Documents in ⌘K", async () => {
@@ -291,7 +291,7 @@ describe("a read that fails behind a list the page already had", () => {
         name: "Home",
       }),
     );
-    await screen.findByRole("region", { name: "Today" });
+    await screen.findByRole("region", { name: "Updates" });
     vi.setSystemTime(NOW.getTime() + 60_000);
     const before = failures;
     await toDocuments();

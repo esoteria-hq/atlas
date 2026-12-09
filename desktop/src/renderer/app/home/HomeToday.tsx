@@ -31,7 +31,11 @@ export function HomeToday({ today }: { today: Today }) {
   const zone = useRepZone();
   if (today.left.length === 0) return null;
   return (
-    <HomeSection label="Today" more={{ label: "Calendar", go: () => navigator.go("calendar") }}>
+    <HomeSection
+      label="Meetings"
+      count={today.left.length}
+      more={{ label: "Calendar", go: () => navigator.go("calendar") }}
+    >
       <HomeRows>
         {today.left.slice(0, TODAY_ROWS).map((m) => {
           const time = clockIn(new Date(m.start), zone);
@@ -46,7 +50,8 @@ export function HomeToday({ today }: { today: Today }) {
                 </span>
               }
               title={m.title || m.attendees.join(", ")}
-              line={[m.attendees.slice(0, 3).join(", "), brief].filter(Boolean).join(" · ")}
+              line={m.attendees.slice(0, 3).join(", ") || undefined}
+              end={brief ? <span className="text-meta text-ink-3">{brief}</span> : undefined}
               label={`${time} ${m.title}`}
               onOpen={() => navigator.go("meeting", { id: m.id })}
             />

@@ -574,7 +574,7 @@ function NeedLine({
   const preview = !plain && !detail && !second ? rowPreview(need) : undefined;
   return (
     <HomeRow
-      icon={card ? ICON[card.kind] : KIND_ICON[need.kind]}
+      icon={card ? ICON[card.kind] : workNeedIcon(need)}
       title={question ?? title}
       line={detail ?? (plain ? undefined : second || preview || undefined)}
       end={<NeedTag need={need} fromOf={fromOf} />}
@@ -694,6 +694,18 @@ function useChatQuestion(need: Need): string | null {
     staleTime: 30_000,
   });
   return id ? (read.data?.questions[0]?.question ?? null) : null;
+}
+
+function workNeedIcon(need: Need): IconName {
+  if (need.from !== "work") return KIND_ICON[need.kind];
+  if (need.work.stuck_fix === "try_again") return "reload";
+  if (isUrgentAlert(need.work)) {
+    const source = (aboutWords(need.work) ?? "").toLowerCase();
+    if (source.includes("mail") || source.includes("gmail") || source.includes("outlook"))
+      return "mail";
+    return "doc";
+  }
+  return KIND_ICON[need.kind];
 }
 
 function OpenNeed({ need, fromOf }: { need: Need; fromOf: FromOf }) {

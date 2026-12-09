@@ -102,7 +102,7 @@ export function holdUp(engine: FakeEngine) {
   );
 }
 
-export const output = () => screen.findByRole("region", { name: "Today" });
+export const output = () => screen.findByRole("region", { name: "Updates" });
 /** Without the `, new` an unseen act's name ends in. */
 export const titled = (row: HTMLElement) =>
   (row.getAttribute("aria-label") ?? "").replace(/, new$/, "");

@@ -42,7 +42,7 @@ it("coming back from a document opened behind Home's fold reopens the fold, focu
   const ids = Array.from({ length: 8 }, (_, index) => report(engine, `Report ${index}`, index + 1));
   const folded = ids[7];
   const { user } = await openMainWindow({ engine, served: { meetings: "engine" } });
-  const region = within(await screen.findByRole("region", { name: "Today" }));
+  const region = within(await screen.findByRole("region", { name: "Updates" }));
   await region.findByRole("button", { name: /^Report 0/ });
   expect(region.queryByRole("button", { name: /^Report 7/ })).toBeNull();
   await user.click(region.getByRole("button", { name: /^2 more today/ }));
@@ -50,8 +50,8 @@ it("coming back from a document opened behind Home's fold reopens the fold, focu
   expect(keyOf(row)).toBe(`wrote:${folded}`);
   act(() => row.focus());
   await user.keyboard("{Enter}");
-  await waitFor(() => expect(screen.queryByRole("region", { name: "Today" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Updates" })).toBeNull());
   await user.keyboard("{Escape}");
-  await screen.findByRole("region", { name: "Today" });
+  await screen.findByRole("region", { name: "Updates" });
   await waitFor(() => expect(keyOf(document.activeElement)).toBe(`wrote:${folded}`));
 });

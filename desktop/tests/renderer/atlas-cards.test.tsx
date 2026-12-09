@@ -239,7 +239,7 @@ describe("a result card", () => {
     );
     const { user } = await openMainWindow({ engine });
     const needs = await screen.findByRole("region", { name: "Stopping Atlas" });
-    const output = await screen.findByRole("region", { name: "Today" });
+    const output = await screen.findByRole("region", { name: "Updates" });
     expect(
       within(needs).getByRole("region", {
         name: "HubSpot stopped letting Atlas in",

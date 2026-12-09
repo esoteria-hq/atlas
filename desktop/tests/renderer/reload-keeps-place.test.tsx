@@ -51,7 +51,7 @@ it("a reload keeps where a document was opened from, so its crumb and Escape sti
     new Date(),
   );
   const { user } = await openMainWindow({ sources: fake.sources });
-  const written = await screen.findByRole("region", { name: "Today" });
+  const written = await screen.findByRole("region", { name: "Updates" });
   const brief = within(written).getByRole("button", { name: "Your Friday brief, unread" });
   act(() => brief.focus());
   await user.keyboard("{Enter}");

@@ -13,6 +13,7 @@ import { findingRead, foundToday, readFinding } from "../../store/found-today";
 import type { ExecutionCard, SeenCard } from "../../../contract/generated";
 import { useDiscoveryVisibility } from "../../api/first-discovery";
 import { aboutWords } from "../../components/card-frame";
+import type { IconName } from "../../components/icon";
 import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { clockIn, daysFrom } from "../../lib/time";
@@ -145,7 +146,7 @@ export function HomeOutput() {
   }, [stands]);
   if (loading)
     return (
-      <HomeSection label="Today">
+      <HomeSection label="Updates">
         <Skeleton rows={3} />
       </HomeSection>
     );
@@ -173,7 +174,7 @@ export function HomeOutput() {
   };
   return (
     <HomeSection
-      label={returning ? "Since you were last here" : "Today"}
+      label={returning ? "Since you were last here" : "Updates"}
       count={count - asking || undefined}
       links={[
         ...((documents.data?.documents.length ?? 0) > 0
@@ -279,7 +280,6 @@ function Did({
   return (
     <HomeRow
       icon={iconOf(record)}
-      done={record.out ? "out" : true}
       title={
         record.unseen ? record.text : <span className="font-normal text-ink-2">{record.text}</span>
       }
@@ -331,6 +331,16 @@ function BriefRow({ brief, onRead }: { brief: DocSummary; onRead: () => void }) 
   );
 }
 
+function findingIcon(work: ExecutionCard): IconName {
+  const source = (aboutWords(work) ?? "").toLowerCase();
+  if (source.includes("mail") || source.includes("gmail") || source.includes("outlook"))
+    return "mail";
+  if (source.includes("slack") || source.includes("message")) return "chat";
+  if (source.includes("calendar")) return "cal";
+  if (work.origin.kind === "routine") return "repeat";
+  return "doc";
+}
+
 function Finding({
   rowKey,
   work,
@@ -349,7 +359,7 @@ function Finding({
   const at = clockIn(work.scheduled_at * 1000, zone);
   return (
     <HomeRow
-      icon="eye"
+      icon={findingIcon(work)}
       title={
         <span ref={seen} className={read ? "font-normal text-ink-2" : undefined}>
           {work.title}

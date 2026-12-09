@@ -26,12 +26,14 @@ import { HomeNeeds } from "./HomeNeeds";
 import { $homeOutput, HomeOutput } from "./HomeOutput";
 import { homeGreeting, momentIn } from "./greeting";
 import { useFirstDiscovery, discoveryWords } from "../../api/first-discovery";
+import { useTodayRecords } from "../../api/home-results";
 import { useMailAccount } from "../../api/mail";
+import { useRoutines } from "../../api/routines";
 import { ConnectMail } from "./ConnectMail";
 import { asksForMailOf, connectFirstRun } from "./first-run";
 import { DiscoveryProgress } from "./DiscoveryProgress";
 import { SayHint } from "../../components/say";
-import { useDayPhrase } from "../session";
+import { startSession, useChatStores, useDayPhrase } from "../session";
 import { every } from "../../lib/timers";
 import { useRovingList } from "../../components/use-roving-list";
 import { useShorterThan } from "../../lib/use-window-height";
@@ -158,6 +160,7 @@ export function HomeScreen() {
       </section>
       <AskBox rest={false} />
       {invitation === "door" && <HomeSay />}
+      {!firstRun && !modelOff && <HomeStarters nextMeeting={next?.title ?? null} />}
       <DiscoveryProgress state={discovery} />
       <div
         ref={walkRef}
@@ -169,8 +172,65 @@ export function HomeScreen() {
         <HomeNeeds onShut={onShut} showMe={invitation === "show-me" ? openFirst : null} />
         <HomeOutput />
         <HomeToday today={today} />
+        <HomePulseFooter />
       </div>
     </div>
+  );
+}
+
+function HomeStarters({ nextMeeting }: { nextMeeting: string | null }) {
+  const { chat } = useChatStores();
+  const navigator = useNavigator();
+  const prompts = [
+    nextMeeting ? `Prep for ${nextMeeting}` : "Brief me on today",
+    "Check my unread emails",
+    "Summarize my open work",
+  ];
+  return (
+    <div
+      aria-label="Quick prompts"
+      className="-mt-4 flex flex-wrap items-center justify-center gap-1.5"
+    >
+      {prompts.map((prompt) => (
+        <button
+          key={prompt}
+          type="button"
+          data-raw="chip"
+          onClick={() => startSession(chat, navigator, prompt)}
+          className="rounded-full border border-hair bg-paper-2 px-3 py-1 text-faint font-medium text-ink-2 transition-colors hover:bg-paper hover:text-ink"
+        >
+          {prompt}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function HomePulseFooter() {
+  const navigator = useNavigator();
+  const routines = useRoutines().data?.routines ?? [];
+  const activeRoutines = routines.filter((routine) => routine.on).length;
+  const handledToday = (useTodayRecords().data ?? []).filter(
+    (record) => record.kind === "did",
+  ).length;
+  if (activeRoutines === 0 && handledToday === 0) return null;
+  const parts = [
+    activeRoutines > 0
+      ? `${activeRoutines} ${activeRoutines === 1 ? "routine" : "routines"} watching`
+      : null,
+    handledToday > 0 ? `${handledToday} handled today` : null,
+  ].filter(Boolean);
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-hair-2 pt-3 text-meta text-ink-3">
+      <span className="tabular-nums">{parts.join(" · ")}</span>
+      <button
+        type="button"
+        onClick={() => navigator.go("trail")}
+        className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
+      >
+        What Atlas did →
+      </button>
+    </footer>
   );
 }
 

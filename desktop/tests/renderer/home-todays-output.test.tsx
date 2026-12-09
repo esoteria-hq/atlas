@@ -85,8 +85,8 @@ describe("Home's Today's output", () => {
     expect(emailed).toHaveTextContent("Grow $48,000");
     expect(moved).toHaveTextContent("Allowed by Auto Review");
     expect(moved).not.toHaveTextContent("Answer");
-    expect(within(emailed).getByRole("img", { name: "Done" })).toBeInTheDocument();
-    expect(within(moved).getByRole("img", { name: "Done" })).toBeInTheDocument();
+    expect(within(emailed).queryByRole("img", { name: "Done" })).toBeNull();
+    expect(within(moved).queryByRole("img", { name: "Done" })).toBeNull();
     expect(within(found).queryByRole("img", { name: "Done" })).toBeNull();
     const seen = within(region).getByRole("button", { name: "Emailed Sam Lee: Follow-up" });
     expect(within(seen).getByText("Emailed Sam Lee: Follow-up")).toHaveClass("font-normal");
@@ -669,7 +669,7 @@ describe("Home for a returning user", () => {
       "Updated company 2",
       "Updated company 3",
     ]);
-    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
     await user.click(within(since).getByRole("button", { name: "All" }));
     expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
   });
@@ -707,7 +707,7 @@ describe("Home for a returning user", () => {
     await openMainWindow({ engine, served: { meetings: "engine" } });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByRole("region", { name: "Since you were last here" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Updates" })).toBeNull();
   });
 });
 

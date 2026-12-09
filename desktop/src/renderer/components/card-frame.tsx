@@ -140,6 +140,25 @@ export function CardMainKey({
   );
 }
 
+const INTERACTIVE_IN_CARD =
+  "button, a, input, textarea, select, summary, label, [contenteditable='true'], [role='button'], [role='textbox'], [role='menuitem'], [role='option'], [role='tab'], [role='checkbox'], [role='switch'], [data-no-collapse]";
+
+/** True when a click on an expanded card's surface should collapse it (not on interactive controls,
+ * click-to-edit previews, active editors, or a text selection). */
+export function shouldCollapseOnClick(
+  event: MouseEvent<HTMLElement>,
+  container: HTMLElement | null,
+): boolean {
+  if (event.defaultPrevented || event.button !== 0) return false;
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target || !container || !container.contains(target)) return false;
+  if (target.closest(INTERACTIVE_IN_CARD)) return false;
+  if (container.querySelector("input, textarea, select, [contenteditable='true']")) return false;
+  const selected = window.getSelection?.()?.toString().trim();
+  if (selected) return false;
+  return true;
+}
+
 /** A settled card's line: "Salesforce · Allowed once · Move Acme to
  * Negotiation". */
 export interface SettledLine {
@@ -203,6 +222,7 @@ export function CardFrame({
   const held = useStore($held) === id && arrived;
   const stop = roving || inList;
   const closes = use(CardCloses);
+  const editingAtPress = useRef(false);
   if (settled)
     return (
       <SettledCard id={id} label={label} description={description} line={settled} compact={compact}>
@@ -234,10 +254,29 @@ export function CardFrame({
         tabIndex={id ? -1 : undefined}
         aria-current={shines ? "true" : undefined}
         aria-describedby={describedBy}
+        onPointerDownCapture={
+          closes && !nested
+            ? (event) => {
+                editingAtPress.current = !!event.currentTarget.querySelector(
+                  "input, textarea, select, [contenteditable='true']",
+                );
+              }
+            : undefined
+        }
+        onClick={
+          closes && !nested
+            ? (event) => {
+                const wasEditing = editingAtPress.current;
+                editingAtPress.current = false;
+                if (!wasEditing && shouldCollapseOnClick(event, event.currentTarget)) closes();
+              }
+            : undefined
+        }
         className={cn(
           nested
             ? "card-frame flex flex-col gap-2 rounded-[10px] bg-paper p-3 text-body"
             : cn(FRAME, compact ? "rounded-[10px] p-3" : "px-4 pt-3.5 pb-3"),
+          closes && !nested && "cursor-pointer",
           id && !stop && "outline-none",
           // Lit, its light is its focus mark: no outline round it while it holds focus, but
           // under forced colours or more contrast, where the light may not show, the outline is

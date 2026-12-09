@@ -215,7 +215,7 @@ it("Home's Today says it may be out of date once the cards' reads keep failing",
     own_work: true,
   });
   await openMainWindow({ engine });
-  const today = await screen.findByRole("region", { name: "Today" });
+  const today = await screen.findByRole("region", { name: "Updates" });
   await within(today).findByText("Globex renewed for another year");
   const back = failing(engine, "execution.list");
   await pass(25_000);

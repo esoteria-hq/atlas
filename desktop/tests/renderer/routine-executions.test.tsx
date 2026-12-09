@@ -502,7 +502,7 @@ it("Home shows a routine's blocker as holding Atlas's work up and its finished r
   const needs = within(await screen.findByRole("region", { name: "Stopping Atlas" }));
   expect(await needs.findByRole("region", { name: "CRM sign-in needed" })).toBeVisible();
   expect(screen.getByText(/^Atlas is stopped on 1 thing\./)).toBeInTheDocument();
-  const output = within(screen.getByRole("region", { name: "Today" }));
+  const output = within(screen.getByRole("region", { name: "Updates" }));
   expect(output.getByRole("button", { name: actOf("Monday pipeline") })).toBeVisible();
   expect(await shownCard("Monday pipeline")).toBeVisible();
   expect(screen.queryByText("Price watch")).not.toBeInTheDocument();
