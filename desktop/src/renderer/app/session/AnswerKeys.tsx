@@ -40,6 +40,7 @@ export function AnswerKeys({
   rating: Rating | null;
   askAgain: AskAgain | null;
 }) {
+  if (text.trim() === "" && !rating && !askAgain) return null;
   return (
     <div
       className={cn(

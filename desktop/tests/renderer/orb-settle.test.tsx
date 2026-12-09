@@ -1,23 +1,29 @@
 // The orb while Atlas is behind another app.
-import { act, render, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useReveal } from "../../src/renderer/app/capsule/reveal";
 import { Orb } from "../../src/renderer/components/orb/Orb";
+import { setTheme } from "../../src/renderer/store/theme";
 
 const realGetContext = HTMLCanvasElement.prototype.getContext;
 let painted = 0;
+let lastFill = "";
 
 beforeEach(() => {
   vi.useFakeTimers({
     toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"],
   });
   painted = 0;
+  lastFill = "";
+  setTheme("light");
   HTMLCanvasElement.prototype.getContext = (() => ({
     clearRect: () => painted++,
     beginPath: () => undefined,
     arc: () => undefined,
     fill: () => undefined,
-    fillStyle: "",
+    set fillStyle(value: string) {
+      lastFill = value;
+    },
   })) as unknown as typeof realGetContext;
   vi.stubGlobal(
     "IntersectionObserver",
@@ -30,7 +36,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   HTMLCanvasElement.prototype.getContext = realGetContext;
+  setTheme("system");
+  localStorage.removeItem("atlas.appearance.theme");
   vi.restoreAllMocks();
 });
 
@@ -74,6 +83,20 @@ describe("the orb while Atlas is behind another app", () => {
     vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(paintsOver(500)).toBe(0);
+  });
+
+  it("uses the light ink dot palette in dark mode and switches live with theme", () => {
+    render(<Orb size={72} state="idle" />);
+    frames(100);
+    expect(lastFill).toContain("rgba(18,17,23,");
+
+    act(() => setTheme("dark"));
+    frames(100);
+    expect(lastFill).toContain("rgba(237,235,240,");
+
+    act(() => setTheme("light"));
+    frames(100);
+    expect(lastFill).toContain("rgba(18,17,23,");
   });
 });
 

@@ -130,8 +130,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
     "if (title instanceof HTMLElement) title.focus({ preventScroll: true });",
     STATE,
   ],
-  ["app/page-ask/LineAsk.tsx", "if (shown) field.current?.focus({ preventScroll: true });", STATE],
-  ["app/page-ask/LineAsk.tsx", "key.current?.focus({ preventScroll: true });", STATE],
   ["app/page-ask/PageAnswers.tsx", "if (busy) field.current?.focus();", PRESS],
   [
     "app/person/PageFacts.tsx",
@@ -215,6 +213,11 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/work/AreaBox.tsx", "row.focus();", PRESS],
   ["app/work/Noticed.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/Noticed.tsx", "place.current?.focus({ preventScroll: true });", STATE],
+  [
+    "app/work/WorkOverview.tsx",
+    "<FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />",
+    PRESS,
+  ],
   ["app/work/WorkPage.tsx", "?.focus({ preventScroll: true }),", FRAME],
   ["app/work/WorkPage.tsx", "el.focus({ preventScroll: true });", FRAME],
   ["app/work/WorkPage.tsx", "if (focusFree(main)) into.focus({ preventScroll: true });", RULE],
@@ -263,7 +266,6 @@ const AUTO_FOCUS: readonly (readonly [string, string])[] = [
   ["app/session/RenameField.tsx", "Rename, on the user's Rename"],
   ["app/settings/BringingTab.tsx", "what Atlas noticed, on the user's Correct"],
   ["app/shell/Palette.tsx", "Search, as the palette opens on ⌘K"],
-  ["app/shell/TellUs.tsx", "Your note, as Tell us opens on the user's press"],
   [
     "app/where-atlas-runs/ConnectByCode.tsx",
     "Paste the connect code, as Welcome's Connect to it opens on the user's press",
@@ -275,7 +277,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(77);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(76);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 
@@ -352,5 +354,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(15);
+  expect(found).toHaveLength(14);
 });

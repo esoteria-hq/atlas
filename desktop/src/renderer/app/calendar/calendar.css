@@ -224,8 +224,8 @@
   text-align: left;
 }
 @media (hover: hover) {
-  .cal-grid .meeting-head:hover {
-    background: var(--color-paper-3);
+  .cal-grid .meeting-head:hover .meeting-chev {
+    color: var(--color-ink);
   }
 }
 .cal-grid .meeting-time {

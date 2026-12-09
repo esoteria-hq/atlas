@@ -1,12 +1,13 @@
-// Tell us: the rail's foot always offers it, open or folded.
+// Tell us: in Settings for a hosted Atlas, never in the rail.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { RpcMethods } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
-import { openMainWindow, settle, statuses } from "./open-main-window";
+import { openMainWindow, railTo, settle, statuses } from "./open-main-window";
 
 const rail = () => screen.getByRole("navigation", { name: "Atlas" });
-const box = () => screen.getByRole("dialog", { name: "Tell us" });
+const settingsNav = () => screen.getByRole("navigation", { name: "Settings" });
+const section = () => screen.getByRole("region", { name: "Tell us" });
 const sent = (engine: FakeEngine) =>
   engine.requests.flatMap((request) =>
     request.method === "feedback.send"
@@ -14,18 +15,28 @@ const sent = (engine: FakeEngine) =>
       : [],
   );
 
-describe("Tell us", () => {
-  it("sends the user's words once and thanks them", async () => {
-    const engine = new FakeEngine();
-    const { user } = await openMainWindow({ engine });
-    await user.click(within(rail()).getByRole("button", { name: "Tell us" }));
-    expect(box()).toHaveTextContent("Tell us what you think. A few words is plenty.");
+async function openTellUs(options: Parameters<typeof openMainWindow>[0] = {}) {
+  const page = await openMainWindow(options);
+  await railTo(page.user, "Settings");
+  await screen.findByRole("heading", { level: 1, name: "Settings" });
+  await page.user.click(within(settingsNav()).getByRole("button", { name: "Tell us" }));
+  await screen.findByRole("region", { name: "Tell us" });
+  return page;
+}
 
-    await user.type(within(box()).getByRole("textbox"), "Loved the morning brief");
-    await user.click(within(box()).getByRole("button", { name: "Send" }));
+describe("Tell us", () => {
+  it("lives in Settings rather than the rail, sends the user's words once, clears and thanks them", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openTellUs({ engine });
+    expect(within(rail()).queryByRole("button", { name: "Tell us" })).not.toBeInTheDocument();
+    expect(section()).toHaveTextContent("Tell us what you think. A few words is plenty.");
+
+    const note = within(section()).getByRole("textbox", { name: "Your note" });
+    await user.type(note, "Loved the morning brief");
+    await user.click(within(section()).getByRole("button", { name: "Send" }));
 
     await waitFor(() => expect(statuses()).toContain("Thanks, we read every note."));
-    expect(screen.queryByRole("dialog", { name: "Tell us" })).not.toBeInTheDocument();
+    expect(note).toHaveValue("");
     expect(engine.feedback.notes).toEqual(["Loved the morning brief"]);
     expect(sent(engine)).toEqual([{ words: "Loved the morning brief" }]);
     const keys = engine.requestKeys.sent.filter(({ method }) => method === "feedback.send");
@@ -34,12 +45,11 @@ describe("Tell us", () => {
 
   it("keeps Send off while the box is blank, and Return starts a new line", async () => {
     const engine = new FakeEngine();
-    const { user } = await openMainWindow({ engine });
-    await user.click(within(rail()).getByRole("button", { name: "Tell us" }));
-    const send = within(box()).getByRole("button", { name: "Send" });
+    const { user } = await openTellUs({ engine });
+    const send = within(section()).getByRole("button", { name: "Send" });
     expect(send).toBeDisabled();
 
-    const words = within(box()).getByRole("textbox");
+    const words = within(section()).getByRole("textbox", { name: "Your note" });
     await user.type(words, "   ");
     expect(send).toBeDisabled();
 
@@ -48,26 +58,23 @@ describe("Tell us", () => {
     expect(words).toHaveValue("Fast\nand clear");
     expect(send).toBeEnabled();
     expect(sent(engine)).toEqual([]);
-
-    await user.click(within(box()).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog", { name: "Tell us" })).not.toBeInTheDocument();
-    expect(sent(engine)).toEqual([]);
   });
 
   it("keeps the words when the note couldn't go, and Try again sends it", async () => {
     const engine = new FakeEngine();
     engine.feedback.refusal = "The profile could not keep it.";
-    const { user } = await openMainWindow({ engine });
-    await user.click(within(rail()).getByRole("button", { name: "Tell us" }));
-    await user.type(within(box()).getByRole("textbox"), "Slow to start");
-    await user.click(within(box()).getByRole("button", { name: "Send" }));
+    const { user } = await openTellUs({ engine });
+    await user.type(within(section()).getByRole("textbox", { name: "Your note" }), "Slow to start");
+    await user.click(within(section()).getByRole("button", { name: "Send" }));
 
-    expect(await within(box()).findByText(/Couldn't send your note/)).toBeInTheDocument();
-    expect(box()).not.toHaveTextContent("The profile could not keep it.");
-    expect(within(box()).getByRole("textbox")).toHaveValue("Slow to start");
+    expect(await within(section()).findByText(/Couldn't send your note/)).toBeInTheDocument();
+    expect(section()).not.toHaveTextContent("The profile could not keep it.");
+    expect(within(section()).getByRole("textbox", { name: "Your note" })).toHaveValue(
+      "Slow to start",
+    );
 
     engine.feedback.refusal = null;
-    await user.click(within(box()).getByRole("button", { name: "Try again" }));
+    await user.click(within(section()).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(statuses()).toContain("Thanks, we read every note."));
     expect(engine.feedback.notes).toEqual(["Slow to start"]);
   });
@@ -75,14 +82,13 @@ describe("Tell us", () => {
   it("says Atlas is connecting the moment a note waits for the connection", async () => {
     const engine = new FakeEngine();
     const letOpen = engine.holdOpening();
-    const { user } = await openMainWindow({ engine });
-    await user.click(within(rail()).getByRole("button", { name: "Tell us" }));
-    await user.type(within(box()).getByRole("textbox"), "Slow to start");
+    const { user } = await openTellUs({ engine });
+    await user.type(within(section()).getByRole("textbox", { name: "Your note" }), "Slow to start");
     expect(
       screen.queryByRole("status", { name: "Connecting", hidden: true }),
     ).not.toBeInTheDocument();
 
-    await user.click(within(box()).getByRole("button", { name: "Send" }));
+    await user.click(within(section()).getByRole("button", { name: "Send" }));
     expect(
       await screen.findByRole("status", { name: "Connecting", hidden: true }, { timeout: 500 }),
     ).toHaveTextContent("Connecting to Atlas…");
@@ -96,14 +102,13 @@ describe("Tell us", () => {
   it("Cancel while the note waits for the connection: it never goes, even once Atlas connects", async () => {
     const engine = new FakeEngine();
     const letOpen = engine.holdOpening();
-    const { user } = await openMainWindow({ engine });
-    await user.click(within(rail()).getByRole("button", { name: "Tell us" }));
-    await user.type(within(box()).getByRole("textbox"), "Never mind");
-    await user.click(within(box()).getByRole("button", { name: "Send" }));
+    const { user } = await openTellUs({ engine });
+    await user.type(within(section()).getByRole("textbox", { name: "Your note" }), "Never mind");
+    await user.click(within(section()).getByRole("button", { name: "Send" }));
     await screen.findByRole("status", { name: "Connecting", hidden: true });
 
-    await user.click(within(box()).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog", { name: "Tell us" })).not.toBeInTheDocument();
+    await user.click(within(section()).getByRole("button", { name: "Cancel" }));
+    expect(within(section()).getByRole("textbox", { name: "Your note" })).toHaveValue("Never mind");
 
     letOpen();
     await waitFor(() => expect(engine.sockets.at(-1)?.readyState).toBe(WebSocket.OPEN));
@@ -120,24 +125,21 @@ describe("Tell us", () => {
     const keep = engine.handlers["feedback.send"];
     engine.handlers["feedback.send"] = (params, exchange) =>
       void (answer.now = () => keep(params, exchange));
-    const { user } = await openMainWindow({ engine });
-    await user.click(within(rail()).getByRole("button", { name: "Tell us" }));
-    await user.type(within(box()).getByRole("textbox"), "On its way");
-    await user.click(within(box()).getByRole("button", { name: "Send" }));
+    const { user } = await openTellUs({ engine });
+    await user.type(within(section()).getByRole("textbox", { name: "Your note" }), "On its way");
+    await user.click(within(section()).getByRole("button", { name: "Send" }));
     await waitFor(() => expect(sent(engine)).toEqual([{ words: "On its way" }]));
 
-    expect(within(box()).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(within(section()).getByRole("button", { name: "Cancel" })).toBeDisabled();
     await act(async () => answer.now?.());
     await waitFor(() => expect(statuses()).toContain("Thanks, we read every note."));
   });
 
-  it("is in the folded rail too", async () => {
+  it("is in Settings on the web too", async () => {
     const engine = new FakeEngine();
-    const { user } = await openMainWindow({ engine });
-    await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-    await user.click(await within(rail()).findByRole("button", { name: "Tell us" }));
-    await user.type(within(box()).getByRole("textbox"), "Rail folded");
-    await user.click(within(box()).getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(engine.feedback.notes).toEqual(["Rail folded"]));
+    const { user } = await openTellUs({ engine, platform: "web" });
+    await user.type(within(section()).getByRole("textbox", { name: "Your note" }), "From the web");
+    await user.click(within(section()).getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(engine.feedback.notes).toEqual(["From the web"]));
   });
 });

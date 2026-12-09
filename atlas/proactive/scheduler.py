@@ -355,14 +355,23 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
             occurrence = f"scheduled:{slot}"
             # Lateness counts from the run's time, or from its flexible start when that is later.
             if routine.schedule and now - max(slot, start) > routine.max_delay_seconds:
+                full = tasks.queued_count(database) >= execution_policy().queued_tasks
                 routines.skip(
                     database,
                     routine.id,
                     slot,
                     occurrence,
-                    "The occurrence is outside its catch-up window.",
+                    "The task queue is full."
+                    if full
+                    else "The occurrence is outside its catch-up window.",
                 )
-                missed_runs.tell(database, routine, slot, missed_runs.LATE, now)
+                missed_runs.tell(
+                    database,
+                    routine,
+                    slot,
+                    missed_runs.FULL if full else missed_runs.LATE,
+                    now,
+                )
                 result = Admission("off")
             else:
                 result = enqueue(agent, database, routine, slot, occurrence=occurrence)
@@ -379,10 +388,9 @@ def tick(agent: Agent, database: sqlite3.Connection, now: float) -> None:
                         "The previous occurrence is still active.",
                     )
                 elif result.status == "saturated":
-                    if routine.schedule is None:
-                        continue
-                    routines.skip(database, routine.id, slot, occurrence, "The task queue is full.")
-                    missed_runs.tell(database, routine, slot, missed_runs.FULL, now)
+                    # Stay due inside the catch-up window so a momentary queue spike heals
+                    # automatically once space frees up.
+                    continue
                 elif result.status == "off" and routine.schedule is None:
                     continue
             # A flexible run that started before its time moves on from that time, not from now.

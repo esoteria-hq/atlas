@@ -221,11 +221,11 @@ describe("the menu bar", () => {
 
   it("opens What Atlas did with ⌥⌘I, which the window hears, the developer tools taking ⌥⌘J", () => {
     const { item, click, ports } = bar({ developer: true });
-    expect(item("View", "What Atlas did")).toMatchObject({
+    expect(item("View", "Activity")).toMatchObject({
       accelerator: "Alt+CmdOrCtrl+I",
       registerAccelerator: false,
     });
-    click("View", "What Atlas did");
+    click("View", "Activity");
     expect(ports.open).toHaveBeenCalledWith("trail");
     const tools = bar({ developer: true })
       .menu("View")

@@ -38,7 +38,7 @@ it("opens the Canvas's own chat with a reply's words in the box, unsent, and off
   engine.stored.store("chat", "rep", "Build me the Q4 pipeline");
   engine.stored.store("chat", "atlas", "Here it is.");
   const { user } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
   const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
   const frame = await within(file).findByTitle("Q4 pipeline");

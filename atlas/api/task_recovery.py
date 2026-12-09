@@ -5,7 +5,7 @@ import logging
 import sqlite3
 from functools import partial
 
-from atlas import config
+from atlas import config, host_load
 from atlas.api import (
     coding_job_notices,
     coding_job_stops,
@@ -218,6 +218,11 @@ async def _take_up(
     _start(agent, sessions, database, claimed)
 
 
+def is_held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: float) -> bool:
+    """Whether `task` should stay queued on this pass."""
+    return _held(agent, database, task, now)
+
+
 def _held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: float) -> bool:
     if not forget_hold.free():
         return True
@@ -234,10 +239,15 @@ def _held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: flo
         or comebacks.behind_the_user(database, task)
     ):
         return True
+    active_tasks = config.execution_policy().active_tasks
     running_count = task_counts.running(database, now=now)
-    if task.status == "ready" and running_count >= config.execution_policy().active_tasks:
+    if task.status == "ready" and running_count >= active_tasks:
         return True
     if not task.parent_id:
+        if task.status == "ready" and task.trigger not in host_load.INTERACTIVE_TRIGGERS:
+            running_background = task_counts.running(database, now=now, background=True)
+            if host_load.background_held(running_count, running_background, active_tasks):
+                return True
         return open_item_runs.held_by(database, task, now=now, owner=agent.owner) is not None
     parent = tasks.find(database, task.parent_id)
     if parent is None or parent.stop_requested:

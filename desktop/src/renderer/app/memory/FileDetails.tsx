@@ -3,8 +3,7 @@ import { useState } from "react";
 import type { MemoryFiles } from "../../api/memory";
 import { Icon } from "../../components/icon";
 import { usePassingStatus } from "../../components/toast";
-import { AtlasLine, type LineExample, Page, type Stat } from "../../components/page";
-import { useLineExample } from "../page-ask/use-line-example";
+import { AtlasLine, Page, type Stat } from "../../components/page";
 import { whenOf } from "../../lib/time";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
@@ -25,7 +24,6 @@ export function FileDetails({ section }: { section: MemorySection }) {
   const changes = useFileChanges();
   const asking = usePageAsk(spec.page);
   const question = useMemoryQuestion(asking);
-  const example = useLineExample(spec);
   const [lit, setLit] = useState<ReadonlySet<string>>(() => new Set());
   const [landed, setLanded] = usePassingStatus();
   const files = read.data;
@@ -52,7 +50,6 @@ export function FileDetails({ section }: { section: MemorySection }) {
       stats={stats}
       line={
         <WeekLine
-          example={example}
           files={files}
           pending={read.isPending}
           week={week}
@@ -197,14 +194,12 @@ const newestFrom = (line: NewLine) =>
 const USERS_OWN_WORD = new Set(["told", "corrected", "kept"]);
 
 function WeekLine({
-  example,
   files,
   pending,
   week,
   now,
   onSee,
 }: {
-  example: LineExample | undefined;
   files: MemoryFiles | undefined;
   pending: boolean;
   week: NewLine[];
@@ -218,16 +213,9 @@ function WeekLine({
     );
   }
   const newest = week[0];
-  if (!newest)
-    return (
-      <AtlasLine
-        text="Nothing new this week; Atlas adds what it hears, with the source."
-        example={example}
-      />
-    );
+  if (!newest) return null;
   return (
     <AtlasLine
-      example={example}
       text={`Atlas learned ${week.length} ${week.length === 1 ? "thing" : "things"} this week, most recently ${newestFrom(newest)}, ${whenOf(new Date(newest.at), now).replace(/^today /, "")}.`}
       acts={onSee ? [{ label: "See them", run: onSee }] : []}
     />

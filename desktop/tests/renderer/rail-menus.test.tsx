@@ -150,12 +150,12 @@ describe("the Work row", () => {
 });
 
 describe("the account row", () => {
-  it("leaves no foot rows: What Atlas did, Connectors and Settings open from its menu", async () => {
+  it("leaves no foot rows: Activity, Connectors and Settings open from its menu", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
-    for (const name of [/^What Atlas did/, /^Connectors/, /^Settings/])
+    for (const name of [/^Activity/, /^Connectors/, /^Settings/])
       expect(within(rail()).queryByRole("button", { name })).toBeNull();
     for (const [item, heading] of [
-      [/^What Atlas did/, /^What Atlas did/],
+      [/^Activity/, /^Activity/],
       [/^Connectors/, /^Connectors/],
       [/^Settings/, /^Settings/],
     ] as const) {
@@ -185,6 +185,7 @@ describe("the account row", () => {
     const row = await within(rail()).findByRole("button", {
       name: "Dana Reyes, account and settings",
     });
+    expect(row.firstElementChild).toHaveTextContent("DR");
     expect(row).toHaveAttribute("aria-haspopup", "menu");
     expect(row.querySelector("[data-icon='chevu']")).not.toBeNull();
     await user.click(row);
@@ -193,17 +194,39 @@ describe("the account row", () => {
     const [account, ...pages] = within(open).getAllByRole("menuitem");
     if (!account) throw new Error("no account line");
     expect(account).toHaveAccessibleName(/^Account/);
-    expect(pages.map((item) => item.textContent)).toEqual([
-      "What Atlas did",
-      "Connectors",
-      "Settings",
-    ]);
+    expect(pages.map((item) => item.textContent)).toEqual(["Activity", "Connectors", "Settings"]);
     await user.click(account);
     const sections = await screen.findByRole("navigation", { name: "Settings" });
     expect(within(sections).getByRole("button", { name: "Account" })).toHaveAttribute(
       "aria-current",
       "page",
     );
+  });
+
+  it("fills the avatar with first and last name initials, falling back to email or Y so it is never empty", async () => {
+    const threeWords = new FakeEngine();
+    threeWords.rep = { ...threeWords.rep, name: "Vivek V Kashyap" }; // allow-word: rep
+    await openMainWindow({ engine: threeWords });
+    const named = await within(rail()).findByRole("button", {
+      name: "Vivek V Kashyap, account and settings",
+    });
+    expect(named.firstElementChild).toHaveTextContent("VK");
+    cleanup();
+
+    const dottedMail = new FakeEngine();
+    dottedMail.rep.mailbox = { provider: "google", address: "vivek.kashyap@gmail.com" }; // allow-word: rep
+    await openMainWindow({ engine: dottedMail });
+    await waitFor(() => expect(accountRow().firstElementChild).toHaveTextContent("VK"));
+    cleanup();
+
+    const singleMail = new FakeEngine();
+    singleMail.rep.mailbox = { provider: "google", address: "vivekvkashyap10@gmail.com" }; // allow-word: rep
+    await openMainWindow({ engine: singleMail });
+    await waitFor(() => expect(accountRow().firstElementChild).toHaveTextContent("V"));
+    cleanup();
+
+    await openMainWindow({ engine: new FakeEngine() });
+    expect(accountRow().firstElementChild).toHaveTextContent("Y");
   });
 
   it("puts an ink dot on the avatar and says Connectors need a look while a connector is lost", async () => {
@@ -317,7 +340,9 @@ describe("the account row", () => {
     });
     expect(connectors.querySelector("[data-rail-badge]")).toHaveTextContent(/^1$/);
     await user.click(connectors);
-    expect(await screen.findByText("2 connected, and 1 needs you.")).toBeInTheDocument();
+    const glance = await screen.findByRole("list", { name: "At a glance" });
+    await waitFor(() => expect(glance).toHaveTextContent("2 connected"));
+    expect(glance).toHaveTextContent("1 needs you");
   });
 
   it("draws no dot while every connector is well", async () => {
@@ -335,7 +360,7 @@ describe("the account row", () => {
     expect(open).toHaveAttribute("data-side", "top");
     expect(within(open).getByRole("menuitem", { name: /^Account/ })).toHaveFocus();
     await user.keyboard("{ArrowDown}");
-    expect(within(open).getByRole("menuitem", { name: "What Atlas did" })).toHaveFocus();
+    expect(within(open).getByRole("menuitem", { name: "Activity" })).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: "Account and settings" })).toBeNull();
     expect(accountRow()).toHaveFocus();
@@ -346,7 +371,7 @@ describe("the folded rail", () => {
   it("reaches the areas by their icons under the Work icon and the foot's pages from the account mark", async () => {
     const { user } = await openMainWindow({ engine: lostSlack() });
     await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-    for (const name of [/^What Atlas did/, /^Connectors/, /^Settings$/])
+    for (const name of [/^Activity/, /^Connectors/, /^Settings$/])
       expect(within(rail()).queryByRole("button", { name })).toBeNull();
     expect(workRow()).toHaveAttribute("title", "Work");
     expect(workRow().textContent).toBe("");
@@ -367,8 +392,8 @@ describe("the folded rail", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /^Connectors/ })).toBeVisible();
     await user.click(mark);
     await user.click(
-      within(await menu("Account and settings")).getByRole("menuitem", { name: "What Atlas did" }),
+      within(await menu("Account and settings")).getByRole("menuitem", { name: "Activity" }),
     );
-    expect(await screen.findByRole("heading", { level: 1, name: /^What Atlas did/ })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: /^Activity/ })).toBeVisible();
   });
 });

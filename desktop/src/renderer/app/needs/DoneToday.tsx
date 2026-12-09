@@ -17,7 +17,7 @@ export function DoneToday() {
         onClick={() => navigator.go("trail")}
         className="text-ink-2 underline decoration-hair-2 underline-offset-[3px] hover:text-ink"
       >
-        See all in What Atlas did
+        See all in Activity
       </button>
     </footer>
   );

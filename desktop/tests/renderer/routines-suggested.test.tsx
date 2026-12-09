@@ -13,8 +13,8 @@ import {
   TEMPLATES,
   at,
   openRoutines,
+  openNewRoutine,
   rowOf,
-  sayRoutine,
   suggestionOf,
 } from "./routines-world";
 
@@ -147,7 +147,7 @@ it("a suggestion changed first or a template picked never takes the place of the
     });
   const cancel = () =>
     user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
-  await user.click(sayRoutine());
+  await openNewRoutine(user);
   await screen.findByRole("dialog", { name: "New routine" });
   await user.type(sentence(), "Every Friday at 5, recap my pipeline");
   await cancel();
@@ -163,7 +163,7 @@ it("a suggestion changed first or a template picked never takes the place of the
   await user.click(await screen.findByRole("menuitem", { name: /^Week ahead/ }));
   await screen.findByRole("dialog", { name: "New routine" });
   await cancel();
-  await user.click(sayRoutine());
+  await openNewRoutine(user);
   await screen.findByRole("dialog", { name: "New routine" });
 
   expect(sentence()).toHaveValue("Every Friday at 5, recap my pipeline");

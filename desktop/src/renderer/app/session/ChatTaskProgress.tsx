@@ -45,6 +45,13 @@ export function ChatTaskPlan({
         {job.held}
       </p>
     );
+  if (
+    job.task.status === "failed" &&
+    newest?.role === "atlas" &&
+    Boolean(newest.error) &&
+    (job.task.campaigns ?? []).length === 0
+  )
+    return null;
   return <Plan task={job.task} helpers={job.helpers} refresh={job.refresh} />;
 }
 
@@ -93,7 +100,7 @@ function standing(task: TaskView, helpers: TaskView[]): string {
       ? "Partly done"
       : "Done";
   }
-  if (task.status === "failed") return "Didn't finish";
+  if (task.status === "failed") return "Reply interrupted";
   if (task.status === "stopped") return "Stopped";
   const waits = [task, ...helpers]
     .filter((t) => t.status === "waiting")

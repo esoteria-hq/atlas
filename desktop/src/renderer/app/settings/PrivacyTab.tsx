@@ -31,7 +31,7 @@ export function PrivacyTab() {
               Open
             </Button>
           </Row>
-          <Row anchor="what-atlas-did" title="What Atlas did">
+          <Row anchor="what-atlas-did" title="Activity">
             <Button size="sm" variant="quiet" onClick={() => navigator.go("trail")}>
               Open
             </Button>

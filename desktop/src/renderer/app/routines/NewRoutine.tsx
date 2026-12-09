@@ -11,9 +11,9 @@ import {
   endsSaid,
   filtersSaid,
   useRoutineTemplates,
-  useRoutinesZone,
   watchingSaid,
 } from "../../api/routines";
+import { useRepZone } from "../../api/settings";
 import { AskFrame } from "../../components/ask-frame";
 import { Drawer } from "../../components/drawer";
 import { Icon } from "../../components/icon";
@@ -252,7 +252,7 @@ function Reading({
   onName: (name: string) => void;
 }) {
   const reading = read.reading;
-  const zone = useRoutinesZone();
+  const zone = useRepZone();
   return (
     <>
       <span className="label">Atlas read it as</span>

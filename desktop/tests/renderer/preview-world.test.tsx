@@ -192,9 +192,10 @@ describe("the preview's world", () => {
     expect(within(ended ?? document.body).getByText("PR · Merged")).toBeVisible();
   });
 
-  it("has the cards Dana dismissed on What Atlas did, each with Bring back", async () => {
+  it("has the cards Dana dismissed on Activity's Dismissed tab, each with Bring back", async () => {
     const { user } = await openWorld();
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
+    await user.click(await screen.findByRole("tab", { name: /^Dismissed/ }));
     const dismissed = within(await shownCard("Dismissed"));
     for (const name of ["Fabrikam might renew early", "Send Sam the pricing sheet"])
       expect(
@@ -227,6 +228,7 @@ describe("the preview's world", () => {
     );
     await writeUp.findByText("Atlas is on it");
     await user.click(writeUp.getByRole("button", { name: "Good" }));
+    await user.click(screen.getByRole("tab", { name: "Transcript" }));
     await user.click(await screen.findByRole("button", { name: "Show" }));
     const [speaker] = await screen.findAllByRole("button", {
       name: "Speaker 2",
@@ -234,8 +236,11 @@ describe("the preview's world", () => {
     if (speaker) await user.click(speaker);
     await user.type(screen.getByLabelText("Who is Speaker 2"), "Priya{Enter}");
     await user.click(await screen.findByRole("button", { name: "Rewrite the write-up" }));
+    await user.click(screen.getByRole("tab", { name: "Write-up" }));
     expect(
-      await writeUp.findByText("Atlas rewrote this from the corrected transcript."),
+      await within(await shownCard("Write-up")).findByText(
+        "Atlas rewrote this from the corrected transcript.",
+      ),
     ).toBeVisible();
     expect(engine.requests.map((r) => r.method)).toEqual(
       expect.arrayContaining(["write_up.tell", "write_up.rate", "write_up.rewrite"]),

@@ -20,6 +20,7 @@ import {
   BUILT_INS,
   PIPELINE,
   openRoutines,
+  openNewRoutine,
   goOffline,
   yours,
   rowOf,
@@ -337,10 +338,16 @@ describe("Routines", () => {
     expect(rowOf("Deals gone quiet")).toBeInTheDocument();
   });
 
-  it("sent empty, the box opens New routine on Describe it, with Templates one tab over", async () => {
+  it("sent empty with Enter, the box opens New routine on Describe it, with a uniform plain + and no send button at rest", async () => {
     const { user } = await openRoutines(new FakeRoutines([...BUILT_INS]));
     await screen.findByRole("region", { name: "Atlas's own" });
-    await user.click(sayRoutine());
+    const form = sayBox().closest("form") as HTMLFormElement;
+    const plus = within(form).getByRole("button", { name: "Start from a template" });
+    expect(plus).toHaveClass("btn-faint", "btn-icon");
+    expect(plus).not.toHaveClass("btn-quiet", "btn-icon-lg");
+    expect(within(form).queryByRole("button", { name: "Make the routine" })).toBeNull();
+
+    await openNewRoutine(user);
     const sheet = await screen.findByRole("dialog", { name: "New routine" });
     expect(within(sheet).getByRole("tab", { name: "Describe it" })).toHaveAttribute(
       "aria-selected",
@@ -451,7 +458,7 @@ describe("Routines", () => {
     const { user } = await openRoutines(
       new FakeRoutines([MARKET, ...BUILT_INS], [replies], TEMPLATES),
     );
-    await user.click(await screen.findByRole("button", { name: "Make the routine" }));
+    await openNewRoutine(user);
     const sheet = await screen.findByRole("dialog", { name: "New routine" });
     await user.click(within(sheet).getByRole("tab", { name: "Templates" }));
     const list = within(sheet).getByRole("list", { name: "Templates" });
@@ -700,14 +707,14 @@ describe("Routines", () => {
       },
     });
     expect(sayBox()).toBeInTheDocument();
-    for (const label of ["Suggested for you", "Your routines", "Atlas's own", "Coming up"])
+    for (const label of ["Suggested for you", "Your routines", "Atlas's own"])
       expect(screen.queryByText(label)).toBeNull();
     expect(document.querySelector("main [data-skeleton]")).not.toBeNull();
     await act(async () => answer());
     await screen.findByRole("region", { name: "Your routines" });
     expect(screen.getByRole("region", { name: "Suggested for you" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Atlas's own" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Coming up" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
     expect(document.querySelector("main [data-skeleton]")).toBeNull();
   });
 
@@ -735,7 +742,7 @@ describe("Routines", () => {
     );
     const routines = new FakeRoutines([MARKET, ...BUILT_INS]);
     const { user } = await openMainWindow({ sources: { ...routines.sources, ...trail.sources } });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await unfoldTrail(user);
     await user.click(await screen.findByRole("button", { name: /Ran Monday market read/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Routines" })).toBeInTheDocument();

@@ -16,13 +16,10 @@ The Routines page, routine cards, routine memory and monitoring, reusing a chat'
   post-meeting brief's Change what (which meetings get a write-up), each a menu that saves at once
   through `configureBriefs` (`brief.configure`) and then reads the settings and the routines again,
   so the row's words, written by the engine from the settings, follow (`BriefChanges.tsx`; none
-  while the settings can't be read). Coming up and the summary line's "next is" read
-  `routine.upcoming {days: 7}` (`upcomingRuns`, `useUpcoming`): the runs under the user's day, a
-  pre-meeting brief named by its meeting (`Brief: Acme renewal`), and a quiet line when Atlas
-  couldn't read the calendar (`calendar_unread`) rather than a week without briefs. The summary's
-  next is the first of the user's own runs listed; until that read lands, the soonest next run of
-  their routines that are on, where the engine's list starts. Every change on the page, a brief
-  setting and the morning time read it again. A routine's schedule and runs in words are
+  while the settings can't be read). The summary line's "next is" picks the soonest next run of the
+  user's routines that are on and not stuck (`summarySaid`), and Routines reads the user's time
+  zone through `useRepZone` (`rep.get`). The engine's `routine.upcoming` is no longer read. A
+  routine's schedule and runs in words are
   `routine-words.ts` (tested on their own); New routine and Edit read a sentence through
   `readRoutine` once the user pauses, and templates use that same source-aware reading. The
   templates are the engine's (`routine.templates` through `routineTemplates`; their words live in

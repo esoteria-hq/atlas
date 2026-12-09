@@ -20,7 +20,7 @@
         {"anchor": "routines", "label": "Routines", "path": "Sidebar › Routines", "about": "Work Atlas does on a schedule or when something happens.", "link": "#atlas/routines", "source": "shell/nav.ts"},
         {"anchor": "new-chat", "label": "New chat", "path": "Sidebar › New chat (beside the chats)", "about": "Starts a new chat with Atlas. Past chats are listed under it.", "controls": ["New chat"], "source": "session/RailSessions.tsx"},
         {"anchor": "rename-or-delete-chat", "label": "Rename", "path": "Sidebar › double-click or right-click a chat › Rename or Delete", "about": "Renames a chat or deletes it; the chat's row has no key of its own for this.", "controls": ["Rename", "Delete"], "confirm": "Delete this chat?", "source": "session/SessionMenu.tsx"},
-        {"anchor": "what-atlas-did", "label": "What Atlas did", "path": "Sidebar › What Atlas did, or ⌥⌘I", "about": "Opens What Atlas did: everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "shell/nav.ts"},
+        {"anchor": "what-atlas-did", "label": "Activity", "path": "Sidebar › Activity, or ⌥⌘I", "about": "Opens Activity: everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "shell/nav.ts"},
         {"anchor": "connectors", "label": "Connectors", "path": "Sidebar › Connectors", "about": "The apps Atlas reaches, and what it may do in each.", "link": "#atlas/connectors", "source": "shell/nav.ts"},
         {"anchor": "settings", "label": "Settings", "path": "Sidebar › Settings", "about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Billing, Invite, Language (the model Atlas thinks with), Speech (what Atlas hears the user with), Image (who makes Atlas's pictures), Coding, Skills, Vault, Privacy, This Mac (on a Mac), then Updates.", "self_hosted_about": "A page per section, in this order: Account, Auto-review (what Atlas can do without asking), What Atlas brings you, Voice and keys, Language (the model Atlas thinks with), Speech (what Atlas hears the user with), Search (where Atlas searches the web and reads pages), Image (who makes Atlas's pictures), Coding, Skills, Vault, Privacy, This Mac (on a Mac), then Updates.", "link": "#atlas/settings", "source": "shell/nav.ts"},
         {"anchor": "fold", "label": "Collapse sidebar", "path": "Sidebar › Collapse sidebar (top)", "about": "Folds the sidebar to icons; Expand sidebar brings it back.", "controls": ["Collapse sidebar", "Expand sidebar"], "source": "shell/Rail.tsx"}
@@ -279,7 +279,7 @@
       "link": "#atlas/settings/privacy",
       "rows": [
         {"anchor": "what-atlas-knows", "label": "What Atlas knows", "path": "Settings › Privacy › Your data › What Atlas knows", "about": "Opens what Atlas remembers about the user and where each line came from.", "link": "#atlas/memory", "source": "settings/PrivacyTab.tsx"},
-        {"anchor": "what-atlas-did", "label": "What Atlas did", "path": "Settings › Privacy › Your data › What Atlas did", "about": "Opens everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "settings/PrivacyTab.tsx"},
+        {"anchor": "what-atlas-did", "label": "Activity", "path": "Settings › Privacy › Your data › Activity", "about": "Opens everything Atlas read, wrote and did, newest first.", "link": "#atlas/trail", "source": "settings/PrivacyTab.tsx"},
         {"anchor": "glances", "label": "Glances", "path": "Settings › Privacy › On this Mac › Glances", "about": "On a Mac: a switch, on unless turned off, for Atlas reading the words in the window the user is using as they move between apps and pages. Never a picture, a password, a private window, or bank, payroll, health and sign-in pages. While it is on and Accessibility is off, it says Glances is waiting for Accessibility, with Open System Settings.", "controls": ["Glances"], "link": "#atlas/settings/privacy/glances", "source": "settings/MacPermissions.tsx"},
         {"anchor": "export", "label": "Export everything", "path": "Settings › Privacy › Your data › Export everything", "about": "Downloads the user's chats and memory.", "controls": ["Export everything"], "link": "#atlas/settings/privacy/export", "source": "settings/PrivacyTab.tsx"},
         {"anchor": "forget", "label": "Forget everything", "path": "Settings › Privacy › Your data › Forget everything", "about": "Deletes what Atlas knows about the user.", "controls": ["Forget everything", "Keep everything"], "confirm": "Forget everything?", "link": "#atlas/settings/privacy/forget", "source": "settings/PrivacyTab.tsx"}
@@ -318,10 +318,19 @@
     {
       "id": "settings/updates",
       "title": "Settings › Updates",
-      "about": "The last section, behind a line: which version this is and whether a newer one is ready. Not on the website.",
+      "about": "Which version this is and whether a newer one is ready. Not on the website.",
       "link": "#atlas/settings/updates",
       "rows": [
         {"anchor": "check", "label": "Check now", "path": "Settings › Updates › Check now", "about": "Looks for a newer Atlas; a downloaded one installs with Restart to update.", "controls": ["Check now", "Restart to update"], "link": "#atlas/settings/updates/check", "source": "settings/UpdatesTab.tsx"}
+      ]
+    },
+    {
+      "id": "settings/tellUs",
+      "title": "Settings › Tell us",
+      "about": "Send a short note to the Atlas team.",
+      "link": "#atlas/settings/tellUs",
+      "rows": [
+        {"anchor": "note", "label": "Your note", "path": "Settings › Tell us", "about": "Sends a short note to the Atlas team.", "controls": ["Send"], "link": "#atlas/settings/tellUs", "source": "settings/TellUsTab.tsx", "is_the_page": true}
       ]
     },
     {
@@ -335,11 +344,11 @@
     },
     {
       "id": "what-atlas-did",
-      "title": "What Atlas did",
+      "title": "Activity",
       "about": "Everything Atlas read, wrote and did, newest first, with the receipt of each, and beside its heading what Atlas is watching. Opens from the sidebar, ⌥⌘I, ⌘K, by voice or from Settings › Privacy.",
       "link": "#atlas/trail",
       "rows": [
-        {"anchor": "find", "label": "Find in What Atlas did", "path": "⌘K › What Atlas did › Find", "about": "Searches what Atlas did.", "controls": ["Find in What Atlas did"], "link": "#atlas/trail/find", "source": "trail/TrailPage.tsx"}
+        {"anchor": "find", "label": "Find in Activity", "path": "⌘K › Activity › Find", "about": "Searches what Atlas did.", "controls": ["Find in Activity"], "link": "#atlas/trail/find", "source": "trail/TrailPage.tsx"}
       ]
     },
     {

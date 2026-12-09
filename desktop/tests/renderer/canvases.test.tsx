@@ -42,7 +42,7 @@ const engineWithACanvas = () => {
 it("opens a Canvas in a sealed frame with no network, drawn from its newest version", async () => {
   const engine = engineWithACanvas();
   const { user, computer } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
 
   const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
@@ -61,7 +61,7 @@ it("follows a Canvas a routine rewrites while it is open", async () => {
   try {
     const engine = engineWithACanvas();
     const { user, computer } = await openMainWindow({ engine });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
     await screen.findByTitle("Q4 pipeline");
 
@@ -94,7 +94,7 @@ it("a Canvas that can't be read waits for Try again rather than a timer", async 
     engine.handlers["canvas.get"] = (_params, { refuse }) =>
       refuse({ code: -32603, message: "Temporary read failure." });
     const { user } = await openMainWindow({ engine });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
     const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
     const failed = await within(file).findByRole("alert");
@@ -468,7 +468,7 @@ it("lets a drawn Canvas go a while after its chat closes", async () => {
 it("shows a Canvas's outline until its frame has drawn", async () => {
   const engine = engineWithACanvas();
   const { user } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
   const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
   const frame = await within(file).findByTitle("Q4 pipeline");
@@ -503,7 +503,7 @@ it("hears nothing from a frame that isn't the Canvas's, even right after a click
 it("downloads a Canvas as a PDF of the version it shows now, through window.atlas", async () => {
   const engine = engineWithACanvas();
   const { user, computer } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
   const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
   expect(within(file).queryByRole("button", { name: /Save to Drive/ })).not.toBeInTheDocument();
@@ -539,7 +539,7 @@ it("offers no PDF where the window can't print a Canvas, as on the website", asy
   const engine = engineWithACanvas();
   const { user } = await openMainWindow({ engine });
   delete window.atlas.canvases.savePdf;
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
   const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
 
@@ -551,7 +551,7 @@ it("offers no PDF where the window can't print a Canvas, as on the website", asy
 it("shares a Canvas from its Share key, as a file shares", async () => {
   const engine = engineWithACanvas();
   const { user } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: /Q4 pipeline/ }));
   const file = await screen.findByRole("article", { name: "Q4 pipeline.canvas.tsx" });
 

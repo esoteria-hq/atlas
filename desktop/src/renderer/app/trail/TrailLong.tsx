@@ -1,4 +1,4 @@
-// What Atlas did as one long list, drawn only where the user looks.
+// Activity as one long list, drawn only where the user looks.
 import { Children, type ReactNode, useState } from "react";
 import type { TrailRecord } from "../../api/trail";
 import { LongList } from "../../components/long-list";
@@ -12,13 +12,12 @@ interface Slice {
 }
 
 type Part =
-  | { kind: "day"; key: string; day: string; first: boolean }
+  | { kind: "day"; key: string; day: string; hasWrote: boolean; first: boolean }
   | SheetPart
   | { kind: "end"; key: string };
 
 type SheetPart =
   | { kind: "row"; key: string; record: TrailRecord; weight: Weight; last: boolean; slice: Slice }
-  | { kind: "wrote"; key: string; count: number; slice: Slice }
   | {
       kind: "behind";
       key: string;
@@ -29,14 +28,12 @@ type SheetPart =
     };
 
 interface Unplaced {
-  line: Weight | null;
   place: (slice: Slice) => SheetPart;
 }
 
 function sheetOf(day: Day, shown: boolean): SheetPart[] {
   const lines = (records: readonly TrailRecord[], weight: Weight) =>
     records.map((record, i): Unplaced => ({
-      line: weight,
       place: (slice) => ({
         kind: "row",
         key: record.id,
@@ -46,24 +43,9 @@ function sheetOf(day: Day, shown: boolean): SheetPart[] {
         slice,
       }),
     }));
-  const wrote: Unplaced[] = day.wrote.length
-    ? [
-        {
-          line: null,
-          place: (slice) => ({
-            kind: "wrote",
-            key: `${day.day}:wrote`,
-            count: day.wrote.length,
-            slice,
-          }),
-        },
-        ...lines(day.wrote, "wrote"),
-      ]
-    : [];
   const quiet: Unplaced[] = day.quiet.length
     ? [
         {
-          line: null,
           place: (slice) => ({
             kind: "behind",
             key: `${day.day}:behind`,
@@ -76,19 +58,25 @@ function sheetOf(day: Day, shown: boolean): SheetPart[] {
         ...(shown ? lines(day.quiet, "quiet") : []),
       ]
     : [];
-  const sheet = [...lines(day.acted, "acted"), ...wrote, ...quiet];
-  return sheet.map(({ line, place }, i) =>
+  const sheet = [...lines(day.acted, "acted"), ...lines(day.wrote, "wrote"), ...quiet];
+  return sheet.map(({ place }, i) =>
     place({
       top: i === 0,
       bottom: i === sheet.length - 1,
-      rule: line !== null && sheet[i - 1]?.line === line,
+      rule: i > 0,
     }),
   );
 }
 
 function partsOf(days: readonly Day[], shownOf: (day: Day) => boolean, ends: boolean): Part[] {
   const parts = days.flatMap((day, d): Part[] => [
-    { kind: "day", key: `${day.day}:day`, day: day.day, first: d === 0 },
+    {
+      kind: "day",
+      key: `${day.day}:day`,
+      day: day.day,
+      hasWrote: day.wrote.length > 0,
+      first: d === 0,
+    },
     ...sheetOf(day, shownOf(day)),
   ]);
   return ends ? [...parts, { kind: "end", key: "end" }] : parts;
@@ -118,32 +106,33 @@ export function TrailLong({
   const draw = (part: Part) => {
     if (part.kind === "day")
       return (
-        <div className={cn(!part.first && "pt-8")}>
+        <div
+          className={cn(
+            "flex items-baseline justify-between gap-3 px-0.5 pb-2",
+            !part.first && "pt-6",
+          )}
+        >
           <DayHead day={part.day} />
+          {part.hasWrote && <WroteHead />}
         </div>
       );
     if (part.kind === "end")
       return (
-        <ol role="presentation" className="m-0 list-none p-0 pt-8">
+        <ol role="presentation" className="m-0 list-none p-0 pt-6">
           {children}
         </ol>
       );
-    const { top, rule } = part.slice;
+    const { top, bottom, rule } = part.slice;
     return (
       <div
         className={cn(
-          "relative",
-          part.kind !== "row" && !top && "pt-8",
-          part.kind === "row" && top && "pt-3",
-          part.kind === "wrote" && "pb-3",
-          part.kind === "row" &&
-            rule &&
-            "pt-px before:pointer-events-none before:absolute before:top-0 before:right-4 before:left-14 before:border-t before:border-hair-2",
+          "border-x border-hair bg-paper-2",
+          top && "rounded-t-sheet border-t",
+          bottom && "rounded-b-sheet border-b overflow-hidden",
+          rule && "border-t border-t-hair-2",
         )}
       >
-        {part.kind === "wrote" ? (
-          <WroteHead />
-        ) : part.kind === "behind" ? (
+        {part.kind === "behind" ? (
           <ul role="presentation" className="m-0 list-none p-0">
             <BehindLine
               records={part.records}
@@ -154,11 +143,7 @@ export function TrailLong({
         ) : (
           <ul
             role="presentation"
-            className={cn(
-              "m-0 list-none p-0",
-              part.weight === "quiet" && "pl-6",
-              part.weight === "quiet" && part.last && "pb-1.5",
-            )}
+            className={cn("m-0 list-none p-0", part.weight === "quiet" && "bg-paper/35")}
           >
             {row(part.record, part.weight)}
           </ul>

@@ -25,8 +25,6 @@ const PLACES: Record<string, { Orb?: string[]; AtlasMark?: string[]; Lockup?: st
   "app/make/sites/SiteTile.tsx": { Orb: ["18"] },
   "app/make/sites/SiteView.tsx": { Orb: ["24"] },
   "components/page.tsx": { Orb: ["24"] },
-  "app/page-ask/PageAnswers.tsx": { Orb: ["30"] },
-  "components/ask-frame.tsx": { Orb: ["30"] },
 };
 
 const ORB_SIZES = new Set([18, 22, 24, 30, 36, 48, 72, 104, 128]);

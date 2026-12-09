@@ -189,5 +189,13 @@ export const rowOf = (name: string): HTMLElement => {
 export const sayBox = () =>
   screen.getByRole("textbox", { name: "Tell Atlas what to do, and when" });
 export const sayRoutine = () => screen.getByRole("button", { name: "Make the routine" });
+export const openNewRoutine = async (user: {
+  type: (element: Element, text: string) => Promise<void>;
+}) => {
+  await user.type(
+    await screen.findByRole("textbox", { name: "Tell Atlas what to do, and when" }),
+    "{Enter}",
+  );
+};
 export const suggestionOf = (name: string): HTMLElement =>
   within(screen.getByRole("region", { name: "Suggested for you" })).getByRole("article", { name });

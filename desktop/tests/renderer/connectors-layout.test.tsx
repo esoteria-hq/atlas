@@ -108,7 +108,9 @@ describe("Connectors: what is connected first", () => {
     const slack = within(region).getByRole("article", { name: "Slack, needs you" });
     expect(within(slack).getByText("Needs reconnecting")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /^Add more/ })).toBeNull();
-    expect(screen.getByText("2 connected, and 1 needs you.")).toBeInTheDocument();
+    const glance = screen.getByRole("list", { name: "At a glance" });
+    expect(glance).toHaveTextContent("2 connected");
+    expect(glance).toHaveTextContent("1 needs you");
   });
 
   it("counts a lost app among the connected ones, on the line as under Connected", async () => {
@@ -117,8 +119,9 @@ describe("Connectors: what is connected first", () => {
       "heading",
       { name: /^Connected \d+$/ },
     );
-    const line = screen.getByText(/ connected, and 1 needs you\.$/);
-    expect(line.textContent).toBe("3 connected, and 1 needs you.");
+    const glance = screen.getByRole("list", { name: "At a glance" });
+    expect(glance).toHaveTextContent("3 connected");
+    expect(glance).toHaveTextContent("1 needs you");
     expect(heading.textContent).toBe("Connected 3");
   });
 
@@ -127,7 +130,9 @@ describe("Connectors: what is connected first", () => {
       new FakeConnectors([GOOGLE, { ...NOTION, status: "on" }, ACME]),
       withCustom(custom("Company CRM")),
     );
-    expect(await screen.findByText("3 connected. Nothing needs you.")).toBeInTheDocument();
+    const glance = await screen.findByRole("list", { name: "At a glance" });
+    await waitFor(() => expect(glance).toHaveTextContent("3 connected"));
+    expect(glance).not.toHaveTextContent("needs you");
     expect(within(connected()).getByRole("heading", { name: "Connected 3" })).toBeInTheDocument();
   });
 
@@ -136,7 +141,9 @@ describe("Connectors: what is connected first", () => {
       new FakeConnectors([GOOGLE, HUBSPOT]),
       withCustom(custom("Company CRM", "needs_reconnect", "The server refused Atlas's sign-in.")),
     );
-    expect(await screen.findByText("2 connected, and 1 needs you.")).toBeInTheDocument();
+    const glance = await screen.findByRole("list", { name: "At a glance" });
+    await waitFor(() => expect(glance).toHaveTextContent("2 connected"));
+    expect(glance).toHaveTextContent("1 needs you");
     const banner = screen.getByRole("region", { name: "Company CRM stopped working" });
     expect(banner).toHaveTextContent(
       "Company CRM stopped working. Atlas can't use its tools until you reconnect it.",
@@ -152,7 +159,9 @@ describe("Connectors: what is connected first", () => {
       new FakeConnectors([GOOGLE, HUBSPOT]),
       withCustom(custom("Company CRM", "needs_reconnect", "The server refused Atlas's sign-in.")),
     );
-    expect(await screen.findByText("2 connected, and 1 needs you.")).toBeInTheDocument();
+    const glance = await screen.findByRole("list", { name: "At a glance" });
+    await waitFor(() => expect(glance).toHaveTextContent("2 connected"));
+    expect(glance).toHaveTextContent("1 needs you");
     const rail = screen.getByRole("navigation", { name: "Atlas" });
     expect(
       await within(rail).findByRole("button", {

@@ -1,15 +1,16 @@
-// A Rolodex page's Atlas line: the first of what is due with them, from the page's top block.
+// A Rolodex page's top notice and primary action: keep the top banner only for urgent notices.
 import type { ReactNode } from "react";
 import type { Meeting } from "../../api/meetings";
 import type { PersonReminder } from "../../api/person";
 import type { RolodexPage } from "../../api/rolodex-pages";
 import type { LineAct } from "../../components/page";
-import { clockOf, inSentence } from "../../lib/time";
+import { clockOf } from "../../lib/time";
 import { lower } from "../../lib/words";
 import type { SaidAs } from "../../store/say";
+import type { PageAction } from "../page-ask/PageAnswers";
 import { reminderWhen } from "./reminder-words";
 import { meetingName, startOf } from "../calendar";
-import { dayOf, dueWords, isCold } from "../rolodex";
+import { isCold } from "../rolodex";
 
 export interface PageFacts {
   page: RolodexPage;
@@ -39,19 +40,27 @@ const mainMove = (label: keyof typeof SAID, run: () => void): LineAct => ({
   ...SAID[label],
 });
 
-type Line = { text: ReactNode | null; acts: LineAct[] };
+const headerAction = (label: keyof typeof SAID, run: () => void): PageAction => ({
+  label,
+  run,
+  ...SAID[label],
+});
 
-const owedWords = (what: string, due: string | null, now: number, zone: string | undefined) => {
-  const when = due ? dueWords(due, now, zone) : null;
-  return `${what}${when ? `, ${when}` : ""}`;
-};
+type Line = { text: ReactNode | null; acts: LineAct[]; action?: PageAction };
 
 export function pageLine(facts: PageFacts, moves: PageMoves): Line {
-  const { page, short, reminder, now } = facts;
+  const { page, short, reminder, meeting, now, zone } = facts;
   const { entry } = page;
   const live = page.owes.filter((owed) => !owed.lapsed);
   const yours = live.find((owed) => owed.who === "user");
-  const theirs = live.find((owed) => owed.who === "them");
+  const lapsed = page.owes.find((owed) => owed.who === "user" && owed.lapsed);
+
+  const action = yours
+    ? headerAction("Do it", () => moves.doIt(yours.what))
+    : lapsed || isCold(entry, now, zone)
+      ? headerAction("Draft a check-in", () => moves.doIt("Draft a check-in"))
+      : undefined;
+
   if (entry.left_out) {
     return {
       text: (
@@ -71,29 +80,9 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
         </>
       ),
       acts: [{ label: "Cancel the reminder", run: moves.cancelReminder }],
+      action,
     };
   }
-  if (yours) {
-    return {
-      text: (
-        <>
-          <b>Next:</b> {owedWords(yours.what, yours.due, now, facts.zone)}.
-        </>
-      ),
-      acts: [mainMove("Do it", () => moves.doIt(yours.what))],
-    };
-  }
-  return laterLine(
-    facts,
-    moves,
-    theirs ? owedWords(theirs.what, theirs.due, now, facts.zone) : null,
-  );
-}
-
-function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): Line {
-  const { page, short, meeting, now, zone } = facts;
-  const { entry } = page;
-  const lapsed = page.owes.find((owed) => owed.who === "user" && owed.lapsed);
   if (meeting) {
     return {
       text: (
@@ -106,46 +95,8 @@ function laterLine(facts: PageFacts, moves: PageMoves, theirs: string | null): L
         </>
       ),
       acts: [mainMove("Open the meeting", () => moves.openMeeting(meeting))],
+      action,
     };
   }
-  if (lapsed) {
-    return {
-      text: (
-        <>
-          <b>Quiet since {inSentence(dayOf(entry.last_touch, now, zone))}.</b> Still open from then:{" "}
-          {lower(lapsed.what)}.
-        </>
-      ),
-      acts: [mainMove("Draft a check-in", () => moves.doIt("Draft a check-in"))],
-    };
-  }
-  if (isCold(entry, now, zone)) {
-    return {
-      text: (
-        <>
-          <b>
-            {short} has been quiet since {inSentence(dayOf(entry.last_touch, now, zone))}.
-          </b>
-        </>
-      ),
-      acts: [mainMove("Draft a check-in", () => moves.doIt("Draft a check-in"))],
-    };
-  }
-  if (theirs) {
-    return {
-      text: (
-        <>
-          <b>Waiting on {short}:</b> {theirs}.
-        </>
-      ),
-      acts: [],
-    };
-  }
-  if (entry.waiting_on_user)
-    return { text: `${short} wrote last and is waiting on you.`, acts: [] };
-  const last = inSentence(dayOf(entry.last_touch, now, zone));
-  return {
-    text: last ? `Last in touch ${last}.` : null,
-    acts: [],
-  };
+  return { text: null, acts: [], action };
 }

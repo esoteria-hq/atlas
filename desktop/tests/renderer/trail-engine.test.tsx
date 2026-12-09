@@ -88,12 +88,12 @@ function records(): WireRecord[] {
 
 async function openTrail(engine: FakeEngine) {
   const page = await openMainWindow({ engine });
-  await searchTo(page.user, "What Atlas did");
-  await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+  await searchTo(page.user, "Activity");
+  await screen.findByRole("heading", { level: 1, name: "Activity" });
   return page;
 }
 
-const list = () => screen.getByRole("region", { name: /^What Atlas did: / });
+const list = () => screen.getByRole("region", { name: /^Activity: / });
 
 const LEARNED = "Learned how to do “Renewal account summary”";
 
@@ -183,7 +183,7 @@ describe("What Atlas did, from the engine", () => {
 
     const receipt = screen.getByRole("article", { name: "Deleted from your Rolodex: Sam Cole" });
     expect(receipt).toHaveTextContent("Done for you");
-    expect(receipt).toHaveTextContent("Say-soOn your yes");
+    expect(receipt).toHaveTextContent("Authorized byOn your yes");
     expect(receipt).toHaveTextContent("Also changedAcme, Priya Shah");
     expect(receipt).not.toHaveTextContent("Sent in your name");
     expect(within(receipt).getByRole("button", { name: "Open the chat" })).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("What Atlas did, from the engine", () => {
     };
     const { user } = await openTrail(engine);
     const receipt = await openLearned(user);
-    expect(receipt).toHaveTextContent("Say-soOn its own");
+    expect(receipt).toHaveTextContent("Authorized byOn its own");
     expect(receipt).toHaveTextContent("AboutYou asked for this before three renewal calls.");
 
     await user.click(within(receipt).getByRole("button", { name: "Undo" }));
@@ -290,7 +290,7 @@ describe("What Atlas did, from the engine", () => {
       expect(trailCalls(engine).at(-1)).toMatchObject({ before: expect.stringMatching(/\|/) }),
     );
 
-    await user.type(screen.getByRole("textbox", { name: "Find in What Atlas did" }), "renewal");
+    await user.type(screen.getByRole("textbox", { name: "Find in Activity" }), "renewal");
     await waitFor(() =>
       expect(trailCalls(engine).some((params) => params.words === "renewal")).toBe(true),
     );
@@ -346,7 +346,7 @@ describe("What Atlas did, from the engine", () => {
     await railTo(user, "Home");
     await waitFor(() => expect(engine.trail.read).toEqual(["card:pilot"]));
 
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await waitFor(() =>
       expect(
         within(list()).getByRole("button", { name: /^Emailed Priya Shah: Pilot terms/ }),
@@ -478,8 +478,8 @@ describe("What Atlas did, from the engine", () => {
     expect(
       within(output).getByRole("button", { name: actOf("Wingtip is hiring 40 sales reps") }), // allow-word: rep
     ).toBeVisible();
-    await railTo(user, "What Atlas did");
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await railTo(user, "Activity");
+    await screen.findByRole("heading", { level: 1, name: "Activity" });
 
     const behind = await within(list()).findByRole("button", { name: /^Behind the scenes · 10/ });
     expect(behind).toHaveAttribute("aria-expanded", "false");
@@ -514,15 +514,15 @@ describe("What Atlas did, from the engine", () => {
     expect(row).not.toHaveTextContent("$");
   });
 
-  it("the sidebar's What Atlas did and ⌥⌘I open the page, with no side panel", async () => {
+  it("the sidebar's Activity and ⌥⌘I open the page, with no side panel", async () => {
     const engine = new FakeEngine();
     engine.trail.records = records();
     const { user } = await openMainWindow({ engine });
     const rail = () => within(screen.getByRole("navigation", { name: "Atlas" }));
 
-    await railTo(user, "What Atlas did");
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
-    expect(screen.queryByRole("complementary", { name: "What Atlas did" })).toBeNull();
+    await railTo(user, "Activity");
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Activity" })).toBeNull();
     const profile = () => rail().getByRole("button", { name: /account and settings/ });
     expect(profile()).toHaveAttribute("aria-current", "page");
     const icons = (item: HTMLElement) =>
@@ -532,23 +532,23 @@ describe("What Atlas did, from the engine", () => {
       return within(await screen.findByRole("menu", { name: "Account and settings" }));
     };
     let open = await menu();
-    const item = open.getByRole("menuitem", { name: "What Atlas did" });
+    const item = open.getByRole("menuitem", { name: "Activity" });
     expect(item).toHaveAttribute("aria-current", "page");
     expect(icons(item)).toEqual(["layers"]);
     expect(icons(open.getByRole("menuitem", { name: "Connectors" }))).toEqual(["plug"]);
     await user.keyboard("{Escape}");
     await user.click(rail().getByRole("button", { name: "Collapse sidebar" }));
     open = await menu();
-    expect(icons(open.getByRole("menuitem", { name: "What Atlas did" }))).toEqual(["layers"]);
+    expect(icons(open.getByRole("menuitem", { name: "Activity" }))).toEqual(["layers"]);
     await user.keyboard("{Escape}");
     await user.click(rail().getByRole("button", { name: "Expand sidebar" }));
 
     await railTo(user, "Connectors");
     await screen.findByRole("heading", { level: 1, name: "Connectors" });
     await user.keyboard("{Meta>}{Alt>}i{/Alt}{/Meta}");
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
     await user.keyboard("{Escape}");
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   });
 
   it("shows a send as soon as its card settles, without a reload (live 2026-11-03)", async () => {

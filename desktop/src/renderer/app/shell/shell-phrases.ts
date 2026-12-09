@@ -15,6 +15,7 @@ export function useShellPhrases(takeover: boolean) {
         run: () => navigator.go(page.section),
       })),
       { words: "Approvals", doing: "Opening Needs you", run: () => navigator.go("approvals") },
+      { words: "What Atlas did", doing: "Opening Activity", run: () => navigator.go("trail") },
     ]);
     return hideShellPhrases;
   }, [takeover, navigator]);

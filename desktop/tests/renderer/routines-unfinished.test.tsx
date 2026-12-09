@@ -10,8 +10,8 @@ import {
   at,
   routine,
   openRoutines,
+  openNewRoutine,
   rowOf,
-  sayRoutine,
 } from "./routines-world";
 
 beforeEach(() => {
@@ -32,7 +32,7 @@ it("keeps missing template access in setup and retains unfinished words when reo
     problem: "Choose which connected calendar to use.",
   });
   const { user, engine } = await openRoutines(routines);
-  await user.click(await screen.findByRole("button", { name: "Make the routine" }));
+  await openNewRoutine(user);
   let sheet = await screen.findByRole("dialog", { name: "New routine" });
   await user.click(within(sheet).getByRole("tab", { name: "Templates" }));
   await user.click(within(sheet).getByRole("button", { name: /^Meeting prep/ }));
@@ -42,7 +42,7 @@ it("keeps missing template access in setup and retains unfinished words when reo
   expect(within(sheet).getByRole("button", { name: "Create routine" })).toBeDisabled();
   expect(engine.calls).not.toContain("routine.save");
   await user.click(within(sheet).getByRole("button", { name: "Close" }));
-  await user.click(screen.getByRole("button", { name: "Make the routine" }));
+  await openNewRoutine(user);
   sheet = await screen.findByRole("dialog", { name: "New routine" });
   expect(
     within(sheet).getByRole("textbox", { name: "What should Atlas do, and when?" }),
@@ -52,7 +52,7 @@ it("keeps missing template access in setup and retains unfinished words when reo
 
 it("keeps unfinished routine setup private to its configured Profile", async () => {
   const first = await openRoutines();
-  await first.user.click(sayRoutine());
+  await openNewRoutine(first.user);
   let drawer = await screen.findByRole("dialog", { name: "New routine" });
   await first.user.type(
     within(drawer).getByRole("textbox", { name: "What should Atlas do, and when?" }),
@@ -65,14 +65,14 @@ it("keeps unfinished routine setup private to its configured Profile", async () 
     server: { serverUrl: "http://127.0.0.1:8701", token: "other-profile" },
   });
   await railTo(other.user, "Routines");
-  await other.user.click(await screen.findByRole("button", { name: "Make the routine" }));
+  await openNewRoutine(other.user);
   drawer = await screen.findByRole("dialog", { name: "New routine" });
   expect(
     within(drawer).getByRole("textbox", { name: "What should Atlas do, and when?" }),
   ).toHaveValue("");
   cleanup();
   const restored = await openRoutines();
-  await restored.user.click(sayRoutine());
+  await openNewRoutine(restored.user);
   drawer = await screen.findByRole("dialog", { name: "New routine" });
   expect(
     within(drawer).getByRole("textbox", { name: "What should Atlas do, and when?" }),
@@ -117,10 +117,10 @@ it("drops unfinished routine setup an older app saved in a shape it no longer re
     const key = Object.keys(localStorage).find((k) => k.startsWith("routine-setup:"));
     if (!key) throw new Error("No routine setup was retained.");
     localStorage.setItem(key, saved);
-    await user.click(sayRoutine());
+    await openNewRoutine(user);
     return screen.findByRole("dialog", { name: "New routine" });
   };
-  await user.click(sayRoutine());
+  await openNewRoutine(user);
   let drawer = await screen.findByRole("dialog", { name: "New routine" });
   await user.type(
     within(drawer).getByRole("textbox", { name: "What should Atlas do, and when?" }),

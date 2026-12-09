@@ -126,7 +126,7 @@ export function appMenuTemplate(
         { id: "view-documents", label: "Documents", click: () => ports.open("documents") },
         // The window hears ⌥⌘I itself (Shell.tsx), the inspector key, as with ⌘K.
         {
-          label: "What Atlas did",
+          label: "Activity",
           accelerator: "Alt+CmdOrCtrl+I",
           registerAccelerator: false,
           click: () => ports.open("trail"),

@@ -94,22 +94,24 @@ it("renders the page's markdown with its facts, and a [[link]] opens the linked 
   const { user } = await openPriya(engine);
 
   expect(
-    await screen.findByRole("heading", { level: 3, name: "Where things stand" }),
+    await screen.findByRole("heading", { level: 2, name: "Where things stand" }),
   ).toBeVisible();
-  await user.click(screen.getByRole("button", { name: /^On this page/ }));
-  const facts = screen.getByRole("region", { name: "On this page" });
-  expect(facts).toHaveTextContent("priya@northwind.com");
-  expect(facts).not.toHaveTextContent("Who they are");
-  expect(facts).not.toHaveTextContent("Last in touch");
-  expect(facts).toHaveTextContent("Left out of every draft: they asked not to be written to.");
-  expect(facts).toHaveTextContent("VIP");
-  expect(screen.getByRole("region", { name: "Who owes what" })).toHaveTextContent(
+  expect(screen.getByRole("button", { name: "priya@northwind.com" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "their CEO" })).toBeVisible();
+
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
+  const details = screen.getByRole("tabpanel", { name: "Details & notes" });
+  expect(details).toHaveTextContent("priya@northwind.com");
+  expect(details).not.toHaveTextContent("Who they are");
+  expect(details).not.toHaveTextContent("Last in touch");
+  expect(details).toHaveTextContent("Left out of every draft: they asked not to be written to.");
+  expect(details).toHaveTextContent("VIP");
+  expect(within(details).getByRole("region", { name: "Who owes what" })).toHaveTextContent(
     "You: send pricing, due Oct 12",
   );
-  expect(screen.getByRole("region", { name: "Tied to" })).toHaveTextContent(
+  expect(within(details).getByRole("region", { name: "Tied to" })).toHaveTextContent(
     /^Tied toRaj Mehta, Dana Kim$/,
   );
-  expect(screen.getByRole("link", { name: "their CEO" })).toBeVisible();
 
   await user.click(screen.getByRole("link", { name: "Raj Mehta" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Raj Mehta" })).toBeVisible();
@@ -128,7 +130,7 @@ it("a link to a group page shows the group's words, never its brackets", async (
   );
   await openPriya(engine);
 
-  const shown = await screen.findByRole("region", { name: "The page" });
+  const shown = await screen.findByRole("tabpanel", { name: "Overview" });
   expect(shown).toHaveTextContent("Sits on the buying committee and the Northwind Security Team.");
   expect(within(shown).queryByRole("link", { name: /committee|Security/ })).toBeNull();
 });
@@ -154,16 +156,12 @@ it("a company's page shows its deals, and its company link opens from a person",
   if (!inHead) throw new Error("no company under her name");
   await user.click(inHead);
   expect(await screen.findByRole("heading", { level: 1, name: "Northwind" })).toBeVisible();
-  expect(await screen.findByRole("region", { name: "The company" })).toBeVisible();
-  const bar = screen.getByRole("button", { name: /^On this page/ });
-  expect(bar).toHaveAttribute("aria-expanded", "false");
-  expect(bar).toHaveTextContent(/On this page\s*1 deal\s*Show$/);
-  await user.click(bar);
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const deal = await screen.findByRole("region", { name: "Deal" });
   expect(deal).toHaveTextContent("Northwind pilot");
   expect(deal).toHaveTextContent("Negotiating (your CRM: Contract sent) · $48,000 · closes Oct 30");
   expect(deal.textContent).toContain("Contract sent)\u00a0· $48,000\u00a0· closes Oct 30");
-  expect(screen.getByRole("region", { name: "On this page" })).not.toHaveTextContent(
+  expect(screen.getByRole("tabpanel", { name: "Details & notes" })).not.toHaveTextContent(
     "Who they are",
   );
   await user.click(within(deal).getByRole("button", { name: "Priya Shah" }));
@@ -237,7 +235,7 @@ it("a deal on its company's page opens the deal's page: its company, stage, amou
   if (!inHead) throw new Error("no company under her name");
   await user.click(inHead);
   await screen.findByRole("heading", { level: 1, name: "Northwind" });
-  await user.click(screen.getByRole("button", { name: /^On this page/ }));
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   expect(screen.queryByRole("region", { name: "Tied to" })).toBeNull();
 
   await user.click(
@@ -250,12 +248,8 @@ it("a deal on its company's page opens the deal's page: its company, stage, amou
   expect(engine.rolodexPages.opened.at(-1)).toBe(PILOT_PATH);
   expect(screen.getByRole("button", { name: "Northwind" })).toBeVisible();
   expect(screen.getByText("Deal", { exact: true })).toBeVisible();
-  expect(await screen.findByRole("region", { name: "The deal" })).toBeVisible();
-  const bar = screen.getByRole("button", { name: /^On this page/ });
-  expect(bar).toHaveTextContent(
-    /On this page\s*Negotiating · \$48,000 · closes Oct 30 · 1 person\s*Show$/,
-  );
-  await user.click(bar);
+  expect(screen.getByText("Negotiating · $48,000 · closes Oct 30")).toBeVisible();
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const deal = screen.getByRole("region", { name: "Deal" });
   expect(deal).toHaveTextContent("CompanyNorthwind");
   expect(deal).toHaveTextContent("StageNegotiating (your CRM: Contract sent)");
@@ -285,9 +279,7 @@ it("a [[topics/…]] link opens the topic's page, with its people and companies,
     await screen.findByRole("heading", { level: 1, name: "Series A fundraise" }),
   ).toBeVisible();
   expect(screen.getByText("Topic", { exact: true })).toBeVisible();
-  const bar = screen.getByRole("button", { name: /^On this page/ });
-  expect(bar).toHaveTextContent(/On this page\s*2 people · 1 company · Tied to 1 page\s*Show$/);
-  await user.click(bar);
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const topic = screen.getByRole("region", { name: "Topic" });
   expect(topic).toHaveTextContent("PeoplePriya Shah · VP Sales · priya@northwind.com");
   expect(within(topic).getByRole("button", { name: "Raj Mehta" })).toBeVisible();
@@ -326,11 +318,8 @@ it("a company's Contact says how to reach it and who works there, and Tied to ho
   await user.click(inHead);
   await screen.findByRole("heading", { level: 1, name: "Northwind" });
 
-  const bar = screen.getByRole("button", { name: /^On this page/ });
-  expect(bar).toHaveTextContent(
-    /On this page\s*northwind\.example · 2 people at Northwind · 1 deal · Tied to 1 person\s*Show$/,
-  );
-  await user.click(bar);
+  expect(screen.getByRole("button", { name: "northwind.example" })).toBeVisible();
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const contact = screen.getByRole("region", { name: "Contact" });
   expect(contact).toHaveTextContent("Websitenorthwind.example");
   expect(contact).toHaveTextContent("Email atnorthwind-logistics.example");
@@ -360,7 +349,7 @@ it("the arrows walk a company's people through Show 2 more, and its press goes t
   if (!inHead) throw new Error("no company under her name");
   await user.click(inHead);
   await screen.findByRole("heading", { level: 1, name: "Northwind" });
-  await user.click(screen.getByRole("button", { name: /^On this page/ }));
+  await user.click(screen.getByRole("tab", { name: "Details & notes" }));
   const contact = screen.getByRole("region", { name: "Contact" });
 
   within(contact).getByRole("button", { name: "Eve Lane" }).focus();
@@ -440,15 +429,17 @@ it("History shows the page's older changes past its newest fifty when asked", as
   expect(within(history).queryByRole("button", { name: "Show older changes" })).toBeNull();
 });
 
-it("the page's line prints no cue, its key still named Fix: the box at the foot invites", async () => {
+it("the page's line prints no cue and omits repetitive top status: the box at the foot invites", async () => {
   const engine = engineWithPages();
   await openPriya(engine, { served: { meetings: "engine" } });
 
-  expect(await screen.findByRole("button", { name: /Fix Priya's page/ })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("textbox", { name: "Ask about Priya, or fix this page" }),
+  ).toBeInTheDocument();
   expect(document.querySelectorAll("[data-ask-cue]")).toHaveLength(0);
 });
 
-it("a step lapsed after weeks of quiet is never pushed: the line offers a check-in", async () => {
+it("a step lapsed after weeks of quiet is never pushed: header and Say row offer Draft a check-in without a redundant orb block", async () => {
   const engine = engineWithPages();
   engine.rolodexPages.add(
     pageOf(
@@ -477,26 +468,30 @@ it("a step lapsed after weeks of quiet is never pushed: the line offers a check-
     }),
   );
 
+  expect(await screen.findByRole("button", { name: "Draft a check-in" })).toHaveAttribute(
+    "data-variant",
+    "quiet",
+  );
   expect(
-    await screen.findByText("Still open from then: name times for a scoping call.", {
-      exact: false,
+    within(screen.getByRole("group", { name: "Things to say" })).getByRole("button", {
+      name: "“Draft a check-in”",
     }),
-  ).toHaveTextContent("Quiet since Aug 8. Still open from then: name times for a scoping call.");
+  ).toBeVisible();
+  expect(screen.queryByText(/Still open from then:/)).toBeNull();
   expect(screen.queryByText(/^Next:/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Do it" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Draft a check-in" })).toBeInTheDocument();
 });
 
-it("Fix sends the user's words to Atlas on the Rolodex page", async () => {
+it("the bottom ask box sends the user's words to Atlas on the Rolodex page", async () => {
   const engine = engineWithPages();
   engine.pageAsks.reply = "Changed: Priya is now Chief Revenue Officer.";
   const { user } = await openPriya(engine, { served: { meetings: "engine" } });
 
   expect(screen.queryByRole("button", { name: "Fix" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: /Fix Priya's page/ }));
   const box = screen.getByRole("textbox", {
     name: "Ask about Priya, or fix this page",
   });
+  await user.click(box);
   expect(box).toHaveFocus();
   await user.type(box, "She is CRO now{Enter}");
 
@@ -527,12 +522,12 @@ it("shows a page written about the user said to them, as the engine shows it", a
 it("reads the page again when the engine says the Rolodex changed", async () => {
   const engine = engineWithPages();
   await openPriya(engine);
-  await screen.findByRole("heading", { level: 3, name: "Where things stand" });
+  await screen.findByRole("heading", { level: 2, name: "Where things stand" });
 
   const priya = engine.rolodexPages.pages.get("people/priya-shah.md");
   if (priya) priya.body = priya.shown_body = "## Since the kickoff\n\nPricing sent.";
   act(() => engine.rolodexChanged());
-  expect(await screen.findByRole("heading", { level: 3, name: "Since the kickoff" })).toBeVisible();
+  expect(await screen.findByRole("heading", { level: 2, name: "Since the kickoff" })).toBeVisible();
 });
 
 it("Remind me sets a reminder by the page's address", async () => {

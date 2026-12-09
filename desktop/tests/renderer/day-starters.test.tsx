@@ -8,7 +8,7 @@ import { atlasSuggests } from "./atlas-suggests";
 import type { AskChip, SuggestionReports } from "../../src/renderer/api/page-ask";
 import { EMAIL } from "./approvals-world";
 import { FakeEngine } from "./fake-engine";
-import { FakeTrail } from "./fake-trail";
+import { FakeDocuments } from "./fake-documents";
 import { openMainWindow, railTo, searchTo } from "./open-main-window";
 
 const PREP = {
@@ -222,37 +222,20 @@ describe("Home's door line and an empty Needs you say the first starter", () => 
   });
 });
 
-const TRAIL_ENTRY = {
-  id: "e:priya",
-  kind: "did" as const,
-  text: "Emailed Priya the security answers",
-  detail: "Acme pilot",
-  from: "inbox-sweep",
+const DOC_ENTRY = {
+  id: "brief-1",
+  kind: "morning" as const,
+  title: "Morning brief",
   hoursAgo: 2,
 };
 
-describe("a list's Atlas line offers the page's top suggestion", () => {
-  const ENTRY = {
-    id: "e:priya",
-    kind: "did" as const,
-    text: "Emailed Priya the security answers",
-    detail: "Acme pilot",
-    from: "inbox-sweep",
-    hoursAgo: 2,
-  };
+describe("a list's bottom Say row offers the page's top suggestion", () => {
   const NOW = new Date(2026, 9, 9, 9, 30);
-  const cueNow = () => document.querySelector("[data-ask-cue]");
-  const cue = () =>
-    waitFor(() => {
-      const found = cueNow();
-      expect(found).not.toBeNull();
-      return found as HTMLElement;
-    });
 
   it("by its label, and clicked it asks the whole question in a new chat", async () => {
     const engine = new FakeEngine();
     const suggests = atlasSuggests({
-      "trail list": [
+      "documents list": [
         {
           icon: "mail",
           label: "Check Priya got the answers",
@@ -262,26 +245,29 @@ describe("a list's Atlas line offers the page's top suggestion", () => {
     });
     const { user } = await openMainWindow({
       engine,
-      sources: { ...new FakeTrail([ENTRY], NOW).sources, suggestAsks: suggests.suggestAsks },
+      sources: {
+        ...new FakeDocuments([DOC_ENTRY], NOW).sources,
+        suggestAsks: suggests.suggestAsks,
+      },
     });
-    await searchTo(user, "What Atlas did");
-    await waitFor(() =>
-      expect(cueNow()).toHaveTextContent(/and ask\s*“Check Priya got the answers”$/),
-    );
+    await searchTo(user, "Documents");
+    const say = await screen.findByRole("group", { name: "Things to say" });
+    const chip = await within(say).findByRole("button", { name: "“Check Priya got the answers”" });
     expect(suggests.asked[0]?.subject).toBeUndefined();
 
-    await user.click(screen.getByRole("button", { name: "“Check Priya got the answers”" }));
+    await user.click(chip);
 
     expect((await engine.nextRun()).prompt).toBe("Did Priya reply to the security answers I sent?");
   });
 
   it("the page's own sentence when Atlas suggests nothing there", async () => {
     const { user } = await openMainWindow({
-      sources: { ...new FakeTrail([ENTRY], NOW).sources, ...atlasSuggests({}) },
+      sources: { ...new FakeDocuments([DOC_ENTRY], NOW).sources, ...atlasSuggests({}) },
     });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Documents");
 
-    expect(await cue()).toHaveTextContent(/“Which emails went out this month\?”$/);
+    const say = await screen.findByRole("group", { name: "Things to say" });
+    expect(within(say).getByRole("button", { name: "“What files do I have?”" })).toBeVisible();
   });
 });
 
@@ -423,15 +409,15 @@ describe("the starters report what they showed and which was picked", () => {
     const { user } = await openMainWindow({
       engine,
       sources: {
-        ...new FakeTrail([TRAIL_ENTRY], new Date(2026, 9, 9, 9, 30)).sources,
-        suggestAsks: atlasSuggests({ "trail list": [CHECK] }).suggestAsks,
+        ...new FakeDocuments([DOC_ENTRY], new Date(2026, 9, 9, 9, 30)).sources,
+        suggestAsks: atlasSuggests({ "documents list": [CHECK] }).suggestAsks,
         reportSuggestions: reports.reportSuggestions,
       },
     });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Documents");
     await user.click(await screen.findByRole("button", { name: `“${CHECK.label}”` }));
 
-    const place = { kind: "trail list", id: "Trail" };
+    const place = { kind: "documents list", id: "Documents" };
     expect(reports.shown).toContainEqual({ place, labels: [CHECK.label] });
     expect(reports.picked).toEqual([{ place, chip: CHECK, how: "click" }]);
     expect((await engine.nextRun()).prompt).toBe(CHECK.ask);

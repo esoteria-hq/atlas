@@ -7,21 +7,17 @@ import { useKeysHealth } from "../lib/use-keys-health";
 import { onLinux } from "../lib/platform";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
-import { Orb } from "./orb/Orb";
 import { Button } from "./ui/button";
 import { Keycap } from "./ui/keycap";
 
 export function AskFrame({
   onSubmit,
-  orb = false,
   ring = false,
   above,
   attach,
   children,
 }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  /** Draw Atlas's orb before the field. */
-  orb?: boolean;
   /** The foot box's teal ring at rest. */
   ring?: boolean;
   /** Over the field, inside the box: the files on the message. */
@@ -47,11 +43,6 @@ export function AskFrame({
           attach ? "pl-[7px]" : "pl-3.5",
         )}
       >
-        {orb && (
-          <span className="mb-[5px] block size-[30px] flex-none self-end">
-            <Orb size={30} />
-          </span>
-        )}
         {attach}
         {children}
       </div>

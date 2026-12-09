@@ -37,7 +37,7 @@ function engineWithADoc(): FakeEngine {
 
 async function openTheDoc(engine: FakeEngine) {
   const opened = await openMainWindow({ engine });
-  await searchTo(opened.user, "What Atlas did");
+  await searchTo(opened.user, "Activity");
   await opened.user.click(await screen.findByRole("button", { name: /Acme account plan/ }));
   const file = await screen.findByRole("article", { name: "Acme account plan.doc.md" });
   return { ...opened, file };

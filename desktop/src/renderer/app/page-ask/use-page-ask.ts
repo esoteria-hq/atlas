@@ -20,6 +20,8 @@ export interface Ask {
   answer: string | null;
   looked: readonly Place[];
   failed: string | null;
+  /** The kept backend session this ask belongs to, if any. */
+  session?: string | null;
 }
 
 /** Atlas's answer about a page of this kind; null where this Atlas answers none. */
@@ -72,7 +74,7 @@ export function usePageAsk(page: PageRef, conversation?: string, keep?: string) 
     if (!onScreen) setText("");
     answerAbout(conversation ? { ...page, conversation } : page, question, before, onScreen).then(
       (got) => {
-        update(id, { answer: got.text, looked: got.looked });
+        update(id, { answer: got.text, looked: got.looked, session: got.session ?? null });
         kept.readAgain();
         if (got.session) setSession(got.session);
       },
@@ -83,6 +85,8 @@ export function usePageAsk(page: PageRef, conversation?: string, keep?: string) 
     );
   };
 
+  const keptSession = kept.before.reduce<string | null>((found, one) => one.session ?? found, null);
+
   return {
     text,
     setText,
@@ -90,7 +94,7 @@ export function usePageAsk(page: PageRef, conversation?: string, keep?: string) 
     busy,
     ask,
     refusal: answering ? STILL_ANSWERING : kept.opening || kept.failed ? NOT_OPEN : null,
-    session,
+    session: session ?? keptSession,
     available: answerAbout !== null,
     opening: kept.opening,
     openFailed: kept.failed,

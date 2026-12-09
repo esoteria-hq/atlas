@@ -6,8 +6,8 @@ import { CopyKey } from "../../components/copy-key";
 import { Icon, type IconName } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { withoutMedia } from "../../components/media-lines";
-import { Orb } from "../../components/orb/Orb";
-import { type Sayable, useSaid } from "../../components/say";
+import { type Sayable, SayingBars, useSaid } from "../../components/say";
+import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { PromptField } from "../../components/ui/prompt-field";
 import { useNavigator } from "../../store/nav";
@@ -55,7 +55,15 @@ export function PageAskBox({
     onAsk();
   };
   return (
-    <AskFrame onSubmit={submit} orb ring={ring}>
+    <AskFrame
+      onSubmit={submit}
+      ring={ring}
+      attach={
+        <span aria-hidden="true" className="grid size-10 flex-none place-items-center text-ink-3">
+          <Icon name="plus" size="s" />
+        </span>
+      }
+    >
       <PromptField
         ref={field}
         aria-label={spec.placeholder}
@@ -70,32 +78,81 @@ export function PageAskBox({
   );
 }
 
+export interface PageAction {
+  label: string;
+  run: () => void;
+  effect?: Sayable["effect"];
+  doing?: string;
+}
+
 export function Suggestions({
   page,
   chips,
+  actions = [],
   asks,
   disabled,
   onAsk,
 }: {
   page: PageRef;
   chips: readonly AskChip[];
+  actions?: readonly PageAction[];
   asks: readonly Ask[];
   disabled: boolean;
   onAsk: (question: string) => void;
 }) {
   const asked = new Set(asks.map((one) => one.question.toLowerCase()));
-  const left = chips.filter((chip) => !asked.has(chip.ask.toLowerCase())).slice(0, 3);
+  const actionNames = new Set(actions.map((a) => a.label.toLowerCase()));
+  const left = chips
+    .filter(
+      (chip) => !asked.has(chip.ask.toLowerCase()) && !actionNames.has(chip.label.toLowerCase()),
+    )
+    .slice(0, Math.max(0, 3 - actions.length));
+  const total = actions.length + left.length;
   const line = useRef<HTMLDivElement>(null);
   const fit = useMeasuredFitting(
     line,
-    left.length,
+    total,
     "[data-say-chip]",
-    left.map((chip) => chip.label).join("\n"),
+    [...actions.map((a) => a.label), ...left.map((chip) => chip.label)].join("\n"),
   );
-  const shown = left.slice(0, Math.max(1, fit ?? left.length));
-  const pick = useSuggestionReports(page, fit === null ? [] : shown);
-  useSaid(disabled ? [] : shown.map((chip) => chipPhrase(chip, () => pick(chip, "voice", onAsk))));
-  if (left.length === 0) return null;
+  const shownCount = Math.max(1, fit ?? total);
+  const shownActions = actions.slice(0, shownCount);
+  const shownChips = left.slice(0, Math.max(0, shownCount - shownActions.length));
+  const pick = useSuggestionReports(page, fit === null ? [] : shownChips);
+  const waiting = useSaid(
+    disabled
+      ? []
+      : [
+          ...shownActions.map((action) => ({
+            words: action.label,
+            run: action.run,
+            effect: action.effect ?? ("goes" as const),
+            doing: action.doing ?? action.label,
+          })),
+          ...shownChips.map((chip) => chipPhrase(chip, () => pick(chip, "voice", onAsk))),
+        ],
+  );
+  if (waiting.length > 0) return <SayingBars waiting={waiting} />;
+  if (total === 0) return null;
+  const items: readonly {
+    key: string;
+    label: string;
+    title: string;
+    onClick: () => void;
+  }[] = [
+    ...actions.map((action) => ({
+      key: `act:${action.label}`,
+      label: action.label,
+      title: action.label,
+      onClick: action.run,
+    })),
+    ...left.map((chip) => ({
+      key: chip.ask,
+      label: chip.label,
+      title: chip.ask,
+      onClick: () => pick(chip, "click", onAsk),
+    })),
+  ];
   return (
     <div
       ref={line}
@@ -104,11 +161,11 @@ export function Suggestions({
       className="relative flex flex-nowrap items-center gap-x-1 overflow-clip text-meta text-ink-3 [overflow-clip-margin:4px]"
     >
       <span className="mr-1 flex-none">Say</span>
-      {left.map((chip, i) => {
-        const cut = i >= shown.length;
+      {items.map((item, i) => {
+        const cut = i >= shownCount;
         return (
           <span
-            key={chip.ask}
+            key={item.key}
             data-say-chip=""
             aria-hidden={cut || undefined}
             inert={cut}
@@ -122,12 +179,12 @@ export function Suggestions({
             <button
               data-raw="word"
               type="button"
-              title={chip.ask}
+              title={item.title}
               disabled={disabled}
-              onClick={() => pick(chip, "click", onAsk)}
+              onClick={item.onClick}
               className="min-w-0 truncate rounded-[6px] px-1 py-0.5 font-medium text-ink transition-colors hover:bg-paper disabled:text-ink-3"
             >
-              “{chip.label}”
+              “{item.label}”
             </button>
           </span>
         );
@@ -146,14 +203,24 @@ export function chipPhrase(chip: AskChip, onAsk: (question: string) => void): Sa
   };
 }
 
-export function Answers({ asks, source }: { asks: readonly Ask[]; source: PageAskSpec["source"] }) {
+export function Answers({
+  asks,
+  source,
+  session = null,
+  title,
+}: {
+  asks: readonly Ask[];
+  source: PageAskSpec["source"];
+  session?: string | null;
+  title?: string;
+}) {
   const newest = asks.at(-1);
   return (
     <>
       {asks.length > 0 && (
         <section aria-label="Answers on this page" className="flex w-full flex-col gap-[18px]">
           {asks.map((one) => (
-            <Answer key={one.id} ask={one} source={source} />
+            <Answer key={one.id} ask={one} source={source} session={session} title={title} />
           ))}
         </section>
       )}
@@ -164,50 +231,69 @@ export function Answers({ asks, source }: { asks: readonly Ask[]; source: PageAs
   );
 }
 
-function Answer({ ask, source }: { ask: Ask; source: PageAskSpec["source"] }) {
+function Answer({
+  ask,
+  source,
+  session,
+  title,
+}: {
+  ask: Ask;
+  source: PageAskSpec["source"];
+  session: string | null;
+  title?: string;
+}) {
   const { chat } = useChatStores();
   const navigator = useNavigator();
+  const continueInChat = () => {
+    const target = ask.session ?? session;
+    if (target) {
+      if (chat.$chat.get().connection !== "open") {
+        toast(
+          "Atlas hasn't answered yet, so it can't open this chat yet. Try again when it's back.",
+        );
+        return;
+      }
+      if (chat.$chat.get().sessionId === target) chat.reload(target);
+      navigator.go("session", { id: target });
+      if (title) navigator.remember({ title });
+      return;
+    }
+    startSession(chat, navigator, ask.question);
+  };
   return (
     <div className="flex flex-col gap-3">
       <div className="max-w-[80%] self-end rounded-[14px_14px_4px_14px] bg-ink px-3.5 py-[9px] text-body leading-[1.45] whitespace-pre-wrap text-paper-2 [overflow-wrap:anywhere] selection:bg-paper-2 selection:text-ink">
         {ask.question}
       </div>
-      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-start gap-3">
-        <Orb size={30} />
-        <div className="flex min-w-0 flex-col gap-2 pt-1">
-          {ask.failed ? (
-            <p className="m-0 text-body text-ink-2">{ask.failed}</p>
-          ) : ask.answer === null ? (
-            <p className="working m-0 text-[0.875rem] leading-normal">Atlas is reading this page</p>
-          ) : (
-            <>
-              <Markdown text={withoutMedia(ask.answer)} />
-              <ul aria-label="Where Atlas looked" className="m-0 flex list-none gap-1.5 p-0">
-                {[source, ...ask.looked.map((place) => PLACES[place])].map(({ icon, label }) => (
-                  <li
-                    key={label}
-                    title={label}
-                    className="grid size-[30px] place-items-center rounded-[10px] bg-paper-3 text-ink-2"
-                  >
-                    <Icon name={icon} size="s" />
-                    <span className="sr-only">{label}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="-ml-2 flex items-center gap-0.5">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => startSession(chat, navigator, ask.question)}
+      <div className="flex min-w-0 flex-col gap-2">
+        {ask.failed ? (
+          <p className="m-0 text-body text-ink-2">{ask.failed}</p>
+        ) : ask.answer === null ? (
+          <p className="working m-0 text-[0.875rem] leading-normal">Atlas is reading this page</p>
+        ) : (
+          <>
+            <Markdown text={withoutMedia(ask.answer)} />
+            <ul aria-label="Where Atlas looked" className="m-0 flex list-none gap-1.5 p-0">
+              {[source, ...ask.looked.map((place) => PLACES[place])].map(({ icon, label }) => (
+                <li
+                  key={label}
+                  title={label}
+                  className="grid size-[30px] place-items-center rounded-[10px] bg-paper-3 text-ink-2"
                 >
-                  <Icon name="chat" size="xs" />
-                  Continue in a chat
-                </Button>
-                <CopyKey text={ask.answer} />
-              </div>
-            </>
-          )}
-        </div>
+                  <Icon name={icon} size="s" />
+                  <span className="sr-only">{label}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="-ml-2 flex items-center gap-0.5">
+              <Button variant="ghost" size="sm" onClick={continueInChat}>
+                <Icon name="chat" size="xs" />
+                Continue in a chat
+              </Button>
+              <CopyKey text={ask.answer} />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

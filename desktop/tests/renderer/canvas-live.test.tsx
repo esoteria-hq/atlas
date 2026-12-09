@@ -44,7 +44,7 @@ const SNAPSHOT: CanvasSourceView = {
 
 async function openTheCanvas(engine: FakeEngine) {
   const opened = await openMainWindow({ engine });
-  await searchTo(opened.user, "What Atlas did");
+  await searchTo(opened.user, "Activity");
   await opened.user.click(await screen.findByRole("button", { name: /Live pipeline/ }));
   const file = await screen.findByRole("article", { name: "Live pipeline.canvas.tsx" });
   return { ...opened, file };

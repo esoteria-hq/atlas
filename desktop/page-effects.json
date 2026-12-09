@@ -56,7 +56,6 @@
     "src/renderer/app/needs/NeedsOutside.tsx": 3,
     "src/renderer/app/onboarding/GrantChecklist.tsx": 1,
     "src/renderer/app/onboarding/Onboarding.tsx": 2,
-    "src/renderer/app/page-ask/LineAsk.tsx": 1,
     "src/renderer/app/page-ask/PageAsk.tsx": 2,
     "src/renderer/app/page-ask/use-suggested-asks.ts": 1,
     "src/renderer/app/rolodex/RolodexPage.tsx": 1,

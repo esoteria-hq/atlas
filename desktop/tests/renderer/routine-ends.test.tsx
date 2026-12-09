@@ -9,8 +9,8 @@ import {
   NOW,
   at,
   openRoutines,
+  openNewRoutine,
   routine,
-  sayRoutine,
   yours,
 } from "./routines-world";
 
@@ -48,7 +48,7 @@ describe("A routine's Ends line", () => {
     expect(within(sheet).queryByText("When you stop it")).toBeNull();
     await user.click(within(sheet).getByRole("button", { name: "Close" }));
 
-    await user.click(sayRoutine());
+    await openNewRoutine(user);
     const draft = await screen.findByRole("dialog", { name: "New routine" });
     await user.type(
       within(draft).getByRole("textbox", { name: "What should Atlas do, and when?" }),

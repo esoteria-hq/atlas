@@ -76,10 +76,10 @@ describe("Routines", () => {
   it("says the next run on the user's own clock, not this computer's", async () => {
     // 3 pm UTC on this computer's clock is 4 am the next day in Auckland; the run, 7 pm UTC, is
     // today 7:00 pm here and today 8:00 am there.
-    const upcoming = { timezone: "Pacific/Auckland", days: [] };
+    const timeZone = { name: "Pacific/Auckland", from: null };
     const sources = new Proxy(fakeSources().sources, {
       get: (target, name) =>
-        name === "upcomingRuns" ? async () => upcoming : Reflect.get(target, name),
+        name === "timeZone" ? async () => timeZone : Reflect.get(target, name),
     }) as AtlasSources;
     const next = new Date(NOW + 4 * 3_600_000).toISOString();
     draw(<RoutinesSide routines={[routine("r-cold", "Deals gone cold", { next })]} now={NOW} />, {

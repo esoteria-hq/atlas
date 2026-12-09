@@ -43,7 +43,7 @@ const drawn = () =>
   TABS.map(([, label]) => label).filter((label) => screen.queryByRole("region", { name: label }));
 
 describe("Settings", () => {
-  it("lists Account, Auto-review, Voice and keys, Billing, Language, Image, Coding, Skills, Vault, Privacy, This Mac and Where Atlas runs, each with its icon, then Updates behind a line", async () => {
+  it("lists Account, Auto-review, Voice and keys, Billing, Language, Image, Coding, Skills, Vault, Privacy, This Mac and Where Atlas runs, each with its icon, then Updates and Tell us behind a line", async () => {
     await openSettings();
     expect(listed()).toEqual([
       "Account",
@@ -63,6 +63,7 @@ describe("Settings", () => {
       "Where Atlas runs",
       "—",
       "Updates",
+      "Tell us",
     ]);
     for (const key of within(tabs()).getAllByRole("button"))
       expect(key.querySelector("svg")).not.toBeNull();
@@ -78,7 +79,7 @@ describe("Settings", () => {
     expect(listed()).toContain("Voice and keys");
   });
 
-  it("leaves Voice and keys, This Mac, Where Atlas runs and Updates out at the website, Language kept", async () => {
+  it("leaves Voice and keys, This Mac, Where Atlas runs and Updates out at the website, keeping Language and Tell us", async () => {
     await openSettings(new FakeSettings(), { platform: "web" });
     expect(listed()).toEqual([
       "Account",
@@ -93,6 +94,8 @@ describe("Settings", () => {
       "Skills",
       "Vault",
       "Privacy",
+      "—",
+      "Tell us",
     ]);
   });
 
@@ -535,7 +538,7 @@ describe("Settings", () => {
     const privacy = await screen.findByRole("region", { name: "Privacy" });
     await within(privacy).findByRole("button", { name: "Export everything" });
     expect(within(privacy).getByText("What Atlas knows")).toBeInTheDocument();
-    expect(within(privacy).getByText("What Atlas did")).toBeInTheDocument();
+    expect(within(privacy).getByText("Activity")).toBeInTheDocument();
     for (const gone of ["Yours alone", "Recording meetings", "Asks every time"])
       expect(within(privacy).queryByText(gone)).toBeNull();
     expect(within(privacy).queryByText(/Kept in your own Atlas/)).toBeNull();

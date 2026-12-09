@@ -6,11 +6,13 @@ import asyncio
 import heapq
 import inspect
 import logging
+import time
 from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 
+from atlas import host_load
 from atlas.api.background_loops import BackgroundLoops, passed
 from atlas.harness.agent import Clock
 
@@ -193,7 +195,10 @@ async def run_passes(steps: Sequence[tuple[str, EveryPass]], clock: Clock) -> No
                     logger.exception("the pass's %s step failed; the next pass retries", name)
                 failures[name] = repr(error)
         passed()
+        before = time.monotonic()  # real clock: measured event-loop lag
         await asyncio.sleep(PASS_EVERY)  # noqa: TID251 - a fixed-interval poll; tests count its passes
+        lag = time.monotonic() - before - PASS_EVERY  # real clock: measured event-loop lag
+        host_load.record_loop_lag(lag)
 
 
 async def _every(every: Every) -> None:

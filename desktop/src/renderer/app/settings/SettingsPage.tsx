@@ -26,6 +26,7 @@ import { SearchTab } from "./SearchTab";
 import { SkillsTab } from "./SkillsTab";
 import { SpeechTab } from "./SpeechTab";
 import { type SettingsTab, shownTabs, TABS } from "./settings-parts";
+import { TellUsTab } from "./TellUsTab";
 import { UpdatesTab } from "./UpdatesTab";
 import { VaultTab } from "./VaultTab";
 import { WhereAtlasRunsTab } from "./WhereAtlasRunsTab";
@@ -48,6 +49,7 @@ const PAGES: Readonly<Record<SettingsTab, () => ReactNode>> = {
   privacy: () => <PrivacyTab />,
   where: () => <WhereAtlasRunsTab />,
   updates: () => <UpdatesTab />,
+  tellUs: () => <TellUsTab />,
 };
 
 /** The section a link names, when this window shows it; else the first it shows. */
@@ -60,6 +62,8 @@ export function SettingsPage() {
   const navigator = useNavigator();
   const nav = useStore(navigator.$nav);
   const selfHosted = useSelfHosted();
+  const visible = shownTabs(selfHosted);
+  const footStart = visible.find(([key]) => key === "updates" || key === "tellUs")?.[0];
   const here = sectionOf(nav.tab, selfHosted);
   const label = TABS.find(([key]) => key === here)?.[1] ?? "";
   const levelDown = nav.tab === here && here !== TABS[0]?.[0];
@@ -119,13 +123,13 @@ export function SettingsPage() {
             aria-label="Settings"
             className="flex flex-col gap-0.5 max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:gap-1"
           >
-            {shownTabs(selfHosted).map(([key, word, icon]) => (
+            {visible.map(([key, word, icon]) => (
               <TabKey
                 key={key}
                 tab={key}
                 icon={icon}
                 here={key === here}
-                apart={key === "updates"}
+                apart={key === footStart}
                 onClick={() => navigator.go("settings", { tab: key })}
               >
                 {word}

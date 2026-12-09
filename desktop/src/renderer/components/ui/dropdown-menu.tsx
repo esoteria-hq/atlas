@@ -47,8 +47,9 @@ function DropdownMenuContent({
   );
 }
 
-/** A row: plain, `deny` in rose for a destructive one, or `quiet`, small and grey, for a line that
- * says where the menu is before what it does (the account line over the rail's account menu). */
+/** A row: plain, `deny` in warning red for a destructive one, or `quiet`, small and grey, for a
+ * line that says where the menu is before what it does (the account line over the rail's account
+ * menu). */
 function DropdownMenuItem({
   className,
   variant = "plain",
@@ -65,7 +66,8 @@ function DropdownMenuItem({
       className={cn(
         "flex cursor-default items-center gap-2.5 px-2.5 outline-none select-none data-[highlighted]:bg-paper-3 data-[disabled]:text-ink-3",
         LOOKS[look].row,
-        variant === "deny" && "text-deny",
+        variant === "deny" &&
+          "text-warn data-[highlighted]:bg-warn-soft data-[highlighted]:text-warn",
         variant === "quiet" && "h-8 text-faint text-ink-3",
         className,
       )}

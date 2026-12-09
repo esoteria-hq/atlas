@@ -67,9 +67,7 @@ describe("Home's line of money", () => {
 
     expect(screen.queryByRole("button", { name: "What makes it up" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Save \$500/ }));
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "What Atlas did" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeInTheDocument();
     const doors = screen.getByRole("group", { name: "This month's doors" });
     expect(within(doors).queryByRole("button", { name: /^Grow/ })).toBeNull();
     expect(within(doors).getByRole("button", { name: /^Save/ })).toHaveTextContent("$500");
@@ -105,8 +103,8 @@ describe("Home's line of money", () => {
     const { user } = await openMainWindow({ engine });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText(/^(In play|Realized this month)/)).toBeNull();
-    await searchTo(user, "What Atlas did");
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await searchTo(user, "Activity");
+    await screen.findByRole("heading", { level: 1, name: "Activity" });
     expect(screen.queryByRole("group", { name: "This month's doors" })).toBeNull();
   });
 });
@@ -163,7 +161,7 @@ describe("What makes it up", () => {
     expect(within(line).getByText("$5,000").tagName).toBe("B");
     expect(line).not.toHaveTextContent("3 answers");
     await user.click(within(line).getByRole("button", { name: /Grow \$5,000/ }));
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await screen.findByRole("heading", { level: 1, name: "Activity" });
 
     expect(screen.queryByRole("region", { name: "Financial benefits" })).toBeNull();
     expect(screen.queryByText(/press one to see what makes it up/)).toBeNull();
@@ -193,8 +191,8 @@ describe("What makes it up", () => {
     expect(screen.queryByRole("group", { name: /Grow \$31,200/ })).toBeNull();
     expect(screen.queryByText(/31,200/)).toBeNull();
 
-    await searchTo(user, "What Atlas did");
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await searchTo(user, "Activity");
+    await screen.findByRole("heading", { level: 1, name: "Activity" });
     expect(screen.queryByRole("group", { name: "This month's doors" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Grow/ })).toBeNull();
   });

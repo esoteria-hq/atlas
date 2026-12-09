@@ -108,7 +108,7 @@ export function HomeScreen() {
         {firstRun && <Orb size={72} state={orbState} />}
         <div className="flex w-full flex-col gap-1.5">
           <div data-home-head="" className="flex items-center justify-center gap-3.5">
-            {!firstRun && <Orb size={tight ? 36 : 48} state={orbState} />}
+            {!firstRun && <Orb size={tight ? 36 : 48} state={orbState} level="full" />}
             <h1 className="m-0 min-h-[33px] min-w-0 font-display text-page" tabIndex={-1}>
               {greeting}
             </h1>
