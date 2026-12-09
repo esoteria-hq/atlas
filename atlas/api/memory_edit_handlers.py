@@ -25,20 +25,8 @@ from atlas.api.contracts.memory_edits import (
     MemorySaveSellingParams,
     MemoryUndoResult,
 )
-from atlas.api.contracts.registry_memory import (
-    MEMORY_ADD_LINE,
-    MEMORY_DISMISS_HEARD,
-    MEMORY_EDIT,
-    MEMORY_FIX_LINE,
-    MEMORY_KEEP_HEARD,
-    MEMORY_REFRESH_VOICE,
-    MEMORY_REMOVE,
-    MEMORY_REMOVE_LINE,
-    MEMORY_RESTORE,
-    MEMORY_SAVE_SELLING,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.forgotten_topics import Topic
 from atlas.memory import daily, heard, rep_word
@@ -194,14 +182,44 @@ async def refresh_voice(
 
 
 MEMORY_EDIT_ANSWERS = (
-    answered_by(MEMORY_EDIT, edit),
-    answered_by(MEMORY_REMOVE, remove),
-    answered_by(MEMORY_RESTORE, restore),
-    answered_by(MEMORY_ADD_LINE, add_line),
-    answered_by(MEMORY_FIX_LINE, fix_line),
-    answered_by(MEMORY_REMOVE_LINE, remove_line),
-    answered_by(MEMORY_SAVE_SELLING, save_selling),
-    answered_by(MEMORY_KEEP_HEARD, keep_heard),
-    answered_by(MEMORY_DISMISS_HEARD, dismiss_heard),
-    answered_by(MEMORY_REFRESH_VOICE, refresh_voice),
+    rpc("memory.edit", edit, "Put a line of the overview (by its id) in the user's words."),
+    rpc(
+        "memory.remove",
+        remove,
+        ("Remove a line of the overview (by its id); the memory log keeps it for Undo."),
+    ),
+    rpc(
+        "memory.restore",
+        restore,
+        "Undo a remove or a correction: the line back where and as it was.",
+    ),
+    rpc(
+        "memory.add_line",
+        add_line,
+        "Keep a new line in About you, Context, Preferences, Facts or Your voice.",
+    ),
+    rpc("memory.fix_line", fix_line, "Correct a line of a memory file, by its words."),
+    rpc(
+        "memory.remove_line",
+        remove_line,
+        "Remove a line of a memory file, by its words (Your voice's Not me).",
+    ),
+    rpc(
+        "memory.save_selling", save_selling, "Answer one How you sell field; empty words clear it."
+    ),
+    rpc(
+        "memory.keep_heard",
+        keep_heard,
+        ("Keep a line Atlas heard from someone else: it enters its file, still theirs."),
+    ),
+    rpc(
+        "memory.dismiss_heard",
+        dismiss_heard,
+        ("Dismiss a line Atlas heard from someone else: it leaves Heard, not yet kept."),
+    ),
+    rpc(
+        "memory.refresh_voice",
+        refresh_voice,
+        ("Refresh Your voice now from sent mail and edited drafts, preserving user rules."),
+    ),
 )

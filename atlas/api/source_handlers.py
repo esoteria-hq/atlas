@@ -16,7 +16,6 @@ from atlas.api import (
     graph_source_health,
     slack_source_health,
 )
-from atlas.api.contracts.registry_connections import SOURCE_LIST
 from atlas.api.contracts.sources import (
     SourceCapability,
     SourceHealth,
@@ -27,7 +26,7 @@ from atlas.api.contracts.sources import (
     SourceState,
 )
 from atlas.api.linear_events import accepted
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.source_health import Health
 from atlas.integrations.linear_events import for_connection
 from atlas.integrations.providers import products
@@ -243,4 +242,6 @@ def _linear_health(
     return observed, pending, problem or (row[0] if row else None)
 
 
-SOURCE_ANSWERS = (answered_by(SOURCE_LIST, listing),)
+SOURCE_ANSWERS = (
+    rpc("source.list", listing, "Observation capability and current health for connected sources."),
+)

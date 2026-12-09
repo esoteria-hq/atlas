@@ -24,6 +24,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 CHECKED_ROOTS = ("atlas/", "cloud_computer/cloud_computer/")
+TOOLS_ROOT = "atlas/tools/"
+BANNED_REGISTRY_PREFIX = "atlas/api/contracts/registry_"
+ALLOWED_REGISTRY_FILES = frozenset({"atlas/api/contracts/registry_types.py"})
 DISCRIMINATOR_NAMES = frozenset(
     {"kind", "status", "state", "type", "mode", "decision", "action", "role", "provider", "source"}
 )
@@ -140,6 +143,13 @@ def problems(
     found: list[str] = []
     ruff = _ruff_binary()
     for path in sorted(paths):
+        if path.startswith(BANNED_REGISTRY_PREFIX) and path not in ALLOWED_REGISTRY_FILES:
+            if (root / path).is_file():
+                found.append(
+                    f"{path}:1: do not add registry_*.py contract files: declare methods once "
+                    "beside their handlers with `rpc(...)` (`atlas.api.method_answers`)"
+                )
+            continue
         if not _checked_python(path):
             continue
         file = root / path
@@ -147,6 +157,16 @@ def problems(
             continue
         new_src = file.read_text(encoding="utf-8", errors="ignore")
         old_src = old_text(path) or ""
+
+        if path.startswith(TOOLS_ROOT):
+            new_schemas = new_src.count('"type": "object"')
+            old_schemas = old_src.count('"type": "object"')
+            if new_schemas > old_schemas:
+                found.append(
+                    f"{path}:1: hand-written tool JSON schema dict added ({new_schemas}, was "
+                    f"{old_schemas}): derive schemas from a Pydantic BaseModel with "
+                    "`schema_from_model` and `typed_handler` (`atlas.tools.registry`)"
+                )
 
         new_bags, new_stringly = _model_findings(new_src)
         old_bags, old_stringly = _model_findings(old_src)

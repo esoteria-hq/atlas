@@ -13,16 +13,6 @@ from atlas import config
 from atlas.api import card_attention
 from atlas.api.card_views import cards_viewed
 from atlas.api.contracts.financial import FinancialView
-from atlas.api.contracts.registry_trail import (
-    CARD_SEEN,
-    TRAIL_BRING_BACK,
-    TRAIL_DISMISS_REASON,
-    TRAIL_DISMISSED,
-    TRAIL_LIST,
-    TRAIL_READ,
-    TRAIL_SHOWN,
-    TRAIL_UNDO,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.trail import (
     CardSeenParams,
@@ -48,7 +38,7 @@ from atlas.api.contracts.trail import (
 )
 from atlas.api.contracts.worth import Worth
 from atlas.api.memory_origin import Origins, wrote
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import skill_suggestions
 from atlas.memory import lessons, log
@@ -369,12 +359,66 @@ def _by(by: By | None) -> TrailBy | None:
 
 
 TRAIL_ANSWERS = (
-    answered_by(TRAIL_LIST, list_trail),
-    answered_by(TRAIL_READ, read_trail),
-    answered_by(TRAIL_SHOWN, shown_results),
-    answered_by(TRAIL_DISMISSED, card_attention.dismissed),
-    answered_by(TRAIL_BRING_BACK, card_attention.bring_back),
-    answered_by(CARD_SEEN, cards_seen),
-    answered_by(TRAIL_DISMISS_REASON, card_attention.dismiss_reason),
-    answered_by(TRAIL_UNDO, undo_record),
+    rpc(
+        "trail.list",
+        list_trail,
+        (
+            "Everything Atlas did, made and learned, newest first, a page at a time: decided"
+            " cards, answers, routine runs, briefs, published files, memory and Rolodex"
+            " learning and inbox reads, with the Trail's counts and today's."
+        ),
+    ),
+    rpc("trail.read", read_trail, "Marks Trail rows seen, so What Atlas did stops raising them."),
+    rpc(
+        "trail.shown",
+        shown_results,
+        (
+            "Says which Results Home's Today's output drew, which starts the money research of"
+            " each one behind a card, once; reading them (trail.list) starts nothing."
+        ),
+    ),
+    rpc(
+        "trail.dismissed",
+        card_attention.dismissed,
+        (
+            "The cards the user dismissed, newest first, each of which trail.bring_back can"
+            " bring back."
+        ),
+    ),
+    rpc(
+        "trail.bring_back",
+        card_attention.bring_back,
+        (
+            "Bring a dismissed Atlas card back to Home (with the approval cards its Dismiss"
+            " took), or a dismissed approval card back to waiting for the user's yes."
+        ),
+    ),
+    rpc(
+        "card.seen",
+        cards_seen,
+        (
+            "Says which cards were on screen in a focused window on Needs you or Home, or"
+            " opened from their notice; the engine keeps the first time each was seen, for the"
+            " Cards log."
+        ),
+    ),
+    rpc(
+        "trail.dismiss_reason",
+        card_attention.dismiss_reason,
+        (
+            "Keeps the user's reason on their Dismiss of a card of Atlas's own work (Not"
+            " useful, Already handled, Wrong time, Stop bringing these); Stop bringing these is"
+            " also a Preference."
+        ),
+    ),
+    rpc(
+        "trail.undo",
+        undo_record,
+        (
+            "Undo what a record did, at the user's press: a skill the skill review saved itself"
+            " is taken away, or an update put back as it was, only while it is still as Atlas"
+            " saved it; otherwise nothing changes and the answer says so. Undoing it again"
+            " changes nothing."
+        ),
+    ),
 )

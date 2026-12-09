@@ -17,8 +17,7 @@ from atlas.api.contracts.canvases import (
     CanvasRefreshResult,
     CanvasView,
 )
-from atlas.api.contracts.registry_files import CANVAS_GET, CANVAS_IMAGE, CANVAS_REFRESH
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.memory.store import MemoryStore
 from atlas.store import canvas_images, canvases
 from atlas.tools import canvas_sources, registry
@@ -120,7 +119,15 @@ async def refresh(connection: Reading, params: CanvasParams) -> CanvasRefreshRes
 
 
 CANVAS_ANSWERS = (
-    answered_by(CANVAS_GET, get),
-    answered_by(CANVAS_REFRESH, refresh),
-    answered_by(CANVAS_IMAGE, image),
+    rpc(
+        "canvas.get",
+        get,
+        ("The Canvas a file card names, at its newest version, with its live sources' values."),
+    ),
+    rpc(
+        "canvas.refresh",
+        refresh,
+        ("Read the Canvas's connector sources with the user's connections, at most every 2 s."),
+    ),
+    rpc("canvas.image", image, "One picture the Canvas holds, as base64."),
 )

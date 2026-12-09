@@ -13,9 +13,8 @@ from atlas.api.contracts.desktop_glances import (
     DesktopGlancesParams,
     DesktopGlancesResult,
 )
-from atlas.api.contracts.registry_desktop import DESKTOP_GLANCES, DESKTOP_GLANCES_CLEAR
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.forgotten_topics import Topic
 from atlas.store import devices, glances, rolodex_forgotten
@@ -75,6 +74,17 @@ async def clear(
 
 
 GLANCE_ANSWERS = (
-    answered_by(DESKTOP_GLANCES, keep),
-    answered_by(DESKTOP_GLANCES_CLEAR, clear),
+    rpc(
+        "desktop.glances",
+        keep,
+        (
+            "Keep a batch of Glances, the text of the Mac's front window, each once by its id,"
+            " by the user's day; refused from a Device whose Glances switch is off."
+        ),
+    ),
+    rpc(
+        "desktop.glances_clear",
+        clear,
+        ("Delete every Glance stored on the server and empty the Glances search index."),
+    ),
 )

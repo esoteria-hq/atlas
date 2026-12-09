@@ -12,9 +12,8 @@ from atlas.api.contracts.mac_app_grants import (
     MacAppGrantsRemoveParams,
     MacAppGrantsResult,
 )
-from atlas.api.contracts.registry_mac_app_grants import MAC_APP_GRANTS_LIST, MAC_APP_GRANTS_REMOVE
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import mac_app_grants
 
@@ -45,6 +44,20 @@ def _granted(connection: RpcConnection) -> MacAppGrantsResult:
 
 
 MAC_APP_GRANT_ANSWERS = (
-    answered_by(MAC_APP_GRANTS_LIST, listing),
-    answered_by(MAC_APP_GRANTS_REMOVE, remove),
+    rpc(
+        "mac_app_grants.list",
+        listing,
+        (
+            "The apps on the user's Mac they pressed Always allow for, by name: Atlas uses each"
+            " without asking."
+        ),
+    ),
+    rpc(
+        "mac_app_grants.remove",
+        remove,
+        (
+            "Remove one app's Always allow: Atlas asks again the next time a request uses it."
+            " The apps left. An app not always allowed is refused (invalid params)."
+        ),
+    ),
 )

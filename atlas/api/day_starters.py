@@ -11,14 +11,13 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from atlas import config
-from atlas.api.contracts.registry_pages import STARTERS_TODAY
 from atlas.api.contracts.starters import (
     DayStarter,
     StartersTodayParams,
     StartersTodayResult,
     TryStarter,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.page_grounds import day_ground, user_ground
 from atlas.harness.openai_transport import ModelRequest, OutputSchema
 from atlas.page_ground import (
@@ -324,4 +323,14 @@ def _wire(
     )
 
 
-STARTER_ANSWERS = (answered_by(STARTERS_TODAY, today_handler),)
+STARTER_ANSWERS = (
+    rpc(
+        "starters.today",
+        today_handler,
+        (
+            "What an empty new chat offers from the user's day and to try, as Atlas wrote them"
+            " ahead: at once, never waiting on the model; `preparing` while Atlas writes new"
+            " ones."
+        ),
+    ),
+)

@@ -16,9 +16,8 @@ from atlas.api.contracts.page_suggestions import (
     PageSuggestResult,
     SuggestedPage,
 )
-from atlas.api.contracts.registry_pages import PAGE_SUGGEST
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.page_grounds import ground_of
 from atlas.api.rpc_errors import RpcError
 from atlas.api.suggestion_events import place_of
@@ -217,4 +216,14 @@ def _material(page: SuggestedPage, ground: PageGround) -> str:
     )
 
 
-PAGE_SUGGESTION_ANSWERS = (answered_by(PAGE_SUGGEST, suggest_handler),)
+PAGE_SUGGESTION_ANSWERS = (
+    rpc(
+        "page.suggest",
+        suggest_handler,
+        (
+            "What Atlas suggests asking on a page, from what it shows: up to three, none when"
+            " nothing there earns one. Kept per page and day, so asking again is free until the"
+            " page changes."
+        ),
+    ),
+)

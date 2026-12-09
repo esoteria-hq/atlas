@@ -31,17 +31,8 @@ from atlas.api.contracts.meetings import (
     UnbackedLine,
     WriteUpParts,
 )
-from atlas.api.contracts.registry_meetings import (
-    CALENDAR_CREATE,
-    CALENDAR_LIST,
-    CALENDAR_SELECT,
-    MEETING_GET,
-    RECORDING_REGISTER,
-    RECORDING_RENAME,
-)
-from atlas.api.contracts.registry_offers import CALENDAR_FREE_BUSY
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import after_the_answer, answered_by
+from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.connections.reach import Using
 from atlas.integrations.errors import ProviderError
@@ -204,11 +195,44 @@ async def recording_rename(
 
 
 MEETING_ANSWERS = (
-    answered_by(CALENDAR_SELECT, calendar_select),
-    answered_by(CALENDAR_LIST, calendar_list),
-    answered_by(CALENDAR_CREATE, calendar_create),
-    answered_by(CALENDAR_FREE_BUSY, calendar_free_busy),
-    answered_by(MEETING_GET, meeting_get),
-    answered_by(RECORDING_RENAME, recording_rename),
-    answered_by(RECORDING_REGISTER, recording_register),
+    rpc("calendar.select", calendar_select, "Choose one connected account's calendar."),
+    rpc(
+        "calendar.list",
+        calendar_list,
+        ("The connected account's primary calendar in a date window, with retained recordings."),
+    ),
+    rpc(
+        "calendar.create",
+        calendar_create,
+        (
+            "Create the invite on the connected primary calendar; submitting authorizes"
+            " invitations. Who decided it is `by`, pressed (the default) or spoken; a spoken"
+            " invite the floor holds (more than ten guests) creates nothing and returns its"
+            " pending `card` instead."
+        ),
+    ),
+    rpc(
+        "calendar.free_busy",
+        calendar_free_busy,
+        ("The user's and each guest's busy times on the chosen calendar account, for Find a time."),
+    ),
+    rpc(
+        "meeting.get",
+        meeting_get,
+        (
+            "A retained calendar occurrence and its latest recording, with its newest write-up"
+            " in parts (summary, decisions, risks, and the promises made in this meeting only)"
+            " once Atlas has read it."
+        ),
+    ),
+    rpc(
+        "recording.rename",
+        recording_rename,
+        ("Rename an off-calendar meeting without changing its recording or saved Page ask."),
+    ),
+    rpc(
+        "recording.register",
+        recording_register,
+        ("Register completed audio before its authenticated upload; a repeated id is idempotent."),
+    ),
 )

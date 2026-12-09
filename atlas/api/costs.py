@@ -1,9 +1,8 @@
 """Expose billing categories without presenting infrastructure estimates as AWS invoices."""
 
 from atlas.api.contracts.costs import CostReadParams, CostReadResult, ResearchUsage
-from atlas.api.contracts.registry_balance import COST_READ
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
 from atlas.store import allowances, computer_costs, research_charges, tasks
@@ -58,4 +57,10 @@ async def read(connection: Connection, params: CostReadParams) -> CostReadResult
     )
 
 
-COST_ANSWERS = (answered_by(COST_READ, read),)
+COST_ANSWERS = (
+    rpc(
+        "cost.read",
+        read,
+        "Read billed model usage, estimates, and pending reservations separately.",
+    ),
+)

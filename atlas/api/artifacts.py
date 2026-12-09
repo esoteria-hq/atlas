@@ -15,6 +15,7 @@ import httpx
 from atlas import config
 from atlas.api import drive_reads, file_reads, office_pages
 from atlas.api.contracts.artifacts import (
+    ArtifactChangeParams,
     ArtifactDeleteResult,
     ArtifactDriveResult,
     ArtifactGetResult,
@@ -31,19 +32,8 @@ from atlas.api.contracts.artifacts import (
     DriveFileView,
     DrivePlaceView,
 )
-from atlas.api.contracts.registry_files import (
-    ARTIFACT_DELETE,
-    ARTIFACT_GET,
-    ARTIFACT_LIST,
-    ARTIFACT_PREVIEW,
-    ARTIFACT_PUBLISH,
-    ARTIFACT_READ,
-    ARTIFACT_SAVE_TO_DRIVE,
-    ARTIFACT_SHEETS,
-    ARTIFACT_TEXT,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
 from atlas.connections import files
@@ -334,13 +324,38 @@ async def save_to_drive(
 
 
 ARTIFACT_ANSWERS = (
-    answered_by(ARTIFACT_PUBLISH, publish_task_file),
-    answered_by(ARTIFACT_LIST, list_files),
-    answered_by(ARTIFACT_GET, get_file),
-    answered_by(ARTIFACT_TEXT, text_preview),
-    answered_by(ARTIFACT_READ, read_file),
-    answered_by(ARTIFACT_PREVIEW, pdf_preview),
-    answered_by(ARTIFACT_SHEETS, sheets),
-    answered_by(ARTIFACT_DELETE, delete_file),
-    answered_by(ARTIFACT_SAVE_TO_DRIVE, save_to_drive),
+    rpc("artifact.publish", publish_task_file, "Publish a retained task file."),
+    rpc("artifact.list", list_files, "Retained results without waking EC2."),
+    rpc("artifact.get", get_file, "Published file metadata."),
+    rpc("artifact.text", text_preview, "A bounded data-only text preview."),
+    rpc(
+        "artifact.read",
+        read_file,
+        "A bounded published file chunk; a Drive file's Office file as it is now.",
+    ),
+    rpc(
+        "artifact.preview",
+        pdf_preview,
+        "Retained PDF preview chunk; a Drive file's pages as it is now.",
+    ),
+    rpc(
+        "artifact.sheets",
+        sheets,
+        (
+            "A published spreadsheet's sheets as their cells show (a Drive file's now), cut to"
+            " the preview's grid."
+        ),
+    ),
+    rpc(
+        "artifact.delete",
+        delete_file,
+        "Explicitly delete a published result.",
+        params=ArtifactChangeParams,
+    ),
+    rpc(
+        "artifact.save_to_drive",
+        save_to_drive,
+        "Save a published file to the user's connected Drive or OneDrive; its link.",
+        params=ArtifactChangeParams,
+    ),
 )

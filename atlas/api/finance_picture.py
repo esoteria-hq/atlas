@@ -30,8 +30,7 @@ from atlas.api.contracts.finance_picture import (
     PictureAmount,
     PictureFigure,
 )
-from atlas.api.contracts.registry_finance import FINANCE_PICTURE
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.connections.finance_accounts import finance_reaches
 from atlas.connections.reach import Reach, Using
 from atlas.integrations.errors import ProviderError
@@ -340,4 +339,17 @@ async def picture(connection: RpcConnection, _params: FinancePictureParams) -> F
     return await read_picture(Using(connection.database, accounts.providers, accounts.clock))
 
 
-FINANCE_PICTURE_ANSWERS = (answered_by(FINANCE_PICTURE, picture),)
+FINANCE_PICTURE_ANSWERS = (
+    rpc(
+        "finance.picture",
+        picture,
+        (
+            "Cash, what is owed to the user, what of it is overdue and what was spent this"
+            " month, read now from each connected money app's reads (Stripe, QuickBooks, Xero)."
+            " Each figure is one amount per currency, never added across currencies, with the"
+            " apps it was read from. An app that doesn't answer leaves its figures out and is"
+            " named under failed. Nothing is kept: Finance asks when it opens and when the user"
+            " refreshes, never on a timer."
+        ),
+    ),
+)

@@ -16,23 +16,16 @@ from atlas.api.contracts.briefs import (
     BriefParams,
     BriefRunResult,
     BriefSettings,
+    DocumentChangeParams,
     DocumentGetResult,
     DocumentListResult,
     DocumentParams,
     DocumentReadResult,
     EmptyParams,
 )
-from atlas.api.contracts.registry_briefs import (
-    BRIEF_CONFIGURE,
-    BRIEF_GENERATE,
-    BRIEF_SETTINGS,
-    DOCUMENT_GET,
-    DOCUMENT_LIST,
-    DOCUMENT_READ,
-)
 from atlas.api.contracts.routines import RoutineActionParams
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.connections.reach import Using
 from atlas.store import brief_notes, briefs, routines
@@ -138,10 +131,10 @@ async def configure(connection: RpcConnection, params: BriefConfigureParams) -> 
 
 
 BRIEF_ANSWERS = (
-    answered_by(BRIEF_SETTINGS, settings),
-    answered_by(BRIEF_CONFIGURE, configure),
-    answered_by(BRIEF_GENERATE, generate),
-    answered_by(DOCUMENT_LIST, listing),
-    answered_by(DOCUMENT_GET, get),
-    answered_by(DOCUMENT_READ, read),
+    rpc("brief.settings", settings, "Read built-in brief switches and delivery time."),
+    rpc("brief.configure", configure, "Change built-in brief switches or morning delivery time."),
+    rpc("brief.generate", generate, "Generate a fresh brief using the effective skill."),
+    rpc("document.list", listing, "List retained briefs."),
+    rpc("document.get", get, "Read a retained brief."),
+    rpc("document.read", read, "Mark a retained brief read.", params=DocumentChangeParams),
 )

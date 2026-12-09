@@ -42,9 +42,8 @@ from atlas.api.contracts.coding_jobs import (
     CodingJobWorkResult,
 )
 from atlas.api.contracts.mac_coding_jobs import CodingTranscriptParams
-from atlas.api.contracts.registry_chat import CODING_JOB_LIST, CODING_JOB_STOP, CODING_JOB_WORK
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.coding_agent_kinds import MAC
 from atlas.coding_job_results import Artifact
@@ -343,7 +342,33 @@ def _session_of(database: sqlite3.Connection, job: Job) -> str | None:
 
 
 CODING_JOB_ANSWERS = (
-    answered_by(CODING_JOB_LIST, listing),
-    answered_by(CODING_JOB_STOP, stop),
-    answered_by(CODING_JOB_WORK, work),
+    rpc(
+        "coding_job.list",
+        listing,
+        (
+            "The coding jobs the chat launched or watches, oldest first, each as its card,"
+            " which shows under any message listing the job: the coding agent, where it runs,"
+            " how it stands, the Repository, its branch, change counts, pull request and its"
+            " state, and the files it saved."
+        ),
+    ),
+    rpc(
+        "coding_job.stop",
+        stop,
+        (
+            "The user's Stop on a coding job card: the job is cancelled, and the run that"
+            " launched it is told it ended. A job that already ended answers its card as it"
+            " stands."
+        ),
+    ),
+    rpc(
+        "coding_job.work",
+        work,
+        (
+            "A coding job's own work as it stands, for its view (the card's Open): its card,"
+            " its conversation and the steps the coding agent took, its summary and commits."
+            " Reading it asks nothing of the job. Refused (-32602) for a job that doesn't exist"
+            " or was deleted."
+        ),
+    ),
 )

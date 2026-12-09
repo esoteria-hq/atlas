@@ -171,3 +171,16 @@ def test_data_modeling_budget_only_goes_down(tmp_path: Path) -> None:
     }
     write(tmp_path, "desktop/data-modeling.json", json.dumps(shrunk))
     assert problems(tmp_path) == []
+
+
+def test_new_handwritten_tool_schema_and_registry_file_fail(tmp_path: Path) -> None:
+    repo_on_main(tmp_path, {"atlas/tools/demo.py": '"""Demo."""\n'})
+    write(
+        tmp_path,
+        "atlas/tools/demo.py",
+        '"""Demo."""\nSCHEMA = {"parameters": {"type": "object", "properties": {}}}\n',
+    )
+    write(tmp_path, "atlas/api/contracts/registry_demo.py", '"""Legacy."""\n')
+    found = problems(tmp_path) or []
+    assert any("hand-written tool JSON schema dict added" in line for line in found), found
+    assert any("do not add registry_*.py contract files" in line for line in found), found

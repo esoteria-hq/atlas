@@ -7,6 +7,7 @@ from jsonschema.exceptions import SchemaError
 
 from atlas import work_areas
 from atlas.api.contracts.custom_mcp import (
+    McpAttemptChangeParams,
     McpAttemptParams,
     McpCatalogResult,
     McpConnectionParams,
@@ -19,20 +20,9 @@ from atlas.api.contracts.custom_mcp import (
     McpStartResult,
     McpUpdateParams,
 )
-from atlas.api.contracts.registry_custom_mcp import (
-    MCP_CANCEL,
-    MCP_CATALOG,
-    MCP_CONNECT,
-    MCP_LIST,
-    MCP_REFRESH,
-    MCP_REMOVE,
-    MCP_START,
-    MCP_STATUS,
-    MCP_UPDATE,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.custom_mcp import HostedMcp, view
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.connections import custom_mcp as live
 from atlas.hosted_mcp_catalog import presets, problem
@@ -183,13 +173,13 @@ async def remove(connection: Any, params: McpConnectionParams) -> McpEmpty:
 
 
 MCP_ANSWERS = (
-    answered_by(MCP_CATALOG, catalog),
-    answered_by(MCP_START, start),
-    answered_by(MCP_STATUS, status),
-    answered_by(MCP_CONNECT, connect),
-    answered_by(MCP_CANCEL, cancel),
-    answered_by(MCP_LIST, listing),
-    answered_by(MCP_UPDATE, update),
-    answered_by(MCP_REFRESH, refresh),
-    answered_by(MCP_REMOVE, remove),
+    rpc("mcp.catalog", catalog, "List hosted MCP presets."),
+    rpc("mcp.start", start, "Inspect a hosted MCP connection."),
+    rpc("mcp.status", status, "Read pending MCP setup."),
+    rpc("mcp.connect", connect, "Save selected MCP tools."),
+    rpc("mcp.cancel", cancel, "Cancel pending MCP setup.", params=McpAttemptChangeParams),
+    rpc("mcp.list", listing, "List custom MCP connections."),
+    rpc("mcp.update", update, "Rename or select current tools."),
+    rpc("mcp.refresh", refresh, "Refresh hosted MCP tools."),
+    rpc("mcp.remove", remove, "Remove a custom MCP connection."),
 )

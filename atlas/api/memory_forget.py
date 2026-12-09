@@ -18,9 +18,8 @@ from atlas.api.contracts.memory_edits import (
     MemoryMarkersResult,
     MemoryRemoveMarkerParams,
 )
-from atlas.api.contracts.registry_memory import MEMORY_FORGET, MEMORY_MARKERS, MEMORY_REMOVE_MARKER
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.harness import conversation_notes
 from atlas.memory import forget as memory_forget
@@ -129,7 +128,18 @@ def _shown(marker: Marker) -> MemoryMarker:
 
 
 MEMORY_FORGET_ANSWERS = (
-    answered_by(MEMORY_FORGET, forget),
-    answered_by(MEMORY_MARKERS, markers),
-    answered_by(MEMORY_REMOVE_MARKER, remove_marker),
+    rpc(
+        "memory.forget",
+        forget,
+        (
+            "Forget a line everywhere, History and the Rolodex included, keeping a"
+            " don't-relearn marker; checked after."
+        ),
+    ),
+    rpc("memory.markers", markers, "The don't-relearn markers Forget kept."),
+    rpc(
+        "memory.remove_marker",
+        remove_marker,
+        "Remove a don't-relearn marker: Atlas may learn that topic again.",
+    ),
 )

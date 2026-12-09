@@ -1,8 +1,8 @@
 """Every /ws method that changes something carries a request key, so a repeat never runs twice
 (docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
 
-from atlas.api.contracts.registry import METHODS
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.ws import METHODS
 
 READS = frozenset(
     {
