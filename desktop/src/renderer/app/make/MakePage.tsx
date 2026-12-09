@@ -1,5 +1,5 @@
-// Make: the studio header with Your look, the ask box with starter prompts, clean two-tone paper
-// covers, and a full-width focus reader when a piece is opened.
+// Make: the studio header, the ask box with prompt chips, clean two-tone paper covers, and a
+// full-width focus reader when a piece is opened.
 import { useStore } from "@nanostores/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -45,18 +45,12 @@ import { MakeBox, referencesOf } from "./MakeBox";
 import { aboutVersion, MAKE_PROMPTS, MAKE_WORDS, type MakePrompt, makingLine } from "./make-words";
 import { type Piece, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
-import { MAKE_READS, type MakeReads, useBrandKit, useServedKinds } from "./served";
+import { MAKE_READS, type MakeReads, useServedKinds } from "./served";
 import { newestOf, SiteView, useSite } from "./sites";
 import { sendToPiece, startPiece } from "./start-piece";
-import { YourLook } from "./YourLook";
 
-const CLICK_ONLY_WORDS = [
-  MAKE_WORDS.remove,
-  MAKE_WORDS.removeForGood,
-  MAKE_WORDS.saveToDrive,
-  MAKE_WORDS.teach,
-];
-const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive|teach)\b/i;
+const CLICK_ONLY_WORDS = [MAKE_WORDS.remove, MAKE_WORDS.removeForGood, MAKE_WORDS.saveToDrive];
+const CLICK_ONLY = /^(delete|remove|save (it )?to (my )?drive)\b/i;
 
 export const MAKING_EVERY_MS = 3_000;
 
@@ -71,7 +65,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     (skill) => skill.name === TOOL_SKILL && skill.enabled === true && skill.problem === null,
   );
   const kinds = kindsFor(useServedKinds(reads.makeKinds), true, toolOffered);
-  const kit = useBrandKit(reads.brand);
   const [kind, setKind] = useState<MakeKind>(ANY);
   const [ratio, setRatio] = useState<Ratio>(DEFAULT_RATIO);
   const [words, setWords] = useState("");
@@ -244,12 +237,6 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     });
   };
 
-  const teach = () => {
-    setKind(ANY);
-    setWords(MAKE_WORDS.teachStarts);
-    focusBoxEnd();
-  };
-
   const applyPrompt = (prompt: MakePrompt) => {
     setKind(kindById(prompt.kind, kinds));
     setWords(prompt.words);
@@ -388,21 +375,18 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
     <Page
       measure="wide"
       head={
-        <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1
-              tabIndex={-1}
-              className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
-            >
-              {make}
-            </h1>
-            {!siteId && (
-              <p className="m-0 text-body text-ink-3">
-                {toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
-              </p>
-            )}
-          </div>
-          {!siteId && <YourLook kit={kit} onTeach={teach} disabled={disabled} />}
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1
+            tabIndex={-1}
+            className="m-0 font-display text-page [overflow-wrap:anywhere] outline-none max-[760px]:text-page-narrow"
+          >
+            {make}
+          </h1>
+          {!siteId && (
+            <p className="m-0 text-body text-ink-3">
+              {toolOffered ? MAKE_WORDS.subtitleWithTool : MAKE_WORDS.subtitle}
+            </p>
+          )}
         </div>
       }
       line={newest ? <MakingLine text={makingLine(makingWord(newest.kind))} /> : undefined}

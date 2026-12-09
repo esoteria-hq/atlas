@@ -80,11 +80,6 @@ export const MAKE_WORDS = {
   remove: "Delete",
   removeForGood: "Delete for good",
   sayIt: "and say it",
-  yourLook: "Your look",
-  teachRow: "Teach Atlas your look",
-  teach: "Teach",
-  teachAgain: "Teach Atlas again",
-  teachStarts: "Learn our brand from ",
   changing: "Changing it.",
   making: "Making it.",
   downloadIt: "Download it",
@@ -106,8 +101,6 @@ export const versionsWords = (count: number): string | null =>
 export const versionShort = (count: number): string | null => (count > 1 ? `v${count}` : null);
 
 export const changeVersionHeading = (number: number): string => `Change version ${number}`;
-
-export const learnedFrom = (source: string): string => `Learned from ${source}`;
 
 export const aboutVersion = (name: string, words: string): string => `About ${name}: ${words}`;
 
