@@ -12,6 +12,10 @@ def prepare(
     app: str, action: str, arguments: dict[str, Any], settings: Mapping[str, str]
 ) -> dict[str, Any]:
     """Bind trusted vendor fields after input validation; refuse mismatched product assets."""
+    if app == "monid":
+        from atlas.integrations import monid_api
+
+        return monid_api.prepare_arguments(action, arguments)
     if app == "whatsapp_business" and action == "send_template":
         return {k: v for k, v in arguments.items() if k != "expected_components"}
     if app == "twilio" and action == "send_message":
