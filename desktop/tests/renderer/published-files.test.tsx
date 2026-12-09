@@ -23,7 +23,7 @@ it("finds and downloads a retained result from the Trail without a chat", async 
   const { user, computer } = await openMainWindow({
     engine,
   });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: /numbers.csv/ }));
   const file = await screen.findByRole("article", { name: "numbers.csv" });
   const grid = await within(file).findByRole("table", { name: "numbers.csv" });
@@ -64,7 +64,7 @@ it.each(["image", "video"] as const)(
       });
       engine.publishedBytes.set("media", new Uint8Array([1, 2, 3]));
       const { user } = await openMainWindow({ engine });
-      await searchTo(user, "What Atlas did");
+      await searchTo(user, "Activity");
       await user.click(await screen.findByRole("button", { name: /demo\.(png|mp4)/ }));
       const file =
         kind === "image"
@@ -105,7 +105,7 @@ function published(engine: FakeEngine, name: string, kind: ArtifactView["kind"],
 
 async function opened(engine: FakeEngine, name: string) {
   const { user } = await openMainWindow({ engine });
-  await searchTo(user, "What Atlas did");
+  await searchTo(user, "Activity");
   await user.click(await screen.findByRole("button", { name: new RegExp(name) }));
   return screen.findByRole("article", { name });
 }

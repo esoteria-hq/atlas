@@ -24,8 +24,7 @@ it("reads the day, the work areas and the records as groups, the Work row before
     work.compareDocumentPosition(within(rail()).getByRole("group", { name: "Work areas" })),
   ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   const words = rail().textContent ?? "";
-  for (const absent of ["Documents", "All chats", "What Atlas did"])
-    expect(words).not.toContain(absent);
+  for (const absent of ["Documents", "All chats", "Activity"]) expect(words).not.toContain(absent);
 });
 
 it("scrolls the open rail and chat list cleanly without a cloudy fade mask", async () => {
@@ -56,7 +55,7 @@ it("folded, pins the head and the foot and scrolls only the middle without a fad
     expect(within(middle).getByRole("button", { name })).toBeTruthy();
   expect(within(middle).getByRole("button", { name: /^Chats/ })).toBeTruthy();
   expect(within(middle).queryByRole("button", { name: "Search or ask" })).toBeNull();
-  for (const name of ["What Atlas did", "Connectors", "Settings"])
+  for (const name of ["Activity", "Connectors", "Settings"])
     expect(within(middle).queryByRole("button", { name })).toBeNull();
   expect(middle).toHaveClass("overflow-y-auto");
   expect(middle).not.toHaveAttribute("data-fade-scroll");

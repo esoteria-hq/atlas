@@ -192,9 +192,10 @@ describe("the preview's world", () => {
     expect(within(ended ?? document.body).getByText("PR · Merged")).toBeVisible();
   });
 
-  it("has the cards Dana dismissed on What Atlas did, each with Bring back", async () => {
+  it("has the cards Dana dismissed on Activity's Dismissed tab, each with Bring back", async () => {
     const { user } = await openWorld();
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
+    await user.click(await screen.findByRole("tab", { name: /^Dismissed/ }));
     const dismissed = within(await shownCard("Dismissed"));
     for (const name of ["Fabrikam might renew early", "Send Sam the pricing sheet"])
       expect(

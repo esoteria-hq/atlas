@@ -49,7 +49,7 @@ export function FileView({ id, onClose }: { id: string; onClose: () => void }) {
       <Card
         titleId={titleId}
         label="File"
-        title="This file isn't in What Atlas did any more"
+        title="This file isn't in Activity any more"
         onClose={onClose}
       >
         <Note>It was removed, or it was stopped before Atlas wrote it.</Note>

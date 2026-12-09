@@ -71,7 +71,7 @@ describe("a result card", () => {
     );
     expect(shown.getByText(/Text ·/)).toBeVisible();
     await user.click(shown.getByRole("button", { name: "Open" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
     expect(await screen.findByRole("article", { name: /Quiet deals\.md/ })).toBeInTheDocument();
   });
 
@@ -94,7 +94,7 @@ describe("a result card", () => {
 
     const viewer = await screen.findByRole("dialog", { name: "rocket.png" });
     expect(within(viewer).getByRole("figure", { name: "rocket.png" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1, name: "What Atlas did" })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Activity" })).toBeNull();
   });
 
   it("names the app item its work came from, with Open to it", async () => {

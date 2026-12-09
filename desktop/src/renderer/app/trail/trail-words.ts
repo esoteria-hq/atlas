@@ -5,10 +5,13 @@ import type { IconName } from "../../components/icon";
 import { dateIn, daysFrom } from "../../lib/time";
 import { KIND } from "../documents";
 
-export type TrailTab = "all" | "grow" | "save" | "answer";
+export type TrailTab = "all" | "actions" | "written" | "dismissed" | "grow" | "save" | "answer";
 
 export const TRAIL_TABS: readonly { key: TrailTab; label: string }[] = [
-  { key: "all", label: "Everything" },
+  { key: "all", label: "All" },
+  { key: "actions", label: "Actions" },
+  { key: "written", label: "Written" },
+  { key: "dismissed", label: "Dismissed" },
   { key: "grow", label: "Grow" },
   { key: "save", label: "Save" },
   { key: "answer", label: "Answers" },
@@ -19,17 +22,12 @@ export const isTrailTab = (key: string | undefined): key is TrailTab =>
 
 export const EMPTY_SAYS: Record<TrailTab, string> = {
   all: "Atlas hasn't done anything in your name yet.",
+  actions: "No actions yet.",
+  written: "Nothing written for you yet.",
+  dismissed: "Nothing dismissed.",
   grow: "Nothing in Grow yet",
   save: "Nothing in Save yet",
   answer: "No answers yet",
-};
-
-export const inTab = (record: TrailRecord, tab: TrailTab, now: Date): boolean => {
-  if (tab === "all") return true;
-  const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  if (!record.at || Date.parse(record.at) < month) return false;
-  if (tab === "answer") return record.worth === "answer";
-  return typeof record.worth === "object" && record.worth.book === tab;
 };
 
 export const isQuiet = (record: TrailRecord): boolean =>
@@ -37,6 +35,22 @@ export const isQuiet = (record: TrailRecord): boolean =>
   !record.out &&
   !record.worth &&
   (record.kind === "learned" || record.kind === "did" || !!record.ack);
+
+export const isWritten = (record: TrailRecord): boolean =>
+  !isQuiet(record) && record.kind === "made" && !record.out && !record.worth;
+
+export const isAction = (record: TrailRecord): boolean => !isQuiet(record) && !isWritten(record);
+
+export const inTab = (record: TrailRecord, tab: TrailTab, now: Date): boolean => {
+  if (tab === "all") return true;
+  if (tab === "actions") return isAction(record);
+  if (tab === "written") return isWritten(record);
+  if (tab === "dismissed") return false;
+  const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  if (!record.at || Date.parse(record.at) < month) return false;
+  if (tab === "answer") return record.worth === "answer";
+  return typeof record.worth === "object" && record.worth.book === tab;
+};
 
 type ByKind = NonNullable<TrailRecord["by"]>["kind"];
 

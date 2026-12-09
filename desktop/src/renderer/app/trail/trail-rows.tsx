@@ -1,5 +1,6 @@
-// The pieces of What Atlas did's list: days, a day's heading, the fold row and a record's row.
+// The pieces of Activity's list: days, day cards, the integrated fold footer and a record's row.
 import { useId, useRef } from "react";
+import { useRepZone } from "../../api/settings";
 import type { TrailRecord } from "../../api/trail";
 import { figure } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
@@ -7,14 +8,21 @@ import { Icon, type IconName } from "../../components/icon";
 import { ListItem, listKey } from "../../components/long-list";
 import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
-import { useRepZone } from "../../api/settings";
 import { clockIn } from "../../lib/time";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
-import { behindSaid, byAtlasItself, byWords, dayOf, iconOf, isQuiet } from "./trail-words";
-import { resultId, TrailRun } from "./TrailRun";
 import { CategoryTag, pillWorth } from "../approvals";
-import { FoldRow, ROW_TIME } from "../home";
+import { ROW_TIME } from "../home";
+import { TrailRun, resultId } from "./TrailRun";
+import {
+  behindSaid,
+  byAtlasItself,
+  byWords,
+  dayOf,
+  iconOf,
+  isQuiet,
+  isWritten,
+} from "./trail-words";
 
 export interface Day {
   day: string;
@@ -25,10 +33,13 @@ export interface Day {
 
 export type Weight = "acted" | "wrote" | "quiet";
 
-export const FLAT_ROWS = cn(
-  "m-0 flex list-none flex-col p-0",
-  "[&>li+li]:relative [&>li+li]:pt-px [&>li+li]:before:pointer-events-none [&>li+li]:before:absolute [&>li+li]:before:top-0 [&>li+li]:before:right-4 [&>li+li]:before:left-14 [&>li+li]:before:border-t [&>li+li]:before:border-hair-2",
-);
+export const DAY_CARD =
+  "overflow-hidden rounded-sheet bg-paper-2 shadow-[inset_0_0_0_1px_var(--color-hair)]";
+
+export const CARD_ROWS =
+  "m-0 flex list-none flex-col p-0 [&>li+li]:border-t [&>li+li]:border-hair-2";
+
+export const FLAT_ROWS = CARD_ROWS;
 
 export function daysOf(
   records: readonly TrailRecord[],
@@ -44,7 +55,7 @@ export function daysOf(
       days.push(last);
     }
     if (isQuiet(record)) last.quiet.push(record);
-    else if (record.kind === "made" && !record.out && !record.worth) last.wrote.push(record);
+    else if (isWritten(record)) last.wrote.push(record);
     else last.acted.push(record);
   }
   return days;
@@ -65,15 +76,30 @@ export function BehindLine({
   controls?: string;
   onToggle: () => void;
 }) {
+  const described = useId();
+  const description = behindSaid(records);
   return (
-    <FoldRow
-      words={`Behind the scenes · ${records.length}`}
-      expanded={shown}
-      controls={controls}
-      description={behindSaid(records)}
-      indent={false}
-      onOpen={onToggle}
-    />
+    <li className="list-none">
+      <button
+        data-raw="row"
+        type="button"
+        {...ROVING_ROW}
+        aria-expanded={shown}
+        aria-controls={controls}
+        aria-describedby={description ? described : undefined}
+        title={description || undefined}
+        onClick={onToggle}
+        className="flex w-full items-center justify-between gap-2 bg-paper/55 px-4 py-2.5 text-left text-meta font-medium text-ink-3 transition-colors duration-150 hover:bg-paper hover:text-ink"
+      >
+        <span>{`Behind the scenes · ${records.length}`}</span>
+        <Icon name={shown ? "chevu" : "down"} size="xs" className="flex-none text-ink-3" />
+      </button>
+      {description && (
+        <span id={described} hidden>
+          {description}
+        </span>
+      )}
+    </li>
   );
 }
 
@@ -85,7 +111,7 @@ export function WroteHead() {
         data-raw="word"
         type="button"
         onClick={() => navigator.go("documents")}
-        className="inline-flex items-center gap-[10px] text-inherit transition-colors hover:text-ink"
+        className="inline-flex items-center gap-1.5 text-inherit transition-colors hover:text-ink"
       >
         Written for you
         <Icon name="right" size="xs" />
@@ -101,6 +127,7 @@ export function Row({
   runOpen,
   selected,
   narrow,
+  showKindBadge = false,
   canOpen,
   onOpen,
   onCloseRun,
@@ -111,6 +138,7 @@ export function Row({
   runOpen: boolean;
   selected: boolean;
   narrow: boolean;
+  showKindBadge?: boolean;
   canOpen: boolean;
   onOpen: () => void;
   onCloseRun: () => void;
@@ -131,7 +159,7 @@ export function Row({
   const when = record.live ? "now" : record.at ? clockIn(new Date(record.at), zone) : "";
   const describedBy = [unsaid || sub, money, when].filter(Boolean).join(", ");
   const quiet = weight === "quiet";
-  const line = weight !== "acted";
+  const badge = showKindBadge && !quiet ? (weight === "acted" ? "Action" : "Written") : null;
   return (
     <ListItem className="flex flex-col" {...listKey(record.id)}>
       <button
@@ -148,33 +176,20 @@ export function Row({
         aria-describedby={describedBy ? described : undefined}
         onClick={onOpen}
         className={cn(
-          "group grid w-full min-w-0 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] text-left transition-colors duration-150 enabled:hover:bg-paper/70",
-          "[:root[data-keyboard]_&:focus-visible]:relative [:root[data-keyboard]_&:focus-visible]:z-[1] [:root[data-keyboard]_&:focus-visible]:bg-paper-2 [:root[data-keyboard]_&:focus-visible]:[box-shadow:var(--shadow-raise)]",
-          weight === "acted"
-            ? "min-h-[55px] px-4 py-2"
-            : // A one-line row is 44 px, as every other one-line row is.
-              weight === "wrote"
-              ? "min-h-11 px-4 py-1.5"
-              : "min-h-11 px-3 py-1.5",
-          narrow && "min-[901px]:grid-cols-[28px_minmax(0,1fr)]",
-          weight === "acted" &&
-            "max-[640px]:grid-cols-[28px_minmax(0,1fr)] max-[640px]:items-start",
-          (runOpen || selected) && "bg-paper shadow-[inset_0_0_0_1.5px_var(--color-ink)]",
+          "group grid w-full min-w-0 grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-3 text-left transition-colors duration-150 enabled:hover:bg-paper/65",
+          "[:root[data-keyboard]_&:focus-visible]:relative [:root[data-keyboard]_&:focus-visible]:z-[1] [:root[data-keyboard]_&:focus-visible]:bg-paper [:root[data-keyboard]_&:focus-visible]:[box-shadow:inset_0_0_0_1.5px_var(--color-ink)]",
+          quiet ? "min-h-10 px-4 py-2" : "min-h-[54px] px-4 py-2.5",
+          narrow && "min-[901px]:grid-cols-[30px_minmax(0,1fr)]",
+          !quiet && "max-[640px]:grid-cols-[30px_minmax(0,1fr)] max-[640px]:items-start",
+          (runOpen || selected) && "bg-paper shadow-[inset_3px_0_0_var(--color-ink)]",
         )}
       >
-        <Mark icon={iconOf(record)} out={!!record.out} small={line} />
-        <span
-          className={cn(
-            "flex min-w-0 gap-0.5",
-            line ? "items-baseline gap-2 truncate" : "flex-col",
-          )}
-        >
+        <Mark icon={iconOf(record)} quiet={quiet} />
+        <span className="flex min-w-0 flex-col gap-0.5">
           <b
             className={cn(
-              // tailwind-merge drops a leading-* that a later text-* size follows.
-              quiet ? "text-meta leading-5" : "text-[0.875rem] leading-5",
+              quiet ? "text-meta leading-5" : "text-body leading-5",
               record.unseen ? "font-medium text-ink" : "font-normal text-ink-2",
-              line && "max-w-full flex-none truncate",
               narrow && "min-[901px]:truncate",
               record.kind === "made" &&
                 !record.live &&
@@ -183,25 +198,30 @@ export function Row({
           >
             {record.text}
           </b>
-          {sub && (
+          {(sub || badge) && (
             <span
               className={cn(
-                "text-faint leading-4 text-ink-3",
-                line && "min-w-0 truncate max-[640px]:hidden",
-                byAtlasItself(record.by) && "text-ink",
+                "flex min-w-0 flex-wrap items-center gap-1.5 text-faint leading-4 text-ink-3",
+                byAtlasItself(record.by) && "text-ink-2",
                 working && "working",
-                narrow && "min-[901px]:truncate",
               )}
             >
-              {sub}
+              {badge && (
+                <span className="rounded-[6px] bg-paper px-1.5 py-0.5 text-faint font-medium text-ink-2">
+                  {badge}
+                </span>
+              )}
+              {sub && (
+                <span className={cn("min-w-0", narrow && "min-[901px]:truncate")}>{sub}</span>
+              )}
             </span>
           )}
         </span>
         <span
           className={cn(
             "flex flex-col items-end gap-0.5 text-right tabular-nums",
-            weight === "acted" &&
-              "max-[640px]:col-start-2 max-[640px]:-mt-1.5 max-[640px]:flex-row max-[640px]:items-baseline max-[640px]:gap-2",
+            !quiet &&
+              "max-[640px]:col-start-2 max-[640px]:-mt-1 max-[640px]:flex-row max-[640px]:items-baseline max-[640px]:gap-2",
             narrow && "min-[901px]:hidden",
           )}
         >
@@ -257,17 +277,14 @@ function Worth({ worth }: { worth: TrailRecord["worth"] }) {
   );
 }
 
-function Mark({ icon, out, small }: { icon: IconName; out: boolean; small: boolean }) {
+function Mark({ icon, quiet }: { icon: IconName; quiet: boolean }) {
   return (
     <span
       className={cn(
-        "grid place-items-center rounded-full",
-        small ? "size-[24px] justify-self-center" : "size-[28px]",
-        out
-          ? "bg-ink text-paper-2"
-          : small
-            ? "text-ink-3"
-            : "bg-paper text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
+        "grid place-items-center",
+        quiet
+          ? "size-6 justify-self-center text-ink-3"
+          : "size-[30px] rounded-[10px] bg-paper text-ink-2 shadow-[inset_0_0_0_1px_var(--color-hair-2)]",
       )}
     >
       <Icon name={icon} size="s" />

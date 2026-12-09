@@ -742,7 +742,7 @@ describe("Routines", () => {
     );
     const routines = new FakeRoutines([MARKET, ...BUILT_INS]);
     const { user } = await openMainWindow({ sources: { ...routines.sources, ...trail.sources } });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await unfoldTrail(user);
     await user.click(await screen.findByRole("button", { name: /Ran Monday market read/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Routines" })).toBeInTheDocument();

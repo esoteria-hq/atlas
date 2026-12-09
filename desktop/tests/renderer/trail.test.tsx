@@ -88,7 +88,7 @@ const TALLY: Partial<AtlasSources> = {
   }),
 };
 
-const list = () => screen.getByRole("region", { name: /^What Atlas did: / });
+const list = () => screen.getByRole("region", { name: /^Activity: / });
 const rows = () =>
   within(list())
     .getAllByRole("button")
@@ -106,8 +106,8 @@ async function openTrail(trail: FakeTrail, more: Partial<AtlasSources> = {}) {
   const page = await openMainWindow({
     sources: { ...documents.sources, ...trail.sources, ...more },
   });
-  await searchTo(page.user, "What Atlas did");
-  await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+  await searchTo(page.user, "Activity");
+  await screen.findByRole("heading", { level: 1, name: "Activity" });
   return page;
 }
 
@@ -132,11 +132,11 @@ describe("What Atlas did", () => {
         .map((h) => h.textContent),
     ).toEqual(["Today", "Yesterday"]);
     expect(rows()).toEqual([
-      "Sent Elena the Q1 seat numbersOn your yes · ContosoGrow: $12,0007:30 am",
-      "Two renewals need you before noon6:30 am",
+      "Sent Elena the Q1 seat numbersActionOn your yes · ContosoGrow: $12,0007:30 am",
+      "Two renewals need you before noonWritten6:30 am",
       "Behind the scenes · 1",
-      "Sent your team the week's numbersBy your Friday recap routine12:30 pm",
-      "Week 41 review11:30 am",
+      "Sent your team the week's numbersActionBy your Friday recap routine12:30 pm",
+      "Week 41 reviewWritten11:30 am",
       "Behind the scenes · 1",
     ]);
     expect(within(list()).queryByText("In play")).toBeNull();
@@ -242,7 +242,7 @@ describe("What Atlas did", () => {
     expect(title).toBeInTheDocument();
     expect(within(list()).queryByText("Answer")).toBeNull();
     expect(rows()).toEqual([
-      "Emailed Priya Shah: Acme pilot: security reviewOn your yes · Acme8:30 am",
+      "Emailed Priya Shah: Acme pilot: security reviewActionOn your yes · Acme8:30 am",
     ]);
   });
 
@@ -252,7 +252,7 @@ describe("What Atlas did", () => {
     await user.click(row);
     const receipt = screen.getByRole("article", { name: "Sent Elena the Q1 seat numbers" });
     expect(receipt).toHaveTextContent("Sent in your name");
-    expect(receipt).toHaveTextContent("Say-soOn your yes");
+    expect(receipt).toHaveTextContent("Authorized byOn your yes");
     expect(receipt).toHaveTextContent("Toelena@contoso.com");
     expect(receipt).toHaveTextContent("Q1 seatsHi Elena, 40 seats for Q1.");
     expect(row).toHaveAttribute("aria-current", "true");
@@ -329,7 +329,7 @@ describe("What Atlas did", () => {
 
   it("Find reaches into the folded housekeeping, and Enter opens the one match", async () => {
     const { user } = await openTrail(new FakeTrail(RECORDS, NOW));
-    const find = await screen.findByRole("textbox", { name: "Find in What Atlas did" });
+    const find = await screen.findByRole("textbox", { name: "Find in Activity" });
     await user.type(find, "{Enter}");
     expect(screen.queryByRole("article")).toBeNull();
 
@@ -449,25 +449,41 @@ describe("What Atlas did", () => {
     ).toBeInTheDocument();
   });
 
-  it("the sidebar's What Atlas did opens the page itself, with no side panel", async () => {
+  it("the sidebar's Activity opens the page itself, with no side panel", async () => {
     const documents = new FakeDocuments([], NOW);
     const { user } = await openMainWindow({
       sources: { ...documents.sources, ...new FakeTrail(RECORDS, NOW).sources },
     });
-    await railTo(user, "What Atlas did");
+    await railTo(user, "Activity");
 
-    expect(await screen.findByRole("heading", { level: 1, name: "What Atlas did" })).toBeVisible();
-    expect(screen.queryByRole("complementary", { name: "What Atlas did" })).toBeNull();
+    expect(await screen.findByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Activity" })).toBeNull();
     const rail = within(screen.getByRole("navigation", { name: "Atlas" }));
     expect(rail.getByRole("button", { name: /account and settings/ })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    await user.click(
-      within(list()).getByRole("button", { name: /^Sent Elena the Q1 seat numbers/ }),
-    );
+    const row = within(list()).getByRole("button", { name: /^Sent Elena the Q1 seat numbers/ });
+    expect(row.querySelector(".bg-ink")).toBeNull();
+    await user.click(row);
     expect(
       within(list()).getByRole("button", { name: /^Sent Elena the Q1 seat numbers/ }),
     ).toHaveAttribute("aria-current", "true");
+  });
+
+  it("filters between All, Actions, Written and Dismissed tabs without solid black icon fills", async () => {
+    const { user } = await openTrail(new FakeTrail(RECORDS, NOW));
+    expect(screen.getByRole("tab", { name: /^All/ })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByRole("tab", { name: /^Actions/ }));
+    expect(within(list()).getByRole("button", { name: /^Sent Elena/ })).toBeVisible();
+    expect(within(list()).queryByRole("button", { name: /^Two renewals/ })).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: /^Written/ }));
+    expect(within(list()).getByRole("button", { name: /^Two renewals/ })).toBeVisible();
+    expect(within(list()).queryByRole("button", { name: /^Sent Elena/ })).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: /^Dismissed/ }));
+    expect(await screen.findByText("Nothing dismissed.")).toBeVisible();
   });
 });

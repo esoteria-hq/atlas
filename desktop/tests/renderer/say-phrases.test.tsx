@@ -180,7 +180,7 @@ describe("a phrase said on a person's page", () => {
     const engine = new FakeEngine();
     engine.rolodexPages.fromRows([MARTA]);
     const { user, say } = await openMainWindow({ engine, sources: trail.sources });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await unfoldTrail(user);
     await user.click(await screen.findByRole("button", { name: /Sam Lee moved to Harbor Co/ }));
     await screen.findByRole("heading", { level: 1, name: "Not in your Rolodex" });

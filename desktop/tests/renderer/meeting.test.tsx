@@ -649,7 +649,7 @@ describe("a meeting's page", () => {
       NOW,
     );
     const { user } = await openMainWindow({ sources: { ...sources(), ...trail.sources } });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await unfoldTrail(user);
     await user.click(await screen.findByRole("button", { name: /Wrote up the Initech call/ }));
     expect(await heading("Not on your calendar")).toBeInTheDocument();

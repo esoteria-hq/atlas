@@ -765,7 +765,7 @@ describe("ways into Memory", () => {
       NOW,
     );
     const { user } = await openMainWindow({ sources: { ...memory().sources, ...trail.sources } });
-    await searchTo(user, "What Atlas did");
+    await searchTo(user, "Activity");
     await unfoldTrail(user);
     await user.click(
       await screen.findByRole("button", { name: /Priya Shah decides Acme's renewals/ }),

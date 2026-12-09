@@ -23,7 +23,7 @@ const reads = (engine: FakeEngine, method: string) =>
 const PAGES = [
   ["rolodex", "Rolodex", "rolodex.pages"],
   ["calendar", "Calendar", "calendar.list"],
-  ["trail", "What Atlas did", "trail.list"],
+  ["trail", "Activity", "trail.list"],
 ] as const satisfies readonly (readonly [ChangedPage, string, string])[];
 
 async function openOn(engine: FakeEngine, place: string) {

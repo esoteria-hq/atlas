@@ -19,7 +19,8 @@ describe("a page's name, said", () => {
   it.each([
     ["open needs you", "Needs you", "Opening Needs you."],
     ["open Approvals", "Needs you", "Opening Needs you."],
-    ["open what Atlas did", "What Atlas did", "Opening What Atlas did."],
+    ["open Activity", "Activity", "Opening Activity."],
+    ["open what Atlas did", "Activity", "Opening Activity."],
     ["open what Atlas knows", "What Atlas knows", "Opening What Atlas knows."],
     ["Go to the Rolodex.", "Rolodex", "Opening Rolodex."],
     ["show me routines", "Routines", "Opening Routines."],
@@ -55,7 +56,7 @@ describe("a page's name, said", () => {
 
 describe("a question, said", () => {
   it.each([
-    ["What did you do this week?", "What Atlas did"],
+    ["What did you do this week?", "Activity"],
     ["What do you know about me?", "What Atlas knows"],
     ["What needs me?", "Needs you"],
   ])("“%s” is asked in a new chat and opens no page", async (words, page) => {

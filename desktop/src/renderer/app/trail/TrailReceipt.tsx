@@ -73,7 +73,7 @@ export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose
         )}
         {by && (
           <>
-            <dt>Say-so</dt>
+            <dt>Authorized by</dt>
             <dd className={byAtlasItself(record.by) ? "font-medium" : undefined}>{by}</dd>
           </>
         )}

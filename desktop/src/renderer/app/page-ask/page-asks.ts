@@ -225,6 +225,6 @@ export function trailAsk(texts: readonly string[]): PageAskSpec {
     about: "what Atlas did",
     placeholder: "Ask what Atlas did, or find something it did",
     example: texts.length ? "Which emails went out this month?" : undefined,
-    source: { icon: "layers", label: "What Atlas did" },
+    source: { icon: "layers", label: "Activity" },
   });
 }

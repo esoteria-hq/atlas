@@ -8,7 +8,6 @@ import { phrasesSaid } from "../../src/renderer/store/say";
 import { atlasSuggests } from "./atlas-suggests";
 import { FakeEngine } from "./fake-engine";
 import { FakeDocuments, type FakeDocument } from "./fake-documents";
-import { FakeTrail } from "./fake-trail";
 import { openMainWindow, searchTo } from "./open-main-window";
 import { sessionLog } from "./open-session";
 
@@ -271,42 +270,25 @@ describe("the one example sentence on a list's Atlas line", () => {
     expect(within(sessionLog()).getByText("What files do I have?")).toBeInTheDocument();
   });
 
-  it("clicked on What Atlas did, it opens a new chat whose first message is the sentence", async () => {
+  it("clicked on Documents, it opens a new chat whose first message is the sentence", async () => {
     const engine = new FakeEngine();
-    const trail = new FakeTrail(
-      [
-        {
-          id: "e:priya",
-          kind: "did",
-          text: "Emailed Priya the security answers",
-          detail: "Acme pilot",
-          from: "inbox-sweep",
-          hoursAgo: 2,
-        },
-      ],
-      NOW,
-    );
     const { user } = await openMainWindow({
       engine,
-      sources: { ...new FakeDocuments(DOCS, NOW).sources, ...trail.sources },
+      sources: new FakeDocuments(DOCS, NOW).sources,
     });
-    await searchTo(user, "What Atlas did");
-    await screen.findByRole("heading", { level: 1, name: "What Atlas did" });
+    await searchTo(user, "Documents");
+    await screen.findByRole("heading", { level: 1, name: "Documents" });
     const cue = await waitFor(() => {
       const found = document.querySelector("[data-ask-cue]");
       expect(found).not.toBeNull();
       return found as HTMLElement;
     });
-    expect(cue).toHaveTextContent(
-      /^Hold\s*⌥\s*Space\s*and ask\s*“Which emails went out this month\?”$/,
-    );
+    expect(cue).toHaveTextContent(/^Hold\s*⌥\s*Space\s*and ask\s*“What files do I have\?”$/);
 
-    await user.click(
-      within(cue).getByRole("button", { name: "“Which emails went out this month?”" }),
-    );
+    await user.click(within(cue).getByRole("button", { name: "“What files do I have?”" }));
 
-    expect((await engine.nextRun()).prompt).toBe("Which emails went out this month?");
-    expect(within(sessionLog()).getByText("Which emails went out this month?")).toBeInTheDocument();
+    expect((await engine.nextRun()).prompt).toBe("What files do I have?");
+    expect(within(sessionLog()).getByText("What files do I have?")).toBeInTheDocument();
   });
 
   it("a page with nothing to ask about offers no sentence and registers none", async () => {

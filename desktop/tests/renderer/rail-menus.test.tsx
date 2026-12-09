@@ -150,12 +150,12 @@ describe("the Work row", () => {
 });
 
 describe("the account row", () => {
-  it("leaves no foot rows: What Atlas did, Connectors and Settings open from its menu", async () => {
+  it("leaves no foot rows: Activity, Connectors and Settings open from its menu", async () => {
     const { user } = await openMainWindow({ engine: new FakeEngine() });
-    for (const name of [/^What Atlas did/, /^Connectors/, /^Settings/])
+    for (const name of [/^Activity/, /^Connectors/, /^Settings/])
       expect(within(rail()).queryByRole("button", { name })).toBeNull();
     for (const [item, heading] of [
-      [/^What Atlas did/, /^What Atlas did/],
+      [/^Activity/, /^Activity/],
       [/^Connectors/, /^Connectors/],
       [/^Settings/, /^Settings/],
     ] as const) {
@@ -194,11 +194,7 @@ describe("the account row", () => {
     const [account, ...pages] = within(open).getAllByRole("menuitem");
     if (!account) throw new Error("no account line");
     expect(account).toHaveAccessibleName(/^Account/);
-    expect(pages.map((item) => item.textContent)).toEqual([
-      "What Atlas did",
-      "Connectors",
-      "Settings",
-    ]);
+    expect(pages.map((item) => item.textContent)).toEqual(["Activity", "Connectors", "Settings"]);
     await user.click(account);
     const sections = await screen.findByRole("navigation", { name: "Settings" });
     expect(within(sections).getByRole("button", { name: "Account" })).toHaveAttribute(
@@ -362,7 +358,7 @@ describe("the account row", () => {
     expect(open).toHaveAttribute("data-side", "top");
     expect(within(open).getByRole("menuitem", { name: /^Account/ })).toHaveFocus();
     await user.keyboard("{ArrowDown}");
-    expect(within(open).getByRole("menuitem", { name: "What Atlas did" })).toHaveFocus();
+    expect(within(open).getByRole("menuitem", { name: "Activity" })).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu", { name: "Account and settings" })).toBeNull();
     expect(accountRow()).toHaveFocus();
@@ -373,7 +369,7 @@ describe("the folded rail", () => {
   it("reaches the areas by their icons under the Work icon and the foot's pages from the account mark", async () => {
     const { user } = await openMainWindow({ engine: lostSlack() });
     await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
-    for (const name of [/^What Atlas did/, /^Connectors/, /^Settings$/])
+    for (const name of [/^Activity/, /^Connectors/, /^Settings$/])
       expect(within(rail()).queryByRole("button", { name })).toBeNull();
     expect(workRow()).toHaveAttribute("title", "Work");
     expect(workRow().textContent).toBe("");
@@ -394,8 +390,8 @@ describe("the folded rail", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /^Connectors/ })).toBeVisible();
     await user.click(mark);
     await user.click(
-      within(await menu("Account and settings")).getByRole("menuitem", { name: "What Atlas did" }),
+      within(await menu("Account and settings")).getByRole("menuitem", { name: "Activity" }),
     );
-    expect(await screen.findByRole("heading", { level: 1, name: /^What Atlas did/ })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: /^Activity/ })).toBeVisible();
   });
 });

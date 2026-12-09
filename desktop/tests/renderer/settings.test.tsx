@@ -538,7 +538,7 @@ describe("Settings", () => {
     const privacy = await screen.findByRole("region", { name: "Privacy" });
     await within(privacy).findByRole("button", { name: "Export everything" });
     expect(within(privacy).getByText("What Atlas knows")).toBeInTheDocument();
-    expect(within(privacy).getByText("What Atlas did")).toBeInTheDocument();
+    expect(within(privacy).getByText("Activity")).toBeInTheDocument();
     for (const gone of ["Yours alone", "Recording meetings", "Asks every time"])
       expect(within(privacy).queryByText(gone)).toBeNull();
     expect(within(privacy).queryByText(/Kept in your own Atlas/)).toBeNull();

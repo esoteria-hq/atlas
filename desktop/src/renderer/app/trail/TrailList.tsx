@@ -1,14 +1,23 @@
-// The Trail's list, as a statement: each day's rows flat on the page, in three weights.
+// Activity's list: each day grouped in a clean card, with Behind the scenes docked at the bottom.
 import { type ReactNode, useId, useState } from "react";
 import { useRepZone } from "../../api/settings";
 import type { TrailRecord } from "../../api/trail";
 import { isLong, KeepsPlace } from "../../components/long-list";
 import { useRovingList } from "../../components/use-roving-list";
-import { cn } from "../../lib/utils";
 import { useMinute } from "../../lib/use-now";
-import { BehindLine, DayHead, daysOf, FLAT_ROWS, Row, type Weight, WroteHead } from "./trail-rows";
-import { TrailLong } from "./TrailLong";
+import { cn } from "../../lib/utils";
 import { FoldRow } from "../home";
+import { TrailLong } from "./TrailLong";
+import {
+  BehindLine,
+  CARD_ROWS,
+  DAY_CARD,
+  DayHead,
+  daysOf,
+  Row,
+  type Weight,
+  WroteHead,
+} from "./trail-rows";
 
 export { rowId } from "./trail-rows";
 
@@ -18,6 +27,7 @@ export function TrailList({
   openRun,
   narrow,
   finding,
+  showKindBadge = false,
   isOpen,
   canOpen,
   onOpen,
@@ -30,6 +40,7 @@ export function TrailList({
   openRun: string | null;
   narrow: boolean;
   finding: boolean;
+  showKindBadge?: boolean;
   isOpen: (record: TrailRecord) => boolean;
   canOpen: (record: TrailRecord) => boolean;
   onOpen: (record: TrailRecord) => void;
@@ -47,13 +58,12 @@ export function TrailList({
       runOpen={record.id === openRun}
       selected={isOpen(record)}
       narrow={narrow}
+      showKindBadge={showKindBadge}
       canOpen={canOpen(record)}
       onOpen={() => onOpen(record)}
       onCloseRun={onCloseRun}
     />
   );
-  const rows = (list: readonly TrailRecord[], weight: Weight) =>
-    list.map((record) => row(record, weight));
   const { ref: rowsRef, onKeyDown, onFocus } = useRovingList<HTMLElement>({ fromRest: true });
   const forceOpen = (quiet: readonly TrailRecord[]) =>
     finding || quiet.some((r) => isOpen(r) || r.id === openRun);
@@ -72,32 +82,34 @@ export function TrailList({
           ref={rowsRef}
           onKeyDown={onKeyDown}
           onFocus={onFocus}
-          className="m-0 flex min-w-0 list-none flex-col gap-8 p-0"
+          className="m-0 flex min-w-0 list-none flex-col gap-6 p-0"
         >
-          {days.map(({ day, acted, wrote, quiet }) => (
-            <li key={day} className="flex flex-col gap-3">
-              <DayHead day={day} />
-              {acted.length > 0 && <ul className={FLAT_ROWS}>{rows(acted, "acted")}</ul>}
-              {wrote.length > 0 && (
-                <section className={cn("flex flex-col gap-3", acted.length > 0 && "mt-5")}>
-                  <WroteHead />
-                  <ul className={FLAT_ROWS}>{rows(wrote, "wrote")}</ul>
-                </section>
-              )}
-              {quiet.length > 0 && (
-                <ul
-                  className={cn(
-                    "m-0 list-none p-0",
-                    (acted.length > 0 || wrote.length > 0) && "mt-5",
+          {days.map(({ day, acted, wrote, quiet }) => {
+            const visible = acted.length > 0 || wrote.length > 0;
+            return (
+              <li key={day} className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-3 px-0.5">
+                  <DayHead day={day} />
+                  {wrote.length > 0 && <WroteHead />}
+                </div>
+                <div className={DAY_CARD}>
+                  {visible && (
+                    <ul className={CARD_ROWS}>
+                      {acted.map((record) => row(record, "acted"))}
+                      {wrote.map((record) => row(record, "wrote"))}
+                    </ul>
                   )}
-                >
-                  <Behind records={quiet} forceOpen={forceOpen(quiet)}>
-                    {quiet.map((record) => row(record, "quiet"))}
-                  </Behind>
-                </ul>
-              )}
-            </li>
-          ))}
+                  {quiet.length > 0 && (
+                    <ul className={cn("m-0 list-none p-0", visible && "border-t border-hair-2")}>
+                      <Behind records={quiet} forceOpen={forceOpen(quiet)}>
+                        {quiet.map((record) => row(record, "quiet"))}
+                      </Behind>
+                    </ul>
+                  )}
+                </div>
+              </li>
+            );
+          })}
           {children}
         </ol>
       )}
@@ -126,8 +138,8 @@ function Behind({
         onToggle={() => setOpen(!shown)}
       />
       {shown && (
-        <li id={described}>
-          <ul className={cn(FLAT_ROWS, "pb-1.5 pl-6")}>{children}</ul>
+        <li id={described} className="border-t border-hair-2 bg-paper/35">
+          <ul className={CARD_ROWS}>{children}</ul>
         </li>
       )}
     </>
@@ -136,7 +148,10 @@ function Behind({
 
 export function TrailEmpty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <li data-empty="" className="mt-[18vh] flex flex-col items-center gap-3 text-center">
+    <li
+      data-empty=""
+      className="flex flex-col items-center gap-3 rounded-sheet bg-paper-2 px-6 py-12 text-center shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+    >
       <b className="text-body font-normal text-ink-2">{title}</b>
       {children}
     </li>
