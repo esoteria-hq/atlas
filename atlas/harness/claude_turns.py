@@ -584,7 +584,7 @@ class _Turn:
         ]
         return ClaudeAgentOptions(
             model=self._chosen_model,
-            effort=_claude_effort(self._run.effort),
+            effort=claude_effort(self._run.effort),
             system_prompt={"type": "file", "path": str(instructions)},
             mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
             tools=[],
@@ -630,7 +630,7 @@ class _Turn:
         return PermissionResultDeny(message=NOT_ATLAS)
 
 
-def _claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "max"]:
+def claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "max"]:
     if effort in ("none", "minimal", "low"):
         return "low"
     if effort == "medium":
