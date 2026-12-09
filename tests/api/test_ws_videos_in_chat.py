@@ -681,3 +681,46 @@ def test_a_video_above_the_inline_limit_is_watched_in_bounded_parts(
             for part in message["parts"]:
                 if "inline_data" in part:
                     assert len(base64.b64decode(part["inline_data"]["data"])) <= limit
+
+
+def test_videoreview_above_the_inline_limit_is_watched_in_bounded_parts(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    gemini: list[httpx.Request],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from atlas.tools import subagents, video_parts
+
+    big = VIDEO * 4
+    limit = len(VIDEO) * 2
+    monkeypatch.setattr(subagents, "MOST_ATTACHED_BYTES", limit)
+    monkeypatch.setattr(video_parts, "cuts", lambda: True)
+    monkeypatch.setattr(
+        video_parts,
+        "parts",
+        lambda _content, _ending, *, most_bytes: [
+            video_parts.Part(0.0, 3.0, VIDEO),
+            video_parts.Part(3.0, 6.0, VIDEO),
+        ],
+    )
+    session = rpc.call("session.create")["session_id"]
+    video = upload(rpc, session, "draft.mp4", big, "video/mp4", chunk=len(big))
+    review = ToolCall(
+        "Task",
+        {
+            "subagent_type": "videoReview",
+            "description": "Review the draft video",
+            "prompt": "Check for visual issues.",
+            "file_attachments": [{"message_file_id": video}],
+        },
+        call_id="bounded-review",
+    )
+
+    _asks(fake_openai, rpc, session, review, "Review this video draft.")
+
+    assert len(gemini) == 2, _output(fake_openai, "bounded-review")
+    for request in gemini:
+        body = json.loads(request.content)
+        assert body["systemInstruction"]["parts"][0]["text"].startswith(
+            "You are Atlas running as the videoReview Subagent"
+        )
