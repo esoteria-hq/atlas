@@ -78,7 +78,7 @@ const SETTINGS: Record<GrantKey, string> = {
 const LISTED_AFTER_MS = 1_500;
 const WINDOWS_MIC_SETTINGS = "ms-settings:privacy-microphone";
 export const SYSTEM_EVENTS = "com.apple.systemevents";
-export const BROWSER_CALL_APPS: readonly string[] = [SYSTEM_EVENTS, ...TAB_READ_BROWSERS];
+const BROWSER_CALL_APPS: readonly string[] = [SYSTEM_EVENTS, ...TAB_READ_BROWSERS];
 
 export interface GrantSnapshot {
   states: GrantStates;
@@ -343,7 +343,7 @@ export function lapsed(seen: readonly GrantKey[], now: GrantStates): GrantKey[] 
 
 /** Automation bundle ids from `seen` that now explicitly read denied or not asked (`not_running`
  * and unread apps are unknown, never a lapse). */
-export function lapsedAutomation(
+function lapsedAutomation(
   seen: readonly string[],
   automation: Record<string, HelperAccess>,
 ): string[] {

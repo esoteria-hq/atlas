@@ -20,7 +20,7 @@ import { type Piece, titleOf } from "./pieces";
 /** Make's grid of tiles, which the area boards share. */
 export const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 p-0";
 export const CELL = "aspect-[4/3] w-full overflow-hidden rounded-[10px]";
-export const COVER_CELL = CELL;
+const COVER_CELL = CELL;
 export const AT_REST = "shadow-(--shadow-line)";
 export const COVER_AT_REST = "shadow-(--shadow-card)";
 

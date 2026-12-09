@@ -102,7 +102,7 @@ export function ConnectTile({ app, onOpen }: { app: Connector; onOpen: () => voi
 }
 
 /** Uniform 3-column Apps strip below Start something, separated from the starters. */
-export const APPS_GRID =
+const APPS_GRID =
   "m-0 grid list-none grid-cols-1 gap-2.5 p-0 min-[640px]:grid-cols-2 min-[960px]:grid-cols-3";
 
 export function AreaApps({

@@ -29,7 +29,7 @@ export const LAPSE_CHECK_MS = 4_000;
 export const LOGIN_LAPSE_CHECK_MS = 15_000;
 /** Settle window before confirming a newly lost helper switch (`accessibility`, `input_monitoring`,
  * `screen_recording`), guarding against transient boot or Squirrel relaunch TCC attribution lag. */
-export const CONFIRM_LAPSE_MS = 2_500;
+const CONFIRM_LAPSE_MS = 2_500;
 /** Coming back to the window checks again, at most this often. */
 const RECHECK_MS = 60_000;
 

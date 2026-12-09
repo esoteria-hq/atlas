@@ -44,7 +44,7 @@ export interface KeyWatchPorts {
   log(line: string): void;
   /** Called when arming fails with a permission denial, so main can check fresh OS grants and
    * restart a stale helper that cached false on cold boot or update relaunch. */
-  refreshPermissions?: (error: string) => void;
+  refreshPermissions?: ((error: string) => void) | undefined;
 }
 
 /** Keeps the tap armed, and says why not while it isn't. */
