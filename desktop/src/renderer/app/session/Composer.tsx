@@ -137,7 +137,7 @@ export function Composer({
       >
         {shownFrom && <p className="m-0 px-3.5 pt-2.5 text-meta text-ink-3">{shownFrom}</p>}
         {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
-        {takesFiles && <FileChips files={files} />}
+        {takesFiles && <FileChips files={files} describeRepeatedNames />}
         {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
         <div className={cn("flex items-end gap-2 py-1.5 pr-1.5", takesFiles ? "pl-1.5" : "pl-3.5")}>
           {takesFiles && <AttachKey onFiles={files.add} disabled={!canSend} />}
