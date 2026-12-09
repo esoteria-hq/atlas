@@ -1,0 +1,5 @@
+id: ts-no-dangerously-set-inner-html
+valid:
+  - '<div className="body">{text}</div>'
+invalid:
+  - '<div dangerouslySetInnerHTML={{ __html: raw }} />'

@@ -1,5 +1,10 @@
 // Desktop update transaction: background downloads, guarded install, and verified relaunch.
-import { isDesktopVersion, MAX_BUILD_AGE_DAYS } from "../shared/client-version";
+import {
+  compareVersions,
+  isDesktopVersion,
+  MAX_BUILD_AGE_DAYS,
+  type ReleaseChannel,
+} from "../shared/client-version";
 import type { Compatibility } from "../contract/generated";
 import type { UpdateState } from "../preload/bridge";
 import type { ReleaseNotes } from "../shared/release-notes";
@@ -37,6 +42,10 @@ export interface UpdaterPorts {
   builtAt: number | null;
   /** What is new in this build, as its package carries it; absent or null when it has none. */
   notes?: ReleaseNotes | null;
+  /** Release channel this computer checks ("stable" or "canary"). */
+  channel?: ReleaseChannel;
+  /** Persists a newly selected channel before the updater re-checks. */
+  onChannelChange?: (channel: ReleaseChannel) => void;
   now?: () => number;
   driver?: UpdateDriver;
   compatibility(): Promise<Pick<Compatibility, "min_version"> | null>;
@@ -59,6 +68,7 @@ export function withoutUpdater(current: string): UpdateState {
     checks: false,
     canUpdate: false,
     phase: "idle",
+    channel: "stable",
     justUpdated: false,
   };
 }
@@ -89,6 +99,7 @@ class DesktopUpdater {
       checks: !!ports.driver,
       canUpdate: !!ports.driver,
       phase: "idle",
+      channel: ports.channel ?? "stable",
       currentBuild: ports.build,
       currentNotes: ports.notes ?? null,
     };
@@ -105,6 +116,26 @@ class DesktopUpdater {
   }
 
   state = () => ({ ...this.value });
+
+  setChannel = async (channel: ReleaseChannel): Promise<UpdateState> => {
+    if (this.installing() || this.value.phase === "downloading") return this.state();
+    if (this.value.channel !== channel) {
+      this.ports.onChannelChange?.(channel);
+      this.target = null;
+      this.update({
+        channel,
+        latest: null,
+        available: false,
+        targetBuild: null,
+        latestNotes: null,
+        progress: null,
+        error: null,
+        phase: "idle",
+      });
+    }
+    await this.check();
+    return this.state();
+  };
 
   check = async () => {
     if (this.installing()) return;
@@ -278,13 +309,7 @@ function cantGetUpdate(error: unknown): never {
   throw new Error(CANT_GET_UPDATE, { cause: error });
 }
 
-/** Production desktop releases use stable three-part versions. */
+/** Desktop releases compare by SemVer (`0.1.13-canary.1 < 0.1.13-canary.2 < 0.1.13`). */
 export function versionLess(current: string, minimum: string): boolean {
-  const left = current.split(".").map(BigInt);
-  const right = minimum.split(".").map(BigInt);
-  for (let index = 0; index < 3; index++) {
-    const difference = (left[index] ?? 0n) - (right[index] ?? 0n);
-    if (difference) return difference < 0n;
-  }
-  return false;
+  return compareVersions(current, minimum) < 0;
 }

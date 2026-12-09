@@ -82,6 +82,8 @@ python_static() {
     uv run python scripts/check_dead_code.py
   static_check "extra scripts: root JS/MJS, cloud_computer JS and .claude/ Python" \
     uv run python scripts/check_extra_scripts.py
+  static_check "ast-grep: declarative structural rules across Python and TypeScript" \
+    uv run python scripts/check_ast_grep.py
   static_check "change: lengths, new words, suppressions, workaround comments" \
     uv run python scripts/check_changes.py
   static_check "formal models: the code each describes is what it last described" \

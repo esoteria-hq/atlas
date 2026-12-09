@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { GRANT_KEYS, type GrantKey, MAC_FOLDERS, type MacFolder } from "../preload/bridge";
 import { type KeyChoices, keyChoicesOf, keptKeyChoices } from "../shared/keys";
+import { isReleaseChannel, type ReleaseChannel } from "../shared/client-version";
 import { errorCode, isFiniteNumber, isRecord, readJson } from "../shared/narrow";
 import {
   audioPreferences,
@@ -350,4 +351,14 @@ export function writeGlancePausedUntil(
     pausedUntil !== null && isFiniteNumber(pausedUntil) && pausedUntil > 0 ? pausedUntil : null;
   writeRaw(path, { glances_paused_until: value });
   return readGlancePrivacy(path);
+}
+
+export function readUpdateChannel(path = PATH): ReleaseChannel {
+  const raw = knownFields(path)?.["update_channel"];
+  return isReleaseChannel(raw) ? raw : "stable";
+}
+
+export function writeUpdateChannel(channel: ReleaseChannel, path = PATH): ReleaseChannel {
+  writeRaw(path, { update_channel: channel });
+  return readUpdateChannel(path);
 }

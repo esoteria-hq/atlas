@@ -31,6 +31,7 @@ import { createSessionList } from "../store/sessions";
 import { createUnsent, useSaveTextOnLeave } from "../store/unsent";
 import { createUpdateStore, UpdateContext, useStartUpdates } from "../store/update";
 import { useRingsFollowTab } from "../lib/keyboard-focus";
+import { useLongFrames } from "../lib/use-long-frames";
 import { usePrefetchThisDevice } from "../lib/this-device";
 import { useTellOpenChat } from "../lib/use-tell-open-chat";
 import { landingPlace } from "./onboarding/landing";
@@ -201,6 +202,7 @@ export function MainWindow({
   const launched = useLaunchTakeovers(navigator);
   useMainNavigation(navigator, reach, launched);
   useTellOpenChat(navigator.$nav);
+  useLongFrames(() => navigator.$nav.get().section);
   useEffect(() => (launched ? prefetchPages([loadScreenView], RAIL_VIEWS) : undefined), [launched]);
   useEffect(
     () => (launched ? readPagesAhead(engine, queries, pageReads(pageSources, engine)) : undefined),

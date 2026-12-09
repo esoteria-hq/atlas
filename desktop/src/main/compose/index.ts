@@ -35,6 +35,7 @@ import {
   chatOf,
   mainWindowFocused,
   mainWindowPage,
+  onLongFrame,
   showMainPage,
   showTaskSession,
 } from "../windows";
@@ -64,6 +65,9 @@ export function startCompose(shared: {
   const client = composeConnection(readConnection);
   const beats = new Beats(client);
   beatErrors({ onError: onLoggedError }, beats.beat, chatOf);
+  const stopLongFrames = onLongFrame((detail, from) =>
+    beats.beat("desktop.long_frame", chatOf(from), detail),
+  );
   shared.signIn.follow(client, readConnection);
   const checkConnection = () => {
     if (client.state !== "open")
@@ -158,6 +162,7 @@ export function startCompose(shared: {
     connectionState: () => client.state,
     engine: client,
     stop: () => {
+      stopLongFrames();
       clearTimeout(firstCheck);
       clearInterval(checks);
       online.stop();

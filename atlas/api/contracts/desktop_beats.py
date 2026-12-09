@@ -22,6 +22,7 @@ type DesktopBeatKind = Literal[
     "compose.typed",
     "compose.failed",
     "desktop.error",
+    "desktop.long_frame",
 ]
 
 

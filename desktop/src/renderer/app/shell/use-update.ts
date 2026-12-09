@@ -20,7 +20,13 @@ export function useUpdateState() {
 export function useInstallUpdate() {
   const store = useUpdateStore();
   const { busy, failure } = useStore(store.$install);
-  return { busy, failure, install: store.install, check: store.check };
+  return {
+    busy,
+    failure,
+    install: store.install,
+    check: store.check,
+    setChannel: store.setChannel,
+  };
 }
 
 export function useUpdateFoot(folded: boolean): UpdateFoot {

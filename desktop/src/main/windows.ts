@@ -22,6 +22,8 @@ let mainWindow: BrowserWindow | null = null;
 let quitting = false;
 let pendingPage: MainWindowPage | null = null;
 let openChatSession: string | null = null;
+type LongFrameListener = (detail: string, from: WebContents) => void;
+const longFrameListeners = new Set<LongFrameListener>();
 /** A window that stands in for the main window: the could-not-start window (startup-window.ts). */
 export interface StandIn {
   showing(): boolean;
@@ -214,7 +216,21 @@ export function answerMainWindow(): void {
       if (!fromMainWindow(event.sender)) return;
       openChatSession = typeof sessionId === "string" && sessionId ? sessionId : null;
     },
+    longFrame: (event, detail: unknown) => {
+      if (!fromMainWindow(event.sender) || typeof detail !== "string") return;
+      const trimmed = detail.trim();
+      if (!trimmed) return;
+      for (const listener of longFrameListeners) listener(trimmed, event.sender);
+    },
   });
+}
+
+/** Subscribes to sampled slow animation frame reports from the main window. */
+export function onLongFrame(listener: LongFrameListener): () => void {
+  longFrameListeners.add(listener);
+  return () => {
+    longFrameListeners.delete(listener);
+  };
 }
 
 /** The session of the chat open in the main window now, for what `from` did: none when `from`
