@@ -14,11 +14,15 @@ from websockets.exceptions import WebSocketException
 
 from cloud_computer.async_cleanup import finish_cleanup
 from cloud_computer.browser import Browser
-from cloud_computer.page_screen_frames import MediaOp, MediaShown, PageShown, Pointer
+from cloud_computer.page_screen_frames import MediaOp, MediaShown, PageShown, Pointer, View
 from cloud_computer.page_screen_keys import ChromeKey
 from cloud_computer.page_screen_media import MEDIA_STATE_JS, media_action_js, parse_media
 
 JPEG_QUALITY = 88
+NARROWEST = 768
+TALLEST_RATIO = 1.15
+SHARPEST = 2.0
+MAX_PICTURE = 2560
 _ANSWER_SECONDS = 10.0
 _BUTTONS = {"left": 1, "right": 2, "middle": 4, "none": 0}
 _MOUSE = {
@@ -42,6 +46,25 @@ class Sight:
     fit: Fit | None
     focused: bool
     picture: tuple[int, int]
+
+
+def pane_fit(view: View, scale: float) -> Fit:
+    if view.width >= NARROWEST:
+        return Fit(view.width, view.height, scale)
+    height = max(1, int(view.height * NARROWEST / view.width))
+    return Fit(NARROWEST, min(height, round(NARROWEST * TALLEST_RATIO)), scale)
+
+
+def picture_box(view: View | None, fit: Fit | None = None) -> tuple[int, int]:
+    if view is None:
+        return 1280, 800
+    scale = min(view.scale, SHARPEST)
+    width = max(1, round(view.width * scale))
+    height = max(1, round(view.height * scale))
+    if fit is not None:
+        width = max(width, round(fit.width * fit.scale))
+        height = max(height, round(fit.height * fit.scale))
+    return min(MAX_PICTURE, width), min(MAX_PICTURE, height)
 
 
 class PageLens:
