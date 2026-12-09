@@ -53,9 +53,11 @@ const paneWidth = (px: number): CSSProperties & { "--pane-width": string } => ({
 export function SidePane({
   sessionId,
   light = null,
+  browsingNow = false,
 }: {
   sessionId: string | null;
   light?: "rest" | "working" | null;
+  browsingNow?: boolean;
 }) {
   const pane = useSidePane();
   const state = useStore(pane.$pane);
@@ -156,7 +158,7 @@ export function SidePane({
         </div>
       </header>
       {showing.kind === "screen" ? (
-        <OnScreen expanded={here.expanded} />
+        <OnScreen expanded={here.expanded} browsingNow={browsingNow} />
       ) : onView ? (
         <ViewPane sessionId={sessionId} item={showing} />
       ) : showing.kind === "coding_job" ? (
@@ -320,7 +322,13 @@ function ScreenKeys() {
   return (
     <>
       {holder === "user" ? (
-        <Button variant="yes" size="sm" onClick={() => void screen.handBack()}>
+        <Button
+          variant="yes"
+          size="sm"
+          disabled={state.pending !== null}
+          aria-busy={state.pending === "handBack" || undefined}
+          onClick={() => void screen.handBack()}
+        >
           <Icon name="hand" size="xs" />
           Hand back
         </Button>
@@ -328,7 +336,8 @@ function ScreenKeys() {
         <Button
           variant="yes"
           size="sm"
-          disabled={state.opening}
+          disabled={state.opening || state.pending !== null}
+          aria-busy={state.pending === "takeOver" || undefined}
           onClick={() => void screen.takeOver(asked)}
         >
           <Icon name="hand" size="xs" />
@@ -340,19 +349,25 @@ function ScreenKeys() {
   );
 }
 
-function useBrowsingNow(sessionId: string | null): boolean {
+function useBrowsingNow(sessionId: string | null, sessionBrowsing: boolean): boolean {
   const messages = useStore(useChatStores().chat.$chat).messages;
   const tasks = useTasks({ sessionId }).data?.tasks ?? [];
   const cantStart = useChromeCantStart();
-  return cloudComputerUse(messages, tasks).now && !cantStart;
+  return (sessionBrowsing || cloudComputerUse(messages, tasks).now) && !cantStart;
 }
 
-function OnScreen({ expanded }: { expanded: boolean }) {
+function OnScreen({
+  expanded,
+  browsingNow: sessionBrowsing,
+}: {
+  expanded: boolean;
+  browsingNow: boolean;
+}) {
   const engine = useEngine();
   const screen = useScreenStore();
   const state = useStore(screen.$screen);
   const asked = waitsForRep(state, useNewestReply());
-  const browsingNow = useBrowsingNow(state.sessionId);
+  const browsingNow = useBrowsingNow(state.sessionId, sessionBrowsing);
   return (
     <>
       {pictureOf(state) !== "page" && (state.pageTitle || state.pageUrl) && (

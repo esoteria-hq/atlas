@@ -113,3 +113,137 @@ it("a chat left while its browser opened says Opening again on coming back, then
   expect(screen.$screen.get()).toMatchObject({ opening: false, watching: true });
   screen.stop();
 });
+
+it("a computer.update for another task while Take over or Hand back waits does not drop the control result", async () => {
+  let told: (event: { session_id: string; payload: ComputerUpdatePayload }) => void = () =>
+    undefined;
+  const controlCalls: { method: string; answer: (result: unknown) => void }[] = [];
+  const engine = {
+    on: (name: string, handler: typeof told) => {
+      if (name === "computer.update") told = handler;
+      return () => undefined;
+    },
+    onState: () => () => undefined,
+    request: (method: string) =>
+      Promise.resolve(method === "screen.state" ? READ : { endings: [], computer: null }),
+    once: (method: string) => {
+      const deferred = later<{ result: unknown }>();
+      controlCalls.push({ method, answer: (result) => deferred.settle({ result }) });
+      return deferred.promise;
+    },
+  } as unknown as EngineClient;
+  const screen = createScreen(engine, createSidePane());
+  screen.follow("chat");
+  await settled();
+  told({
+    session_id: "chat",
+    payload: {
+      state: "ready",
+      text: "",
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
+      browser: "atlas_chrome",
+      task_id: "task-1",
+    },
+  });
+
+  const taking = screen.takeOver();
+  expect(screen.$screen.get().pending).toBe("takeOver");
+  told({
+    session_id: "chat",
+    payload: {
+      state: "ready",
+      text: "",
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
+      browser: "atlas_chrome",
+      task_id: "task-2",
+    },
+  });
+  controlCalls.shift()?.answer({ holder: "rep", task_id: "task-1" });
+  await taking;
+  expect(screen.$screen.get()).toMatchObject({ holder: "user", pending: null });
+
+  const handing = screen.handBack();
+  expect(screen.$screen.get().pending).toBe("handBack");
+  told({
+    session_id: "chat",
+    payload: {
+      state: "ready",
+      text: "",
+      route: "cloud",
+      held_by: "user",
+      lifecycle: "ready",
+      browser: "atlas_chrome",
+      task_id: "task-3",
+    },
+  });
+  controlCalls.shift()?.answer({ holder: "atlas", continuation: "not_requested" });
+  await handing;
+  expect(screen.$screen.get()).toMatchObject({ holder: "atlas", pending: null });
+  screen.stop();
+});
+
+it("a Screen read begun before Take over, answered after it, cannot snap holder or watching back", async () => {
+  let told: (event: { session_id: string; payload: ComputerUpdatePayload }) => void = () =>
+    undefined;
+  let connection: (state: string) => void = () => undefined;
+  const reads: { answer: (read: Partial<ScreenStateResult>) => void }[] = [];
+  const calls: { answer: (result: unknown) => void }[] = [];
+  const engine = {
+    on: (name: string, handler: typeof told) => {
+      if (name === "computer.update") told = handler;
+      return () => undefined;
+    },
+    onState: (handler: typeof connection) => {
+      connection = handler;
+      return () => undefined;
+    },
+    request: (method: string) => {
+      if (method !== "screen.state") return Promise.resolve({ endings: [], computer: null });
+      const read = later<ScreenStateResult>();
+      reads.push({ answer: (answer) => read.settle({ ...READ, ...answer }) });
+      return read.promise;
+    },
+    once: () => {
+      const deferred = later<{ result: unknown }>();
+      calls.push({ answer: (result) => deferred.settle({ result }) });
+      return deferred.promise;
+    },
+  } as unknown as EngineClient;
+  const screen = createScreen(engine, createSidePane());
+  screen.follow("chat");
+  reads.shift()?.answer({});
+  await settled();
+  told({
+    session_id: "chat",
+    payload: {
+      state: "ready",
+      text: "",
+      route: "cloud",
+      held_by: "atlas",
+      lifecycle: "ready",
+      browser: "atlas_chrome",
+      task_id: "pane-task",
+    },
+  });
+  const showing = screen.showBrowser();
+  calls.shift()?.answer({ holder: "atlas", message_id: null, continuation: "not_requested" });
+  await showing;
+  expect(screen.$screen.get().watching).toBe(true);
+
+  connection("open");
+  const staleRead = reads.at(-1);
+  const taking = screen.takeOver();
+  calls.shift()?.answer({ holder: "rep", task_id: "pane-task" });
+  await taking;
+  expect(screen.$screen.get()).toMatchObject({ holder: "user", watching: false, inWindow: true });
+
+  staleRead?.answer({ holder: "atlas", shown: true });
+  await settled();
+
+  expect(screen.$screen.get()).toMatchObject({ holder: "user", watching: false, inWindow: true });
+  screen.stop();
+});
