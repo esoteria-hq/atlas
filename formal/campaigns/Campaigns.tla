@@ -384,7 +384,14 @@ Next ==
     \/ InstantlyFinishes \/ Finish
     \/ Restart
 
-Spec == Init /\ [][Next]_vars
+Fair ==
+    /\ \A o \in Ops :
+        /\ WF_vars(Checked(o) \/ Leaves(o) \/ Answer(o))
+        /\ SF_vars(Takes(o) \/ RefusesIt(o) \/ CutOff(o))
+    /\ \A e \in Emails : WF_vars(Look(e))
+    /\ WF_vars(InstantlyPauses \/ PauseFails)
+
+Spec == Init /\ [][Next]_vars /\ Fair
 
 -----------------------------------------------------------------------------
 (* What the user is promised.                                              *)
@@ -397,4 +404,10 @@ NothingLeavesAfterPause == staleOut = {}
 \* Each person gets each campaign email at most once, through retries, Try again, Atlas looking
 \* for a send it couldn't confirm, and restarts.
 SentOnce == \A e \in Emails : delivered[e] <= 1
+
+\* Every unknown campaign email is eventually resolved to sent or failed by looking in Sent.
+UnknownEmailResolves == \A e \in Emails : (card[e] = "unknown") ~> (card[e] \in {"sent", "failed"})
+
+\* Every sending campaign card eventually leaves `sending` once transient 429s subside.
+SendingCardSettles == \A o \in Ops : (card[o] = "sending") ~> (card[o] # "sending")
 =============================================================================

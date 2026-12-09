@@ -10,7 +10,7 @@ import { TaskCosts } from "./TaskCosts";
 import { TaskTodos } from "./TaskTodos";
 import { CampaignProgress } from "./CampaignProgress";
 import { DidItGoThrough } from "../cards/DidItGoThrough";
-import { TaskQuestionCard } from "../cards/WorkAsks";
+import { TaskQuestionCard } from "../cards/TaskQuestionCard";
 import { Button } from "../../components/ui/button";
 import { useTasks } from "./use-tasks";
 import { attempt } from "../../lib/attempt";

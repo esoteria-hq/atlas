@@ -13,6 +13,8 @@ import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
 
+export const ADD_ACCOUNT = "add-account";
+
 /** On: reading. Need: it stopped and needs the user. Off: not connected. Unavailable: this Atlas
  * hasn't switched it on. */
 export type ConnectorStatus = "on" | "need" | "off" | "unavailable";

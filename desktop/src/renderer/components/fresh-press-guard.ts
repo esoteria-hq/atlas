@@ -1,5 +1,6 @@
 // A key that acts takes only a fresh press
 // (docs/adr/2026-11-12-a-key-that-acts-takes-only-a-fresh-press.md).
+import { useEffect } from "react";
 
 const PRESSABLE =
   'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"], input[type="checkbox"], input[type="radio"], input[type="submit"], input[type="button"]';
@@ -107,4 +108,9 @@ function release(win: Window) {
   if (held.count > 0) return;
   held.remove();
   guarded.delete(win);
+}
+
+/** Keeps the fresh-press guard active on `window` for the mounted tree. */
+export function useGuardKeys(): void {
+  useEffect(() => guardKeys(window), []);
 }

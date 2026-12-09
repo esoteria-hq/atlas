@@ -5,7 +5,7 @@ import { atom, type WritableAtom } from "nanostores";
 import { useRef } from "react";
 import { afterEach, expect, it } from "vitest";
 import { useKeepPlace } from "../../src/renderer/app/shell/keep-place";
-import { back, navigate, navInit, type NavState } from "../../src/renderer/app/shell/nav-stack";
+import { back, navigate, navInit, type NavState } from "../../src/renderer/lib/nav-stack";
 
 function Window({ $nav, $drawn }: { $nav: WritableAtom<NavState>; $drawn: WritableAtom<boolean> }) {
   const main = useRef<HTMLElement>(null);

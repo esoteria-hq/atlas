@@ -1,0 +1,19 @@
+{
+  "sync": "d6ae77edf7e2d3ce34fc40734532ef59ba855f86",
+  "skill": "formal-terminal-sandbox",
+  "covers": {
+    "cloud_computer/cloud_computer/terminal_sandbox.py": {
+      "InHome.home": "f6fcd0197241e2f8",
+      "InHome.binds": "eb70fc7c3393591f",
+      "OldFolders.home": "bd192b9f9fb00b40",
+      "OldFolders.binds": "14c84f72ff7984d5",
+      "clean_environment": "50f8d03eb1165d01",
+      "SeenLogins.descriptors": "87268c8bb2c5dd7c",
+      "seen_logins": "4be73c7c73a08e6c",
+      "_coding_job_logins": "eda4ba8e81b1a21e",
+      "_home_bound_over": "665609d67dcf2b73",
+      "sandbox_arguments": "04a39bb30db32ec8",
+      "app_arguments": "ffe7081ca95eff65"
+    }
+  }
+}

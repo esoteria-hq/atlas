@@ -2,7 +2,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/TrailScreen.tsx `open`.
 import type { Link } from "../../api/trail";
 import type { Section } from "./nav";
-import type { NavOpts } from "./nav-stack";
+import type { NavOpts } from "../../lib/nav-stack";
 import { useNavigator } from "../../store/nav";
 
 export const trailIdOfFile = (fileId: string) => `f:${fileId}`;

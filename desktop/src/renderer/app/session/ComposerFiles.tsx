@@ -13,7 +13,7 @@ import {
   pastedFiles,
   sizeOf,
   WHAT_ATLAS_TAKES,
-} from "./extras-words";
+} from "../../lib/extras-words";
 
 export interface MessageFiles {
   files: File[];

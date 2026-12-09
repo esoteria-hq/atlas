@@ -90,8 +90,8 @@ export class ComposeController extends ComposeBase {
       },
       newPressId: ports.newPressId,
       refusal: ports.refusal,
-      beadAtKeyDown: ports.beadAtKeyDown,
-      teach: ports.teach,
+      ...(ports.beadAtKeyDown && { beadAtKeyDown: ports.beadAtKeyDown }),
+      ...(ports.teach && { teach: ports.teach }),
       onTakeEnded: (end) => {
         this.letGo();
         const phase = this.phase;
@@ -199,7 +199,7 @@ export class ComposeController extends ComposeBase {
       this.ports.resetGesture();
       clearTimeout(phase.still);
       phase.still = setTimeout(() => {
-        phase.still = undefined;
+        delete phase.still;
         if (this.phase === phase) this.showWorking(phase);
       }, STILL_MS);
       this.showWorking(phase);
@@ -228,12 +228,12 @@ export class ComposeController extends ComposeBase {
     if (stood?.kind === "answer") clearTimeout(stood.tabTimer);
     this.phase = {
       kind: "listening",
-      under,
+      ...(under !== undefined && { under }),
       inAtlas: atlasInFront && stood === undefined,
-      over,
+      ...(over !== undefined && { over }),
       ...(over?.card && { saidTo: over.card.revision }),
       ...(stood && { stood }),
-      context: stood?.context,
+      ...(stood?.context !== undefined && { context: stood.context }),
     };
     stood?.timer.pause();
     this.syncKeys();
@@ -249,7 +249,7 @@ export class ComposeController extends ComposeBase {
       text,
       app,
       inAtlas: phase.kind === "listening" && phase.inAtlas,
-      context: phase.kind === "listening" ? phase.context : undefined,
+      ...(phase.kind === "listening" && phase.context !== undefined && { context: phase.context }),
       follow,
     });
   }
@@ -344,9 +344,10 @@ export class ComposeController extends ComposeBase {
     working.app = capture.app ?? app;
     const selectionTarget = capture.selectionTarget ?? capture.target;
     if (selectionTarget && !capture.selection) {
-      capture.selection = await this.ports.helper
+      const selection = await this.ports.helper
         .captureSelection(selectionTarget)
         .catch(() => undefined);
+      if (selection !== undefined) capture.selection = selection;
       if (this.phase !== working) return STOPPED;
     }
     working.context = Promise.resolve(capture);
@@ -422,13 +423,13 @@ export class ComposeController extends ComposeBase {
     );
     if (this.phase !== working) return STOPPED;
     if (!taken) {
-      working.dropWords = undefined;
+      delete working.dropWords;
       handOver.drop();
       return null;
     }
     const outcome = await within(handOver.outcome, ANSWER_MS);
     if (this.phase !== working) return STOPPED;
-    working.dropWords = undefined;
+    delete working.dropWords;
     if (!outcome) {
       handOver.drop();
       return this.failWith(NOTICES.failed);
@@ -623,7 +624,7 @@ export class ComposeController extends ComposeBase {
         revise: (id, words, revision) => this.ports.engine.revise(id, words, revision),
         value: (id, figure) => this.ports.engine.value(id, figure),
         onChange: (listener) => this.ports.engine.onCardChange(listener),
-        onReach: this.ports.engine.onReach,
+        ...(this.ports.engine.onReach && { onReach: this.ports.engine.onReach }),
         show: () => this.showAnswer(),
         cue: (kind) => this.ports.capsule.cue(kind),
         settled: (words) => {

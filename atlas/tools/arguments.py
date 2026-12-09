@@ -75,8 +75,12 @@ def _whole(value: object) -> int | None:
         return None
     if isinstance(value, float) and value.is_integer():
         return int(value)
-    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-        return int(value)
+    if isinstance(value, str):
+        stripped = value.strip()
+        body = stripped[1:] if stripped.startswith("-") else stripped
+        if body.isascii() and body.isdigit():
+            return int(stripped)
+        return None
     return value if isinstance(value, int) else None
 
 

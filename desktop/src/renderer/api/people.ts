@@ -1,6 +1,7 @@
 // The user's people, one record each, as the pages that name people read them (ported from old
 // Atlas
 // apps/desktop/src/renderer/lib/rolodex.ts).
+import { useEffect } from "react";
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Relationship as PageRelationship } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
@@ -166,4 +167,9 @@ export function peopleQuery(sources: Pick<AtlasSources, "people">, named: readon
     enabled: asked.length > 0,
     ...followed("rolodex"),
   });
+}
+
+/** Keeps people reads fresh when `engine` announces changes. */
+export function useReadPeopleOnChange(engine: EngineClient, queries: QueryClient): void {
+  useEffect(() => readPeopleAgainOnChange(engine, queries), [engine, queries]);
 }

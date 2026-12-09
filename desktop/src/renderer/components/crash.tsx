@@ -7,17 +7,17 @@ export class CrashBoundary extends Component<
   { children: ReactNode; label: string },
   { crashed: boolean }
 > {
-  state = { crashed: false };
+  override state = { crashed: false };
 
   static getDerivedStateFromError(): { crashed: boolean } {
     return { crashed: true };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo): void {
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(`[atlas] ${this.props.label} crashed:`, error, info.componentStack);
   }
 
-  render(): ReactNode {
+  override render(): ReactNode {
     return this.state.crashed ? <CrashCard /> : this.props.children;
   }
 }

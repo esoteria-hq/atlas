@@ -1,5 +1,5 @@
 // Sets of card kinds, each read from the engine's facts about every kind (`KIND_FACTS`).
-import { type ApprovalKind, type CardKindFacts, KIND_FACTS } from "../../../contract/generated";
+import { type ApprovalKind, type CardKindFacts, KIND_FACTS } from "../contract/generated";
 
 const isKind = (key: string): key is ApprovalKind => Object.hasOwn(KIND_FACTS, key);
 

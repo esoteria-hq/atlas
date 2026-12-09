@@ -10,7 +10,7 @@ import { OutOfDateNote, useOutOfDate } from "../../components/out-of-date";
 import { ReadFailed, Skeleton } from "../../components/page";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { CARD, Group, NOTE, Row, ROWS, VALUE } from "./settings-parts";
 
 export function InviteTab() {

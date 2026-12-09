@@ -10,7 +10,7 @@ import { computerWord } from "../../lib/platform";
 import { useNavigator } from "../../store/nav";
 import type { AtlasPlace, SavedComputer } from "../../../shared/where-atlas-runs";
 import { ConnectByCode } from "../where-atlas-runs";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { CARD, Group, NOTE, NotReady, Row, ROWS, VALUE } from "./settings-parts";
 
 /** The computer Atlas runs on, as its row names it. */

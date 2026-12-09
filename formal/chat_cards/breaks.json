@@ -149,5 +149,31 @@
       ]
     ],
     "fails": "WokenWithItsOutcome"
+  },
+  {
+    "name": "a retried email found in Sent never settles out of sending",
+    "code": "checked_sends.before_trying missing the already-sent settlement branch: a retried email stays stuck in sending forever",
+    "edits": [
+      [
+        "LooksFirst ==\n    /\\ starting > 0",
+        "LooksFirst ==\n    /\\ FALSE /\\ starting > 0"
+      ]
+    ],
+    "fails": "SendingCardSettles"
+  },
+  {
+    "name": "a going turn stalls without reading outcomes or finishing",
+    "code": "a turn left going without calling the model or calling turn_ended: waking outcomes stay unreported forever",
+    "edits": [
+      [
+        "TurnCalls ==\n    /\\ turn = \"going\"",
+        "TurnCalls ==\n    /\\ FALSE /\\ turn = \"going\""
+      ],
+      [
+        "TurnEnds ==\n    /\\ turn = \"going\"",
+        "TurnEnds ==\n    /\\ FALSE /\\ turn = \"going\""
+      ]
+    ],
+    "fails": "WakingOutcomeEventuallyHeard"
   }
 ]

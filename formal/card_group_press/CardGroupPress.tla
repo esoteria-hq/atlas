@@ -259,7 +259,29 @@ Next ==
     \/ Restart
     \/ ForgetEverything
 
-Spec == Init /\ [][Next]_vars
+PressStep(p) ==
+    \/ \E c \in Cards, alike \in SUBSET Cards : Decide(p, c, alike)
+    \/ \E c \in Cards : Leave(p, c)
+    \/ Pressed(p)
+    \/ EndPress(p)
+
+CardSettles(c) == \E w \in BOOLEAN : Settle(c, w)
+
+Fair ==
+    /\ \A p \in Presses : WF_vars(PressStep(p))
+    /\ \A c \in Cards : WF_vars(CardSettles(c))
+
+Spec == Init /\ [][Next]_vars /\ Fair
+
+\* Liveness: every begun press finishes (wakes or is forgotten on restart), and every waking
+\* settled outcome reaches the chat unless Forget everything deletes it or Try again supersedes it.
+PressResolves ==
+    \A p \in Presses : (pstate[p] \in {"deciding", "waiting"}) ~> (pstate[p] \in {"woke", "forgotten"})
+
+WakingOutcomeDelivered ==
+    \A c \in Cards, t \in Tries :
+        (tries[c] = t /\ card[c] = "settled" /\ wakesLast[c]) ~>
+            (chatGone \/ told[c][t] > 0 \/ <<c, t>> \in news \/ tries[c] > t)
 
 -----------------------------------------------------------------------------
 (* What the user is promised.                                              *)

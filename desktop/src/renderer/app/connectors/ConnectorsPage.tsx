@@ -17,7 +17,7 @@ import {
 } from "../../api/custom-mcp";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type Connector, needsYou, useConnectors } from "../../api/connectors";
+import { ADD_ACCOUNT, type Connector, needsYou, useConnectors } from "../../api/connectors";
 import { type LineAct, Page, ReadFailed, Skeleton } from "../../components/page";
 import { useConnectorsStore } from "../../store/connectors";
 import { useNavigator } from "../../store/nav";
@@ -44,8 +44,6 @@ import { NeedsTheApp } from "../../components/needs-the-app";
 import { onTheWeb } from "../../lib/platform";
 import { DisconnectSheet, ManageSheet } from "./ManageSheet";
 import { OtherWaysIn } from "./OtherWaysIn";
-
-export const ADD_ACCOUNT = "add-account";
 
 type Sheet = { id: string; mode: "connect" | "manage" | "disconnect" | "add" } | null;
 

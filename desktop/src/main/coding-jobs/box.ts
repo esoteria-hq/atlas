@@ -52,7 +52,7 @@ export interface JobBoxPlaces {
   /** The Project folder whose side copy the job works in; none for a clone or a new project. */
   project?: ProjectGit | null;
   /** Validated relative dotfolders under HOME for a custom ACP harness (`agent === "acp"`). */
-  stateDirs?: readonly string[];
+  stateDirs?: readonly string[] | undefined;
 }
 
 /** A Mac's box for coding jobs: sandbox-exec with the job's profile (`jobBoxProfile`), or the

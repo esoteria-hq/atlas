@@ -174,7 +174,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       return;
     }
     const made = startPiece(
-      { engine, queries, refreshChats: () => void sessions.refresh() },
+      { engine, queries, refreshChats: () => sessions.refresh() },
       { kind, ratio, words, files: kind.id === "picture" ? files : [], after: again ?? undefined },
     );
     if (!made) return;
@@ -198,7 +198,7 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
       return { acted: MAKE_WORDS.changing };
     }
     const made = startPiece(
-      { engine, queries, refreshChats: () => void sessions.refresh() },
+      { engine, queries, refreshChats: () => sessions.refresh() },
       { kind: ANY, ratio: DEFAULT_RATIO, words: said, files: [] },
     );
     return made ? { acted: MAKE_WORDS.making } : false;

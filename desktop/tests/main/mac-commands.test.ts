@@ -336,7 +336,7 @@ describe.skipIf(ON_WINDOWS)("running a process", () => {
       env: { PATH: "/usr/bin:/bin" },
       seconds,
       keepBytes,
-      signal,
+      ...(signal !== undefined && { signal }),
     });
 
   it("gives what it printed, its output and errors together, and its exit code", async () => {

@@ -225,7 +225,11 @@ describe("reading a conversation", () => {
     const asked = { chat_id: "42", person: null, before: null, limit: 2 };
 
     const first = await reader()["imessage.read"]({ ...asked, cursor: null });
-    const next = await reader()["imessage.read"]({ ...asked, limit: 5, cursor: first.next_cursor });
+    const next = await reader()["imessage.read"]({
+      ...asked,
+      limit: 5,
+      cursor: first.next_cursor ?? null,
+    });
 
     expect(first.messages.map((m) => m.text)).toEqual([
       "Thursday 3pm works",

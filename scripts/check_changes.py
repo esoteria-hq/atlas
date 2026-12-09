@@ -24,6 +24,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -308,6 +309,30 @@ def _page_effect_counts(text: str) -> dict[str, int] | None:
     return whole if len(whole) == len(counts) else None
 
 
+def _desktop_unused_export_problems(root: Path, base: str, changed: set[str]) -> list[str]:
+    """Newly added exports in changed `desktop/src/` files that no other desktop file imports."""
+    if not any(
+        path.startswith("desktop/src/") and path.endswith((".ts", ".tsx")) for path in changed
+    ):
+        return []
+    script = root / "desktop/scripts/check-unused.ts"
+    if not script.is_file() or not (root / "desktop/node_modules/typescript").is_dir():
+        return []
+    bun = shutil.which("bun") or str(Path.home() / ".bun/bin/bun")
+    if not Path(bun).is_file():
+        return []
+    result = subprocess.run(
+        [bun, str(script), "--changed", base],
+        cwd=root / "desktop",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode == 0:
+        return []
+    return [line for line in result.stdout.splitlines() if line.strip()]
+
+
 def problems(root: Path, base: str | None = None) -> list[str] | None:
     """What the change in `root` since `base` (default: where it left origin/main) breaks, or
     None when there is no base to compare with."""
@@ -339,6 +364,7 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + boundary_moves.problems(
             root, lambda path: repo.old_text(base, path), changed | set(added), added, adrs
         )
+        + _desktop_unused_export_problems(root, base, changed | set(added))
     )
 
 

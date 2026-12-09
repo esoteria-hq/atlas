@@ -1,7 +1,7 @@
 // Where the main window is: the navigation stack as a store, one per window.
 import { atom, type ReadableAtom } from "nanostores";
 import { createContext, use } from "react";
-import { EVERY_PAGE, type Section } from "../app/shell/nav";
+import { RETURNABLE_SECTIONS, type Section } from "../lib/nav-places";
 import {
   back,
   canGoBack,
@@ -15,7 +15,7 @@ import {
   settle,
   swipeBack,
   swipeForward,
-} from "../app/shell/nav-stack";
+} from "../lib/nav-stack";
 
 export interface Navigator {
   $nav: ReadableAtom<NavState>;
@@ -36,15 +36,7 @@ export interface Navigator {
 // In sessionStorage, which a reload keeps and a new window starts without.
 const PLACE = "atlas.nav.place";
 
-const RETURNS_TO: ReadonlySet<string> = new Set<Section>([
-  ...EVERY_PAGE.map((page) => page.section),
-  "session",
-  "meeting",
-  "person",
-  "company",
-  "deal",
-  "topic",
-]);
+const RETURNS_TO: ReadonlySet<string> = new Set<Section>(RETURNABLE_SECTIONS);
 
 const textOrNull = (value: unknown): value is string | null =>
   value === null || typeof value === "string";

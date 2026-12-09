@@ -19,7 +19,7 @@ import { attempt } from "../../lib/attempt";
 import { useOffline } from "../../store/reach";
 import { KeySheet } from "./key-sheet";
 import { type KeyCheck, ProviderCard, ProviderList, type ProviderState } from "./provider-card";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { Group, NotReady, notSaved } from "./settings-parts";
 
 export function SpeechTab() {

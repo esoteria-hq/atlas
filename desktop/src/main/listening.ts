@@ -239,11 +239,11 @@ interface Press<Voice> {
   ready: boolean;
   queued: GestureAction[];
   phase: "listening" | "transcribing" | "recovering";
-  audio?: TakeAudio;
+  audio?: TakeAudio | undefined;
   audioClosed: boolean;
   micLive: boolean;
   /** Whether the browser turned echo cancelling on for the mic; unknown counts as off. */
-  echoCancelling?: boolean;
+  echoCancelling?: boolean | undefined;
   chunks: number;
   /** Each chunk since the tone while the press waits for its words: its loudness and length. */
   sinceTone: { loudness: number; ms: number }[];
@@ -262,13 +262,13 @@ interface Press<Voice> {
   spoke: boolean;
   /** The mic's audio since the tone, held until `TONE_ECHO_MS` of it can go out without the tone
    * heard back. */
-  toneEcho?: ArrayBuffer[];
+  toneEcho?: ArrayBuffer[] | undefined;
   started: boolean;
   latched: boolean;
   teach?: boolean;
   voice?: Voice;
   closing?: Promise<boolean>;
-  micClosed?: (drained: boolean) => void;
+  micClosed?: ((drained: boolean) => void) | undefined;
   micFailed?: boolean;
   noSpeechTimer?: ReturnType<typeof setTimeout>;
   noSpeechCapTimer?: ReturnType<typeof setTimeout>;
@@ -617,7 +617,13 @@ export class Listening<Voice extends VoiceTake = VoiceTake> {
     const audio = drained && !press.micFailed ? press.audio?.release() : undefined;
     this.ports.capsule.cue("error");
     this.settle(noticeOf(notice));
-    if (!this.press) this.ports.interrupted?.({ text: press.heard, app: press.app, notice, audio });
+    if (!this.press)
+      this.ports.interrupted?.({
+        text: press.heard,
+        app: press.app,
+        notice,
+        ...(audio !== undefined && { audio }),
+      });
   }
 
   private drop(view: CapsuleView, cue?: "cancel"): void {

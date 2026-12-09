@@ -111,8 +111,33 @@ async function pageTargets(cdpPort) {
   }
 }
 
+export const DEFAULT_LEAK_LIMITS = {
+  minMinutes: 3,
+  heapGrowthMb: 120,
+  domGrowth: 4000,
+  listenerGrowth: 2000,
+};
+
+/** Sustained growth of the post-GC per-minute floor across a multi-minute run, or an empty list. */
+export function leakProblems(summary, limits = DEFAULT_LEAK_LIMITS) {
+  const { first, last } = summary.floor ?? {};
+  if (!first || !last || last.minute - first.minute < limits.minMinutes) return [];
+  const leaks = [];
+  const heapDelta = last.heapMb - first.heapMb;
+  if (heapDelta > limits.heapGrowthMb)
+    leaks.push(`memory floor grew by ${heapDelta} MB (${first.heapMb} -> ${last.heapMb} MB, limit ${limits.heapGrowthMb} MB)`);
+  const domDelta = last.domNodes - first.domNodes;
+  if (domDelta > limits.domGrowth)
+    leaks.push(`page element floor grew by ${domDelta} (${first.domNodes} -> ${last.domNodes}, limit ${limits.domGrowth})`);
+  const listenerDelta = last.listeners - first.listeners;
+  if (listenerDelta > limits.listenerGrowth)
+    leaks.push(`listener floor grew by ${listenerDelta} (${first.listeners} -> ${last.listeners}, limit ${limits.listenerGrowth})`);
+  return leaks;
+}
+
 /** Runs Bombadil on the run's main window for `--time-limit` (10m unless given), prints what it
- * found and returns the exit status: 0 when every rule held, 2 when one broke. */
+ * found and returns the exit status: 0 when every rule held and floors stayed bounded, 2 when one
+ * broke or leaked. */
 export async function explore(state, flags, fail) {
   const refusal = exploreRefusal(state, process.platform);
   if (refusal) fail(refusal);
@@ -138,16 +163,19 @@ export async function explore(state, flags, fail) {
   const picked = pickedWindow(said);
   if (picked && !isMain(picked)) fail(`Bombadil drove ${picked}, not the main window: discard this trace`);
   if (ran.status !== 0 && ran.status !== 2) fail(`Bombadil stopped (${ran.status}):\n${said.slice(-2000)}`);
-  report(summarize(readFileSync(join(trace, "trace.jsonl"), "utf8")), trace);
-  return ran.status;
+  const summary = summarize(readFileSync(join(trace, "trace.jsonl"), "utf8"));
+  const leaks = leakProblems(summary);
+  report(summary, trace, leaks);
+  return ran.status === 2 || leaks.length ? 2 : 0;
 }
 
-function report(summary, trace) {
+function report(summary, trace, leaks = []) {
   const steps = Object.entries(summary.actions).map(([kind, n]) => `${kind} ${n}`).join(", ");
   console.log(`explore: ${summary.states} states in ${summary.minutes} min (${steps})`);
-  if (!summary.broken.length) console.log("every rule held");
+  if (!summary.broken.length && !leaks.length) console.log("every rule held");
   for (const { rule, states, firstAt, screenshot } of summary.broken)
     console.log(`broken: ${rule} in ${states} states, first at ${firstAt} s (${relative(REPO, screenshot)})`);
+  for (const leak of leaks) console.log(`leaked: ${leak}`);
   const { first, last } = summary.floor;
   console.log(
     `lowest per minute, first -> last: page elements ${first.domNodes} -> ${last.domNodes}, ` +

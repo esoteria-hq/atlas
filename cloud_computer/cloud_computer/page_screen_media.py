@@ -1,6 +1,7 @@
 """Media playback inspection and controls for Atlas's Chrome pane (`page_screen`)."""
 
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 from cloud_computer.page_screen_frames import MediaOp, MediaShown
 
@@ -69,3 +70,17 @@ def cut_to(text: str, units: int) -> str:
     if len(text.encode("utf-16-le", "surrogatepass")) <= 2 * units:
         return text
     return text.encode("utf-16-le", "surrogatepass")[: 2 * units].decode("utf-16-le", "ignore")
+
+
+def openable(url: str) -> bool:
+    """A web address the bar may open: http or https, with a host and no name or password."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return (
+        parts.scheme in ("http", "https")
+        and bool(parts.hostname)
+        and parts.username is None
+        and parts.password is None
+    )

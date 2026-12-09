@@ -6,7 +6,7 @@ export const pages = {
   home: { loads: "first-chunk", view: HomeScreen },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     home: typeof pages.home;
   }

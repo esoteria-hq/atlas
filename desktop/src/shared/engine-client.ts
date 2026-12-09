@@ -300,7 +300,7 @@ export class EngineClient {
     if (alone === undefined || "cancel" in alone)
       return this.command(method, params, send, {
         runsAgain: RUNS_AGAIN.has(method),
-        cancel: alone?.cancel,
+        ...(alone?.cancel !== undefined && { cancel: alone.cancel }),
       });
     if ("fresh" in alone) return send(new RequestKey(crypto.randomUUID()));
     return send(alone.under).catch((error: unknown) => {

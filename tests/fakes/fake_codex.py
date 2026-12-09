@@ -72,9 +72,10 @@ class Ask:
 
 @dataclass(frozen=True)
 class Own:
-    """A tool of Codex's own starts without asking (`commandExecution`)."""
+    """A tool of Codex's own starts without asking (`commandExecution`, `mcpToolCall`)."""
 
     kind: str
+    extra: Json = field(default_factory=dict[str, Any])
 
 
 @dataclass(frozen=True)
@@ -160,6 +161,11 @@ class FakeCodex:
     # While the plan is at its usage limit: when it resets (Unix seconds), and the turns it
     # holds back (None: every one).
     limit: tuple[float, Matcher | None] | None = None
+    # User extensions present in Codex's effective config (`config/read`): MCP servers, plugins,
+    # and apps from `~/.codex/config.toml` or managed layers.
+    config_mcp_servers: Json = field(default_factory=dict[str, Any])
+    config_plugins: Json = field(default_factory=dict[str, Any])
+    config_apps: Json = field(default_factory=dict[str, Any])
 
     def at_its_limit(self, resets_at: float, *, when: Matcher | None = None) -> None:
         """Put the plan at its usage limit until `plan_resets`, for the turns `when` matches
@@ -244,6 +250,17 @@ class _Server:
                 pass
             case "account/read":
                 self._reply(asked, {"account": self._account(), "requiresOpenaiAuth": True})
+            case "config/read":
+                self._reply(
+                    asked,
+                    {
+                        "config": {
+                            "mcp_servers": dict(self._fake.config_mcp_servers),
+                            "plugins": dict(self._fake.config_plugins),
+                            "apps": dict(self._fake.config_apps),
+                        }
+                    },
+                )
             case "thread/start":
                 self._started.thread = params
                 self._reply(asked, {"thread": {"id": "thread-1"}, "model": MODEL})
@@ -347,7 +364,7 @@ class _Server:
                     case Ask():
                         self._started.asked[part.method] = await self._ask(part.method, part.params)
                     case Own():
-                        item = {"type": part.kind, "id": f"item_{next(_ids)}"}
+                        item = {"type": part.kind, "id": f"item_{next(_ids)}", **part.extra}
                         self._tell("item/started", {**ids, "item": item})
             usage = {"inputTokens": 1200, "cachedInputTokens": 300, "outputTokens": 40}
             self._tell("thread/tokenUsage/updated", {**ids, "tokenUsage": {"last": usage}})

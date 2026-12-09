@@ -379,6 +379,7 @@ export function testComputer(
   const exported = Object.entries(pretend)
     .map(([name, value]) => `export ${name}=${quoted(value)}; `)
     .join("");
+  const builtBox = box?.({ home, scratch });
   const ports: CodingJobPorts = {
     home,
     shell: (command) => {
@@ -396,7 +397,7 @@ export function testComputer(
       SSH_AUTH_SOCK: join(scratch, "agent.sock"),
       ...env,
     },
-    ...(box ? { box: box({ home, scratch }) } : {}),
+    ...(builtBox ? { box: builtBox } : {}),
     openCode: () => Promise.resolve(openCode),
     cloneUrl: (repo) => join(github, `${repo.split("/")[1]}.git`),
     offLimits: offLimitsOn(home, [join(home, ".atlas"), join(home, CODING_JOBS_FOLDER)], home),

@@ -194,7 +194,7 @@ prepared it), then "In" the account only when the engine names one (`acts_from`;
 From line); a kind's own warnings sit in its body (`card-parts.tsx` `Warnings`). Its face (`card-faces.tsx` `faceOf`) is
 chosen by its kind, a switch tsc checks covers every kind, never by which body field is set, and
 any set of kinds the app needs is read from the engine's facts about each kind (`KIND_FACTS` in the
-generated contract, from `atlas.card_kinds`; `approvals/kind-facts.ts` `kindsWhere`), never written
+generated contract, from `atlas.card_kinds`; `shared/card-kind-facts.ts` `kindsWhere`), never written
 by hand. A yes or no goes at once, with no Undo
 (`store/voice.ts` `undoFor` is 0 for an approval card); a verb that lands as its card leaves the
 screen is finished through the window's decide (`finishOffScreen`, `setDecideOffScreen`), which

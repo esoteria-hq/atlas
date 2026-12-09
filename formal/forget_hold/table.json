@@ -1,0 +1,42 @@
+{
+  "holds": [
+    {"nonBlank":false,"wordedMatch":false,"topicMatch":false,"holds":false},
+    {"nonBlank":false,"wordedMatch":false,"topicMatch":true,"holds":false},
+    {"nonBlank":false,"wordedMatch":true,"topicMatch":false,"holds":false},
+    {"nonBlank":false,"wordedMatch":true,"topicMatch":true,"holds":false},
+    {"nonBlank":true,"wordedMatch":false,"topicMatch":false,"holds":false},
+    {"nonBlank":true,"wordedMatch":false,"topicMatch":true,"holds":true},
+    {"nonBlank":true,"wordedMatch":true,"topicMatch":false,"holds":true},
+    {"nonBlank":true,"wordedMatch":true,"topicMatch":true,"holds":true}
+  ],
+  "fileHolds": [
+    {"readable":false,"textMatches":false,"fileHolds":true,"copiesHold":true},
+    {"readable":false,"textMatches":true,"fileHolds":true,"copiesHold":true},
+    {"readable":true,"textMatches":false,"fileHolds":false,"copiesHold":false},
+    {"readable":true,"textMatches":true,"fileHolds":true,"copiesHold":true}
+  ],
+  "purgeFile": [
+    {"readable":false,"hasOutside":false,"reconcileOk":false,"anyLineHeld":false,"rewrites":false},
+    {"readable":false,"hasOutside":false,"reconcileOk":false,"anyLineHeld":true,"rewrites":false},
+    {"readable":false,"hasOutside":false,"reconcileOk":true,"anyLineHeld":false,"rewrites":false},
+    {"readable":false,"hasOutside":false,"reconcileOk":true,"anyLineHeld":true,"rewrites":false},
+    {"readable":false,"hasOutside":true,"reconcileOk":false,"anyLineHeld":false,"rewrites":false},
+    {"readable":false,"hasOutside":true,"reconcileOk":false,"anyLineHeld":true,"rewrites":false},
+    {"readable":false,"hasOutside":true,"reconcileOk":true,"anyLineHeld":false,"rewrites":false},
+    {"readable":false,"hasOutside":true,"reconcileOk":true,"anyLineHeld":true,"rewrites":false},
+    {"readable":true,"hasOutside":false,"reconcileOk":false,"anyLineHeld":false,"rewrites":false},
+    {"readable":true,"hasOutside":false,"reconcileOk":false,"anyLineHeld":true,"rewrites":false},
+    {"readable":true,"hasOutside":false,"reconcileOk":true,"anyLineHeld":false,"rewrites":false},
+    {"readable":true,"hasOutside":false,"reconcileOk":true,"anyLineHeld":true,"rewrites":true},
+    {"readable":true,"hasOutside":true,"reconcileOk":false,"anyLineHeld":false,"rewrites":false},
+    {"readable":true,"hasOutside":true,"reconcileOk":false,"anyLineHeld":true,"rewrites":false},
+    {"readable":true,"hasOutside":true,"reconcileOk":true,"anyLineHeld":false,"rewrites":false},
+    {"readable":true,"hasOutside":true,"reconcileOk":true,"anyLineHeld":true,"rewrites":false}
+  ],
+  "forgetAll": [
+    {"userReadable":false,"memReadable":false,"empties":false},
+    {"userReadable":false,"memReadable":true,"empties":false},
+    {"userReadable":true,"memReadable":false,"empties":false},
+    {"userReadable":true,"memReadable":true,"empties":true}
+  ]
+}

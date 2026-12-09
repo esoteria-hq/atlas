@@ -10,7 +10,8 @@ import os
 import re
 import sys
 from contextlib import closing
-from datetime import UTC, datetime as moment
+from datetime import UTC
+from datetime import datetime as moment
 from pathlib import Path
 
 import yaml
@@ -18,7 +19,9 @@ import yaml
 from atlas import config
 from atlas.api.contracts.page_suggestions import PageSubject, SuggestedPage
 from atlas.api.page_grounds import ground_of
-from atlas.api.page_suggestions import _key  # pyright: ignore[reportPrivateUsage] - the engine's own key, so the page reads what is kept
+from atlas.api.page_suggestions import (
+    _key,  # pyright: ignore[reportPrivateUsage] - the engine's own key, so the page reads what is kept
+)
 from atlas.store import db, page_suggestions
 from atlas.store import rolodex_pages as pages
 from atlas.store.page_suggestions import Suggestion
@@ -37,9 +40,21 @@ NAME = "Arjun Kapoor"
 NOTE = "raw/2026/11/nda-revised.md"
 TIES = ["priya-shah", "dana-kim", "raj-mehta", "sam-lee", "lena-park", "tom-reyes"]
 ASKS = [
-    Suggestion("search", "Find Arjun's revised NDA of 24 June", "Find Arjun's revised NDA of 24 June."),
-    Suggestion("doc", "Brief me on the tightened BaseThesis NDA", "Brief me on the tightened BaseThesis NDA."),
-    Suggestion("mail", "Draft answers to Arjun's comments", "Draft answers to Arjun's comments on the NDA."),
+    Suggestion(
+        "search",
+        "Find Arjun's revised NDA of 24 June",
+        "Find Arjun's revised NDA of 24 June.",
+    ),
+    Suggestion(
+        "doc",
+        "Brief me on the tightened BaseThesis NDA",
+        "Brief me on the tightened BaseThesis NDA.",
+    ),
+    Suggestion(
+        "mail",
+        "Draft answers to Arjun's comments",
+        "Draft answers to Arjun's comments on the NDA.",
+    ),
 ]
 
 
@@ -101,7 +116,10 @@ def text_of(top: dict[str, object]) -> str:
 
 
 top["overview"] = {
-    "who": "Arjun is Co-Founder and Director of BaseThesis Labs, who signs your research agreement.",
+    "who": (
+        "Arjun is Co-Founder and Director of BaseThesis Labs, "
+        "who signs your research agreement."
+    ),
     "standing": [
         {"move": "user", "text": "He sent a tightened NDA on 24 June and waits on your comments."}
     ],

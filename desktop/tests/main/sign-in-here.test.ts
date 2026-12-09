@@ -52,7 +52,7 @@ describe("signing in on this computer", () => {
   it("is offered only for an Atlas this computer's installer set up", async () => {
     for (const changes of [
       { installedHere: () => false },
-      { connection: () => ({ ...OWN, selfHosted: undefined }) },
+      { connection: () => ({ serverUrl: OWN.serverUrl, token: OWN.token }) },
       { connection: () => null },
       { platform: "freebsd" as const },
     ]) {

@@ -17,7 +17,7 @@ import { useSources } from "../../api/sources";
 import { PictureViewer, type ViewedPicture, usePicture } from "../files/PictureViewer";
 import { isPictureNamed, viewedPicture } from "../files/viewed-pictures";
 import { Bubble, ReactionPill } from "./bubble";
-import { drawsPicture, sizeOf } from "./extras-words";
+import { drawsPicture, sizeOf } from "../../lib/extras-words";
 import { MessageEditor } from "./MessageEditor";
 import { usePaneToggle, useSessionId } from "../side-pane/pane-toggle";
 import { usePaneShowing } from "../../store/side-pane";

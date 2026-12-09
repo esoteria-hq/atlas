@@ -1,0 +1,112 @@
+# Autonomous outer loop for Gardener debt ratchets and Bombadil exploration failures.
+# Runs on manual dispatch, when a maintainer adds the `autofix` label to a Gardener/Explore
+# issue, or automatically after `gardener`/`explore` completes when `vars.AUTONOMOUS_FIX == 'on'`.
+name: autonomous-fix
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Autofix mode
+        type: choice
+        options:
+          - deterministic
+          - gardener
+          - explore
+        default: deterministic
+      slice:
+        description: Optional debt slice hint for gardener mode
+        type: string
+        default: ""
+      explore_run_id:
+        description: Failed explore workflow run id to download evidence from
+        type: string
+        default: ""
+      dry_run:
+        description: Print plan without opening a PR
+        type: boolean
+        default: true
+  issues:
+    types: [labeled]
+  workflow_run:
+    workflows: [gardener, explore]
+    types: [completed]
+
+concurrency:
+  group: autonomous-fix-${{ inputs.mode || github.event.workflow_run.name || 'issue' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: read
+
+jobs:
+  autofix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && github.event.label.name == 'autofix' &&
+        (github.event.issue.title == 'Weekly Gardener report' ||
+         github.event.issue.title == 'Bombadil exploration failed on main')) ||
+      (github.event_name == 'workflow_run' && vars.AUTONOMOUS_FIX == 'on' &&
+        (github.event.workflow_run.name == 'gardener' ||
+         (github.event.workflow_run.name == 'explore' &&
+          github.event.workflow_run.conclusion == 'failure')))
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39
+      - run: uv sync --locked
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      - uses: ./.github/actions/desktop-packages
+      - name: download explore evidence when reproducing
+        if: >-
+          inputs.explore_run_id != '' ||
+          (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'explore')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.explore_run_id || github.event.workflow_run.id }}
+        run: |
+          mkdir -p .verify/explore-download
+          gh run download "$RUN_ID" -n explore-evidence -D .verify/explore-download || true
+      - name: run autonomous outer loop
+        env:
+          GH_TOKEN: ${{ secrets.AUTONOMOUS_PR_TOKEN || github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODE_INPUT: ${{ inputs.mode }}
+          SLICE_INPUT: ${{ inputs.slice }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          WF_NAME: ${{ github.event.workflow_run.name }}
+        run: |
+          git config user.name "atlas-gardener[bot]"
+          git config user.email "atlas-gardener[bot]@users.noreply.github.com"
+          mode="$MODE_INPUT"
+          if [ -z "$mode" ]; then
+            if [ "$EVENT_NAME" = "issues" ] && [ "$ISSUE_TITLE" = "Bombadil exploration failed on main" ]; then
+              mode="explore"
+            elif [ "$WF_NAME" = "explore" ]; then
+              mode="explore"
+            elif [ -n "$ANTHROPIC_API_KEY" ]; then
+              mode="gardener"
+            else
+              mode="deterministic"
+            fi
+          fi
+          flags="--mode $mode --open-pr"
+          if [ "$DRY_RUN" = "true" ]; then
+            flags="$flags --dry-run"
+          fi
+          if [ -n "$SLICE_INPUT" ]; then
+            flags="$flags --slice $SLICE_INPUT"
+          fi
+          if [ "$mode" = "explore" ]; then
+            flags="$flags --explore-dir .verify/explore-download"
+          fi
+          # shellcheck disable=SC2086
+          uv run python scripts/autonomous_fix.py $flags

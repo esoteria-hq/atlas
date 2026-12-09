@@ -1,0 +1,20 @@
+{
+  "$schema": "../desktop/node_modules/oxlint/configuration_schema.json",
+  "env": {
+    "es2022": true,
+    "browser": true,
+    "node": true
+  },
+  "rules": {
+    "no-empty": "error",
+    "no-useless-assignment": "error"
+  },
+  "overrides": [
+    {
+      "files": ["cloud_computer/in_page/**/*.js", "tests/pages/**/*.js"],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    }
+  ]
+}

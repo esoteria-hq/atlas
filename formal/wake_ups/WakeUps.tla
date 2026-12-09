@@ -534,7 +534,11 @@ Next ==
     \/ ChatDeletionHandsBack
     \/ Restart
 
-Spec == Init /\ [][Next]_vars
+Fair ==
+    /\ WF_vars(ChatDeletionHandsBack)
+    /\ WF_vars(WakeUpAdmitted)
+
+Spec == Init /\ [][Next]_vars /\ Fair
 
 -----------------------------------------------------------------------------
 (* What the user is promised.                                              *)
@@ -576,6 +580,12 @@ NothingWaitsInACircle ==
         /\ a # b
         /\ status[a] \in {"ready", "orphan"} /\ status[b] \in {"ready", "orphan"}
         /\ Holds(a, b) /\ Holds(b, a)
+
+\* A deleted chat always finishes handing back its checks so none stay stranded in `handBack`.
+DeletedChatHandsBack == (handBack # {}) ~> (handBack = {})
+
+\* An email the Decision model approved never sits in `pending` forever.
+ApprovedEmailAdmitted == (eRow = "pending" /\ eSaid = "yes") ~> (eRow # "pending")
 
 -----------------------------------------------------------------------------
 (* The user's flow, drawn in flow/ (flow/Flow.cfg's ACTION_CONSTRAINT).     *)

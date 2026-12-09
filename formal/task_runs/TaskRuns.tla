@@ -468,7 +468,18 @@ Next ==
     \/ Crash
     \/ StartUp
 
-Spec == Init /\ [][Next]_vars
+Fair ==
+    /\ WF_vars(StartUp)
+    /\ WF_vars(LeaseRunsOut)
+    /\ WF_vars(Claim)
+    /\ WF_vars(CardSettles)
+    /\ \A r \in Runs :
+        WF_vars(
+            ReconcileWaits(r) \/ ReconcileClears(r) \/ ReconcileRaises(r)
+            \/ RunBegins(r) \/ RunEnds(r) \/ RunRecorded(r)
+        )
+
+Spec == Init /\ [][Next]_vars /\ Fair
 
 \* The user-flow chart's VIEW (flow/Flow.cfg): the runs' own records (how each ended) never
 \* change where the task goes, so states that differ only there are drawn as one.
@@ -489,4 +500,10 @@ StopStaysStopped == userStopped => status = "stopped" /\ stopReq
 NothingOwnsIdleWork ==
     /\ up => \A r \in Runs : ending[r] = "going" => rEngine[r] = engine
     /\ status \in {"ready", "waiting", "completed", "failed"} => owner = NoEngine
+
+\* Liveness: started runs and decided cards do not stay wedged forever.
+ActiveRunsFinish ==
+    \A r \in Runs : (pc[r] \in {"reconciling", "started", "going", "ended"}) ~> (pc[r] \in {"done", "dead"})
+
+DecidedCardSettles == (card = "going") ~> (card = "settled")
 =============================================================================

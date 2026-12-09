@@ -1,4 +1,5 @@
 // Unsent words and attachments, kept on disk across navigation and update restarts.
+import { useEffect } from "react";
 import { map } from "nanostores";
 import type { DraftBridge, DraftFile } from "../../preload/drafts";
 import { keyedTimers } from "../lib/timers";
@@ -181,6 +182,11 @@ export function saveTextOnLeave(unsent: Unsent): () => void {
     document.removeEventListener("visibilitychange", hidden);
     save();
   };
+}
+
+/** Flushes unsent drafts when the window hides or unloads while mounted. */
+export function useSaveTextOnLeave(unsent: Unsent): void {
+  useEffect(() => saveTextOnLeave(unsent), [unsent]);
 }
 
 function copyFile(file: File): Promise<DraftFile> {

@@ -1,6 +1,8 @@
 // The Trail's words and order: its doors, its housekeeping and whose say-so each record went on.
 import type { DocKind } from "../../api/documents";
-import type { MonthBy, TrailPage, TrailRecord } from "../../api/trail";
+import { isQuiet, type MonthBy, type TrailPage, type TrailRecord } from "../../api/trail";
+
+export { isQuiet };
 import type { IconName } from "../../components/icon";
 import { dateIn, daysFrom } from "../../lib/time";
 import { KIND } from "../documents";
@@ -31,12 +33,6 @@ export const inTab = (record: TrailRecord, tab: TrailTab, now: Date): boolean =>
   if (tab === "answer") return record.worth === "answer";
   return typeof record.worth === "object" && record.worth.book === tab;
 };
-
-export const isQuiet = (record: TrailRecord): boolean =>
-  !record.live &&
-  !record.out &&
-  !record.worth &&
-  (record.kind === "learned" || record.kind === "did" || !!record.ack);
 
 type ByKind = NonNullable<TrailRecord["by"]>["kind"];
 

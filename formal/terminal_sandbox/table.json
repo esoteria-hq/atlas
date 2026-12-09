@@ -1,0 +1,50 @@
+{
+  "env": [
+    {"kind":"proxy","hasUserInfo":false,"hasCredQuery":false,"malformed":false,"passed":true,"accepted":true},
+    {"kind":"proxy","hasUserInfo":false,"hasCredQuery":false,"malformed":true,"passed":true,"accepted":false},
+    {"kind":"proxy","hasUserInfo":false,"hasCredQuery":true,"malformed":false,"passed":true,"accepted":false},
+    {"kind":"proxy","hasUserInfo":false,"hasCredQuery":true,"malformed":true,"passed":true,"accepted":false},
+    {"kind":"proxy","hasUserInfo":true,"hasCredQuery":false,"malformed":false,"passed":true,"accepted":false},
+    {"kind":"proxy","hasUserInfo":true,"hasCredQuery":false,"malformed":true,"passed":true,"accepted":false},
+    {"kind":"proxy","hasUserInfo":true,"hasCredQuery":true,"malformed":false,"passed":true,"accepted":false},
+    {"kind":"proxy","hasUserInfo":true,"hasCredQuery":true,"malformed":true,"passed":true,"accepted":false},
+    {"kind":"noProxy","hasUserInfo":false,"hasCredQuery":false,"malformed":false,"passed":true,"accepted":true},
+    {"kind":"noProxy","hasUserInfo":false,"hasCredQuery":false,"malformed":true,"passed":true,"accepted":true},
+    {"kind":"noProxy","hasUserInfo":false,"hasCredQuery":true,"malformed":false,"passed":true,"accepted":true},
+    {"kind":"noProxy","hasUserInfo":false,"hasCredQuery":true,"malformed":true,"passed":true,"accepted":true},
+    {"kind":"noProxy","hasUserInfo":true,"hasCredQuery":false,"malformed":false,"passed":true,"accepted":true},
+    {"kind":"noProxy","hasUserInfo":true,"hasCredQuery":false,"malformed":true,"passed":true,"accepted":true},
+    {"kind":"noProxy","hasUserInfo":true,"hasCredQuery":true,"malformed":false,"passed":true,"accepted":true},
+    {"kind":"noProxy","hasUserInfo":true,"hasCredQuery":true,"malformed":true,"passed":true,"accepted":true},
+    {"kind":"serviceSecret","hasUserInfo":false,"hasCredQuery":false,"malformed":false,"passed":false,"accepted":false},
+    {"kind":"serviceSecret","hasUserInfo":false,"hasCredQuery":false,"malformed":true,"passed":false,"accepted":false},
+    {"kind":"serviceSecret","hasUserInfo":false,"hasCredQuery":true,"malformed":false,"passed":false,"accepted":false},
+    {"kind":"serviceSecret","hasUserInfo":false,"hasCredQuery":true,"malformed":true,"passed":false,"accepted":false},
+    {"kind":"serviceSecret","hasUserInfo":true,"hasCredQuery":false,"malformed":false,"passed":false,"accepted":false},
+    {"kind":"serviceSecret","hasUserInfo":true,"hasCredQuery":false,"malformed":true,"passed":false,"accepted":false},
+    {"kind":"serviceSecret","hasUserInfo":true,"hasCredQuery":true,"malformed":false,"passed":false,"accepted":false},
+    {"kind":"serviceSecret","hasUserInfo":true,"hasCredQuery":true,"malformed":true,"passed":false,"accepted":false}
+  ],
+  "logins": [
+    {"task":"inHome","sandboxed":false,"codingJob":false,"homeBoundOver":false,"bindsAllUserLogins":true,"isolatesGitConfig":false,"hidesHomeFolders":false},
+    {"task":"inHome","sandboxed":false,"codingJob":true,"homeBoundOver":false,"bindsAllUserLogins":false,"isolatesGitConfig":true,"hidesHomeFolders":false},
+    {"task":"inHome","sandboxed":true,"codingJob":false,"homeBoundOver":true,"bindsAllUserLogins":true,"isolatesGitConfig":false,"hidesHomeFolders":false},
+    {"task":"inHome","sandboxed":true,"codingJob":true,"homeBoundOver":true,"bindsAllUserLogins":false,"isolatesGitConfig":true,"hidesHomeFolders":true},
+    {"task":"oldFolders","sandboxed":false,"codingJob":false,"homeBoundOver":false,"bindsAllUserLogins":true,"isolatesGitConfig":false,"hidesHomeFolders":false},
+    {"task":"oldFolders","sandboxed":false,"codingJob":true,"homeBoundOver":false,"bindsAllUserLogins":false,"isolatesGitConfig":true,"hidesHomeFolders":false},
+    {"task":"oldFolders","sandboxed":true,"codingJob":false,"homeBoundOver":false,"bindsAllUserLogins":true,"isolatesGitConfig":false,"hidesHomeFolders":false},
+    {"task":"oldFolders","sandboxed":true,"codingJob":true,"homeBoundOver":false,"bindsAllUserLogins":false,"isolatesGitConfig":true,"hidesHomeFolders":false}
+  ],
+  "sandbox": [
+    {"task":"inHome","hasHomeFolders":false,"bindsHomeFolders":false},
+    {"task":"inHome","hasHomeFolders":true,"bindsHomeFolders":true},
+    {"task":"oldFolders","hasHomeFolders":false,"bindsHomeFolders":false},
+    {"task":"oldFolders","hasHomeFolders":true,"bindsHomeFolders":false}
+  ],
+  "app": [
+    {"hasTaskId":false,"hasAuthorityFile":false,"allowed":false},
+    {"hasTaskId":false,"hasAuthorityFile":true,"allowed":false},
+    {"hasTaskId":true,"hasAuthorityFile":false,"allowed":false},
+    {"hasTaskId":true,"hasAuthorityFile":true,"allowed":true}
+  ]
+}

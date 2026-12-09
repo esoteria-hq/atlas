@@ -1,6 +1,6 @@
 // Drawing where Atlas browses into an element through the engine's /screen socket: a cloud
 // computer's desktop with noVNC, or Atlas's Chrome's page with the page view.
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
 import { type EngineClient, reason } from "../../api";
 import type { Screen } from "../../store/screen";
 import type { openScreenView, ScreenView } from "./screen-view";
@@ -34,8 +34,8 @@ async function openStream(
   draw({ socket, openScreenView });
 }
 
-/** Draws `picture` (nothing while null). `onView` must be stable across renders. Returns why it
- * couldn't draw, until it does, and the view drawing now. */
+/** Draws `picture` (nothing while null). Returns why it couldn't draw, until it does, and the view
+ * drawing now. */
 export function useScreenStream(
   engine: EngineClient,
   screen: Screen,
@@ -45,6 +45,9 @@ export function useScreenStream(
   { shared, onView }: { shared: boolean; onView?: (view: ScreenView) => void },
 ): { problem: string | null; view: RefObject<ScreenView | null> } {
   const view = useRef<ScreenView | null>(null);
+  const notifyView = useEffectEvent((drawn: ScreenView) => {
+    onView?.(drawn);
+  });
   const [problem, setProblem] = useState<string | null>(null);
   const { sessionId, taskId } = of;
 
@@ -69,7 +72,7 @@ export function useScreenStream(
         drawn = openScreenView(target.current, socket.url, socket.protocols);
         drawn.onClosed(again);
         view.current = drawn;
-        onView?.(drawn);
+        notifyView(drawn);
         if (shared && screen.$drawing.get() === mine) {
           mine = { sessionId, canvas: drawn.canvas };
           screen.$drawing.set(mine);
@@ -89,6 +92,6 @@ export function useScreenStream(
       view.current = null;
       if (screen.$drawing.get() === mine) screen.$drawing.set(null);
     };
-  }, [engine, screen, target, picture, sessionId, taskId, shared, onView]);
+  }, [engine, screen, target, picture, sessionId, taskId, shared]);
   return { problem, view };
 }

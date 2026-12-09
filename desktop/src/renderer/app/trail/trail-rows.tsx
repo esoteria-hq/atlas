@@ -14,7 +14,7 @@ import { useNavigator } from "../../store/nav";
 import { behindSaid, byAtlasItself, byWords, dayOf, iconOf, isQuiet } from "./trail-words";
 import { resultId, TrailRun } from "./TrailRun";
 import { CategoryTag, pillWorth } from "../approvals";
-import { FoldRow, ROW_TIME } from "../home";
+import { FoldRow, ROW_TIME } from "../../components/fold-row";
 
 export interface Day {
   day: string;

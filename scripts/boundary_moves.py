@@ -1,17 +1,20 @@
 """A change that loosens an enforced boundary records why in an ADR: one that lets an existing
-engine module import more (a layer moved or joined, a forbidden module dropped, an import ignored, a
-contract deleted) in `pyproject.toml`'s `[tool.importlinter]`, exempts a file from a ruff rule
-(`[tool.ruff.lint.per-file-ignores]`), or lets more tasks start with no owner
-(`scripts/check_background_tasks.py`'s `EXCEPTIONS`). Each loosening passes when the change names an
-ADR that is there on a line it adds within that setting (the contract's table, the file's
-per-file-ignores entry, the `EXCEPTIONS` entry, or the comment lines right above it), or adds a
-file in `docs/adr/` that names the contract or file. A new module taking its place, a boundary
-drawn tighter, and a contract reworded or renamed pass without one.
+engine or cloud-computer module import more (a layer moved or joined, a forbidden module dropped,
+an import ignored, a contract deleted) in `pyproject.toml` or `cloud_computer/pyproject.toml`'s
+`[tool.importlinter]`, exempts a file from a ruff rule (`[tool.ruff.lint.per-file-ignores]`), lets
+more tasks start with no owner (`scripts/check_background_tasks.py`'s `EXCEPTIONS`), disables a
+desktop lint rule (`desktop/lint/left-off.mjs`'s `LEFT_OFF`), or adds a polling exemption
+(`desktop/lint/config.mjs`'s `READS_AGAIN`). Each loosening passes when the change names an ADR
+that is there on a line it adds within that setting (the contract's table, the entry, or the
+comment lines right above it), or adds a file in `docs/adr/` that names the contract, rule, or
+file. A new module taking its place, a boundary drawn tighter, and a contract reworded or renamed
+pass without one.
 """
 
 from __future__ import annotations
 
 import ast
+import json
 import re
 import tomllib
 from collections.abc import Callable
@@ -20,16 +23,20 @@ from pathlib import Path
 from typing import Any, NamedTuple, cast
 
 PYPROJECT = "pyproject.toml"
+CLOUD_PYPROJECT = "cloud_computer/pyproject.toml"
 TASKS = "scripts/check_background_tasks.py"
+DESKTOP_LEFT_OFF = "desktop/lint/left-off.mjs"
+DESKTOP_LINT_CONFIG = "desktop/lint/config.mjs"
+DESKTOP_OXLINTRC = "desktop/.oxlintrc.json"
 ADRS = "docs/adr/"
 FIX = (
     "moves an enforced boundary: name the ADR that covers each on a line this change adds within "
     "it, or add a docs/adr/ file that names it"
 )
 _ADR = re.compile(r"docs/adr/[\w.-]*\w")
-_MODULE = re.compile(r"\batlas\.(\w+)")
 _TABLE = re.compile(r"\s*(\[\[?[\w.\-\"' ]+\]\]?)\s*(#.*)?")
 _KEY = re.compile(r"""\s*("(?:[^"\\]|\\.)*"|'[^']*'|[\w-]+)\s*=""")
+_JS_KEY = re.compile(r"""^\s{2}"([^"]+)":""")
 _CONTRACT = "[[tool.importlinter.contracts]]"
 _RUFF_IGNORES = "[tool.ruff.lint.per-file-ignores]"
 # A contract's words, which bound nothing.
@@ -71,15 +78,27 @@ def problems(
     )
     found: list[Loosening] = []
     # A file the base doesn't hold yet moves nothing.
-    if PYPROJECT in changed and (was := old_text(PYPROJECT)):
-        text = _read(root / PYPROJECT)
-        old, new = _toml(was), _toml(text)
-        tables = _tables(text.splitlines())
-        found += _contracts_loosened(old, new, tables)
-        found += _ruff_exemptions(old, new, text.splitlines(), tables)
+    for pyproject, label in (
+        (PYPROJECT, "the engine's import contracts"),
+        (CLOUD_PYPROJECT, "the cloud computer's import contracts"),
+    ):
+        if pyproject in changed and (was := old_text(pyproject)):
+            text = _read(root / pyproject)
+            old, new = _toml(was), _toml(text)
+            tables = _tables(text.splitlines())
+            found += _contracts_loosened(pyproject, label, old, new, tables)
+            found += _ruff_exemptions(pyproject, old, new, text.splitlines(), tables)
     tasks_were = old_text(TASKS) if TASKS in changed else ""
     if tasks_were:
         found += _ownerless_added(tasks_were, _read(root / TASKS))
+    for js_path, const_name, kind in (
+        (DESKTOP_LEFT_OFF, "LEFT_OFF", "the desktop's left-off lint rules"),
+        (DESKTOP_LINT_CONFIG, "READS_AGAIN", "the desktop's READS_AGAIN polling exemptions"),
+    ):
+        if js_path in changed and (was := old_text(js_path)):
+            found += _js_object_keys_added(js_path, kind, const_name, was, _read(root / js_path))
+    if DESKTOP_OXLINTRC in changed and (was := old_text(DESKTOP_OXLINTRC)):
+        found += _desktop_import_boundaries_loosened(was, _read(root / DESKTOP_OXLINTRC))
     bare: dict[tuple[str, str], list[str]] = {}
     for loosening in found:
         lines = [(n, text) for n, text in added.get(loosening.path, []) if n in loosening.lines]
@@ -97,16 +116,16 @@ def _plain(text: str) -> str:
     return " ".join(text.lower().split())
 
 
-def _owned(lines: list[str], start: int) -> int:
+def _owned(lines: list[str], start: int, prefix: str = "#") -> int:
     """The first of the comment lines right above line `start`, which belong to it, or `start`."""
-    while start > 1 and lines[start - 2].lstrip().startswith("#"):
+    while start > 1 and lines[start - 2].lstrip().startswith(prefix):
         start -= 1
     return start
 
 
-def _spans(lines: list[str], starts: list[int], end: int) -> list[range]:
+def _spans(lines: list[str], starts: list[int], end: int, prefix: str = "#") -> list[range]:
     """Each entry from its line in `starts`, with the comments above it, up to the next or `end`."""
-    owned = [_owned(lines, start) for start in starts] + [end]
+    owned = [_owned(lines, start, prefix) for start in starts] + [end]
     return [range(first, after) for first, after in zip(owned, owned[1:], strict=False)]
 
 
@@ -151,14 +170,20 @@ def _layer(layer: str) -> tuple[list[str], bool]:
 
 
 def _contracts_loosened(
-    old: dict[str, Any], new: dict[str, Any], tables: list[tuple[str, range]]
+    path: str,
+    kind: str,
+    old: dict[str, Any],
+    new: dict[str, Any],
+    tables: list[tuple[str, range]],
 ) -> list[Loosening]:
     """The contracts the change loosens for modules that were there before."""
     before, after = _contracts(old), _contracts(new)
+    root_package = str(old.get("tool", {}).get("importlinter", {}).get("root_package", "atlas"))
+    module_re = re.compile(rf"\b{re.escape(root_package)}\.(\w+)")
     there = _layer_modules(before)
 
     def about_old(entry: object) -> bool:
-        return not isinstance(entry, str) or set(_MODULE.findall(entry)) <= there
+        return not there or not isinstance(entry, str) or set(module_re.findall(entry)) <= there
 
     def kept(value: object) -> object:
         entries = sorted(filter(about_old, _entries(value)))
@@ -185,8 +210,7 @@ def _contracts_loosened(
     # Contracts written other than as their own tables have no lines to name an ADR on.
     where = dict(zip((contract.get("name") for contract in after), spans, strict=False))
     return [
-        Loosening(PYPROJECT, "the engine's import contracts", name, where.get(name, range(0)))
-        for name in sorted(set(loosened))
+        Loosening(path, kind, name, where.get(name, range(0))) for name in sorted(set(loosened))
     ]
 
 
@@ -235,7 +259,11 @@ def _looser(old: Contract, new: Contract) -> bool:
 
 
 def _ruff_exemptions(
-    old: dict[str, Any], new: dict[str, Any], lines: list[str], tables: list[tuple[str, range]]
+    path: str,
+    old: dict[str, Any],
+    new: dict[str, Any],
+    lines: list[str],
+    tables: list[tuple[str, range]],
 ) -> list[Loosening]:
     """The files the change exempts from a ruff rule they weren't exempt from."""
 
@@ -254,10 +282,137 @@ def _ruff_exemptions(
             }
     was = ignores(old)
     return [
-        Loosening(PYPROJECT, "ruff's per-file-ignores", pattern, entries.get(pattern, range(0)))
+        Loosening(path, "ruff's per-file-ignores", pattern, entries.get(pattern, range(0)))
         for pattern, codes in sorted(ignores(new).items())
         if set(codes) - set(was.get(pattern, []))
     ]
+
+
+def _js_object_keys(source: str, const_name: str) -> dict[str, range]:
+    """Top-level string keys of a formatted JS object literal `const <name> = { ... };`,
+    with each key's line range including leading `//` comments."""
+    lines = source.splitlines()
+    start_re = re.compile(rf"^(?:export\s+)?const\s+{re.escape(const_name)}\s*=\s*\{{")
+    start_line = next((n for n, line in enumerate(lines, 1) if start_re.match(line)), None)
+    if start_line is None:
+        return {}
+    end_line = next(
+        (n for n in range(start_line + 1, len(lines) + 1) if lines[n - 1].startswith("};")),
+        len(lines) + 1,
+    )
+    keys = [
+        (n, match[1])
+        for n in range(start_line + 1, end_line)
+        if (match := _JS_KEY.match(lines[n - 1]))
+    ]
+    spans = _spans(lines, [n for n, _ in keys], end_line, prefix="//")
+    return {key: span for (_, key), span in zip(keys, spans, strict=True)}
+
+
+def _js_object_keys_added(
+    path: str, kind: str, const_name: str, was: str, now: str
+) -> list[Loosening]:
+    """Each key added to a formatted JS exemption object literal."""
+    before = _js_object_keys(was, const_name)
+    after = _js_object_keys(now, const_name)
+    return [Loosening(path, kind, key, after[key]) for key in sorted(after.keys() - before.keys())]
+
+
+def _oxlint_import_restrictions(text: str) -> dict[str, dict[str, bool]]:
+    """Map each file glob in `.oxlintrc.json`'s `no-restricted-imports` overrides to its banned
+    target tokens (`target -> allow_type_imports`, False being stricter than True)."""
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("//"))
+    try:
+        parsed: object = json.loads(body)
+    except ValueError:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    overrides: object = cast(dict[str, object], parsed).get("overrides", [])
+    if not isinstance(overrides, list):
+        return {}
+    by_glob: dict[str, dict[str, bool]] = {}
+    for entry in cast(list[object], overrides):
+        if not isinstance(entry, dict):
+            continue
+        item = cast(dict[str, object], entry)
+        rules: object = item.get("rules")
+        files: object = item.get("files")
+        if not isinstance(rules, dict) or not isinstance(files, list):
+            continue
+        rule: object = cast(dict[str, object], rules).get("no-restricted-imports")
+        if rule is None:
+            continue
+        tokens = _restriction_tokens(rule)
+        for glob in cast(list[object], files):
+            if isinstance(glob, str):
+                by_glob[glob] = tokens
+    return by_glob
+
+
+def _restriction_tokens(rule: object) -> dict[str, bool]:
+    tokens: dict[str, bool] = {}
+    if not isinstance(rule, list) or len(cast(list[object], rule)) < 2:
+        return tokens
+    config: object = cast(list[object], rule)[1]
+    if not isinstance(config, dict):
+        return tokens
+    cfg = cast(dict[str, object], config)
+    for path_item in (
+        cast(list[object], cfg.get("paths", [])) if isinstance(cfg.get("paths"), list) else []
+    ):
+        if isinstance(path_item, str):
+            tokens[f"path:{path_item}"] = False
+        elif isinstance(path_item, dict):
+            p = cast(dict[str, object], path_item)
+            name = str(p.get("name", ""))
+            names = p.get("importNames")
+            if isinstance(names, list):
+                for imp in cast(list[object], names):
+                    tokens[f"path:{name}:{imp}"] = False
+            else:
+                tokens[f"path:{name}"] = False
+    for pat_item in (
+        cast(list[object], cfg.get("patterns", [])) if isinstance(cfg.get("patterns"), list) else []
+    ):
+        if not isinstance(pat_item, dict):
+            continue
+        p = cast(dict[str, object], pat_item)
+        allow_types = bool(p.get("allowTypeImports", False))
+        if isinstance(p.get("regex"), str):
+            key = f"regex:{p['regex']}"
+            tokens[key] = tokens.get(key, True) and allow_types
+        if isinstance(p.get("group"), list):
+            for grp in cast(list[object], p["group"]):
+                key = f"group:{grp}"
+                tokens[key] = tokens.get(key, True) and allow_types
+    return tokens
+
+
+def _desktop_import_boundaries_loosened(was: str, now: str) -> list[Loosening]:
+    """Flag any `no-restricted-imports` glob in `desktop/.oxlintrc.json` that dropped or weakened
+    a restriction."""
+    before = _oxlint_import_restrictions(was)
+    after = _oxlint_import_restrictions(now)
+    found: list[Loosening] = []
+    for glob, old_tokens in sorted(before.items()):
+        if not old_tokens:
+            continue
+        new_tokens = after.get(glob, {})
+        weakened = any(
+            token not in new_tokens or (not old_allow and new_tokens[token])
+            for token, old_allow in old_tokens.items()
+        )
+        if weakened:
+            found.append(
+                Loosening(
+                    DESKTOP_OXLINTRC,
+                    "the desktop's no-restricted-imports boundaries",
+                    glob,
+                    range(0),
+                )
+            )
+    return found
 
 
 def _ownerless_added(was: str, now: str) -> list[Loosening]:
