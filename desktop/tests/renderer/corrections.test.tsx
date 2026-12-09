@@ -108,14 +108,10 @@ it("shows a correction waiting for acceptance until the engine stores it", async
     accept = () => submit(params, exchange);
   };
   await user.type(messageBox(), "Omit Globex{Enter}");
-  expect(
-    await within(sessionLog()).findByText("Waiting for Atlas to read this message."),
-  ).toBeVisible();
+  expect(await within(sessionLog()).findByText("Atlas will read this next")).toBeVisible();
   await engineDoes(() => accept?.());
   await waitFor(() =>
-    expect(
-      within(sessionLog()).queryByText("Waiting for Atlas to read this message."),
-    ).not.toBeInTheDocument(),
+    expect(within(sessionLog()).queryByText("Atlas will read this next")).not.toBeInTheDocument(),
   );
 });
 
@@ -180,9 +176,7 @@ it("a correction Stop left unread stays with why, its words back in the empty me
   const { user, messageBox } = await midReply(engine);
   const refuseHeld = holdCorrections(engine);
   await user.type(messageBox(), "Omit Globex{Enter}");
-  expect(
-    await within(sessionLog()).findByText("Waiting for Atlas to read this message."),
-  ).toBeVisible();
+  expect(await within(sessionLog()).findByText("Atlas will read this next")).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "Stop" }));
   await engineDoes(() => refuseHeld());
@@ -199,7 +193,7 @@ it("a correction still unread stays waiting when the user leaves the chat and co
   const { user, messageBox, run } = await midReply(engine);
   holdCorrections(engine);
   await user.type(messageBox(), "Omit Globex{Enter}");
-  await within(sessionLog()).findByText("Waiting for Atlas to read this message.");
+  await within(sessionLog()).findByText("Atlas will read this next");
   await engineDoes(() => engine.title(run.sessionId, "How are my deals?"));
 
   await user.click(
@@ -212,7 +206,7 @@ it("a correction still unread stays waiting when the user leaves the chat and co
   await within(sessionLog()).findByText(/Globex stalled\./);
 
   expect(within(sessionLog()).getByText("Omit Globex")).toBeVisible();
-  expect(within(sessionLog()).getByText("Waiting for Atlas to read this message.")).toBeVisible();
+  expect(within(sessionLog()).getByText("Atlas will read this next")).toBeVisible();
 });
 
 it("a correction refused while the user was in another chat stays with why when they come back", async () => {
@@ -220,7 +214,7 @@ it("a correction refused while the user was in another chat stays with why when 
   const { user, messageBox, run } = await midReply(engine);
   const refuseHeld = holdCorrections(engine);
   await user.type(messageBox(), "Omit Globex{Enter}");
-  await within(sessionLog()).findByText("Waiting for Atlas to read this message.");
+  await within(sessionLog()).findByText("Atlas will read this next");
   await engineDoes(() => engine.title(run.sessionId, "How are my deals?"));
   const atlasNav = () => within(screen.getByRole("navigation", { name: "Atlas" }));
 
@@ -240,7 +234,7 @@ it("a correction refused before the run ends stays with why, leaving what the us
   const { user, messageBox, run } = await midReply(engine);
   const refuseHeld = holdCorrections(engine);
   await user.type(messageBox(), "Omit Globex{Enter}");
-  await within(sessionLog()).findByText("Waiting for Atlas to read this message.");
+  await within(sessionLog()).findByText("Atlas will read this next");
   await user.type(messageBox(), "and Initech");
 
   await engineDoes(() => refuseHeld());

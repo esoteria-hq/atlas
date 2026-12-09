@@ -2,11 +2,23 @@
 import { useSelfHosted } from "../../api/self-hosted";
 import { Drawer } from "../../components/drawer";
 import { Button } from "../../components/ui/button";
+import { categoryName, presetCategory } from "./connector-categories";
+import { ConnectorMark, type Fact, FactRows, PanelGroup } from "./connector-parts";
+import { ConnectorSkills } from "./ConnectorSkills";
 import { ToolChoices } from "./McpToolChoices";
 import { useMcpSetup, type McpSetupTarget } from "./use-mcp-setup";
 import { McpSetupFields } from "./McpSetupFields";
-import { McpPermissions } from "./McpPermissions";
+import { AUTHENTICATION, McpPermissions } from "./McpPermissions";
 import { notesCheck } from "./mcp-notes-check";
+
+function websiteOf(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.replace(/^(?:mcp|api|app|www|remote)\./i, "");
+    return host || null;
+  } catch {
+    return null;
+  }
+}
 
 export function McpSetup({ onClose, target }: { onClose: () => void; target: McpSetupTarget }) {
   const selfHosted = useSelfHosted();
@@ -32,6 +44,16 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
   } = state;
   const missingTarget =
     transport === "stdio" ? !command.trim() : !url.trim() || (auth === "bearer" && !token.trim());
+  const showName = !preset || another || !!taken;
+  const site = preset ? websiteOf(preset.url) : null;
+  const presetFacts: Fact[] = preset
+    ? [
+        ["doc", "Category", categoryName(presetCategory(preset))],
+        ["key", "Sign-in", AUTHENTICATION[preset.auth]],
+        ...(site ? [["globe", "Website", site] as const] : []),
+        ["eye", "Background sync", notesCheck(preset) ?? "Off"],
+      ]
+    : [];
   return (
     <Drawer
       title={
@@ -43,6 +65,19 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
               ? "Add another account"
               : "Add custom MCP"
       }
+      mark={
+        preset ? (
+          <ConnectorMark
+            c={{ id: preset.service_id, monogram: preset.name.slice(0, 2).toUpperCase() }}
+            large
+          />
+        ) : undefined
+      }
+      sub={
+        preset ? (
+          <span className="text-meta text-ink-3">{categoryName(presetCategory(preset))}</span>
+        ) : undefined
+      }
       onClose={onClose}
       foot={
         <>
@@ -50,6 +85,8 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
             Cancel
           </Button>
           <Button
+            variant="primary"
+            className="ml-auto"
             disabled={
               busy ||
               (setup !== null && !setup.ready) ||
@@ -70,38 +107,38 @@ export function McpSetup({ onClose, target }: { onClose: () => void; target: Mcp
         </>
       }
     >
-      <p className="mb-4 text-sm text-ink-2">
+      <p className="m-0 text-body text-ink">
         {preset
-          ? `${preset.about} Choose which tools Atlas may use within your requests.`
+          ? preset.about
           : selfHosted
             ? "Connect an HTTPS, local HTTP, or local command (stdio) MCP server. Atlas uses only the tools you enable within your requests."
             : "Connect a public HTTPS MCP server. Its provider hosts it; Atlas uses the tools you enable within your requests."}
       </p>
-      {preset && (
-        <p className="mb-4 text-sm text-ink-2">
-          Your provider permissions and enabled tools both apply.{" "}
-          {notesCheck(preset) ?? "Connecting does not start background monitoring."}
-        </p>
-      )}
-      {preset && (
-        <div className="mb-4">
-          <McpPermissions preset={preset} />
-        </div>
-      )}
       {!setup && taken && (
-        <p role="status" className="mb-4 text-sm text-ink-2">
+        <p role="status" className="m-0 text-meta text-ink-2">
           You have a connection named “{taken}” already. Give this one its own name.
         </p>
       )}
       {!setup ? (
-        <McpSetupFields state={state} reconnect={reconnect} preset={preset} />
+        <McpSetupFields state={state} reconnect={reconnect} preset={preset} showName={showName} />
       ) : !setup.ready ? (
-        <p>Finish signing in in your browser, then return here.</p>
+        <p className="m-0 text-meta text-ink-2">
+          Finish signing in in your browser, then return here.
+        </p>
       ) : (
         <ToolChoices tools={setup.tools} selected={selected} onChange={setSelected} />
       )}
+      {preset && !setup && (
+        <>
+          <ConnectorSkills connectorId={preset.service_id} connected={false} />
+          <McpPermissions preset={preset} />
+          <PanelGroup label="Information">
+            <FactRows rows={presetFacts} />
+          </PanelGroup>
+        </>
+      )}
       {error && (
-        <p role="alert" className="mt-4">
+        <p role="alert" className="m-0 text-meta text-deny">
           {error}
         </p>
       )}

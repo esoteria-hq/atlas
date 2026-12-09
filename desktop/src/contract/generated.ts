@@ -11644,6 +11644,7 @@ export interface SkillView {
   version: string;
   enabled: boolean;
   problem: string | null;
+  connector?: string | null;
 }
 
 export type SkillListParams = Record<string, never>;
@@ -11675,6 +11676,7 @@ export interface SkillReadResult {
   version: string;
   enabled: boolean;
   problem: string | null;
+  connector?: string | null;
   content: string;
   files: string[];
 }

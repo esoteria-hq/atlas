@@ -6,10 +6,10 @@ import { FakeEngine } from "./fake-engine";
 import { sessionLog, engineDoes, openSessionPage, said, sessionCalls } from "./open-session";
 
 const button = (name: string) => screen.queryByRole("button", { name });
-const stoppedMarks = () => within(sessionLog()).queryAllByText(/^Stopped/);
+const stoppedMarks = () => within(sessionLog()).queryAllByText(/^You stopped this/);
 
 describe("stop", () => {
-  it("while Atlas works the send button is stop, and stopping keeps what Atlas wrote, marked stopped", async () => {
+  it("while Atlas works the send button is a solid stop key, and stopping keeps what Atlas wrote", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
     expect(button("Stop")).not.toBeInTheDocument();
@@ -18,6 +18,7 @@ describe("stop", () => {
     const run = await engine.nextRun();
     await engineDoes(() => run.delta("Acme renews "));
     expect(button("Send")).not.toBeInTheDocument();
+    expect(button("Stop")).toHaveAttribute("data-variant", "primary");
     expect(stoppedMarks()).toHaveLength(0);
 
     await user.click(screen.getByRole("button", { name: "Stop" }));
@@ -25,8 +26,41 @@ describe("stop", () => {
     await waitFor(() => expect(button("Send")).toBeInTheDocument());
     expect(button("Stop")).not.toBeInTheDocument();
     expect(sessionCalls(engine)).toEqual(["session.create", "prompt.submit", "session.interrupt"]);
-    expect(said()).toEqual(["youWhen does Acme renew?", "atlasAcme renewsStopped."]);
+    expect(said()).toEqual([
+      "youWhen does Acme renew?",
+      "atlasAcme renewsYou stopped this response.",
+    ]);
     expect(stoppedMarks()).toHaveLength(1);
+  });
+
+  it("keeps Stop beside Send while typing mid-run and shows Stopping… while stopping", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    await user.type(messageBox(), "When does Acme renew?{Enter}");
+    await engine.nextRun();
+
+    let answerStop = () => {};
+    const interrupt = engine.handlers["session.interrupt"];
+    engine.handlers["session.interrupt"] = (params, exchange) => {
+      answerStop = () => interrupt(params, exchange);
+    };
+
+    await user.type(messageBox(), "Actually check Globex");
+    expect(button("Send")).toHaveAttribute("data-variant", "primary");
+    expect(button("Stop")).toHaveAttribute("data-variant", "quiet");
+
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    expect(await within(sessionLog()).findByRole("status", { name: "Stopping" })).toHaveTextContent(
+      "Stopping…",
+    );
+    expect(messageBox()).toHaveValue("Actually check Globex");
+
+    await engineDoes(() => answerStop());
+    expect(
+      await within(sessionLog()).findByText("You stopped this before Atlas answered."),
+    ).toBeVisible();
+    expect(within(sessionLog()).queryByRole("button", { name: "Good answer" })).toBeNull();
+    expect(within(sessionLog()).getByRole("button", { name: "Ask it again" })).toBeInTheDocument();
   });
 
   it("the next message after a stop is answered as usual", async () => {
@@ -45,7 +79,7 @@ describe("stop", () => {
 
     expect(said()).toEqual([
       "youWhen does Acme renew?",
-      "atlasAcme renewsStopped.",
+      "atlasAcme renewsYou stopped this response.",
       "youJust the date",
       "atlasMarch 3.",
     ]);
@@ -69,7 +103,10 @@ describe("stop", () => {
     await user.click(await screen.findByRole("button", { name: "When does Acme renew?" }));
 
     await waitFor(() =>
-      expect(said()).toEqual(["youWhen does Acme renew?", "atlasAcme renewsStopped."]),
+      expect(said()).toEqual([
+        "youWhen does Acme renew?",
+        "atlasAcme renewsYou stopped this response.",
+      ]),
     );
   });
 
@@ -92,7 +129,10 @@ describe("stop", () => {
     });
 
     expect(within(sessionLog()).queryByRole("group", { name: "Atlas's steps" })).toBeNull();
-    expect(said()).toEqual(["youRemember my region", "atlasSaving that.Stopped."]);
+    expect(said()).toEqual([
+      "youRemember my region",
+      "atlasSaving that.You stopped this response.",
+    ]);
   });
 
   it("a stop the engine refuses gives the Stop key back while Atlas keeps working", async () => {

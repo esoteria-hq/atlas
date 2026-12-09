@@ -7,6 +7,7 @@ import type { McpConnectionView, McpPresetView } from "../../../contract/generat
 import type { MacConnectorState } from "../../../preload/bridge";
 import { type Connector, needsYou } from "../../api/connectors";
 import { MAC_APP_WORDS, MAC_APPS_KEY } from "../../api/local-connectors";
+import { actsOnReturn } from "../../components/fresh-press-guard";
 import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { useConnectorsStore } from "../../store/connectors";
@@ -91,7 +92,7 @@ export function ConnectedList({
       <ConnectedCard
         key={cardKey(c)}
         cardKey={cardKey(c)}
-        mark={<ConnectorMark c={{ id: c.id, monogram: c.name }} />}
+        mark={<ConnectorMark c={{ id: preset?.service_id ?? c.id, monogram: c.name }} />}
         label={c.name}
         status={customStatus(c)}
         about={[preset?.name, c.url, c.problem, notesCheck(preset)].filter(Boolean).join(" · ")}
@@ -135,6 +136,10 @@ function ConnectedCard({
 }) {
   const described = useId();
   const lost = status.health === "lost";
+  const live = !manage.disabled;
+  const open = () => {
+    if (live) manage.onClick();
+  };
   return (
     <article
       aria-label={lost ? `${label}, needs you` : label}
@@ -144,9 +149,20 @@ function ConnectedCard({
       data-roving=""
       data-app-tile=""
       data-connected={cardKey}
+      {...actsOnReturn}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.target !== event.currentTarget) return;
+        event.preventDefault();
+        open();
+      }}
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest("button")) return;
+        open();
+      }}
       className={cn(
-        "flex min-w-0 items-center gap-3 rounded-paper p-3.5",
+        "flex min-w-0 items-center gap-3 rounded-paper p-3.5 transition-colors duration-150 ease-paper motion-reduce:transition-none",
         lost ? "border border-warn/40" : "shadow-edge",
+        live && "cursor-pointer hover:bg-paper",
       )}
     >
       {mark}

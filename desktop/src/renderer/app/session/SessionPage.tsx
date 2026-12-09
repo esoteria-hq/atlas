@@ -216,6 +216,7 @@ export function SessionPage() {
               onAskAgain={chat.regenerate}
               onRate={(request) => void chat.rate(request)}
               working={working}
+              stopping={turn.state === "stopping"}
               jobLine={job.line}
               plan={
                 <ChatTaskPlan
@@ -275,6 +276,7 @@ export function SessionPage() {
             <FullBox
               waiting={waiting}
               working={working}
+              stopping={turn.state === "stopping"}
               jobLine={job.line}
               onShow={() => sidePane.toggleExpanded(state.sessionId)}
               onBeside={() => {

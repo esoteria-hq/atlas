@@ -918,3 +918,14 @@ highest vectors of each EQ level (`max_composed.js`) and their depths (`max_seve
 - Source: [FIRSTdotorg/cvss-v4-calculator](https://github.com/FIRSTdotorg/cvss-v4-calculator),
   copyright 2023 FIRST.ORG, Inc., Red Hat, and contributors.
 - License: BSD 2-Clause License, the full text in `scripts/cvss_scores.py`.
+
+## Connector brand marks
+
+`desktop/src/renderer/app/connectors/connector-logos.ts` inlines single-color SVG paths from
+[simple-icons](https://github.com/simple-icons/simple-icons) (CC0 1.0 Universal), including
+Intercom and Typeform alongside the rest of the catalog.
+
+`desktop/src/renderer/assets/connector-icons/` bundles monochrome WebP marks derived from each
+connectable service's own published site icon so the Connectors page identifies third-party
+services uniformly without network requests. All product names, logos, and brand marks remain the
+property of their respective owners and are included solely for nominative identification.

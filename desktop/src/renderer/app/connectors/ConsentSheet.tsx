@@ -28,7 +28,16 @@ import { clockOf, weekdayDateOf } from "../../lib/time";
 import { cap, possessive } from "../../lib/words";
 import { useOffline } from "../../store/reach";
 import { ConnectorAsks } from "./ConnectorAsks";
-import { ConnectorMark, type Fact, Kv, SignInProblemNote } from "./connector-parts";
+import { categoryName, connectorCategory } from "./connector-categories";
+import {
+  ConnectorMark,
+  type Fact,
+  FactRows,
+  PanelGroup,
+  SignInProblemNote,
+  StatusWords,
+} from "./connector-parts";
+import { ConnectorSkills } from "./ConnectorSkills";
 import { ALWAYS_ASKS, NOT_SWITCHED_ON } from "./connector-words";
 import { AgreeKeys, noticeOf, NoticeWords, useRecipient } from "./data-notice";
 import { MessagingSetup } from "./MessagingSetup";
@@ -118,23 +127,25 @@ export function ConsentSheet({
     ["lock", "Always asks", ALWAYS_ASKS],
   ];
   const lost = needsYou(c) && c.note ? `${cap(c.note)}${c.problem ? `: ${c.problem}` : "."}` : "";
+  const sub = needsYou(c) ? (
+    <StatusWords status={{ words: "Needs reconnecting", health: "lost" }} className="text-meta" />
+  ) : (
+    <span className="text-meta text-ink-3">{categoryName(connectorCategory(c))}</span>
+  );
   return (
-    <Drawer title={`${verb} ${c.name}`} onClose={onClose}>
-      <ConnectorMark c={c} large />
+    <Drawer
+      title={`${verb} ${c.name}`}
+      mark={<ConnectorMark c={c} large />}
+      sub={sub}
+      onClose={onClose}
+    >
       {noticeOf(c) ? (
         lost && <p className="m-0 text-body">{lost}</p>
       ) : (
-        <>
-          <p className="m-0 text-body">
-            {lost && `${lost} `}
-            {c.purpose || c.what}
-          </p>
-          <Kv rows={facts} />
-          <p className="m-0 text-faint text-ink-3">
-            You can disconnect any time. Atlas then stops reading it; nothing it already read is
-            deleted.
-          </p>
-        </>
+        <p className="m-0 text-body">
+          {lost && `${lost} `}
+          {c.purpose || c.what}
+        </p>
       )}
       {offline && (
         <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
@@ -154,6 +165,12 @@ export function ConsentSheet({
           onStepLeft={onStepLeft}
           onBack={onClose}
         />
+      )}
+      <ConnectorSkills connectorId={c.connector ?? c.id} connected={false} />
+      {!noticeOf(c) && (
+        <PanelGroup label="Information">
+          <FactRows rows={facts} />
+        </PanelGroup>
       )}
     </Drawer>
   );

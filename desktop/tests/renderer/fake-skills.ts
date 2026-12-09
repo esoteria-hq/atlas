@@ -21,6 +21,7 @@ export function engineSkill(name: string, extra: Partial<SkillReadResult> = {}):
     version: "1",
     enabled: true,
     problem: null,
+    connector: null,
     content: "",
     files: [],
     ...extra,
@@ -42,6 +43,7 @@ export class FakeSkills {
           version: skill.version,
           enabled: skill.enabled,
           problem: skill.problem,
+          connector: skill.connector ?? null,
         })),
       });
     },
