@@ -661,12 +661,12 @@ class _PageScreen:
             png is None
             or len(png) > MAX_PNG
             or not self._viewers
-            or self._seq != expected_seq
             or self._view != expected_view
+            or self._lens is not lens
         ):
             return
         try:
-            encoded = encode(CrispFrame(expected_seq, png))
+            encoded = encode(CrispFrame(self._seq, png))
         except FrameRefused:
             return
         self._last_crisp = encoded

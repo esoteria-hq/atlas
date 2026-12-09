@@ -112,3 +112,30 @@ async def test_capture_settled_drops_stale_png_when_view_changes_during_capture(
 
     assert viewer.frame is None
     assert screen._last_crisp is None  # pyright: ignore[reportPrivateUsage] - asserts stale crisp frame was dropped
+
+
+@pytest.mark.anyio
+async def test_capture_settled_keeps_crisp_png_when_screenshot_bumps_seq_without_resize() -> None:
+    screen = _PageScreen.__new__(_PageScreen)
+    screen._seq = 1  # pyright: ignore[reportPrivateUsage] - seeds initial frame sequence
+    screen._view = View(width=500, height=700, scale=2.0, keys="mac")  # pyright: ignore[reportPrivateUsage] - seeds initial viewport
+    viewer = _Viewer(cast(Any, _FakeSocket()))
+    screen._viewers = {viewer}  # pyright: ignore[reportPrivateUsage] - attaches fake viewer
+    started, release = asyncio.Event(), asyncio.Event()
+    screen._lens = cast(Any, _SlowCrispLens(started, release))  # pyright: ignore[reportPrivateUsage] - injects slow crisp capture
+    screen._capturing_crisp = False  # pyright: ignore[reportPrivateUsage] - seeds capture flag
+    screen._last_crisp = None  # pyright: ignore[reportPrivateUsage] - seeds cached crisp frame
+    screen._settle_task = None  # pyright: ignore[reportPrivateUsage] - seeds settle task slot
+    screen._nudged = asyncio.Event()  # pyright: ignore[reportPrivateUsage] - seeds follow nudge event
+    screen._browsers = cast(Browsers, object())  # pyright: ignore[reportPrivateUsage] - satisfies attribute access
+
+    capture = asyncio.create_task(screen._capture_settled(1))  # pyright: ignore[reportPrivateUsage] - triggers settled capture directly
+    await asyncio.wait_for(started.wait(), timeout=2.0)
+
+    # Page.captureScreenshot itself triggers an in-flight screencast frame that bumps _seq.
+    screen._seq = 2  # pyright: ignore[reportPrivateUsage] - simulates screencast frame emitted by captureScreenshot
+    release.set()
+    await capture
+
+    assert viewer.frame is not None
+    assert screen._last_crisp == viewer.frame  # pyright: ignore[reportPrivateUsage] - asserts crisp frame delivered for current seq
