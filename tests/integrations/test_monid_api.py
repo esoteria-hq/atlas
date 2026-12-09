@@ -131,13 +131,13 @@ async def test_resolve_account_selects_workspace_when_token_has_no_org_context()
     def handler(request: httpx.Request) -> httpx.Response:
         ws = request.headers.get("x-workspace-id")
         calls.append((request.method, request.url.path, ws))
-        if request.url.path == "/v1/auth/me" and ws is None:
+        if request.url.path == "/v1/auth/whoami" and ws is None:
             return httpx.Response(403, json={"code": 403, "message": "No workspace selected"})
         if request.url.path == "/v1/auth/workspaces":
             return httpx.Response(
                 200, json={"workspaces": [{"workspaceId": "org_123", "slug": "acme"}]}
             )
-        if request.url.path == "/v1/auth/me" and ws == "org_123":
+        if request.url.path == "/v1/auth/whoami" and ws == "org_123":
             return httpx.Response(
                 200,
                 json={
@@ -163,16 +163,16 @@ async def test_resolve_account_selects_workspace_when_token_has_no_org_context()
     assert signed_in.member == "user_42"
     assert signed_in.key == "org_123:user_42"
     assert calls == [
-        ("GET", "/v1/auth/me", None),
+        ("GET", "/v1/auth/whoami", None),
         ("GET", "/v1/auth/workspaces", None),
-        ("GET", "/v1/auth/me", "org_123"),
+        ("GET", "/v1/auth/whoami", "org_123"),
     ]
 
 
 @pytest.mark.anyio
 async def test_resolve_account_fails_when_user_has_no_workspace() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/v1/auth/me":
+        if request.url.path == "/v1/auth/whoami":
             return httpx.Response(403, json={"code": 403, "message": "No workspace"})
         if request.url.path == "/v1/auth/workspaces":
             return httpx.Response(200, json={"workspaces": []})

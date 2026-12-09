@@ -10,7 +10,7 @@ Use `SearchAppActions` with `app="monid"` for the exact input schemas and `RunAp
 
 ## Free endpoints first
 
-Start with Monid's permanent $0 read-only endpoints through `run_free` (hard-locked to `maxCost: 0`) before considering any paid endpoint. Inspect the target endpoint once with `inspect` so your `input` (`body`, `queryParams`, `pathParams`) matches its live schema.
+Start with Monid's permanent $0 read-only endpoints through `run_free` (hard-locked to `maxCost: 0`) before considering any paid endpoint. Inspect the target endpoint once with `inspect` so your `input` (`body`, `queryParams`, `pathParams`) matches the live schemas under `inspect`'s `input` field.
 
 Known $0 read-only endpoints on `run_free`:
 
@@ -30,7 +30,7 @@ The `sft` social endpoints share a per-workspace limit (50 per hour, 200 per day
 Escalate to `discover` -> `inspect` -> `run_paid` only when the free tier does not cover the platform (for example X/Twitter, Ahrefs, SerpApi, DataForSEO, Apify, or Apollo email enrichment) or the workspace hit its daily free limit.
 
 1. Call `discover` with a plain-language query (`readonly: true` is enforced automatically).
-2. Call `inspect` on the chosen `(provider, endpoint)` to check its live `inputSchema`, exact `price`, `metrics.status`, and notes.
+2. Call `inspect` on the chosen `(provider, endpoint)` to check its live `input` schemas, exact `price`, `metrics.status`, and notes.
 3. Call `run_paid` with a tight `maxCost` in USD. Atlas shows a spend approval card with the workspace balance from `get_balance` and waits for the user's approval.
 4. If Monid returns insufficient wallet balance (`402`), tell the user to top up at `https://app.monid.ai/wallet` or stay on the free endpoints.
 

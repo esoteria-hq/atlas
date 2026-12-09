@@ -204,16 +204,16 @@ def refusal(response: httpx.Response) -> ProviderError | None:
 async def resolve_account(http: httpx.AsyncClient, tokens: Tokens) -> Account:
     """Read the signed-in Monid user and workspace, selecting one if the token lacks org context."""
     auth_headers = {"Authorization": f"Bearer {tokens.access_token}"}
-    me = await http.get(f"{BASE_URL}/auth/me", headers=auth_headers)
+    me = await http.get(f"{BASE_URL}/auth/whoami", headers=auth_headers)
     workspace_id = ""
     if me.status_code == 403 or (me.is_success and not _workspace_id(_json(me))):
         workspace_id = await _first_workspace_id(http, auth_headers)
         me = await http.get(
-            f"{BASE_URL}/auth/me",
+            f"{BASE_URL}/auth/whoami",
             headers={**auth_headers, "x-workspace-id": workspace_id},
         )
     if not me.is_success:
-        raise OAuthError("profile_failed", f"Monid refused /v1/auth/me ({me.status_code}).")
+        raise OAuthError("profile_failed", f"Monid refused /v1/auth/whoami ({me.status_code}).")
     payload = _json(me)
     user = _obj(payload.get("user"))
     workspace = _obj(payload.get("workspace"))

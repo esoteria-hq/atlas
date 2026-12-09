@@ -41,7 +41,7 @@ class FakeMonidServer:
                 200,
                 json={"workspaces": [{"workspaceId": "org_monid_1", "slug": "atlas-team"}]},
             )
-        if url == "https://api.monid.ai/v1/auth/me":
+        if url == "https://api.monid.ai/v1/auth/whoami":
             if self.require_workspace_header and ws_header != "org_monid_1":
                 return httpx.Response(403, json={"code": 403, "message": "No workspace selected"})
             return httpx.Response(

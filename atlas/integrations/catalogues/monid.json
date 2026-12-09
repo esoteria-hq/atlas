@@ -4,7 +4,7 @@
     {
       "id": "get_me",
       "method": "GET",
-      "path": "/auth/me",
+      "path": "/auth/whoami",
       "about": "Get the authenticated Monid user, workspace and credential scopes.",
       "reads": true,
       "parameters": {},
