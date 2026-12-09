@@ -2,8 +2,50 @@
 import { NEEDS_A_CLICK } from "../../../shared/heard-words";
 import { plainText } from "../../../shared/plain-text";
 import { SAY_WHAT_TO_CHANGE } from "../views/view-words";
+import type { PieceKind } from "./kinds";
+
+export interface MakePrompt {
+  readonly label: string;
+  readonly kind: string;
+  readonly words: string;
+}
+
+export const MAKE_PROMPTS: readonly MakePrompt[] = [
+  {
+    label: "Write a 1-page brief",
+    kind: "document",
+    words: "a 1-page executive brief from today's meetings",
+  },
+  {
+    label: "Make a 6-slide deck",
+    kind: "deck",
+    words: "a 6-slide update deck for this week",
+  },
+  {
+    label: "Make a cash forecast sheet",
+    kind: "sheet",
+    words: "a 13-week cash forecast sheet",
+  },
+  {
+    label: "Make a picture",
+    kind: "picture",
+    words: "a clean visual for our announcement",
+  },
+];
+
+export const PIECE_KIND_WORD: Readonly<Record<PieceKind, string>> = {
+  picture: "Picture",
+  deck: "Deck",
+  document: "Document",
+  sheet: "Sheet",
+  canvas: "Canvas",
+  video: "Video",
+  other: "File",
+};
 
 export const MAKE_WORDS = {
+  subtitle: "Decks, documents, sheets, and pictures Atlas makes for you.",
+  subtitleWithTool: "Decks, documents, sheets, pictures, and tools Atlas makes for you.",
   placeholder: "Say what to make",
   placeholderOffline: "Atlas can't make anything until it's back.",
   placeholderChange: SAY_WHAT_TO_CHANGE,
@@ -21,6 +63,7 @@ export const MAKE_WORDS = {
   earlier: "Earlier",
   versions: "Versions",
   details: "Details",
+  reviseHint: "Say what to change and Atlas will save a new version.",
   // The picture viewer's own words (app/files/PictureViewer.tsx).
   openingPicture: "Opening the picture",
   pictureFailed: "Atlas couldn't open this picture.",
@@ -59,6 +102,10 @@ export const makingLine = (word: string | null): string =>
 
 export const versionsWords = (count: number): string | null =>
   count > 1 ? `${count} versions` : null;
+
+export const versionShort = (count: number): string | null => (count > 1 ? `v${count}` : null);
+
+export const changeVersionHeading = (number: number): string => `Change version ${number}`;
 
 export const learnedFrom = (source: string): string => `Learned from ${source}`;
 

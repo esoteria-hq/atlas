@@ -1,7 +1,6 @@
-// An opened piece on Make: in place of the gallery, the box above it asking what to change; a plain
-// sheet on the paper ground with its details beside it, and its versions above them when it has two
-// or more; three keys at most with Download the one black key; one printed invitation; Delete in
-// two presses; Escape back to the same tile.
+// An opened piece on Make: full-width focus reader with a slim top bar holding the title, inline
+// segmented versions, Details popover (with metadata, Save to Drive, and two-press Delete),
+// toggleable Say what to change drawer, Download (⌘Return), and Close / Escape back to the tile.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MAKING_EVERY_MS } from "../../src/renderer/app/make/MakePage";
@@ -13,7 +12,7 @@ import { makeBox, openMake, publish, sentIn, tiles } from "./make-world";
 afterEach(() => vi.useRealTimers());
 
 const opened = () => document.querySelector<HTMLElement>("[data-piece-open]");
-const details = () =>
+const detailsPopover = () =>
   within(opened() as HTMLElement).getByRole("complementary", { name: "Details" });
 
 async function makeTwoVersions(engine: FakeEngine) {
@@ -36,13 +35,11 @@ async function makeTwoVersions(engine: FakeEngine) {
     session_id: run.sessionId,
     created_at: now - 10,
   });
-  // Driven by the clock: on the wall clock the window's 3 s read raced waitFor's own 3 s and
-  // failed.
   await act(() => vi.advanceTimersByTimeAsync(MAKING_EVERY_MS + 100));
   return { ...window, run };
 }
 
-it("opens a tile in place and Escape brings focus back to that tile", async () => {
+it("opens a tile in full-width focus mode, keeps Details and Revise on-demand, and Escape brings focus back", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png" });
   publish(engine, { name: "Dunes.png" });
@@ -54,22 +51,21 @@ it("opens a tile in place and Escape brings focus back to that tile", async () =
   expect(opened()).not.toBeNull();
   expect(tiles()).toHaveLength(0);
   expect(makeBox).toThrow();
-  expect(screen.getByRole("textbox", { name: "Say what to change" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1, name: "Dunes" })).toBeVisible();
   expect(screen.queryByRole("region", { name: "Versions" })).toBeNull();
+  expect(opened()?.querySelector("[data-revise-drawer]")).toBeNull();
+  expect(opened()?.querySelector("[data-details-popover]")).toBeNull();
   expect(opened()?.querySelector(".dotlight")).toBeNull();
-  expect(within(details()).getByText("Dunes.png")).toBeVisible();
-  expect(within(details()).getByText("Image")).toBeVisible();
-  expect(within(opened() as HTMLElement).queryByRole("button", { name: "Details" })).toBeNull();
-  expect(document.querySelectorAll("[data-card-say]")).toHaveLength(1);
-  expect(
-    screen.getByLabelText("Say what to change", { selector: "[data-card-say]" }),
-  ).toHaveTextContent(/and say it$/);
-  const keys = within(opened() as HTMLElement)
-    .getAllByRole("button")
-    .filter((key) => key.closest(".flex.flex-none"));
-  expect(keys.length).toBeLessThanOrEqual(3);
   expect(document.querySelectorAll("[data-main-key]")).toHaveLength(1);
   expect(document.querySelector("[data-main-key]")).toHaveTextContent("Download");
+
+  await user.click(within(opened() as HTMLElement).getByRole("button", { name: "Details" }));
+  expect(within(detailsPopover()).getByText("Dunes.png")).toBeVisible();
+  expect(within(detailsPopover()).getByText("Image")).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(opened()?.querySelector("[data-details-popover]")).toBeNull();
+  expect(opened()).not.toBeNull();
+
   (document.querySelector("[data-piece-frame]") as HTMLElement).focus();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(opened()).toBeNull());
@@ -95,22 +91,26 @@ it("shows the top bar's Back on an open piece, and Back stays on Make, back on t
   expect(within(bar).queryByRole("button", { name: "Back" })).toBeNull();
 });
 
-it("numbers a made piece's versions, shows the newest, and names an older one in the words sent", async () => {
+it("shows inline segmented versions beside the title, defaults to newest, and names an older one in revise words", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   const { user, run } = await makeTwoVersions(engine);
   await waitFor(() => expect(tiles()).toHaveLength(1));
   await user.click(tiles()[0] as HTMLElement);
   const versions = await screen.findByRole("region", { name: "Versions" });
-  expect(details().contains(versions)).toBe(true);
+  expect(document.querySelector("[data-piece-bar]")?.contains(versions)).toBe(true);
   const keys = within(versions).getAllByRole("button");
   expect(keys.map((key) => key.getAttribute("aria-label"))).toEqual([
-    "Version 2, Acme v2.pptx",
     "Version 1, Acme v1.pptx",
+    "Version 2, Acme v2.pptx",
   ]);
-  expect(keys[0]).toHaveAttribute("aria-pressed", "true");
-  await user.click(keys[1] as HTMLElement);
   expect(keys[1]).toHaveAttribute("aria-pressed", "true");
+  await user.click(keys[0] as HTMLElement);
+  expect(keys[0]).toHaveAttribute("aria-pressed", "true");
+
+  await user.click(
+    within(opened() as HTMLElement).getByRole("button", { name: "Say what to change" }),
+  );
   await user.type(
     screen.getByRole("textbox", { name: "Say what to change" }),
     "make it warmer{Enter}",
@@ -118,7 +118,8 @@ it("numbers a made piece's versions, shows the newest, and names an older one in
   await waitFor(() =>
     expect(sentIn(engine, run.sessionId).at(-1)).toBe("About Acme v1.pptx: make it warmer"),
   );
-  expect(within(details()).getByText("the Acme renewal")).toBeVisible();
+  await user.click(within(opened() as HTMLElement).getByRole("button", { name: "Details" }));
+  expect(within(detailsPopover()).getByText("the Acme renewal")).toBeVisible();
 });
 
 it("breathes in the sheet until the picture's bytes arrive, then shows the picture", async () => {
@@ -187,7 +188,7 @@ it("offers nothing to show when the copy couldn't be saved", async () => {
   expect(shown).toEqual([]);
 });
 
-it("a change to a piece made in an earlier window reaches its chat, which this window never opened", async () => {
+it("a change to a piece made in an earlier window reaches its chat through the Revise drawer", async () => {
   const engine = new FakeEngine();
   engine.seed("chat-earlier", [
     ["rep", "Make a deck: the Acme renewal"],
@@ -197,6 +198,9 @@ it("a change to a piece made in an earlier window reaches its chat, which this w
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(1));
   await user.click(tiles()[0] as HTMLElement);
+  await user.click(
+    within(opened() as HTMLElement).getByRole("button", { name: "Say what to change" }),
+  );
   await user.type(
     await screen.findByRole("textbox", { name: "Say what to change" }),
     "make it warmer{Enter}",
@@ -204,7 +208,7 @@ it("a change to a piece made in an earlier window reaches its chat, which this w
   await waitFor(() => expect(sentIn(engine, "chat-earlier").at(-1)).toBe("make it warmer"));
 });
 
-it("deletes only on a second press within 4 s, and the key's words come back after", async () => {
+it("deletes only on a second press within 4 s inside Details, and resets after", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png" });
@@ -212,22 +216,23 @@ it("deletes only on a second press within 4 s, and the key's words come back aft
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(2));
   await user.click(tiles()[0] as HTMLElement);
-  await user.click(screen.getByRole("button", { name: "More" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-  const key = await screen.findByRole("button", { name: "Delete for good" });
+  await user.click(within(opened() as HTMLElement).getByRole("button", { name: "Details" }));
+  await user.click(within(detailsPopover()).getByRole("button", { name: "Delete" }));
+  const key = await within(detailsPopover()).findByRole("button", { name: "Delete for good" });
   expect(engine.calls).not.toContain("artifact.delete");
   await act(() => vi.advanceTimersByTimeAsync(4_100));
-  expect(screen.queryByRole("button", { name: "Delete for good" })).toBeNull();
-  expect(key).toHaveAccessibleName("More");
-  await user.click(screen.getByRole("button", { name: "More" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
-  await user.click(await screen.findByRole("button", { name: "Delete for good" }));
+  expect(within(detailsPopover()).queryByRole("button", { name: "Delete for good" })).toBeNull();
+  expect(key).toHaveAccessibleName("Delete");
+  await user.click(key);
+  await user.click(
+    await within(detailsPopover()).findByRole("button", { name: "Delete for good" }),
+  );
   await waitFor(() => expect(engine.calls).toContain("artifact.delete"));
   await waitFor(() => expect(opened()).toBeNull());
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Dunes/));
 });
 
-it("heads an open piece with Ask about this, which puts focus in the box that asks the piece's chat, and says what made it and when", async () => {
+it("opens the Revise drawer with Say what to change and shows origin and time inside Details", async () => {
   const engine = new FakeEngine();
   engine.stored.session("chat-q4").title = "Will you hit the quarter";
   engine.stored.store("chat-q4", "rep", "Will we hit the quarter?");
@@ -242,12 +247,15 @@ it("heads an open piece with Ask about this, which puts focus in the box that as
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(1));
   await user.click(tiles()[0] as HTMLElement);
-  await user.click(within(opened() as HTMLElement).getByRole("button", { name: "Ask about this" }));
+  await user.click(
+    within(opened() as HTMLElement).getByRole("button", { name: "Say what to change" }),
+  );
   const box = screen.getByRole("textbox", { name: "Say what to change" });
-  expect(document.activeElement).toBe(box);
+  await waitFor(() => expect(document.activeElement).toBe(box));
   await user.keyboard("which deal decides it?{Enter}");
   await waitFor(() => expect(sentIn(engine, "chat-q4")).toContain("which deal decides it?"));
-  expect(within(details()).getByText("Made by Atlas from")).toBeVisible();
-  expect(await within(details()).findByText("Will you hit the quarter")).toBeVisible();
-  expect(within(details()).getByText(pastWhenOf(at * 1000, new Date()))).toBeVisible();
+  await user.click(within(opened() as HTMLElement).getByRole("button", { name: "Details" }));
+  expect(within(detailsPopover()).getByText("Made by Atlas from")).toBeVisible();
+  expect(await within(detailsPopover()).findByText("Will you hit the quarter")).toBeVisible();
+  expect(within(detailsPopover()).getByText(pastWhenOf(at * 1000, new Date()))).toBeVisible();
 });

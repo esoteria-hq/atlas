@@ -119,9 +119,8 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
   ["app/make/MakePage.tsx", "field.current?.focus({ preventScroll: true });", STATE],
   ["app/make/MakePage.tsx", "box.focus();", FRAME],
   ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
-  ["app/make/MakePage.tsx", "onAsk={() => field.current?.focus()}", PRESS],
+  ["app/make/MakePage.tsx", "if (target) nextFrame(() => field.current?.focus());", FRAME],
   ["app/make/MakePage.tsx", "tile?.focus({ preventScroll: true });", FRAME],
-  ["app/make/MakePage.tsx", "field.current?.focus();", PRESS],
   ["app/make/MakePage.tsx", "?.focus({ preventScroll: true }),", FRAME],
   [
     "app/meeting/MeetingPage.tsx",
@@ -277,7 +276,7 @@ const listed = FOCUS_CALLS.map(([file, call]) => `${file}: ${call}`).sort();
 it("every .focus( in the renderer is behind the one rule or named and counted here", () => {
   const found = calls(/\.focus\(/);
   expect(found).toEqual(listed);
-  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(79);
+  expect(found.filter((call) => !call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(78);
   expect(found.filter((call) => call.startsWith("app/shell/keep-place.ts:"))).toHaveLength(7);
 });
 

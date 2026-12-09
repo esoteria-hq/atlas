@@ -13,7 +13,7 @@ afterEach(() => vi.useRealTimers());
 const reads = (engine: FakeEngine) =>
   engine.calls.filter((method) => method === "artifact.list").length;
 
-it("shows each published file once, newest first, with nothing under a tile at rest", async () => {
+it("shows each published file once, newest first, with clean two-tone covers and example chips", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png", created_at: Date.now() / 1000 - 60 });
   publish(engine, {
@@ -22,21 +22,22 @@ it("shows each published file once, newest first, with nothing under a tile at r
     created_at: Date.now() / 1000 - 30,
   });
   publish(engine, { name: "notes.md", kind: "markdown" });
-  await openMake(engine);
+  const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(2));
   expect(tiles().map((tile) => tile.getAttribute("aria-label")?.split(",")[0])).toEqual([
     "Acme renewal.pptx",
     "Harbour.png",
   ]);
   expect(screen.getByRole("heading", { name: "Today" })).toBeVisible();
-  for (const caption of document.querySelectorAll("[data-tile-caption]"))
-    expect(caption.textContent).toBe("");
   const cover = tiles()[0];
   expect(cover).toHaveTextContent("Acme renewal");
-  expect(cover?.textContent).not.toMatch(/Deck/);
+  expect(cover?.querySelector("[data-cover-band]")).toHaveTextContent("Deck");
+  await user.click(screen.getByRole("button", { name: "Make a 6-slide deck" }));
+  expect(makeBox()).toHaveValue("a 6-slide update deck for this week");
+  expect(screen.getByRole("button", { name: "What to make: Deck" })).toBeVisible();
 });
 
-it("raises a focused tile and names it under, leaving every other caption empty", async () => {
+it("raises a focused tile and keeps pictures captioned clearly", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png" });
   publish(engine, { name: "Dunes.png" });
@@ -49,7 +50,7 @@ it("raises a focused tile and names it under, leaving every other caption empty"
   expect(first?.querySelector("[data-tile-cell]")).toHaveClass("raise");
   const captions = [...document.querySelectorAll("[data-tile-caption]")];
   expect(captions[0]?.textContent).toMatch(/^Harbour/);
-  expect(captions[1]?.textContent).toBe("");
+  expect(captions[1]?.textContent).toMatch(/^Dunes/);
 });
 
 it("offers the kinds that have pieces, and filters by them", async () => {

@@ -1,7 +1,7 @@
-// Your look: one flat row at Make's foot that teaches Atlas the brand kit, or shows it.
-import { useState } from "react";
+// Your look: a header trigger that opens the brand kit popover, or teaches Atlas your look.
+import { DismissableLayer } from "@radix-ui/react-dismissable-layer";
+import { useRef, useState } from "react";
 import { useSources } from "../../api/sources";
-import { Section } from "../../components/page";
 import { Button } from "../../components/ui/button";
 import { usePicture } from "../files/PictureViewer";
 import { viewedPicture } from "../files/viewed-pictures";
@@ -27,43 +27,81 @@ export function YourLook({
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const teach = () => {
+    setOpen(false);
+    onTeach();
+  };
+
   return (
-    <Section label={MAKE_WORDS.yourLook} className="mt-0">
-      {kit ? (
-        open ? (
-          <Kit kit={kit} onTeach={onTeach} disabled={disabled} />
-        ) : (
-          <button
-            type="button"
-            data-raw="row"
-            data-your-look=""
-            aria-expanded={false}
-            onClick={() => setOpen(true)}
-            className="flex h-[54px] w-full flex-col justify-center gap-0.5 rounded-[10px] px-3 text-left hover:bg-paper-3"
+    <div className="relative" data-your-look="">
+      <Button
+        ref={triggerRef}
+        type="button"
+        variant="quiet"
+        size="sm"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((was) => !was)}
+      >
+        {kit && kit.palette.length > 0 && <Palette colours={kit.palette.slice(0, 3)} compact />}
+        {MAKE_WORDS.yourLook}
+      </Button>
+      {open && (
+        <DismissableLayer
+          asChild
+          onEscapeKeyDown={(event) => {
+            event.preventDefault();
+            setOpen(false);
+          }}
+          onPointerDownOutside={(event) => {
+            const target = event.target;
+            if (target instanceof Node && triggerRef.current?.contains(target)) return;
+            setOpen(false);
+          }}
+        >
+          <section
+            aria-label={MAKE_WORDS.yourLook}
+            data-your-look-open=""
+            className="absolute top-[calc(100%+8px)] right-0 z-20 flex w-[280px] flex-col gap-3 rounded-paper bg-paper-2 p-4 shadow-(--shadow-pop)"
           >
-            <span className="flex items-center gap-3">
-              <Palette colours={kit.palette.slice(0, 6)} />
-              {kit.type[0] && <span className="text-row text-ink">{kit.type[0]}</span>}
-              {kit.logos[0] && <Logo fileId={kit.logos[0].file_id} size={20} />}
-            </span>
-            <span className="text-meta text-ink-3">{learnedFrom(kit.learned_from)}</span>
-          </button>
-        )
-      ) : (
-        <div data-your-look="" className="flex h-11 items-center justify-between gap-3 px-3">
-          <span className="text-row text-ink">{MAKE_WORDS.teachRow}</span>
-          <Button variant="ghost" size="sm" disabled={disabled} onClick={onTeach}>
-            {MAKE_WORDS.teach}
-          </Button>
-        </div>
+            {kit ? (
+              <Kit kit={kit} onTeach={teach} disabled={disabled} />
+            ) : (
+              <div className="flex flex-col gap-3">
+                <p className="m-0 text-body font-medium text-ink">{MAKE_WORDS.teachRow}</p>
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={teach}
+                  className="self-start"
+                >
+                  {MAKE_WORDS.teach}
+                </Button>
+              </div>
+            )}
+          </section>
+        </DismissableLayer>
       )}
-    </Section>
+    </div>
   );
 }
 
-function Palette({ colours, hex = false }: { colours: readonly string[]; hex?: boolean }) {
+function Palette({
+  colours,
+  hex = false,
+  compact = false,
+}: {
+  colours: readonly string[];
+  hex?: boolean;
+  compact?: boolean;
+}) {
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
+    <span
+      className={compact ? "inline-flex items-center gap-1" : "flex flex-wrap items-center gap-1.5"}
+    >
       {colours
         .filter((colour) => HEX.test(colour))
         .map((colour) => (
@@ -72,7 +110,11 @@ function Palette({ colours, hex = false }: { colours: readonly string[]; hex?: b
               aria-hidden="true"
               data-swatch=""
               style={{ backgroundColor: colour }}
-              className="block size-3 rounded-[4px] shadow-(--shadow-line)"
+              className={
+                compact
+                  ? "block size-2.5 rounded-[4px] shadow-(--shadow-line)"
+                  : "block size-3 rounded-[4px] shadow-(--shadow-line)"
+              }
             />
             {hex && <span className="text-meta text-ink-2 tabular-nums">{colour}</span>}
           </span>
@@ -106,18 +148,18 @@ function Kit({
   const light = kit.logos.find((logo) => logo.on === "light") ?? kit.logos[0];
   const dark = kit.logos.find((logo) => logo.on === "dark");
   return (
-    <div className="flex flex-col gap-4 px-3" data-your-look-open="">
-      <Palette colours={kit.palette} hex />
-      {kit.type.length > 0 && <p className="m-0 text-row text-ink">{kit.type.join(", ")}</p>}
+    <div className="flex flex-col gap-3">
+      <Palette colours={kit.palette.slice(0, 6)} hex />
+      {kit.type.length > 0 && <p className="m-0 text-body text-ink">{kit.type.join(", ")}</p>}
       {(light || dark) && (
         <span className="flex items-center gap-4">
-          {light && <Logo fileId={light.file_id} size={32} />}
-          {dark && <Logo fileId={dark.file_id} size={32} dark />}
+          {light && <Logo fileId={light.file_id} size={28} />}
+          {dark && <Logo fileId={dark.file_id} size={28} dark />}
         </span>
       )}
       <p className="m-0 text-meta text-ink-3">{learnedFrom(kit.learned_from)}</p>
       <Button
-        variant="ghost"
+        variant="quiet"
         size="sm"
         disabled={disabled}
         onClick={onTeach}

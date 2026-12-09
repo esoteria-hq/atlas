@@ -1,4 +1,4 @@
-// Your look on Make.
+// Your look on Make: a header trigger that opens the brand kit popover.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -14,15 +14,13 @@ const KIT: BrandKit = {
   updated_at: 1,
 };
 
-it("is the last thing on Make, and Teach fills the box without sending", async () => {
+it("sits in Make's header, opens the popover, and Teach fills the box without sending", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Harbour.png" });
   const { user } = await openMake(engine);
+  await user.click(screen.getByRole("button", { name: "Your look" }));
   const look = await screen.findByRole("region", { name: "Your look" });
   expect(within(look).getByText("Teach Atlas your look")).toBeVisible();
-  const main = document.querySelector("main") as HTMLElement;
-  const regions = main.querySelectorAll("section[aria-labelledby], section[aria-label]");
-  expect(regions[regions.length - 1]).toBe(look);
   await user.click(within(look).getByRole("button", { name: "Teach" }));
   await waitFor(() => expect(document.activeElement).toBe(makeBox()));
   expect(makeBox()).toHaveValue("Learn our brand from ");
@@ -30,24 +28,28 @@ it("is the last thing on Make, and Teach fills the box without sending", async (
   expect(engine.calls).not.toContain("prompt.submit");
 });
 
-it("shows a served kit as squares of its first six colours, then opens it in place", async () => {
+it("shows compact swatches on the header trigger and opens the full kit in its popover", async () => {
   const onTeach = vi.fn();
   render(<YourLook kit={KIT} onTeach={onTeach} disabled={false} />);
-  const swatches = [...document.querySelectorAll<HTMLElement>("[data-swatch]")];
+  const trigger = screen.getByRole("button", { name: "Your look" });
+  expect(trigger.querySelectorAll("[data-swatch]")).toHaveLength(3);
+  await userEvent.click(trigger);
+  const pop = screen.getByRole("region", { name: "Your look" });
+  const swatches = [...pop.querySelectorAll<HTMLElement>("[data-swatch]")];
   expect(swatches).toHaveLength(6);
   for (const swatch of swatches) {
     expect(swatch.className).toContain("rounded-[4px]");
     expect(swatch.className).not.toMatch(/rounded-full|grow|save/);
   }
-  expect(screen.getByText("Learned from acme.com")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: /Satoshi/ }));
-  expect(screen.getByText("#2a5cff")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Teach Atlas again" }));
+  expect(within(pop).getByText("Learned from acme.com")).toBeVisible();
+  expect(within(pop).getByText("#2a5cff")).toBeVisible();
+  await userEvent.click(within(pop).getByRole("button", { name: "Teach Atlas again" }));
   expect(onTeach).toHaveBeenCalledOnce();
 });
 
-it("claims nothing with no kit", () => {
+it("claims nothing with no kit", async () => {
   render(<YourLook kit={null} onTeach={() => undefined} disabled={false} />);
+  await userEvent.click(screen.getByRole("button", { name: "Your look" }));
   expect(screen.getByText("Teach Atlas your look")).toBeVisible();
   expect(document.querySelector("[data-swatch]")).toBeNull();
 });

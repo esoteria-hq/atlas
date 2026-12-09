@@ -1,95 +1,60 @@
-// An opened piece's versions: 64 px tiles, newest first; ↑ and ↓ walk them.
+// An opened piece's versions: inline segmented switcher (v1, v2, v3) beside the title.
 import type { ArtifactView } from "../../../contract/generated";
-import { useSources } from "../../api/sources";
-import { Icon } from "../../components/icon";
-import { SectionLabel } from "../../components/page";
-import { useRovingList, ROVING_ROW } from "../../components/use-roving-list";
+import { ROVING_ROW, useRovingList } from "../../components/use-roving-list";
 import { cn } from "../../lib/utils";
-import { usePicture } from "../files/PictureViewer";
-import { viewedPicture } from "../files/viewed-pictures";
-import { KIND_MARK, type PieceKind } from "./kinds";
 import { MAKE_WORDS } from "./make-words";
 
 export function Versions({
   versions,
-  kind,
   selected,
   onSelect,
   changing,
 }: {
   versions: readonly ArtifactView[];
-  kind: PieceKind;
   selected: string;
   onSelect: (id: string) => void;
   changing: boolean;
 }) {
-  const { ref, onKeyDown, onFocus } = useRovingList<HTMLUListElement>();
+  const { ref, onKeyDown, onFocus } = useRovingList<HTMLDivElement>({ columns: true });
+  // versions arrive newest-first; display v1..vN left-to-right so progression reads naturally.
+  const ordered = [...versions].reverse();
   return (
-    <section aria-label={MAKE_WORDS.versions} className="flex flex-col gap-3">
-      <SectionLabel as="h2" count={versions.length}>
-        {MAKE_WORDS.versions}
-      </SectionLabel>
-      <ul
+    <section aria-label={MAKE_WORDS.versions} className="inline-flex flex-none items-center">
+      <div
         ref={ref}
         onKeyDown={onKeyDown}
         onFocus={onFocus}
-        className="m-0 flex list-none flex-col gap-2 p-0"
+        className="inline-flex items-center gap-0.5 rounded-full bg-paper-3 p-[2px]"
       >
-        {changing && (
-          <li data-version-making="" className="size-16 rounded-[10px] raise">
-            <span className="block size-full animate-skeleton rounded-[10px] bg-paper-3 motion-reduce:animate-none" />
-          </li>
-        )}
-        {versions.map((version, i) => {
-          const number = versions.length - i;
+        {ordered.map((version, i) => {
+          const number = i + 1;
           const on = version.id === selected;
           return (
-            <li key={version.id}>
-              <button
-                type="button"
-                data-raw="tile"
-                {...ROVING_ROW}
-                aria-label={`Version ${number}, ${version.name}`}
-                aria-pressed={on}
-                onFocus={() => onSelect(version.id)}
-                onClick={() => onSelect(version.id)}
-                className={cn(
-                  "relative block size-16 overflow-hidden rounded-[10px] outline-offset-2",
-                  on ? "raise" : "shadow-(--shadow-line)",
-                )}
-              >
-                <VersionFace version={version} kind={kind} />
-                <span
-                  aria-hidden="true"
-                  className="absolute right-1 bottom-0.5 text-label text-ink-3 tabular-nums"
-                >
-                  {number}
-                </span>
-              </button>
-            </li>
+            <button
+              key={version.id}
+              type="button"
+              data-raw="chip"
+              {...ROVING_ROW}
+              aria-label={`Version ${number}, ${version.name}`}
+              aria-pressed={on}
+              onClick={() => onSelect(version.id)}
+              className={cn(
+                "inline-flex h-6 items-center justify-center rounded-full px-2.5 text-label font-medium tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                on ? "bg-paper-2 text-ink shadow-(--shadow-sheet)" : "text-ink-3 hover:text-ink",
+              )}
+            >
+              v{number}
+            </button>
           );
         })}
-      </ul>
+        {changing && (
+          <span
+            data-version-making=""
+            aria-label={MAKE_WORDS.changing}
+            className="inline-flex h-6 w-8 animate-skeleton rounded-full bg-paper-2 motion-reduce:animate-none"
+          />
+        )}
+      </div>
     </section>
-  );
-}
-
-function VersionFace({ version, kind }: { version: ArtifactView; kind: PieceKind }) {
-  const sources = useSources();
-  const { attach, bytes } = usePicture(
-    kind === "picture"
-      ? viewedPicture(sources, {
-          id: version.id,
-          name: version.name,
-          mediaType: version.media_type,
-        })
-      : null,
-  );
-  if (kind === "picture" && bytes)
-    return <img ref={attach} alt="" className="size-full bg-paper-3 object-contain" />;
-  return (
-    <span className="flex size-full items-center justify-center bg-paper-2">
-      <Icon name={KIND_MARK[kind]} size="xs" className="size-3.5 text-ink-3" />
-    </span>
   );
 }
