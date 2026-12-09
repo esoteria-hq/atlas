@@ -166,7 +166,7 @@ def test_the_tour_working_chat_holds_its_status_line_and_takes_words_and_a_file_
     )
     events = rpc.events_until_complete(session_id=session)
 
-    assert joined["status"] == "steered"
+    assert joined["status"] == "redirected"
     assert [event["text"] for event in of("status_line.set", events)][0] == (
         "is reading the Acme renewal thread"
     )

@@ -83,7 +83,7 @@ def test_a_correction_during_a_run_leaves_subagents_working(
     rpc.events_until_complete(session_id=session)
     research.wait_reached()
 
-    assert answer["status"] == "steered"
+    assert answer["status"] == "redirected"
 
     [child] = _children(rpc)
     assert child["status"] == "running" and not child["superseded"]

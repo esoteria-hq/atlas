@@ -578,6 +578,15 @@ async def _tool_round(
                 yield event
             yield MessageComplete("yielded", "", usage=total, restarting=True)
             return
+        if run.control.has_corrections:
+            for event in stopped_calls.not_run(
+                run,
+                rest,
+                stopped_calls.CANCELLED_FOR_CORRECTION,
+                summary=stopped_calls.NOT_RUN_CORRECTED,
+            ):
+                yield event
+            return
         current = tasks.find(run.connection, task.id) if task else None
         if current and current.wait_reason in waits.STOPS_A_RUNS_CALLS:
             for event in stopped_calls.not_run(

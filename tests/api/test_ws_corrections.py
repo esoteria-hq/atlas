@@ -1,6 +1,6 @@
-"""Corrections: a message the user sends while a run is going is taken into the same run, once the
-step going has finished, delivered at the next step boundary
-(docs/adr/2026-11-04-a-message-sent-while-atlas-works-waits-for-the-step.md)."""
+"""Corrections: a message the user sends while a run is going cuts an in-flight model call short
+at once (`redirected`), skips unstarted tool batches (`steered`), and is taken into the same run
+(docs/adr/2026-12-09-a-chat-message-redirects-an-in-flight-model-call.md)."""
 
 from pathlib import Path
 
@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from atlas.harness import control
 from tests.api.corrections_while_held import Handed, correct_while_held
 from tests.api.rpc import Json, Rpc, RpcError
+from tests.api.slow_steps import slow_step
 from tests.api.test_ws_chat import FAKE_USAGE
 from tests.api.test_ws_compression import SUMMARY, long_session
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation, task_note
@@ -42,7 +43,7 @@ def _said(item: Json) -> tuple[str, str]:
             return item["type"], ""
 
 
-def test_a_correction_mid_reply_waits_for_the_call_then_the_same_run_answers_it(
+def test_a_correction_mid_reply_redirects_the_call_at_once_and_the_same_run_answers_it(
     fake_openai: FakeOpenAI, rpc: Rpc, handed: Handed
 ) -> None:
     hold = Hold()
@@ -53,13 +54,13 @@ def test_a_correction_mid_reply_waits_for_the_call_then_the_same_run_answers_it(
     hold.wait_reached()
     assert rpc.event()["type"] == "message.delta"
 
-    answer = correct_while_held(rpc, session_id, "Actually, Globex first", hold, handed)
+    answer = rpc.call("prompt.submit", {"session_id": session_id, "text": "Actually, Globex first"})
     events = rpc.events_until_complete()
+    hold.release()
 
     correction = answer["message_id"]
-    assert answer == {"status": "steered", "message_id": correction}
+    assert answer == {"status": "redirected", "message_id": correction}
     assert [(event["type"], event["payload"]) for event in events] == [
-        ("message.delta", {"text": "in March."}),
         ("message.correction", {"message_id": correction, "text": "Actually, Globex first"}),
         ("message.delta", {"text": "Globex first: it stalled in legal."}),
         (
@@ -70,7 +71,7 @@ def test_a_correction_mid_reply_waits_for_the_call_then_the_same_run_answers_it(
                 "error": None,
                 "reason": None,
                 "held": False,
-                "usage": {key: value * 2 for key, value in FAKE_USAGE.items()},
+                "usage": FAKE_USAGE,
                 "acted": False,
                 "checked_in": False,
                 "to_type": None,
@@ -81,13 +82,13 @@ def test_a_correction_mid_reply_waits_for_the_call_then_the_same_run_answers_it(
     ]
     assert [_said(item) for item in conversation(fake_openai.requests[-1])] == [
         ("user", f"How are my deals?\n\n{NOW}"),
-        ("assistant", "Acme renews in March."),
+        ("assistant", "Acme renews "),
         ("user", f"Actually, Globex first\n\n{NOW}"),
     ]
     asked, reply = _history(rpc, session_id)
     assert asked["text"] == "How are my deals?"
     assert reply["parts"] == [
-        {"kind": "text", "text": "Acme renews in March."},
+        {"kind": "text", "text": "Acme renews "},
         {
             "kind": "correction",
             "message_id": correction,
@@ -98,7 +99,7 @@ def test_a_correction_mid_reply_waits_for_the_call_then_the_same_run_answers_it(
         {"kind": "text", "text": "Globex first: it stalled in legal."},
     ]
     assert (reply["text"], reply["interrupted"]) == ("Globex first: it stalled in legal.", False)
-    assert marks_of_the_run() == {}
+    assert marks_of_the_run() == {"corrected": 1}
 
 
 def test_a_reply_that_fails_after_a_correction_is_not_shown_as_stopped(
@@ -137,9 +138,8 @@ def test_a_correction_after_a_tool_ran_follows_its_result_as_a_plain_user_messag
     events = rpc.events_until_complete()
 
     assert before == ["tool.start", "tool.complete"]
-    assert answer["status"] == "steered"
+    assert answer["status"] == "redirected"
     assert [event["type"] for event in events] == [
-        "message.delta",
         "message.correction",
         "message.delta",
         "message.complete",
@@ -148,17 +148,39 @@ def test_a_correction_after_a_tool_ran_follows_its_result_as_a_plain_user_messag
     assert sent[1:] == [
         ("call", "UpdateMemory"),
         ("output", sent[2][1]),
-        ("assistant", "Saved it."),
         ("user", f"Then look at Globex\n\n{NOW}"),
     ]
     assert '"success": true' in sent[2][1]
     reply = _history(rpc, session_id)[-1]
     assert [(part["kind"], part.get("text")) for part in reply["parts"]] == [
         ("tool", None),
-        ("text", "Saved it."),
         ("correction", "Then look at Globex"),
         ("text", "Saved. Globex next."),
     ]
+
+
+def test_a_correction_during_a_tool_batch_skips_unstarted_batches(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    step, reviewing = slow_step(fake_openai)
+    fake_openai.reply(step, ToolCall("UpdateMemory", REMEMBER, call_id="call-skipped"))
+    fake_openai.reply("Switched to Globex.")
+    session_id = rpc.call("session.create")["session_id"]
+    rpc.call("prompt.submit", {"session_id": session_id, "text": "Check Acme"})
+    reviewing.wait_reached()
+
+    asked = rpc.send("prompt.submit", {"session_id": session_id, "text": "Actually, Globex"})
+    reviewing.release()
+    answer = rpc.answer(asked)
+    events = rpc.events_until_complete()
+
+    assert answer["status"] == "steered"
+    completed = {
+        e["payload"]["tool_call_id"]: e["payload"] for e in events if e["type"] == "tool.complete"
+    }
+    assert completed["call-skipped"]["ok"] is False
+    assert completed["call-skipped"]["summary"] == "Not run: you sent a correction."
+    assert events[-1]["payload"]["text"] == "Switched to Globex."
 
 
 def test_a_correction_cuts_short_a_model_call_stuck_without_a_word_then_the_run_answers_it(
@@ -350,7 +372,7 @@ def test_another_computer_sees_the_correction_live_in_its_snapshot_and_in_replay
 
         correction = correct_while_held(rpc, session_id, "Globex first", cut, handed)["message_id"]
         answering.wait_reached()
-        seen = [other.event() for _ in range(3)]
+        seen = [other.event() for _ in range(2)]
         with client.websocket_connect("/ws") as late_socket:
             late = Rpc(late_socket)
             snapshot = late.call("session.resume", {"session_id": session_id})["inflight"]
@@ -362,12 +384,11 @@ def test_another_computer_sees_the_correction_live_in_its_snapshot_and_in_replay
     shown = {"message_id": correction, "text": "Globex first"}
     assert created["status"] == "streaming"
     assert [(event["type"], event["payload"]) for event in seen] == [
-        ("message.delta", {"text": "in March."}),
         ("message.correction", shown),
         ("message.delta", {"text": "Globex "}),
     ]
     assert snapshot["parts"] == [
-        {"kind": "text", "text": "Acme renews in March."},
+        {"kind": "text", "text": "Acme renews "},
         {"kind": "correction", **shown, "files": [], "reaction": None},
         {"kind": "text", "text": "Globex "},
     ]
@@ -414,13 +435,13 @@ def test_an_edit_after_a_correction_keeps_it_and_an_edit_before_it_drops_it(
     kept = [_said(item)[1].split("\n\n[Now:")[0] for item in conversation(fake_openai.requests[-1])]
     assert kept == [
         "How are my deals?",
-        "Acme renews in March.",
+        "Acme renews ",
         "Globex first",
         "Globex stalled in legal.",
         "Thanks, and Initech?",
     ]
     assert [part.get("text") for part in _history(rpc, session_id)[1]["parts"]] == [
-        "Acme renews in March.",
+        "Acme renews ",
         "Globex first",
         "Globex stalled in legal.",
     ]

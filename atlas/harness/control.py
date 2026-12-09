@@ -112,12 +112,14 @@ class RunControl:
         prepare: Callable[[], str | None] | None = None,
         pictures: tuple[Picture, ...] = (),
         on_recorded: Callable[[int], None] | None = None,
+        redirect: bool = False,
     ) -> Correction:
         """Hand the run a message the user sent while it works; the model reads `told` in its place
         when given. Raises CorrectionRefused once the run has been asked to stop, to yield for a
-        restart, or has ended, and HandedOver once it handed over. The run takes every correction
-        waiting, in the order they came, before its next model call, and a reply that would end the
-        run goes on to read them."""
+        restart, or has ended, and HandedOver once it handed over. When `redirect` is true and a
+        cancellable model call is in flight, it is cut short at once so the run reads the message
+        without waiting for that call to finish; otherwise it waits for the step going (cutting a
+        silent stuck call after STUCK_SECONDS)."""
         if self._handed_over:
             raise HandedOver(HANDED_OVER_FIRST)
         if self._stop_requested or self._ended:
@@ -134,7 +136,12 @@ class RunControl:
             on_recorded,
         )
         self._corrections.append(correction)
-        self._watch_for_stuck()
+        if redirect and self._in_call and self._cut_when_stuck:
+            if self.cancel_model_call() or self._cancel_requested:
+                for waiting in self._corrections:
+                    waiting.status = "redirected"
+        else:
+            self._watch_for_stuck()
         return correction
 
     def heard(self, silence: Silence) -> None:
