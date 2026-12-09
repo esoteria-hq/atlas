@@ -249,7 +249,7 @@ function InspectSkillDrawer({
             <span className="rounded-pill bg-paper-3 px-2 py-0.5">
               {skill.origin === "personal" ? "Personal" : "Bundled"}
             </span>
-            <span>Version {skill.version}</span>
+            <span className="wrap-anywhere">Version {skill.version}</span>
             <span>{skill.enabled ? "Enabled" : "Disabled"}</span>
           </div>
           {skill.problem && <p className="m-0 text-meta font-medium text-ink-2">{skill.problem}</p>}
