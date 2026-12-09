@@ -437,3 +437,35 @@ def test_a_chat_stored_with_the_old_subagent_tools_steers_resumes_and_replays_as
         "subagent_id": child["id"],
         "message": "Only the current contract.",
     }
+
+
+@pytest.mark.parametrize("by_id", [True, False])
+def test_stopping_a_subagent_does_not_revive_its_parent_for_it(
+    fake_openai: FakeOpenAI, rpc: Rpc, by_id: bool
+) -> None:
+    child = Hold()
+    fake_openai.reply(_start("Research Globex.", "globex"), when=_parent)
+    fake_openai.reply("Researching Globex.", when=_parent)
+    fake_openai.reply(child, "Globex sells gadgets.", when=_child)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Research Globex")
+    child.wait_reached()
+    [running] = [t for t in rpc.call("task.list")["tasks"] if t["parent_id"]]
+    stop_args: Json = {"subagent_id": running["id"]} if by_id else {"all": True}
+    fake_openai.reply(
+        ToolCall("StopSubagent", stop_args, call_id="stop"),
+        ToolCall("SendToUser", {"content": "Stopped.", "end_turn": True}, call_id="say"),
+        when=_parent,
+    )
+    fake_openai.fallback_reply("Spurious wake.", when=_parent)
+
+    rpc.submit(session, "Stop it")
+    child.release()
+    time.sleep(0.5)
+
+    listed = rpc.call("task.list")["tasks"]
+    [parent] = [t for t in listed if not t["parent_id"]]
+    [stopped] = [t for t in listed if t["parent_id"]]
+    assert stopped["status"] == "stopped"
+    assert (parent["status"], parent["wait_reason"]) == ("completed", None)
+    assert len([body for body in fake_openai.requests if _parent(body)]) == 3
