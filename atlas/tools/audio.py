@@ -1,0 +1,243 @@
+"""`ListenToAudio`: universal audio listening and transcription across chat uploads, cloud-computer
+files, the user's Mac/PC, connected Drive/OneDrive/Slack/email files, and public HTTPS audio URLs.
+
+Supports both fast speaker-diarized speech-to-text (`context.transcriber`) and native audio
+understanding (music, tone, emotion, sound effects, audio quality) via the user's configured Audio
+model in Settings › Models › Audio."""
+
+import json
+import mimetypes
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import cast
+
+import httpx
+
+from atlas import audio_models, provider_keys
+from atlas.connections import file_sources
+from atlas.integrations import audio_providers, deepgram
+from atlas.store import message_files
+from atlas.tools.arguments import text
+from atlas.tools.cloud_computer_asks import Stopped
+from atlas.tools.file_shape import file_bytes
+from atlas.tools.mac_file_bytes import mac_file_bytes
+from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.saved import kept
+from atlas.tools.services import Transcript
+from atlas.tools.untrusted import FROM_OTHERS
+from atlas.tools.wording import counted
+
+_TEXT_CHARS = 30_000
+_NO_WORDS = "No words were heard on this recording."
+_NO_AUDIO_MODEL = (
+    "Atlas has no native audio understanding model configured yet. Add a cloud key or local audio"
+    " server in Settings › Models › Audio, or call ListenToAudio with mode='transcript' for speech"
+    " transcription."
+)
+
+
+async def _chunks(data: bytes, size: int = message_files.CHUNK_BYTES) -> AsyncIterator[bytes]:
+    for offset in range(0, len(data), size):
+        yield data[offset : offset + size]
+
+
+def _clock(seconds: float) -> str:
+    hours, rest = divmod(int(seconds), 3600)
+    minutes, whole = divmod(rest, 60)
+    return f"{hours}:{minutes:02}:{whole:02}"
+
+
+def _format_transcript(heard: Transcript) -> str:
+    lines = [f"{turn.speaker} ({_clock(turn.at_sec)}): {turn.text}" for turn in heard.turns]
+    return "\n".join(lines) or _NO_WORDS
+
+
+def _guess_audio_type(name: str, media_type: str) -> str:
+    if media_type and media_type.startswith("audio/"):
+        return media_type
+    kind = message_files.kind_of(name, media_type)
+    if kind is not None and kind.word == "Audio":
+        ending = Path(name).suffix.lower()
+        return kind.endings.get(ending, media_type or "audio/mpeg")
+    guessed = mimetypes.guess_type(name)[0]
+    if guessed and guessed.startswith("audio/"):
+        return guessed
+    return media_type or "audio/mpeg"
+
+
+async def _resolve_source(source: JsonObject, context: ToolContext) -> tuple[str, str, bytes] | str:
+    url = text(source, "url")
+    if url:
+        try:
+            return await audio_providers.download_url(url, message_files.MAX_AUDIO_BYTES)
+        except (ValueError, httpx.HTTPError) as error:
+            return f"Atlas couldn't download the audio at {url}: {error}"
+
+    mac_path = text(source, "mac_path")
+    if mac_path:
+        loaded = await mac_file_bytes(
+            context,
+            mac_path,
+            device_id=text(source, "device_id"),
+            most_bytes=message_files.MAX_AUDIO_BYTES,
+        )
+        if isinstance(loaded, str):
+            return loaded
+        name = Path(loaded.path).name or "audio.mp3"
+        return name, _guess_audio_type(name, ""), loaded.content
+
+    try:
+        found = await file_bytes(source, context, most_bytes=message_files.MAX_AUDIO_BYTES)
+    except file_sources.Refused as refused:
+        return str(refused)
+    except Stopped:
+        return "Stopped reading the audio file."
+    return found.name, _guess_audio_type(found.name, found.mime_type), found.content
+
+
+async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
+    raw_source = args.get("source")
+    if not isinstance(raw_source, dict):
+        return tool_error(
+            "Pass a source object with url, message_file_id, path, mac_path, or file_id."
+        )
+    source = cast(JsonObject, raw_source)
+    loaded = await _resolve_source(source, context)
+    if isinstance(loaded, str):
+        return tool_error(loaded)
+    name, media_type, content = loaded
+
+    mode = (text(args, "mode") or "auto").lower()
+    if mode not in {"auto", "transcript", "listen"}:
+        return tool_error("mode must be 'auto', 'transcript', or 'listen'.")
+    question = text(args, "question") or ""
+
+    active_audio = audio_models.in_use()
+    wants_listen = mode == "listen" or (
+        mode == "auto" and bool(question) and active_audio is not None
+    )
+    if mode == "listen" and active_audio is None:
+        return tool_error(_NO_AUDIO_MODEL)
+
+    result: JsonObject = {"name": name, "media_type": media_type, "note": FROM_OTHERS}
+    parts: list[str] = []
+
+    if wants_listen and active_audio is not None:
+        if active_audio.provider.id == "model-server":
+            local = audio_models.server()
+            if local is None:
+                return tool_error(_NO_AUDIO_MODEL)
+            key = provider_keys.value(audio_models.SERVER_KEY_NAME)
+            server_url: str | None = local.address
+        else:
+            key = provider_keys.value(active_audio.key) if active_audio.key else None
+            server_url = None
+        try:
+            analysis = await audio_providers.listen(
+                active_audio,
+                key,
+                content,
+                media_type,
+                question,
+                server_url=server_url,
+            )
+        except audio_providers.AudioListenFailed as failed:
+            return tool_error(str(failed))
+        result["analysis"] = analysis
+        result["audio_model"] = active_audio.id
+        parts.append(
+            f"Listened to {name} with {active_audio.provider.name} ({active_audio.model})."
+        )
+
+    if mode != "listen" or not parts:
+        transcriber = context.transcriber
+        if transcriber is None:
+            if not parts:
+                return tool_error(f"Atlas can't listen to audio here, so it can't read {name}.")
+        else:
+            try:
+                heard = await transcriber.transcribe(_chunks(content), media_type, about=name)
+            except deepgram.TranscriberUnavailable:
+                if not parts:
+                    return tool_error(f"Atlas can't listen to audio here, so it can't read {name}.")
+            except deepgram.ListenFailed as failed:
+                if not parts:
+                    return tool_error(str(failed))
+            else:
+                formatted = _format_transcript(heard)
+                length = _clock(heard.seconds)
+                shown = kept(context, f"{name} audio transcript", formatted, _TEXT_CHARS)
+                result["length"] = length
+                result["speakers"] = heard.speakers
+                result["text"] = shown.text
+                result.update(shown.saved)
+                parts.append(f"Transcribed {name}: {length}, {counted(heard.speakers, 'speaker')}.")
+
+    result["message"] = " ".join(parts)
+    return json.dumps(result, ensure_ascii=False)
+
+
+_SCHEMA: JsonObject = {
+    "description": (
+        "Listen to or transcribe an audio file from any source: a chat upload (message_file_id),"
+        " cloud computer file (path), user's Mac/PC file (mac_path), Google Drive / OneDrive /"
+        " Slack / email attachment (file_id or message_id + attachment_id + account), or a direct"
+        " public HTTPS audio URL (url). Use mode='transcript' for fast speaker-diarized speech"
+        " transcripts, mode='listen' with a question to hear music, tone, emotion, background"
+        " sounds, or audio quality through the user's configured Audio model, or mode='auto'."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "source": {
+                **file_sources.SHAPE,
+                "description": (
+                    "Where the audio file lives: one of {url}, {message_file_id}, {path},"
+                    " {mac_path}, {file_id, account}, or {message_id, attachment_id, account}."
+                ),
+                "properties": {
+                    **cast(JsonObject, file_sources.SHAPE["properties"]),
+                    "message_file_id": {
+                        "type": "string",
+                        "description": "A chat-attached audio file's message_file_id.",
+                    },
+                    "mac_path": {
+                        "type": "string",
+                        "description": "A local audio file path on the user's Mac/PC.",
+                    },
+                    "url": {
+                        "type": "string",
+                        "description": (
+                            "A direct public HTTPS audio file URL (.mp3, .m4a, .wav, ...)."
+                        ),
+                    },
+                },
+            },
+            "question": {
+                "type": "string",
+                "description": (
+                    "Optional question about what to hear (tone, music, mood, background sounds,"
+                    " or specific moments). Uses the configured native Audio model when present."
+                ),
+            },
+            "mode": {
+                "type": "string",
+                "enum": ["auto", "transcript", "listen"],
+                "description": (
+                    "Optional: 'auto' (default), 'transcript' (STT), or 'listen' (native audio)."
+                ),
+            },
+        },
+        "required": ["source"],
+    },
+}
+
+register(
+    "ListenToAudio",
+    _SCHEMA,
+    listen_to_audio,
+    namespace="atlas",
+    step=("read", "an audio file"),
+    status="reading",
+    from_others=True,
+)

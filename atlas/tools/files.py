@@ -4,6 +4,7 @@ scanned pages read by looking at them, `file_words`)."""
 import asyncio
 import hashlib
 import json
+from collections.abc import AsyncIterator
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -21,12 +22,12 @@ from atlas.connections.files import (
     words_or_bytes,
 )
 from atlas.connections.reach import NO_SLACK, NotConnected, Reach, not_allowed
-from atlas.integrations import file_text, google, google_drive
+from atlas.integrations import deepgram, file_text, google, google_drive
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.integrations.file_types import FileItem
 from atlas.integrations.slack_files import FileLink, SlackFile, slack_file
 from atlas.source_refs import record_source
-from atlas.store import published_files
+from atlas.store import message_files, published_files
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.published_files import PublishedFile
 from atlas.tools.action_cards import ActionCard, Line
@@ -132,11 +133,36 @@ async def connected_file_read(args: JsonObject, context: ToolContext) -> str:
     return json.dumps({**where, **result, **shown.saved, "message": message}, ensure_ascii=False)
 
 
+async def _audio_chunks(data: bytes) -> AsyncIterator[bytes]:
+    for offset in range(0, len(data), message_files.CHUNK_BYTES):
+        yield data[offset : offset + message_files.CHUNK_BYTES]
+
+
+def _audio_clock(seconds: float) -> str:
+    whole = int(seconds)
+    return f"{whole // 3600}:{(whole % 3600) // 60:02}:{whole % 60:02}"
+
+
 async def _words(
     name: str, mime_type: str, read: str | bytes, args: JsonObject, context: ToolContext
 ) -> FileWords:
     if isinstance(read, str):
         return FileWords(read)
+    file_kind = message_files.kind_of(name, mime_type)
+    if mime_type.startswith("audio/") or (file_kind is not None and file_kind.word == "Audio"):
+        if context.transcriber is None:
+            raise Unreadable(f"Atlas can't listen to audio here, so it can't read {name}.")
+        audio_type = mime_type if mime_type.startswith("audio/") else "audio/mpeg"
+        try:
+            heard = await context.transcriber.transcribe(
+                _audio_chunks(read), audio_type, about=name
+            )
+        except (deepgram.TranscriberUnavailable, deepgram.ListenFailed) as failed:
+            raise Unreadable(str(failed)) from failed
+        lines = [
+            f"{turn.speaker} ({_audio_clock(turn.at_sec)}): {turn.text}" for turn in heard.turns
+        ]
+        return FileWords("\n".join(lines) or "No words were heard on this recording.")
     kind = file_text.readable(mime_type, name)
     if kind is None:
         raise Unreadable(f"Atlas can't read {name} ({mime_type}) as text.")

@@ -4,13 +4,16 @@ the `ListenToAudio` tool."""
 import asyncio
 import base64
 import contextlib
+import mimetypes
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
+import httpx
 import httpx2
 
 from atlas.audio_models import AudioModel, AudioProvider, CloudAudioProviderId
+from atlas.integrations.public_address import PublicOnly
 from atlas.model_providers import AddressRefused, server_address
 
 _CHECK_SECONDS = 20.0
@@ -45,6 +48,45 @@ class KeyCheck:
 
 class AudioListenFailed(Exception):
     """Native audio understanding failed; message is user-facing."""
+
+
+_AUDIO_ENDINGS = (".mp3", ".m4a", ".wav", ".aac", ".ogg", ".oga", ".opus", ".flac", ".webm")
+_UNTYPED = ("", "application/octet-stream", "binary/octet-stream")
+_DOWNLOAD_SECONDS = 90.0
+
+
+def download_client() -> httpx.AsyncClient:
+    """SSRF-safe HTTP client for downloading public HTTPS audio files; tests replace it."""
+    return httpx.AsyncClient(
+        timeout=_DOWNLOAD_SECONDS,
+        follow_redirects=True,
+        trust_env=False,
+        transport=PublicOnly(),
+    )
+
+
+async def download_url(url: str, most_bytes: int) -> tuple[str, str, bytes]:
+    """Download a public HTTPS audio file up to `most_bytes`, validating content-type or ending."""
+    async with download_client() as http, http.stream("GET", url) as answer:
+        if answer.status_code != 200:
+            raise ValueError(f"The link answered HTTP {answer.status_code}.")
+        name = answer.url.path.rsplit("/", 1)[-1]
+        media_type = answer.headers.get("content-type", "").split(";")[0].strip().lower()
+        if media_type in _UNTYPED and name.lower().endswith(_AUDIO_ENDINGS):
+            media_type = mimetypes.guess_type(name)[0] or ""
+        if not media_type.startswith("audio/") and not name.lower().endswith(_AUDIO_ENDINGS):
+            raise ValueError("That link does not point to an audio file.")
+        if not media_type.startswith("audio/"):
+            media_type = mimetypes.guess_type(name)[0] or "audio/mpeg"
+        held = bytearray()
+        async for chunk in answer.aiter_bytes():
+            held += chunk
+            if len(held) > most_bytes:
+                raise ValueError(f"The audio file is bigger than {most_bytes // 1_000_000} MB.")
+    if not held:
+        raise ValueError("The audio file at that link is empty.")
+    fallback = "audio" + (mimetypes.guess_extension(media_type) or ".mp3")
+    return name or fallback, media_type, bytes(held)
 
 
 def http_client(timeout: float = _CHECK_SECONDS) -> httpx2.AsyncClient:
