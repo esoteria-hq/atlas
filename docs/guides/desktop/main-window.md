@@ -102,20 +102,16 @@ user only walked past.
   work in an area (an engine ask, V29) its page says `Atlas has nothing to show here yet.`, which is
   never false; turning `rail` false is the whole change that takes an area off every door. The
   Work page (`app/work/WorkOverview.tsx`) holds what Work is, one ask box, one `Needs you` across
-  the business areas, each row naming its area and opening its thing on Needs you, and a card per
-  area: its fixed sentence (`AREA_ABOUT`), its count and status, what Atlas is on, its first three
-  starts in `Start something`'s order, its connected apps and `Open <Area>`. Its numbers are the
-  area pages' own (`useAreas`, `app/work/area-of.ts`, which reads the engine's `area` on cards,
-  acts and files, and places connectors by their category), and no part of it wears the dot light.
-  An area page (`app/work/WorkPage.tsx`) is
-  two columns under its title, account and box: on the left `Needs you`, `Atlas noticed`,
-  `Under way` (a thin plum bar and `Atlas is on it` per chat of the area at work), the board and
-  `Done`; on the right
-  `Start something` (tabs by kind over one list, the page's one offer of its starts), the area's
-  day or apps and its routines. Where both don't fit, the right column wraps under the left. No
-  dot light there, on a card opened in place from it, on the list view or on Make's opened file:
-  a card lit on a Work page carries `data-work-lit` (`components/lit-card.ts`), which focus and
-  scroll code find as they find `.dotlight` elsewhere. The Go keys
+  the business areas, each row naming its area and opening its thing on Needs you, and a 2x2 grid
+  of compact area cards: each area's icon, label, one-line summary (`areas.ts`), live count and
+  status, what Atlas is on, first three starts in `Start something`'s order, connected apps and
+  `Open <Area>`. Its numbers are the area pages' own (`useAreas`, `app/work/area-of.ts`, which reads
+  the engine's `area` on cards, acts and files, and places connectors by their category). An area
+  page (`app/work/WorkPage.tsx`) stacks live work above a full-width three-column `Start something`
+  grid (capped to six with category tabs and `All <n>` / `Show fewer`) and a dedicated three-column
+  `Apps` strip below (`app/work/ConnectTile.tsx`). A live card on a Work page carries
+  `data-work-lit` (`components/lit-card.ts`), which focus and scroll code find as they find
+  `.dotlight` elsewhere (neither draws a dot halo). The Go keys
   are fixed by the table's order over all five areas and never move: ⌘1 Home, ⌘2 Needs you, ⌘3
   Make, ⌘4 Sales, ⌘5 Marketing, ⌘6 Finance, ⌘7 Operations, ⌘8 Calendar, ⌘9 Rolodex, ⌘0
   Routines; a key whose area is not drawn does nothing. The window gives the menu bar its Go list
