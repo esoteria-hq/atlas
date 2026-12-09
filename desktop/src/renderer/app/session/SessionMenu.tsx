@@ -24,7 +24,7 @@ import {
 import { useNavigator } from "../../store/nav";
 import { deleteSession, useChatStores } from "./chat-context";
 import { sessionName } from "./session-name";
-import { isWorkArea, NO_AREA, WORK_AREA_META, WORK_AREA_ORDER } from "./work-area-options";
+import { isWorkArea, NO_AREA, WORK_AREA_OPTIONS } from "./work-area-options";
 
 export function SessionMenu({
   session,
@@ -96,9 +96,9 @@ export function SessionMenu({
           <div className="px-2.5 pt-1 pb-0.5 text-faint text-ink-3 select-none">Work area</div>
           <DropdownMenuRadioGroup value={session.area ?? NO_AREA} onValueChange={pickArea}>
             <DropdownMenuRadioItem value={NO_AREA}>No area</DropdownMenuRadioItem>
-            {WORK_AREA_ORDER.map((id) => (
-              <DropdownMenuRadioItem key={id} value={id} mark={WORK_AREA_META[id].icon}>
-                {WORK_AREA_META[id].label}
+            {WORK_AREA_OPTIONS.map((option) => (
+              <DropdownMenuRadioItem key={option.id} value={option.id} mark={option.icon}>
+                {option.label}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

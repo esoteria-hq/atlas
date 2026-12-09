@@ -14,13 +14,13 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { useNavigator } from "../../store/nav";
 import { useChatStores } from "./chat-context";
-import { isWorkArea, NO_AREA, WORK_AREA_META, WORK_AREA_ORDER } from "./work-area-options";
+import { isWorkArea, NO_AREA, WORK_AREA_OPTIONS, workAreaOption } from "./work-area-options";
 
 export function SessionAreaPicker({ session }: { session: SessionListEntry }) {
   const { sessions } = useChatStores();
   const navigator = useNavigator();
   const area = session.area ?? null;
-  const meta = area ? WORK_AREA_META[area] : null;
+  const meta = workAreaOption(area);
 
   const pick = (value: string) => {
     const next = value === NO_AREA ? null : isWorkArea(value) ? value : null;
@@ -49,9 +49,9 @@ export function SessionAreaPicker({ session }: { session: SessionListEntry }) {
           <div className="px-2.5 pt-1 pb-0.5 text-faint text-ink-3 select-none">Work area</div>
           <DropdownMenuRadioGroup value={area ?? NO_AREA} onValueChange={pick}>
             <DropdownMenuRadioItem value={NO_AREA}>No area</DropdownMenuRadioItem>
-            {WORK_AREA_ORDER.map((id) => (
-              <DropdownMenuRadioItem key={id} value={id} mark={WORK_AREA_META[id].icon}>
-                {WORK_AREA_META[id].label}
+            {WORK_AREA_OPTIONS.map((option) => (
+              <DropdownMenuRadioItem key={option.id} value={option.id} mark={option.icon}>
+                {option.label}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>

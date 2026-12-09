@@ -13,6 +13,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { useRovingList } from "../../components/use-roving-list";
 import { after } from "../../lib/timers";
+import { areaLabel } from "../work";
 import type { MadeHere } from "./made-here";
 import { MAKE_WORDS } from "./make-words";
 import { MakingTile } from "./MakingTile";
@@ -75,11 +76,10 @@ export function Gallery({
   const many = pieces.length > MANY_PIECES;
   const searchable = pieces.length >= 4;
   const areaChoices = areaFiltersFor(pieces);
-  const shownArea: AreaFilter = areaChoices.some((one) => one.key === areaFilter)
-    ? areaFilter
-    : "all";
-  const activeAreaLabel =
-    areaChoices.find((one) => one.key === shownArea)?.label ?? MAKE_WORDS.allAreas;
+  const shownArea: AreaFilter = areaChoices.includes(areaFilter) ? areaFilter : "all";
+  const areaOptionLabel = (key: AreaFilter) =>
+    key === "all" ? MAKE_WORDS.allAreas : areaLabel(key);
+  const activeAreaLabel = areaOptionLabel(shownArea);
   const byArea = filteredByArea(pieces, shownArea);
   const offered = filtersFor(byArea);
   const shown = offered.some((one) => one.key === filter) ? filter : "all";
@@ -130,13 +130,13 @@ export function Gallery({
                   <DropdownMenuRadioGroup
                     value={shownArea}
                     onValueChange={(value) => {
-                      const pickedArea = areaChoices.find((one) => one.key === value);
-                      if (pickedArea) setAreaFilter(pickedArea.key);
+                      const pickedArea = areaChoices.find((one) => one === value);
+                      if (pickedArea) setAreaFilter(pickedArea);
                     }}
                   >
                     {areaChoices.map((one) => (
-                      <DropdownMenuRadioItem key={one.key} value={one.key}>
-                        {one.label}
+                      <DropdownMenuRadioItem key={one} value={one}>
+                        {areaOptionLabel(one)}
                       </DropdownMenuRadioItem>
                     ))}
                   </DropdownMenuRadioGroup>
