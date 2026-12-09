@@ -30,7 +30,7 @@ import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
-import { initials } from "../rolodex";
+import { accountInitials } from "../rolodex";
 import { AtlasMailboxesSection } from "./AtlasMailboxes";
 import { SettingsFrame } from "./SettingsPage";
 import {
@@ -107,7 +107,7 @@ export function AccountTab() {
             aria-hidden="true"
             className="grid size-12 flex-none place-items-center rounded-full bg-paper-3 text-body font-bold text-ink-2"
           >
-            {name ? initials(name) : ""}
+            {accountInitials(name, email)}
           </span>
           <span className="flex min-w-0 flex-col gap-0.5 [&>*]:truncate">
             <b className="text-row font-bold text-ink">{name || "You"}</b>

@@ -185,6 +185,7 @@ describe("the account row", () => {
     const row = await within(rail()).findByRole("button", {
       name: "Dana Reyes, account and settings",
     });
+    expect(row.firstElementChild).toHaveTextContent("DR");
     expect(row).toHaveAttribute("aria-haspopup", "menu");
     expect(row.querySelector("[data-icon='chevu']")).not.toBeNull();
     await user.click(row);
@@ -204,6 +205,40 @@ describe("the account row", () => {
       "aria-current",
       "page",
     );
+  });
+
+  it("fills the avatar with first and last name initials, falling back to email or Y so it is never empty", async () => {
+    const threeWords = new FakeEngine();
+    threeWords.rep = { ...threeWords.rep, name: "Vivek V Kashyap" }; // allow-word: rep
+    await openMainWindow({ engine: threeWords });
+    const named = await within(rail()).findByRole("button", {
+      name: "Vivek V Kashyap, account and settings",
+    });
+    expect(named.firstElementChild).toHaveTextContent("VK");
+    cleanup();
+
+    const dottedMail = new FakeEngine();
+    dottedMail.rep = {
+      ...dottedMail.rep, // allow-word: rep
+      name: null,
+      mailbox: { provider: "google", address: "vivek.kashyap@gmail.com" },
+    };
+    await openMainWindow({ engine: dottedMail });
+    await waitFor(() => expect(accountRow().firstElementChild).toHaveTextContent("VK"));
+    cleanup();
+
+    const singleMail = new FakeEngine();
+    singleMail.rep = {
+      ...singleMail.rep, // allow-word: rep
+      name: null,
+      mailbox: { provider: "google", address: "vivekvkashyap10@gmail.com" },
+    };
+    await openMainWindow({ engine: singleMail });
+    await waitFor(() => expect(accountRow().firstElementChild).toHaveTextContent("V"));
+    cleanup();
+
+    await openMainWindow({ engine: new FakeEngine() });
+    expect(accountRow().firstElementChild).toHaveTextContent("Y");
   });
 
   it("puts an ink dot on the avatar and says Connectors need a look while a connector is lost", async () => {
