@@ -108,8 +108,13 @@ def check(database: sqlite3.Connection, session: str, finding: Assessment) -> No
             "Deferring or suppressing financial opportunities needs cited user context."
         )
     if finding.amount:
-        values = numbers_in(e.quote for e in finding.evidence)
         inputs = finding.amount
+        if inputs.cents() <= 0:
+            raise ValueError(
+                "A financial amount must be positive; leave amount out when unknown or choose "
+                "answer when there is no additional money."
+            )
+        values = numbers_in(e.quote for e in finding.evidence)
         prices = inputs.comparables if inputs.method != "direct" else [inputs.unit_amount]
         denominated = [
             *((price, inputs.unit_divisor) for price in prices),
