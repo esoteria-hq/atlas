@@ -59,7 +59,8 @@ export function notNowWords(now: number = Date.now(), zone?: string): string {
 export const setAside = (card: Pick<ApprovalCard, "set_aside_until">, now = Date.now()) =>
   !!card.set_aside_until && card.set_aside_until * 1000 > now;
 
-/** The card's outcome: the engine's, or for a card an older engine sent, worked out as it was. */
+/** The card's outcome: the engine's, or worked out here for releases predating
+ * `ApprovalCard.outcome` (docs/specs/2026-10-10-desktop-updates-and-releases.md). */
 export const outcomeOf = (card: ApprovalCard): CardOutcome =>
   card.outcome ?? olderEngineOutcome(card);
 

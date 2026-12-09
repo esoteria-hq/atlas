@@ -5,8 +5,8 @@ export type PageView =
   | { loads: "first-chunk"; view: ComponentType }
   | { loads: "lazy"; view: () => Promise<ComponentType> };
 
-/** Every place the window can go, each added by the `page.ts` that draws it:
- * `declare module "../../lib/nav-places" { interface Places { calendar: typeof pages.calendar } }`. */
+/** Every place the window can go, each added by the `page.ts` that draws it via
+ * `declare module "../../lib/nav-places"`. */
 export interface Places {
   [id: string]: PageView;
 }

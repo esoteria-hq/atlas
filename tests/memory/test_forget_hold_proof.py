@@ -122,7 +122,7 @@ def test_purge_file_matches_lean_table(monkeypatch: pytest.MonkeyPatch) -> None:
         base_line = "Project Orion" if row["anyLineHeld"] else "Likes coffee"
         rendered = layout.render("user", [layout.Line("notes", base_line)])
         if row["hasOutside"]:
-            rendered = rendered + "\n## Unplaced section\nUnplaced user note\n"
+            rendered = rendered + "\n## Unplaced section\nUnplaced note\n"
         write_file(user_path, rendered)
         before = user_path.read_text(encoding="utf-8")
 

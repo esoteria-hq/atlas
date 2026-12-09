@@ -8,7 +8,7 @@ export interface NavOpts {
   tab?: string;
 }
 
-export interface NavContext {
+interface NavContext {
   id: string | null;
   tab: string | null;
   view: Readonly<Record<string, string>> | null;

@@ -108,7 +108,7 @@ class FinancialCardWriters(Writers):
             kind="email.send",
             summary="Send order-7 quote",
             payload={"to": ["buyer@example.com"], "subject": "Order 7", "body": _CARD_BODY},
-            account="rep@acme.com",
+            account="user@acme.com",
             connection_id=None,
             now=self.now,
         )
@@ -223,8 +223,8 @@ class CampaignOperationWriters(Writers):
         conn = connections.save_connection(
             self.database,
             provider="google",
-            address="rep@acme.com",
-            name="Rep",
+            address="user@acme.com",
+            name="User",
             scopes=(),
             now=self.now,
         )
@@ -328,7 +328,7 @@ class CampaignOperationWriters(Writers):
                 kind="email.send",
                 summary="Send campaign email",
                 payload={"to": ["lead@example.com"], "subject": "Hi", "body": "Hello"},
-                account="rep@acme.com",
+                account="user@acme.com",
                 connection_id=self.conn_id,
                 now=self.now,
             )

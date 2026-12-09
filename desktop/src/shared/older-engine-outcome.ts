@@ -15,7 +15,7 @@ import { kindsWhere } from "./card-kind-facts";
 import { ruleAfterSend } from "./rule-after-send";
 import { afterItsYes, notThrough, underWay, wentThrough } from "./yes-word";
 
-export type OlderCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> &
+type OlderCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> &
   Partial<
     Pick<
       ApprovalCard,

@@ -1,9 +1,9 @@
 {
-  "sync": "43a6f5963420e4be6cdbf04e476130d4923ac3a1",
+  "sync": "b4187d5315c9d81173b7b21ecb4793a16efd3225",
   "skill": "formal-vault-access",
   "covers": {
     "atlas/tools/vault.py": {
-      "shown": "52c97226c2947abb",
+      "shown": "51e730ed4fe6ca82",
       "vault_update": "a7fdd88ce5be4e3b",
       "_login_changed": "39db7b11fdd2cd7b",
       "vault_delete": "e4543b2e2269677f",

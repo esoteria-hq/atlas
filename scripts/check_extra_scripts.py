@@ -11,14 +11,17 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 
+_SKIP_DIRS = frozenset({"node_modules", ".venv", "__pycache__", ".pytest_cache"})
+
+
 def cloud_js_targets(root: Path = REPO) -> list[Path]:
-    """Every `cloud_computer/**/*.{js,mjs}` (excluding `node_modules`)."""
+    """Every `cloud_computer/**/*.{js,mjs}` (excluding `node_modules` and `.venv`)."""
     found: list[Path] = []
     cloud = root / "cloud_computer"
     if cloud.is_dir():
         for ext in ("*.js", "*.mjs"):
             for path in sorted(cloud.rglob(ext)):
-                if "node_modules" not in path.parts:
+                if not any(part in _SKIP_DIRS for part in path.parts):
                     found.append(path)
     return found
 
