@@ -38,7 +38,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from atlas.versions import stable_version
+from atlas.versions import CHANNELS, ReleaseChannel, channel_version
 
 # The public keys a Linux feed's signature must verify against, which the app and installer carry.
 KEYS_FILE = Path(__file__).resolve().parent.parent / "desktop/build/linux-update-keys.pem"
@@ -138,6 +138,7 @@ class ReleasePlan:
     manifests: list[Manifest]
     # Each always-newest download again under its fixed name, written last.
     latest: list[Newest]
+    channel: ReleaseChannel = "stable"
 
 
 def digest(path: Path) -> str:
@@ -186,9 +187,17 @@ def _signed_feed(feed: Path, keys: tuple[Ed25519PublicKey, ...]) -> Path:
     raise ValueError(f"no key in {KEYS_FILE} verifies the signature of {feed}")
 
 
-def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) -> ReleasePlan:
+def plan_release(
+    root: Path,
+    commit: str,
+    targets: tuple[Target, ...] = MACS,
+    *,
+    channel: ReleaseChannel = "stable",
+) -> ReleasePlan:
     """Reject mixed, incomplete or corrupt builds, and unsigned Linux feeds, before the first
     network mutation."""
+    if channel not in CHANNELS:
+        raise ValueError(f"unknown release channel: {channel}")
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("expected a full commit")
     keys = release_keys(KEYS_FILE.read_text())
@@ -206,7 +215,7 @@ def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) ->
             raise ValueError("only signed release builds can be promoted")
         if (stamp["commit"], stamp["platform"], stamp["arch"]) != (commit, platform, arch):
             raise ValueError("all platforms must come from the requested commit")
-        stable_version(stamp["version"])
+        channel_version(stamp["version"], channel)
         if release_version and release_version != stamp["version"]:
             raise ValueError("all platforms must use the same version")
         release_version = stamp["version"]
@@ -235,7 +244,7 @@ def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) ->
         if platform == "darwin":
             dmg = f"Atlas-{release_version}-{commit[:12]}-{platform}-{arch}.dmg"
             listed.append(_notarized_dmg(directory, stamp, dmg))
-        key = f"stable/{platform}/{arch}"
+        key = f"{channel}/{platform}/{arch}"
         payloads.extend(Upload(path, f"{key}/{path.name}", digest(path)) for path in listed)
         signature = None
         if target.feed_signed:
@@ -249,7 +258,7 @@ def plan_release(root: Path, commit: str, targets: tuple[Target, ...] = MACS) ->
                 for path in listed
                 if path.suffix == ending
             )
-    return ReleasePlan(release_version, commit, payloads, manifests, latest)
+    return ReleasePlan(release_version, commit, payloads, manifests, latest, channel=channel)
 
 
 def _notarized_dmg(directory: Path, stamp: dict[str, Any], expected: str) -> Path:
@@ -372,8 +381,10 @@ def publish(plan: ReleasePlan, bucket: str, prefix: str) -> None:
 
 
 def _follows(plan: ReleasePlan, published: dict[str, Any]) -> None:
-    if stable_version(published["version"]) > stable_version(plan.version):
-        raise ValueError("stable promotion cannot downgrade")
+    if channel_version(published["version"], plan.channel) > channel_version(
+        plan.version, plan.channel
+    ):
+        raise ValueError(f"{plan.channel} promotion cannot downgrade")
     if published["version"] == plan.version and published["releaseName"] != plan.commit:
         raise ValueError("a published version cannot change its commit; bump the version")
 
@@ -419,6 +430,12 @@ def main() -> None:
         "--targets", default="darwin-universal", help="platform-arch, comma-separated"
     )
     parser.add_argument(
+        "--channel",
+        default="stable",
+        choices=CHANNELS,
+        help="release channel feed to promote into",
+    )
+    parser.add_argument(
         "--sign",
         action="store_true",
         help="sign each Linux feed first, with the PEM key in LINUX_UPDATE_SIGNING_KEY",
@@ -438,7 +455,7 @@ def main() -> None:
         if not isinstance(key, Ed25519PrivateKey):
             parser.error("LINUX_UPDATE_SIGNING_KEY must be an Ed25519 private key")
         sign_feeds(args.artifacts, targets, key)
-    plan = plan_release(args.artifacts, args.commit, targets)
+    plan = plan_release(args.artifacts, args.commit, targets, channel=args.channel)
     if args.bucket:
         publish(plan, args.bucket, args.prefix)
     if args.folder:

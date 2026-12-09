@@ -3,6 +3,7 @@
 import { atom, type ReadableAtom } from "nanostores";
 import { createContext, use, useEffect } from "react";
 import type { AtlasBridge, UpdateState } from "../../preload/bridge";
+import type { ReleaseChannel } from "../../shared/client-version";
 import { dayKeyOf } from "../lib/time";
 import { keepUpdateCard, readUpdateCard, type UpdateCardKept } from "./update-card";
 
@@ -26,6 +27,7 @@ export interface UpdateStore {
   start(): () => void;
   install(): Promise<void>;
   check(): Promise<void>;
+  setChannel(channel: ReleaseChannel): Promise<void>;
   /** Later on the ready card: away until tomorrow, on this computer's clock. */
   later(version: string, now?: Date): void;
   /** The first launch's card for `version` is on screen: it never shows again after this window. */
@@ -72,6 +74,12 @@ export function createUpdateStore(updates: AtlasBridge["updates"]): UpdateStore 
     check: async () => {
       $install.set({ busy: false, failure: null });
       await updates.check();
+    },
+    setChannel: async (channel) => {
+      if (!updates.setChannel) return;
+      $install.set({ busy: false, failure: null });
+      const next = await updates.setChannel(channel);
+      $state.set(next);
     },
     install: async () => {
       if ($install.get().busy) return;

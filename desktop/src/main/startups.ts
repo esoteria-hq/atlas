@@ -2,6 +2,7 @@
 // last that couldn't, and where a version's installer is published.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ReleaseChannel } from "../shared/client-version";
 import { isRecord, isString, readJson } from "../shared/narrow";
 import { atlasHome } from "./atlas-home";
 
@@ -59,6 +60,14 @@ export function startups(home = atlasHome()) {
 export function feedBase(yml: string): string | null {
   const url = /^url:\s*['"]?(https:\/\/[^'"\s]+?)\/?['"]?\s*$/m.exec(yml)?.[1];
   return url ? `${url}/` : null;
+}
+
+/** Rewrites a packaged feed URL's channel segment (`/stable/` or `/canary/`) to `channel`. */
+export function channelFeedUrl(feedUrl: string, channel: ReleaseChannel): string {
+  const parsed = new URL(feedUrl);
+  const replaced = parsed.pathname.replace(/\/(stable|canary)(\/|$)/, `/${channel}$2`);
+  parsed.pathname = replaced.endsWith("/") ? replaced : `${replaced}/`;
+  return parsed.href;
 }
 
 /** The feed the package in `resources` updates from, which its installers are published beside;

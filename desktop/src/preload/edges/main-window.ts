@@ -28,6 +28,9 @@ declare module "../bridge" {
        * the window's live region (main/announcer.ts); returns the unsubscribe. Absent in the
        * website. */
       onAnnounce?(listener: (words: string) => void): () => void;
+      /** Sampled slow animation frame summary from the main window (`desktop.long_frame` beat).
+       * Absent in the website. */
+      longFrame?(detail: string): void;
     };
     /** A connected app's view in the main window (main/view-keys.ts); absent in the website. */
     views?: {
@@ -48,6 +51,7 @@ export const mainWindowEdge = edge("mainWindow", {
   started: send("main-window:started"),
   openChat: send("main-window:open-chat", 1),
   onAnnounce: event("main-window:announce"),
+  longFrame: send("main-window:long-frame", 1),
 });
 
 export const viewsEdge = edge("views", {

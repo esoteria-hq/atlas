@@ -76,6 +76,7 @@ export interface ServerConnection {
   selfHosted?: true;
 }
 
+import type { ReleaseChannel } from "../shared/client-version";
 import type { ReleaseNotes } from "../shared/release-notes";
 import type { UpdatePhase } from "../shared/update-phase";
 
@@ -122,6 +123,8 @@ export interface UpdateState {
   canUpdate: boolean;
   /** Where the update stands (`shared/update-phase.ts`); "idle" for a build that can't update. */
   phase: UpdatePhase;
+  /** Release channel this computer checks ("stable" or "canary"). */
+  channel?: ReleaseChannel;
   progress?: number | null;
   error?: string | null;
   minVersion?: string | null;
