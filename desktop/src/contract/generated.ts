@@ -12166,6 +12166,18 @@ export interface SessionRenameResult {
   title: string;
 }
 
+export interface SessionSetAreaParams {
+  request_key?: string | null;
+  session_id: string;
+  /** The work area to file this chat under, or null to clear it. */
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
+/** The chat's work area as stored after the user's choice. */
+export interface SessionSetAreaResult {
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
 /**
  * The user's thumbs on the reply to one of their messages; null takes them off.
  *
@@ -14791,6 +14803,8 @@ export interface RpcMethods {
    * prefix), best match first, each with a snippet of its best match.
    */
   "session.search": { params: SessionSearchParams; result: SessionSearchResult };
+  /** Move a stored chat session to a work area chosen by the user, or clear its area (null). */
+  "session.set_area": { params: SessionSetAreaParams; result: SessionSetAreaResult };
   /** Share a file or Canvas with named people, or as a link that ends; its address. */
   "share.create": { params: ShareCreateParams; result: ShareCreateResult };
   /** The shares of a file or Canvas open now, the newest first. */

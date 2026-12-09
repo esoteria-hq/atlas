@@ -105,7 +105,21 @@ def open_item_area(database: sqlite3.Connection, item: str) -> WorkArea | None:
 
 def skill_loaded(database: sqlite3.Connection, session_id: str, skill: str) -> None:
     """Rule 3, as the run of `session_id` loads the skill named `skill`."""
-    chat_areas.place(database, session_id, work_areas.area_of_skill(skill))
+    area = work_areas.area_of_skill(skill) or _skill_provider_area(skill)
+    chat_areas.place(database, session_id, area)
+
+
+def tool_used(
+    database: sqlite3.Connection,
+    session_id: str,
+    tool_name: str,
+    arguments: dict[str, object],
+) -> None:
+    """Rule 4 for read/action tools: when a call touches a non-communication app (by connection,
+    named app/provider, or tool namespace), place an untagged chat in that app's area."""
+    category = _tool_category(database, tool_name, arguments)
+    if category is not None and category != "communication":
+        chat_areas.place(database, session_id, work_areas.CATEGORY_AREAS.get(category))
 
 
 def card_made(database: sqlite3.Connection, card: Card) -> WorkArea | None:
@@ -200,12 +214,51 @@ def _provider_named(named: str) -> str | None:
     )
 
 
+def _skill_provider_area(skill: str) -> WorkArea | None:
+    """Resolve `using-<provider>` or `<provider>-*` skills via the provider's business category."""
+    candidates: list[str] = []
+    if skill.startswith("using-"):
+        raw = skill.removeprefix("using-")
+        candidates.extend((raw.replace("-", "_"), raw))
+    elif "-" in skill:
+        prefix = skill.split("-", 1)[0]
+        candidates.append(prefix)
+    for provider in candidates:
+        category = _category(provider)
+        if category is not None and category != "communication":
+            return work_areas.CATEGORY_AREAS.get(category)
+    return None
+
+
+def _tool_category(
+    database: sqlite3.Connection, tool_name: str, arguments: dict[str, object]
+) -> AppCategory | None:
+    conn_id = arguments.get("connection_id") or arguments.get("connection")
+    if isinstance(conn_id, str) and conn_id:
+        if hosted := _hosted_category(database, conn_id):
+            return hosted
+        row = database.execute(
+            "SELECT provider FROM connections WHERE id = ?", (conn_id,)
+        ).fetchone()
+        if row:
+            return _category(str(row[0]))
+    named = arguments.get("crm") or arguments.get("app") or arguments.get("provider")
+    if isinstance(named, str) and named:
+        provider = _provider_named(named) or named.casefold().replace("-", "_")
+        if category := _category(provider):
+            return category
+    namespace = connector_action_words.namespace_of(tool_name)
+    return _category(namespace) if namespace else None
+
+
 def _category(provider: str | None) -> AppCategory | None:
     """The business category of the app `provider` is: its own, else its shelf's."""
     if provider is None:
         return None
     if provider in work_areas.APP_CATEGORIES:
         return work_areas.APP_CATEGORIES[provider]
+    if provider in work_areas.HOSTED_APP_CATEGORIES:
+        return work_areas.HOSTED_APP_CATEGORIES[provider]
     native = native_connectors.native_connector(provider)
     shelf = native.tile.shelf if native and native.tile else None
     if shelf is None and (app := apps.app_named(provider)):

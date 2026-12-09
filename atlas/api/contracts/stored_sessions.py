@@ -309,6 +309,23 @@ class SessionRenameResult(BaseModel):
     title: str
 
 
+class SessionSetAreaParams(Keyed):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    area: WorkArea | None = Field(
+        description="The work area to file this chat under, or null to clear it."
+    )
+
+
+class SessionSetAreaResult(BaseModel):
+    """The chat's work area as stored after the user's choice."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    area: WorkArea | None
+
+
 class ReplyRateParams(Keyed):
     """The user's thumbs on the reply to one of their messages; null takes them off.
 

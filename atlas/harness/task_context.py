@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import cast
 from zoneinfo import ZoneInfo
 
+from atlas import work_areas
 from atlas.config import rep_timezone
 from atlas.harness import task_authority
 from atlas.harness.approval_outcomes import WORDS_FIELDS, what_went
@@ -27,6 +28,7 @@ from atlas.store import (
     approvals,
     campaigns,
     card_outcomes,
+    chat_areas,
     checkpoints,
     execution_cards,
     notepad,
@@ -67,6 +69,22 @@ KEEP_WORKING = (
 )
 
 
+def _work_area_state(database: sqlite3.Connection, session_id: str) -> dict[str, object]:
+    placed = chat_areas.placement(database, session_id)
+    if placed is None:
+        return {}
+    area_id, chosen_by = placed
+    label, focus = work_areas.AREA_DESCRIPTIONS[area_id]
+    return {
+        "work_area": {
+            "area": area_id,
+            "label": label,
+            "focus": focus,
+            **({"chosen_by": chosen_by} if chosen_by is not None else {}),
+        }
+    }
+
+
 def instructions(
     database: sqlite3.Connection,
     task: tasks.Task | None,
@@ -93,6 +111,7 @@ def instructions(
     state: dict[str, object] = {
         "task_id": current.id,
         "origin": origin,
+        **_work_area_state(database, root.session_id),
         "now": on_rep_clock(now, zone),
         "connected_now": connected_now(database),
         "user_directions": _directions(saving, authority.user_directions, zone),
@@ -142,6 +161,7 @@ def instructions(
     trusted = {
         "task_id",
         "origin",
+        "work_area",
         "user_directions",
         "earlier_user_requests",
         "routine_mandate",
