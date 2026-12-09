@@ -5955,6 +5955,11 @@ export interface ExecutionCard {
    * which `execution.get` carries; 0 when it carries them all.
    */
   followups_left_out?: number;
+  /**
+   * The chat session started from this card (Ask Atlas), when it is a real chat; null before the
+   * user asks or for a legacy inline discussion.
+   */
+  chat_session_id?: string | null;
 }
 
 export type ExecutionDiscussion = "all" | "newest";
@@ -11562,6 +11567,11 @@ export interface PromptSubmitParams {
   on_screen?: OnScreen | null;
   /** The part of a Canvas the user clicked before typing, which the message is about. */
   canvas_selection?: CanvasSelection | null;
+  /**
+   * The result card the user attached to this message (Ask Atlas on a card): its evidence and files
+   * reach the model and the card links to this chat.
+   */
+  execution_id?: string | null;
 }
 
 export type SubmitStatus = "streaming" | "redirected" | "steered";
@@ -12135,6 +12145,15 @@ export interface HistoryComeback {
   next_check_at: number | null;
 }
 
+/** A result card the user attached to a chat message (Ask Atlas on a card). */
+export interface AttachedCard {
+  execution_id: string;
+  title: string;
+  about?: CardAbout;
+  summary?: string;
+  your_move?: string;
+}
+
 /**
  * One message as the user sees it: what they wrote, or Atlas's whole reply to it.
  *
@@ -12170,6 +12189,11 @@ export interface HistoryMessage {
   comeback?: HistoryComeback | null;
   /** The user's message: the one emoji Atlas reacted to it with (ReactToMessage), null for none. */
   reaction?: string | null;
+  /**
+   * The result card the user attached when sending this message (Ask Atlas on a card); null for any
+   * other message.
+   */
+  card?: AttachedCard | null;
 }
 
 /**

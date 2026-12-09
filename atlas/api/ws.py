@@ -15,6 +15,7 @@ from atlas.api import (
     card_attention,
     coding_job_cards,
     coding_job_stops,
+    executions,
     mac_shell_stops,
     message_files,
     request_keys,
@@ -164,6 +165,7 @@ from atlas.store import (
     chat_areas,
     chat_list,
     comebacks,
+    display_metadata,
     mac_shell_jobs,
     run_marks,
     sent_messages,
@@ -249,10 +251,17 @@ async def _prompt_submit(
     return await sent_once.submit_once(connection, params, _submit)
 
 
-def _model_words(connection: RpcConnection, params: PromptSubmitParams) -> str | None:
+def _model_words(
+    connection: RpcConnection,
+    params: PromptSubmitParams,
+    card_context: executions.ChatCardContext | None = None,
+) -> str | None:
     heard = as_heard(connection.database, params.text, params.on_screen)
     selected = as_selected(connection.database, heard or params.text, params.canvas_selection)
-    return selected or heard
+    base = selected or heard
+    if card_context is None:
+        return base
+    return f"{base or params.text}\n\n{card_context.model_block}"
 
 
 async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> PromptSubmitResult:
@@ -262,8 +271,13 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
     _refuse_other_sources(connection, session.id)
     async with session.arrival_order:
         files = await message_files.carried(connection, session.id, params.file_ids)
+        card_context = (
+            await executions.chat_context(connection, params.execution_id)
+            if params.execution_id is not None
+            else None
+        )
         if not session.running:
-            return _start_run(connection, session, params, files)
+            return _start_run(connection, session, params, files, card_context)
         if params.truncate_before_message_id is not None:
             raise RpcError(RpcErrorCode.SESSION_BUSY, "Atlas is still answering in this session.")
         try:
@@ -271,13 +285,13 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
                 connection,
                 session,
                 params.text,
-                _model_words(connection, params),
+                _model_words(connection, params, card_context),
                 files,
                 client_message_id=params.client_message_id,
             )
         except CorrectionRefused as refused:
             raise RpcError(RpcErrorCode.SESSION_BUSY, str(refused)) from refused
-    return await session_corrections.taken(
+    result = await session_corrections.taken(
         connection,
         session,
         correction,
@@ -285,6 +299,16 @@ async def _submit(connection: RpcConnection, params: PromptSubmitParams) -> Prom
         client_message_id=params.client_message_id,
         input_kind="spoken" if params.on_screen is not None else "typed",
     )
+    if card_context is not None:
+        display_metadata.attach_card(
+            connection.database, result.message_id, card_context.execution_id
+        )
+        with transaction(connection.database):
+            connection.database.execute(
+                "UPDATE execution_cards SET discussion_session_id = ? WHERE task_id = ?",
+                (session.id, card_context.execution_id),
+            )
+    return result
 
 
 def _start_run(
@@ -292,6 +316,7 @@ def _start_run(
     session: LiveSession,
     params: PromptSubmitParams,
     files: message_files.FilesOnMessage,
+    card_context: executions.ChatCardContext | None = None,
 ) -> PromptSubmitResult:
     if params.truncate_before_message_id is not None:
         comebacks.cut_away(
@@ -309,7 +334,7 @@ def _start_run(
         close_forms=lambda: secure_forms.end_waiting(connection, session.id),
     )
     instead, answer_task = intake.instead, intake.carries_on
-    told = _model_words(connection, params)
+    told = _model_words(connection, params, card_context)
     try:
         with transaction(connection.database):
             run = connection.agent.run(
@@ -331,6 +356,16 @@ def _start_run(
             chat_areas.started_from(
                 connection.database, session.id, area=session.area, starter=session.starter
             )
+            if card_context is not None:
+                display_metadata.attach_card(
+                    connection.database, run.message_id, card_context.execution_id
+                )
+                connection.database.execute(
+                    "UPDATE execution_cards SET discussion_session_id = ? WHERE task_id = ?",
+                    (session.id, card_context.execution_id),
+                )
+                if session.area is None and card_context.area is not None:
+                    chat_areas.place(connection.database, session.id, card_context.area)
             if params.client_message_id is not None:
                 sent_messages.record(
                     connection.database,
@@ -413,6 +448,24 @@ async def _session_history(
     grouped = chat_grouping(connection.database, params.session_id, now=now)
     came = history_comebacks(connection.database, params.session_id, grouped, now=now)
     shown = grouped(messages, comebacks=came)
+    attached = {
+        message.id: card
+        for message in messages
+        if message.role == "user"
+        and message.display_metadata.execution_id
+        and (
+            card := executions.attached_card(
+                connection.database, message.display_metadata.execution_id
+            )
+        )
+    }
+    if attached:
+        shown = [
+            entry.model_copy(update={"card": attached[entry.id]})
+            if entry.role == "rep" and entry.id in attached
+            else entry
+            for entry in shown
+        ]
     return SessionHistoryResult(
         messages=message_files.with_files(connection, shown),
         older=older,

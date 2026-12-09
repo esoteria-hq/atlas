@@ -32,7 +32,7 @@ from atlas.api.contracts.executions import (
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.message_files import MessageFileView
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.contracts.stored_sessions import HistoryMessage
+from atlas.api.contracts.stored_sessions import AttachedCard, HistoryMessage
 from atlas.api.contracts.tasks import TaskView
 from atlas.api.contracts.worth import Worth, WorthEstimate
 from atlas.api.history import history_messages
@@ -72,6 +72,7 @@ from atlas.store import (
 from atlas.store.approvals import Card, find_card
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
+from atlas.work_areas import WorkArea
 
 _MOST_LISTED = 200
 
@@ -250,6 +251,16 @@ def _view(
     if card.routine_id and card.routine_id.startswith("brief:"):
         worth, estimate = None, None
     shown_task = task_view(connection.database, task)
+    discussion_session = (
+        sessions.find_session(connection.database, card.discussion_session_id)
+        if card.discussion_session_id
+        else None
+    )
+    chat_session_id = (
+        discussion_session.id
+        if discussion_session is not None and discussion_session.source == "chat"
+        else None
+    )
     return ExecutionCard(
         area=shown_task.area,
         **_financial_fields(card, money, reviews),
@@ -311,6 +322,7 @@ def _view(
             if f.task_id in family
         ],
         followups=[task_view(connection.database, t) for t in followups],
+        chat_session_id=chat_session_id,
         discussion=history_messages(
             sessions.display_history(connection.database, card.discussion_session_id),
             shown_cards=info_card_ids.shown_in(connection.database, card.discussion_session_id),
@@ -318,7 +330,7 @@ def _view(
                 connection.database, card.discussion_session_id
             ),
         )
-        if card.discussion_session_id
+        if card.discussion_session_id and chat_session_id is None
         else [],
     )
 
@@ -451,6 +463,60 @@ async def ask(connection: Connection, params: ExecutionAskParams) -> ExecutionAs
             "UPDATE tasks SET status='ready',owner=NULL,lease_until=0 WHERE id=?", (task.id,)
         )
     return ExecutionAskResult(task_id=task.id, session_id=session_id)
+
+
+@dataclass(frozen=True)
+class ChatCardContext:
+    """Card evidence attached to a normal chat turn started from a result card."""
+
+    execution_id: str
+    model_block: str
+    area: WorkArea | None
+
+
+async def chat_context(connection: Connection, task_id: str) -> ChatCardContext:
+    """Resolve `task_id` into the evidence block sent to the model on a normal chat message."""
+    metadata = execution_cards.find(connection.database, task_id)
+    if metadata is None:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, "This card is no longer kept.")
+    card = view(connection, metadata)
+    source, cut = await _evidence(connection, card)
+    run = _the_run(connection, card)
+    brief = execution_cards.is_brief(connection.database, card.id)
+    guidance = _asking_about_a_brief(run) if brief else _asking_about(card, run)
+    header = (
+        f"Attached by Atlas, the card the user is asking about: {run}, "
+        f"{_STATUS.get(card.task.status, card.task.status)}"
+        + (f"; shortened: {', '.join(cut)}" if cut else "")
+    )
+    return ChatCardContext(
+        execution_id=card.id,
+        model_block=f"{header}\n{guidance}\n{source}",
+        area=card.area,
+    )
+
+
+def attached_card(database: sqlite3.Connection, task_id: str) -> AttachedCard | None:
+    """Compact summary of an execution card attached to a chat message; None if no longer kept."""
+    card = execution_cards.find(database, task_id)
+    if card is None:
+        return None
+    task = tasks.find(database, card.task_id)
+    summary = card.communication or (
+        task.result
+        if card.origin_kind == "routine"
+        and task is not None
+        and task.status == "completed"
+        and task.result
+        else ""
+    )
+    return AttachedCard(
+        execution_id=card.task_id,
+        title=card.title,
+        about=about(database, card),
+        summary=summary,
+        your_move=card.your_move,
+    )
 
 
 _STATUS = {"completed": "finished", "stopped": "stopped", "failed": "failed"}
