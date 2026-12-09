@@ -8,7 +8,7 @@ import logging
 import tempfile
 import uuid
 from collections import defaultdict, deque
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import aclosing, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -329,7 +329,7 @@ class _Turn:
 
     async def _next_follow_up(
         self, request: Callable[[], ModelRequest]
-    ) -> tuple[list[RunEvent], str | None]:
+    ) -> tuple[Sequence[RunEvent], str | None]:
         before = len(cast(list[JsonObject], self._run.transport.responses_body(request())["input"]))
         taken = await take_corrections(self._run, cut=None)
         if not taken:
