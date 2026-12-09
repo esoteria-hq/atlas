@@ -1,5 +1,7 @@
 """Prepared-card financial assessments and the two canonical Home totals."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.api.contracts.worth import Book, ProductivityCategory, WorthTallyParams
@@ -45,6 +47,7 @@ class FinancialView(BaseModel):
     aggregate_cents: int | None = None
     remaining_cents: int | None = None
     cadence: str | None
+    basis: Literal["observed", "estimated", "user"] | None = None
     outcome_id: str | None
     assessment: FinancialExplanation | None
     error: str | None

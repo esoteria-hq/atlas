@@ -55,7 +55,7 @@ export interface CategoryOf {
 interface Shown {
   book: Book;
   amount: string;
-  mark?: "Estimate" | "You said";
+  mark?: "Estimate" | "Est." | "Realized" | "You said";
 }
 
 export function CategoryTag(of: CategoryOf): ReactNode {
@@ -153,7 +153,9 @@ function AnswerTag() {
 function shownFigure({ financial, worth, estimate, category }: CategoryOf): Shown | null {
   if (financial && hasFigure(financial)) {
     const book = financial.category === "save" ? "save" : "grow";
-    return { book, amount: financialAmount(financial) };
+    const realized = (financial.history ?? []).reduce((sum, entry) => sum + entry.amount_cents, 0);
+    const mark = realized > 0 ? "Realized" : financial.basis === "estimated" ? "Est." : undefined;
+    return { book, amount: financialAmount(financial), mark };
   }
   if (financial && financialSettled(financial)) return null;
   const value =

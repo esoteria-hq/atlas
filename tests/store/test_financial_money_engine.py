@@ -210,3 +210,59 @@ def test_financial_context_reports_current_approval_status_for_sent_cards() -> N
         ctx = financial.context(database, key)
         assert ctx["approval_status"] == "sent"
         assert ctx["approval_decided_at"] == NOW + 10
+
+
+def test_financial_views_expose_amount_basis_for_estimated_and_observed_figures() -> None:
+    with closing(connect()) as database:
+        session = uuid.uuid4().hex
+        sessions.create_session(database, session, source="chat", model="test", now=NOW)
+        card = approvals.create_card(
+            database,
+            session_id=session,
+            tool_call_id="prepare",
+            connection_id=None,
+            account="user@example.test",
+            kind="email.send",
+            payload={
+                "to": ["larch@example.test"],
+                "subject": "Referral",
+                "body": "Larch referral terms pay roughly 125 USD per referral.",
+            },
+            summary="Follow up Larch referral",
+            now=NOW,
+        )
+        key = f"approval:{card.id}"
+        research_session = uuid.uuid4().hex
+        assert financial.start(database, key, 1, research_session, NOW)
+        financial.remember(
+            database,
+            research_session,
+            "terms",
+            "Comparable accepted referrals pay 125 USD.",
+            NOW,
+        )
+        assessment = Assessment.model_validate(
+            {
+                "category": "grow",
+                "reason": "Comparable referral fee.",
+                "goal": "Have one referral accepted",
+                "success_condition": "Referral accepted.",
+                "evidence": [
+                    {"source": "terms", "quote": "Comparable accepted referrals pay 125 USD."}
+                ],
+                "identity": {"source": "terms", "resource": "125 USD", "scope": "referral"},
+                "amount": {
+                    "unit_amount": "125",
+                    "quantity": "1",
+                    "baseline": "0",
+                    "direct_cost": "0",
+                    "currency": "USD",
+                    "basis": "estimated",
+                },
+                "assumptions": ["Published referral terms apply to this invitation."],
+            }
+        )
+        financial.submit(database, research_session, assessment, NOW)
+        view = financial.views(database, [key])[key]
+        assert view["amount_cents"] == 12500
+        assert view["basis"] == "estimated"

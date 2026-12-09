@@ -6146,6 +6146,7 @@ export interface FinancialView {
   aggregate_cents?: number | null;
   remaining_cents?: number | null;
   cadence: string | null;
+  basis?: "observed" | "estimated" | "user" | null;
   outcome_id: string | null;
   assessment: FinancialExplanation | null;
   error: string | null;

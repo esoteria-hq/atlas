@@ -221,3 +221,116 @@ it("How? reads what it assumes as sentences, never with '.;' between them", asyn
     screen.getByText("The figure is the pilot's price. No cost is known. one rate; no fee"),
   ).toBeInTheDocument();
 });
+
+it("marks researched estimated cards with Est. and realized cards with Realized", () => {
+  const base = {
+    status: "assessed",
+    revision: 1,
+    assessed_revision: 1,
+    eligible: true,
+    category: "grow" as const,
+    amount_cents: 300_000,
+    currency: "USD",
+    cadence: "once",
+    outcome_id: "o-tag",
+    assessment: null,
+    error: null,
+  };
+  const work = (
+    financial: typeof base & {
+      basis?: "observed" | "estimated" | "user";
+      history?: {
+        event_id: string;
+        book: "grow" | "save";
+        currency: string;
+        allocation: string;
+        stage: string;
+        amount_cents: number;
+        effective_at: number | null;
+        observed_at: number;
+        evidence: string[];
+      }[];
+    },
+  ) => ({
+    routine_id: null,
+    category: "grow" as const,
+    worth: null,
+    estimate: null,
+    financial,
+  });
+
+  const observed = render(
+    <WorkCategoryTag work={work({ ...base, basis: "observed", history: [] })} />,
+  );
+  expect(observed.container).toHaveTextContent("$3,000 Grow");
+  expect(observed.container).not.toHaveTextContent("Est.");
+  expect(observed.container).not.toHaveTextContent("Realized");
+  observed.unmount();
+
+  const estimated = render(
+    <WorkCategoryTag work={work({ ...base, basis: "estimated", history: [] })} />,
+  );
+  expect(estimated.container).toHaveTextContent("$3,000 Grow · Est.");
+  estimated.unmount();
+
+  const realized = render(
+    <WorkCategoryTag
+      work={work({
+        ...base,
+        basis: "estimated",
+        history: [
+          {
+            event_id: "paid-1",
+            book: "grow",
+            currency: "USD",
+            allocation: "full",
+            stage: "received",
+            amount_cents: 300_000,
+            effective_at: 1_760_000_000,
+            observed_at: 1_760_000_000,
+            evidence: ["Paid $3,000"],
+          },
+        ],
+      })}
+    />,
+  );
+  expect(realized.container).toHaveTextContent("$3,000 Grow · Realized");
+  expect(realized.container).not.toHaveTextContent("Est.");
+  realized.unmount();
+
+  const reversed = render(
+    <WorkCategoryTag
+      work={work({
+        ...base,
+        basis: "observed",
+        history: [
+          {
+            event_id: "paid-1",
+            book: "grow",
+            currency: "USD",
+            allocation: "full",
+            stage: "received",
+            amount_cents: 300_000,
+            effective_at: 1_760_000_000,
+            observed_at: 1_760_000_000,
+            evidence: ["Paid $3,000"],
+          },
+          {
+            event_id: "refund-1",
+            book: "grow",
+            currency: "USD",
+            allocation: "full",
+            stage: "reversal",
+            amount_cents: -300_000,
+            effective_at: 1_760_000_100,
+            observed_at: 1_760_000_100,
+            evidence: ["Refunded $3,000"],
+          },
+        ],
+      })}
+    />,
+  );
+  expect(reversed.container).toHaveTextContent("$3,000 Grow");
+  expect(reversed.container).not.toHaveTextContent("Realized");
+  reversed.unmount();
+});

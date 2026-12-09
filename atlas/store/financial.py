@@ -357,6 +357,7 @@ def views(
             amount_cents=amount.cents() if amount else None,
             currency=amount.currency if amount else None,
             cadence=amount.cadence if amount else None,
+            basis=amount.basis if amount else None,
             aggregate_cents=aggregate,
             remaining_cents=remaining,
             outcome_id=row["outcome_id"],
