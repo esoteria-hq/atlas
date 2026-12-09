@@ -23,7 +23,7 @@ from atlas.api.month_worth import this_month
 from atlas.harness.agent import Agent, Clock
 from atlas.memory.store import memory_snapshot, prompt_blocks
 from atlas.source_refs import SourceRef, read_sources
-from atlas.store import financial, financial_recovery, model_keys, round_started, tasks
+from atlas.store import financial, financial_recovery, round_started, tasks
 from atlas.store.db import transaction
 from atlas.store.financial_brief import brief
 from atlas.store.financial_evidence import origin_task, readable
@@ -49,13 +49,11 @@ def summary_of(
     return FinancialSummary(**financial.summary(database, month, area))
 
 
-def valuation_enabled(database: sqlite3.Connection) -> bool:
-    """Whether Atlas runs background financial valuation for shown cards. Explicit config wins;
-    otherwise off by default when running on the user's own model key or subscription."""
+def valuation_enabled(_database: sqlite3.Connection) -> bool:
+    """Whether Atlas runs background financial valuation for shown cards. On by default for all
+    profiles (including own API keys and subscriptions) unless turned off in config."""
     chosen = bringing.card_valuation_choice()
-    if chosen is not None:
-        return chosen
-    return model_keys.saved(database) is None and model_keys.subscription(database) is None
+    return True if chosen is None else chosen
 
 
 async def recover(
