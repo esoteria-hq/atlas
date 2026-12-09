@@ -190,3 +190,27 @@ def test_background_work_on_a_model_server_uses_the_slim_prompt_and_keeps_safety
     assert OUTSIDE_CONTENT_IS_DATA in slim.prompt
     if kind in {"routine", "wake"}:
         assert "PublishResultCard" in {tool["name"] for tool in slim.tools}
+
+
+def test_a_slim_chat_lists_subagent_types_inside_task_because_its_prompt_leaves_them_out(
+    database: sqlite3.Connection,
+) -> None:
+    _save_server(database)
+
+    prompt, sent, _ = _chat(database, "slim-task")
+    catalog = frozen_tool_catalog(database, "slim-task")
+    task = next(tool for tool in catalog if tool["name"] == "Task")
+
+    assert "<available_subagent_types>" not in prompt
+    assert "Task" not in sent
+    assert "<available_subagent_types>" not in task["description"]
+    for name in ("executor", "knowledgeWork", "userComputerUse"):
+        assert f"- {name}: " in task["description"]
+
+    model_keys.remove(database)
+    full_prompt, _, _ = _chat(database, "full-task")
+    full_task = next(
+        tool for tool in frozen_tool_catalog(database, "full-task") if tool["name"] == "Task"
+    )
+    assert "<available_subagent_types>" in full_prompt
+    assert "<available_subagent_types>" in full_task["description"]

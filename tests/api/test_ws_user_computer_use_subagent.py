@@ -6,11 +6,14 @@ Apps switched on is connected; with Apps switched off there, the computer refuse
 import json
 import time
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from atlas import files_computer
+from atlas.api.engine_device import EngineDevice
+from atlas.devices.devices import Devices
 from atlas.store import auto_review_blocks, mac_app_grants
 from atlas.store.auto_review_blocks import FLOOR_HELD
 from atlas.store.db import connect
@@ -487,3 +490,28 @@ def test_an_apps_later_steps_go_to_the_computer_that_answered_its_first(
 
     assert clicked["method"] == "apps.click"
     assert _output(fake_openai, "click")["machineId"] == "mac-2"
+
+
+def test_a_linux_engine_starts_usercomputeruse_when_a_connected_mac_has_only_apps_on(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI, tmp_path: Path
+) -> None:
+    fake_openai.reply(_start("In Notes, list open windows."), when=_parent)
+    fake_openai.reply("Checking Notes.", when=_parent)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply("Status: done\nNotes is running.", when=_child)
+    fake_openai.fallback_reply("Notes is running.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps") as mac:
+        with closing(connect()) as database:
+            EngineDevice(Devices(database), platform="linux", home=tmp_path, name="atlas-box").tick(
+                0
+            )
+        assert rpc.call("mac_app_grants.list")["computer"] == "Mac"
+        rpc.submit(session, "Check Notes on my Mac")
+        listed = mac.next_ask()
+        mac.answer(listed, {"apps": [{**NOTES, "hidden": False}]})
+        _settled(rpc)
+
+    assert listed["method"] == "apps.list"
+    assert "error" not in _output(fake_openai, "start")
