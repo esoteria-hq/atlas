@@ -102,6 +102,7 @@ class Started:
     thread: Json | None = None
     # The turn's first message, as Codex read it, and the schema its answer was held to.
     prompt: str = ""
+    prompts: list[str] = field(default_factory=list[str])
     output_schema: Json | None = None
     # What Atlas answered each call, by call id, and each request of Codex's own, by method.
     answers: dict[str, Json] = field(default_factory=dict[str, Json])
@@ -230,14 +231,21 @@ class _Server:
         self._fake = fake
         self._started = started
         self._out: asyncio.Queue[Json | None] = asyncio.Queue()
-        self._waiting: dict[object, asyncio.Future[Json]] = {}
+        self._waiting: dict[object, tuple[asyncio.Future[Json], str | None]] = {}
         self._play: asyncio.Task[None] | None = None
+        self._turn_ids = itertools.count(1)
+        self._turn_id = "turn-1"
+        self._turn_active = False
+        self._turn_interrupted = False
 
     async def send(self, message: Json) -> None:
         assert not self._started.closed, "nothing is sent to a Codex that has ended"
         if "method" not in message:
-            answered = self._waiting.pop(message.get("id"), None)
-            assert answered is not None, f"an answer to nothing Codex asked: {message}"
+            waiting = self._waiting.pop(message.get("id"), None)
+            assert waiting is not None, f"an answer to nothing Codex asked: {message}"
+            answered, call_id = waiting
+            if call_id is not None:
+                self._started.answers[call_id] = message.get("result") or message
             answered.set_result(message)
             return
         method, asked = message["method"], message.get("id")
@@ -265,20 +273,38 @@ class _Server:
                 self._started.thread = params
                 self._reply(asked, {"thread": {"id": "thread-1"}, "model": MODEL})
             case "turn/start":
+                self._turn_id = f"turn-{next(self._turn_ids)}"
+                self._turn_interrupted = False
+                self._turn_active = True
                 self._started.prompt = params["input"][0]["text"]
+                self._started.prompts.append(self._started.prompt)
                 self._started.output_schema = params.get("outputSchema")
-                self._reply(asked, {"turn": {"id": "turn-1", "status": "inProgress"}})
+                self._reply(asked, {"turn": {"id": self._turn_id, "status": "inProgress"}})
                 if self._fake.signed_out_mid_turn:
                     self._failed({"message": SIGNED_OUT, "codexErrorInfo": "unauthorized"})
                 elif (resets_at := self._fake.limited(self._started)) is not None:
                     self._at_its_limit(resets_at)
                 elif self._started.tools:
                     steps = self._fake.taken(self._started)
-                    self._play = asyncio.get_running_loop().create_task(self._turn(steps))
+                    self._play = asyncio.get_running_loop().create_task(
+                        self._turn(steps, self._turn_id)
+                    )
                 else:
                     self._answer(self._fake.answered(self._started))
             case "turn/interrupt":
                 self._started.interrupted = True
+                self._turn_interrupted = True
+                if self._play is not None and not self._play.done():
+                    self._play.cancel()
+                if self._turn_active:
+                    self._turn_active = False
+                    turn: Json = {
+                        "id": self._turn_id,
+                        "status": "interrupted",
+                        "error": None,
+                        "items": [],
+                    }
+                    self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})
                 self._reply(asked, {})
             case _:
                 raise AssertionError(f"the fake Codex wasn't scripted for {method}")
@@ -290,7 +316,7 @@ class _Server:
         self._started.closed = True
         if self._play is not None:
             self._play.cancel()
-        for waiting in self._waiting.values():
+        for waiting, _ in self._waiting.values():
             waiting.cancel()
 
     def _account(self) -> Json | None:
@@ -316,10 +342,10 @@ class _Server:
     def _tell(self, method: str, params: Json) -> None:
         self._out.put_nowait({"jsonrpc": "2.0", "method": method, "params": params})
 
-    async def _ask(self, method: str, params: Json) -> Json:
+    async def _ask(self, method: str, params: Json, *, call_id: str | None = None) -> Json:
         asked = f"codex-{next(_ids)}"
         answer = asyncio.get_running_loop().create_future()
-        self._waiting[asked] = answer
+        self._waiting[asked] = (answer, call_id)
         self._out.put_nowait({"jsonrpc": "2.0", "id": asked, "method": method, "params": params})
         return await answer
 
@@ -330,14 +356,15 @@ class _Server:
         self._failed({"message": AT_ITS_LIMIT, "codexErrorInfo": "usageLimitExceeded"})
 
     def _failed(self, error: Json) -> None:
-        ids = {"threadId": "thread-1", "turnId": "turn-1"}
+        ids = {"threadId": "thread-1", "turnId": self._turn_id}
         self._tell("error", {**ids, "error": error, "willRetry": False})
-        turn: Json = {"id": "turn-1", "status": "failed", "error": error, "items": []}
+        self._turn_active = False
+        turn: Json = {"id": self._turn_id, "status": "failed", "error": error, "items": []}
         self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})
 
     def _answer(self, words: str | None) -> None:
-        ids = {"threadId": "thread-1", "turnId": "turn-1"}
-        turn: Json = {"id": "turn-1", "status": "completed", "error": None, "items": []}
+        ids = {"threadId": "thread-1", "turnId": self._turn_id}
+        turn: Json = {"id": self._turn_id, "status": "completed", "error": None, "items": []}
         if words is None:
             turn = {**turn, "status": "failed", "error": {"message": "stream disconnected"}}
         else:
@@ -345,12 +372,13 @@ class _Server:
             self._tell("item/completed", {**ids, "item": item})
             usage = {"inputTokens": 400, "cachedInputTokens": 0, "outputTokens": 12}
             self._tell("thread/tokenUsage/updated", {**ids, "tokenUsage": {"last": usage}})
+        self._turn_active = False
         self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})
 
-    async def _turn(self, steps: tuple[Step, ...]) -> None:
-        ids = {"threadId": "thread-1", "turnId": "turn-1"}
+    async def _turn(self, steps: tuple[Step, ...], turn_id: str) -> None:
+        ids = {"threadId": "thread-1", "turnId": turn_id}
         for step in steps:
-            if self._started.interrupted:
+            if self._turn_interrupted:
                 return
             for part in step.parts:
                 match part:
@@ -369,7 +397,10 @@ class _Server:
             usage = {"inputTokens": 1200, "cachedInputTokens": 300, "outputTokens": 40}
             self._tell("thread/tokenUsage/updated", {**ids, "tokenUsage": {"last": usage}})
             self._started.played += 1
-        turn: Json = {"id": "turn-1", "status": "completed", "error": None, "items": []}
+        if self._turn_interrupted or not self._turn_active:
+            return
+        self._turn_active = False
+        turn: Json = {"id": turn_id, "status": "completed", "error": None, "items": []}
         self._tell("turn/completed", {"threadId": "thread-1", "turn": turn})
 
     async def _call(self, call: Call, ids: Json) -> None:
@@ -377,7 +408,9 @@ class _Server:
         item = {"type": "dynamicToolCall", "id": call_id, "tool": call.tool}
         self._tell("item/started", {**ids, "item": item})
         params = {**ids, "callId": call_id, "tool": call.tool, "arguments": call.arguments}
-        answer = await self._ask("item/tool/call", {**params, "namespace": call.namespace})
+        answer = await self._ask(
+            "item/tool/call", {**params, "namespace": call.namespace}, call_id=call_id
+        )
         self._started.answers[call_id] = answer.get("result") or answer
 
 

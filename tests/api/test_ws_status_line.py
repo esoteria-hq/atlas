@@ -212,7 +212,7 @@ def test_a_message_the_user_sends_while_atlas_works_leaves_the_line_until_the_tu
     answer = correct_while_held(rpc, session, "And Globex?", hold, handed)
     events = rpc.events_until_complete(session_id=session)
 
-    assert answer["status"] == "steered"
+    assert answer["status"] == "redirected"
     assert lines(events) == ["is reading the Acme thread", None]
     kinds = [event["type"] for event in events]
     assert kinds.index("message.correction") < kinds.index("status_line.cleared")

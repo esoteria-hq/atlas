@@ -360,7 +360,7 @@ def test_a_message_sent_while_the_turn_still_runs_cancels_the_waiting_approval_c
     corrected = correct_while_held(rpc, session, "Hold off on that.", hold, handed)
     rpc.events_until_complete(session_id=session)
 
-    assert corrected["status"] == "steered"
+    assert corrected["status"] == "redirected"
     assert _card_now(rpc, card["id"])["status"] == "dismissed"
     with pytest.raises(RpcError):
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})

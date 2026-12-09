@@ -46,6 +46,8 @@ export const PIECE_KIND_WORD: Readonly<Record<PieceKind, string>> = {
 export const MAKE_WORDS = {
   subtitle: "Decks, documents, sheets, and pictures Atlas makes for you.",
   subtitleWithTool: "Decks, documents, sheets, pictures, and tools Atlas makes for you.",
+  areaFilterLabel: "Filter by work area",
+  allAreas: "All areas",
   placeholder: "Say what to make",
   placeholderOffline: "Atlas can't make anything until it's back.",
   placeholderChange: SAY_WHAT_TO_CHANGE,

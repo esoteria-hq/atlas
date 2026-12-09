@@ -30,6 +30,21 @@ class MessageRetract:
 
 
 @dataclass(frozen=True)
+class MessageSentDelta:
+    """The next streamed piece of a SendToUser text call before the call finishes."""
+
+    call_id: str
+    text: str
+
+
+@dataclass(frozen=True)
+class MessageSentRetract:
+    """Drop an in-progress streamed SendToUser bubble (cancelled, failed, or non-text send)."""
+
+    call_id: str
+
+
+@dataclass(frozen=True)
 class MessageSent:
     """A message Atlas sent the user, whole: a SendToUser call that worked (`call_id`), or the
     words a run that talks through SendToUser ended on without sending anything since its last
@@ -164,6 +179,8 @@ class MessageComplete:
 type RunEvent = (
     MessageDelta
     | MessageRetract
+    | MessageSentDelta
+    | MessageSentRetract
     | MessageSent
     | StatusLine
     | Reacted

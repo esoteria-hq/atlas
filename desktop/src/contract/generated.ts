@@ -5535,6 +5535,20 @@ export interface SentFileView {
   alt: string;
 }
 
+/** The next streamed piece of a SendToUser text call while the model is still writing it. */
+export interface MessageSentDeltaPayload {
+  /** The SendToUser call streaming these words. */
+  tool_call_id: string;
+  /** The next decoded text chunk of its `content`. */
+  text: string;
+}
+
+/** Drop an in-progress streamed SendToUser bubble (cancelled, failed, or non-text send). */
+export interface MessageSentRetractPayload {
+  /** The SendToUser call whose streamed bubble is dropped. */
+  tool_call_id: string;
+}
+
 /**
  * A message Atlas sent the user, whole: in a chat, the only words of Atlas's the user sees
  * (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md). `tool_call_id` is the
@@ -12233,6 +12247,18 @@ export interface SessionRenameResult {
   title: string;
 }
 
+export interface SessionSetAreaParams {
+  request_key?: string | null;
+  session_id: string;
+  /** The work area to file this chat under, or null to clear it. */
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
+/** The chat's work area as stored after the user's choice. */
+export interface SessionSetAreaResult {
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
 /**
  * The user's thumbs on the reply to one of their messages; null takes them off.
  *
@@ -14863,6 +14889,8 @@ export interface RpcMethods {
    * prefix), best match first, each with a snippet of its best match.
    */
   "session.search": { params: SessionSearchParams; result: SessionSearchResult };
+  /** Move a stored chat session to a work area chosen by the user, or clear its area (null). */
+  "session.set_area": { params: SessionSetAreaParams; result: SessionSetAreaResult };
   /** Share a file or Canvas with named people, or as a link that ends; its address. */
   "share.create": { params: ShareCreateParams; result: ShareCreateResult };
   /** The shares of a file or Canvas open now, the newest first. */
@@ -15174,6 +15202,10 @@ export interface EventPayloads {
    * its cards and its ending: its tool, reasoning and streamed-text events stay in its Trace.
    */
   "message.sent": MessageSentPayload;
+  /** The next streamed piece of a SendToUser text call while the model is still writing it. */
+  "message.sent_delta": MessageSentDeltaPayload;
+  /** Drop an in-progress streamed SendToUser bubble (cancelled, failed, or non-text send). */
+  "message.sent_retract": MessageSentRetractPayload;
   /**
    * Atlas asked the user: the questions of its question step (a chat's SendToUser widget, in the
    * widget's shape; AskUserQuestion elsewhere), right after that step's tool.complete; the run ends

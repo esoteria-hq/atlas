@@ -273,7 +273,7 @@ def test_a_message_sent_during_a_batch_report_still_gets_the_results_told(
     answer = correct_while_held(rpc, session, "Meanwhile, what is 12 times 12?", reporting, handed)
     rpc.events_until_complete(session_id=session)
 
-    assert answer["status"] == "steered"
+    assert answer["status"] == "redirected"
 
     assert "finished subagent findings" in task_note(_parent_requests(fake_openai)[-1]).lower()
     last = conversation(_parent_requests(fake_openai)[-1])

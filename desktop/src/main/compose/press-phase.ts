@@ -255,6 +255,8 @@ export function takeEvent(working: Working, event: SessionEvent): MessageComplet
     case "message.delta":
     case "message.retract":
     case "message.posted":
+    case "message.sent_delta":
+    case "message.sent_retract":
     case "message.sent":
     case "message.reaction":
     case "reasoning.thought":

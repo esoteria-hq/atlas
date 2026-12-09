@@ -49,6 +49,8 @@ from atlas.harness.events import (
     MessageComplete,
     MessageDelta,
     MessageRetract,
+    MessageSentDelta,
+    MessageSentRetract,
     RunEvent,
     Thinking,
     ToolComplete,
@@ -68,8 +70,11 @@ from atlas.harness.openai_transport import (
     ReasoningThought,
     StreamPart,
     TextDelta,
+    ToolCallArgsDelta,
+    ToolCallStart,
 )
 from atlas.harness.request_size import input_tokens
+from atlas.harness.send_stream import SendStreamParser
 from atlas.harness.speaking import spoken
 from atlas.harness.tool_batches import batches, together
 from atlas.harness.tool_call import tool_start
@@ -393,13 +398,72 @@ def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:
     )
 
 
+def _retract_send_streams(send_streams: dict[str, SendStreamParser]) -> list[RunEvent]:
+    return [
+        MessageSentRetract(call_id) for call_id, parser in send_streams.items() if parser.emitted
+    ]
+
+
+def _send_stream_events(
+    send_streams: dict[str, SendStreamParser], call_id: str, delta: str
+) -> list[RunEvent]:
+    update = send_streams[call_id].feed(delta)
+    events: list[RunEvent] = []
+    if update.delta:
+        events.append(MessageSentDelta(call_id, update.delta))
+    if update.retract:
+        events.append(MessageSentRetract(call_id))
+    return events
+
+
+def _reply_error_events(
+    run: RunContext,
+    error: ModelError,
+    grace: bool,
+    total: Usage,
+    call: SoFar,
+    said: str,
+) -> list[RunEvent]:
+    task = run.tool_context.task
+    if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
+        run.output_limited = True
+        return [MessageRetract(said)] if said else []
+    # A Compose press never waits
+    # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
+    pressed = run.tool_context.run.in_compose
+    if isinstance(error, UsedUpUntil):
+        if waiting := _plan_limit_hit(run, error, total, grace=grace):
+            return [*([] if not said else [MessageRetract(said)]), waiting]
+    elif task and not grace and not pressed and error.retryable and _tried_later(run, task, error):
+        return [
+            *([] if not said else [MessageRetract(said)]),
+            MessageComplete("yielded", "", usage=total, retry_after=run.now()),
+        ]
+    model_held = False
+    if task and isinstance(error, ModelNotSetUp):
+        model_held = _model_off(run, task, error, pressed=pressed)
+    elif task and (grace or isinstance(error, InputTooLarge | ContextOverflow)):
+        tasks.pause(run.connection, task, "checkpoint" if grace else "context")
+    text = _delivered(run, call.text)
+    return [
+        MessageComplete(
+            "error",
+            "" if grace else text,
+            str(error),
+            usage=total,
+            reason=error.failure,
+            model_held=model_held,
+        )
+    ]
+
+
 async def _reply_events(
     run: RunContext, grace: bool, total: Usage
 ) -> AsyncIterator[RunEvent | ModelReply]:
-    task = run.tool_context.task
     call = SoFar(run.transport.model)
     deltas: list[str] = []
     said = ""
+    send_streams: dict[str, SendStreamParser] = {}
     shown = not grace or run.closing in {"check-in", "searched"}
     held_back = run.answer_filter is not None or run.tool_context.run.in_compose
     try:
@@ -412,6 +476,13 @@ async def _reply_events(
                         yield MessageDelta(text)
                     else:
                         deltas.append(text)
+                case ToolCallStart(call_id=call_id, name=name) if (
+                    run.speaks and shown and not held_back and name == SEND_TO_USER
+                ):
+                    send_streams[call_id] = SendStreamParser()
+                case ToolCallArgsDelta(call_id=call_id, delta=delta) if call_id in send_streams:
+                    for event in _send_stream_events(send_streams, call_id, delta):
+                        yield event
                 case Compacting() | Compacted() | CorrectionTaken():
                     yield part
                 case ReasoningThought(text=text) if shown:
@@ -419,51 +490,16 @@ async def _reply_events(
                 case _:
                     pass
     except ModelError as error:
-        if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
-            run.output_limited = True
-            if said:
-                yield MessageRetract(said)
-            return
-        # A Compose press never waits
-        # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
-        pressed = run.tool_context.run.in_compose
-        if isinstance(error, UsedUpUntil):
-            if waiting := _plan_limit_hit(run, error, total, grace=grace):
-                if said:
-                    yield MessageRetract(said)
-                yield waiting
-                return
-        elif (
-            task
-            and not grace
-            and not pressed
-            and error.retryable
-            and _tried_later(run, task, error)
-        ):
-            if said:
-                yield MessageRetract(said)
-            yield MessageComplete("yielded", "", usage=total, retry_after=run.now())
-            return
-        model_held = False
-        if task and isinstance(error, ModelNotSetUp):
-            model_held = _model_off(run, task, error, pressed=pressed)
-        elif task and (grace or isinstance(error, InputTooLarge | ContextOverflow)):
-            tasks.pause(run.connection, task, "checkpoint" if grace else "context")
-        text = _delivered(run, call.text)
-        yield MessageComplete(
-            "error",
-            "" if grace else text,
-            str(error),
-            usage=total,
-            reason=error.failure,
-            model_held=model_held,
-        )
+        for event in [
+            *_retract_send_streams(send_streams),
+            *_reply_error_events(run, error, grace, total, call, said),
+        ]:
+            yield event
         return
     except CallCancelled:
-        if not shown:
-            call.text = ""
-        else:
-            call.text = _delivered(run, call.text)
+        for event in _retract_send_streams(send_streams):
+            yield event
+        call.text = _delivered(run, call.text) if shown else ""
         if call.reply is None and run.control.stop_requested:
             for event in stopped_calls.stop(run, call, total):
                 yield event
@@ -578,6 +614,15 @@ async def _tool_round(
             ):
                 yield event
             yield MessageComplete("yielded", "", usage=total, restarting=True)
+            return
+        if run.control.has_redirect:
+            for event in stopped_calls.not_run(
+                run,
+                rest,
+                stopped_calls.CANCELLED_FOR_CORRECTION,
+                summary=stopped_calls.NOT_RUN_CORRECTED,
+            ):
+                yield event
             return
         current = tasks.find(run.connection, task.id) if task else None
         if current and current.wait_reason in waits.STOPS_A_RUNS_CALLS:

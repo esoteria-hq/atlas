@@ -98,6 +98,7 @@ from atlas.api.contracts.registry_sessions import (
     SESSION_LIST,
     SESSION_RENAME,
     SESSION_SEARCH,
+    SESSION_SET_AREA,
 )
 from atlas.api.contracts.rpc import (
     RpcErrorBody,
@@ -129,6 +130,8 @@ from atlas.api.contracts.stored_sessions import (
     SessionSearchHit,
     SessionSearchParams,
     SessionSearchResult,
+    SessionSetAreaParams,
+    SessionSetAreaResult,
     SessionTitlePayload,
 )
 from atlas.api.custom_mcp import HostedMcp
@@ -448,6 +451,14 @@ async def _session_rename(
     return SessionRenameResult(title=title)
 
 
+async def _session_set_area(
+    connection: RpcConnection, params: SessionSetAreaParams
+) -> SessionSetAreaResult:
+    session_id = _stored_chat_session(connection, params.session_id)
+    area = chat_areas.choose(connection.database, session_id, params.area)
+    return SessionSetAreaResult(area=area)
+
+
 async def _reply_rate(connection: RpcConnection, params: ReplyRateParams) -> ReplyRateResult:
     session_id = _stored_chat_session(connection, params.session_id)
     if not stored.rate_reply(connection.database, session_id, params.message_id, params.rating):
@@ -636,6 +647,7 @@ _ANSWERS = (
     answered_by(SESSION_LIST, _session_list),
     answered_by(SESSION_HISTORY, _session_history),
     answered_by(SESSION_RENAME, _session_rename),
+    answered_by(SESSION_SET_AREA, _session_set_area),
     answered_by(REPLY_RATE, _reply_rate),
     answered_by(SESSION_SEARCH, _session_search),
     answered_by(SESSION_DELETE, _session_delete),

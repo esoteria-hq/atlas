@@ -324,6 +324,64 @@ def test_a_stop_ends_codex_while_it_thinks(rpc: Rpc, fake_codex: FakeCodex) -> N
     assert [ids for _, _, ids, _ in _stored(session) if ids] == [["call_look"]]
 
 
+def test_a_message_sent_while_codex_thinks_redirects_the_same_warm_thread(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    hold = Hold()
+    fake_codex.turn(Step(hold, Call("SearchRolodex", LOOKUP, "call_look")), Step(_said(ANSWER)))
+    fake_codex.turn(Step(_said("Dana at Globex, then.", "call_globex")))
+    session = rpc.call("session.create")["session_id"]
+    rpc.call("prompt.submit", {"session_id": session, "text": "Who is Dana?"})
+    hold.wait_reached()
+
+    reply = rpc.call("prompt.submit", {"session_id": session, "text": "I mean Dana at Globex."})
+    assert reply["status"] == "redirected"
+    events = rpc.events_until_complete(session_id=session)
+
+    [codex] = fake_codex.runs
+    assert codex.interrupted and codex.closed and codex.played == 0
+    assert "call_look" not in codex.answers
+    assert len(codex.prompts) == 2
+    assert "I mean Dana at Globex." in codex.prompts[1]
+    assert [sent["content"] for sent in _events(events, "message.sent")] == [
+        "Dana at Globex, then."
+    ]
+
+
+def test_a_message_sent_during_a_codex_tool_call_reuses_the_warm_thread(
+    rpc: Rpc, fake_codex: FakeCodex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool_hold = Hold()
+    real_run_tool = codex_turns.run_tool
+
+    async def held_run_tool(run: Any, call: Any, offered: frozenset[str]) -> Any:
+        if call.call_id == "call_look":
+            await tool_hold.reach()
+        async for event in real_run_tool(run, call, offered):
+            yield event
+
+    monkeypatch.setattr(codex_turns, "run_tool", held_run_tool)
+    fake_codex.turn(Step(Call("SearchRolodex", LOOKUP, "call_look")), Step(_said(ANSWER)))
+    fake_codex.turn(Step(_said("Dana at Globex, then.", "call_globex")))
+    session = rpc.call("session.create")["session_id"]
+    rpc.call("prompt.submit", {"session_id": session, "text": "Who is Dana?"})
+    tool_hold.wait_reached()
+
+    asked = rpc.send("prompt.submit", {"session_id": session, "text": "I mean Dana at Globex."})
+    tool_hold.release()
+    assert rpc.answer(asked)["status"] == "steered"
+    events = rpc.events_until_complete(session_id=session)
+
+    [codex] = fake_codex.runs
+    assert codex.interrupted and codex.closed
+    assert "call_look" in codex.answers
+    assert len(codex.prompts) == 2
+    assert "I mean Dana at Globex." in codex.prompts[1]
+    assert [sent["content"] for sent in _events(events, "message.sent")] == [
+        "Dana at Globex, then."
+    ]
+
+
 def test_the_record_and_events_are_shaped_as_a_key_runs(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_codex: FakeCodex
 ) -> None:
@@ -340,7 +398,11 @@ def test_the_record_and_events_are_shaped_as_a_key_runs(
         return [(role, ids, answers) for role, _, ids, answers in _stored(session)]
 
     def kinds(events: list[Json]) -> list[str]:
-        return [event["type"] for event in events if event["type"] != "session.title"]
+        return [
+            event["type"]
+            for event in events
+            if event["type"] not in ("session.title", "message.sent_delta")
+        ]
 
     assert shape(on_codex) == shape(on_a_key)
     assert kinds(codex_events) == kinds(key_events)

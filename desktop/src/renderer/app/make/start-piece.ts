@@ -74,7 +74,7 @@ async function make(
     startedAt: Date.now(),
   });
   try {
-    const { session_id } = await engine.once("session.create", {}, { under: key });
+    const { session_id } = await engine.once("session.create", { area: "make" }, { under: key });
     placeSession(queries, id, session_id);
     const sent = ask.files.length ? await sendFiles(engine, session_id, ask.files) : [];
     const fileIds = sent.flatMap((file) => (file.id ? [file.id] : []));
