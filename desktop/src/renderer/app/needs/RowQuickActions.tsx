@@ -102,7 +102,7 @@ export function RowQuickActions({ need }: { need: Need }) {
           variant="ghost"
           tabIndex={-1}
           disabled={busy || attention.busy}
-          onClick={() => void attention.notNow()}
+          onClick={() => attention.notNow()}
         >
           Not now
         </Button>
@@ -127,7 +127,7 @@ export function RowQuickActions({ need }: { need: Need }) {
           variant="ghost"
           tabIndex={-1}
           disabled={attention.busy}
-          onClick={() => void attention.notNow()}
+          onClick={() => attention.notNow()}
         >
           Not now
         </Button>
@@ -136,7 +136,7 @@ export function RowQuickActions({ need }: { need: Need }) {
           variant="quiet"
           tabIndex={-1}
           disabled={attention.busy}
-          onClick={() => void attention.dismiss()}
+          onClick={() => attention.dismiss()}
         >
           Dismiss
         </Button>

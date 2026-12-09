@@ -65,7 +65,7 @@ export async function deliver({
     if (target === null || (await helper.frontmost()).app !== appAtStart)
       return leaveOnClipboard(NOTICES.copied);
     if (!active()) return null;
-    const inserted = await helper.insertText({ text, target });
+    const inserted = await helper.insertText({ text, ...(target !== undefined && { target }) });
     if (!active()) return null;
     if (inserted === "typed") return { outcome: "typed" };
     if (inserted === "accessibility_denied") return leaveOnClipboard(NOTICES.noAccessibility);

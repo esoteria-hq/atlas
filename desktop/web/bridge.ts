@@ -131,6 +131,7 @@ const ONLY_ON_A_COMPUTER: Pick<
     prepared: () => undefined,
     onState: nothing,
     install: async () => "The website is always the newest Atlas.",
+    setChannel: async () => UPDATED,
   },
   mac: {
     read: async () => [],

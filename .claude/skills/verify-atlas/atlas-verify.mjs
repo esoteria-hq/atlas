@@ -32,6 +32,7 @@ import { VERIFY_HELPER_ENV, writeKeyHelper } from "./key-helper.mjs";
 import { selfHostedKey, writeStandInInstall } from "./stand-in-install.mjs";
 import { seed } from "./seed.mjs";
 import { explore } from "./explore-run.mjs";
+import { heapCommand, traceCommand } from "./perf-cdp.mjs";
 import { fixtureCommand } from "./fixture-command.mjs";
 import { capsuleCommand } from "./capsule-command.mjs";
 import { openAppPage } from "./app-page.mjs";
@@ -83,6 +84,8 @@ const { values: flags, positionals } = parseArgs({
     "public-screen": { type: "boolean", default: false },
     forget: { type: "boolean", default: false },
     "time-limit": { type: "string" },
+    ms: { type: "string" },
+    diff: { type: "string" },
     upload: { type: "boolean", default: false },
   },
 });
@@ -735,6 +738,12 @@ switch (command) {
     break;
   case "explore":
     process.exitCode = await explore(readState(), flags, fail);
+    break;
+  case "trace":
+    await traceCommand({ state: readState(), args, flags, withMain, evidencePath, fail, repo: REPO });
+    break;
+  case "heap":
+    await heapCommand({ state: readState(), args, flags, withMain, evidencePath, fail, repo: REPO });
     break;
   default:
     console.log(HELP);

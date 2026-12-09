@@ -503,12 +503,14 @@ def test_each_job_with_the_desktops_packages_installs_them_through_one_action() 
     ]
 
     assert {(workflow, name) for workflow, name, _ in uses} == {
+        ("autonomous-fix.yml", "autofix"),
         ("ci.yml", "python-tests"),
         ("ci.yml", "desktop"),
         ("ci.yml", "real-app"),
         ("desktop-release.yml", "build"),
         ("explore.yml", "explore"),
         ("mac-commands.yml", "box"),
+        ("perf-probe.yml", "perf-probe"),
         ("windows-desktop.yml", "tests"),
         ("mac-desktop.yml", "tests"),
         # Main's copy of the packages every PR and queue run restores.

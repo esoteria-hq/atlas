@@ -84,15 +84,20 @@ export function SidePane({
       className={cn(
         "flex min-h-0 min-w-0 flex-col border-l border-hair bg-paper-2 outline-none",
         here.expanded
-          ? "relative w-full flex-1 border-l-0"
+          ? "relative w-full flex-1 border-b border-l-0 border-hair"
           : "relative w-[var(--pane-width,50%)] min-w-[360px] flex-none",
-        light && "dotlight",
-        light === "working" && "dotlight-working",
+        !onScreen && light && "dotlight",
+        !onScreen && light === "working" && "dotlight-working",
         "max-[900px]:w-full max-[900px]:min-w-0 max-[900px]:border-l-0",
       )}
     >
       {!here.expanded && <PaneDivider pane={aside} />}
-      <header className="flex flex-none items-center gap-1.5 border-b border-hair-2 py-2.5 pr-2.5 pl-3">
+      <header
+        className={cn(
+          "flex flex-none items-center gap-1.5 border-b border-hair-2 bg-paper-2 pr-2.5 pl-3",
+          onScreen && here.expanded ? "py-1.5" : "py-2.5",
+        )}
+      >
         <Button
           variant="ghost"
           size="icon-sm"

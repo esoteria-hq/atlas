@@ -30,10 +30,14 @@ export type WorkWorth = Pick<
   "worth" | "estimate" | "category" | "financial" | "routine_id"
 >;
 
+const financialSettled = (value: FinancialView): boolean =>
+  !value.eligible || value.assessed_revision !== null || value.category !== null;
+
 /** The researched figure's book, else the deal's, else the estimate's category, else Answer. */
 export function shownCategory(work: WorkWorth): ProductivityCategory {
   const money = moneyOf(work);
   if (money.financial && hasFigure(money.financial)) return money.financial.category ?? "answer";
+  if (money.financial && financialSettled(money.financial)) return "answer";
   if (money.worth) return money.worth.book;
   return money.estimate && work.category !== "answer" ? (work.category ?? "answer") : "answer";
 }
@@ -51,7 +55,7 @@ export interface CategoryOf {
 interface Shown {
   book: Book;
   amount: string;
-  mark?: "Estimate" | "You said";
+  mark?: "Estimate" | "Est." | "Realized" | "You said";
 }
 
 export function CategoryTag(of: CategoryOf): ReactNode {
@@ -141,8 +145,11 @@ export function WorkCategoryTag({
 function shownFigure({ financial, worth, estimate, category }: CategoryOf): Shown | null {
   if (financial && hasFigure(financial)) {
     const book = financial.category === "save" ? "save" : "grow";
-    return { book, amount: financialAmount(financial) };
+    const realized = (financial.history ?? []).reduce((sum, entry) => sum + entry.amount_cents, 0);
+    const mark = realized > 0 ? "Realized" : financial.basis === "estimated" ? "Est." : undefined;
+    return { book, amount: financialAmount(financial), mark };
   }
+  if (financial && financialSettled(financial)) return null;
   const value =
     worth ??
     (estimate && category && category !== "answer" ? worthFromEstimate(estimate, category) : null);
@@ -160,6 +167,7 @@ function shownFigure({ financial, worth, estimate, category }: CategoryOf): Show
 export function shownValue(of: CategoryOf): { financial: FinancialView } | { worth: Worth } | null {
   const { financial, worth, estimate, category } = of;
   if (financial && hasFigure(financial)) return { financial };
+  if (financial && financialSettled(financial)) return null;
   const value =
     worth ??
     (estimate && category && category !== "answer" ? worthFromEstimate(estimate, category) : null);

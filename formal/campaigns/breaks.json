@@ -75,5 +75,27 @@
       ]
     ],
     "fails": "SentOnce"
+  },
+  {
+    "name": "looking up an unknown email requires the campaign to be unpaused",
+    "code": "checked_sends.settle_by_looking gating on campaign_cards.check: pausing a campaign leaves unknown emails unresolved forever",
+    "edits": [
+      [
+        "Look(o) ==\n    /\\ o \\in Emails\n    /\\ card[o] = \"unknown\"",
+        "Look(o) ==\n    /\\ o \\in Emails\n    /\\ card[o] = \"unknown\"\n    /\\ CardCheck(o)"
+      ]
+    ],
+    "fails": "UnknownEmailResolves"
+  },
+  {
+    "name": "a paced request never leaves the pacing queue",
+    "code": "Reach.keep_within stalling after the pace check: a sending campaign card never settles",
+    "edits": [
+      [
+        "Leaves(o) ==\n    /\\ req[o] = \"pacing\"",
+        "Leaves(o) ==\n    /\\ FALSE /\\ req[o] = \"pacing\""
+      ]
+    ],
+    "fails": "SendingCardSettles"
   }
 ]

@@ -1,6 +1,6 @@
 // Settings: grouped navigation on the left and one section at a time beside it.
 import { useStore } from "@nanostores/react";
-import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { useSelfHosted } from "../../api/self-hosted";
 import { Icon } from "../../components/icon";
 import { Page } from "../../components/page";
@@ -195,35 +195,6 @@ function firstControl(pane: HTMLElement | null): HTMLElement | null {
     pane?.querySelector<HTMLElement>(
       'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"], [role="switch"]',
     ) ?? null
-  );
-}
-
-export function SettingsFrame({
-  tab,
-  action,
-  children,
-}: {
-  tab: SettingsTab;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  const normalized = tab === "speech" || tab === "image" ? "model" : tab;
-  const label = TABS.find(([key]) => key === normalized)?.[1] ?? "";
-  const heading = useId();
-  return (
-    <section
-      id={`settings-${normalized}`}
-      aria-labelledby={heading}
-      className="flex min-w-0 max-w-[640px] flex-col gap-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={heading} className="m-0 mt-1 text-[20px] leading-[1.3] font-bold text-ink">
-          {label}
-        </h2>
-        {action && <div className="flex items-center gap-2">{action}</div>}
-      </div>
-      {children}
-    </section>
   );
 }
 

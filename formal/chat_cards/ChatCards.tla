@@ -481,7 +481,15 @@ Next ==
     \/ Restart
     \/ ForgetEverything
 
-Spec == Init /\ [][Next]_vars
+Fair ==
+    /\ WF_vars(Lands \/ NeverLands)
+    /\ WF_vars(LooksFirst \/ Tries \/ NothingToTry)
+    /\ WF_vars(ProviderAnswers)
+    /\ WF_vars(LooksForIt)
+    /\ WF_vars(RecoversIt)
+    /\ WF_vars(TurnCalls \/ TurnEnds)
+
+Spec == Init /\ [][Next]_vars /\ Fair
 
 -----------------------------------------------------------------------------
 (* What the user is promised.                                              *)
@@ -513,4 +521,12 @@ WokenWithItsOutcome ==
      /\ ~chatGone
      /\ Waking(status, byUser))
     => known
+
+\* A card that enters `sending` always finishes sending (settling, turning back, or being forgotten).
+SendingCardSettles == (status = "sending") ~> (status # "sending")
+
+\* Every waking outcome in a live chat is eventually reported to Atlas (unless forgotten or superseded).
+WakingOutcomeEventuallyHeard ==
+    (~chatGone /\ Waking(status, byUser) /\ ~reported)
+    ~> (reported \/ chatGone \/ ~Waking(status, byUser))
 =============================================================================

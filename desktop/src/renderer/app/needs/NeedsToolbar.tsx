@@ -31,7 +31,7 @@ export function filterNeeds(items: readonly Need[], tab: NeedsTab): Need[] {
 }
 
 /** Everyday non-click-only pending drafts safe to send together through `approval.decide_all`. */
-export function safeDraftParts(items: readonly Need[]): CardPart[] {
+function safeDraftParts(items: readonly Need[]): CardPart[] {
   return items.flatMap((need) => {
     if (need.from !== "approval" || need.kind !== "yes" || need.heldBy || need.leaving) return [];
     const parts = need.group ?? [need.part];

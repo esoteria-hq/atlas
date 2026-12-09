@@ -18,7 +18,7 @@ function focusedIn(el) {
       el = el.shadowRoot.activeElement;
     } else if (el && (el.tagName === "IFRAME" || el.tagName === "FRAME")) {
       let inside = null;
-      try { inside = el.contentDocument; } catch (error) { inside = null; }
+      try { inside = el.contentDocument; } catch { /* cross-origin frame */ }
       if (!inside) return undefined;
       el = inside.activeElement;
     } else {
@@ -88,7 +88,7 @@ function everyRoot() {
       if (el.shadowRoot) visit(el.shadowRoot);
       if (el.tagName === "IFRAME" || el.tagName === "FRAME") {
         let inside = null;
-        try { inside = el.contentDocument; } catch (error) { inside = null; }
+        try { inside = el.contentDocument; } catch { /* cross-origin frame */ }
         if (inside) visit(inside);
       }
     }

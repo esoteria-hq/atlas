@@ -14,8 +14,8 @@ import { stuckParts, useApprovals, waitingParts } from "../store/approvals";
 import { useToday } from "../lib/use-now";
 import { useOutOfReachSince, useReachNow } from "../store/reach";
 import { $whyDismissed, leavingNeed } from "../store/dismiss-reasons";
-import { lostAppOf } from "../app/approvals/lost-app";
-import { type CustomsRead, failedBeforeWords } from "../app/approvals/failed-before-mark";
+import { lostAppOf } from "./lost-app";
+import { type CustomsRead, failedBeforeWords } from "./failed-before-mark";
 import { cardGroups, groupOf, groupTitle } from "./card-groups";
 import { type Connector, useConnectors } from "./connectors";
 import { useCustomMcp } from "./custom-mcp";
@@ -282,9 +282,9 @@ export function needsOf({
   );
   const held = sorted.filter((need) => need.heldBy);
   if (!held.length) return sorted;
-  return sorted
-    .filter((need) => !need.heldBy)
-    .flatMap((need) => [need, ...held.filter((each) => each.heldBy === need.key)]);
+  return sorted.flatMap((need) =>
+    need.heldBy ? [] : [need, ...held.filter((each) => each.heldBy === need.key)],
+  );
 }
 
 /** The figure a need's row shows and the sort counts: a card group's total (`groupWorth`), never

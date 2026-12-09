@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { app, shell } from "electron";
+import { app, shell, systemPreferences } from "electron";
 import { MAC_FOLDERS, type GrantState, type MacFolder } from "../preload/bridge";
 import { readThisDevice } from "./device/this-device";
 import { folderAsked, foldersOpen, fullDiskAccess } from "./full-disk-access";
@@ -49,6 +49,8 @@ export function systemGrantPorts(helper: Helper): GrantPorts {
     startSystemEvents,
     askAutomation,
     readOff: readOffThisLaunch,
+    accessibilityTrusted: () =>
+      process.platform === "darwin" ? systemPreferences.isTrustedAccessibilityClient(false) : true,
   };
 }
 

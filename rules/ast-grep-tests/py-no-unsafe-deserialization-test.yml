@@ -1,0 +1,11 @@
+id: py-no-unsafe-deserialization
+valid:
+  - yaml.safe_load(raw)
+  - yaml.load(raw, Loader=yaml.SafeLoader)
+  - json.loads(raw)
+invalid:
+  - pickle.loads(blob)
+  - pickle.load(fh)
+  - yaml.load(raw)
+  - eval(expr)
+  - exec(code)

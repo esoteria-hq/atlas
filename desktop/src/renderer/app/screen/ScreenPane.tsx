@@ -359,11 +359,13 @@ function PageContextMenu({
 function PageBody({
   engine,
   screen,
+  expanded,
   asked,
   browsingNow,
 }: {
   engine: EngineClient;
   screen: Screen;
+  expanded: boolean;
   asked: boolean;
   browsingNow: boolean;
 }) {
@@ -457,7 +459,7 @@ function PageBody({
           data-holder={state.holder}
           aria-label={words.picture ?? undefined}
           onMouseDown={press}
-          className={cn("absolute inset-0", held && "outline-2 -outline-offset-2 outline-grow")}
+          className={cn("absolute inset-0", held && "ring-1 ring-inset ring-grow-line")}
         />
         <OpeningCover opening={opening} />
         {draggingFile && held && (
@@ -481,31 +483,38 @@ function PageBody({
         )}
       </div>
       <DownloadsStrip downloads={downloads} onSave={saveDownload} />
-      <div className="flex flex-none items-baseline gap-3 border-t border-hair-2 px-3.5 py-2 text-faint text-ink-3">
-        {foot && (
-          <p role="status" className="m-0 min-w-0 flex-1">
-            {foot}
-          </p>
-        )}
-        {show && (
-          <Button
-            type="button"
-            variant="link"
-            className="ml-auto flex-none"
-            title={show.why}
-            aria-describedby={whyId}
-            disabled={state.opening}
-            onClick={() => void screen.showBrowser()}
-          >
-            {show.key}
-          </Button>
-        )}
-        {show && (
-          <span id={whyId} className="sr-only">
-            {show.why}
-          </span>
-        )}
-      </div>
+      {(foot || show) && (
+        <div
+          className={cn(
+            "flex flex-none items-baseline gap-3 border-t border-hair-2 bg-paper-2 px-3.5 text-faint text-ink-3",
+            expanded ? "py-1.5" : "py-2",
+          )}
+        >
+          {foot && (
+            <p role="status" className="m-0 min-w-0 flex-1">
+              {foot}
+            </p>
+          )}
+          {show && (
+            <Button
+              type="button"
+              variant="link"
+              className="ml-auto flex-none"
+              title={show.why}
+              aria-describedby={whyId}
+              disabled={state.opening}
+              onClick={() => void screen.showBrowser()}
+            >
+              {show.key}
+            </Button>
+          )}
+          {show && (
+            <span id={whyId} className="sr-only">
+              {show.why}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -532,6 +541,7 @@ export function ScreenBody({
       key={state.sessionId ?? "none"}
       engine={engine}
       screen={screen}
+      expanded={expanded}
       asked={asked}
       browsingNow={browsingNow}
     />

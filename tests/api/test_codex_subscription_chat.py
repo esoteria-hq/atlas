@@ -162,9 +162,17 @@ def test_codex_is_offered_atlass_tools_alone_with_every_tool_of_its_own_off(
     assert _switched_off(codex.argv) >= {"shell_tool", "unified_exec", "code_mode_host", "apps"}
     assert _switched_off(codex.argv) == set(codex_program.SWITCHED_OFF)
     assert 'web_search="disabled"' in codex.argv
+    assert "notify=[]" in codex.argv
+    assert 'developer_instructions=""' in codex.argv
+    assert 'personality="none"' in codex.argv
+    assert 'model_reasoning_effort="low"' in codex.argv
+    assert "memories.use_memories=false" in codex.argv
+    assert "memories.generate_memories=false" in codex.argv
     assert (codex.thread["sandbox"], codex.thread["approvalPolicy"]) == ("read-only", "never")
     assert codex.thread["ephemeral"] is True
     assert codex.thread["cwd"] == str(codex.cwd)
+    assert codex.thread["developerInstructions"] == ""
+    assert "config" not in codex.thread
     assert codex.models is not None
     [model] = codex.models["models"]
     assert model["slug"] == codex_program.MODEL
@@ -431,6 +439,56 @@ def test_codex_that_wont_start_says_install_it(rpc: Rpc, fake_codex: FakeCodex) 
     events = rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
 
     assert events[-1]["payload"]["error"] == NOT_INSTALLED
+
+
+def test_user_codex_mcp_servers_plugins_and_apps_are_disabled_per_thread(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    fake_codex.config_mcp_servers = {
+        "node_repl": {"command": "/usr/local/bin/node_repl"},
+        "my.dotted.mcp": {"command": "/usr/local/bin/other-mcp"},
+    }
+    fake_codex.config_plugins = {"browser@openai-bundled": {"enabled": True}}
+    fake_codex.config_apps = {"some_app": {"enabled": True}}
+    fake_codex.turn(Step(_said(ANSWER)))
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Who is Dana?")
+
+    [codex] = fake_codex.runs
+    assert codex.thread is not None
+    assert codex.thread["config"] == {
+        "mcp_servers": {
+            "node_repl": {"enabled": False},
+            "my.dotted.mcp": {"enabled": False},
+        },
+        "plugins": {"browser@openai-bundled": {"enabled": False}},
+        "apps": {"some_app": {"enabled": False}},
+    }
+
+
+def test_a_tool_of_codexs_own_starting_ends_the_turn_and_logs_mcp_server_and_tool(
+    rpc: Rpc, fake_codex: FakeCodex, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_codex.turn(
+        Step(
+            Own(
+                "mcpToolCall",
+                {"server": "node_repl", "tool": "js", "arguments": {"code": "secret-payload"}},
+            )
+        ),
+        Step(_said("Never said.")),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    with caplog.at_level("WARNING", logger="atlas.harness.codex_turns"):
+        events = rpc.submit(session, "What's in my home folder?")
+
+    [codex] = fake_codex.runs
+    assert codex.interrupted and codex.closed
+    assert events[-1]["payload"]["status"] == "error"
+    assert events[-1]["payload"]["error"] == OWN_TOOL
+    assert any("mcpToolCall (node_repl.js)" in record.message for record in caplog.records)
+    assert not any("secret-payload" in record.message for record in caplog.records)
 
 
 def test_the_codex_turn_runner_needs_no_claude_extra() -> None:

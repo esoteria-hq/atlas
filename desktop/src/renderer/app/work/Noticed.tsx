@@ -8,12 +8,10 @@
 // place as the opening's card, 760 px wide, directly under the label, the tile not drawn
 // while it is open: the sentence once as the heading, `Not now` and `Add routine` (the black key).
 // `Not now` retires it at once, before the engine answers. The words are all the engine's: the
-// desktop writes no suggestion. With nothing noticed it is not drawn at all; `Tune`, which
-// says what to bring here, stands beside the page's title (WorkPage.tsx), so an empty heading never
-// holds it.
+// desktop writes no suggestion. With nothing noticed it is not drawn at all.
 import { useStore } from "@nanostores/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RoutineSuggestion } from "../../api/routines";
 import { CardFoot, CardFrame, CardHeading, CardMainKey } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
@@ -35,7 +33,7 @@ import type { Area } from "./areas";
 import { asSentence } from "./next-moves";
 import { COVER_AT_REST, GRID } from "../make";
 import { MOST_SUBJECT_FACES } from "./starter-subject";
-import { ADD_ROUTINE, NOT_NOW, SECTION, TUNE } from "./work-words";
+import { ADD_ROUTINE, NOT_NOW, SECTION } from "./work-words";
 
 export const MOST_NOTICED = 2;
 export const CARD_WIDTH = "max-w-[760px]";
@@ -50,12 +48,6 @@ export function subjectsOf(opening: object): string[] {
     )
     .filter((name): name is string => typeof name === "string" && name.length > 0)
     .slice(0, 3);
-}
-
-/** The steering sentence the user gives an area: its standing check (`useAreaBrief`). */
-export interface AreaBrief {
-  text: string;
-  save: (text: string) => void;
 }
 
 export function Noticed({
@@ -254,41 +246,5 @@ function OpeningCard({
         </div>
       </OpenLayer>
     </div>
-  );
-}
-
-export function TuneCard({ brief, onClose }: { brief: AreaBrief; onClose: () => void }) {
-  const [text, setText] = useState(brief.text);
-  const save = (event: FormEvent) => {
-    event.preventDefault();
-    brief.save(text.trim());
-    onClose();
-  };
-  return (
-    // The layer holds the card's own element: CardFrame takes no ref, and a layer without one
-    // never hears Escape.
-    <OpenLayer onClose={onClose}>
-      <div className={cn("my-2", CARD_WIDTH)} data-tune-card="">
-        <CardFrame id="tune" label={TUNE.heading} lit={false}>
-          <CardHeading>{TUNE.heading}</CardHeading>
-          <form onSubmit={save} className="flex flex-col gap-3">
-            <input
-              aria-label={TUNE.placeholder}
-              placeholder={TUNE.placeholder}
-              value={text}
-              maxLength={300}
-              onChange={(event) => setText(event.target.value)}
-              className="w-full rounded-[6px] bg-paper px-3 py-2 text-body text-ink outline-none placeholder:text-ink-3"
-            />
-            <div className="flex justify-end gap-2">
-              <Button type="button" size="sm" variant="ghost" onClick={onClose}>
-                {TUNE.cancel}
-              </Button>
-              <CardMainKey type="submit">{TUNE.save}</CardMainKey>
-            </div>
-          </form>
-        </CardFrame>
-      </div>
-    </OpenLayer>
   );
 }

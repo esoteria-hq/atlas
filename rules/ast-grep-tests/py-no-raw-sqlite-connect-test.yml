@@ -1,0 +1,6 @@
+id: py-no-raw-sqlite-connect
+valid:
+  - db.connect(path)
+invalid:
+  - sqlite3.connect(path)
+  - sqlite3.connect("atlas.db", check_same_thread=False)

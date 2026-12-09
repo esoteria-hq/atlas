@@ -64,5 +64,27 @@
       ]
     ],
     "fails": "NeverPaidAgainBlind"
+  },
+  {
+    "name": "the Link job ignores cards left sending after a cut-off",
+    "code": "link_purchases.follow polling only status='pending': a Link purchase cut off mid-pay stays sending forever",
+    "edits": [
+      [
+        "    /\\ status \\in {\"pending\", \"sending\"}\n    /\\ IF status = \"sending\"",
+        "    /\\ status = \"pending\"\n    /\\ IF status = \"sending\""
+      ]
+    ],
+    "fails": "SendingPurchaseSettles"
+  },
+  {
+    "name": "the Link job stalls waiting on Link status",
+    "code": "link_purchases._follow never resolving after link_spend.status: the run never finishes",
+    "edits": [
+      [
+        "JobHearsLink ==\n    /\\ provider = \"link\"\n    /\\ run = \"status\"",
+        "JobHearsLink ==\n    /\\ FALSE /\\ provider = \"link\"\n    /\\ run = \"status\""
+      ]
+    ],
+    "fails": "ActiveRunFinishes"
   }
 ]

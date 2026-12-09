@@ -16,7 +16,7 @@ import { useOffline } from "../../store/reach";
 import { useChatStores } from "../session";
 import { useNavigator } from "../../store/nav";
 import { MacPermissions } from "./MacPermissions";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { Confirm, Group, NOT_ANSWERED, OffNote, Row, ROWS } from "./settings-parts";
 
 export function PrivacyTab() {

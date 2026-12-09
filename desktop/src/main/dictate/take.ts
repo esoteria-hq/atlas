@@ -98,7 +98,7 @@ export class TakeController {
         this.recovery.keep({
           text,
           app,
-          audio,
+          ...(audio !== undefined && { audio }),
           connection: this.recordingConnection,
           notice: "Some words may be missing.",
         }),
@@ -110,7 +110,7 @@ export class TakeController {
           appAtStart: app,
           helper: ports.helper,
           clipboard: ports.clipboard,
-          paste: ports.pasteKey,
+          ...(ports.pasteKey !== undefined && { paste: ports.pasteKey }),
           active: () => this.delivery === delivering,
         });
         if (this.delivery !== delivering || !delivery) return;

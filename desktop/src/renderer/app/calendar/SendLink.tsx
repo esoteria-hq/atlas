@@ -39,7 +39,7 @@ export function SendLink({ m }: { m: Meeting }) {
       setTyped("");
     } else
       toast(
-        `Atlas couldn't draft the email: ${sent.error instanceof Error ? sent.error.message : sent.error}`,
+        `Atlas couldn't draft the email: ${sent.error instanceof Error ? sent.error.message : String(sent.error)}`,
       );
     setSending(false);
   };

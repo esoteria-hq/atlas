@@ -425,29 +425,6 @@
     white-space: nowrap;
     mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
-  .dotlight {
-    --dl: 18, 17, 23;
-    position: relative;
-    box-shadow:
-      0 0 0 1px rgba(var(--dl), 0.14),
-      0 8px 24px -6px rgba(var(--dl), 0.1),
-      0 2px 6px -2px rgba(18, 17, 23, 0.05);
-    transition: box-shadow 180ms var(--ease-paper);
-  }
-  .dotlight-working {
-    --dl: 91, 42, 99;
-  }
-  .dotlight-grow {
-    --dl: 36, 64, 255;
-  }
-  .dotlight-save {
-    --dl: 90, 31, 34;
-  }
-  [data-pressing] .dotlight {
-    box-shadow:
-      0 0 0 1.5px rgba(var(--dl), 0.34),
-      0 10px 28px -6px rgba(var(--dl), 0.16);
-  }
   [data-capsule-holds] :is([data-card-say], p:has(> [data-say-lead])) {
     visibility: hidden;
   }
@@ -487,9 +464,6 @@
   }
   :root[data-theme="dark"] .btn:is(:disabled, [aria-disabled="true"]) {
     box-shadow: inset 0 0 0 1px rgba(243, 242, 244, 0.08);
-  }
-  :root[data-theme="dark"] .dotlight {
-    --dl: 243, 242, 244;
   }
   :root[data-theme="dark"] .kc {
     background: var(--color-paper-3);

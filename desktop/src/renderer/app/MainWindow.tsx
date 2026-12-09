@@ -7,15 +7,15 @@ import { createElement, Suspense, useEffect, useState } from "react";
 import { createEngineClient } from "../api";
 import { EngineContext } from "../api/engine-context";
 import { PICTURE_KEY } from "../api/finance-picture";
-import { followPages } from "../api/followed-pages";
-import { readPagesAgainOnChange } from "../api/page-changes";
-import { readPeopleAgainOnChange } from "../api/people";
+import { useFollowPages } from "../api/followed-pages";
+import { useReadPagesOnChange } from "../api/page-changes";
+import { useReadPeopleOnChange } from "../api/people";
 import { mainReach } from "../api/sign-in";
 import { CrashBoundary } from "../components/crash";
-import { guardKeys } from "../components/fresh-press-guard";
+import { useGuardKeys } from "../components/fresh-press-guard";
 import { type AtlasSources, type HealthAlert, SourcesContext } from "../api/sources";
 import { sourcesFor } from "../api/source-map";
-import { checkOnWake } from "../api/wake-checks";
+import { useCheckOnWake } from "../api/wake-checks";
 import type { EngineClient } from "../../shared/engine-client";
 import { createChat } from "../store/chat";
 import { ConnectorsContext, createConnectorsStore } from "../store/connectors";
@@ -28,10 +28,11 @@ import { createSidePane, SidePaneContext } from "../store/side-pane";
 import { CanvasHostContext, defaultCanvasHost } from "./files/canvas-host";
 import { CanvasFrames, CanvasFramesContext, KeptCanvasFrames } from "./files/kept-canvas-frames";
 import { createSessionList } from "../store/sessions";
-import { createUnsent, saveTextOnLeave } from "../store/unsent";
-import { createUpdateStore, UpdateContext } from "../store/update";
-import { ringsFollowTab } from "../lib/keyboard-focus";
-import { thisDeviceQuery } from "../lib/this-device";
+import { createUnsent, useSaveTextOnLeave } from "../store/unsent";
+import { createUpdateStore, UpdateContext, useStartUpdates } from "../store/update";
+import { useRingsFollowTab } from "../lib/keyboard-focus";
+import { useLongFrames } from "../lib/use-long-frames";
+import { usePrefetchThisDevice } from "../lib/this-device";
 import { useTellOpenChat } from "../lib/use-tell-open-chat";
 import { landingPlace } from "./onboarding/landing";
 import { EngineUpdateHold } from "./first-launch";
@@ -71,7 +72,7 @@ export function MainWindow({
   sources?: (engine: EngineClient) => AtlasSources;
   pageCopy?: CopyShelf | null;
 }) {
-  useEffect(() => guardKeys(window), []);
+  useGuardKeys();
   const [engine] = useState(createEngineClient);
   const [pageSources] = useState(() => sources(engine));
   const [queries] = useState(
@@ -111,11 +112,11 @@ export function MainWindow({
       engine.close();
     };
   }, [engine]);
-  useEffect(() => checkOnWake(engine), [engine]);
-  useEffect(() => readPeopleAgainOnChange(engine, queries), [engine, queries]);
-  useEffect(() => readPagesAgainOnChange(engine, queries), [engine, queries]);
-  useEffect(() => followPages(engine, queries), [engine, queries]);
-  useEffect(() => void queries.prefetchQuery(thisDeviceQuery), [queries]);
+  useCheckOnWake(engine);
+  useReadPeopleOnChange(engine, queries);
+  useReadPagesOnChange(engine, queries);
+  useFollowPages(engine, queries);
+  usePrefetchThisDevice(queries);
   useEffect(() => {
     setQuestionAnswerRefresh(engine, (session, task) => {
       void answeredNow(queries, session, task);
@@ -123,10 +124,10 @@ export function MainWindow({
     });
     return () => setQuestionAnswerRefresh(engine, null);
   }, [engine, chatStores, queries]);
-  useEffect(() => ringsFollowTab(), []);
+  useRingsFollowTab();
   useEffect(() => window.atlas.mainWindow.started?.(), []);
   const [preparingUpdate, setPreparingUpdate] = useState(false);
-  useEffect(() => update.start(), [update]);
+  useStartUpdates(update);
   useEffect(() => {
     setDecideOffScreen((heard) => {
       if (!heard.reviewedCard) return;
@@ -172,7 +173,7 @@ export function MainWindow({
       }),
     [chatStores],
   );
-  useEffect(() => saveTextOnLeave(chatStores.unsent), [chatStores]);
+  useSaveTextOnLeave(chatStores.unsent);
   useEffect(() => readMeetingsAgainOnCapture(queries), [queries]);
   // A request whose answer was lost turned out to have landed: every page shown reads again, so
   // what it changed shows (docs/adr/2026-11-09-one-request-key-per-user-intent.md). The money
@@ -201,6 +202,7 @@ export function MainWindow({
   const launched = useLaunchTakeovers(navigator);
   useMainNavigation(navigator, reach, launched);
   useTellOpenChat(navigator.$nav);
+  useLongFrames(() => navigator.$nav.get().section);
   useEffect(() => (launched ? prefetchPages([loadScreenView], RAIL_VIEWS) : undefined), [launched]);
   useEffect(
     () => (launched ? readPagesAhead(engine, queries, pageReads(pageSources, engine)) : undefined),

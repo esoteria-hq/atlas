@@ -77,7 +77,7 @@ export function bindCapsule(
   });
 }
 
-export interface NoticeActDeps {
+interface NoticeActDeps {
   askAccessibility: () => Promise<unknown>;
   openExternal: (url: string) => Promise<void>;
 }

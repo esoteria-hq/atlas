@@ -1,5 +1,5 @@
 // Official marks for Google, Microsoft, Claude, and ChatGPT on sign-in and onboarding rows.
-export type BrandProvider = "google" | "microsoft" | "claude" | "chatgpt";
+type BrandProvider = "google" | "microsoft" | "claude" | "chatgpt";
 
 export function ProviderMark({ provider }: { provider: BrandProvider }) {
   if (provider === "google")

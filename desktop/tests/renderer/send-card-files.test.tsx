@@ -183,8 +183,8 @@ describe("an email card's files", () => {
   it("a TIFF opens large as the picture the engine draws, and Download saves the file itself", async () => {
     const URLs = { create: vi.fn<(blob: Blob) => string>(() => "blob:scan"), revoke: vi.fn() };
     class PreviewURL extends URL {
-      static createObjectURL = URLs.create;
-      static revokeObjectURL = URLs.revoke;
+      static override createObjectURL = URLs.create;
+      static override revokeObjectURL = URLs.revoke;
     }
     vi.stubGlobal("URL", PreviewURL);
     try {
@@ -226,8 +226,8 @@ describe("an email card's files", () => {
   it("a BMP opens large as its own picture, which the app draws", async () => {
     const URLs = { create: vi.fn<(blob: Blob) => string>(() => "blob:logo"), revoke: vi.fn() };
     class PreviewURL extends URL {
-      static createObjectURL = URLs.create;
-      static revokeObjectURL = URLs.revoke;
+      static override createObjectURL = URLs.create;
+      static override revokeObjectURL = URLs.revoke;
     }
     vi.stubGlobal("URL", PreviewURL);
     try {

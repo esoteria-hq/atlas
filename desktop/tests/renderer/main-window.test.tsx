@@ -166,7 +166,7 @@ describe("the main window", () => {
     vi.useRealTimers();
   });
 
-  it("says one line of money on Home: what is in play until something is realized, and nothing at zero", async () => {
+  it("says one line of money on Home: only what was realized this month, never unrealized in-play money, and nothing at zero", async () => {
     await openMainWindow({
       sources: {
         rep: async () => DANA,
@@ -181,10 +181,28 @@ describe("the main window", () => {
       },
     });
     await screen.findByRole("heading", { level: 1, name: /\S/ });
-    expect(
-      await screen.findByRole("group", { name: "In play · Grow $31,200 · Save $22,500" }),
-    ).toBeVisible();
-    expect(screen.queryByText(/^Realized this month/)).toBeNull();
+    expect(screen.queryByRole("group", { name: /Grow|Save/ })).toBeNull();
+    expect(screen.queryByText(/31,200/)).toBeNull();
+    cleanup();
+    await openMainWindow({
+      sources: {
+        financial: async () => ({
+          month: "2026-10",
+          in_play: [],
+          realized: [
+            { book: "grow", currency: "USD", amount_cents: 3_120_000 },
+            { book: "save", currency: "USD", amount_cents: 2_250_000 },
+          ],
+        }),
+      },
+    });
+    await screen.findByRole("heading", { level: 1, name: /\S/ });
+    const realized = await screen.findByRole("group", {
+      name: "Realized this month · Grow $31,200 · Save $22,500",
+    });
+    expect(realized).toBeVisible();
+    expect(realized).toHaveTextContent("this month");
+    expect(screen.queryByText(/^In play/)).toBeNull();
     cleanup();
     await openMainWindow({ sources: { rep: async () => DANA } });
     await screen.findByRole("heading", { level: 1, name: /\S/ });

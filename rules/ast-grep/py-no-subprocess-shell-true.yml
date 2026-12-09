@@ -1,0 +1,12 @@
+id: py-no-subprocess-shell-true
+language: python
+severity: error
+message: Avoid `shell=True` in subprocess calls under `atlas/`; pass an explicit argv list instead.
+files:
+  - atlas/**/*.py
+rule:
+  pattern: subprocess.$FN($$$)
+  has:
+    kind: keyword_argument
+    regex: "^shell\\s*=\\s*True$"
+    stopBy: end

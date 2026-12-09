@@ -7,9 +7,11 @@ import {
   type GrantState,
   type GrantStates,
   lapsed,
+  lapsedWithAutomation,
   micSettingsUrl,
   openGrantSettings,
   readGrants,
+  readGrantsWithAutomation,
   rememberedAfter,
   soundSettingsUrl,
   typingSettingsUrl,
@@ -251,6 +253,18 @@ describe("reading the permissions", () => {
     });
   });
 
+  it("treats helper accessibility false as unknown when Atlas.app itself is trusted, and restarts helper once helper catches up", async () => {
+    const { ports, now, did } = mac({ accessibility: false });
+    ports.accessibilityTrusted = () => true;
+
+    expect((await readGrants(ports, ["accessibility"])).accessibility).toBe("unknown");
+    expect(did).toEqual([]);
+
+    now.accessibility = true;
+    expect((await readGrants(ports, ["accessibility"])).accessibility).toBe("granted");
+    expect(did).toEqual(["restart helper"]);
+  });
+
   it("on Windows only the microphone is asked; the rest need nothing", async () => {
     const ports: GrantPorts = { ...mac({ mic: "granted" }).ports, platform: "win32" };
     expect(await readGrants(ports)).toEqual({
@@ -351,6 +365,15 @@ describe("asking for a permission", () => {
     const { ports, did, opened } = mac({ screen_recording: true });
     expect(await askGrant(ports, "screen_recording")).toBe("granted");
     expect(did).toEqual(["prompt screen_recording"]);
+    expect(opened).toEqual([]);
+  });
+
+  it("never clears Accessibility with tccutil when Atlas.app itself is already trusted, and restarts helper instead", async () => {
+    const { ports, did, opened } = mac({ accessibility: false });
+    ports.accessibilityTrusted = () => true;
+
+    expect(await askGrant(ports, "accessibility")).toBe("unknown");
+    expect(did).toEqual(["restart helper"]);
     expect(opened).toEqual([]);
   });
 
@@ -470,6 +493,41 @@ describe("a permission macOS took away", () => {
   it("is one allowed before that now reads as not allowed; unknown is never lost", () => {
     expect(lapsed(["mic", "accessibility", "input_monitoring", "browser_calls"], now)).toEqual([
       "accessibility",
+      "browser_calls",
+    ]);
+  });
+
+  it("browser calls: a newly opened browser never asked before is not a lapse, while a revoked granted one is", async () => {
+    const { ports, now: macNow } = mac({
+      automation: {
+        [SYSTEM_EVENTS]: "granted",
+        [CHROME]: "granted",
+        "com.apple.Safari": "not_asked",
+      },
+    });
+    const withNewBrowser = await readGrantsWithAutomation(ports);
+    expect(withNewBrowser.states.browser_calls).toBe("prompt");
+    expect(
+      lapsedWithAutomation(["browser_calls"], [SYSTEM_EVENTS, CHROME], withNewBrowser),
+    ).toEqual([]);
+    expect(lapsedWithAutomation(["browser_calls"], undefined, withNewBrowser)).toEqual([]);
+
+    macNow.automation[CHROME] = "not_running";
+    const chromeClosed = await readGrantsWithAutomation(ports);
+    expect(lapsedWithAutomation(["browser_calls"], [SYSTEM_EVENTS, CHROME], chromeClosed)).toEqual(
+      [],
+    );
+
+    macNow.automation[CHROME] = "denied";
+    const chromeRevoked = await readGrantsWithAutomation(ports);
+    expect(lapsedWithAutomation(["browser_calls"], [SYSTEM_EVENTS, CHROME], chromeRevoked)).toEqual(
+      ["browser_calls"],
+    );
+
+    macNow.automation[CHROME] = "granted";
+    macNow.automation[SYSTEM_EVENTS] = "not_asked";
+    const systemEventsRevoked = await readGrantsWithAutomation(ports);
+    expect(lapsedWithAutomation(["browser_calls"], undefined, systemEventsRevoked)).toEqual([
       "browser_calls",
     ]);
   });

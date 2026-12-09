@@ -326,10 +326,14 @@ class _Turn:
             case {"method": "item/completed", "params": {"item": {"type": "agentMessage", **item}}}:
                 self._answered()
                 self._words += str(item.get("text") or "")
-            case {"method": "item/started", "params": {"item": {"type": str() as kind}}} if (
-                kind not in codex_program.CODEX_MAY
-            ):
-                logger.warning("Codex started a tool of its own: %s", kind)
+            case {
+                "method": "item/started",
+                "params": {"item": {"type": str() as kind, **rest}},
+            } if kind not in codex_program.CODEX_MAY:
+                logger.warning(
+                    "Codex started a tool of its own: %s",
+                    codex_program.own_tool_label({"type": kind, **rest}),
+                )
                 yield self._failed(OWN_TOOL, "other")
             case {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {**usage}}}:
                 self._usage.append(usage_of(cast(JsonObject, usage.get("last") or {})))

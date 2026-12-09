@@ -302,11 +302,10 @@ describe("a run event", () => {
       event("info_cards.shown", { tool_call_id: "c3", cards: [headline], at: 6 }),
       event("approval.request", { card: card("a1") }),
     ];
-    const once = asked.reduce(
-      (each, next) => ({ ...each, ...withRunEvent(each, next) }),
-      reply([]),
-    );
-    const twice = asked.reduce((each, next) => ({ ...each, ...withRunEvent(each, next) }), once);
+    const once = reply([]);
+    for (const next of asked) Object.assign(once, withRunEvent(once, next));
+    const twice = { ...once };
+    for (const next of asked) Object.assign(twice, withRunEvent(twice, next));
     expect(twice.parts.map(partKey)).toEqual(["screen:c4", "info:c3", "card:a1"]);
   });
 

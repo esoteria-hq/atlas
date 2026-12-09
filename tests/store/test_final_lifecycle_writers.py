@@ -1,0 +1,445 @@
+"""Hypothesis stateful writer suites for secure forms, card areas, compaction, and controls."""
+
+from __future__ import annotations
+
+import asyncio
+from collections import Counter
+from contextlib import suppress
+from datetime import UTC, datetime
+from typing import Any, ClassVar, Literal, cast
+
+from hypothesis import strategies as st
+from hypothesis.stateful import initialize
+
+from atlas.harness.compression import Compressor
+from atlas.harness.openai_transport import ModelError, ModelReply, OpenAITransport
+from atlas.secure_form_fields import FormField, FormRequest, FormTarget
+from atlas.store import (
+    approvals,
+    chat_areas,
+    routine_states,
+    routines,
+    secure_forms,
+    sessions,
+    work_area_rules,
+)
+from atlas.store.campaign_lifecycles import CAMPAIGN_CRM_EVENTS
+from atlas.store.chat_lifecycles import (
+    CARD_WORK_AREAS,
+    COMPACTION_ATTEMPTS,
+    DEMONSTRATIONS,
+    SECRET_REQUESTS,
+    WORK_AREAS,
+)
+from atlas.store.lifecycles import (
+    ATLAS_MAILBOXES,
+    CONNECTIONS,
+    COORDINATOR_REPORTS,
+    DECLARED,
+    OPEN_ITEM_MONITORING,
+    RESEARCH_RUNS,
+    ROLODEX_NOTES,
+    ROUND_SLOTS,
+    ROUTINE_CONTROLS,
+    RUNS,
+    SECURE_FORMS,
+    SENT_MESSAGES,
+    TASK_STEPS,
+    TRACE_CALLS,
+    WRITE_UP_PARTS,
+    SecureFormState,
+)
+from atlas.store.proactive_lifecycles import FAILED_YESES
+from atlas.work_areas import WorkArea
+from tests.store.test_campaign_and_money_lifecycle_writers import (
+    CampaignControlWriters,
+    CampaignOperationWriters,
+    FinancialCardWriters,
+)
+from tests.store.test_lifecycle_writers import (
+    CardWriters,
+    TaskWriters,
+    Writers,
+    in_random_order,
+    moves_to,
+    writer,
+)
+from tests.store.test_more_lifecycle_writers import (
+    AllowanceWriters,
+    CampaignWriters,
+    RoutineStateWriters,
+)
+from tests.store.test_remaining_lifecycle_writers import (
+    JobRunWriters,
+    MailboxWriters,
+    OpenItemWriters,
+    SavedLoginAndResearchWriters,
+    WakeUpWriters,
+    create_card,
+    seed_task,
+)
+from tests.store.test_terminal_lifecycle_writers import (
+    RecordingDemoConnectionWriters,
+    TerminalLifecycleWriters,
+)
+
+_AREAS: tuple[WorkArea, ...] = ("make", "sales", "marketing", "finance", "operations")
+
+
+class SecureFormAndCardAreaWriters(Writers):
+    """Drives SECURE_FORMS and CARD_WORK_AREAS."""
+
+    lifecycle = SECURE_FORMS
+    ended = ("filled", "declined", "on_screen", "ended")
+    moves = {
+        "settle_form": moves_to(("waiting",), "filled", "declined", "on_screen", "ended"),
+    }
+    promises = (
+        "declared",
+        "own moves",
+        "ended stays ended",
+        "submission claim blocks double claim",
+        "card area set once",
+    )
+    checked: ClassVar[Counter[str]]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.task_id = ""
+        self.form_seq = 0
+        self.card_id = ""
+        self.first_card_area: WorkArea | None = None
+
+    @initialize()
+    def seed_work(self) -> None:
+        self.task_id = seed_task(self.database, self.session, "e-sf", self.now).id
+        self.card_id = create_card(self.database, self.session, "sf-card-1", self.now).id
+        self.ask_form()
+
+    @writer()
+    def ask_form(self) -> None:
+        if len(self.ids) >= 3:
+            return
+        self.now += 1.0
+        self.form_seq += 1
+        req = FormRequest(
+            origin="https://example.com",
+            reason="Sign in to account",
+            fields=[
+                FormField(
+                    id="password",
+                    label="Password",
+                    kind="password",
+                    target=FormTarget(label="Password"),
+                )
+            ],
+        )
+        form = secure_forms.ask(
+            self.database,
+            req,
+            session_id=self.session,
+            tool_call_id=f"sf-call-{self.form_seq}",
+            task_id=self.task_id,
+            now=self.now,
+        )
+        if form.id not in self.ids:
+            self.ids.append(form.id)
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def begin_submission(self, pick: int) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        form_id = self.ids[pick % len(self.ids)]
+        before = secure_forms.find(self.database, form_id)
+        claimed = secure_forms.begin_submission(self.database, form_id, now=self.now)
+        if before and before.state == "waiting" and before.submission_started_at is not None:
+            assert not claimed
+            self.kept("submission claim blocks double claim")
+
+    @writer(pick=st.integers(min_value=0, max_value=9))
+    def refuse_submission(self, pick: int) -> None:
+        if not self.ids:
+            return
+        form_id = self.ids[pick % len(self.ids)]
+        secure_forms.submission_refused(self.database, form_id)
+
+    @writer(
+        pick=st.integers(min_value=0, max_value=9),
+        state=st.sampled_from(["filled", "declined", "on_screen", "ended"]),
+    )
+    def settle_form(self, pick: int, state: SecureFormState) -> None:
+        if not self.ids:
+            return
+        self.now += 1.0
+        form_id = self.ids[pick % len(self.ids)]
+        secure_forms.settle(self.database, form_id, state, self.now)
+
+    @writer(area=st.sampled_from(_AREAS))
+    def place_card_area(self, area: WorkArea) -> None:
+        chat_areas.started_from(self.database, self.session, area=area, starter=None)
+        card = approvals.find_card(self.database, self.card_id)
+        assert card is not None
+        work_area_rules.card_made(self.database, card)
+        row = self.database.execute(
+            "SELECT area FROM approvals WHERE id=?", (self.card_id,)
+        ).fetchone()
+        assert row is not None and row[0] is not None
+        if self.first_card_area is None:
+            self.first_card_area = cast(WorkArea, row[0])
+        else:
+            assert row[0] == self.first_card_area
+            self.kept("card area set once")
+
+
+class _FakeCompressionTransport:
+    model = "gpt-test"
+
+    def __init__(self) -> None:
+        self.mode: Literal["ok", "empty", "fail", "stale"] = "ok"
+        self.on_stale: Any = None
+
+    def usable_tokens(self, _answer: int, _headroom: int) -> int:
+        return 100_000
+
+    async def reply(self, _request: Any) -> ModelReply:
+        if self.mode == "fail":
+            raise ModelError("summary failed", retryable=False)
+        if self.mode == "empty":
+            return ModelReply(model=self.model, text="")
+        if self.mode == "stale" and self.on_stale is not None:
+            self.on_stale()
+        return ModelReply(model=self.model, text="Concise session summary.")
+
+
+class CompactionWriters(Writers):
+    """Drives COMPACTION_ATTEMPTS through real Compressor.compress outcomes."""
+
+    lifecycle = COMPACTION_ATTEMPTS
+    ended = ()
+    moves = {
+        "run_compress": (
+            moves_to(("started",), "failed", "summarized", "rejected", "pruned")
+            | moves_to(("failed",), "started", "rejected", "pruned")
+            | moves_to(("summarized",), "applied", "stale", "started", "rejected", "pruned")
+            | moves_to(("applied", "stale", "rejected", "pruned"), "started", "rejected", "pruned")
+        ),
+    }
+    promises = ("declared", "own moves")
+    checked: ClassVar[Counter[str]]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.transport = _FakeCompressionTransport()
+        self.compressor: Compressor | None = None
+
+    def _seed_messages(self) -> None:
+        for i in range(6):
+            self.now += 1.0
+            sessions.add_message(
+                self.database,
+                self.session,
+                sessions.Message("user", f"Turn {i}: " + ("x" * 20_000)),
+                now=self.now,
+            )
+
+    @initialize()
+    def seed_compaction(self) -> None:
+        self._seed_messages()
+        self.compressor = Compressor(
+            self.database,
+            cast(OpenAITransport, self.transport),
+            threshold_tokens=100,
+            effort="low",
+            clock=lambda: datetime.fromtimestamp(self.now, UTC),
+            rebuild_prompt=lambda _sid: "System prompt",
+        )
+
+    @writer(mode=st.sampled_from(["ok", "empty", "fail", "stale"]))
+    def run_compress(self, mode: Literal["ok", "empty", "fail", "stale"]) -> None:
+        assert self.compressor is not None
+        self.now += 1.0
+        plan = self.compressor.plan(self.session, overflowed=True)
+        if plan is None:
+            self._seed_messages()
+            plan = self.compressor.plan(self.session, overflowed=True)
+        if plan is None:
+            return
+        self.transport.mode = mode
+
+        def _insert_competing_summary() -> None:
+            sessions.add_message(
+                self.database,
+                self.session,
+                sessions.Message("user", "Competing summary", summary=True),
+                now=self.now,
+            )
+
+        self.transport.on_stale = _insert_competing_summary
+        with suppress(ModelError):
+            asyncio.run(self.compressor.compress(self.session, plan))
+        rows = self.database.execute("SELECT boundary FROM compaction_attempts").fetchall()
+        for (boundary,) in rows:
+            if boundary not in self.ids:
+                self.ids.append(boundary)
+
+
+class RoutineControlWriters(Writers):
+    """Drives ROUTINE_CONTROLS directly, verifying Pause never loosens Stop."""
+
+    lifecycle = ROUTINE_CONTROLS
+    ended = ("stopped",)
+    moves = {
+        "stop": moves_to(("paused",), "stopped"),
+        "hold_stop": moves_to(("paused",), "stopped"),
+        "fence_stop": moves_to(("paused",), "stopped"),
+        "follow": moves_to(("paused",), "stopped"),
+    }
+    promises = ("declared", "own moves", "ended stays ended", "pause never loosens stop")
+    checked: ClassVar[Counter[str]]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.routine_id = ""
+
+    @initialize()
+    def seed_routine(self) -> None:
+        routine = routines.save(
+            self.database,
+            routine_id=None,
+            name="check inbox",
+            instruction="Check inbox",
+            schedule="0 * * * *",
+            timezone="UTC",
+            enabled=True,
+            next_at=self.now + 60.0,
+            now=self.now,
+        )
+        self.routine_id = routine.id
+        self.ids.append(routine.id)
+
+    def _state(self) -> str | None:
+        row = self.database.execute(
+            "SELECT state FROM routine_controls WHERE routine_id=?", (self.routine_id,)
+        ).fetchone()
+        return str(row[0]) if row else None
+
+    @writer()
+    def pause(self) -> None:
+        was = self._state()
+        ok = routine_states.pause(self.database, self.routine_id)
+        if was == "stopped":
+            assert not ok
+            assert self._state() == "stopped"
+            self.kept("pause never loosens stop")
+
+    @writer()
+    def stop(self) -> None:
+        routine_states.stop(self.database, self.routine_id)
+
+    @writer()
+    def fence_pause(self) -> None:
+        was = self._state()
+        got = routine_states.fence(self.database, self.routine_id, "paused")
+        if was == "stopped":
+            assert got == "stopped"
+            self.kept("pause never loosens stop")
+
+    @writer()
+    def fence_stop(self) -> None:
+        routine_states.fence(self.database, self.routine_id, "stopped")
+
+    @writer()
+    def hold_pause(self) -> None:
+        was = self._state()
+        routine_states.hold(self.database, self.routine_id, "paused")
+        if was == "stopped":
+            assert self._state() == "stopped"
+            self.kept("pause never loosens stop")
+
+    @writer()
+    def hold_stop(self) -> None:
+        routine_states.hold(self.database, self.routine_id, "stopped")
+
+    @writer()
+    def lift_pause(self) -> None:
+        was = self._state()
+        routine_states.lift_pause(self.database, self.routine_id)
+        if was == "stopped":
+            assert self._state() == "stopped"
+            self.kept("pause never loosens stop")
+
+    @writer()
+    def switched_on(self) -> None:
+        routine_states.switched_on(self.database, self.routine_id)
+
+    @writer()
+    def renewed(self) -> None:
+        routine_states.renewed(self.database, self.routine_id)
+
+    @writer(state=st.sampled_from(["active", "paused", "stopped", "completed"]))
+    def follow(self, state: str) -> None:
+        routine_states.follow(self.database, self.routine_id, state)
+
+
+def test_secure_forms_and_card_work_areas_stay_declared() -> None:
+    in_random_order(SecureFormAndCardAreaWriters)
+
+
+def test_compaction_attempts_stay_declared() -> None:
+    in_random_order(CompactionWriters)
+
+
+def test_routine_controls_stay_declared_and_preserve_stop() -> None:
+    in_random_order(RoutineControlWriters)
+
+
+def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> None:
+    """Every lifecycle in `atlas.store.lifecycles.DECLARED` has a stateful Hypothesis suite."""
+    primary = {
+        (suite.lifecycle.table, suite.lifecycle.column)
+        for suite in (
+            TaskWriters,
+            CardWriters,
+            AllowanceWriters,
+            RoutineStateWriters,
+            CampaignWriters,
+            OpenItemWriters,
+            WakeUpWriters,
+            MailboxWriters,
+            JobRunWriters,
+            SavedLoginAndResearchWriters,
+            RecordingDemoConnectionWriters,
+            TerminalLifecycleWriters,
+            FinancialCardWriters,
+            CampaignOperationWriters,
+            CampaignControlWriters,
+            SecureFormAndCardAreaWriters,
+            CompactionWriters,
+            RoutineControlWriters,
+        )
+    }
+    co_driven = {
+        (lc.table, lc.column)
+        for lc in (
+            OPEN_ITEM_MONITORING,
+            ATLAS_MAILBOXES,
+            TASK_STEPS,
+            RESEARCH_RUNS,
+            WRITE_UP_PARTS,
+            CONNECTIONS,
+            DEMONSTRATIONS,
+            COORDINATOR_REPORTS,
+            ROLODEX_NOTES,
+            RUNS,
+            TRACE_CALLS,
+            ROUND_SLOTS,
+            SENT_MESSAGES,
+            SECRET_REQUESTS,
+            WORK_AREAS,
+            FAILED_YESES,
+            CAMPAIGN_CRM_EVENTS,
+            CARD_WORK_AREAS,
+        )
+    }
+    assert primary | co_driven == {(lc.table, lc.column) for lc in DECLARED}

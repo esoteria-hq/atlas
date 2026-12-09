@@ -43,7 +43,8 @@ it("sends nothing when Return is held on a start that fills the box", async () =
   const engine = engineWith();
   engine.providers = [...engine.providers, "hubspot" as never];
   engine.connections.push(connectionView("hubspot-1", { provider: "hubspot", address: "acme" }));
-  await open(engine, "Sales");
+  const { user } = await open(engine, "Sales");
+  await user.click(await within(main()).findByRole("button", { name: /^All \d+$/ }));
   const key = await within(main()).findByRole("button", { name: "Quiet big deals chased" });
   await holdReturn(key);
   await waitFor(() => expect(box()?.value).toMatch(/^In HubSpot, find every deal/));
@@ -66,7 +67,8 @@ it("sends nothing when Return is held on an unfinished start", async () => {
 
 it("begins exactly one run when Return is held on a whole start that reads", async () => {
   const engine = engineWith();
-  await open(engine, "Sales");
+  const { user } = await open(engine, "Sales");
+  await user.click(await within(main()).findByRole("button", { name: /^All \d+$/ }));
   const key = await within(main()).findByRole("button", { name: "Will you hit the quarter" });
   await holdReturn(key);
   await waitFor(() => expect(said(engine)).toHaveLength(1));

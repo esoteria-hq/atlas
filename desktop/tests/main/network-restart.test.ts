@@ -82,7 +82,7 @@ describe("a load cut off by the network service going", () => {
     const opening = new FakePage(true);
     const { goes } = watching([opening]);
     goes({ serviceName: "audio.mojom.AudioService" });
-    goes({ type: "GPU", serviceName: undefined });
+    goes({ type: "GPU" });
     expect(opening.reloads).toBe(0);
   });
 

@@ -14,7 +14,8 @@ function engineArea(thing: object): AreaId | null {
   const area = (thing as { area?: unknown }).area;
   if (area === undefined || area === null) return null;
   if (isAreaId(area)) return area;
-  if (import.meta.env.DEV) console.info(`Atlas sent an area the desktop does not know: ${area}`);
+  if (import.meta.env.DEV)
+    console.info(`Atlas sent an area the desktop does not know: ${String(area)}`);
   return null;
 }
 

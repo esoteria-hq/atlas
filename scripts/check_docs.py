@@ -35,8 +35,12 @@ UNNAMED_TOPIC = (
     "area it covers"
 )
 MISSING_TOPIC = "point it at the topic's new file, or at its guide's map"
-# Skill examples and this checker's own tests name ADRs that deliberately don't exist.
-UNCHECKED_REFERENCES = (".claude/", "tests/scripts/")
+# Template examples and this checker's own tests name ADRs that deliberately don't exist.
+UNCHECKED_REFERENCES = (
+    ".claude/skills/domain-modeling/ADR-FORMAT.md",
+    ".claude/skills/create-verification-skill/references/",
+    "tests/scripts/",
+)
 # Notes record what was so when written, and a topic file split since then no longer exists.
 UNCHECKED_TOPIC_REFERENCES = (".scratch/",)
 UNKNOWN_NAME = (

@@ -206,7 +206,7 @@ export function BrowserBar({
   };
   const zoomPercent = Math.round((ZOOM_STEPS[zoomIndex] ?? 1) * 100);
   return (
-    <div className="flex-none border-b border-hair-2">
+    <div className="flex-none border-b border-hair-2 bg-paper-2">
       <div
         role="toolbar"
         aria-label="Browser"

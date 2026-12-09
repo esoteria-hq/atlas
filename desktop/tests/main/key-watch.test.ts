@@ -17,6 +17,7 @@ function watch(
     composeAlso?: string;
     keys?: KeyChoices;
     platform?: string;
+    refreshPermissions?: (error: string) => void;
   } = {},
 ) {
   const replies = [...(options.replies ?? [])];
@@ -52,6 +53,7 @@ function watch(
     words: () => ({ dictate: "fn", compose: "⌥Space", platform: options.platform ?? "darwin" }),
     changed: (health) => told.push(health),
     log: (line) => logged.push(line),
+    refreshPermissions: options.refreshPermissions,
   });
   const choose = (next: KeyChoices) => {
     keys = next;
@@ -251,6 +253,32 @@ describe("the keys watched", () => {
     const { keyWatch } = watch({ taken: everyBackup });
     await keyWatch.start();
     expect(keyWatch.now).toMatchObject({ trouble: "helper_failed", backup: null, taken: [] });
+    keyWatch.stop();
+  });
+
+  it("triggers a throttled fresh permission refresh when arming hits a permission denial", async () => {
+    const refreshPermissions = vi.fn();
+    const { keyWatch } = watch({
+      replies: [
+        { ok: false, error: "accessibility_denied" },
+        { ok: false, error: "accessibility_denied" },
+        { ok: false, error: "accessibility_denied" },
+        { ok: false, error: "input_monitoring_denied" },
+      ],
+      refreshPermissions,
+    });
+    await keyWatch.start();
+    expect(refreshPermissions).toHaveBeenCalledTimes(1);
+    expect(refreshPermissions).toHaveBeenLastCalledWith("accessibility_denied");
+
+    // 5 seconds later: throttled so it doesn't spam fresh helper spawns.
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(refreshPermissions).toHaveBeenCalledTimes(1);
+
+    // 10 more seconds later (15 s total): probes again so a stale boot helper recovers.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(refreshPermissions).toHaveBeenCalledTimes(2);
+    expect(refreshPermissions).toHaveBeenLastCalledWith("input_monitoring_denied");
     keyWatch.stop();
   });
 });

@@ -1,7 +1,7 @@
 // Where focus and the scroll go as the window moves between pages.
 import { atom, type ReadableAtom } from "nanostores";
 import { type RefObject, useEffect, useRef } from "react";
-import type { NavState } from "./nav-stack";
+import type { NavState } from "../../lib/nav-stack";
 import { KEEPS_ITS_PLACE, TAKEOVERS } from "./nav";
 import { atRest, overlaid, setRovingStop } from "../../components/use-roving-list";
 import { showFocus } from "../../lib/keyboard-focus";

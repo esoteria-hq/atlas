@@ -10,7 +10,7 @@ import {
   type SessionSpec,
   type Shown,
   quoted,
-} from "./programs";
+} from "./program-types";
 import { asEntries, type Said, said as message, step, target } from "./transcript";
 
 const NOT_INSTALLED = { type: "atlas", subtype: "not_installed" };

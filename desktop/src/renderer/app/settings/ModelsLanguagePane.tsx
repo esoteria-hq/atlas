@@ -30,7 +30,7 @@ import { useOffline } from "../../store/reach";
 import { BackgroundModelSection } from "./BackgroundModelSection";
 import { isModelServer, LEAST_KEY, typedAddress } from "./KeyForm";
 import { LocalServerRow, UsageSummary } from "./ModelsLocalServerCard";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./ModelsTab";
+import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
 import { accountWords, chosenAccount, ForAtlasRow, PLAN_PROGRAM } from "./PlanAccount";
 import { BOX, Commands, Group, NotReady, ROWS, Segmented, StatusDot } from "./settings-parts";
 
@@ -615,7 +615,7 @@ function ApiProviderForm({
                 type="button"
                 className="cursor-pointer border-0 bg-transparent p-0 text-faint font-normal text-ink-3 underline hover:text-ink"
                 onClick={() => {
-                  if (provider.keys_page) void window.atlas.links.open(provider.keys_page);
+                  if (provider.keys_page) window.atlas.links.open(provider.keys_page);
                 }}
               >
                 Get key

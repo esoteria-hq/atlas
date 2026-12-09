@@ -33,8 +33,7 @@ NAMES = ("Acme", "Globex", "Initech", "Umbrella", "Hooli", "Stark", "Wayne", "Wo
 
 now = time.time()
 session_id = uuid.uuid4().hex
-with closing(db.connect()) as database:
-    with db.transaction(database):
+with closing(db.connect()) as database, db.transaction(database):
         sessions.create_session(
             database, session_id, source="event", model=config.language_model().model, now=now - 60
         )

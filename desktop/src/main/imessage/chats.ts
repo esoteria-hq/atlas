@@ -8,7 +8,7 @@ import type {
   ImessageChatsParams,
 } from "../../contract/generated";
 import { plainQuotes } from "../plain-quotes";
-import { apple, type Chat, chatsOf, sameHandle } from "./messages";
+import { apple, type Chat, chatsOf, sameHandle } from "./db";
 
 const APPLE_EPOCH_MS = Date.UTC(2001, 0, 1);
 /** Messages' newest row per conversation, as ms since 2001: its nanoseconds don't fit a JS

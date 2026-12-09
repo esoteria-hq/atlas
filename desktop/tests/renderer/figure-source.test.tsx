@@ -80,3 +80,30 @@ it("draws no rows and no Details of its own for a figure sent with no working", 
   expect(within(card).queryByText("Worked out")).toBeNull();
   expect(detailsIn(card)).toHaveLength(before);
 });
+
+it("explains why no dollar figure is shown under Details on an unknown-amount Grow card", async () => {
+  const unknown: FinancialView = {
+    ...GROW,
+    amount_cents: null,
+    currency: null,
+    assessment: {
+      reason: "Inbound quote request could add revenue, but no budget is known yet.",
+      goal: "Qualify Contoso's inquiry",
+      success_condition: "Contoso signs a paid proposal.",
+      sources: ["Email from Elena"],
+      assumptions: [],
+      uncertainty: "Seat count and pricing tier are open.",
+      calculation: "No budget or seat count has been shared yet.",
+      relevance: "",
+    },
+  };
+  const { user, card } = await openWith(unknown);
+  expect(card).toHaveTextContent("Answer");
+  const [details] = detailsIn(card);
+  expect(details).toBeDefined();
+  await user.click(details as HTMLElement);
+  const why = within(card).getByText("No budget or seat count has been shared yet.");
+  expect(why).toBeVisible();
+  expect(why.previousElementSibling).toHaveTextContent("Why no figure");
+  expect(within(card).getByText("Contoso signs a paid proposal.")).toBeVisible();
+});

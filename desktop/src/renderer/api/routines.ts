@@ -16,9 +16,9 @@ import type {
 import { clockWords } from "../../shared/clock-words";
 import type { Worth } from "./worth";
 import { type Query, queryOptions, skipToken, useQuery } from "@tanstack/react-query";
-import type { RunRow } from "../app/routines/routine-words";
 import type { IconName } from "../components/icon";
 import { dateIn } from "../lib/time";
+import { cap, lower } from "../lib/words";
 import { followed } from "./followed-pages";
 import { kept } from "./page-copy";
 import { type AtlasSources, useSources } from "./sources";
@@ -286,7 +286,7 @@ export const routinesQuery = (sources: Pick<AtlasSources, "routines">) =>
  * (`AtlasSources.runWords`), else the words it has; `reading` while the rest is on its way. */
 export function useRunWords(
   routineId: string,
-  run: Pick<RunRow, "taskId" | "text" | "cut">,
+  run: { taskId?: string; text: string; cut?: boolean },
   open: boolean,
 ) {
   const { runWords } = useSources();
@@ -484,4 +484,15 @@ export function endsSaid(endsAt: number | null | undefined, zone?: string | null
   return endsAt == null
     ? null
     : dateIn(endsAt * 1000, zone, { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function sentenceOf(r: Pick<Routine, "cadence" | "does" | "endsAt" | "timezone">): string {
+  const sentence = r.does ? `${cap(r.cadence)}, ${lower(r.does)}` : cap(r.cadence);
+  if (r.endsAt == null) return sentence;
+  const end = new Date(r.endsAt * 1000).toLocaleString("en-US", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: r.timezone,
+  });
+  return `${sentence.replace(/[.\s]+$/, "")}. Stop on ${end}.`;
 }

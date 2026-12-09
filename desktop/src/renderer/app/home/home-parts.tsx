@@ -8,11 +8,13 @@ import { WithoutLight, WORK_LIT } from "../../components/lit-card";
 import { ListItem, listKey } from "../../components/long-list";
 import { OpenLayer } from "../../components/open-layer";
 import { shouldCollapseOnClick } from "../../components/card-frame";
+import { FoldRow, INSET_LINE, ROW_BUTTON, ROW_ITEM, ROW_TIME } from "../../components/fold-row";
 import { Icon, type IconName } from "../../components/icon";
 import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
-import { nextFrame } from "../../lib/timers";
 import { cn } from "../../lib/utils";
+
+export { FoldRow, ROW_TIME };
 
 interface SectionLink {
   label: string;
@@ -80,27 +82,12 @@ export function HomeRows({ children }: { children: ReactNode }) {
 export const newName = (title: string, unseen: boolean): string =>
   unseen ? `${title}, new` : title;
 
-const ROW_BUTTON = cn(
-  "group flex w-full items-center gap-3 rounded-[10px] px-3 text-left transition-[color,background-color,transform] duration-150 ease-paper hover:bg-paper/70",
-  "active:scale-[0.98] active:duration-[var(--dur-tap)] motion-reduce:active:scale-100",
-  "[:root[data-keyboard]_&:focus-visible]:relative [:root[data-keyboard]_&:focus-visible]:z-[1] [:root[data-keyboard]_&:focus-visible]:bg-paper-2 [:root[data-keyboard]_&:focus-visible]:[box-shadow:var(--shadow-raise)]",
-  "[:root[data-keyboard]_&:focus-visible>div]:border-transparent",
-);
-
-export const ROW_TIME =
-  "tabular-nums opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
-
-const ROW_ITEM = "[&:has(:focus-visible)+li>button>div]:border-transparent";
-
 const OPEN_ITEM = cn(
   "relative my-5 rounded-[14px] [&+li>button>div]:border-transparent",
   "[&>button]:relative [&>button]:z-[1] [&>button]:bg-transparent! [&>button]:shadow-none! [&>button>div]:border-transparent",
 );
 const OPEN_SURFACE =
   "raise pointer-events-none absolute! inset-0 z-0! rounded-[14px] border border-hair-2";
-
-const INSET_LINE =
-  "flex min-w-0 flex-1 items-center gap-3 self-stretch border-t border-hair-2 [li:first-child_&]:border-t-0";
 
 export function HomeMore({
   words,
@@ -112,91 +99,6 @@ export function HomeMore({
   onOpen: () => void;
 }) {
   return <FoldRow words={words} figure={figure} onOpen={onOpen} />;
-}
-
-function revealed(scope: Element, before: ReadonlySet<Element>): HTMLElement | undefined {
-  return [...scope.querySelectorAll<HTMLElement>("[data-roving]")].find(
-    (row) => !before.has(row) && !row.closest("[hidden], [inert]"),
-  );
-}
-
-export function FoldRow({
-  words,
-  figure,
-  onOpen,
-  expanded,
-  controls,
-  indent = true,
-  label,
-  description,
-  disabled = false,
-  mark,
-}: {
-  words: ReactNode;
-  figure?: string | null;
-  onOpen: () => void;
-  expanded?: boolean;
-  controls?: string;
-  indent?: boolean;
-  label?: string;
-  description?: string;
-  disabled?: boolean;
-  mark?: "arrow" | "chevron" | "down";
-}) {
-  const described = useId();
-  const shownMark = mark ?? (expanded !== undefined ? "chevron" : "arrow");
-  return (
-    <li className={cn(ROW_ITEM, !indent && "-mx-3")} data-fold-row="">
-      <button
-        data-raw="row"
-        type="button"
-        {...ROVING_ROW}
-        aria-expanded={expanded}
-        aria-controls={controls}
-        aria-label={label}
-        aria-describedby={description ? described : undefined}
-        title={description}
-        disabled={disabled}
-        onClick={(event) => {
-          // A click's `detail` is 0 when pressed by key.
-          const scope = event.currentTarget.closest("main") ?? document.body;
-          const before =
-            event.detail === 0 ? new Set(scope.querySelectorAll("[data-roving]")) : null;
-          onOpen();
-          if (before) nextFrame(() => nextFrame(() => revealed(scope, before)?.focus()));
-        }}
-        className={cn(
-          ROW_BUTTON,
-          "text-meta text-ink-2 enabled:hover:text-ink disabled:text-ink-3",
-        )}
-      >
-        {indent && <span aria-hidden="true" className="size-6 flex-none" />}
-        <div className={cn(INSET_LINE, "min-h-11 justify-between py-2")}>
-          <span className="flex min-w-0 items-center gap-1">
-            {words}
-            {shownMark !== "arrow" && (
-              <Icon
-                name={shownMark === "down" || expanded ? "down" : "chev"}
-                size="xs"
-                className="flex-none"
-              />
-            )}
-          </span>
-          {shownMark === "arrow" && (
-            <span className="flex items-baseline gap-3">
-              {figure && <span className="font-medium text-ink tabular-nums">{figure}</span>}
-              <span aria-hidden="true">→</span>
-            </span>
-          )}
-        </div>
-      </button>
-      {description && (
-        <span id={described} hidden>
-          {description}
-        </span>
-      )}
-    </li>
-  );
 }
 
 export function HomeRow({
@@ -289,10 +191,6 @@ export function HomeRow({
           ROW_BUTTON,
           open && "px-4 pt-1",
           unread && "unread-rest [&>div]:border-transparent",
-          open &&
-            lit &&
-            !plain &&
-            "focus-visible:outline-none contrast-more:focus-visible:outline-2 contrast-more:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid",
         )}
       >
         {lead ??

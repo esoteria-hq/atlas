@@ -1,4 +1,5 @@
-// The window's lit card brightens three times as it lights, then holds at its brightest.
+// The window paints no dot-matrix halo behind cards; only the floating capsule keeps its halo, and
+// Atlas working's words still stop breathing after three rounds.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -13,29 +14,14 @@ const rulesNaming = (name: string): { selector: string; body: string }[] =>
     .map(([, selector = "", body = ""]) => ({ selector: selector.trim(), body }))
     .filter(({ selector }) => selector.includes(name));
 
-describe("the lit card and the working words stop breathing", () => {
-  it("no .dotlight or .working rule animates without end", () => {
-    for (const name of [".dotlight", ".working"])
-      for (const rule of rulesNaming(name)) expect(rule.body).not.toMatch(/infinite/);
+describe("the window's dot halo is removed and working words stop breathing", () => {
+  it("paper.css defines no .dotlight visual rules or radial-gradient dot layers", () => {
+    expect(rulesNaming(".dotlight")).toEqual([]);
+    expect(css).not.toMatch(/dotlight-near|dotlight-far|--dl\b|radial-gradient/);
   });
 
-  it("a lit card uses a crisp shadow ring with no bleeding dot-cloud pseudo-elements", () => {
-    expect(rulesNaming(".dotlight::before")).toHaveLength(0);
-    expect(rulesNaming(".dotlight::after")).toHaveLength(0);
-    const dot = rulesNaming(".dotlight").find((r) => r.selector === ".dotlight")?.body ?? "";
-    expect(dot).toMatch(/box-shadow:/);
-  });
-
-  it("a lit card at rest takes its book, ink with no dollar; plum is only for working", () => {
-    const dot = rulesNaming(".dotlight").find((r) => r.selector === ".dotlight")?.body ?? "";
-    expect(dot).toMatch(/--dl:\s*18, 17, 23;/);
-    const plum = rulesNaming(".dotlight").filter((r) => /--dl:\s*91, 42, 99/.test(r.body));
-    expect(plum.map((r) => r.selector)).toEqual([".dotlight-working"]);
-  });
-
-  it("the Compose key still brightens the lit card's ring", () => {
-    const pressing = rulesNaming("[data-pressing] .dotlight")[0]?.body ?? "";
-    expect(pressing).toMatch(/box-shadow:/);
+  it("no .working rule animates without end", () => {
+    for (const rule of rulesNaming(".working")) expect(rule.body).not.toMatch(/infinite/);
   });
 
   it("Atlas working's words breathe three times", () => {

@@ -31,7 +31,7 @@ export type SettingsTab =
   | "where"
   | "updates";
 
-export type SettingsGroup = "General" | "AI & Tools" | "Security" | "System";
+type SettingsGroup = "General" | "AI & Tools" | "Security" | "System";
 
 export const TAB_GROUP: Readonly<Partial<Record<SettingsTab, SettingsGroup>>> = {
   account: "General",

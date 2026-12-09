@@ -16,7 +16,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import {
   BOX,
   Confirm,

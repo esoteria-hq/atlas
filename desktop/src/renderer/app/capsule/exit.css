@@ -199,10 +199,6 @@
   animation: words-out 100ms ease-in forwards;
 }
 
-.capsule-stack[data-closing] .sheet-light {
-  animation: words-out 100ms ease-in forwards;
-}
-
 @keyframes sheet-drop {
   to {
     opacity: 0;

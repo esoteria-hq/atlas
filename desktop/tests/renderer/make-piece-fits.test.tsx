@@ -1,25 +1,26 @@
-// An opened piece keeps its main key and its printed invitation in view.
-import { waitFor } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
-import { brought } from "../../src/renderer/lib/scroll-into-view";
+// An opened piece keeps its primary Download key and top controls immediately visible in the bar.
+import { screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
 import { FakeEngine } from "./fake-engine";
 import { openMake, publish, tiles } from "./make-world";
 
-afterEach(() => {
-  brought.watch = null;
-});
-
-it("brings the opened piece's foot, its Download and its say line, into view", async () => {
+it("places Download, Details, Say what to change, and Close in the top studio bar", async () => {
   const engine = new FakeEngine();
   publish(engine, { name: "Wide demo.png" });
   const { user } = await openMake(engine);
   await waitFor(() => expect(tiles()).toHaveLength(1));
-  const moved: HTMLElement[] = [];
-  brought.watch = (element) => moved.push(element);
   await user.click(tiles()[0] as HTMLElement);
-  await waitFor(() => {
-    const foot = moved.find((element) => element.hasAttribute("data-piece-foot"));
-    expect(foot?.querySelector("[data-main-key]")).toHaveTextContent("Download");
-    expect(foot?.querySelector("[data-card-say]")).not.toBeNull();
+  const bar = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>("[data-piece-bar]");
+    expect(el).not.toBeNull();
+    return el as HTMLElement;
   });
+  expect(within(bar).getByRole("button", { name: "Details" })).toBeVisible();
+  expect(within(bar).getByRole("button", { name: "Say what to change" })).toBeVisible();
+  expect(bar.querySelector("[data-main-key]")).toHaveTextContent("Download");
+  expect(within(bar).getByRole("button", { name: "Close" })).toBeVisible();
+  await user.click(within(bar).getByRole("button", { name: "Say what to change" }));
+  expect(
+    screen.getByLabelText("Say what to change", { selector: "[data-card-say]" }),
+  ).toHaveTextContent(/and say it$/);
 });

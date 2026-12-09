@@ -14,7 +14,7 @@ import { attempt } from "../../lib/attempt";
 import { composeKeyName } from "../../lib/platform";
 import { MicrophoneSettings } from "./MicrophoneSettings";
 import { KeyPicker } from "./KeyPicker";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { SoundsRow } from "./SoundsRow";
 import { Switch } from "../../components/ui/switch";
 import { BOX, Group, Row, ROWS, StatusDot, useKeptSwitch } from "./settings-parts";

@@ -19,7 +19,7 @@ import { useTimer } from "../../lib/timers";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { typedAddress } from "./KeyForm";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./ModelsTab";
+import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
 import { Commands, Group, Row, ROWS, StatusDot } from "./settings-parts";
 
 export function LocalServerRow({

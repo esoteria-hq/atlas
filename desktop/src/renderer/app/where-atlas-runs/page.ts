@@ -6,7 +6,7 @@ export const pages = {
   connectElsewhere: { loads: "first-chunk", view: ConnectElsewhere },
 } satisfies PageFile;
 
-declare module "../shell/nav" {
+declare module "../../lib/nav-places" {
   interface Places {
     connectElsewhere: typeof pages.connectElsewhere;
   }

@@ -1,8 +1,7 @@
 // Unfinished routine setup per Profile, kept until the routine is saved; the one owner of its keys.
 import { useEffect, useState } from "react";
 import { isRecord, isString, isStringOrNull, readJson } from "../../shared/narrow";
-import type { Routine } from "../api/routines";
-import { sentenceOf } from "../app/routines/routine-words";
+import { type Routine, sentenceOf } from "../api/routines";
 import { forgetFamily } from "./kept";
 
 type SetupDraft = {

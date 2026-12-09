@@ -96,7 +96,7 @@ describe("the capsule's paint", () => {
     expect(all).not.toContain("7df9ff");
   });
 
-  it("gives every surface, key and keycap an edge in forced colours, and full dots in more contrast", () => {
+  it("gives every surface, key and keycap an edge in forced colours and more contrast", () => {
     const v5 = css("capsule-v5.css");
     const forced = v5.slice(v5.indexOf("@media (forced-colors: active)"));
     for (const selector of [
@@ -115,19 +115,15 @@ describe("the capsule's paint", () => {
       v5.indexOf("@media (prefers-contrast: more)"),
       v5.indexOf("@media (forced-colors"),
     );
-    expect(more).toMatch(/\.capsule\[data-going\]::before,[\s\S]*?opacity: 1;\s*animation: none;/);
     expect(more).toContain("box-shadow: inset 0 0 0 1px rgba(18, 17, 23, 0.6)");
   });
 });
 
-describe("the lit sheet", () => {
-  it("breathes three times as the card arrives, then holds: never an endless breath", () => {
-    const v5 = css("capsule-v5.css");
-    expect(rule(v5, ".sheet-light::before,\n.sheet-light::after")).toContain(
-      "animation: capsule-breathe 3.6s var(--ease) 3;",
+describe("no dot-halo layers in the capsule", () => {
+  it("draws no dot halo on the bar or sheet", () => {
+    expect(all).not.toMatch(
+      /\.sheet-light|\.capsule::(before|after)|capsule-breathe|--halo-|--seat-|radial-gradient/,
     );
-    for (const [, selectors, body] of v5.matchAll(/([^{}]*)\{([^{}]*)\}/g))
-      if (/\.sheet-light/.test(selectors ?? "")) expect(body).not.toMatch(/infinite/);
   });
 });
 
@@ -155,79 +151,6 @@ describe("the rim", () => {
     expect(more).toContain("inset 0 0 0 1px rgba(237, 235, 240, 0.72)");
     expect(more).toContain("inset 0 1px 0 rgba(237, 235, 240, 0.8)");
     expect(css("meeting.css")).not.toMatch(/box-shadow:\s*inset 0 0 0 1px rgba\(237, 235, 240/);
-  });
-});
-
-describe("the light, one table", () => {
-  const v5 = () => css("capsule-v5.css");
-  const alone = (text: string, selector: string): string => {
-    let at = text.indexOf(`\n${selector} {`);
-    while (at >= 0 && text.slice(0, at).trimEnd().endsWith(","))
-      at = text.indexOf(`\n${selector} {`, at + 1);
-    if (at < 0) throw new Error(`no rule ${selector}`);
-    return text.slice(at, text.indexOf("}", at));
-  };
-
-  it("has no haze: every dot sits on its own seat", () => {
-    expect(all).not.toContain("--halo-ground");
-    expect(all).not.toMatch(/closest-side, rgba\(9, 9, 13, 0\.28\)/);
-    const bar = alone(v5(), ".capsule::before");
-    expect(bar).toContain("radial-gradient(circle, var(--halo-near) 1.4px, transparent 1.9px)");
-    expect(bar).toContain("radial-gradient(circle, var(--seat-near) 2.4px, transparent 2.9px)");
-    const far = alone(v5(), ".capsule::after");
-    expect(far).toContain("radial-gradient(circle, var(--halo-far) 1px, transparent 1.4px)");
-    expect(far).toContain("radial-gradient(circle, var(--seat-far) 2px, transparent 2.4px)");
-  });
-
-  it("plum only while working, chalk only on the done beat; an answer and questions unlit", () => {
-    const selectors = [...v5().matchAll(/([^{}]*)\{([^{}]*)\}/g)]
-      .map(([, s = ""]) => s.trim())
-      .filter((s) => s.includes(".capsule"));
-    expect(selectors.filter((s) => /data-view="(answer|questions)"/.test(s))).toEqual([]);
-    expect(
-      rule(v5(), '.capsule[data-view="done"]::before,\n.capsule[data-view="done"]::after'),
-    ).toContain("opacity: 1;");
-  });
-
-  it("lights a drafted card with no dollar, and the done beat, with paired ink and chalk dots and no seat", () => {
-    const NEAR =
-      "radial-gradient(circle, rgba(18, 17, 23, 0.9) 1.4px, transparent 1.9px), radial-gradient(circle, rgba(237, 235, 240, 0.95) 1.4px, transparent 1.9px)";
-    const FAR =
-      "radial-gradient(circle, rgba(18, 17, 23, 0.6) 1px, transparent 1.4px), radial-gradient(circle, rgba(237, 235, 240, 0.65) 1px, transparent 1.4px)";
-    const flat = (text: string) => text.replace(/\s+/g, " ");
-    for (const at of ['.capsule[data-view="done"]', '.sheet-wrap[data-lit="ink"] .sheet-light']) {
-      const near = flat(alone(v5(), `${at}::before`));
-      const far = flat(alone(v5(), `${at}::after`));
-      expect(near, at).toContain(`background-image: ${NEAR};`);
-      expect(far, at).toContain(`background-image: ${FAR};`);
-      for (const layer of [near, far]) {
-        expect(layer, at).toContain("background-size: 7px 7px;");
-        expect(layer, at).toContain("background-position: 0 0, 3.5px 3.5px;");
-        expect(layer, at).not.toContain("--seat");
-      }
-    }
-    expect(rule(v5(), '.sheet-wrap[data-lit="grow"] .sheet-light')).toContain(
-      "--halo-near: rgba(108, 133, 255, 0.95);",
-    );
-    expect(rule(v5(), '.sheet-wrap[data-lit="grow"] .sheet-light')).toContain(
-      "--seat-near: rgba(9, 9, 13, 0.35);",
-    );
-    expect(v5()).not.toMatch(/\.sheet-light \{[^}]*169, 112, 182/);
-  });
-
-  it("anchors the sheet's light at the sheet's edge, strongest where it leaves the sheet", () => {
-    const near = alone(v5(), ".sheet-light::before");
-    expect(near).toContain("inset: -24px -32px;");
-    expect(near).toContain(
-      "linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent)",
-    );
-    expect(near).toContain("mask-composite: intersect;");
-    expect(near).toContain("-webkit-mask-composite: source-in;");
-    const far = alone(v5(), ".sheet-light::after");
-    expect(far).toContain("inset: -36px -52px;");
-    expect(far).toContain(
-      "linear-gradient(180deg, transparent, #000 36px, #000 calc(100% - 36px), transparent)",
-    );
   });
 });
 

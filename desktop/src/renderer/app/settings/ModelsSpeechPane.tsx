@@ -16,7 +16,7 @@ import { Chip } from "../../components/ui/chip";
 import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
-import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./ModelsTab";
+import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
 import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
 
 function formatBytes(bytes: number): string {
@@ -356,7 +356,7 @@ function CloudSpeechForm({
               data-raw="word"
               type="button"
               className="cursor-pointer border-0 bg-transparent p-0 text-faint font-normal text-ink-3 underline hover:text-ink"
-              onClick={() => void window.atlas.links.open(model.provider.keys_at)}
+              onClick={() => window.atlas.links.open(model.provider.keys_at)}
             >
               Get key
             </button>

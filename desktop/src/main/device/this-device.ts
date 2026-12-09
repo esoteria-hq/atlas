@@ -105,7 +105,7 @@ function readKept(path: string): ThisDevice | null {
   if (typeof id !== "string" || !id) return null;
   return {
     deviceId: id,
-    obsidianVault: typeof raw["obsidian_vault"] === "string" ? raw["obsidian_vault"] : undefined,
+    ...(typeof raw["obsidian_vault"] === "string" && { obsidianVault: raw["obsidian_vault"] }),
     connectors: known(raw["connectors"], CONNECTORS),
     foldersOff: known(raw["folders_off"], MAC_FOLDERS),
     macRoute: raw["mac_route"] === true,

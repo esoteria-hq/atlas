@@ -106,7 +106,7 @@ function rankedNodes(ids: string[], forward: Array<{ from: string; to: string }>
     const above = (parents.get(id) ?? []).map((parent) => order.get(parent) ?? 0);
     return above.length ? above.reduce((a, b) => a + b, 0) / above.length : 0;
   };
-  return Array.from(ranks, (members = [], index) => {
+  return Array.from(ranks, (members, index) => {
     if (index > 0) {
       const places = new Map(members.map((id) => [id, place(id)]));
       members.sort((a, b) => (places.get(a) ?? 0) - (places.get(b) ?? 0));

@@ -1,5 +1,6 @@
 // window.atlas.updates: this app against the newest build, and saving drafts before an update or a
 // quit. Main answers in main/update-runtime.ts and main/draft-runtime.ts.
+import type { ReleaseChannel } from "../../shared/client-version";
 import type { UpdateState } from "../bridge";
 import { custom, edge, event, invoke, send } from "../edge";
 
@@ -14,6 +15,8 @@ declare module "../bridge" {
       onState(listener: (state: UpdateState) => void): () => void;
       /** Installs the newer build and restarts Atlas: null once that is under way, else why not. */
       install(): Promise<string | null>;
+      /** Switches release channel ("stable" or "canary") and re-checks. */
+      setChannel?(channel: ReleaseChannel): Promise<UpdateState>;
     };
   }
 }
@@ -48,6 +51,7 @@ export const updatesEdge = edge(
     prepared,
     onState: event("atlas:update-state"),
     install: invoke("atlas:update-install"),
+    setChannel: invoke("atlas:update-channel", 1),
   },
   { prepare, preparing },
 );

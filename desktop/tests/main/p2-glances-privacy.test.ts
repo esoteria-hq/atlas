@@ -35,7 +35,7 @@ describe("Glances privacy persistence and watcher enforcement", () => {
     const merged = mergedNeverRead(extra);
     expect(merged.apps).toContain("signal");
     expect(merged.hosts).toContain("docs.internal");
-    expect(isNeverRead({ app: "Signal", url: undefined }, extra)).toBe(true);
+    expect(isNeverRead({ app: "Signal" }, extra)).toBe(true);
     expect(isNeverRead({ app: "Chrome", url: "https://team.docs.internal/q3" }, extra)).toBe(true);
     expect(isNeverRead({ app: "Chrome", url: "https://example.com" }, extra)).toBe(false);
   });

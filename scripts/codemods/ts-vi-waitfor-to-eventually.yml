@@ -1,0 +1,6 @@
+id: ts-vi-waitfor-to-eventually
+language: tsx
+message: Rewrite `vi.waitFor(...)` to Atlas's `eventually(...)` helper.
+rule:
+  pattern: vi.waitFor($$$ARGS)
+fix: eventually($$$ARGS)

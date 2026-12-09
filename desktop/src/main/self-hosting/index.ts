@@ -94,7 +94,9 @@ export function answerSelfHosting(): SelfHosting {
     apps: readEsoteriaApps(esoteriaAppsFile()),
     ...(app.isPackaged
       ? { releaseCommit: installedStamp()?.commit ?? null }
-      : { from: process.env["ATLAS_INSTALL_FROM"] }),
+      : process.env["ATLAS_INSTALL_FROM"] !== undefined
+        ? { from: process.env["ATLAS_INSTALL_FROM"] }
+        : {}),
     log,
   });
   setUp.onChange((state) => sendToMainWindow(selfHostingEdge.part.onSetUp, state));

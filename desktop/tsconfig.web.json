@@ -10,6 +10,7 @@
     "types": [],
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
     "isolatedModules": true,
     "skipLibCheck": true,
     "paths": {

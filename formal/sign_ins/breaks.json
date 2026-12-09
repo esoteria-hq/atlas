@@ -86,5 +86,38 @@
       ]
     ],
     "fails": "ValueGoesInOnce"
+  },
+  {
+    "name": "a filled form never finishes releasing the cloud computer",
+    "code": "api.secure_forms hanging on computer.release: the form stays stuck in releasing forever",
+    "edits": [
+      [
+        "Released(k) ==\n    /\\ answering[k] = \"releasing\"",
+        "Released(k) ==\n    /\\ FALSE"
+      ]
+    ],
+    "fails": "AnswerInFlightFinishes"
+  },
+  {
+    "name": "upkeep stops dropping held values after work ends",
+    "code": "secure_form_fills.drop_ended disabled: a missed secret stays held in memory after Stop or completion",
+    "edits": [
+      [
+        "Upkeep ==\n    /\\ task \\in {\"stopped\", \"completed\"}",
+        "Upkeep ==\n    /\\ FALSE"
+      ]
+    ],
+    "fails": "HeldValueDroppedAfterEnd"
+  },
+  {
+    "name": "the recovery loop stops claiming ready sign-in work",
+    "code": "task_recovery loop stalled: work handed back to ready is never claimed",
+    "edits": [
+      [
+        "Claim ==\n    /\\ task = \"ready\"",
+        "Claim ==\n    /\\ FALSE"
+      ]
+    ],
+    "fails": "ReadyWorkClaimed"
   }
 ]

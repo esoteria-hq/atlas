@@ -24,7 +24,7 @@ import { useNavigator } from "../../store/nav";
 import { useOffline } from "../../store/reach";
 import { areaLabel } from "../work";
 import { EventFilterGroup, WebhooksGroup } from "./BringingRouting";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import {
   CARD,
   Group,

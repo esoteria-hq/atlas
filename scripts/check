@@ -72,10 +72,18 @@ python_static() {
   static_check "python lint" uv run ruff check .
   static_check "module boundaries" uv run lint-imports
   static_check "docs: ADR and migration names, ADR and spec references, topic files' code names" uv run python scripts/check_docs.py
+  static_check "verify-atlas: feature map links, commands, fixtures and paths" \
+    uv run python scripts/check_verify_features.py
   static_check "engine: every background task started through its owner" \
     uv run python scripts/check_background_tasks.py
   static_check "engine: every real-clock read says why it paces no work" \
     uv run python scripts/check_clock_reads.py
+  static_check "engine: every module under atlas/ is imported" \
+    uv run python scripts/check_dead_code.py
+  static_check "extra scripts: root JS/MJS, cloud_computer JS and .claude/ Python" \
+    uv run python scripts/check_extra_scripts.py
+  static_check "ast-grep: declarative structural rules across Python and TypeScript" \
+    uv run python scripts/check_ast_grep.py
   static_check "change: lengths, new words, suppressions, workaround comments" \
     uv run python scripts/check_changes.py
   static_check "formal models: the code each describes is what it last described" \

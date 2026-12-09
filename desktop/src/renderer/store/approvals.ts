@@ -7,10 +7,9 @@ import type { ApprovalCard } from "../../contract/generated";
 import type { EngineClient } from "../api";
 import { keepNow, kept } from "../api/page-copy";
 import { oneReadAtATime, retryDelay } from "../api/read-again";
-import type { Decide } from "../app/approvals";
 import type { CardPart } from "./chat";
 import { setAside } from "../../shared/card-outcome";
-import { cardDecisions } from "./chat-cards";
+import { cardDecisions, type Decide } from "./chat-cards";
 import { updater } from "./updater";
 import { keyedTimers, oneTimer } from "../lib/timers";
 

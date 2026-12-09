@@ -40,7 +40,7 @@ import { Icon } from "../../components/icon";
 import { useSaid } from "../../components/say";
 import { Button } from "../../components/ui/button";
 import { ConnectorMark } from "../connectors/connector-parts";
-import { ADD_ACCOUNT } from "../connectors/ConnectorsPage";
+import { ADD_ACCOUNT } from "../../api/connectors";
 import { useNavigator } from "../../store/nav";
 import { useCardRequest } from "./use-card-request";
 import { NoticeDrawer } from "../connectors/data-notice";

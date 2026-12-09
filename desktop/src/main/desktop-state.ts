@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { GRANT_KEYS, type GrantKey, MAC_FOLDERS, type MacFolder } from "../preload/bridge";
 import { type KeyChoices, keyChoicesOf, keptKeyChoices } from "../shared/keys";
+import { isReleaseChannel, type ReleaseChannel } from "../shared/client-version";
 import { errorCode, isFiniteNumber, isRecord, readJson } from "../shared/narrow";
 import {
   audioPreferences,
@@ -26,6 +27,8 @@ import type { WindowBounds } from "./window-bounds";
 export interface DesktopState {
   onboarded: boolean;
   grantsSeen: GrantKey[];
+  /** Specific macOS Automation bundle ids seen granted for `browser_calls`. */
+  automationSeen?: string[];
 }
 
 const PATH = join(atlasHome(), "desktop-state.json");
@@ -160,13 +163,29 @@ function whileHeld(save: () => void): void {
   }
 }
 
+function cleanBundleIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string" || !item || seen.has(item)) continue;
+    seen.add(item);
+    out.push(item);
+  }
+  return out;
+}
+
 export async function readDesktopState(path = PATH): Promise<DesktopState> {
   const raw = await savedFields(path);
   const seen = Array.isArray(raw["grants_seen"]) ? raw["grants_seen"] : [];
-  return {
+  const state: DesktopState = {
     onboarded: raw["onboarded"] === true,
     grantsSeen: seen.filter((key): key is GrantKey => typeof key === "string" && KEYS.has(key)),
   };
+  if (Array.isArray(raw["automation_seen"])) {
+    state.automationSeen = cleanBundleIds(raw["automation_seen"]);
+  }
+  return state;
 }
 
 /** Onboarding, once finished, stays finished: a launch whose read gave up on a held file starts
@@ -176,6 +195,9 @@ export function writeDesktopState(state: DesktopState, path = PATH): void {
   writeRaw(path, (kept) => ({
     onboarded: state.onboarded || kept["onboarded"] === true,
     grants_seen: state.grantsSeen,
+    ...(state.automationSeen !== undefined
+      ? { automation_seen: cleanBundleIds(state.automationSeen) }
+      : {}),
   }));
 }
 
@@ -350,4 +372,14 @@ export function writeGlancePausedUntil(
     pausedUntil !== null && isFiniteNumber(pausedUntil) && pausedUntil > 0 ? pausedUntil : null;
   writeRaw(path, { glances_paused_until: value });
   return readGlancePrivacy(path);
+}
+
+export function readUpdateChannel(path = PATH): ReleaseChannel {
+  const raw = knownFields(path)?.["update_channel"];
+  return isReleaseChannel(raw) ? raw : "stable";
+}
+
+export function writeUpdateChannel(channel: ReleaseChannel, path = PATH): ReleaseChannel {
+  writeRaw(path, { update_channel: channel });
+  return readUpdateChannel(path);
 }

@@ -5,6 +5,7 @@ from typing import Any, cast
 
 from atlas.connections.reach import NotConnected
 from atlas.integrations.errors import ProviderError
+from atlas.source_refs import record_source
 from atlas.store import connector_writes
 from atlas.tools.action_cards import ActionCard, AppCards, Line
 from atlas.tools.arguments import count, text
@@ -25,7 +26,15 @@ from atlas.tools.saved import kept
 async def issue(args: JsonObject, context: ToolContext) -> str:
     try:
         reach = selected_connection(context, "linear", text(args, "connection"))
-        result = await reach.linear().issue(reach, text(args, "issue") or "")
+        issue_id = text(args, "issue") or ""
+        result = await reach.linear().issue(reach, issue_id)
+        if issue_id:
+            record_source(
+                connection_id=reach.connection.id,
+                provider=reach.connection.provider,
+                account=reach.account,
+                resource=issue_id,
+            )
         result.update(connection=reach.connection.id, organization=reach.connection.workspace_name)
         saved = kept(context, "Linear issue", json.dumps(result), 30000)
         return json.dumps({"text": saved.text, **saved.saved}) if saved.saved else saved.text
@@ -121,6 +130,13 @@ async def _read(args: JsonObject, context: ToolContext, kind: str, identifier: s
             count(args, "limit", 20, at_most=50),
             text(args, "cursor"),
         )
+        if identifier:
+            record_source(
+                connection_id=reach.connection.id,
+                provider=reach.connection.provider,
+                account=reach.account,
+                resource=identifier,
+            )
         saved = kept(
             context,
             "Linear " + kind,

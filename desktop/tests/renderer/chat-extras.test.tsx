@@ -185,8 +185,8 @@ describe("chat pieces that wait for the engine", () => {
   it("a picture shows as itself on the box and in the chat, and opens large", async () => {
     const URLs = { create: vi.fn(() => "blob:picture"), revoke: vi.fn() };
     class PreviewURL extends URL {
-      static createObjectURL = URLs.create;
-      static revokeObjectURL = URLs.revoke;
+      static override createObjectURL = URLs.create;
+      static override revokeObjectURL = URLs.revoke;
     }
     vi.stubGlobal("URL", PreviewURL);
     try {
@@ -314,8 +314,8 @@ describe("chat pieces that wait for the engine", () => {
   it("a recording the rep sent plays beside the chat, from its own bytes", async () => {
     const create = vi.fn<(blob: Blob) => string>(() => "blob:call");
     class PreviewURL extends URL {
-      static createObjectURL = create;
-      static revokeObjectURL = vi.fn();
+      static override createObjectURL = create;
+      static override revokeObjectURL = vi.fn();
     }
     vi.stubGlobal("URL", PreviewURL);
     try {
@@ -368,8 +368,8 @@ describe("chat pieces that wait for the engine", () => {
   it("an iPhone photo, a scan and a BMP go on a message; the BMP shows as itself, the rest open as the engine draws them", async () => {
     const URLs = { create: vi.fn<(blob: Blob) => string>(() => "blob:picture"), revoke: vi.fn() };
     class PreviewURL extends URL {
-      static createObjectURL = URLs.create;
-      static revokeObjectURL = URLs.revoke;
+      static override createObjectURL = URLs.create;
+      static override revokeObjectURL = URLs.revoke;
     }
     vi.stubGlobal("URL", PreviewURL);
     try {

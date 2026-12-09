@@ -4,18 +4,10 @@
 // folder's `page.ts` (`app/window-pages.ts`).
 import { type GoItem, isGoPage } from "../../../preload/bridge";
 import type { IconName } from "../../components/icon";
-import type { PageView } from "../window-pages";
+import { type Places, type Section, TAKEOVERS } from "../../lib/nav-places";
 import { AREAS, type Area, BUSINESS, DRAWN } from "../work/areas";
 
-/** Every place the window can go, each added by the `page.ts` that draws it:
- * `declare module "../shell/nav" { interface Places { calendar: typeof pages.calendar } }`. */
-export interface Places {
-  [id: string]: PageView;
-}
-
-export type Section = keyof {
-  [K in keyof Places as string extends K ? never : number extends K ? never : K]: Places[K];
-};
+export { type Places, type Section, TAKEOVERS };
 
 export interface Destination {
   section: Section;
@@ -104,17 +96,6 @@ const OFF_RAIL: Partial<Record<Section, string>> = {
   settingUpHere: "Setting up",
   connectElsewhere: "Connect",
 };
-
-/** Takeovers: no rail, no bar, no swipe or Escape-back, and never a place Back
- * returns to. */
-export const TAKEOVERS: readonly Section[] = [
-  "onboarding",
-  "grants",
-  "signedOut",
-  "plan",
-  "settingUpHere",
-  "connectElsewhere",
-];
 
 /** Pages that keep their place while the user opens and closes something inside them. */
 export const KEEPS_ITS_PLACE: readonly Section[] = ["trail", "settings", "make"];

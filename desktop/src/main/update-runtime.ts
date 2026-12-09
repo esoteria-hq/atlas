@@ -1,6 +1,11 @@
 // Updates and draft persistence over local IPC, with a guarded ordinary quit transaction, and a
 // ready update installed while the user is away (update-while-away.ts).
-import { clientHeaders, isDesktopVersion } from "../shared/client-version";
+import {
+  clientHeaders,
+  isDesktopVersion,
+  isReleaseChannel,
+  type ReleaseChannel,
+} from "../shared/client-version";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, powerMonitor } from "electron";
@@ -11,6 +16,7 @@ import type { Compatibility } from "../contract/generated";
 import { isRecord, readJson } from "../shared/narrow";
 import { type ReleaseNotes, readReleaseNotes } from "../shared/release-notes";
 import { type Connection, readConnection } from "./connection";
+import { readUpdateChannel, writeUpdateChannel } from "./desktop-state";
 import { startDrafts } from "./draft-runtime";
 import { coordinateQuit } from "./update-quit";
 import { nativeUpdateDriver } from "./update-driver";
@@ -48,16 +54,23 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
       process.platform === "win32" ||
       (process.platform === "linux" && ownAppImage(process.env, process.execPath) !== null));
   const stamp = installedStamp();
+  let channel: ReleaseChannel = readUpdateChannel();
   const updater = createUpdater({
     current: app.getVersion(),
     build: stamp?.commit ?? null,
     builtAt: stamp?.builtAt ?? null,
     notes: stamp?.notes ?? null,
-    driver: supported
-      ? nativeUpdateDriver(process.platform, (error) =>
-          updater.fail(new Error(CANT_GET_UPDATE, { cause: error })),
-        )
-      : undefined,
+    channel,
+    onChannelChange: (next) => {
+      channel = writeUpdateChannel(next);
+    },
+    ...(supported && {
+      driver: nativeUpdateDriver(
+        process.platform,
+        (error) => updater.fail(new Error(CANT_GET_UPDATE, { cause: error })),
+        () => channel,
+      ),
+    }),
     busy: () => shutdown || busy(),
     couldNotStart: startups().read().couldNotStart?.version ?? null,
     prepare: saveDrafts,
@@ -151,6 +164,8 @@ function answerUpdates(updater: ReturnType<typeof createUpdater>) {
     state: () => updater.state(),
     check: () => updater.check(),
     install: () => updater.install(),
+    setChannel: (_event, next: unknown) =>
+      updater.setChannel(isReleaseChannel(next) ? next : "stable"),
   });
 }
 

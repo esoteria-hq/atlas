@@ -1,0 +1,19 @@
+{
+  "sync": "d6ae77edf7e2d3ce34fc40734532ef59ba855f86",
+  "skill": "formal-forget-hold",
+  "covers": {
+    "atlas/memory/forget.py": {
+      "Forgetting.holds": "8a3c772fceea8a86",
+      "Forgetting.mentioned_in": "79e9ad31217f2ae0",
+      "Forgetting.worded": "ebc0ab7a1f6eec4a",
+      "of_line": "2743f94a130539bb",
+      "purge": "c80b4f55d7bf2e6c",
+      "still_holding": "75fab9b0de755e9d",
+      "_purge_file": "9720cc1d0a4b32f0",
+      "_file_holds": "6286a8b789f03062",
+      "_copies_hold": "959e2ffa2e6fc365",
+      "_outside": "d68c59178c9b8d0c",
+      "forget_all": "c5dccdd66c5d9042"
+    }
+  }
+}

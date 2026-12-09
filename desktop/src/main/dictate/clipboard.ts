@@ -17,7 +17,7 @@ export interface ElectronClipboardApi<
   clear(): void;
 }
 
-export type ClipboardSnapshot<Item = unknown> =
+type ClipboardSnapshot<Item = unknown> =
   { kind: "items"; items: Item[] } | { kind: "unrestorable" };
 
 async function snapshotItem<Data, Item extends ReadableClipboardItem<Data>>(

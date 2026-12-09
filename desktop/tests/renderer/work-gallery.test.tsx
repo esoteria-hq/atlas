@@ -124,7 +124,7 @@ describe("on the page", () => {
     ).not.toBeNull();
   });
 
-  it("keeps its kind and its place in the page as day one ends", async () => {
+  it("keeps its kind and its full-width place in the page as day one ends", async () => {
     const engine = engineWith();
     const { user } = await open(engine, "Sales");
     const tabs = await within(main()).findByRole("tablist", { name: "Which starts to show" });
@@ -138,7 +138,8 @@ describe("on the page", () => {
     );
 
     await within(main()).findByRole("region", { name: /^Needs you/ });
-    expect(must(main().querySelector("[data-area-side]")).contains(gallery)).toBe(true);
+    expect(main().querySelector("[data-area-side]")).toBeNull();
+    expect(must(main().querySelector("[data-area-wide]")).contains(gallery)).toBe(true);
     expect(within(main()).getByRole("tab", { name: "Calls" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -161,7 +162,7 @@ describe("day one with the area's apps offered but none connected", () => {
     ["Marketing", "Channels", INSTANTLY],
     ["Finance", "Money apps", STRIPE],
   ])(
-    "%s draws Start something across the page, with no %s beside it and its apps offered in it",
+    "%s draws Start something across the page and separates %s below it",
     async (area, shelf, app) => {
       const engine = engineWith();
       engine.connectorEntries.push(app);
@@ -172,9 +173,15 @@ describe("day one with the area's apps offered but none connected", () => {
       expect(within(main()).getByText("Atlas has nothing to show here yet.")).toBeVisible();
       expect(main().querySelector("[data-area-side]")).toBeNull();
       const wide = must(main().querySelector<HTMLElement>("[data-area-wide]"));
-      expect(wide.contains(main().querySelector("[data-start-gallery]"))).toBe(true);
-      expect(within(main()).queryByRole("region", { name: new RegExp(`^${shelf}`) })).toBeNull();
-      expect(within(wide).getByRole("button", { name: app.name })).toHaveTextContent("Connect");
+      const gallery = must(main().querySelector<HTMLElement>("[data-start-gallery]"));
+      expect(wide.contains(gallery)).toBe(true);
+      // Apps sit in their own shelf below Start something, never mixed inside Start something.
+      expect(within(gallery).queryByRole("button", { name: app.name })).toBeNull();
+      const appsShelf = within(main()).getByRole("region", { name: new RegExp(`^${shelf}`) });
+      expect(within(appsShelf).getByRole("button", { name: app.name })).toHaveTextContent(
+        "Connect",
+      );
+      expect(gallery.compareDocumentPosition(appsShelf)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     },
   );
 });
@@ -188,7 +195,7 @@ describe("with many starters", () => {
     listed(`s${i}`, { title: `Start ${i}`, say: `Find ${i} ` }),
   );
 
-  it("shows the Find field over 24, the first 12 and All N", async () => {
+  it("shows the Find field over 24, the first 6 at rest, and All N / Show fewer", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -206,13 +213,15 @@ describe("with many starters", () => {
     );
     expect(screen.getByLabelText("Find in what Atlas does")).toBeVisible();
     const list = screen.getByRole("list", { name: "What Atlas does here" });
-    expect(within(list).getAllByRole("button")).toHaveLength(12);
+    expect(within(list).getAllByRole("button")).toHaveLength(6);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "All 30" }));
     expect(within(list).getAllByRole("button")).toHaveLength(30);
+    await user.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(within(list).getAllByRole("button")).toHaveLength(6);
   });
 
-  it("draws every start as a row of one list, its glyph at 22 px in a 34 px seat (the Work redesign)", () => {
+  it("draws starters in a full-width grid of cards with 22 px glyphs in 34 px seats", () => {
     shown(
       <StartGallery
         area={sales}
@@ -229,10 +238,8 @@ describe("with many starters", () => {
       />,
     );
     const list = screen.getByRole("list", { name: "What Atlas does here" });
-    expect(list).toHaveClass("flex-col");
-    expect(list).not.toHaveClass("grid");
+    expect(list).toHaveClass("grid");
     for (const tile of screen.getAllByRole("button", { name: /^Start / })) {
-      // Was a 144 px key in Make's grid; now a 52 px row.
       expect(tile).toHaveClass("min-h-13", "items-center");
       expect(tile).not.toHaveClass("h-36");
       expect(tile.querySelector("[data-key-mark]")).toHaveClass("size-[34px]");
@@ -240,7 +247,7 @@ describe("with many starters", () => {
     }
   });
 
-  it("draws the loading list as four rows a key's height, breathing, with nothing in them (7.2)", async () => {
+  it("draws the loading grid as six card slots, breathing, with nothing in them", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -258,14 +265,14 @@ describe("with many starters", () => {
     );
     const row = document.querySelector("[data-skeleton]");
     expect(row).toHaveAttribute("aria-busy", "true");
-    await waitFor(() => expect(row?.children).toHaveLength(4));
+    await waitFor(() => expect(row?.children).toHaveLength(6));
     for (const cell of row?.querySelectorAll("li > span") ?? []) {
-      expect(cell).toHaveClass("h-13", "bg-paper-3", "animate-skeleton");
+      expect(cell).toHaveClass("h-[72px]", "bg-paper-3", "animate-skeleton");
       expect(cell.childElementCount).toBe(0);
     }
   });
 
-  it("shows no Find field at 24 or fewer", () => {
+  it("shows no Find field at 24 or fewer, and expands all 24 via All 24", async () => {
     shown(
       <StartGallery
         area={sales}
@@ -282,6 +289,8 @@ describe("with many starters", () => {
       />,
     );
     expect(screen.queryByLabelText("Find in what Atlas does")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Start / })).toHaveLength(6);
+    await userEvent.setup().click(screen.getByRole("button", { name: "All 24" }));
     expect(screen.getAllByRole("button", { name: /^Start / })).toHaveLength(24);
   });
 });

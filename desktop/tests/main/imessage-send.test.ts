@@ -71,7 +71,7 @@ function sender({
           chat: chatOf(args[3] ?? ""),
           at: new Date(clock).toISOString(),
           fromMe: true,
-          text: args[4],
+          text: args[4] ?? null,
         },
       ]);
     }

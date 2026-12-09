@@ -191,7 +191,9 @@ it("a file taken back stays gone when a read from before the Remove answers afte
   try {
     await waitFor(() => expect(result.current.files.files).toHaveLength(2));
 
-    void act(() => void result.current.asked.refetch());
+    act(() => {
+      void result.current.asked.refetch();
+    });
     await waitFor(() => expect(held).toHaveLength(1));
     await act(() => result.current.files.remove(messageFile(wrong)));
     await act(async () => held.splice(0).forEach((answer) => answer()));

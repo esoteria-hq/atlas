@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { AutoReviewSection } from "./AutoReview";
 import { MacAppGrantsSection } from "./MacAppGrants";
-import { SettingsFrame } from "./SettingsPage";
+import { SettingsFrame } from "./SettingsFrame";
 import { TextSendsSection } from "./TextSends";
 import { CARD, NOTE } from "./settings-parts";
 

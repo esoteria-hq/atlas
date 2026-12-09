@@ -101,3 +101,36 @@ assert.deepEqual(summary.floor, {{
 }});
 """)
     assert checked.returncode == 0, checked.stderr
+
+
+def test_leak_problems_fail_only_on_multi_minute_sustained_floor_growth() -> None:
+    checked = _node(f"""
+import assert from 'node:assert/strict';
+import {{ leakProblems }} from {EXPLORE!r};
+const shortRun = {{
+  floor: {{
+    first: {{ minute: 0, domNodes: 1000, listeners: 500, heapMb: 20 }},
+    last: {{ minute: 2, domNodes: 9000, listeners: 5000, heapMb: 300 }},
+  }},
+}};
+assert.deepEqual(leakProblems(shortRun), []);
+const steadyRun = {{
+  floor: {{
+    first: {{ minute: 0, domNodes: 1000, listeners: 500, heapMb: 40 }},
+    last: {{ minute: 10, domNodes: 1400, listeners: 600, heapMb: 55 }},
+  }},
+}};
+assert.deepEqual(leakProblems(steadyRun), []);
+const leakyRun = {{
+  floor: {{
+    first: {{ minute: 0, domNodes: 1000, listeners: 500, heapMb: 40 }},
+    last: {{ minute: 10, domNodes: 6000, listeners: 3000, heapMb: 220 }},
+  }},
+}};
+const leaks = leakProblems(leakyRun);
+assert.equal(leaks.length, 3);
+assert.match(leaks[0], /memory floor grew by 180 MB/);
+assert.match(leaks[1], /page element floor grew by 5000/);
+assert.match(leaks[2], /listener floor grew by 2500/);
+""")
+    assert checked.returncode == 0, checked.stderr
