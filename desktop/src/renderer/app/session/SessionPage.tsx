@@ -171,6 +171,8 @@ export function SessionPage() {
       onStop={stopWork}
       picked={picked}
       onUnpick={() => setPickedIn(null)}
+      attachedCard={state.attachedCard}
+      onDetachCard={chat.detachCard}
       quiet={chatHidden && waiting > 0}
       placeholder={holdsWork ? SAY_WHAT_TO_CHANGE : undefined}
     />
@@ -222,6 +224,7 @@ export function SessionPage() {
               working={working}
               stopping={turn.state === "stopping"}
               jobLine={job.line}
+              hasAttachedCard={state.attachedCard !== null}
               plan={
                 <ChatTaskPlan
                   job={job}

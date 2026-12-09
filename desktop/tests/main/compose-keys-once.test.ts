@@ -74,9 +74,7 @@ describe("Esc only ever cancels, stops or closes", () => {
     const end = body.indexOf("\n  }\n");
     const handler = body.slice(0, end);
     const calls = [...handler.matchAll(/this\.(?:[\w.?]+\.)?(\w+)\(/g)].map((m) => m[1]);
-    expect(new Set(calls)).toEqual(
-      new Set(["listeningEscape", "stop", "dropConfirm", "dropReview", "close"]),
-    );
+    expect(new Set(calls)).toEqual(new Set(["listeningEscape", "stop", "dropConfirm", "close"]));
   });
 });
 

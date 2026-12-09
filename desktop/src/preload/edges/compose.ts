@@ -37,14 +37,12 @@ const outcome = send<(id: string, outcome: HeardOutcome) => void>("compose:outco
 
 function hearWords(pipe: Pipe, listener: (hearing: Hearing) => Promise<HeardOutcome>): () => void {
   const hearing = new Map<string, boolean>();
-  const stopHeard = pipe.on(heard, ({ id, words, takeBy, confirmed }) => {
+  const stopHeard = pipe.on(heard, ({ id, words, takeBy }) => {
     if (Date.now() > takeBy) return;
     hearing.set(id, false);
     pipe.send(taken, id);
     void Promise.resolve()
-      .then(() =>
-        listener({ words, dropped: () => hearing.get(id) === true, confirmed: confirmed === true }),
-      )
+      .then(() => listener({ words, dropped: () => hearing.get(id) === true }))
       .catch((): HeardOutcome => ({ kind: "unhandled" }))
       .then((done) => {
         hearing.delete(id);

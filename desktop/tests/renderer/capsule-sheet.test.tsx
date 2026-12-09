@@ -345,14 +345,17 @@ describe("the done beat", () => {
 });
 
 describe("the sheet's grammar", () => {
-  const foot = () => document.querySelector(".sheet-foot");
+  const top = () => document.querySelector(".sheet-top");
+  const context = () => document.querySelector(".sheet-context");
   const mainKeys = () => document.querySelectorAll("[data-main-key]");
   const invites = () => document.querySelectorAll("[data-invite]");
 
-  it("has no header row in any view", () => {
+  it("puts Esc to dismiss and actions in the top bar on answers, and keeps cards and questions foot-led", () => {
     const capsule = openCapsule();
+    capsule.view(answer("Thursday works."));
+    expect(top()).not.toBeNull();
+    expect(document.querySelector(".sheet-foot")).toBeNull();
     for (const next of [
-      answer("Thursday works."),
       drafted(),
       {
         kind: "questions" as const,
@@ -369,22 +372,25 @@ describe("the sheet's grammar", () => {
       },
     ]) {
       capsule.view(next);
+      expect(top()).toBeNull();
       expect(document.querySelector(".sheet-head")).toBeNull();
     }
   });
 
-  it("names the app Insert types into on the foot and triggers insert on click", async () => {
+  it("names the app Insert types into below the text and puts Copy and Close in the top right", async () => {
     const capsule = openCapsule();
     capsule.view({ ...answer("Thursday works."), app: "Mail" } as CapsuleView);
-    expect(foot()).toHaveTextContent(/^Insert in MailTab$/);
+    expect(context()).toHaveTextContent(/^Insert in MailTab$/);
     await capsule.user.click(screen.getByRole("button", { name: /Insert in Mail/ }));
     expect(capsule.pressed()).toEqual([{ kind: "insert" }]);
     capsule.view({ ...answer("Thursday works too."), app: null } as CapsuleView);
-    expect(foot()).toHaveTextContent(/^InsertTab$/);
+    expect(context()).toHaveTextContent(/^InsertTab$/);
     capsule.view({ kind: "answer", text: "Read this.", insertable: false, line: null });
-    expect(foot()).toHaveTextContent(/^$/);
+    expect(context()).toBeNull();
+    expect(document.querySelector(".sheet-foot")).toBeNull();
+    expect(top()?.querySelector(".sheet-dismiss")).toHaveTextContent(/^Escto dismiss$/);
     expect(
-      within(foot() as HTMLElement)
+      within(top() as HTMLElement)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
     ).toEqual(["Copy", "Close"]);

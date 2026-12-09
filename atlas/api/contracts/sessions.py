@@ -167,6 +167,15 @@ class PromptSubmitParams(BaseModel):
             "The part of a Canvas the user clicked before typing, which the message is about."
         ),
     )
+    execution_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        description=(
+            "The result card the user attached to this message (Ask Atlas on a card): its "
+            "evidence and files reach the model and the card links to this chat."
+        ),
+    )
 
     @model_validator(mode="after")
     def _truncation_is_confirmed(self) -> Self:

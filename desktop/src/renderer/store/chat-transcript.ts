@@ -6,6 +6,7 @@ import type {
   ApprovalCard,
   ApprovalDecision,
   ApprovalEdits,
+  AttachedCard,
   HumanControlPurpose,
   InfoCard,
   JsonValue,
@@ -33,6 +34,8 @@ export interface RepMessage {
   /** When the user sent it, in ms since the epoch. */
   sentAt: number;
   files: MessageFile[];
+  /** The result card attached to this message (Ask Atlas on a card); null for any other. */
+  card?: AttachedCard | null;
   /** The one emoji Atlas reacted to it with (ReactToMessage), a pill on it; none when null. */
   reaction?: string | null;
 }
@@ -204,6 +207,9 @@ export interface ChatState {
   /** Where a fresh chat was started from, which its first message tells Atlas as it opens the
    * session; null for a chat started anywhere else, and once the session is open. */
   startedFrom: StartedFrom | null;
+  /** The result card attached to a fresh chat before its first message is sent; null once sent
+   * or detached. */
+  attachedCard: AttachedCard | null;
 }
 
 /** An area page, and the start that began the chat there (its skill's id), or null. */
@@ -281,6 +287,7 @@ export function createTranscript(connection: ConnectionState) {
     older: null,
     refreshWhenBack: false,
     startedFrom: null,
+    attachedCard: null,
   });
   const update = updater($chat);
   let ids = 0;
@@ -313,7 +320,11 @@ export function createTranscript(connection: ConnectionState) {
     update,
     updateReply,
     newReply,
-    newRepMessage: (text: string, files: MessageFile[] = []): RepMessage => ({
+    newRepMessage: (
+      text: string,
+      files: MessageFile[] = [],
+      card: AttachedCard | null = null,
+    ): RepMessage => ({
       id: nextId(),
       role: "rep",
       text,
@@ -321,6 +332,7 @@ export function createTranscript(connection: ConnectionState) {
       compacted: false,
       sentAt: Date.now(),
       files,
+      card,
     }),
     newCorrection: (text: string, files: MessageFile[] = []): Correction => ({
       kind: "correction",

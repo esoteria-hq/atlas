@@ -2,6 +2,7 @@
 import {
   RPC_ERROR_CODES,
   type ApprovalCard,
+  type AttachedCard,
   type ChatQuestionAnswer,
   type TaskAnswerParams,
   type ExecutionCard,
@@ -48,6 +49,30 @@ export class FakeTaskEngine {
   ) {}
 
   readonly executions = new Map<string, ExecutionCard>();
+
+  attachToChat(executionId: string, sessionId: string): AttachedCard | null {
+    const work = this.executions.get(executionId);
+    if (!work) return null;
+    this.executions.set(work.id, { ...work, chat_session_id: sessionId });
+    const summary =
+      work.communication ??
+      (work.origin.kind === "routine" && work.task.status === "completed"
+        ? (work.task.result ?? "")
+        : "");
+    return {
+      execution_id: work.id,
+      title: work.title,
+      about: work.about,
+      summary,
+      your_move: work.your_move ?? "",
+    };
+  }
+
+  unlinkChat(sessionId: string): void {
+    for (const [id, card] of this.executions)
+      if (card.chat_session_id === sessionId)
+        this.executions.set(id, { ...card, chat_session_id: null });
+  }
   readonly routines = new Map<string, RoutineView>();
   /** The routines whose Routine cards each conversation shows, by session id, as `routine.cards`
    * answers: Atlas saved or changed them there. */

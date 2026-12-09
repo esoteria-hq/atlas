@@ -1,6 +1,7 @@
 // The fake engine's stored sessions, by id: their messages and titles, session.list and
 // session.search.
 import {
+  type AttachedCard,
   type HistoryMessage,
   type HistoryPart,
   type MessageFileView,
@@ -55,7 +56,11 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
     role: MessageRole,
     text: string,
     parts: HistoryPart[] = role === "atlas" && text ? [{ kind: "text", text }] : [],
-    { interrupted = false, files = [] as MessageFileView[] } = {},
+    {
+      interrupted = false,
+      files = [] as MessageFileView[],
+      card = null as AttachedCard | null,
+    } = {},
   ): number {
     this.touch(sessionId);
     const id = this.newId();
@@ -68,6 +73,7 @@ export class FakeStoredSessions extends Map<string, StoredSession> {
       interrupted,
       compacted: false,
       files,
+      ...(card && { card }),
     });
     return id;
   }

@@ -65,7 +65,7 @@ clipboard.readText(3 arguments): invoke atlas:clipboard-text [] -> "answer on at
 clipboard.writeText(0 arguments): invoke atlas:clipboard-write-text [null] -> false
 clipboard.writeText(3 arguments): invoke atlas:clipboard-write-text ["a"] -> false
 compose.onCapsuleHolds(listener): on compose:capsule-holds; main telling it: nothing, heard [["told on compose:capsule-holds"]]; unsubscribing: off compose:capsule-holds
-compose.onHeard(listener): on compose:heard; on compose:drop; main telling it: send compose:taken ["w1"]; send compose:outcome ["w1",{"kind":"done"}], heard [[{"words":"draft it","confirmed":false}]]; unsubscribing: off compose:heard; off compose:drop
+compose.onHeard(listener): on compose:heard; on compose:drop; main telling it: send compose:taken ["w1"]; send compose:outcome ["w1",{"kind":"done"}], heard [[{"words":"draft it"}]]; unsubscribing: off compose:heard; off compose:drop
 compose.onPressing(listener): on compose:pressing; main telling it: nothing, heard [["told on compose:pressing"]]; unsubscribing: off compose:pressing
 compose.takesKey(0 arguments): send compose:takes-key [null] -> undefined
 compose.takesKey(3 arguments): send compose:takes-key ["a"] -> undefined
@@ -368,7 +368,7 @@ clipboard.readText(3 arguments): invoke atlas:clipboard-text [] -> "answer on at
 clipboard.writeText(0 arguments): invoke atlas:clipboard-write-text [null] -> false
 clipboard.writeText(3 arguments): invoke atlas:clipboard-write-text ["a"] -> false
 compose.onCapsuleHolds(listener): on compose:capsule-holds; main telling it: nothing, heard [["told on compose:capsule-holds"]]; unsubscribing: off compose:capsule-holds
-compose.onHeard(listener): on compose:heard; on compose:drop; main telling it: send compose:taken ["w1"]; send compose:outcome ["w1",{"kind":"done"}], heard [[{"words":"draft it","confirmed":false}]]; unsubscribing: off compose:heard; off compose:drop
+compose.onHeard(listener): on compose:heard; on compose:drop; main telling it: send compose:taken ["w1"]; send compose:outcome ["w1",{"kind":"done"}], heard [[{"words":"draft it"}]]; unsubscribing: off compose:heard; off compose:drop
 compose.onPressing(listener): on compose:pressing; main telling it: nothing, heard [["told on compose:pressing"]]; unsubscribing: off compose:pressing
 compose.takesKey(0 arguments): send compose:takes-key [null] -> undefined
 compose.takesKey(3 arguments): send compose:takes-key ["a"] -> undefined

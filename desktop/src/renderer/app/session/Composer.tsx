@@ -1,6 +1,6 @@
 // Where the user writes to Atlas (old Atlas's steer box): a paper frame in the 760px column.
 import { type FormEvent, use, useEffect, useRef, useState } from "react";
-import type { CanvasSelection, Turn } from "../../../contract/generated";
+import type { AttachedCard, CanvasSelection, Turn } from "../../../contract/generated";
 import { reason } from "../../api";
 import { useChatExtras } from "../../api/chat-extras";
 import { Icon } from "../../components/icon";
@@ -14,6 +14,7 @@ import { type MessageFile, type SentFiles, type SentWith, StoppedOpening } from 
 import { ScreenContext } from "../../store/screen";
 import { stopKey } from "../../store/turns";
 import type { Unsent } from "../../store/unsent";
+import { AttachedCardChip } from "./AttachedCardView";
 import { AttachKey, FileChips, FileDrop, useMessageFiles } from "./ComposerFiles";
 import { DictateKey } from "../../components/voice-keys";
 import { VoiceKeysHint } from "../../components/ask-frame";
@@ -32,6 +33,8 @@ export function Composer({
   onStop,
   picked = null,
   onUnpick,
+  attachedCard = null,
+  onDetachCard,
   quiet = false,
   placeholder,
   handles,
@@ -47,6 +50,8 @@ export function Composer({
   onStop: () => void;
   picked?: CanvasSelection | null;
   onUnpick?: () => void;
+  attachedCard?: AttachedCard | null;
+  onDetachCard?: () => void;
   quiet?: boolean;
   placeholder?: string;
   handles?: BoxHandles;
@@ -109,7 +114,13 @@ export function Composer({
       }
       sent = went.sent;
     }
-    if (!onSend(words, { files: sent, ...(picked && { selection: picked }) })) {
+    if (
+      !onSend(words, {
+        files: sent,
+        ...(picked && { selection: picked }),
+        ...(attachedCard && { card: attachedCard }),
+      })
+    ) {
       if (sent.length > 0) files.keep("Atlas couldn't send that. Try again.");
       return;
     }
@@ -136,6 +147,7 @@ export function Composer({
         )}
       >
         {shownFrom && <p className="m-0 px-3.5 pt-2.5 text-meta text-ink-3">{shownFrom}</p>}
+        {attachedCard && <AttachedCardChip card={attachedCard} onRemove={onDetachCard} />}
         {picked && <PickedChip picked={picked} onRemove={onUnpick} />}
         {takesFiles && <FileChips files={files} />}
         {takesFiles && <FileDrop onFiles={files.add} onDropped={() => field.current?.focus()} />}
@@ -146,11 +158,13 @@ export function Composer({
             aria-label="Message Atlas"
             placeholder={
               placeholder ??
-              (key !== null
-                ? "Add a note, or Esc to stop"
-                : started
-                  ? "Follow up"
-                  : "Talk to Atlas, or type")
+              (attachedCard
+                ? "Ask Atlas about this…"
+                : key !== null
+                  ? "Add a note, or Esc to stop"
+                  : started
+                    ? "Follow up"
+                    : "Talk to Atlas, or type")
             }
             value={text}
             onChange={(event) => {

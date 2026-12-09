@@ -713,6 +713,11 @@ def delete_session(connection: sqlite3.Connection, session_id: str, *, now: floa
         traces.forget_coding_jobs_of(connection, session_id, profile=config.profile_name(), now=now)
         named = traces.texts_of_runs(connection, ran)
         connection.execute("DELETE FROM desktop_beats WHERE session_id = ?", (session_id,))
+        connection.execute(
+            "UPDATE execution_cards SET discussion_session_id = NULL "
+            "WHERE discussion_session_id = ?",
+            (session_id,),
+        )
         connection.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
         frozen_prompts.drop_unused(connection, *frozen)
         traces.drop_unused_texts(connection, named)

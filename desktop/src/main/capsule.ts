@@ -73,7 +73,6 @@ const pressable = (view: CapsuleView): boolean =>
   (view.kind === "notice" && view.act !== undefined) ||
   view.kind === "answer" ||
   view.kind === "questions" ||
-  view.kind === "review" ||
   view.kind === "meeting-offer" ||
   view.kind === "meeting-check-in";
 
@@ -81,7 +80,6 @@ const withSheet = (view: CapsuleView): boolean =>
   view.kind === "meeting-offer" ||
   view.kind === "answer" ||
   view.kind === "questions" ||
-  view.kind === "review" ||
   (view.kind === "listening" && Boolean(view.under));
 
 /**
@@ -367,12 +365,7 @@ export class CapsuleWindow implements ComposeCapsule {
   }
 
   private withRoom(view: CapsuleView, stay: boolean): CapsuleView {
-    if (
-      view.kind !== "answer" &&
-      view.kind !== "questions" &&
-      view.kind !== "review" &&
-      view.kind !== "listening"
-    )
+    if (view.kind !== "answer" && view.kind !== "questions" && view.kind !== "listening")
       return view;
     return { ...view, ...sheetRoom(this.area(stay)) };
   }

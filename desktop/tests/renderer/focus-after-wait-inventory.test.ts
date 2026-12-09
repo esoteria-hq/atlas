@@ -249,7 +249,6 @@ const FOCUS_CALLS: readonly (readonly [string, string, string])[] = [
 const AUTO_FOCUS: readonly (readonly [string, string])[] = [
   ["app/approvals/card-revision.tsx", "What should change?, on Change it in words"],
   ["app/calendar/MeetingGuests.tsx", "Find someone, as the invited drawer opens"],
-  ["app/cards/ResultCard.tsx", "Ask Atlas about this result, on the user's press"],
   ["app/rolodex/AddPageSheet.tsx", "Name field, as Add person or company opens"],
   ["app/screen/BrowserBar.tsx", "Find in page field, on the user's Find press"],
   ["app/screen/ScreenPane.tsx", "Page prompt input, when a JS prompt modal opens"],
@@ -348,5 +347,5 @@ it("every autoFocus prop in the renderer is named and counted here", () => {
     lines.flatMap((line) => (/\bautoFocus\b/.test(line) ? [name] : [])),
   ).sort();
   expect(found).toEqual(AUTO_FOCUS.map(([file]) => file).sort());
-  expect(found).toHaveLength(14);
+  expect(found).toHaveLength(13);
 });
