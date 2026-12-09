@@ -27,6 +27,21 @@ from atlas.api.contracts.approval_bodies import (
     RuleChangeAction as RuleChangeAction,
 )
 from atlas.api.contracts.approval_edits import ApprovalEdits
+from atlas.api.contracts.approval_lifecycle import (
+    AllowNextTimeState as AllowNextTimeState,
+)
+from atlas.api.contracts.approval_lifecycle import (
+    CardDecidedBy as CardDecidedBy,
+)
+from atlas.api.contracts.approval_lifecycle import (
+    CardLifecycle as CardLifecycle,
+)
+from atlas.api.contracts.approval_lifecycle import (
+    CardRateLimited as CardRateLimited,
+)
+from atlas.api.contracts.approval_lifecycle import (
+    FailedBefore as FailedBefore,
+)
 from atlas.api.contracts.approval_money import CardCharge, PasskeyAssertion
 from atlas.api.contracts.card_outcome import CardOutcome
 from atlas.api.contracts.financial import FinancialView
@@ -74,9 +89,6 @@ type ApprovalDecision = Literal[
 # How the user decided: a click, or a word through Compose in Atlas's own window.
 type DecisionBy = Literal["pressed", "spoken"]
 type LitBy = Literal["arrival", "opened", "drafted"]
-# How a card was decided: as `DecisionBy`, or by the user's typed "send it" in the chat while its
-# draft card showed (it counts as pressing Send), which only the engine records.
-type CardDecidedBy = Literal["pressed", "spoken", "typed"]
 
 
 class CardAbout(BaseModel):
@@ -95,26 +107,6 @@ class CardAbout(BaseModel):
         default=None,
         description="The app item the work came from; null for work no app item started.",
     )
-
-
-class CardRateLimited(BaseModel):
-    """A send the provider is rate limiting: who ("Gmail", "Slack") and when Atlas tries again, in
-    Unix seconds ("{connector} is rate limiting, retrying in {n} s")."""
-
-    model_config = ConfigDict(extra="forbid")
-    provider: str
-    retry_at: float
-
-
-class FailedBefore(BaseModel):
-    """When (Unix seconds) and through which connection a returned card was turned back.
-
-    The connection needed reconnecting; the card's old yes is spent, so it
-    goes only on a new one."""
-
-    model_config = ConfigDict(extra="forbid")
-    at: float
-    connection_id: str
 
 
 class SpokenConfirm(BaseModel):
@@ -144,7 +136,6 @@ class CardEnd(BaseModel):
 type DraftMode = Literal["draft", "send"]
 type DraftRuleOutcome = Literal["on_send", "added", "not_sent", "not_saved"]
 type AllowedRecipientOutcome = Literal["on_send", "added", "not_sent"]
-type AllowNextTimeState = Literal["offered", "saved"]
 
 
 class ApprovalCard(BaseModel):
@@ -218,11 +209,6 @@ class ApprovalCard(BaseModel):
     )
     row_title: str = ""
     row_detail: str | None = None
-    stopped_on: str | None = None
-    failed_before: FailedBefore | None = Field(
-        default=None,
-        description="Set on a waiting card whose send its connection turned back; null otherwise.",
-    )
     acts_from: str | None = Field(
         default=None,
         description=(
@@ -233,27 +219,12 @@ class ApprovalCard(BaseModel):
         ),
     )
     status: ApprovalStatus
+    lifecycle: CardLifecycle = Field(
+        description="Status-specific lifecycle state for this card, discriminated by `status`."
+    )
     edited: bool = Field(
         description=(
             "The user changed it before approving; never a Quote card, which takes no edits."
-        ),
-    )
-    problem: str | None = Field(
-        description="Why it failed, or why Atlas can't tell whether it went; null otherwise."
-    )
-    link: str | None = Field(
-        description=(
-            "Where the user sees what it did in its own app once it went, wherever the provider "
-            "gives a way there: the sent email in its thread, the calendar event, the Slack "
-            "message, the CRM record, the item a tool's write made (a Linear issue, a Notion "
-            "page, a GitHub pull request); null before it goes and when the provider gives none."
-        )
-    )
-    link_app: str | None = Field(
-        default=None,
-        description=(
-            'The app `link` opens in, for its "Open in …" key: Gmail, Outlook, Google Calendar, '
-            "Slack, HubSpot, Linear; null with no link."
         ),
     )
     body: CardBody = Field(description="The per-kind body of this card, discriminated by `kind`.")
@@ -339,43 +310,6 @@ class ApprovalCard(BaseModel):
         ),
     )
     proposed_at: float = Field(description="When Atlas proposed it, in seconds since the epoch.")
-    decided_at: float | None = Field(
-        default=None,
-        description=(
-            "When it was decided, in seconds since the epoch: for a send, when the user's yes "
-            "sent it on its way. This is approval time, never provider-confirmation time. Null "
-            "while it waits."
-        ),
-    )
-    decided_by: CardDecidedBy | None = Field(
-        default=None,
-        description=(
-            "Null means Atlas withdrew it; otherwise the user clicked, spoke or typed the decision."
-        ),
-    )
-    set_aside_until: float | None = Field(
-        default=None,
-        description=(
-            "Set aside by the user's Not now until this moment, when it is back on Approvals and "
-            "Home and told again; null while it isn't. It still waits for the user's yes."
-        ),
-    )
-    stuck: bool = Field(
-        default=False,
-        description=(
-            "Its yes failed with nothing gone and the user hasn't dismissed it: it stays in "
-            "front of them as a stuck card, with Try again and Dismiss."
-        ),
-    )
-    checking: bool = Field(
-        default=False,
-        description=(
-            "Atlas is checking whether it went, in Sent or on the calendar, by its card stamp: "
-            "one whose outcome is unknown (its `problem` is null meanwhile), or one tried again "
-            "(`sending`) that waits until its last try could no longer land. Nobody is asked "
-            "about it while this holds."
-        ),
-    )
     changed_in_revision: list[str] = Field(
         default_factory=list[str],
         description=(
@@ -383,13 +317,6 @@ class ApprovalCard(BaseModel):
             "revision\": after a change in words, or Atlas's newer draft in place of one still "
             'waiting. Its kind\'s field names ("subject", "body", "start"); empty for a first '
             "version."
-        ),
-    )
-    rate_limited: CardRateLimited | None = Field(
-        default=None,
-        description=(
-            "Its send is waiting out the provider's rate limit before Atlas tries again; null "
-            "otherwise."
         ),
     )
     click_only: bool = Field(
@@ -448,21 +375,6 @@ class ApprovalCard(BaseModel):
             "that computer's Execution setting to Never allow and runs nothing."
         ),
     )
-    always_allowed: bool = Field(
-        default=False,
-        description=(
-            'A held action the user decided with Always allow (its card reads "Always allowed"), '
-            "not once."
-        ),
-    )
-    allow_next_time: AllowNextTimeState | None = Field(
-        default=None,
-        description=(
-            'On a chat\'s Auto Review card that expired with a rule to save: "offered" while its '
-            'Always allow next time can save that rule (`always_allow_next_time`), "saved" once '
-            "the rule is in Allow automatically. Null on every other card."
-        ),
-    )
     risk: str | None = Field(
         default=None,
         description=(
@@ -472,11 +384,6 @@ class ApprovalCard(BaseModel):
         ),
     )
     no_word: str = "Dismiss"
-    result_id: str | None = None
-    provider_accepted: str | None = Field(
-        default=None,
-        description="This provider accepted a messaging request; delivery has not been verified.",
-    )
     outcome: CardOutcome | None = Field(
         default=None,
         description=(

@@ -955,6 +955,141 @@ export interface CardFileReadResult {
   media_type: string;
 }
 
+// atlas.api.contracts.approval_lifecycle: Discriminated union of per-status approval card lifecycle
+// states (`ApprovalCard.lifecycle`).
+
+export type CardDecidedBy = "pressed" | "spoken" | "typed";
+
+export type AllowNextTimeState = "offered" | "saved";
+
+/**
+ * A send the provider is rate limiting: who ("Gmail", "Slack") and when Atlas tries again, in
+ * Unix seconds ("{connector} is rate limiting, retrying in {n} s").
+ */
+export interface CardRateLimited {
+  provider: string;
+  retry_at: number;
+}
+
+/**
+ * When (Unix seconds) and through which connection a returned card was turned back.
+ *
+ * The connection needed reconnecting; the card's old yes is spent, so it
+ * goes only on a new one.
+ */
+export interface FailedBefore {
+  at: number;
+  connection_id: string;
+}
+
+/** A card waiting for the user's decision, optionally set aside or previously turned back. */
+export interface PendingLifecycle {
+  status: "pending";
+  /**
+   * Set aside by the user's Not now until this moment, when it is back on Approvals and Home and
+   * told again; null while it isn't. It still waits for the user's yes.
+   */
+  set_aside_until?: number | null;
+  /** Set on a waiting card whose send its connection turned back; null otherwise. */
+  failed_before?: FailedBefore | null;
+  /**
+   * Set when a non-sending action (such as Save to Drafts) failed and left the card waiting for the
+   * user; null otherwise.
+   */
+  problem?: string | null;
+}
+
+/** A card approved by the user and currently being carried out. */
+export interface SendingLifecycle {
+  status: "sending";
+  decided_at?: number | null;
+  decided_by?: CardDecidedBy | null;
+  /** Atlas is checking whether the last try went through before trying again. */
+  checking?: boolean;
+  /** Its send is waiting out the provider's rate limit before Atlas tries again; null otherwise. */
+  rate_limited?: CardRateLimited | null;
+  problem?: string | null;
+  always_allowed?: boolean;
+}
+
+/** A card that went through, with its provider link and receipt identifiers. */
+export interface SentLifecycle {
+  status: "sent";
+  decided_at?: number | null;
+  decided_by?: CardDecidedBy | null;
+  /**
+   * Where the user sees what it did in its own app once it went, wherever the provider gives a way
+   * there; null when the provider gives none.
+   */
+  link?: string | null;
+  /**
+   * The app `link` opens in, for its "Open in …" key: Gmail, Outlook, Google Calendar, Slack,
+   * HubSpot, Linear; null with no link.
+   */
+  link_app?: string | null;
+  result_id?: string | null;
+  /** This provider accepted a messaging request; delivery has not been verified. */
+  provider_accepted?: string | null;
+  /**
+   * Set when the primary action went through but a follow-up step (such as adding a CRM note)
+   * failed; null otherwise.
+   */
+  problem?: string | null;
+  /**
+   * A held action the user decided with Always allow (its card reads "Always allowed"), not once.
+   */
+  always_allowed?: boolean;
+}
+
+/** A card whose approved send failed, optionally stuck for Try again. */
+export interface FailedLifecycle {
+  status: "failed";
+  decided_at?: number | null;
+  decided_by?: CardDecidedBy | null;
+  problem?: string | null;
+  stopped_on?: string | null;
+  /**
+   * Its yes failed with nothing gone and the user hasn't dismissed it: it stays in front of them as
+   * a stuck card, with Try again and Dismiss.
+   */
+  stuck?: boolean;
+  /** Set when a stuck failed card was set aside with Not now; null otherwise. */
+  set_aside_until?: number | null;
+}
+
+/** A card whose send outcome Atlas could not confirm. */
+export interface UnknownLifecycle {
+  status: "unknown";
+  decided_at?: number | null;
+  decided_by?: CardDecidedBy | null;
+  /** Atlas is checking whether it went, in Sent or on the calendar, by its card stamp. */
+  checking?: boolean;
+  problem?: string | null;
+}
+
+/** A card dismissed by the user, saved to Drafts, expired, or withdrawn by Atlas. */
+export interface DismissedLifecycle {
+  status: "dismissed";
+  decided_at?: number | null;
+  /** Null means Atlas withdrew it; otherwise the user clicked, spoke or typed the decision. */
+  decided_by?: CardDecidedBy | null;
+  problem?: string | null;
+  /**
+   * On a chat's Auto Review card that expired with a rule to save: "offered" while its Always allow
+   * next time can save that rule (`always_allow_next_time`), "saved" once the rule is in Allow
+   * automatically. Null on every other card.
+   */
+  allow_next_time?: AllowNextTimeState | null;
+}
+
+export type CardLifecycle =
+  | PendingLifecycle
+  | SendingLifecycle
+  | SentLifecycle
+  | FailedLifecycle
+  | UnknownLifecycle
+  | DismissedLifecycle;
+
 // atlas.api.contracts.approval_money: Approval cards that spend the user's money or credits or
 // start sending: credits spent on a prospect list, an app's paid action or launch, a campaign's
 // send, a money app's change and a purchase, each with what it did.
@@ -1547,34 +1682,12 @@ export type DecisionBy = "pressed" | "spoken";
 
 export type LitBy = "arrival" | "opened" | "drafted";
 
-export type CardDecidedBy = "pressed" | "spoken" | "typed";
-
 /** The card's about line: where it came from, outside a chat. */
 export interface CardAbout {
   /** The user's routine the work ran for, by its name: "From your Weekly prospects routine". */
   routine?: string | null;
   /** The app item the work came from; null for work no app item started. */
   item?: AppItem | null;
-}
-
-/**
- * A send the provider is rate limiting: who ("Gmail", "Slack") and when Atlas tries again, in
- * Unix seconds ("{connector} is rate limiting, retrying in {n} s").
- */
-export interface CardRateLimited {
-  provider: string;
-  retry_at: number;
-}
-
-/**
- * When (Unix seconds) and through which connection a returned card was turned back.
- *
- * The connection needed reconnecting; the card's old yes is spent, so it
- * goes only on a new one.
- */
-export interface FailedBefore {
-  at: number;
-  connection_id: string;
 }
 
 /** The question the engine asks before an early spoken approval of this action kind. */
@@ -1603,8 +1716,6 @@ export type DraftMode = "draft" | "send";
 export type DraftRuleOutcome = "on_send" | "added" | "not_sent" | "not_saved";
 
 export type AllowedRecipientOutcome = "on_send" | "added" | "not_sent";
-
-export type AllowNextTimeState = "offered" | "saved";
 
 /** Something Atlas wants to do that waits for the user's yes, or what became of it. */
 export interface ApprovalCard {
@@ -1651,9 +1762,6 @@ export interface ApprovalCard {
   heading?: string;
   row_title?: string;
   row_detail?: string | null;
-  stopped_on?: string | null;
-  /** Set on a waiting card whose send its connection turned back; null otherwise. */
-  failed_before?: FailedBefore | null;
   /**
    * The account it acts in, named only when it isn't the obvious one: the user has more than one
    * account it could act in. Null otherwise, and on a card whose body names it (a send on a
@@ -1661,22 +1769,10 @@ export interface ApprovalCard {
    */
   acts_from?: string | null;
   status: ApprovalStatus;
+  /** Status-specific lifecycle state for this card, discriminated by `status`. */
+  lifecycle: CardLifecycle;
   /** The user changed it before approving; never a Quote card, which takes no edits. */
   edited: boolean;
-  /** Why it failed, or why Atlas can't tell whether it went; null otherwise. */
-  problem: string | null;
-  /**
-   * Where the user sees what it did in its own app once it went, wherever the provider gives a way
-   * there: the sent email in its thread, the calendar event, the Slack message, the CRM record, the
-   * item a tool's write made (a Linear issue, a Notion page, a GitHub pull request); null before it
-   * goes and when the provider gives none.
-   */
-  link: string | null;
-  /**
-   * The app `link` opens in, for its "Open in …" key: Gmail, Outlook, Google Calendar, Slack,
-   * HubSpot, Linear; null with no link.
-   */
-  link_app?: string | null;
   /** The per-kind body of this card, discriminated by `kind`. */
   body: CardBody;
   /**
@@ -1738,36 +1834,11 @@ export interface ApprovalCard {
   /** When Atlas proposed it, in seconds since the epoch. */
   proposed_at: number;
   /**
-   * When it was decided, in seconds since the epoch: for a send, when the user's yes sent it on its
-   * way. This is approval time, never provider-confirmation time. Null while it waits.
-   */
-  decided_at?: number | null;
-  /** Null means Atlas withdrew it; otherwise the user clicked, spoke or typed the decision. */
-  decided_by?: CardDecidedBy | null;
-  /**
-   * Set aside by the user's Not now until this moment, when it is back on Approvals and Home and
-   * told again; null while it isn't. It still waits for the user's yes.
-   */
-  set_aside_until?: number | null;
-  /**
-   * Its yes failed with nothing gone and the user hasn't dismissed it: it stays in front of them as
-   * a stuck card, with Try again and Dismiss.
-   */
-  stuck?: boolean;
-  /**
-   * Atlas is checking whether it went, in Sent or on the calendar, by its card stamp: one whose
-   * outcome is unknown (its `problem` is null meanwhile), or one tried again (`sending`) that waits
-   * until its last try could no longer land. Nobody is asked about it while this holds.
-   */
-  checking?: boolean;
-  /**
    * The fields this version changed from the one before it, its "Changed in this revision": after a
    * change in words, or Atlas's newer draft in place of one still waiting. Its kind's field names
    * ("subject", "body", "start"); empty for a first version.
    */
   changed_in_revision?: string[];
-  /** Its send is waiting out the provider's rate limit before Atlas tries again; null otherwise. */
-  rate_limited?: CardRateLimited | null;
   /**
    * Only a click approves it, never a spoken word: it spends money or credits (a Sales quote's Pay
    * and start among them), changes a money app, buys, or changes an Auto Review rule. The engine
@@ -1809,25 +1880,12 @@ export interface ApprovalCard {
    */
   never_allow?: boolean;
   /**
-   * A held action the user decided with Always allow (its card reads "Always allowed"), not once.
-   */
-  always_allowed?: boolean;
-  /**
-   * On a chat's Auto Review card that expired with a rule to save: "offered" while its Always allow
-   * next time can save that rule (`always_allow_next_time`), "saved" once the rule is in Allow
-   * automatically. Null on every other card.
-   */
-  allow_next_time?: AllowNextTimeState | null;
-  /**
    * What to know before allowing a held action (its risk line, the caption under the card), by what
    * keeps it on the floor: "This can't be undone." for a delete, "This changes who can see your
    * files" for an access change; null when nothing stands out.
    */
   risk?: string | null;
   no_word?: string;
-  result_id?: string | null;
-  /** This provider accepted a messaging request; delivery has not been verified. */
-  provider_accepted?: string | null;
   /**
    * What became of it, decided by the engine: its state, its pill's and settled line's words and
    * the reason behind them. On every card this engine sends; null from an older engine.

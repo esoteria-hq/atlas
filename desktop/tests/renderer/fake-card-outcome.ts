@@ -7,9 +7,11 @@ import {
   type CardOutcome,
   type CardOutcomeReason,
   type CardOutcomeState,
+  type DismissedLifecycle,
   type EmailDraft,
   HELD_ACTIONS,
   type MacAppUse,
+  type SentLifecycle,
   type SlackDestination,
   type YesForms,
 } from "../../src/contract/generated";
@@ -54,22 +56,12 @@ type OutcomeBody =
     };
 
 /** The card's fields its outcome reads; an example carries only these. */
-export type OutcomeCard = Pick<ApprovalCard, "kind" | "status" | "summary" | "yes_word"> &
+export type OutcomeCard = Pick<
+  ApprovalCard,
+  "kind" | "status" | "lifecycle" | "summary" | "yes_word"
+> &
   Partial<
-    Pick<
-      ApprovalCard,
-      | "problem"
-      | "decided_by"
-      | "rate_limited"
-      | "checking"
-      | "stuck"
-      | "provider_accepted"
-      | "always_allowed"
-      | "always_allow"
-      | "allowed_recipient_outcome"
-      | "draft_rule_outcome"
-      | "stopped_on"
-    >
+    Pick<ApprovalCard, "always_allow" | "allowed_recipient_outcome" | "draft_rule_outcome">
   > & {
     body?: OutcomeBody | null;
   };
@@ -82,7 +74,8 @@ export function engineOutcome(card: OutcomeCard, kept: Kept = NOTHING_KEPT): Car
     went: wentThrough(pressed),
     not_went: HELD.has(card.kind) && !(card.kind in OWN_YES) ? "Failed" : notThrough(pressed),
   };
-  const limited = card.status === "sending" ? card.rate_limited : null;
+  const limited =
+    card.lifecycle.status === "sending" ? (card.lifecycle.rate_limited ?? null) : null;
   return {
     ...lineOf(card, kept, yes),
     yes,
@@ -99,10 +92,11 @@ const OWN_YES: Partial<Record<ApprovalCard["kind"], string>> = {
 };
 
 function stored(card: OutcomeCard, kept: Kept): CardOutcomeState {
-  if (card.status === "dismissed") {
+  const { lifecycle } = card;
+  if (lifecycle.status === "dismissed") {
     if (kept.drafts) return "saved";
     if (kept.ending?.kind === "sent_yourself") return SENT_YOURSELF[kept.ending.stage][0];
-    if (card.decided_by) return HELD.has(card.kind) ? "denied" : "dismissed";
+    if (lifecycle.decided_by) return HELD.has(card.kind) ? "denied" : "dismissed";
     if (kept.ending) return kept.ending.kind === "expired" ? "expired" : "cancelled";
     return "withdrawn";
   }
@@ -113,15 +107,20 @@ function stored(card: OutcomeCard, kept: Kept): CardOutcomeState {
     failed: "failed",
     unknown: "cant_tell",
   } as const;
-  return BY_STATUS[card.status];
+  return BY_STATUS[lifecycle.status];
 }
 
 function reasonOf(card: OutcomeCard, kept: Kept): CardOutcomeReason | null {
+  const { lifecycle } = card;
   if (kept.drafts)
-    return card.status === "dismissed"
+    return lifecycle.status === "dismissed"
       ? { kind: "saved_to_drafts", mailbox: kept.drafts.mailbox ?? "Gmail" }
       : { kind: "saving_to_drafts" };
-  if (card.status !== "dismissed" || card.decided_by || kept.ending?.kind === "sent_yourself")
+  if (
+    lifecycle.status !== "dismissed" ||
+    lifecycle.decided_by ||
+    kept.ending?.kind === "sent_yourself"
+  )
     return null;
   return kept.ending;
 }
@@ -136,42 +135,53 @@ const at = (
 ): Line => ({ state, word, why, detail });
 
 function lineOf(card: OutcomeCard, kept: Kept, yes: YesForms): Line {
-  const { status } = card;
-  const problem = card.problem ?? null;
-  if (status === "pending") return at("waiting", null);
-  if (status === "sending" && card.rate_limited)
-    return at("working", null, `${card.rate_limited.provider} is rate limiting.`);
-  if (card.checking)
-    return at(
-      "working",
-      "Checking…",
-      status === "sending"
-        ? "Atlas is checking whether the last try went through before it tries again."
-        : "Atlas is checking whether it went through.",
-    );
-  if (status === "sending")
-    return at("working", problem ? "Working…" : `${yes.under_way}…`, problem);
-  if (status === "unknown")
-    return at(
-      "cant_tell",
-      "Couldn't confirm",
-      problem || "Check whether it went through before trying again.",
-    );
-  const quote = card.body?.kind === "sales.quote" ? card.body.quote : null;
-  if (status === "sent" && quote) {
-    const ready = quote.mailboxes_ready;
-    if (!quote.receipt || (ready && ready.ready < ready.of))
-      return at("working", quote.receipt ? "Getting ready…" : "Working…");
+  const { lifecycle } = card;
+  switch (lifecycle.status) {
+    case "pending":
+      return at("waiting", null);
+    case "sending": {
+      if (lifecycle.rate_limited)
+        return at("working", null, `${lifecycle.rate_limited.provider} is rate limiting.`);
+      if (lifecycle.checking)
+        return at(
+          "working",
+          "Checking…",
+          "Atlas is checking whether the last try went through before it tries again.",
+        );
+      const problem = lifecycle.problem ?? null;
+      return at("working", problem ? "Working…" : `${yes.under_way}…`, problem);
+    }
+    case "unknown": {
+      if (lifecycle.checking)
+        return at("working", "Checking…", "Atlas is checking whether it went through.");
+      const problem = lifecycle.problem ?? null;
+      return at(
+        "cant_tell",
+        "Couldn't confirm",
+        problem || "Check whether it went through before trying again.",
+      );
+    }
+    case "sent": {
+      const quote = card.body?.kind === "sales.quote" ? card.body.quote : null;
+      if (quote) {
+        const ready = quote.mailboxes_ready;
+        if (!quote.receipt || (ready && ready.ready < ready.of))
+          return at("working", quote.receipt ? "Getting ready…" : "Working…");
+      }
+      return wentLine(card, lifecycle, yes);
+    }
+    case "failed": {
+      const problem = lifecycle.problem ?? null;
+      return at(
+        "failed",
+        yes.not_went,
+        lifecycle.stopped_on ?? problem,
+        lifecycle.stuck ? null : parts(problem, afterSend(card)),
+      );
+    }
+    case "dismissed":
+      return closedLine(card, lifecycle, kept);
   }
-  if (status === "failed")
-    return at(
-      "failed",
-      yes.not_went,
-      card.stopped_on ?? problem,
-      card.stuck ? null : parts(problem, afterSend(card)),
-    );
-  if (status === "sent") return wentLine(card, yes);
-  return closedLine(card, kept, problem);
 }
 
 function alwaysKept(card: OutcomeCard): string {
@@ -179,17 +189,17 @@ function alwaysKept(card: OutcomeCard): string {
   return "Set to Always allow in Connectors";
 }
 
-function wentLine(card: OutcomeCard, yes: YesForms): Line {
-  const accepted = card.provider_accepted
-    ? `${card.provider_accepted} accepted it · delivery not yet verified`
+function wentLine(card: OutcomeCard, sent: SentLifecycle, yes: YesForms): Line {
+  const accepted = sent.provider_accepted
+    ? `${sent.provider_accepted} accepted it · delivery not yet verified`
     : null;
   const app = card.body?.kind === "mac_app.use" ? card.body.mac_app.app : undefined;
-  if (app && card.always_allowed)
+  if (app && sent.always_allowed)
     return at("went", "Always allowed", accepted, `Turn ${app} off in Settings`);
   if (app) return at("went", "Allowed", accepted, `${app} for this request`);
   if (accepted) return at("went", "Sent", accepted, accepted);
   const held = HELD.has(card.kind);
-  if (held && card.always_allowed) return at("went", "Always allowed", null, alwaysKept(card));
+  if (held && sent.always_allowed) return at("went", "Always allowed", null, alwaysKept(card));
   if (held && card.kind in OWN_YES) return at("went", yes.went, null, card.summary);
   if (held) return at("went", card.always_allow ? "Allowed once" : "Allowed", null, card.summary);
   if (MESSAGES.has(card.kind)) {
@@ -199,9 +209,10 @@ function wentLine(card: OutcomeCard, yes: YesForms): Line {
   return at("went", yes.went, null, afterItsYes(card.summary, card.yes_word));
 }
 
-function closedLine(card: OutcomeCard, kept: Kept, problem: string | null): Line {
+function closedLine(card: OutcomeCard, dismissed: DismissedLifecycle, kept: Kept): Line {
   const app = card.body?.kind === "mac_app.use" ? card.body.mac_app.app : undefined;
-  if (app && card.decided_by) return at("denied", "Not allowed", null, `Atlas won't use ${app}`);
+  if (app && dismissed.decided_by)
+    return at("denied", "Not allowed", null, `Atlas won't use ${app}`);
   if (kept.ending?.kind === "sent_yourself") {
     const [state, word, why] = SENT_YOURSELF[kept.ending.stage];
     return at(state, word, why, card.summary);
@@ -220,7 +231,7 @@ function closedLine(card: OutcomeCard, kept: Kept, problem: string | null): Line
     case "dismissed":
       return at("dismissed", "Dismissed", null, card.summary);
     default:
-      return at("withdrawn", "Withdrawn", null, problem || card.summary);
+      return at("withdrawn", "Withdrawn", null, dismissed.problem || card.summary);
   }
 }
 

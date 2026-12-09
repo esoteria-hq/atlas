@@ -94,7 +94,7 @@ it("keeps newer action state when the invalidated list still has an older revisi
   fake.cards.set(card.id, card);
   const approvals = await open(fake);
   fake.publish(card.session_id, "approval.update", {
-    card: { ...card, state_revision: 2, status: "sent" },
+    card: { ...card, state_revision: 2, status: "sent", lifecycle: { status: "sent" } },
   });
   fake.pages.changed(["approvals"]);
   await vi.advanceTimersByTimeAsync(0);
@@ -113,13 +113,14 @@ it("keeps a primary retry overlay through invalidation until a newer action stat
     ...structuredClone(PRICING_DRAFT),
     state_revision: 2,
     status: "sending",
+    lifecycle: { status: "sending" },
   };
   fake.cards.set(card.id, card);
   const approvals = await open(fake);
   fake.publish(card.session_id, "approval.update", {
     card: {
       ...card,
-      rate_limited: { provider: "Slack", retry_at: 500 },
+      lifecycle: { status: "sending", rate_limited: { provider: "Slack", retry_at: 500 } },
     },
   });
   await vi.advanceTimersByTimeAsync(0);
@@ -130,13 +131,17 @@ it("keeps a primary retry overlay through invalidation until a newer action stat
   expect(
     approvals.$approvals.get().parts.find((part) => part.card.id === card.id)?.card,
   ).toMatchObject({
-    rate_limited: { provider: "Slack", retry_at: 500 },
+    lifecycle: { status: "sending", rate_limited: { provider: "Slack", retry_at: 500 } },
     outcome: { state: "working", why: "Slack is rate limiting." },
   });
-  fake.cards.set(card.id, { ...card, state_revision: 3, status: "sent", rate_limited: null });
-  fake.publish(card.session_id, "approval.update", {
-    card: { ...card, state_revision: 3, status: "sent", rate_limited: null },
-  });
+  const sentCard: ApprovalCard = {
+    ...card,
+    state_revision: 3,
+    status: "sent",
+    lifecycle: { status: "sent" },
+  };
+  fake.cards.set(card.id, sentCard);
+  fake.publish(card.session_id, "approval.update", { card: sentCard });
   fake.pages.changed(["approvals"]);
   await vi.advanceTimersByTimeAsync(0);
 
@@ -145,6 +150,6 @@ it("keeps a primary retry overlay through invalidation until a newer action stat
   ).toMatchObject({
     state_revision: 3,
     status: "sent",
-    rate_limited: null,
+    lifecycle: { status: "sent" },
   });
 });

@@ -239,8 +239,7 @@ it("a stuck card of Atlas's own work asks why after its Dismiss", async () => {
     {
       ...PRICING_DRAFT,
       status: "failed",
-      stuck: true,
-      problem: "Gmail said the address bounced.",
+      lifecycle: { status: "failed", stuck: true, problem: "Gmail said the address bounced." },
     },
   ]);
   const { user } = await openMainWindow({ engine });

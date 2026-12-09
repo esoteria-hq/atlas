@@ -185,7 +185,7 @@ def test_approve_runs_the_exact_call_once_and_records_what_came_back(
         "said": "Ran Add-Sequence-Recipients in Hunter.",
         "answer": '{"data": {"recipients_added": 3, "skipped_recipients": null}}',
     }
-    assert updates[-1]["problem"] is None
+    assert updates[-1]["lifecycle"].get("problem") is None
     assert fake_openai.asked_nothing_new_since(requests_before)
 
 
@@ -239,7 +239,7 @@ def test_hunter_refusing_fails_the_card_in_its_words_with_nothing_sent(
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Hunter said: Connect an email account before starting this sequence. Nothing was sent."
     )
     assert updates[-1]["body"]["app_launch"]["outcome"] is None
@@ -280,7 +280,10 @@ def test_someone_left_out_on_their_page_after_the_card_was_made_is_never_enrolle
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == "Current exclusions prevent sending to: anna@werk1.de"
+    assert (
+        updates[-1]["lifecycle"]["problem"]
+        == "Current exclusions prevent sending to: anna@werk1.de"
+    )
     assert started(hunter) == []
 
 
@@ -295,7 +298,7 @@ def test_a_call_cut_off_or_failing_on_hunters_side_ends_unknown_and_is_never_tri
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Atlas can't tell whether Hunter ran Start-Sequence: check the sequence in Hunter before"
         " asking again."
     )
@@ -320,7 +323,7 @@ def test_a_call_cut_off_by_a_restart_is_unknown_and_never_run_again(
 
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
-    assert (card["kind"], card["status"], card["problem"]) == (
+    assert (card["kind"], card["status"], card["lifecycle"]["problem"]) == (
         "app.launch",
         "unknown",
         "Atlas can't tell whether it started sending: check the campaign or sequence in the app"
@@ -339,7 +342,7 @@ def test_a_disconnected_hunter_sends_nothing(
     decide(rpc, card_of(events), "approve")
     updates = updates_until_settled(rpc)
 
-    assert (updates[-1]["status"], updates[-1]["problem"]) == (
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["problem"]) == (
         "failed",
         "Hunter was disconnected, so nothing was sent.",
     )

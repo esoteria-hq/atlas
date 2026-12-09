@@ -178,9 +178,8 @@ export const QUOTE_CARD: ApprovalCard = {
   account: "Atlas",
   summary: "Find work emails, up to 25",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: { kind: "sales.quote", quote: EMAILS_QUOTE },
   proposed_at: Date.UTC(2026, 9, 9, 15, 0) / 1000,
   click_only: true,
@@ -287,6 +286,12 @@ export function mailboxesReady(engine: FakeEngine, id: string, ready: number): v
   if (card?.body.kind !== "sales.quote" || !card.body.quote?.mailboxes)
     throw new Error(`no quote card buying mailboxes ${id}`);
   card.status = "sent";
+  card.lifecycle = {
+    status: "sent",
+    ...(card.lifecycle.status !== "pending"
+      ? { decided_at: card.lifecycle.decided_at, decided_by: card.lifecycle.decided_by }
+      : {}),
+  };
   card.body.quote.mailboxes_ready = { ready, of: card.body.quote.mailboxes.count };
   engine.publish(card.session_id, "approval.update", { card: structuredClone(card) });
 }
@@ -296,6 +301,12 @@ export function settleQuote(engine: FakeEngine, id: string, receipt: QuoteReceip
   const card = engine.cards.get(id);
   if (card?.body.kind !== "sales.quote" || !card.body.quote) throw new Error(`no quote card ${id}`);
   card.status = "sent";
+  card.lifecycle = {
+    status: "sent",
+    ...(card.lifecycle.status !== "pending"
+      ? { decided_at: card.lifecycle.decided_at, decided_by: card.lifecycle.decided_by }
+      : {}),
+  };
   card.body.quote.receipt = receipt;
   engine.publish(card.session_id, "approval.update", { card: structuredClone(card) });
 }

@@ -78,7 +78,11 @@ def test_the_seeded_link_purchase_waits_in_link_across_a_restart_and_cancels_the
         again = Rpc(socket)
         until(lambda: fake_link.asked("GET", asked) or link_card(again)["status"] != "pending")
         waiting = link_card(again)
-        assert (waiting["status"], waiting["problem"], waiting["body"]["purchase"]["status"]) == (
+        assert (
+            waiting["status"],
+            waiting["lifecycle"].get("problem"),
+            waiting["body"]["purchase"]["status"],
+        ) == (
             "pending",
             None,
             "Waiting for you in Link",

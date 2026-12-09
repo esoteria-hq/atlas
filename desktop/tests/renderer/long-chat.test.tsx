@@ -318,6 +318,7 @@ describe("a long chat", () => {
       id: "card-sent",
       session_id: "acme",
       status: "sent",
+      lifecycle: { status: "sent" },
       summary: "Email to dana@acme.com: Renewal terms",
     };
     const said = chat(100).map(([role, words]): Said =>

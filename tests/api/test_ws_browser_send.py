@@ -212,7 +212,7 @@ def test_the_rep_can_send_a_website_page_themselves_and_atlas_never_sends_it(
     done = updates_until_settled(rpc)[-1]
 
     assert done["status"] == "dismissed"
-    assert "send it yourself" in done["problem"]
+    assert "send it yourself" in done["lifecycle"]["problem"]
     assert not any(r.path == "/parked/send" for r in fake_cloud_computer.requests)
     (shown,) = [r for r in fake_cloud_computer.requests if r.path == "/parked/show"]
     assert shown.body == {"parked_id": "parked-1", "task_id": parked_by}

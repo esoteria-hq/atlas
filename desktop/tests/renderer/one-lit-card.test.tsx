@@ -38,9 +38,8 @@ const EMAIL: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to sam@globex.com: Pricing for Q4",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "email.send",
     email: {
@@ -619,8 +618,7 @@ describe("an arrival card that takes no verbs, beside other waiting cards", () =
     id: "card-failed",
     summary: "Email to dana@acme.com: Thursday agenda",
     status: "failed",
-    stuck: true,
-    problem: "Gmail refused it.",
+    lifecycle: { status: "failed", stuck: true, problem: "Gmail refused it." },
     place: "approvals",
   };
   const FAILED_TOO: ApprovalCard = {

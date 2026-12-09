@@ -39,9 +39,8 @@ const REPLY: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to priya@acme.com: Re: Pilot",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: { kind: "email.send", email: DRAFT },
   proposed_at: 1_791_558_000,
   click_only: false,
@@ -333,6 +332,7 @@ describe("an email card", () => {
     const { user } = await proposed(engine, {
       ...REPLY,
       status: "sent",
+      lifecycle: { status: "sent" },
       edited: true,
       body: {
         kind: "email.send",

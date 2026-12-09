@@ -104,7 +104,7 @@ def test_not_now_by_voice_still_works_on_a_click_only_card(
     )
 
     assert answer["card"]["status"] == "pending"
-    assert answer["card"]["set_aside_until"] is not None
+    assert answer["card"]["lifecycle"]["set_aside_until"] is not None
     assert stored(memo).decided_by is None
 
 

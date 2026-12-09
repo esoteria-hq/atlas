@@ -262,7 +262,7 @@ def test_an_invoice_paid_meanwhile_stops_its_send_card(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In Stripe, its status changed after the card was made, so nothing was changed. Ask"
         " Atlas for a new card.",
@@ -372,7 +372,7 @@ def test_a_whole_refund_takes_what_is_left_and_a_refund_meanwhile_stops_it(
 
     assert ("Refund", "$1,200.00, the rest of it") in lines(card)
     assert settled["status"] == "failed"
-    assert "it changed after the card was made" in settled["problem"]
+    assert "it changed after the card was made" in settled["lifecycle"]["problem"]
     assert esoteria.writes == []
 
 
@@ -544,7 +544,7 @@ def test_stripe_failing_on_its_side_mid_change_ends_the_card_unknown(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether Stripe made the change: check it in Stripe before asking again.",
     )

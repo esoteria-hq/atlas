@@ -332,7 +332,7 @@ describe("the page copy in the window", () => {
       const engine = engineWithPriya();
       engine.cards.set(PRICING_DRAFT.id, {
         ...structuredClone(PRICING_DRAFT),
-        set_aside_until: asideUntil,
+        lifecycle: { status: "pending", set_aside_until: asideUntil },
       });
       return engine;
     };

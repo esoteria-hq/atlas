@@ -106,14 +106,14 @@ export function card(
   minutes: number,
   fields: Partial<ApprovalCard> & Pick<ApprovalCard, "kind" | "summary">,
 ): ApprovalCard {
+  const status = fields.status ?? "pending";
   return {
     id,
     session_id: session,
     account: "dana@northwind.io",
-    status: "pending",
+    status,
+    lifecycle: fields.lifecycle ?? { status },
     edited: false,
-    problem: null,
-    link: null,
     body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
     proposed_at: minutesAgo(minutes),
     click_only: CLICK_ONLY.has(fields.kind),

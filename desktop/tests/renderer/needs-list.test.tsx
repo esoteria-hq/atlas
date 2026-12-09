@@ -14,9 +14,8 @@ const INVITE: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Invite priya@acme.com: Intro call",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "calendar.change",
     calendar: {
@@ -84,7 +83,7 @@ it.each(["pending", "failed"] as const)(
     const first: ApprovalCard = {
       ...EMAIL,
       status,
-      stuck: status === "failed",
+      lifecycle: status === "failed" ? { status: "failed", stuck: true } : { status: "pending" },
       id: "twin-one",
       row_title: "Email Sam",
       row_detail: "Pricing for Q4 · 1 of 2",

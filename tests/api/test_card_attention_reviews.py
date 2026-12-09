@@ -69,21 +69,22 @@ def test_an_approval_cards_not_now_and_dismiss_follow_the_same_rules(
     rpc.call("notification.ack", {"device_id": "mac", "ids": _notices(rpc)})
     aside = rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "not_now"})
     assert aside["card"]["status"] == "pending"
-    assert aside["card"]["set_aside_until"] == _NEXT_MORNING
+    assert aside["card"]["lifecycle"]["set_aside_until"] == _NEXT_MORNING
     assert rpc.call("approval.list")["cards"] == []
     [apart] = rpc.call("approval.list", {"set_aside": True})["cards"]
-    assert (apart["id"], apart["set_aside_until"]) == (draft["id"], _NEXT_MORNING)
+    assert (apart["id"], apart["lifecycle"]["set_aside_until"]) == (draft["id"], _NEXT_MORNING)
     assert rpc.call("execution.get", {"task_id": card["id"]})["card"]["needs_you"] is False
     rpc.received()
     clock.now = datetime.fromtimestamp(_NEXT_MORNING, UTC)
     rpc.call("execution.list")
     updates = [e for e in rpc.received() if e["type"] == "approval.update"]
     assert [
-        (u["payload"]["card"]["id"], u["payload"]["card"]["set_aside_until"]) for u in updates
+        (u["payload"]["card"]["id"], u["payload"]["card"]["lifecycle"]["set_aside_until"])
+        for u in updates
     ] == [(draft["id"], None)]
     [back] = rpc.call("approval.list")["cards"]
     assert back["id"] == draft["id"]
-    assert back["set_aside_until"] is None
+    assert back["lifecycle"]["set_aside_until"] is None
     assert _notices(rpc) == []
     fake_openai.reply("You dismissed the comment.")
     rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "dismiss"})

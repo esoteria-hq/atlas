@@ -2,7 +2,12 @@
 // now".
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ApprovalCard, McpConnectionView } from "../../src/contract/generated";
+import type {
+  ApprovalCard,
+  CardLifecycle,
+  FailedBefore,
+  McpConnectionView,
+} from "../../src/contract/generated";
 import type { Connector } from "../../src/renderer/api/connectors";
 import { failedBeforeOf, failedBeforeWords } from "../../src/renderer/app/approvals/failed-before";
 import { olderEngineOutcome } from "../../src/shared/older-engine-outcome";
@@ -55,7 +60,13 @@ const POST: ApprovalCard = {
 };
 
 const marked = <T extends ApprovalCard>(card: T, connectionId: string): T =>
-  ({ ...card, failed_before: { at: Date.now() / 1000 - 600, connection_id: connectionId } }) as T;
+  ({
+    ...card,
+    lifecycle: {
+      status: "pending",
+      failed_before: { at: Date.now() / 1000 - 600, connection_id: connectionId },
+    },
+  }) as T;
 
 const sayingNotWent = (card: ApprovalCard, notWent: string): ApprovalCard => {
   const outcome = olderEngineOutcome(card);
@@ -97,9 +108,17 @@ describe("the engine's mark on a card", () => {
   it("is read only on a waiting card", () => {
     const at = 1_700_000_000;
     const read = (
-      mark: ApprovalCard["failed_before"],
+      mark: FailedBefore | null | undefined,
       status: ApprovalCard["status"] = "pending",
-    ) => failedBeforeOf({ ...POST, status, failed_before: mark });
+    ) =>
+      failedBeforeOf({
+        ...POST,
+        status,
+        lifecycle:
+          status === "pending"
+            ? { status: "pending", failed_before: mark }
+            : ({ status } as CardLifecycle),
+      });
     expect(failedBeforeOf(POST)).toBeNull();
     expect(read(null)).toBeNull();
     expect(read({ at, connection_id: "connection-1" }, "failed")).toBeNull();
@@ -137,7 +156,8 @@ describe("the reminder's words", () => {
 
   it("says only the first sentence from connections read before the card came back", () => {
     const card = marked(sayingNotWent(POST, "Didn't post"), "c-slack");
-    const before = (card.failed_before?.at ?? 0) - 1;
+    const before =
+      (card.lifecycle.status === "pending" ? (card.lifecycle.failed_before?.at ?? 0) : 0) - 1;
     expect(failedBeforeWords(card, apps, { readAt: before })).toBe("This didn't post.");
   });
 });
@@ -381,7 +401,13 @@ describe("a returned held action through a custom connector", () => {
       "Company CRM is back. Allow once now runs it.",
     );
     expect(failedBeforeWords(returned, [], { readAt })).toBe("This failed.");
-    const stale = { ...back, readAt: (returned.failed_before?.at ?? 0) - 1 };
+    const stale = {
+      ...back,
+      readAt:
+        (returned.lifecycle.status === "pending"
+          ? (returned.lifecycle.failed_before?.at ?? 0)
+          : 0) - 1,
+    };
     expect(failedBeforeWords(returned, [], { readAt, customs: stale })).toBe("This failed.");
   });
 

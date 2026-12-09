@@ -43,8 +43,11 @@ function stuckCards(engine: FakeEngine, count = 3) {
       id: `card-${i}`,
       proposed_at: Date.now() / 1000 - 600 - i * 60,
       status: "failed" as const,
-      problem: "Gmail said the address bounced.",
-      stuck: true,
+      lifecycle: {
+        status: "failed" as const,
+        problem: "Gmail said the address bounced.",
+        stuck: true,
+      },
     };
     card.summary = `Email to sam${i}@globex.com: Pricing ${i}`;
     engine.cards.set(card.id, card);

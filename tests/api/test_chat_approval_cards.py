@@ -438,7 +438,7 @@ def test_a_card_raised_with_nobody_waiting_expires_after_30_minutes(
 
     _until(lambda: _card_now(rpc, card["id"])["status"] == "dismissed")
     expired = _card_now(rpc, card["id"])
-    assert "expired before anyone answered it" in (expired["problem"] or "")
+    assert "expired before anyone answered it" in (expired["lifecycle"]["problem"] or "")
     assert expired["outcome"]["state"] == "expired"
     assert expired["outcome"]["reason"] == {"kind": "expired", "waited": 1800}
     assert expired["outcome"]["detail"] == "No answer in 30 minutes, so Atlas didn't do this"
@@ -481,7 +481,9 @@ def test_a_held_action_atlas_proposed_itself_with_nobody_waiting_expires_after_3
     clock.now = clock.now + timedelta(minutes=31)
 
     _until(lambda: _card_now(rpc, card["id"])["status"] == "dismissed")
-    assert "expired before anyone answered it" in (_card_now(rpc, card["id"])["problem"] or "")
+    assert "expired before anyone answered it" in (
+        _card_now(rpc, card["id"])["lifecycle"]["problem"] or ""
+    )
 
 
 def test_a_card_in_the_users_own_turn_waits_as_long_as_they_need(

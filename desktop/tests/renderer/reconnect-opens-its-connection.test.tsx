@@ -132,8 +132,11 @@ describe("a lost connection's Reconnect", () => {
       summary: "Update the Acme account in Company CRM",
       heading: "Update the Acme account",
       status: "failed",
-      stuck: true,
-      problem: "Company CRM isn't letting Atlas in any more.",
+      lifecycle: {
+        status: "failed",
+        stuck: true,
+        problem: "Company CRM isn't letting Atlas in any more.",
+      },
       body: {
         kind: "tool.action",
         tool_action: { app: crm.name, lines: [{ label: "Account", value: "Acme" }] },

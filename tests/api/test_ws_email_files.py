@@ -138,7 +138,7 @@ def test_a_file_whose_chat_was_deleted_since_the_card_sends_nothing(
 
     done = commit(fake_openai, rpc, events)
 
-    assert (done["status"], done["problem"]) == (
+    assert (done["status"], done["lifecycle"]["problem"]) == (
         "failed",
         "prices.csv is gone: the chat it was sent in was deleted. Nothing was sent.",
     )
@@ -331,7 +331,7 @@ def test_a_file_atlas_made_that_changed_since_the_card_sends_nothing(
 
     done = commit(fake_openai, rpc, events)
 
-    assert (done["status"], done["problem"]) == (
+    assert (done["status"], done["lifecycle"]["problem"]) == (
         "failed",
         "Acme proposal.pdf changed since the card was made. Nothing was sent.",
     )

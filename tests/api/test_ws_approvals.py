@@ -70,7 +70,7 @@ def updates_until_settled(rpc: Rpc) -> list[Json]:
     while (
         not updates
         or updates[-1]["status"] in ("pending", "sending")
-        or updates[-1].get("checking")
+        or updates[-1]["lifecycle"].get("checking")
     ):
         event = rpc.event()
         if event["type"] == "approval.update":
@@ -219,7 +219,7 @@ def test_gmail_failing_on_its_own_side_may_have_sent_it(
     _, events = propose(fake_openai, rpc, TO_PRIYA)
     decide(rpc, card_of(events), "approve")
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether it went: check your Sent folder.",
     )
@@ -239,7 +239,7 @@ def test_a_card_whose_sending_breaks_ends_unknown_at_once(
         assert time.monotonic() < deadline, "the card stayed sending"
         time.sleep(0.02)
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether it went: check your Sent folder.",
     )
@@ -283,7 +283,7 @@ def test_sent_action_receipt_is_in_task_history(
     assert task["status"] == "completed"
     assert task["steps"][0]["status"] == "completed"
     assert done["status"] == "sent"
-    assert done["result_id"]
+    assert done["lifecycle"]["result_id"]
     assert len(fake_google.sent(ACCOUNT)) == 1
 
 
@@ -566,10 +566,10 @@ def test_a_card_says_when_the_users_yes_sent_it_on_its_way(
 ) -> None:
     _, events = propose(fake_openai, rpc, TO_PRIYA)
     waiting = card_of(events)
-    assert waiting["decided_at"] is None
+    assert waiting["lifecycle"].get("decided_at") is None
 
     approved = decide(rpc, waiting, "approve")
     sent = updates_until_settled(rpc)[-1]
 
     assert sent["status"] == "sent"
-    assert sent["decided_at"] == approved["decided_at"] is not None
+    assert sent["lifecycle"]["decided_at"] == approved["lifecycle"]["decided_at"] is not None

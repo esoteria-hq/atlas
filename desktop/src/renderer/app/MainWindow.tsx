@@ -39,6 +39,7 @@ import { EngineUpdateHold } from "./first-launch";
 import "./main-window.css";
 import { type Decide, DecideContext, type FetchPicture, PictureContext } from "./approvals";
 import { ApprovalsContext, createApprovals } from "../store/approvals";
+import { setAsideUntilOf } from "../../shared/card-outcome";
 import { toastSetAside } from "./cards/set-aside-toast";
 import { type AccountTimeZone, TIME_ZONE_KEY } from "../api/settings";
 import type { ApprovalCard, RunStatus } from "../../contract/generated";
@@ -90,7 +91,7 @@ export function MainWindow({
   const copied = usePageCopy(queries, shelf);
   const [sayBack] = useState(() => (card: ApprovalCard) => {
     const zone = queries.getQueryData<AccountTimeZone | null>(TIME_ZONE_KEY)?.name;
-    toastSetAside(card.set_aside_until ?? 0, zone, () =>
+    toastSetAside(setAsideUntilOf(card) ?? 0, zone, () =>
       engine.request("approval.decide", {
         approval_id: card.id,
         decision: "back_now",
@@ -221,7 +222,7 @@ export function MainWindow({
   );
   const decide: Decide = (...decision) =>
     void chatStores.chat.decide(...decision).then((card) => {
-      if (decision[1] === "not_now" && card?.set_aside_until) sayBack(card);
+      if (decision[1] === "not_now" && card && setAsideUntilOf(card)) sayBack(card);
     });
   if (!launched || !copied) return null;
 

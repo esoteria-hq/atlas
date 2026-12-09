@@ -10,8 +10,8 @@ interface FailedBeforeMark {
 
 /** The engine's mark, only on a card still waiting; else null. */
 export function failedBeforeOf(card: ApprovalCard): FailedBeforeMark | null {
-  const mark = card.failed_before;
-  if (card.status !== "pending" || !mark) return null;
+  if (card.lifecycle.status !== "pending" || !card.lifecycle.failed_before) return null;
+  const mark = card.lifecycle.failed_before;
   return { at: mark.at, connectionId: mark.connection_id };
 }
 

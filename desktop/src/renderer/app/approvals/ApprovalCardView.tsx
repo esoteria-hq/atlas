@@ -252,7 +252,7 @@ function useApprovalCard(part: CardPart, given: CardWorth | undefined, from?: Ca
   const { editing, setEditing, spoken } = voice;
   const waiting = card.status === "pending" && !setAside(card);
   useEditingHold(card.id, waiting && voice.edited);
-  const stuck = card.status === "failed" && !!card.stuck;
+  const stuck = card.lifecycle.status === "failed" && !!card.lifecycle.stuck;
   const lit = useLitCard() === card.id;
   const inLink = card.body.kind === "finance.buy" && card.body.purchase.provider === "link";
   const { off, kept: filesKept } = filesNow(card, voice, deciding || !!spoken);
@@ -514,7 +514,7 @@ function AsideOrStuckKeys({
   deciding: boolean;
   decide: (decision: ApprovalDecision) => void;
 }) {
-  const stuck = card.status === "failed" && !!card.stuck;
+  const stuck = card.lifecycle.status === "failed" && !!card.lifecycle.stuck;
   return (
     <>
       {card.status === "pending" && setAside(card) && (

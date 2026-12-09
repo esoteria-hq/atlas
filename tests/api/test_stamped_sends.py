@@ -147,7 +147,11 @@ def test_a_send_gmail_never_took_shows_not_sent_once_it_could_no_longer_land(
     _wait_for(lambda: _scans(fake_google) == 1)
     updates = [e["payload"]["card"] for e in rpc.received() if e["type"] == "approval.update"]
     checking = updates[-1]
-    assert (checking["status"], checking["checking"], checking["problem"]) == (
+    assert (
+        checking["status"],
+        checking["lifecycle"]["checking"],
+        checking["lifecycle"]["problem"],
+    ) == (
         "unknown",
         True,
         None,
@@ -157,7 +161,7 @@ def test_a_send_gmail_never_took_shows_not_sent_once_it_could_no_longer_land(
     clock.now += PAST_GMAILS_LAG
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "Atlas looked in your Sent folder and it isn't there, so it didn't go.",
     )
@@ -219,7 +223,9 @@ def test_try_again_soon_after_a_send_that_didnt_go_waits_until_the_last_try_coul
 
     decide(rpc, card, "try_again")
 
-    checking = _shown_when(rpc, session, card, lambda shown: bool(shown.get("checking")))
+    checking = _shown_when(
+        rpc, session, card, lambda shown: bool(shown["lifecycle"].get("checking"))
+    )
     assert checking["status"] == "sending"
     assert fake_google.sent(GMAIL) == []
     fake_google.mailbox(GMAIL).add(
@@ -266,7 +272,7 @@ def test_try_again_when_gmail_cant_say_whether_the_last_try_went_sends_nothing(
     decide(rpc, card, "try_again")
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "Atlas couldn't check whether the last try went, so it sent nothing this time. Try again"
         " in a moment.",
@@ -318,7 +324,7 @@ def test_a_lost_answer_gmail_then_cant_be_asked_about_still_asks_the_user(
     decide(rpc, card, "approve")
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether it went: check your Sent folder.",
     )
@@ -337,14 +343,14 @@ def test_an_outlook_send_whose_answer_was_lost_is_found_in_sent_items(
 
     settled = updates_until_settled(rpc)[-1]
     [sent] = fake_microsoft.mailbox(OUTLOOK).sent
-    assert (settled["status"], settled["result_id"]) == ("sent", sent.draft_id)
+    assert (settled["status"], settled["lifecycle"]["result_id"]) == ("sent", sent.draft_id)
     assert _stored(card).outcome == {"said": FOUND_IN_SENT}
 
 
 def _still_checking(rpc: Rpc, session: str, card: Json) -> bool:
     def settled() -> bool:
         shown = _shown(rpc, session, card)
-        return (shown["status"], shown["checking"]) != ("unknown", True)
+        return (shown["status"], shown["lifecycle"].get("checking")) != ("unknown", True)
 
     return quiet_for(1.5, settled)
 
@@ -421,7 +427,7 @@ def test_try_again_after_outlook_refused_a_send_waits_only_until_a_cut_off_send_
 
     decide(rpc, card, "try_again")
 
-    _shown_when(rpc, session, card, lambda shown: bool(shown.get("checking")))
+    _shown_when(rpc, session, card, lambda shown: bool(shown["lifecycle"].get("checking")))
     # Outlook refused the last try, so its Outbox holds nothing and Outlook's lag isn't waited out.
     clock.now += timedelta(minutes=2, seconds=30)
     settled = _shown_when(rpc, session, card, lambda shown: shown["status"] != "sending")
@@ -439,7 +445,7 @@ def test_a_google_meeting_whose_answer_was_lost_is_found_by_its_event_id(
     decide(rpc, card, "approve")
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["result_id"]) == ("sent", card["id"])
+    assert (settled["status"], settled["lifecycle"]["result_id"]) == ("sent", card["id"])
     [made] = fake_google.calendar(GMAIL).changes
     assert (made.method, made.event_id) == ("POST", card["id"])
     assert _stored(card).outcome == {"said": FOUND_ON_CALENDAR}
@@ -457,7 +463,7 @@ def test_an_outlook_meeting_whose_answer_was_lost_is_found_by_its_mark(
     settled = updates_until_settled(rpc)[-1]
     [(how, event_id, body)] = fake_microsoft.calendar(OUTLOOK).changes
     assert (how, body["transactionId"]) == ("POST", card["id"])
-    assert (settled["status"], settled["result_id"]) == ("sent", event_id)
+    assert (settled["status"], settled["lifecycle"]["result_id"]) == ("sent", event_id)
     assert _stored(card).outcome == {"said": FOUND_ON_CALENDAR}
 
 
@@ -564,7 +570,11 @@ def test_a_send_the_engine_stopped_during_shows_atlas_checking_until_it_could_no
         rpc = Rpc(socket)
         _wait_for(lambda: _scans(fake_google) == 1)
         shown = _shown(rpc, session, card)
-        assert (shown["status"], shown["checking"], shown["problem"]) == ("unknown", True, None)
+        assert (
+            shown["status"],
+            shown["lifecycle"]["checking"],
+            shown["lifecycle"]["problem"],
+        ) == ("unknown", True, None)
         [task] = rpc.call("task.list", {"session_id": session})["tasks"]
         assert task["wait_reason"] != "reconciliation"
         clock.now += PAST_GMAILS_LAG

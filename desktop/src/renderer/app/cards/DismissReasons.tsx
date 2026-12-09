@@ -75,7 +75,9 @@ export function ReasonPlace({ place, children }: { place: Place; children: React
   );
 }
 
-const dismissable = (card: ApprovalCard) => card.status === "pending" || !!card.stuck;
+const dismissable = (card: ApprovalCard) =>
+  card.lifecycle.status === "pending" ||
+  (card.lifecycle.status === "failed" && !!card.lifecycle.stuck);
 
 function DismissReasons({ asked }: { asked: Asking }) {
   const engine = useEngine();

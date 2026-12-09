@@ -51,14 +51,16 @@ export function AllowNextTime({
   onSave: () => void;
 }) {
   const [pressed, setPressed] = useState(false);
-  if (card.allow_next_time === "saved")
+  const allowNextTime =
+    card.lifecycle.status === "dismissed" ? card.lifecycle.allow_next_time : null;
+  if (allowNextTime === "saved")
     return (
       <Button size="sm" variant="ghost" disabled>
         <Icon name="check" size="s" />
         {SAVED_TO_ALLOW_RULES}
       </Button>
     );
-  if (card.allow_next_time !== "offered") return null;
+  if (allowNextTime !== "offered") return null;
   return (
     <>
       {pressed && !deciding && problem && (

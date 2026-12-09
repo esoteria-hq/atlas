@@ -30,8 +30,8 @@ const LINEAR: ApprovalCard = {
   click_only: true,
 };
 
-async function sent(card: ApprovalCard, link: string) {
-  return decided(card, "sent", null, link);
+async function sent(card: ApprovalCard, link: string, linkApp: string | null = null) {
+  return decided(card, "sent", null, link, linkApp);
 }
 
 async function decided(
@@ -39,9 +39,10 @@ async function decided(
   status: ApprovalCard["status"],
   problem: string | null,
   link: string | null,
+  linkApp: string | null = null,
 ) {
   const engine = await yesPressed(card);
-  await engineDoes(() => engine.settleCard(card.id, status, problem, link));
+  await engineDoes(() => engine.settleCard(card.id, status, problem, link, undefined, linkApp));
   return within(await screen.findByRole("region", { name: cardOf(card.summary) }));
 }
 
@@ -69,7 +70,7 @@ describe("after a yes", () => {
     ["HubSpot", { ...EMAIL, id: "card-crm" }, "https://app.hubspot.com/contacts/1/record/0-1/2"],
     ["Linear", LINEAR, "https://linear.app/northwind/issue/SALES-12"],
   ])("a sent card opens what it did in %s", async (app, card, link) => {
-    const shown = await sent({ ...card, link_app: app }, link);
+    const shown = await sent(card, link, app);
 
     const open = await shown.findByRole("link", { name: `Open in ${app}` });
     expect(open).toHaveAttribute("href", link);
@@ -77,10 +78,15 @@ describe("after a yes", () => {
   });
 
   it.each([
-    ["a link that isn't https", { ...EMAIL, link_app: "Gmail" }, "javascript:alert(1)"],
-    ["a card with no app to open in", EMAIL, "https://mail.google.com/mail/u/0/#all/thread-1"],
-  ])("says nothing to open for %s", async (_case, card, link) => {
-    const shown = await sent(card, link);
+    ["a link that isn't https", EMAIL, "javascript:alert(1)", "Gmail"],
+    [
+      "a card with no app to open in",
+      EMAIL,
+      "https://mail.google.com/mail/u/0/#all/thread-1",
+      null,
+    ],
+  ])("says nothing to open for %s", async (_case, card, link, app) => {
+    const shown = await sent(card, link, app);
     expect(shown.getByRole("status")).toHaveTextContent("Sent");
     expect(shown.queryByRole("link", { name: /^Open in/ })).toBeNull();
   });

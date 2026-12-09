@@ -17,9 +17,8 @@ const BASE: ApprovalCard = {
   account: "maya@northwind.io",
   summary: "Email to dana@acme.com: Following up on the pilot",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
   proposed_at: NOW,
   click_only: false,
@@ -235,7 +234,11 @@ describe("a paused card's Not now, once settled in a chat", () => {
     const decided = engine.cards.get("card-1");
     if (!decided) throw new Error("the engine holds no card-1");
     await engineDoes(() => {
-      const now: ApprovalCard = { ...decided, status: "dismissed", decided_by: "pressed" };
+      const now: ApprovalCard = {
+        ...decided,
+        status: "dismissed",
+        lifecycle: { status: "dismissed", decided_by: "pressed" },
+      };
       engine.publish(now.session_id, "approval.update", { card: structuredClone(now) });
     });
 

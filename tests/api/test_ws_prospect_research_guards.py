@@ -110,7 +110,7 @@ def test_clay_failing_on_its_side_as_a_run_starts_ends_unknown_with_where_to_che
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"].startswith(
+    assert updates[-1]["lifecycle"]["problem"].startswith(
         "Atlas can't tell whether Clay started researching 3 companies: the answer was lost."
         " Check the function's runs in Clay before asking again."
     )

@@ -102,8 +102,11 @@ describe("a Result opened on Home", () => {
       id: "card-stuck",
       proposed_at: Date.now() / 1000 - 600,
       status: "failed" as const,
-      problem: "Gmail said the address bounced.",
-      stuck: true,
+      lifecycle: {
+        status: "failed" as const,
+        problem: "Gmail said the address bounced.",
+        stuck: true,
+      },
     };
     await act(async () => engine.publish(stuck.session_id, "approval.request", { card: stuck }));
     await screen.findByRole("region", { name: "Stopping Atlas" });

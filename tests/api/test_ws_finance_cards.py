@@ -177,7 +177,7 @@ def test_an_expense_brex_no_longer_has_stops_the_card_and_nothing_is_written(
 
     settled = approved(fake_openai, rpc, events)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "Atlas couldn't read it again in Brex before changing it: Brex said: Expense ex-1 was not"
         " found. Nothing was changed.",
@@ -194,7 +194,7 @@ def test_an_expense_that_reads_empty_now_stops_the_card(
 
     settled = approved(fake_openai, rpc, events)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "Brex no longer has what the card changes, so nothing was changed.",
     )
@@ -210,7 +210,7 @@ def test_a_memo_someone_changed_since_the_card_stops_it_so_their_words_stay(
 
     settled = approved(fake_openai, rpc, events)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In Brex, its memo changed after the card was made, so nothing was changed. Ask Atlas for"
         " a new card.",
@@ -227,7 +227,7 @@ def test_brex_failing_on_its_side_mid_change_ends_unknown_with_where_to_check(
 
     settled = approved(fake_openai, rpc, events)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether Brex made the change: check it in Brex before asking again.",
     )
@@ -243,7 +243,7 @@ def test_brex_refusing_the_change_fails_the_card_in_its_words(
 
     settled = approved(fake_openai, rpc, events)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "Brex said: Memos can't be changed on a submitted expense. Nothing was changed.",
     )
@@ -275,7 +275,7 @@ def test_a_change_cut_off_by_a_restart_is_unknown_and_never_made_again(
 
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
-    assert (card["kind"], card["status"], card["problem"]) == (
+    assert (card["kind"], card["status"], card["lifecycle"]["problem"]) == (
         "finance.write",
         "unknown",
         "Atlas can't tell whether the change was made: check it in the app before asking again.",

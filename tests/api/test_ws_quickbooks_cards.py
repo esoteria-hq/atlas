@@ -140,7 +140,7 @@ def test_a_customer_whose_name_quickbooks_has_is_warned_of_and_refused_in_its_wo
     assert card["body"]["finance"]["warnings"] == [
         "QuickBooks already has a customer named acme (id 58): it won't make another of that name."
     ]
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "QuickBooks refused (400): Duplicate Name Exists Error: The name supplied already exists."
         " : Id=58 Nothing was changed.",
@@ -207,7 +207,7 @@ def test_an_invoice_for_a_customer_changed_meanwhile_is_stopped(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In QuickBooks, it changed after the card was made, so nothing was changed. Ask Atlas"
         " for a new card.",
@@ -270,7 +270,7 @@ def test_a_stale_synctoken_stops_the_email_card_without_sending(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In QuickBooks, it changed after the card was made, so nothing was changed. Ask Atlas"
         " for a new card.",
@@ -314,7 +314,7 @@ def test_quickbooks_failing_on_its_side_mid_change_ends_the_card_unknown(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether QuickBooks made the change: check it in QuickBooks before"
         " asking again.",

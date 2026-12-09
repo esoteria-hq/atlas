@@ -407,7 +407,10 @@ it("an approval card's set-aside toast has Undo, which brings the card back at o
     decision: "back_now",
     by: "pressed",
   });
-  expect(engine.cards.get(DRAFT.id)?.set_aside_until).toBeNull();
+  const draft = engine.cards.get(DRAFT.id);
+  expect(
+    draft?.lifecycle.status === "pending" ? draft.lifecycle.set_aside_until : undefined,
+  ).toBeNull();
   await waitFor(() => expect(screen.queryByRole("region", { name: "Set aside" })).toBeNull());
 });
 

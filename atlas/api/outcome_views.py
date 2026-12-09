@@ -3,6 +3,14 @@
 from dataclasses import dataclass
 
 from atlas.api.contracts.approval_bodies import EmailCardBody, MacAppCardBody, QuoteCardBody
+from atlas.api.contracts.approval_lifecycle import (
+    DismissedLifecycle,
+    FailedLifecycle,
+    PendingLifecycle,
+    SendingLifecycle,
+    SentLifecycle,
+    UnknownLifecycle,
+)
 from atlas.api.contracts.approval_quotes import SalesQuote
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.card_outcome import (
@@ -68,7 +76,7 @@ def outcome_view(view: ApprovalCard, decided: Outcome) -> CardOutcome:
         went=went_through(pressed),
         not_went=_failed_word(view, pressed),
     )
-    limited = view.rate_limited if view.status == "sending" else None
+    limited = view.lifecycle.rate_limited if isinstance(view.lifecycle, SendingLifecycle) else None
     line = _line(view, decided, yes)
     reason = (
         OutcomeRateLimited(
@@ -83,47 +91,49 @@ def outcome_view(view: ApprovalCard, decided: Outcome) -> CardOutcome:
 
 
 def _line(view: ApprovalCard, decided: Outcome, yes: YesForms) -> _Line:
-    status = view.status
-    if status == "pending":
-        return _Line("waiting", None)
-    if status == "sending" and view.rate_limited:
-        return _Line("working", None, f"{view.rate_limited.provider} is rate limiting.")
-    if view.checking:
-        return _Line("working", "Checking…", _checking_line(view))
-    if status == "sending":
-        return _Line("working", "Working…" if view.problem else f"{yes.under_way}…", view.problem)
-    if status == "unknown":
-        return _Line("cant_tell", "Couldn't confirm", view.problem or CANT_TELL)
-    if (
-        status == "sent"
-        and isinstance(view.body, QuoteCardBody)
-        and view.body.quote
-        and _quote_going(view.body.quote)
-    ):
+    match view.lifecycle:
+        case PendingLifecycle():
+            return _Line("waiting", None)
+        case SendingLifecycle(rate_limited=limited) if limited is not None:
+            return _Line("working", None, f"{limited.provider} is rate limiting.")
+        case SendingLifecycle(checking=True):
+            return _Line("working", "Checking…", _checking_line(view))
+        case SendingLifecycle(problem=problem):
+            return _Line("working", "Working…" if problem else f"{yes.under_way}…", problem)
+        case UnknownLifecycle(checking=True):
+            return _Line("working", "Checking…", _checking_line(view))
+        case UnknownLifecycle(problem=problem):
+            return _Line("cant_tell", "Couldn't confirm", problem or CANT_TELL)
+        case SentLifecycle() as sent:
+            return _sent_line(view, sent, yes)
+        case FailedLifecycle(stuck=stuck, problem=problem, stopped_on=stopped_on):
+            detail = None if stuck else _parts(problem, _rule_after_send(view))
+            return _Line("failed", yes.not_went, stopped_on or problem, detail)
+        case DismissedLifecycle() as dismissed:
+            return _closed(view, dismissed, decided)
+
+
+def _sent_line(view: ApprovalCard, sent: SentLifecycle, yes: YesForms) -> _Line:
+    if isinstance(view.body, QuoteCardBody) and view.body.quote and _quote_going(view.body.quote):
         return _Line("working", "Getting ready…" if view.body.quote.receipt else "Working…")
-    if status == "failed":
-        detail = None if view.stuck else _parts(view.problem, _rule_after_send(view))
-        return _Line("failed", yes.not_went, view.stopped_on or view.problem, detail)
-    if status == "sent":
-        return _went(view, yes)
-    return _closed(view, decided)
+    return _went(view, sent, yes)
 
 
-def _went(view: ApprovalCard, yes: YesForms) -> _Line:
+def _went(view: ApprovalCard, sent: SentLifecycle, yes: YesForms) -> _Line:
     accepted = (
-        f"{view.provider_accepted} accepted it · delivery not yet verified"
-        if view.provider_accepted
+        f"{sent.provider_accepted} accepted it · delivery not yet verified"
+        if sent.provider_accepted
         else None
     )
     app = view.body.mac_app.app if isinstance(view.body, MacAppCardBody) else None
     held = facts(view.kind).family == "held_action"
-    if app and view.always_allowed:
+    if app and sent.always_allowed:
         return _Line("went", "Always allowed", accepted, f"Turn {app} off in Settings")
     if app:
         return _Line("went", "Allowed", accepted, f"{app} for this request")
     if accepted:
         return _Line("went", "Sent", accepted, accepted)
-    if held and view.always_allowed:
+    if held and sent.always_allowed:
         return _Line("went", "Always allowed", None, view_of(view.kind).held.always_kept(view))
     if held and facts(view.kind).handed_on:
         return _Line("went", yes.went, None, view.summary)
@@ -135,9 +145,9 @@ def _went(view: ApprovalCard, yes: YesForms) -> _Line:
     return _Line("went", yes.went, None, _after_its_yes(view.summary, view.yes_word))
 
 
-def _closed(view: ApprovalCard, decided: Outcome) -> _Line:
+def _closed(view: ApprovalCard, dismissed: DismissedLifecycle, decided: Outcome) -> _Line:
     app = view.body.mac_app.app if isinstance(view.body, MacAppCardBody) else None
-    if app and view.decided_by:
+    if app and dismissed.decided_by:
         return _Line("denied", "Not allowed", None, f"Atlas won't use {app}")
     match decided.reason:
         case SentYourself(stage=stage):
@@ -155,7 +165,7 @@ def _closed(view: ApprovalCard, decided: Outcome) -> _Line:
         return _Line("denied", "Denied", None, "Atlas won't do this")
     if decided.state == "dismissed":
         return _Line("dismissed", "Dismissed", None, view.summary)
-    return _Line("withdrawn", "Withdrawn", None, view.problem or view.summary)
+    return _Line("withdrawn", "Withdrawn", None, dismissed.problem or view.summary)
 
 
 def _reason(reason: Reason | None) -> CardOutcomeReason | None:

@@ -14,9 +14,8 @@ const BUY: ApprovalCard = {
   account: "priya@acme.com",
   summary: "Buy SaaStr Annual 2027 ticket from SaaStr for $399.00 with your Ramp Agent Card",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "finance.buy",
     purchase: {

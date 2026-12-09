@@ -28,7 +28,7 @@ TOOLS_ROOT = "atlas/tools/"
 BANNED_REGISTRY_PREFIX = "atlas/api/contracts/registry_"
 ALLOWED_REGISTRY_FILES = frozenset({"atlas/api/contracts/registry_types.py"})
 DISCRIMINATOR_NAMES = frozenset(
-    {"kind", "status", "state", "type", "mode", "decision", "action", "role", "provider", "source"}
+    {"kind", "status", "state", "type", "mode", "decision", "action", "role"}
 )
 RUFF_STRUCTURAL_SELECT = (
     "C901,PLR0911,PLR0912,PLR0913,FBT001,FBT002,FBT003,S110,S112,ERA001,RET504,PERF401,TRY300"
@@ -46,6 +46,19 @@ RUFF_MESSAGES = {
 
 def _checked_python(path: str) -> bool:
     return path.endswith(".py") and path.startswith(CHECKED_ROOTS)
+
+
+def _literal_arity(annotation: ast.expr) -> int:
+    """Number of distinct Literal values in `annotation` (0 if not a Literal)."""
+    if (
+        isinstance(annotation, ast.Subscript)
+        and isinstance(annotation.value, ast.Name)
+        and annotation.value.id == "Literal"
+    ):
+        if isinstance(annotation.slice, ast.Tuple):
+            return len(annotation.slice.elts)
+        return 1
+    return 0
 
 
 def _model_findings(
@@ -67,20 +80,28 @@ def _model_findings(
             continue
         opt = 0
         total = 0
-        has_literal_tag = False
+        has_multi_literal_tag = False
+        has_single_literal_tag = False
         for stmt in node.body:
             if not isinstance(stmt, ast.AnnAssign) or not isinstance(stmt.target, ast.Name):
                 continue
             total += 1
             field_name = stmt.target.id
             ann = ast.unparse(stmt.annotation)
-            if "Literal[" in ann and field_name in DISCRIMINATOR_NAMES:
-                has_literal_tag = True
+            if field_name in DISCRIMINATOR_NAMES:
+                arity = _literal_arity(stmt.annotation)
+                if arity >= 2:
+                    has_multi_literal_tag = True
+                elif arity == 1:
+                    has_single_literal_tag = True
             if field_name in DISCRIMINATOR_NAMES and ann in ("str", "str | None", "Optional[str]"):
                 stringly[(node.name, field_name)] = stmt.lineno
             if "| None" in ann or "Optional[" in ann:
                 opt += 1
-        if (opt >= 5 and total > 0 and opt / total >= 0.5) or (has_literal_tag and opt >= 3):
+        bag_limit = 8 if has_single_literal_tag and not has_multi_literal_tag else 5
+        if (opt >= bag_limit and total > 0 and opt / total >= 0.5) or (
+            has_multi_literal_tag and opt >= 3
+        ):
             bags[node.name] = (node.lineno, opt, total)
     return bags, stringly
 

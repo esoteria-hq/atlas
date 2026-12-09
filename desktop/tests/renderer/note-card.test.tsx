@@ -12,9 +12,8 @@ const ADDITION: ApprovalCard = {
   account: "Rowan's MacBook Pro",
   summary: "Add to “Acme call” in Notes",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "notes.append",
     note: {

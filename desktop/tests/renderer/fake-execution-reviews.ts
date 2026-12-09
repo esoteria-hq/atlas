@@ -10,9 +10,8 @@ export const PRICING_DRAFT: ApprovalCard = {
   account: "rep@acme.com",
   summary: "Email to priya@acme.com: Pricing",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "email.send",
     email: {

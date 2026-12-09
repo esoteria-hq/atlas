@@ -18,9 +18,8 @@ const DRAFT: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to sam@acme.com: Follow-up",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "email.send",
     email: {

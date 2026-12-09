@@ -110,7 +110,7 @@ def test_a_mac_that_goes_away_mid_change_leaves_it_uncertain_and_stops_the_run(
         mac.next_ask()
     done = updates_until_settled(rpc)[-1]
     assert done["status"] == "unknown"
-    assert "may or may not" in done["problem"]
+    assert "may or may not" in done["lifecycle"]["problem"]
     [task] = rpc.call("task.list", {"session_id": card["session_id"]})["tasks"]
     assert task["wait_reason"] == "reconciliation"
 

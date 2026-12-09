@@ -128,7 +128,7 @@ def test_approve_runs_the_exact_call_once_and_records_what_came_back_and_the_cre
         "credits_spent": 1.0,
         "balance": 2379.0,
     }
-    assert updates[-1]["problem"] is None
+    assert updates[-1]["lifecycle"].get("problem") is None
     assert fake_openai.asked_nothing_new_since(requests_before)
 
 
@@ -272,7 +272,7 @@ def test_hunter_refusing_fails_the_card_in_its_words_with_nothing_spent(
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Hunter said: You don't have enough credits for this request. No credits were spent."
     )
     assert updates[-1]["body"]["app_action"]["outcome"]["answer"] is None
@@ -290,7 +290,7 @@ def test_a_call_cut_off_or_failing_on_hunters_side_ends_unknown_and_is_never_tri
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Atlas can't tell whether Hunter ran Email-Finder: check your credit usage in Hunter"
         " before asking again."
     )
@@ -316,7 +316,7 @@ def test_a_call_cut_off_by_a_restart_is_unknown_and_never_run_again(
 
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
-    assert (card["kind"], card["status"], card["problem"]) == (
+    assert (card["kind"], card["status"], card["lifecycle"]["problem"]) == (
         "credits.spend",
         "unknown",
         "Atlas can't tell how many credits were spent: check your credit usage in the app"

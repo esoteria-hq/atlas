@@ -723,7 +723,7 @@ def test_a_linear_issue_needing_approval_waits_for_its_exact_card(
     decide(rpc, card, "approve")
     created = updates_until_settled(rpc)[-1]
     assert created["status"] == "sent"
-    assert (created["link"], created["link_app"]) == (
+    assert (created["lifecycle"]["link"], created["lifecycle"]["link_app"]) == (
         "https://linear.app/acme/issue/ENG-43",
         "Linear",
     )

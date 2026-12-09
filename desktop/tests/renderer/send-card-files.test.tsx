@@ -45,9 +45,8 @@ const CARD: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to sam@acme.com: Price list",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: { kind: "email.send", email: EMAIL },
   proposed_at: 1_791_558_000,
   click_only: false,
@@ -248,7 +247,7 @@ describe("an email card's files", () => {
   });
 
   it("a decided card shows the files it went with and no ✕", async () => {
-    await proposed(new FakeEngine(), { ...CARD, status: "sent" });
+    await proposed(new FakeEngine(), { ...CARD, status: "sent", lifecycle: { status: "sent" } });
     await openSettled(card(CARD));
 
     const attached = within(card(CARD)).getByRole("list", { name: "Attached" });

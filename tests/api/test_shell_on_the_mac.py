@@ -166,7 +166,7 @@ def test_a_command_nobody_allows_in_10_minutes_expires_and_nothing_runs(
         for c in rpc.call("approval.list", {"include_recent": True})["cards"]
         if c["id"] == card["id"]
     ]
-    assert "went unanswered, so nothing ran" in gone["problem"]
+    assert "went unanswered, so nothing ran" in gone["lifecycle"]["problem"]
     assert gone["outcome"]["reason"] == {"kind": "expired", "waited": 600}
     assert gone["outcome"]["detail"] == "No answer in 10 minutes, so nothing ran"
 

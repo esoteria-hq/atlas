@@ -142,7 +142,7 @@ def test_a_contact_whose_name_xero_has_is_warned_of_and_refused_in_its_words(
     assert card["body"]["finance"]["warnings"] == [
         "Xero already has a contact named acme: it won't make another of that name."
     ]
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "Xero refused (400): The contact name acme is already assigned to another contact. The"
         " contact name must be unique across all active contacts. Nothing was changed.",
@@ -229,7 +229,7 @@ def test_an_invoice_for_a_contact_archived_meanwhile_is_stopped(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In Xero, it changed after the card was made, so nothing"
         " was changed. Ask Atlas for a new card.",
@@ -271,7 +271,7 @@ def test_an_invoice_changed_in_xero_since_the_card_stops_the_email(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In Xero, it changed after the card was made, so nothing was changed. Ask Atlas for a"
         " new card.",
@@ -318,7 +318,7 @@ def test_xero_failing_on_its_side_mid_change_ends_the_card_unknown(
 
     settled = approved(rpc, card)
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether Xero made the change: check it in Xero before asking again.",
     )

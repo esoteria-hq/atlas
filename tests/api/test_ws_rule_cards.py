@@ -291,7 +291,7 @@ def test_an_update_card_into_another_rules_words_in_other_capitals_leaves_that_r
     )
     settled = press(fake_openai, rpc, card, "approve")
 
-    assert (settled["status"], settled["result_id"]) == ("sent", kept.id)
+    assert (settled["status"], settled["lifecycle"]["result_id"]) == ("sent", kept.id)
     rules = rpc.call("auto_review.read")["allow_automatically"]
     assert [(each["id"], each["text"]) for each in rules] == [(kept.id, FOLLOW_UPS)]
 
@@ -308,7 +308,10 @@ def test_a_rule_removed_before_the_click_fails_saying_so_and_changes_nothing(
     settled = press(fake_openai, rpc, card, "approve")
 
     assert settled["status"] == "failed"
-    assert settled["problem"] == "That rule is no longer in Settings, so nothing was changed."
+    assert (
+        settled["lifecycle"]["problem"]
+        == "That rule is no longer in Settings, so nothing was changed."
+    )
 
 
 def test_reading_the_rules_gives_their_ids_and_makes_no_card(
@@ -432,7 +435,7 @@ def test_a_list_filled_before_the_click_fails_saying_so_and_saves_nothing(
     settled = press(fake_openai, rpc, card, "approve")
 
     assert settled["status"] == "failed"
-    assert settled["problem"] == (
+    assert settled["lifecycle"]["problem"] == (
         "You already have 50 Ask first rules, the most there can be. Remove or reword one first."
     )
     assert CLIENTS not in [rule["text"] for rule in rpc.call("auto_review.read")["ask_first"]]

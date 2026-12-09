@@ -52,7 +52,11 @@ export class FakeRevisions {
         const revised = this.rewrite(structuredClone(started), params.words);
         if (!revised) return refuse(failure(UNCHANGED, card));
         this.before.set(card.id, structuredClone(started));
-        this.changed({ ...revised, edited: true, status: "pending" }, answer);
+        const lifecycle =
+          revised.lifecycle.status === "pending"
+            ? revised.lifecycle
+            : { status: "pending" as const };
+        this.changed({ ...revised, edited: true, status: "pending", lifecycle }, answer);
       });
     },
     "approval.revise_undo": ({ approval_id }, { answer, refuse }) => {

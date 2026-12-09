@@ -65,8 +65,10 @@ def test_lost_slack_seed_is_turned_back_at_the_provider_and_raises_its_real_conn
         ("Slack to #deals: Globex renewal note", "pending"),
     }
     [returned] = [card for card in targets if card["id"] == result["returned_id"]]
-    assert returned["failed_before"]["connection_id"] == connection["id"]
-    assert [card["failed_before"] for card in targets if card["id"] != returned["id"]] == [None]
+    assert returned["lifecycle"]["failed_before"]["connection_id"] == connection["id"]
+    assert [
+        card["lifecycle"]["failed_before"] for card in targets if card["id"] != returned["id"]
+    ] == [None]
     with closing(connect()) as database:
         stored = [approvals.find_card(database, card["id"]) for card in targets]
         assert {card.connection_id for card in stored if card} == {connection["id"]}
@@ -129,7 +131,7 @@ def test_lost_slack_reconnect_brings_the_same_connection_back_and_a_fresh_yes_po
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
         return next(card for card in cards if card["id"] == result["returned_id"])
 
-    assert returned()["failed_before"]["connection_id"] == result["connection_id"]
+    assert returned()["lifecycle"]["failed_before"]["connection_id"] == result["connection_id"]
     rpc.call(
         "approval.decide",
         {
@@ -172,8 +174,8 @@ def test_lost_slack_chat_seed_drafts_in_a_chat_whose_send_is_turned_back_under_a
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
         return next(each for each in cards if each["id"] == card["id"])
 
-    until(lambda: now()["status"] == "pending" and now()["failed_before"] is not None)
-    assert now()["failed_before"]["connection_id"] == result["connection_id"]
+    until(lambda: now()["status"] == "pending" and now()["lifecycle"]["failed_before"] is not None)
+    assert now()["lifecycle"]["failed_before"]["connection_id"] == result["connection_id"]
     [asked] = rpc.call("connect_card.list", {"session_id": session_id})["cards"]
     assert (asked["connector"], asked["state"]) == ("slack", "waiting")
     assert fake_slack.content(WORKSPACE).posts == []

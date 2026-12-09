@@ -49,7 +49,10 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
             block={body.auto_review}
             pausedBy={card.paused_by_rule}
             waiting={waiting}
-            added={card.always_allowed === true}
+            added={
+              (card.lifecycle.status === "sending" || card.lifecycle.status === "sent") &&
+              card.lifecycle.always_allowed === true
+            }
           />
         ),
         editor: null,

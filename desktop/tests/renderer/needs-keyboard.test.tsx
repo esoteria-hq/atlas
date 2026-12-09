@@ -19,9 +19,8 @@ const INVITE: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Invite priya@acme.com: Intro call",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "calendar.change",
     calendar: {

@@ -54,27 +54,33 @@ export class FakeCardAttention {
   constructor(private readonly engine: FakeEngine) {}
 
   static aside(
-    card: { set_aside_until?: number | null } | { disposition: ExecutionDisposition },
+    card: Pick<ApprovalCard, "lifecycle"> | { disposition: ExecutionDisposition },
   ): boolean {
     const until =
       "disposition" in card
         ? card.disposition.kind === "set_aside"
           ? card.disposition.until
           : null
-        : card.set_aside_until;
+        : card.lifecycle.status === "pending" || card.lifecycle.status === "failed"
+          ? card.lifecycle.set_aside_until
+          : null;
     return !!until && until > Date.now() / 1000;
   }
 
   /** `approval.decide {decision: "not_now"}`: the waiting card is set aside, still waiting. */
   notNow(card: ApprovalCard): ApprovalCard {
-    card.set_aside_until = nextMorning();
+    if (card.lifecycle.status === "pending" || card.lifecycle.status === "failed") {
+      card.lifecycle = { ...card.lifecycle, set_aside_until: nextMorning() };
+    }
     this.changed(card);
     return structuredClone(card);
   }
 
   /** `approval.decide {decision: "back_now"}`: the card set aside waits again at once. */
   backNow(card: ApprovalCard): ApprovalCard {
-    card.set_aside_until = null;
+    if (card.lifecycle.status === "pending" || card.lifecycle.status === "failed") {
+      card.lifecycle = { ...card.lifecycle, set_aside_until: null };
+    }
     this.changed(card);
     return structuredClone(card);
   }
@@ -85,8 +91,12 @@ export class FakeCardAttention {
       if (work.disposition.kind === "set_aside") work.disposition = { kind: "active" };
     }
     for (const card of this.engine.cards.values()) {
-      if (!card.set_aside_until) continue;
-      card.set_aside_until = null;
+      if (
+        (card.lifecycle.status !== "pending" && card.lifecycle.status !== "failed") ||
+        !card.lifecycle.set_aside_until
+      )
+        continue;
+      card.lifecycle = { ...card.lifecycle, set_aside_until: null };
       this.changed(card);
     }
   }
@@ -123,6 +133,7 @@ export class FakeCardAttention {
       const card = this.engine.cards.get(review.id);
       if (card?.status !== "pending") continue;
       card.status = "dismissed";
+      card.lifecycle = { status: "dismissed" };
       this.dismissedApproval(card, id);
       this.changed(card);
     }
@@ -145,6 +156,7 @@ export class FakeCardAttention {
     const card = this.engine.cards.get(id);
     if (card) {
       card.status = "pending";
+      card.lifecycle = { status: "pending" };
       this.changed(card);
     }
     return null;

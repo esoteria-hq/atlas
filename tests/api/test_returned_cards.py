@@ -71,9 +71,10 @@ def test_a_send_slack_signed_atlas_out_of_waits_again_marked_with_its_connection
 
     back = turned_back(rpc, card)
 
-    assert back["failed_before"]["connection_id"] == slack(rpc)["id"]
-    assert back["failed_before"]["at"] > 0
-    assert (back["problem"], back["stuck"]) == (None, False)
+    assert back["lifecycle"]["failed_before"]["connection_id"] == slack(rpc)["id"]
+    assert back["lifecycle"]["failed_before"]["at"] > 0
+    assert back["lifecycle"].get("problem") is None
+    assert "stuck" not in back["lifecycle"]
     assert slack(rpc)["state"] == "needs_reconnect"
     assert posted(fake_slack) == []
     assert len(fake_openai.requests) == asked
@@ -149,7 +150,7 @@ def test_after_reconnecting_a_fresh_yes_sends_it_once(
     decide(rpc, back, "approve")
     assert ended(rpc, card)["status"] == "sent"
     assert posted(fake_slack) == ["Acme signs Thursday."]
-    assert listed(rpc, card["id"])["failed_before"] is None
+    assert listed(rpc, card["id"])["lifecycle"].get("failed_before") is None
 
 
 def test_a_returned_cards_confirmed_spoken_yes_is_spent_and_a_fresh_one_is_asked_again(

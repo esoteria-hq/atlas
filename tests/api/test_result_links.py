@@ -37,11 +37,11 @@ def _approved(rpc: Rpc, fake_openai: FakeOpenAI, tool: str, arguments: Json) -> 
 def test_a_sent_gmail_links_to_its_thread_in_gmail(
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
-    connect_google(rpc, browser, fake_google, "rep@acme.com")
-    sent = _approved(rpc, fake_openai, "email_send", {"account": "rep@acme.com", **_TO_PRIYA})
-    assert (sent["status"], sent["link_app"]) == ("sent", "Gmail")
-    assert sent["link"] == (
-        f"https://mail.google.com/mail/?authuser=rep%40acme.com#all/{sent['result_id']}"
+    connect_google(rpc, browser, fake_google, "user@acme.com")
+    sent = _approved(rpc, fake_openai, "email_send", {"account": "user@acme.com", **_TO_PRIYA})
+    assert (sent["status"], sent["lifecycle"]["link_app"]) == ("sent", "Gmail")
+    assert sent["lifecycle"]["link"] == (
+        f"https://mail.google.com/mail/?authuser=user%40acme.com#all/{sent['lifecycle']['result_id']}"
     )
 
 
@@ -50,9 +50,9 @@ def test_a_sent_outlook_email_links_where_outlook_says_it_opens(
 ) -> None:
     connect_microsoft(rpc, browser, fake_microsoft, "rep@northwind.io")
     sent = _approved(rpc, fake_openai, "email_send", {"account": "rep@northwind.io", **_TO_PRIYA})
-    assert (sent["status"], sent["link_app"]) == ("sent", "Outlook")
-    assert sent["link"] == (
-        f"https://outlook.office365.com/owa/?ItemID={sent['result_id']}&exvsurl=1"
+    assert (sent["status"], sent["lifecycle"]["link_app"]) == ("sent", "Outlook")
+    assert sent["lifecycle"]["link"] == (
+        f"https://outlook.office365.com/owa/?ItemID={sent['lifecycle']['result_id']}&exvsurl=1"
     )
 
 
@@ -72,5 +72,7 @@ def test_a_booked_meeting_links_to_its_event_in_the_calendar(
             "attendees": ["priya@acme.com"],
         },
     )
-    assert (booked["status"], booked["link_app"]) == ("sent", "Google Calendar")
-    assert booked["link"] == (f"https://www.google.com/calendar/event?eid={booked['result_id']}")
+    assert (booked["status"], booked["lifecycle"]["link_app"]) == ("sent", "Google Calendar")
+    assert booked["lifecycle"]["link"] == (
+        f"https://www.google.com/calendar/event?eid={booked['lifecycle']['result_id']}"
+    )

@@ -33,7 +33,7 @@ def approve_campaign_action(
         return {
             **(prepared or {}),
             "status": "uncertain",
-            "error": done["problem"],
+            "error": done["lifecycle"]["problem"],
             "uncertain": True,
         }
     after_the_wake(rpc, session_id)

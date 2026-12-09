@@ -5,6 +5,7 @@ import {
   type AppActionOutcome,
   type AppLaunchOutcome,
   type ApprovalCard,
+  type CardLifecycle,
   type CardOutcome,
   type ApprovalDecideResult,
   type ApprovalEdits,
@@ -202,15 +203,22 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     link: string | null = null,
     /** When the user's yes sent it on its way, in seconds; as approved when not given. */
     decidedAt?: number,
+    linkApp: string | null = null,
   ): void {
     const card = this.cards.get(id);
     if (!card) throw new Error(`no card ${id}`);
-    Object.assign(card, { status, problem, link, stuck: status === "failed" });
+    card.status = status;
+    card.lifecycle = transitionLifecycle(card.lifecycle, status, {
+      problem,
+      link,
+      linkApp,
+      decidedAt,
+      stuck: status === "failed",
+    });
     if (card.draft_rule_outcome === "on_send" && status !== "sending") {
       if (status === "sent") this.keepAllowRule(card);
       card.draft_rule_outcome = status === "sent" ? "added" : "not_sent";
     }
-    if (decidedAt !== undefined) card.decided_at = decidedAt;
     this.updated(card);
   }
 
@@ -237,7 +245,13 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     const card = this.cards.get(id);
     if (!card) throw new Error(`no card ${id}`);
     this.kept.set(id, { drafts: { mailbox }, ending: null });
-    Object.assign(card, { status: "dismissed", decided_by: "pressed", problem: null });
+    card.status = "dismissed";
+    card.lifecycle = {
+      status: "dismissed",
+      ...(card.lifecycle.status !== "pending" ? { decided_at: card.lifecycle.decided_at } : {}),
+      decided_by: "pressed",
+      problem: null,
+    };
     this.updated(card);
   }
 
@@ -245,7 +259,13 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
     const card = this.cards.get(id);
     if (!card) throw new Error(`no card ${id}`);
     this.kept.set(id, kept);
-    Object.assign(card, { status: "dismissed", decided_by: null, problem: null });
+    card.status = "dismissed";
+    card.lifecycle = {
+      status: "dismissed",
+      ...(card.lifecycle.status !== "pending" ? { decided_at: card.lifecycle.decided_at } : {}),
+      decided_by: null,
+      problem: null,
+    };
     this.updated(card);
   }
 
@@ -254,7 +274,16 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
   rateLimit(id: string, provider: string, retryAt: number): void {
     const card = this.cards.get(id);
     if (!card) throw new Error(`no card ${id}`);
-    Object.assign(card, { status: "sending", rate_limited: { provider, retry_at: retryAt } });
+    const prev = card.lifecycle;
+    card.status = "sending";
+    card.lifecycle = {
+      ...(prev.status === "sending" ? prev : {}),
+      status: "sending",
+      ...(prev.status !== "pending"
+        ? { decided_at: prev.decided_at, decided_by: prev.decided_by }
+        : {}),
+      rate_limited: { provider, retry_at: retryAt },
+    };
     this.updated(card);
   }
 
@@ -309,7 +338,8 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
   ): void {
     const card = this.cards.get(id);
     if (card?.body.kind !== "finance.buy") throw new Error(`no purchase card ${id}`);
-    Object.assign(card, { status, problem });
+    card.status = status;
+    card.lifecycle = transitionLifecycle(card.lifecycle, status, { problem });
     Object.assign(card.body.purchase, changes);
     this.updated(card);
   }
@@ -332,7 +362,9 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       answer({
         cards: [...this.cards.values()]
           .filter((card) => {
-            const waits = card.status === "pending" || (card.status === "failed" && !!card.stuck);
+            const waits =
+              card.status === "pending" ||
+              (card.lifecycle.status === "failed" && !!card.lifecycle.stuck);
             if (set_aside) return waits && FakeCardAttention.aside(card);
             if (FakeCardAttention.aside(card)) return false;
             return waits || (!!include_recent && card.status !== "pending");
@@ -370,14 +402,19 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
           code: RPC_ERROR_CODES.INVALID_PARAMS,
           message: `No approval card '${approval_id}'.`,
         });
-      if (card.status === "failed" && card.stuck && decision !== "approve") {
+      if (card.lifecycle.status === "failed" && card.lifecycle.stuck && decision !== "approve") {
         if (decision === "try_again") {
           const unsigned = this.passkeys.refusal(card, params.passkey);
           if (unsigned) return refuse(unsigned);
         }
-        if (decision === "try_again") Object.assign(card, { status: "sending", problem: null });
-        else this.attention.failedOff.add(card.id);
-        card.stuck = false;
+        if (decision === "try_again") {
+          const { decided_at, decided_by } = card.lifecycle;
+          card.status = "sending";
+          card.lifecycle = { status: "sending", decided_at, decided_by, problem: null };
+        } else {
+          this.attention.failedOff.add(card.id);
+          card.lifecycle = { ...card.lifecycle, stuck: false };
+        }
         answer({ card: structuredClone(card) });
         return this.updated(card);
       }
@@ -387,12 +424,12 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
             code: RPC_ERROR_CODES.NEEDS_A_CLICK,
             message: CARD_REFUSALS.needsAClick,
           });
-        if (card.allow_next_time !== "offered")
+        if (card.lifecycle.status !== "dismissed" || card.lifecycle.allow_next_time !== "offered")
           return refuse({
             code: RPC_ERROR_CODES.INVALID_PARAMS,
             message: CARD_REFUSALS.notOffered,
           });
-        card.allow_next_time = "saved";
+        card.lifecycle = { ...card.lifecycle, allow_next_time: "saved" };
         answer({ card: structuredClone(card) });
         return this.updated(card);
       }
@@ -407,9 +444,17 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
       if (decision === "not_now") return answer({ card: this.attention.notNow(card) });
       if (decision === "back_now") return answer({ card: this.attention.backNow(card) });
       this.applyEdits(card, edits);
-      card.status = decision === "approve" || decision === "always_allow" ? "sending" : "dismissed";
-      card.decided_at = Date.now() / 1000;
-      card.decided_by = by ?? "pressed";
+      const nextStatus =
+        decision === "approve" || decision === "always_allow" ? "sending" : "dismissed";
+      card.status = nextStatus;
+      card.lifecycle = {
+        status: nextStatus,
+        decided_at: Date.now() / 1000,
+        decided_by: by ?? "pressed",
+        ...(nextStatus === "sending" && decision === "always_allow"
+          ? { always_allowed: true }
+          : {}),
+      };
       if (decision === "dismiss") this.attention.dismissedApproval(card);
       if (decision === "do_it_myself") this.handOvers.set(card.session_id, card.id);
       answer({ card: structuredClone(card) });
@@ -432,11 +477,13 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
           left.push({ approval_id, problem: "This one isn't in the group any more." });
           continue;
         }
-        Object.assign(card, {
-          status: decision === "approve" ? "sending" : "dismissed",
+        const nextStatus = decision === "approve" ? "sending" : "dismissed";
+        card.status = nextStatus;
+        card.lifecycle = {
+          status: nextStatus,
           decided_at: Date.now() / 1000,
           decided_by: "pressed",
-        });
+        };
         if (decision === "dismiss") this.attention.dismissedApproval(card);
         decided.push(structuredClone(card));
         this.updated(card);
@@ -546,9 +593,75 @@ export abstract class FakeApprovalCardsEngine extends FakeConnectionsEngine {
         ? (card.body as unknown as Record<string, object | undefined>)[part]
         : undefined;
     if (!card || !settled) throw new Error(`no ${part.replace("_", " ")} card ${id}`);
-    Object.assign(card, { status, problem });
+    card.status = status;
+    card.lifecycle = transitionLifecycle(card.lifecycle, status, { problem });
     Object.assign(settled, outcome);
     this.updated(card);
+  }
+}
+
+function transitionLifecycle(
+  prev: CardLifecycle,
+  status: ApprovalStatus,
+  options: {
+    problem?: string | null;
+    link?: string | null;
+    linkApp?: string | null;
+    decidedAt?: number;
+    stuck?: boolean;
+  },
+): CardLifecycle {
+  const decided_at =
+    options.decidedAt !== undefined
+      ? options.decidedAt
+      : prev.status !== "pending"
+        ? prev.decided_at
+        : undefined;
+  const decided_by = prev.status !== "pending" ? prev.decided_by : undefined;
+  const always_allowed =
+    prev.status === "sending" || prev.status === "sent" ? prev.always_allowed : undefined;
+  switch (status) {
+    case "pending":
+      return { status: "pending" };
+    case "sending":
+      return {
+        status: "sending",
+        decided_at,
+        decided_by,
+        problem: options.problem ?? null,
+        always_allowed,
+      };
+    case "sent":
+      return {
+        status: "sent",
+        decided_at,
+        decided_by,
+        link: options.link ?? (prev.status === "sent" ? prev.link : null),
+        link_app: options.linkApp ?? (prev.status === "sent" ? prev.link_app : null),
+        always_allowed,
+      };
+    case "failed":
+      return {
+        status: "failed",
+        decided_at,
+        decided_by,
+        problem: options.problem ?? null,
+        stuck: options.stuck ?? (prev.status === "failed" ? prev.stuck : undefined),
+      };
+    case "unknown":
+      return {
+        status: "unknown",
+        decided_at,
+        decided_by,
+        problem: options.problem ?? null,
+      };
+    case "dismissed":
+      return {
+        status: "dismissed",
+        decided_at,
+        decided_by,
+        problem: options.problem ?? null,
+      };
   }
 }
 
@@ -563,6 +676,9 @@ function isCardOnTheWire(value: unknown): value is OutcomeCard & { id: string } 
     typeof value.yes_word === "string" &&
     "status" in value &&
     typeof value.status === "string" &&
+    "lifecycle" in value &&
+    typeof value.lifecycle === "object" &&
+    value.lifecycle !== null &&
     "kind" in value &&
     "summary" in value
   );

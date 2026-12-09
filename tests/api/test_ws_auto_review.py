@@ -252,7 +252,7 @@ def test_always_allow_requires_a_click_before_saving_or_running(
     assert refused.value.code == error_code
     assert rpc.call("auto_review.read")["allow_automatically"] == []
     [waiting] = rpc.call("approval.list")["cards"]
-    assert (waiting["id"], waiting["status"], waiting["decided_by"]) == (
+    assert (waiting["id"], waiting["status"], waiting["lifecycle"].get("decided_by")) == (
         card["id"],
         "pending",
         None,
@@ -261,7 +261,7 @@ def test_always_allow_requires_a_click_before_saving_or_running(
 
     approve_spoken(rpc, card)
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["decided_by"]) == ("sent", "spoken")
+    assert (settled["status"], settled["lifecycle"]["decided_by"]) == ("sent", "spoken")
     assert len(fake_hubspot.writes) == 1
     assert rpc.call("auto_review.read")["allow_automatically"] == []
 

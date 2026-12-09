@@ -112,8 +112,13 @@ describe("an open letter's chip", () => {
 });
 
 describe("a card group and a returned card", () => {
-  const returned = (card: ApprovalCard): ApprovalCard =>
-    ({ ...card, failed_before: { at: NOW - 600, connection_id: "connection-1" } }) as ApprovalCard;
+  const returned = (card: ApprovalCard): ApprovalCard => ({
+    ...card,
+    lifecycle: {
+      status: "pending",
+      failed_before: { at: NOW - 600, connection_id: "connection-1" },
+    },
+  });
   const parts = (cards: ApprovalCard[]) => cards.map((card) => waitingPart(card));
   const [priya, sam, dana] = FOLLOW_UPS as [ApprovalCard, ApprovalCard, ApprovalCard];
 

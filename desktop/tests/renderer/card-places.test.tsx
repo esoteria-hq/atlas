@@ -37,9 +37,8 @@ const BASE: ApprovalCard = {
   account: "rowan@example.com",
   summary: "",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
   value: GROW,
   proposed_at: Date.UTC(2026, 10, 2, 14, 14) / 1000,
@@ -488,8 +487,7 @@ describe("a stuck approval card", () => {
   const stuck = (card: ApprovalCard): ApprovalCard => ({
     ...card,
     status: "failed",
-    stuck: true,
-    problem: "Gmail refused it.",
+    lifecycle: { status: "failed", stuck: true, problem: "Gmail refused it." },
   });
   const email = KINDS.email?.card ?? BASE;
   const connected = () => {

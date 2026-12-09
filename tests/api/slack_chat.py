@@ -71,6 +71,6 @@ def run_tool(fake_openai: FakeOpenAI, rpc: Rpc, name: str, arguments: Json) -> J
             return (
                 json.loads(done["body"]["action_result"])
                 if done["body"].get("action_result")
-                else {"error": done["problem"]}
+                else {"error": done["lifecycle"].get("problem")}
             )
     return result

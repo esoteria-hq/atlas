@@ -12,7 +12,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useState } from "react";
-import { setAsideWords } from "../../../shared/card-outcome";
+import { setAsideUntilOf, setAsideWords } from "../../../shared/card-outcome";
 import type { EngineClient } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
 import { EXECUTIONS, useExecutionCards } from "../../api/executions";
@@ -65,7 +65,7 @@ export function useSetAside() {
           card: "approval" as const,
           id: card.id,
           heading: card.heading || card.summary,
-          until: card.set_aside_until ?? 0,
+          until: setAsideUntilOf(card) ?? 0,
         })),
       ];
     },

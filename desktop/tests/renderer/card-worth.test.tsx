@@ -25,9 +25,8 @@ const EMAIL: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to priya@acme.com: Pilot",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "email.send",
     email: {

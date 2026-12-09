@@ -182,7 +182,7 @@ def test_a_send_the_mac_cant_confirm_is_unknown_and_never_sent_again(
         mac.answer(send, {"sent_to": PRIYA, "confirmed": False})
 
         done = updates_until_settled(rpc)[-1]
-        assert (done["status"], done["problem"]) == ("unknown", UNKNOWN_TEXT)
+        assert (done["status"], done["lifecycle"]["problem"]) == ("unknown", UNKNOWN_TEXT)
         [task] = rpc.call("task.list", {"session_id": card["session_id"]})["tasks"]
         assert task["wait_reason"] == "reconciliation"
         assert not rpc.call("task.continue", {"task_id": task["id"]})["accepted"]
@@ -266,7 +266,7 @@ def test_a_mac_that_cant_stage_a_file_sends_nothing(
         mac.refuse(stage, "failed", "The Mac's disk is full.")
 
         done = updates_until_settled(rpc)[-1]
-        assert (done["status"], done["problem"]) == (
+        assert (done["status"], done["lifecycle"]["problem"]) == (
             "failed",
             "card.png: The Mac's disk is full. Nothing was sent.",
         )

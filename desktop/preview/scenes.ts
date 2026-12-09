@@ -200,9 +200,12 @@ function returnedPosts(engine: FakeEngine, marked: boolean): void {
       yes_word: "Post",
       proposed_at: Date.now() / 1000 - minutes * 60,
       ...(marked && {
-        failed_before: {
-          at: Date.now() / 1000 - (minutes + 20) * 60,
-          connection_id: connection.id,
+        lifecycle: {
+          status: "pending" as const,
+          failed_before: {
+            at: Date.now() / 1000 - (minutes + 20) * 60,
+            connection_id: connection.id,
+          },
         },
       }),
     });

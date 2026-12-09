@@ -21,9 +21,8 @@ const HELD: ApprovalCard = {
   summary: "Move the Acme opportunity from Proposal to Negotiation",
   heading: "Allow Atlas to update Acme pilot in HubSpot?",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "crm.change",
     crm: {

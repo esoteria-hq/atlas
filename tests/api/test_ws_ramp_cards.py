@@ -157,7 +157,7 @@ def test_a_reimbursement_submitted_meanwhile_stops_its_card(
     decide(rpc, card, "approve")
     settled = updates_until_settled(rpc)[-1]
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "In Ramp, its status changed after the card was made, so nothing was changed. Ask Atlas"
         " for a new card.",

@@ -17,9 +17,8 @@ const HELD: ApprovalCard = {
   summary: "Make a Linear issue: Acme needs SSO before signing",
   heading: "Allow Atlas to create the Linear issue Acme needs SSO before signing?",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "tool.action",
     tool_action: {
@@ -231,9 +230,12 @@ describe("a held card that failed with a long reason", () => {
     const failed: ApprovalCard = {
       ...ALLOW_ONLY,
       status: "failed",
-      stuck: true,
-      stopped_on: "This didn't go through, and nothing changed.",
-      problem: `git isn't installed on this computer, so the job didn't start: Atlas works in the repository with this computer's own git. ${rest}`,
+      lifecycle: {
+        status: "failed",
+        stuck: true,
+        stopped_on: "This didn't go through, and nothing changed.",
+        problem: `git isn't installed on this computer, so the job didn't start: Atlas works in the repository with this computer's own git. ${rest}`,
+      },
     };
 
     const { card, user } = await inChat(failed);

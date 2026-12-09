@@ -3,7 +3,7 @@ import { Icon } from "../../components/icon";
 import { OpenIn } from "./CardActionState";
 import { ruleAfterSend } from "../../../shared/rule-after-send";
 import type { ApprovalCard } from "../../../contract/generated";
-import { endsWords, setAsideWords } from "../../../shared/card-outcome";
+import { endsWords, setAsideUntilOf, setAsideWords } from "../../../shared/card-outcome";
 import { useStore } from "@nanostores/react";
 import { type ReactNode, use } from "react";
 import { useRepZone } from "../../api/settings";
@@ -296,7 +296,7 @@ export function SetAsideKeys({
   return (
     <>
       <p className="m-0 text-meta text-ink-2">
-        {setAsideWords(card.set_aside_until ?? 0, now, zone)}
+        {setAsideWords(setAsideUntilOf(card) ?? 0, now, zone)}
       </p>
       <CardFoot card={card.id}>
         <Button size="sm" variant="ghost" disabled={deciding} onClick={onBringBack}>

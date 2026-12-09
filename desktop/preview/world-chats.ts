@@ -283,8 +283,11 @@ function sentAndFailed(): HistoryPart[] {
         kind: "slack.send",
         summary: "Slack to #wins: Globex renewed",
         status: "sent",
-        link: "https://northwind.slack.com/archives/C0WINS/p1791558000",
-        link_app: "Slack",
+        lifecycle: {
+          status: "sent",
+          link: "https://northwind.slack.com/archives/C0WINS/p1791558000",
+          link_app: "Slack",
+        },
         body: {
           kind: "slack.send",
           slack: {
@@ -317,7 +320,10 @@ function sentAndFailed(): HistoryPart[] {
         kind: "email.send",
         summary: "Email to tom@litware.com: Renewal timing",
         status: "failed",
-        problem: "Gmail said the address doesn't exist any more.",
+        lifecycle: {
+          status: "failed",
+          problem: "Gmail said the address doesn't exist any more.",
+        },
         body: {
           kind: "email.send",
           email: {
@@ -350,8 +356,11 @@ function thankedAndAside(): HistoryPart[] {
         summary: "Email to marcus@globex.com: Thank you",
         heading: "Thank Marcus for the renewal",
         status: "sent",
-        link: "https://mail.google.com/mail/u/0/#all/t-globex-thanks",
-        link_app: "Gmail",
+        lifecycle: {
+          status: "sent",
+          link: "https://mail.google.com/mail/u/0/#all/t-globex-thanks",
+          link_app: "Gmail",
+        },
         body: {
           kind: "email.send",
           email: {
@@ -377,7 +386,7 @@ function thankedAndAside(): HistoryPart[] {
         kind: "email.send",
         summary: "Email to raj@acme.com: Pilot recap",
         heading: "Send Raj the pilot recap",
-        set_aside_until: nextMorning(),
+        lifecycle: { status: "pending", set_aside_until: nextMorning() },
         body: {
           kind: "email.send",
           email: {

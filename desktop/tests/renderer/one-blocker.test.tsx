@@ -18,8 +18,7 @@ const POST: ApprovalCard = {
   summary: "Slack to #deals: Globex renewal note",
   heading: "Post in #deals",
   status: "failed",
-  stuck: true,
-  problem: "Slack isn't connected any more.",
+  lifecycle: { status: "failed", stuck: true, problem: "Slack isn't connected any more." },
   body: {
     kind: "slack.send",
     slack: {

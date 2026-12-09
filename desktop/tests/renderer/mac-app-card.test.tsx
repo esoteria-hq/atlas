@@ -15,9 +15,8 @@ const ASKING: ApprovalCard = {
   summary: "Atlas can see Numbers and click and type in it",
   heading: "Let Atlas use Numbers on your Mac?",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: { kind: "mac_app.use", mac_app: { app: "Numbers" } },
   proposed_at: 1_791_558_000,
   click_only: false,
@@ -80,9 +79,17 @@ describe("an app permission card", () => {
   });
 
   it.each([
-    ["Allowed", "success", { status: "sent" }],
-    ["Always allowed", "success", { status: "sent", always_allowed: true }],
-    ["Not allowed", "quiet", { status: "dismissed", decided_by: "pressed" }],
+    ["Allowed", "success", { status: "sent", lifecycle: { status: "sent" } }],
+    [
+      "Always allowed",
+      "success",
+      { status: "sent", lifecycle: { status: "sent", always_allowed: true } },
+    ],
+    [
+      "Not allowed",
+      "quiet",
+      { status: "dismissed", lifecycle: { status: "dismissed", decided_by: "pressed" } },
+    ],
   ] as const)("once answered shrinks to %s", async (pill, tone, settled) => {
     const { engine, run } = await asked();
 

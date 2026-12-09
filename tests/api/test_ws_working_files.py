@@ -310,7 +310,7 @@ def test_a_file_that_changed_since_a_drive_card_puts_nothing_in_the_drive(
     decide(rpc, card, "approve")
     done = updates_until_settled(rpc)[-1]
 
-    assert (done["status"], done["problem"]) == (
+    assert (done["status"], done["lifecycle"]["problem"]) == (
         "failed",
         "Acme prices.xlsx changed since the card was made.",
     )

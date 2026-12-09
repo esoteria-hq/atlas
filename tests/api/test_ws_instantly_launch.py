@@ -123,7 +123,7 @@ def test_approve_activates_the_campaign_without_the_model_and_says_it_is_sending
     ]
     assert acme.campaign(campaign)["status"] == 1
     assert updates[-1]["body"]["campaign"]["outcome"] == "Sending: “Atlas: Germany” is active."
-    assert updates[-1]["problem"] is None
+    assert updates[-1]["lifecycle"].get("problem") is None
     assert updates[-1]["outcome"]["word"] == "Launched"
     assert fake_openai.asked_nothing_new_since(requests_before)
 
@@ -265,7 +265,7 @@ def test_instantly_refusing_the_launch_fails_the_card_in_its_words(
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Instantly answered with an error (400): No sending accounts. Nothing was sent."
     )
     assert updates[-1]["body"]["campaign"]["outcome"] is None
@@ -282,7 +282,7 @@ def test_a_launch_cut_off_ends_unknown_with_where_to_check_and_is_never_tried_ag
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"] == UNKNOWN
+    assert updates[-1]["lifecycle"]["problem"] == UNKNOWN
     assert len(activations(acme)) == 1
 
 
@@ -308,7 +308,11 @@ def test_a_launch_cut_off_by_a_restart_is_unknown_and_never_run_again(
 
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
-    assert (card["kind"], card["status"], card["problem"]) == ("instantly.send", "unknown", UNKNOWN)
+    assert (card["kind"], card["status"], card["lifecycle"]["problem"]) == (
+        "instantly.send",
+        "unknown",
+        UNKNOWN,
+    )
     assert len(activations(acme)) == 1
 
 
@@ -499,7 +503,7 @@ def test_adding_people_the_rep_has_all_left_out_since_sends_nothing(
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Everyone it would add was left out since, so nothing was sent."
     )
     assert acme.requests == []

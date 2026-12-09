@@ -53,7 +53,7 @@ def test_first_spoken_yes_asks_then_the_confirmation_sends_the_exact_draft_once(
     assert rpc.call("approval.list")["cards"][0]["status"] == "pending"
 
     accepted = rpc.call("approval.decide", {**decision, "confirm_id": data["confirm_id"]})
-    assert accepted["card"]["decided_by"] == "spoken"
+    assert accepted["card"]["lifecycle"]["decided_by"] == "spoken"
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     assert rpc.call("approval.decide", decision)["card"]["status"] == "sent"
     [sent] = fake_google.sent(ACCOUNT)
@@ -222,13 +222,13 @@ def test_a_spoken_yes_or_dismiss_without_lit_needs_a_click_while_a_press_or_type
         assert refused.value.code == 4011
         assert refused.value.data is None
     [waiting] = rpc.call("approval.list")["cards"]
-    assert waiting["status"] == "pending" and waiting["decided_by"] is None
+    assert waiting["status"] == "pending" and waiting["lifecycle"].get("decided_by") is None
     assert fake_google.sent(ACCOUNT) == []
     with closing(connect()) as database:
         assert spoken_approvals.counts(database) == {}
 
     pressed = rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
-    assert pressed["card"]["decided_by"] == "pressed"
+    assert pressed["card"]["lifecycle"]["decided_by"] == "pressed"
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
 
     arguments = {**TO_PRIYA, "subject": "Typed with no lit"}
@@ -238,7 +238,7 @@ def test_a_spoken_yes_or_dismiss_without_lit_needs_a_click_while_a_press_or_type
     fake_openai.reply("Sent.")
     rpc.submit(session, "Send it")
     done = settled(rpc, typed["id"])
-    assert done["status"] == "sent" and done["decided_by"] == "typed"
+    assert done["status"] == "sent" and done["lifecycle"]["decided_by"] == "typed"
     assert len(fake_google.sent(ACCOUNT)) == 2
     with closing(connect()) as database:
         assert spoken_approvals.counts(database) == {}
@@ -256,7 +256,7 @@ def test_spoken_dismiss_obeys_lit_but_never_asks_or_counts(
     assert refused.value.code == 4011
     answer = rpc.call("approval.decide", _voice(card, decision="dismiss"))
     assert answer["card"]["status"] == "dismissed"
-    assert answer["card"]["decided_by"] == "spoken"
+    assert answer["card"]["lifecycle"]["decided_by"] == "spoken"
     with closing(connect()) as database:
         stored = approvals.find_card(database, card["id"])
         assert stored is not None and stored.decided_lit == "opened"
@@ -301,7 +301,7 @@ def test_clicking_during_confirmation_never_uses_or_counts_the_spoken_question(
     recovered = rpc.call(
         "approval.decide", _voice(clicked, confirm_id=token, decision_id="late-capsule-confirm")
     )
-    assert recovered["card"]["decided_by"] == "pressed"
+    assert recovered["card"]["lifecycle"]["decided_by"] == "pressed"
     assert len(fake_google.sent(ACCOUNT)) == 3
     assert _draft(rpc, fake_openai)["spoken_confirm"] is not None
 
@@ -451,7 +451,7 @@ def test_a_purchase_never_takes_a_spoken_yes_or_dismiss_even_with_lit_and_a_toke
         assert refused.value.code == 4011
         assert refused.value.data is None
     [waiting] = rpc.call("approval.list")["cards"]
-    assert waiting["status"] == "pending" and waiting["decided_by"] is None
+    assert waiting["status"] == "pending" and waiting["lifecycle"].get("decided_by") is None
 
 
 def test_typed_send_during_a_spoken_question_sends_once_without_using_its_count(
@@ -471,7 +471,7 @@ def test_typed_send_during_a_spoken_question_sends_once_without_using_its_count(
     fake_openai.reply("Sent.")
     rpc.submit(session, "Send it")
     done = settled(rpc, typed["id"])
-    assert done["status"] == "sent" and done["decided_by"] == "typed"
+    assert done["status"] == "sent" and done["lifecycle"]["decided_by"] == "typed"
     assert len(fake_google.sent(ACCOUNT)) == 3
     assert _draft(rpc, fake_openai)["spoken_confirm"] is not None
 

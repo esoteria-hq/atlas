@@ -105,10 +105,13 @@ describe("a renewal Quote card", () => {
     await engineDoes(() => {
       const shown = engine.cards.get(RENEWAL_CARD.id);
       if (!shown) throw new Error("no renewal quote");
-      const withdrawn = {
+      const withdrawn: ApprovalCard = {
         ...shown,
-        status: "dismissed" as const,
-        problem: "Your Atlas mailboxes ended before this was paid.",
+        status: "dismissed",
+        lifecycle: {
+          status: "dismissed",
+          problem: "Your Atlas mailboxes ended before this was paid.",
+        },
       };
       engine.cards.set(shown.id, withdrawn);
       engine.publish(shown.session_id, "approval.update", { card: structuredClone(withdrawn) });

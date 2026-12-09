@@ -135,7 +135,7 @@ def test_approve_matches_the_list_ten_at_a_time_writes_the_emails_and_records_cr
         "credits_spent": 19.0,
         "balance": 51.0,
     }
-    assert updates[-1]["problem"] is None
+    assert updates[-1]["lifecycle"].get("problem") is None
     assert fake_openai.asked_nothing_new_since(requests_before)
     read, _ = run_tool(fake_openai, rpc, "ReadProspectList", {"list": found["list_id"]})
     rows = {row["row"]: row for row in read["rows"]}
@@ -301,7 +301,7 @@ def test_running_out_of_credits_mid_way_stops_in_apollos_words_keeping_what_was_
 
     assert len(fake_apollo.bulk_matches) == 2
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         f"Apollo said: {OUT_OF_CREDITS} Looked up 10 of 25 people: found 8 emails, 8 credits spent."
     )
     assert updates[-1]["body"]["spend"]["outcome"]["balance"] == 2.0
@@ -340,7 +340,7 @@ def test_a_run_cut_off_mid_way_ends_unknown_with_where_to_check_and_is_never_tri
 
     assert len(fake_apollo.bulk_matches) == 2
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Atlas can't tell whether Apollo found emails and spent credits for the last 10 people:"
         " check Credit usage in Apollo's settings before asking again. Looked up 10 of 25"
         " people: found 8 emails, about 15 credits spent."
@@ -402,7 +402,7 @@ def test_a_spend_cut_off_by_a_restart_is_unknown_and_never_run_again(
 
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
-    assert (card["kind"], card["status"], card["problem"]) == (
+    assert (card["kind"], card["status"], card["lifecycle"]["problem"]) == (
         "credits.spend",
         "unknown",
         "Atlas can't tell how many credits were spent: check your credit usage in the app"
@@ -423,7 +423,7 @@ def test_apollo_failing_on_its_side_mid_way_ends_unknown_with_where_to_check(
 
     assert len(fake_apollo.bulk_matches) == 2
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"].startswith(
+    assert updates[-1]["lifecycle"]["problem"].startswith(
         "Atlas can't tell whether Apollo found emails and spent credits for the last 10 people:"
         " check Credit usage in Apollo's settings before asking again."
     )

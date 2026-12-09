@@ -199,7 +199,7 @@ def test_never_on_the_card_runs_nothing_and_never_allow_refuses_from_then_on(
         assert mode(rpc) == "never"
         cards = rpc.call("approval.list", {"include_recent": True})["cards"]
         [never] = [c for c in cards if c["id"] == card["id"]]
-        assert never["problem"] == (
+        assert never["lifecycle"]["problem"] == (
             "You chose Never allow for commands on that computer, so nothing ran, and none will"
             " until Execution is changed in the Commands drawer (Connectors, Add an app, the"
             " Commands tile)."

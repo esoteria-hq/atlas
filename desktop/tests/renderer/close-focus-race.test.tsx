@@ -35,8 +35,11 @@ it("puts focus on the opened card, then back on its row after Escape, on a short
       id: `card-${i}`,
       proposed_at: Date.now() / 1000 - 600 - i * 60,
       status: "failed" as const,
-      problem: "Gmail said the address bounced.",
-      stuck: true,
+      lifecycle: {
+        status: "failed" as const,
+        problem: "Gmail said the address bounced.",
+        stuck: true,
+      },
       summary: `Email to sam${i}@globex.com: Pricing ${i}`,
     };
     engine.cards.set(card.id, card);
@@ -67,8 +70,11 @@ it("keeps the rows above and below Home's stopping card the same rows as it open
       id: `card-${i}`,
       proposed_at: Date.now() / 1000 - 600 - i * 60,
       status: "failed" as const,
-      problem: "Gmail said the address bounced.",
-      stuck: true,
+      lifecycle: {
+        status: "failed" as const,
+        problem: "Gmail said the address bounced.",
+        stuck: true,
+      },
       summary: `Email to sam${i}@globex.com: Pricing ${i}`,
     };
     engine.cards.set(card.id, card);

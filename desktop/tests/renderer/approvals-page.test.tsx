@@ -307,13 +307,16 @@ describe("the Approvals page", () => {
   it("shows on Home the first few cards holding Atlas's work up, and opens Needs you from All N in Needs you", async () => {
     const engine = new FakeEngine();
     for (let i = 0; i < 6; i++) {
-      const card = {
+      const card: ApprovalCard = {
         ...structuredClone(EMAIL),
         id: `card-${i}`,
         proposed_at: NOW - 600 - i * 60,
-        status: "failed" as const,
-        problem: "Gmail said the address bounced.",
-        stuck: true,
+        status: "failed",
+        lifecycle: {
+          status: "failed",
+          problem: "Gmail said the address bounced.",
+          stuck: true,
+        },
       };
       card.summary = `Email to sam${i}@globex.com: Pricing ${i}`;
       engine.cards.set(card.id, card);

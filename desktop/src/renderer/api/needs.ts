@@ -388,7 +388,8 @@ export function needWords(need: Need): { title: string; line: string; detail: st
       detail: need.group ? null : (card.row_detail ?? null),
       line:
         need.kind === "unblock"
-          ? (card.stopped_on ?? "Its yes didn't go. Nothing was sent.")
+          ? ((card.lifecycle.status === "failed" ? card.lifecycle.stopped_on : null) ??
+            "Its yes didn't go. Nothing was sent.")
           : need.reminder
             ? need.reminder
             : card.body.kind === "finance.buy" && card.body.purchase.provider === "link"

@@ -17,9 +17,8 @@ const EMAIL: ApprovalCard = {
   summary: "Email to priya@acme.com: Contract",
   heading: "Send Priya the contract",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "email.send",
     email: {
@@ -389,7 +388,13 @@ describe("approval cards", () => {
           },
           {
             kind: "approval",
-            card: { ...EMAIL, session_id: "acme", status: "sent", edited: true },
+            card: {
+              ...EMAIL,
+              session_id: "acme",
+              status: "sent",
+              lifecycle: { status: "sent" },
+              edited: true,
+            },
           },
           { kind: "text", text: "It's waiting for your approval." },
         ],

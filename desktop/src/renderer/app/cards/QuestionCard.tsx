@@ -299,7 +299,11 @@ function useAsking({
   inChat = false,
 }: AskedProps) {
   const questions = asked.data?.questions ?? [];
-  const quiet = settled || setAside({ set_aside_until: asked.data?.set_aside_until ?? null });
+  const quiet =
+    settled ||
+    setAside({
+      lifecycle: { status: "pending", set_aside_until: asked.data?.set_aside_until ?? null },
+    });
   const questionId = asked.data?.question_id;
   const files = useQuestionFiles(task, asked, inChat);
   const litCard = useLitCard();

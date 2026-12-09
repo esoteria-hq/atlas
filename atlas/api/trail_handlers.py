@@ -276,8 +276,13 @@ def _opens(database: sqlite3.Connection, page: list[Entry], now: float) -> dict[
             [view] = cards_viewed(database, [card], now=now)
         except ValueError:
             continue
-        if view.link and view.link.startswith("https://") and view.link_app:
-            opens[entry.id] = TrailOpens(url=view.link, app=view.link_app)
+        if (
+            view.lifecycle.status == "sent"
+            and view.lifecycle.link
+            and view.lifecycle.link.startswith("https://")
+            and view.lifecycle.link_app
+        ):
+            opens[entry.id] = TrailOpens(url=view.lifecycle.link, app=view.lifecycle.link_app)
     return opens
 
 

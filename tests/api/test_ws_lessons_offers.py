@@ -280,7 +280,7 @@ def test_a_send_without_asking_card_for_a_kind_under_the_floor_adds_nothing(
     decide(rpc, shown, "approve")
 
     last = updates_until_settled(rpc)[-1]
-    assert (last["status"], last["problem"]) == ("failed", offer_cards.UNDER_THE_FLOOR)
+    assert (last["status"], last["lifecycle"]["problem"]) == ("failed", offer_cards.UNDER_THE_FLOOR)
     assert rpc.call("auto_review.read")["allow_automatically"] == []
     assert card.id == shown["id"]
 

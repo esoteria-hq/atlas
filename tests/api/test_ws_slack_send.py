@@ -55,7 +55,10 @@ def test_approve_posts_the_message_once_as_the_rep_and_the_card_links_to_it(
 
     assert linked.form == {"channel": "C0DEALS", "message_ts": "1791558000.000001"}
 
-    assert updates[-1]["link"] == "https://esoteria.slack.com/archives/C0DEALS/p1791558000000001"
+    assert (
+        updates[-1]["lifecycle"]["link"]
+        == "https://esoteria.slack.com/archives/C0DEALS/p1791558000000001"
+    )
 
     assert [
         (p.user, p.text) for p in fake_slack.content(ESOTERIA).posts if p.channel_id == "C0DEALS"
@@ -82,7 +85,7 @@ def test_a_reply_goes_into_its_thread_and_the_card_shows_the_message_it_answers(
     assert posted.form == {"channel": "C0ACME", "text": "Thursday works.", "thread_ts": ASKED}
 
     assert (
-        updates[-1]["link"]
+        updates[-1]["lifecycle"]["link"]
         == "https://esoteria.slack.com/archives/C0ACME/p1791558000000001?thread_ts=1791554400.000100&cid=C0ACME"
     )
 

@@ -18,9 +18,8 @@ const EMAIL: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to sam@globex.com: Pricing for Q4",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "email.send",
     email: {
@@ -125,8 +124,7 @@ describe("a failed card lit by arrival, a draft below it as a row", () => {
     id: "card-failed",
     summary: "Email to dana@acme.com: Thursday agenda",
     status: "failed",
-    stuck: true,
-    problem: "Gmail refused it.",
+    lifecycle: { status: "failed", stuck: true, problem: "Gmail refused it." },
     place: "approvals",
   };
 
@@ -194,8 +192,7 @@ describe("Home's stopping card, lit by arrival", () => {
     id: "card-failed",
     summary: "Email to dana@acme.com: Thursday agenda",
     status: "failed",
-    stuck: true,
-    problem: "Gmail refused it.",
+    lifecycle: { status: "failed", stuck: true, problem: "Gmail refused it." },
     place: "approvals",
   };
 
@@ -242,8 +239,7 @@ describe("arriving on Needs you from a chat", () => {
     session_id: "hidden-1",
     summary: "Email to dana@acme.com: Thursday agenda",
     status: "failed",
-    stuck: true,
-    problem: "Gmail refused it.",
+    lifecycle: { status: "failed", stuck: true, problem: "Gmail refused it." },
     place: "approvals",
     proposed_at: NOW - 3600,
   };

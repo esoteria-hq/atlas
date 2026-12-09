@@ -19,9 +19,8 @@ const letter = (id: string, to: string, minutesAgo: number): ApprovalCard => ({
   account: "rowan@example.com",
   summary: `Email to ${to}: Following up`,
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: {
     kind: "email.send",
     email: {

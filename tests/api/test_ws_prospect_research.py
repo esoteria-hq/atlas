@@ -345,7 +345,7 @@ def test_a_run_clay_refuses_to_start_fails_the_card_in_clays_words_and_nothing_i
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == f"{said} No credits were spent."
+    assert updates[-1]["lifecycle"]["problem"] == f"{said} No credits were spent."
     assert updates[-1]["body"]["spend"]["outcome"]["said"] == (
         "Researched 3 companies: 0 answered, 3 not run, about 0 credits spent (your Clay balance"
         " went from 100 to 100)."
@@ -367,7 +367,7 @@ def test_a_run_start_whose_answer_was_lost_ends_unknown_and_no_run_is_started_ag
 
     assert len(research_runs(fake_clay)) == 1
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Atlas can't tell whether Clay started researching 100 companies: the answer was lost."
         " Check the function's runs in Clay before asking again. Researched 110 companies: 0"
         " answered, 10 not run, 100 not known, about 0 credits spent (your Clay balance went"
@@ -393,7 +393,7 @@ def test_a_run_still_going_after_clays_give_up_time_ends_unknown_with_where_to_c
     assert waits == [60.0] * 4
     assert len(research_runs(fake_clay)) == 1
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Clay was still researching 3 companies after 3 minutes, so Atlas stopped checking."
         " Check the function's runs in Clay before asking again. Researched 3 companies: 0"
         " answered, 3 not known, about 0 credits spent (your Clay balance went from 100 to"
@@ -415,7 +415,7 @@ def test_a_run_ending_in_a_way_atlas_doesnt_know_ends_unknown(
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"].startswith(
+    assert updates[-1]["lifecycle"]["problem"].startswith(
         "Clay ended a run as “cancelled”, which Atlas doesn't know. Check the function's runs"
         " in Clay before asking again."
     )
@@ -501,7 +501,7 @@ def test_a_research_whose_clay_was_removed_before_a_restart_ends_unknown_with_wh
             if card["status"] != "sending":
                 break
 
-    assert (card["status"], card["problem"]) == (
+    assert (card["status"], card["lifecycle"]["problem"]) == (
         "unknown",
         "Clay was disconnected while Atlas was checking on it. Check the function's runs in"
         " Clay before asking again.",

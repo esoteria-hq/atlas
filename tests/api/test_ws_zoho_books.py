@@ -320,8 +320,8 @@ def test_accepted_create_with_failed_verification_is_unknown_and_never_submitted
     settled = approve(rpc, card)
     assert settled["status"] == "unknown"
     assert len(vendor.writes) == 1
-    assert "check it" in settled["problem"].lower()
-    assert "9001" in settled["problem"]
+    assert "check it" in settled["lifecycle"]["problem"].lower()
+    assert "9001" in settled["lifecycle"]["problem"]
 
 
 def test_provider_ignoring_draft_fields_is_not_reported_as_a_verified_change(
@@ -371,7 +371,7 @@ def test_a_draft_changed_after_review_stops_without_writing(
     vendor.records["/invoices/131"]["total"] = 500
     settled = approve(rpc, card)
     assert settled["status"] == "failed"
-    assert "changed" in settled["problem"].lower()
+    assert "changed" in settled["lifecycle"]["problem"].lower()
     assert not vendor.writes
 
 

@@ -115,7 +115,11 @@ def test_an_atlas_cards_stamped_send_that_broke_shows_atlas_checking_not_stuck(
 
     card = rpc.call("execution.get", {"task_id": task["id"]})["card"]
     [review] = card["reviews"]
-    assert (review["status"], review["checking"], review["problem"]) == ("unknown", True, None)
+    assert (
+        review["status"],
+        review["lifecycle"]["checking"],
+        review["lifecycle"]["problem"],
+    ) == ("unknown", True, None)
     assert card["stuck"] is None
     # Past when the send could still land and Gmail's search still not list it.
     clock.now += timedelta(minutes=5)
@@ -126,7 +130,7 @@ def test_an_atlas_cards_stamped_send_that_broke_shows_atlas_checking_not_stuck(
 
     card = until(checked)
     [review] = card["reviews"]
-    assert (review["status"], review["problem"]) == (
+    assert (review["status"], review["lifecycle"]["problem"]) == (
         "failed",
         "Atlas looked in your Sent folder and it isn't there, so it didn't go.",
     )

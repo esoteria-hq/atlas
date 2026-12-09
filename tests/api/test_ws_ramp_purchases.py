@@ -269,7 +269,7 @@ def test_ramp_refusing_the_agent_card_fails_the_card_in_ramps_words_and_nothing_
     decide(rpc, card_of(events), "approve")
     settled = updates_until_settled(rpc)[-1]
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "Ramp said: SaaStr isn't an allowed merchant for the Software fund. Nothing was charged.",
     )
@@ -354,7 +354,7 @@ def test_a_checkout_atlas_cant_fill_asks_the_rep_to_take_over(
     decide(rpc, card_of(events), "approve")
     settled = updates_until_settled(rpc)[-1]
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "The card fields are in a frame Atlas can't type into. Nothing was paid yet: take over on"
         " the Screen and finish the checkout, or ask Atlas to buy it again.",
@@ -389,7 +389,7 @@ def test_a_restart_after_the_card_was_fetched_ends_it_unknown_and_never_fills_tw
 
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
-    assert (card["status"], card["problem"]) == (
+    assert (card["status"], card["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether the purchase went through: check your Ramp transactions and the"
         " site before trying again.",

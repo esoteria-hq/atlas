@@ -227,7 +227,11 @@ def test_denied_in_link_charges_nothing_and_says_so(
     look(clock)
     [denied] = updates_until_settled(rpc)
 
-    assert (denied["status"], denied["problem"], denied["body"]["purchase"]["status"]) == (
+    assert (
+        denied["status"],
+        denied["lifecycle"]["problem"],
+        denied["body"]["purchase"]["status"],
+    ) == (
         "failed",
         "You denied it in Link. Nothing was charged.",
         "Denied in Link",
@@ -250,7 +254,11 @@ def test_thirty_minutes_without_an_answer_expires_it_and_charges_nothing(
     clock.now += timedelta(minutes=1)
     [expired] = updates_until_settled(rpc)
 
-    assert (expired["status"], expired["problem"], expired["body"]["purchase"]["status"]) == (
+    assert (
+        expired["status"],
+        expired["lifecycle"]["problem"],
+        expired["body"]["purchase"]["status"],
+    ) == (
         "failed",
         "It expired in Link: nobody allowed it within 30 minutes. Nothing was charged.",
         "Expired: not allowed within 30 minutes",
@@ -322,7 +330,7 @@ def test_a_checkout_atlas_cant_fill_asks_the_rep_to_take_over(
     look(clock)
     settled = updates_until_settled(rpc)[-1]
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "The card fields are in a frame Atlas can't type into. Nothing was paid yet: take over on"
         " the Screen and finish the checkout. Link's one-time card ending 1984 works until"
@@ -346,7 +354,7 @@ def test_a_declined_card_fails_in_the_sites_words(
     look(clock)
     settled = updates_until_settled(rpc)[-1]
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "The site declined the card: Your card was declined. Nothing was charged.",
     )
@@ -383,7 +391,7 @@ def test_a_restart_in_the_middle_of_paying_ends_it_unknown_and_never_pays_twice(
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
     assert card["id"] == card_of(events)["id"]
-    assert (card["status"], card["problem"]) == (
+    assert (card["status"], card["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether the purchase went through: check your Link activity and the"
         " site before trying again.",
@@ -433,7 +441,7 @@ def test_a_restart_while_the_purchase_waits_in_link_keeps_the_card_waiting(
                 None,
             )
         )
-    assert (denied["id"], denied["status"], denied["problem"]) == (
+    assert (denied["id"], denied["status"], denied["lifecycle"]["problem"]) == (
         card_id,
         "failed",
         "You denied it in Link. Nothing was charged.",

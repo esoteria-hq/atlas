@@ -31,9 +31,8 @@ const SPEND: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Get emails from Apollo for “Sustainability heads”",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
   body: { kind: "credits.spend", spend: EMAILS },
   proposed_at: 1_791_558_000,
   click_only: true,
@@ -57,7 +56,16 @@ async function proposed(passkey: FakePasskeyBridge | null, failed = false) {
     run.proposeCard("call-1", {
       ...structuredClone(SPEND),
       session_id: run.sessionId,
-      ...(failed ? { status: "failed", stuck: true, problem: "Apollo was unavailable." } : {}),
+      ...(failed
+        ? {
+            status: "failed" as const,
+            lifecycle: {
+              status: "failed" as const,
+              stuck: true,
+              problem: "Apollo was unavailable.",
+            },
+          }
+        : {}),
     });
     run.complete("It waits for your yes.");
   });
