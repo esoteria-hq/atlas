@@ -14,8 +14,6 @@ import { usePlaceReports } from "../../api/suggestion-reports";
 import { Icon, type IconName } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
 import { OutOfDateNote } from "../../components/out-of-date";
-import { Keycap } from "../../components/ui/keycap";
-import { useComposeKey } from "../../lib/compose-key";
 import { clockOf } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
 import { useShortWindow } from "../../lib/use-window-height";
@@ -107,7 +105,6 @@ export function chatStarters(
 export function NewChatInvite() {
   const box = useBoxHandles();
   const short = useShortWindow();
-  const key = useComposeKey();
   const today = useToday();
   const now = useNow(60_000);
   const { items } = useNeeds();
@@ -136,29 +133,23 @@ export function NewChatInvite() {
   return (
     <section
       aria-labelledby={headingId}
-      className="mx-auto flex w-full max-w-[580px] flex-col items-center gap-4 px-5 py-8 text-center"
+      className="mx-auto flex w-full max-w-[580px] flex-col items-center gap-5 px-5 py-10 text-center"
     >
-      <div className={short ? "flex items-center gap-3" : "flex flex-col items-center gap-4"}>
-        <Orb size={short ? 36 : 72} state="idle" />
+      <div className={short ? "flex items-center gap-3" : "flex flex-col items-center gap-3.5"}>
+        <Orb size={short ? 36 : 64} state="idle" />
         <h2 id={headingId} className="m-0 font-display text-[24px] leading-8 text-ink">
           What should we work on?
         </h2>
       </div>
-      {key && (
-        <p className="m-0 flex flex-wrap items-center justify-center gap-1.5 text-meta text-ink-3">
-          <span>{key.how}</span>
-          {key.caps.map((cap) => (
-            <Keycap key={cap}>{cap}</Keycap>
-          ))}
-          <span>and say it</span>
-        </p>
-      )}
       {fromDay.length > 0 && (
-        <div className="flex w-full flex-col gap-2 text-left">
-          <span id={dayId} className="text-faint text-ink-3">
+        <div className="w-full text-left">
+          <span id={dayId} className="sr-only">
             From your day
           </span>
-          <ul aria-labelledby={dayId} className="m-0 flex list-none flex-col gap-2 p-0">
+          <ul
+            aria-labelledby={dayId}
+            className="m-0 list-none divide-y divide-hair-2 overflow-hidden rounded-[14px] border border-hair-2 bg-paper-2 p-0 shadow-(--shadow-card)"
+          >
             {fromDay.map((invite) => (
               <li key={invite.words}>
                 <button
@@ -169,24 +160,28 @@ export function NewChatInvite() {
                     if (chip) pick(chip, "click", put);
                     else put(invite.words);
                   }}
-                  className="flex w-full items-center gap-3 rounded-[10px] border border-hair-2 bg-paper-2 px-3.5 py-2.5 text-left transition-colors hover:bg-paper"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
                 >
                   <Icon name={invite.icon} size="s" className="flex-none text-ink-2" />
-                  <span className="flex min-w-0 flex-col">
+                  <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-row text-ink">{invite.words}</span>
                     <span className="truncate text-meta text-ink-3">{invite.line}</span>
                   </span>
+                  <Icon name="right" size="xs" className="ml-auto flex-none text-ink-3" />
                 </button>
               </li>
             ))}
           </ul>
         </div>
       )}
-      <div className="flex w-full flex-col gap-2 text-left">
-        <span id={tryId} className="text-faint text-ink-3">
+      <div className="w-full">
+        <span id={tryId} className="sr-only">
           Or try
         </span>
-        <ul aria-labelledby={tryId} className="m-0 flex list-none flex-wrap gap-2 p-0">
+        <ul
+          aria-labelledby={tryId}
+          className="m-0 flex list-none flex-wrap justify-center gap-2 p-0"
+        >
           {toTry.map((one) => (
             <li key={one.words}>
               <button

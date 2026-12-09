@@ -37,6 +37,7 @@ export type ReadingPlace = { kind: "end" } | { kind: "at"; id: string; top: numb
 export function LongChat({
   sessionId,
   startAt,
+  listRef,
   messages,
   draw,
   header,
@@ -45,6 +46,7 @@ export function LongChat({
 }: {
   sessionId: string | null;
   startAt: RefObject<ReadingPlace | null>;
+  listRef?: RefObject<LegendListRef | null>;
   messages: TranscriptMessage[];
   draw: (message: TranscriptMessage, index: number) => ReactNode;
   header: ReactNode;
@@ -58,7 +60,8 @@ export function LongChat({
     return index === -1 ? null : { index, viewOffset: at.top };
   });
   const { scroller, attach } = useScroller<HTMLDivElement>();
-  const list = useRef<LegendListRef | null>(null);
+  const ownList = useRef<LegendListRef | null>(null);
+  const list = listRef ?? ownList;
   useNewQuestionAtEnd(messages, list);
 
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());

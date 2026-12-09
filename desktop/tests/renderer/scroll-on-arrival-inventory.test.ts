@@ -91,6 +91,11 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     "if (newQuestion || showsEnd(element)) element.scrollTop = element.scrollHeight;",
     ARRIVAL,
   ],
+  [
+    "app/session/SessionMessages.tsx",
+    "void longList.current.scrollToEnd({ animated: !prefersReducedMotion() });",
+    WITHIN,
+  ],
   ["app/settings/AutoReview.tsx", 'words.scrollIntoView?.({ block: "center" });', ARRIVAL],
   [
     "app/settings/SettingsPage.tsx",
@@ -151,6 +156,8 @@ const NAMED: readonly (readonly [string, string, string])[] = [
   ["lib/starting-scroll.ts", "if (given?.isConnected) bringIntoView(given);", START],
   ["lib/starting-scroll.ts", "pane.scrollTop = top;", START],
   ["lib/starting-scroll.ts", "pane.scrollTop = top;", START],
+  ["lib/use-scroll-away.ts", "else pane.scrollTop = pane.scrollHeight;", WITHIN],
+  ["lib/use-scroll-away.ts", "pane.scrollTo({", WITHIN],
 ];
 
 it("every call that sets a scroll is named, with when it runs", () => {

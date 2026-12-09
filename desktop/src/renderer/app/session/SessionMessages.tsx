@@ -1,4 +1,5 @@
 // The open session's messages (old Atlas `.msgs`): the user's and Atlas's, in one column.
+import type { LegendListRef } from "@legendapp/list/react";
 import {
   type ReactNode,
   type RefObject,
@@ -13,9 +14,12 @@ import { $aims, $target, unlight } from "../../store/voice";
 import { useNavigator } from "../../store/nav";
 import { useChatArrivesLit } from "../shell/lit-in-view";
 import { NewChatInvite } from "./new-chat-invite";
+import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { isLong } from "../../components/long-list";
+import { prefersReducedMotion } from "../../lib/reduced-motion";
 import { scrollerOf } from "../../lib/scroll-into-view";
+import { useScrollAway } from "../../lib/use-scroll-away";
 import { whenOf } from "../../lib/time";
 import { useMinute } from "../../lib/use-now";
 import { READ_COLUMN } from "../../components/page";
@@ -65,8 +69,19 @@ export function SessionMessages({
   const messages = jobCardsUnderLatest(transcript);
   const questions = messages.filter((message) => message.role === "rep");
   const long = isLong(messages.length);
-  const scroller = useFollowNewest(messages, questions.at(-1)?.id, { long, working, jobLine });
+  const lastQuestion = questions.at(-1)?.id;
+  const scroller = useFollowNewest(messages, lastQuestion, { long, working, jobLine });
   const reading = useReadingPlace(scroller, { messages, long });
+  const longList = useRef<LegendListRef | null>(null);
+  const { away, jumpToEnd: jumpToLatest } = useScrollAway(scroller, {
+    scope: `${sessionId ?? ""}:${lastQuestion ?? ""}`,
+    active: messages.length > 0,
+    jumpOverride: () => {
+      if (!long || !longList.current) return false;
+      void longList.current.scrollToEnd({ animated: !prefersReducedMotion() });
+      return true;
+    },
+  });
 
   const lastAsked = questions.at(-1);
   const last = messages.at(-1);
@@ -169,49 +184,65 @@ export function SessionMessages({
   );
 
   return (
-    <section
-      ref={scroller}
-      role="log"
-      aria-label="Messages"
-      // Redrawn as the user scrolls, so the log stays quiet; `Announcer` says Atlas's new words.
-      aria-live={long ? "off" : undefined}
-      // A click in the chat focuses the log, not main, which doesn't scroll on a wide window: Home,
-      // End and the Page keys scroll what holds focus. -1 adds no Tab stop.
-      tabIndex={-1}
-      // Relative, so what sits absolutely inside a message (a step's "(done)" for screen readers)
-      // scrolls with the log: placed by the page instead, it hung below the chat and gave the
-      // page a long empty scroll.
-      // The last message ends 56px above the box with the composer's 12px, and
-      // what scrolls under that edge fades over the last 32px instead of meeting the box.
-      // It scrolls up and down only: a lit card's dot light reaches 38px past the card's sides,
-      // past the log's 20px edge on a narrow window, and scrolled the log sideways (1024x720); its
-      // outer dots, already faded there, are clipped at the edge instead.
-      // Under 900 px the page scrolls as one (the log grows, never shrinks): a short chat's log
-      // still fills the column, so the box is at the foot, not under the one message.
-      className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-[18px] pb-11 outline-none min-[901px]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] max-[900px]:flex-[1_0_auto] max-[900px]:overflow-visible"
-    >
-      {long ? (
-        <div data-log-column="" className={READ_COLUMN}>
-          <LongChat
-            key={sessionId ?? ""}
-            sessionId={sessionId}
-            startAt={reading}
-            messages={messages}
-            draw={drawMessage}
-            header={above}
-            footer={after}
-            editing={editing}
-          />
-        </div>
-      ) : (
-        <div data-log-column="" className={cn(READ_COLUMN, "flex flex-col gap-3.5")}>
-          {above}
-          {messages.length === 0 && (opening ? <Opening /> : <NewChatInvite />)}
-          {messages.map(drawMessage)}
-          {after}
+    <div className="relative flex min-h-0 flex-1 flex-col max-[900px]:flex-[1_0_auto]">
+      <section
+        ref={scroller}
+        role="log"
+        aria-label="Messages"
+        // Redrawn as the user scrolls, so the log stays quiet; `Announcer` says Atlas's new words.
+        aria-live={long ? "off" : undefined}
+        // A click in the chat focuses the log, not main, which doesn't scroll on a wide window:
+        // Home, End and the Page keys scroll what holds focus. -1 adds no Tab stop.
+        tabIndex={-1}
+        // Relative, so what sits absolutely inside a message (a step's "(done)" for screen
+        // readers) scrolls with the log: placed by the page instead, it hung below the chat and
+        // gave the page a long empty scroll.
+        // The last message ends 56px above the box with the composer's 12px, and
+        // what scrolls under that edge fades over the last 32px instead of meeting the box.
+        // It scrolls up and down only: a lit card's dot light reaches 38px past the card's sides,
+        // past the log's 20px edge on a narrow window, and scrolled the log sideways (1024x720);
+        // its outer dots, already faded there, are clipped at the edge instead.
+        // Under 900 px the page scrolls as one (the log grows, never shrinks): a short chat's log
+        // still fills the column, so the box is at the foot, not under the one message.
+        className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-[18px] pb-11 outline-none min-[901px]:[mask-image:linear-gradient(to_bottom,#000_calc(100%-32px),transparent)] max-[900px]:flex-[1_0_auto] max-[900px]:overflow-visible"
+      >
+        {long ? (
+          <div data-log-column="" className={READ_COLUMN}>
+            <LongChat
+              key={sessionId ?? ""}
+              sessionId={sessionId}
+              startAt={reading}
+              listRef={longList}
+              messages={messages}
+              draw={drawMessage}
+              header={above}
+              footer={after}
+              editing={editing}
+            />
+          </div>
+        ) : (
+          <div data-log-column="" className={cn(READ_COLUMN, "flex flex-col gap-3.5")}>
+            {above}
+            {messages.length === 0 && (opening ? <Opening /> : <NewChatInvite />)}
+            {messages.map(drawMessage)}
+            {after}
+          </div>
+        )}
+      </section>
+      {away && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center max-[900px]:sticky max-[900px]:bottom-[84px] max-[900px]:h-0 max-[900px]:items-end max-[900px]:overflow-visible">
+          <button
+            type="button"
+            data-raw="chip"
+            onClick={jumpToLatest}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-hair-2 bg-paper-2 px-3 py-1.5 text-faint font-medium text-ink shadow-(--shadow-card) transition-colors hover:bg-paper"
+          >
+            <Icon name="down" size="xs" className="text-ink-2" />
+            Jump to latest
+          </button>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
