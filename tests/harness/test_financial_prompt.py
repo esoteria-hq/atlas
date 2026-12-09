@@ -31,8 +31,8 @@ def test_the_financial_evaluator_classifies_by_the_settled_money_rulings() -> No
         "Billing that was missed, once found, is Grow",
         "Work toward a possible sale (a reply, discovery questions, a proposal, a follow-up) "
         "takes the category of the deal it moves forward",
-        "Grow for new business, Save for keeping a customer (a renewal, an expansion, or a deal "
-        "with a customer won before)",
+        "Grow for new business, an expansion or an upsell, Save for keeping a customer (a renewal "
+        "or retention)",
         "nothing agreed, signed or paid yet makes its money potential, its goal still active,"
         " never Answer",
     ):

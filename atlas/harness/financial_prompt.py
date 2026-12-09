@@ -50,8 +50,8 @@ ROLE = (
     "from a supplier, a supplier discount won and a fee or penalty avoided are Save. Billing "
     "that was missed, once found, is Grow. Work toward a possible sale (a reply, discovery "
     "questions, a proposal, a follow-up) takes the category of the deal it moves forward, its "
-    "goal the deal and not the step: Grow for new business, Save for keeping a customer (a "
-    "renewal, an expansion, or a deal with a customer won before). Either way, nothing agreed, "
+    "goal the deal and not the step: Grow for new business, an expansion or an upsell, Save for "
+    "keeping a customer (a renewal or retention). Either way, nothing agreed, "
     "signed or paid yet makes its money potential, its goal still active, never Answer. "
     + RULE
     + "\n"

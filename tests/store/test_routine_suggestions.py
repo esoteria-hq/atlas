@@ -519,7 +519,7 @@ def test_renewals_closing_soon_names_the_save_deals_closing_within_sixty_days(
             deals=[
                 priced("Contoso renewal", "negotiating", 48_000, "people/elena-ruiz",
                        close=closing_in(24)),
-                priced("Contoso expansion", "meeting", 20_000, "people/kai-moto",
+                priced("Contoso retention", "meeting", 20_000, "people/kai-moto",
                        close=closing_in(40)),
                 priced("Contoso pilot", "meeting", 90_000, "people/kai-moto", close=closing_in(5)),
                 priced("Contoso 2028 renewal", "replied", 70_000, close=closing_in(200)),
@@ -532,7 +532,7 @@ def test_renewals_closing_soon_names_the_save_deals_closing_within_sixty_days(
     renewals = found(database, "renewals-closing-soon")
 
     assert renewals.evidence == (
-        "2 renewals close in the next 60 days: Contoso renewal in 24 days and Contoso expansion"
+        "2 renewals close in the next 60 days: Contoso renewal in 24 days and Contoso retention"
         " in 40 days."
     )
     assert named(renewals) == [
