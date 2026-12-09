@@ -46,6 +46,7 @@ def task_note(
     tools: Sequence[JsonObject],
     history: Sequence[Message],
     skill_note: str,
+    relevant_skills: str = "",
     closing_request: str | None,
     reminding: bool,
     as_of: datetime,
@@ -75,6 +76,8 @@ def task_note(
     )
     if reading:
         parts.append(reading)
+    if relevant_skills:
+        parts.append(relevant_skills)
     reference = "\n\n".join(
         part
         for part in (

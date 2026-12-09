@@ -147,6 +147,7 @@ def _note(run: "RunContext", closing: str | None) -> ContextNote:
         frozen_prompt=run.instructions,
         history=history(run),
         skill_note=run.skill_note,
+        relevant_skills=run.relevant_skills,
         closing_request=closing,
         reminding=run.reminding,
         tools=run.tools,

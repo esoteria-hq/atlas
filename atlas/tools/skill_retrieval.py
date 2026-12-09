@@ -17,7 +17,11 @@ from atlas.embedding_models import CloudEmbeddingModel, EmbeddingModel, LocalEmb
 from atlas.integrations import cloud_embeddings
 from atlas.skills.catalog import catalog, metadata
 from atlas.store import skill_embeddings
-from atlas.tools.instruction_parts import CHAT_LOAD_FIRST, skill_line
+from atlas.tools.instruction_parts import (
+    CHAT_LOAD_FIRST,
+    register_relevant_skills_retriever,
+    skill_line,
+)
 from atlas.tools.skill_guides import connected_connectors, listed
 
 if TYPE_CHECKING:
@@ -144,7 +148,6 @@ async def relevant_skills_for_skills(
 async def relevant_skills_note(
     context: "ToolContext",
     query: str,
-    *,
     tool_names: Collection[str] | None = None,
 ) -> str:
     """Per-turn `<relevant_skills>` note for `query` from the run's live skill catalog."""
@@ -155,3 +158,11 @@ async def relevant_skills_note(
     available = listed(catalog(offered, extra_roots=context.skill_roots), connected)
     skills: list[dict[str, Any]] = json.loads(metadata(available))
     return await relevant_skills_for_skills(context.database, query, skills)
+
+
+def register() -> None:
+    """Wire per-turn semantic skill retrieval into the instruction facade for the harness."""
+    register_relevant_skills_retriever(relevant_skills_note)
+
+
+register()

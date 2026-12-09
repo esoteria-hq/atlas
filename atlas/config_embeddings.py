@@ -10,7 +10,6 @@ from atlas.config_file import load
 from atlas.config_profile import self_hosted
 from atlas.embedding_models import (
     OFF,
-    OPENAI_SMALL,
     CloudEmbeddingModel,
     EmbeddingModel,
     LocalEmbeddingModel,
@@ -61,7 +60,7 @@ def active_embedding_model() -> EmbeddingModel | None:
     if isinstance(chosen, CloudEmbeddingModel):
         return chosen if has_embedding_key(chosen.key) else None
     if not self_hosted():
-        return OPENAI_SMALL if has_embedding_key(OPENAI_SMALL.key) else None
+        return None
     for model in embedding_models.LOCAL:
         if local_embeddings.on_disk(model) is not None:
             return model

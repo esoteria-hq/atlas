@@ -143,11 +143,11 @@ def test_config_embeddings_fallback_and_selection(
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
     assert config_embeddings.active_embedding_model() is None
 
-    # Hosted (not self-hosted) with OPENAI_API_KEY -> automatic OpenAI cloud embeddings
+    # Hosted (not self-hosted) without explicit config stays static (self-hosted feature)
     monkeypatch.setattr(config_embeddings, "self_hosted", lambda: False)
-    assert config_embeddings.active_embedding_model() == OPENAI_SMALL
+    assert config_embeddings.active_embedding_model() is None
 
-    # Explicit "off" disables embeddings even on hosted
+    # Explicit "off" keeps embeddings off even when a local model is on disk
     config.save_embedding_model(OFF)
     assert config_embeddings.explicit_embedding_model() == OFF
     assert config_embeddings.active_embedding_model() is None
