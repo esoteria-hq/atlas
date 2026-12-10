@@ -42,6 +42,7 @@ from atlas.api.contracts.registry_research import RESEARCH_METHODS
 from atlas.api.contracts.registry_revise import REVISE_METHODS
 from atlas.api.contracts.registry_rolodex_pages import ROLODEX_PAGES_METHODS
 from atlas.api.contracts.registry_routines import ROUTINE_METHODS
+from atlas.api.contracts.registry_safety import SAFETY_METHODS
 from atlas.api.contracts.registry_screen import SCREEN_METHODS
 from atlas.api.contracts.registry_sessions import SESSION_METHODS
 from atlas.api.contracts.registry_skills import SKILL_METHODS
@@ -99,6 +100,7 @@ METHODS = by_name(
     *REVISE_METHODS,
     *ROLODEX_PAGES_METHODS,
     *ROUTINE_METHODS,
+    *SAFETY_METHODS,
     *SCREEN_METHODS,
     *SESSION_METHODS,
     *SKILL_METHODS,

@@ -11502,6 +11502,57 @@ export interface ProfileEventFrame {
 
 export type ServerFrame = RpcSuccess | RpcFailure | EventFrame | ProfileEventFrame;
 
+// atlas.api.contracts.safety: Wire contracts for global emergency stop and rolling USD spend caps
+// over `/ws`.
+
+/** Current emergency stop state alongside rolling hourly and daily USD spend totals and caps. */
+export interface SafetyState {
+  active: boolean;
+  reason: string;
+  engaged_at: number | null;
+  engaged_by: string;
+  released_at: number | null;
+  hourly_spent_usd: number;
+  hourly_cap_usd: number | null;
+  daily_spent_usd: number;
+  daily_cap_usd: number | null;
+}
+
+export type SafetyReadParams = Record<string, never>;
+
+/** Engage the global emergency stop with an optional human-readable reason. */
+export interface SafetyEmergencyStopParams {
+  request_key?: string | null;
+  reason?: string;
+}
+
+/** Updated emergency stop state plus how many queued tasks and live runs were halted. */
+export interface SafetyEmergencyStopResult {
+  active: boolean;
+  reason: string;
+  engaged_at: number | null;
+  engaged_by: string;
+  released_at: number | null;
+  hourly_spent_usd: number;
+  hourly_cap_usd: number | null;
+  daily_spent_usd: number;
+  daily_cap_usd: number | null;
+  stopped_tasks?: number;
+  stopped_live_runs?: number;
+}
+
+/** Release the global emergency stop so Atlas can run again. */
+export interface SafetyEmergencyResumeParams {
+  request_key?: string | null;
+}
+
+/** Persist rolling hourly and daily USD spend caps; null clears a cap. */
+export interface SafetySetSpendCapsParams {
+  request_key?: string | null;
+  hourly_cap_usd?: number | null;
+  daily_cap_usd?: number | null;
+}
+
 // atlas.api.contracts.saved_logins: The saved-login row on the wire: a chat's `browser_fill`
 // filling a login from the Vault, or `password_manager` having a manager fill one, shows a row with
 // the page's site, the login and its username, Filling… then Filled or Failed.
@@ -15001,6 +15052,14 @@ export interface RpcMethods {
   "routine.templates": { params: RoutineTemplatesParams; result: RoutineTemplatesResult };
   /** Read what runs in the user's next days, Atlas's own briefs included, by day. */
   "routine.upcoming": { params: RoutineUpcomingParams; result: RoutineUpcomingResult };
+  /** Release the global emergency stop so Atlas can run again. */
+  "safety.emergency_resume": { params: SafetyEmergencyResumeParams; result: SafetyState };
+  /** Engage the global emergency stop and cancel active tasks and live runs. */
+  "safety.emergency_stop": { params: SafetyEmergencyStopParams; result: SafetyEmergencyStopResult };
+  /** Read emergency stop state and rolling hourly and daily USD spend against configured caps. */
+  "safety.read": { params: SafetyReadParams; result: SafetyState };
+  /** Save rolling hourly and daily USD spend caps in the profile configuration. */
+  "safety.set_spend_caps": { params: SafetySetSpendCapsParams; result: SafetyState };
   /**
    * The user's Allow, by click only, on a Vault login's ask before filling a website it isn't saved
    * for: the website is added to the login, the page in front is filled if still on it, and the

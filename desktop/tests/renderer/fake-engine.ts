@@ -46,6 +46,8 @@ import { FakeRolodexPages } from "./fake-rolodex-pages";
 import { FakeTeaching } from "./fake-teaching";
 import { FakeOpenItems } from "./fake-open-items";
 import { playbookHandlers } from "./fake-playbooks";
+import { FakeSafety } from "./fake-safety";
+import { DEFAULT_COST_READ } from "./fake-cost";
 import { salesListHandlers } from "./fake-sales-lists";
 import { FakeSourceSetups } from "./fake-source-setups";
 import { FakeRun } from "./fake-run";
@@ -106,6 +108,7 @@ export class FakeEngine extends FakeWorkEngine {
   morningTime = "06:00";
   readonly teaching = new FakeTeaching((sessionId, words) => this.repReplied(sessionId, words));
   readonly openItems = new FakeOpenItems();
+  readonly safety = new FakeSafety();
   readonly calendar = new FakeMeetingEngine(this);
   readonly pageAsks = new FakePageAsks();
   /** Changes to a waiting card in the user's words (fake-revisions.ts). */
@@ -492,6 +495,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.teaching.handlers,
     ...this.openItems.handlers,
     ...playbookHandlers,
+    ...this.safety.handlers,
     ...this.work.handlers,
     "task.dismiss_question": ({ task_id }, { answer }) => {
       const task = this.work.tasks.get(task_id);
@@ -519,22 +523,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.sourceSetups.handlers,
     ...this.ownHandlers,
     "event.ingest": (_params, { answer }) => answer({ status: "started", task_id: null }),
-    "cost.read": (_params, { answer }) =>
-      answer({
-        model_billed_usd: 0,
-        paid_tools_estimated_usd: 0,
-        research_usage: [],
-        computer_estimated_usd: 0,
-        reserved_or_uncertain_usd: 0,
-        infrastructure_uncertain: true,
-        pricing_configured: false,
-        storage_month_estimated_usd: null,
-        server_month_estimated_usd: null,
-        input_tokens: 0,
-        cached_tokens: 0,
-        output_tokens: 0,
-        reasoning_tokens: 0,
-      }),
+    "cost.read": (_params, { answer }) => answer(DEFAULT_COST_READ),
     "notification.claim": ({ viewing_session_id }, { answer }) =>
       answer({
         notifications: this.notices

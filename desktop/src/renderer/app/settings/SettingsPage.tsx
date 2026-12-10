@@ -19,6 +19,7 @@ import { type ModelSubTab, ModelsTab } from "./ModelsTab";
 import { PermissionsTab } from "./PermissionsTab";
 import { PrivacyTab } from "./PrivacyTab";
 import { ReachTab } from "./ReachTab";
+import { SafetyTab } from "./SafetyTab";
 import { SearchTab } from "./SearchTab";
 import { type SettingsTab, shownTabs, TAB_GROUP, TABS } from "./settings-parts";
 import { TellUsTab } from "./TellUsTab";
@@ -63,6 +64,8 @@ function renderSection(here: SettingsTab, rawTab: string | null | undefined): Re
       return <SearchTab />;
     case "coding":
       return <CodingTab />;
+    case "safety":
+      return <SafetyTab />;
     case "vault":
       return <VaultTab />;
     case "permissions":

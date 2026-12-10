@@ -1,8 +1,9 @@
 """Rolling hourly and daily USD spend cap calculations for circuit-breaker enforcement."""
 
+import math
 import sqlite3
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from atlas import config
 
@@ -101,6 +102,35 @@ def snapshot(
         daily_spent_usd=checked.daily_spent_usd,
         daily_cap_usd=checked.daily_cap_usd,
     )
+
+
+def save_caps(
+    *,
+    hourly_cap_usd: float | None,
+    daily_cap_usd: float | None,
+) -> config.ExecutionPolicy:
+    """Persist rolling hourly and daily USD spend caps under `execution:` in `config.yaml`,
+    leaving other execution settings untouched. `None` clears the corresponding cap."""
+    for name, value in (
+        ("hourly_spend_cap_usd", hourly_cap_usd),
+        ("daily_spend_cap_usd", daily_cap_usd),
+    ):
+        if value is not None and (not math.isfinite(value) or value <= 0):
+            raise ValueError(f"{name} must be a positive USD amount or unset.")
+    raw = config.setting("execution")
+    updated: dict[str, object] = dict(cast(dict[str, object], raw)) if isinstance(raw, dict) else {}
+    if hourly_cap_usd is None:
+        updated.pop("hourly_spend_cap_usd", None)
+    else:
+        updated["hourly_spend_cap_usd"] = round(float(hourly_cap_usd), 4)
+    if daily_cap_usd is None:
+        updated.pop("daily_spend_cap_usd", None)
+    else:
+        updated["daily_spend_cap_usd"] = round(float(daily_cap_usd), 4)
+    filtered = {k: v for k, v in updated.items() if k not in {"task_usd", "profile_day_usd"}}
+    validated = config.ExecutionPolicy.model_validate(filtered)
+    config.save_value("execution", updated)
+    return validated
 
 
 def _window_charges(

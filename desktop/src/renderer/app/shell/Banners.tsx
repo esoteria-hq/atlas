@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
 import { useAccountView, usePlan } from "../../api/plan";
+import { useSafety, useSafetyActions } from "../../api/safety";
 import { MAC_APP_GIVES, macAppToOffer } from "../../components/needs-the-app";
 import { onTheWeb } from "../../lib/platform";
 import { Icon, type IconName } from "../../components/icon";
@@ -21,10 +22,50 @@ import { isPlanVerdict } from "../../../shared/sign-in-verdict";
 export function Banners() {
   return (
     <>
+      <EmergencyStopLine />
       <CantStartLine />
       <PaymentLine />
       {onTheWeb() && <MacAppLine />}
     </>
+  );
+}
+
+function EmergencyStopLine() {
+  const safety = useSafety().data;
+  const actions = useSafetyActions();
+  const offline = useOutOfReach();
+  if (!safety?.active) return null;
+  const resume = async () => {
+    try {
+      await actions.resume();
+      toast("Atlas resumed.");
+    } catch {
+      toast("Atlas could not resume right now.");
+    }
+  };
+  return (
+    <div
+      role="status"
+      aria-label="Emergency stop"
+      className="flex min-h-10 items-center gap-2.5 border-b border-warn/30 bg-warn-soft px-4 py-2 text-meta text-ink"
+    >
+      <span aria-hidden="true" className="size-2 flex-none rounded-full bg-warn" />
+      <span className="min-w-0 flex-1">
+        <b className="font-medium text-warn">Emergency stop is on.</b>{" "}
+        {safety.reason
+          ? `Halted: "${safety.reason}".`
+          : "All tools, model calls, and background routines are paused."}
+      </span>
+      <Button
+        size="sm"
+        variant="primary"
+        disabled={offline}
+        className="ml-auto flex-none"
+        onClick={() => void resume()}
+      >
+        Resume Atlas
+      </Button>
+    </div>
   );
 }
 
