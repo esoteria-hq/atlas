@@ -5,7 +5,6 @@ import {
   type AudioPreferences,
 } from "../../../shared/audio-preferences";
 import { openMicrophone } from "./open-microphone";
-import { loudness } from "../../lib/level";
 import { Pcm16Chunker } from "../../lib/pcm16";
 import { type Cancel, after } from "../../lib/timers";
 
@@ -39,7 +38,8 @@ export class Microphone {
 
   constructor(
     private readonly ports: {
-      onLevel: (level: number) => void;
+      onPcm: (pcm: Float32Array) => void;
+      onRelease?: () => void;
       onLive?: () => void;
       preferences?: () => Promise<AudioPreferences>;
     },
@@ -134,7 +134,7 @@ export class Microphone {
         this.capture.port.postMessage({ kind: "drain", takeId: audio.takeId });
       } else this.finishClose({ audio, drained: true });
     }
-    this.ports.onLevel(0);
+    this.ports.onRelease?.();
   }
 
   private finishClose({ audio, drained }: { audio: TakeAudio; drained: boolean }): void {
@@ -181,7 +181,7 @@ export class Microphone {
           );
         }
         audio.chunker.push(data.pcm);
-        if (audio.state.kind === "open") this.ports.onLevel(loudness(data.pcm));
+        if (audio.state.kind === "open" && data.pcm.length > 0) this.ports.onPcm(data.pcm);
       }
     };
     this.context = context;

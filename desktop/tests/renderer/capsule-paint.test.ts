@@ -75,7 +75,7 @@ describe("the capsule's paint", () => {
     expect(pill).toContain("inset 0 1px 0 rgba(237, 235, 240, 0.5)");
     expect(ORB_PX).toBe(22);
     expect(BAR_COUNT).toBe(14);
-    expect(Math.max(...barHeights(1))).toBe(14);
+    expect(Math.max(...barHeights(Array.from({ length: BAR_COUNT }, () => 1)))).toBe(14);
     expect(CAPSULE_LEAST_HEIGHT).toBe(36 + 40 + 38);
   });
 

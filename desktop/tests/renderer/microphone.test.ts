@@ -31,7 +31,7 @@ function microphone() {
       port = port;
     },
   );
-  return { mic: new Microphone({ onLevel: () => {} }), events, port, track, settings };
+  return { mic: new Microphone({ onPcm: () => {} }), events, port, track, settings };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -326,7 +326,7 @@ it("tries the configured microphone backups instead of silently taking another i
     },
   });
   const mic = new Microphone({
-    onLevel: () => {},
+    onPcm: () => {},
     onLive: () => {},
     preferences: async () => ({
       microphones: [
@@ -373,7 +373,7 @@ it("does not open an unlisted input when preferred devices are absent or ambiguo
     },
   });
   const mic = new Microphone({
-    onLevel: () => {},
+    onPcm: () => {},
     onLive: () => {},
     preferences: async () => ({ microphones: [{ kind: "device", name: "Twin" }], meetings: null }),
   });
@@ -394,7 +394,7 @@ it("can use an explicitly ranked system default when a named-device scan fails",
     },
   });
   const mic = new Microphone({
-    onLevel: () => {},
+    onPcm: () => {},
     onLive: () => {},
     preferences: async () => ({
       microphones: [{ kind: "device", name: "USB" }, { kind: "system" }],
@@ -422,7 +422,7 @@ it("permission denial stops the chain and a later take reads fresh preferences",
   });
   let preferred = true;
   const mic = new Microphone({
-    onLevel: () => {},
+    onPcm: () => {},
     onLive: () => {},
     preferences: async () => ({
       microphones: preferred
@@ -439,4 +439,29 @@ it("permission denial stops the chain and a later take reads fresh preferences",
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
   mic.stop("drop");
+});
+
+it("forwards non-empty open PCM blocks to onPcm and calls onRelease when released", async () => {
+  const { port } = microphone();
+  const blocks: Float32Array[] = [];
+  let released = 0;
+  const mic = new Microphone({
+    onPcm: (pcm) => blocks.push(pcm),
+    onRelease: () => {
+      released += 1;
+    },
+  });
+
+  await mic.open("press");
+  const sample = new Float32Array([0.1, -0.2]);
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array(0) } });
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: sample } });
+  expect(blocks).toEqual([sample]);
+  expect(released).toBe(0);
+
+  mic.stop("close", "press");
+  expect(released).toBe(1);
+
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([0.3]) } });
+  expect(blocks).toEqual([sample]);
 });
