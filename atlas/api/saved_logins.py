@@ -181,10 +181,14 @@ async def decline(connection: RpcConnection, params: SavedLoginParams) -> SavedL
     return _result(connection, row.id)
 
 
-def end_waiting(connection: TaskConnection, session_id: str) -> None:
+def end_waiting(
+    connection: TaskConnection, session_id: str, *, task_ids: set[str] | None = None
+) -> None:
     """The chat moved on or stopped: each saved-login ask still waiting there ends, published."""
     now = connection.accounts.clock().timestamp()
     for row in saved_login_rows.of_session(connection.database, session_id):
+        if task_ids is not None and row.task_id not in task_ids:
+            continue
         if row.state == "asking" and saved_login_rows.settle(
             connection.database, row.id, "ended", now
         ):
