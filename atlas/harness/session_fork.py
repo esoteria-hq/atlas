@@ -50,7 +50,7 @@ def clone_assignment(prompt: str, *, readonly: bool = False, quotes: Sequence[st
     return "\n".join(lines) + f"\n\nAssignment:\n{prompt}"
 
 
-def clone_followup(prompt: str, *, readonly: bool = False) -> str:
+def _clone_followup(prompt: str, *, readonly: bool = False) -> str:
     """The user message appended when resuming an existing clone session."""
     lines = [_CLONE_FOLLOWUP]
     if readonly:
@@ -78,7 +78,7 @@ def uses_bg_transport(
     return (
         task.trigger not in {"chat", "compose"}
         and model == default_model
-        and not shares_parent_transport(database, task)
+        and not _shares_parent_transport(database, task)
     )
 
 
@@ -96,7 +96,7 @@ def prepare_clone(
 ) -> str:
     """Fork `parent.session_id` on a fresh clone start and return the assignment model_text."""
     if resumed:
-        return clone_followup(prompt, readonly=readonly)
+        return _clone_followup(prompt, readonly=readonly)
     fork_session(
         database,
         parent=parent,
@@ -115,7 +115,7 @@ def cache_scope(database: sqlite3.Connection, task: tasks.Task | None) -> str | 
     return None
 
 
-def shares_parent_transport(database: sqlite3.Connection, task: tasks.Task) -> bool:
+def _shares_parent_transport(database: sqlite3.Connection, task: tasks.Task) -> bool:
     """Whether `task` should stay on the parent's interactive transport rather than switching to a
     dedicated background model (which would break prompt-cache sharing)."""
     return (

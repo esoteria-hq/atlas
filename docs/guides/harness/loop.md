@@ -24,10 +24,11 @@ and requested scope sees their words beside live target/form evidence.
   them runs, and each result right after its tool ran, so a crash or resume never repeats a
   send. Tools run on the event loop, each as its own task (`tool_call.run_call`, through
   `tool_step.run_tool`), so the engine keeps serving while one waits and the run reports
-  meanwhile. Two or more neighbouring calls of one step that only read the web
-  (`tool_batches.TOGETHER`: `WebSearch`, `WebFetch`) run at the same time, each saving its result
-  as it finishes (`tool_batches.together`; closing the run closes them all); every other call runs
-  alone, in call order, and no call crosses it (Hermes's tool batches). A stop, a restart or a pause to reconcile is looked for
+  meanwhile. Two or more neighbouring calls of one step that only read safely
+  (`tool_batches.batches` / `tool_effects.parallel_safe`) run at the same time, bounded
+  by `tool_batches.MAX_CONCURRENCY`, each saving its result as it finishes (`tool_batches.together`;
+  closing the run closes them all); every other call runs alone, in call order, and no call
+  crosses it (Hermes's tool batches). A stop, a restart or a pause to reconcile is looked for
   before each batch. At the top of each turn, before its model call, the loop also looks for an
   allowance pause that marked the run mid-turn (`task_suspension.stops_at_its_turn`) and ends
   `interrupted` there; the rest of the marked reply's tool calls still run first, and a run that

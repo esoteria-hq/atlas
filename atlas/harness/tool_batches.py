@@ -13,7 +13,7 @@ from atlas.tools.registry import concrete_call, parallel_safe, parse_arguments
 MAX_CONCURRENCY = 8
 
 
-def can_run_together(call: ToolCall) -> bool:
+def _can_run_together(call: ToolCall) -> bool:
     """Whether `call` is a read-only call safe to run concurrently with neighbouring reads in one
     step, after unwrapping `CallDynamicTool` and old tool names."""
     name, arguments = concrete_call(call.name, call.arguments)
@@ -23,7 +23,7 @@ def can_run_together(call: ToolCall) -> bool:
 
 def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
     """`calls` in their order, split into what runs at once: two or more neighbouring calls that
-    satisfy `can_run_together` share a batch; every other call is a batch of its own."""
+    satisfy `_can_run_together` share a batch; every other call is a batch of its own."""
     found: list[list[ToolCall]] = []
     reads: list[ToolCall] = []
 
@@ -35,7 +35,7 @@ def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
         reads.clear()
 
     for call in calls:
-        if can_run_together(call):
+        if _can_run_together(call):
             reads.append(call)
             continue
         close()
