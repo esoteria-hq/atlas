@@ -9,9 +9,14 @@ import httpx
 import pytest
 
 from atlas.harness import gemini_transport
-from atlas.harness.gemini_transport import GeminiTransport, chapter_segments, video_segment
+from atlas.harness.gemini_transport import (
+    ChapterOptions,
+    GeminiTransport,
+    chapter_segments,
+    video_segment,
+)
 from atlas.harness.openai_transport import ModelReply, ModelRequest
-from atlas.pictures import YOUTUBE_LINK, Picture
+from atlas.pictures import YOUTUBE_LINK, Picture, VideoSegment
 from atlas.store.sessions import Message
 
 
@@ -147,7 +152,9 @@ async def test_large_uploaded_video_sends_video_metadata_offsets(
     monkeypatch.setattr(gemini_transport, "client", lambda: httpx.AsyncClient(transport=transport))
 
     raw = Picture("video/mp4", base64.b64encode(b"1" * 64).decode())
-    sliced = video_segment(raw, start_seconds=600, end_seconds=1800, fps=0.5, duration_seconds=7200)
+    sliced = video_segment(
+        raw, VideoSegment(start_seconds=600, end_seconds=1800, fps=0.5, duration_seconds=7200)
+    )
     gemini = GeminiTransport("gem-key", model="gemini-3.1-pro", profile="test")
 
     reply = await _run(gemini, _request_with(sliced))
@@ -189,7 +196,9 @@ async def test_youtube_chapter_sends_low_resolution_and_video_metadata(
     monkeypatch.setattr(gemini_transport, "client", lambda: httpx.AsyncClient(transport=transport))
 
     yt = Picture(YOUTUBE_LINK, "https://www.youtube.com/watch?v=longkeynote123")
-    chapters = chapter_segments(yt, total_seconds=5400, chapter_seconds=1800)
+    chapters = chapter_segments(
+        yt, total_seconds=5400, options=ChapterOptions(chapter_seconds=1800)
+    )
     assert len(chapters) == 3
 
     gemini = GeminiTransport("gem-key", model="gemini-3.1-pro", profile="test")
@@ -227,8 +236,8 @@ async def test_short_inline_video_omits_low_resolution_unless_requested(
     clip = Picture("video/mp4", base64.b64encode(b"tiny").decode())
     default_gemini = GeminiTransport("gem-key", model="gemini-3.1-pro", profile="test")
     low_gemini = GeminiTransport(
-        "gem-key", model="gemini-3.1-pro", profile="test", media_resolution="LOW"
-    )
+        "gem-key", model="gemini-3.1-pro", profile="test"
+    ).with_media_resolution("LOW")
 
     await _run(default_gemini, _request_with(clip))
     await _run(low_gemini, _request_with(clip))
@@ -239,7 +248,11 @@ async def test_short_inline_video_omits_low_resolution_unless_requested(
 
 def test_chapter_segments_slices_multi_hour_video_with_optional_overlap() -> None:
     yt = Picture(YOUTUBE_LINK, "https://youtu.be/multihour99")
-    chapters = chapter_segments(yt, total_seconds=9000, chapter_seconds=3600, overlap_seconds=60)
+    chapters = chapter_segments(
+        yt,
+        total_seconds=9000,
+        options=ChapterOptions(chapter_seconds=3600, overlap_seconds=60),
+    )
 
     assert len(chapters) == 3
     bounds = [
@@ -258,8 +271,12 @@ def test_video_segment_and_chapter_segments_validate_bounds() -> None:
     yt = Picture(YOUTUBE_LINK, "https://youtu.be/badbounds")
 
     with pytest.raises(ValueError, match="non-negative"):
-        video_segment(yt, start_seconds=-1)
+        video_segment(yt, VideoSegment(start_seconds=-1))
     with pytest.raises(ValueError, match="greater than start_seconds"):
-        video_segment(yt, start_seconds=60, end_seconds=60)
+        video_segment(yt, VideoSegment(start_seconds=60, end_seconds=60))
     with pytest.raises(ValueError, match="overlap_seconds"):
-        chapter_segments(yt, total_seconds=1200, chapter_seconds=600, overlap_seconds=600)
+        chapter_segments(
+            yt,
+            total_seconds=1200,
+            options=ChapterOptions(chapter_seconds=600, overlap_seconds=600),
+        )

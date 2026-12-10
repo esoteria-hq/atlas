@@ -5,7 +5,7 @@ its own); and each service the engine holds a key for. Connect Google's notice n
 (docs/adr/2026-12-08-connect-google-says-what-atlas-does-with-the-data-first.md)."""
 
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from urllib.parse import urlsplit
 
 from atlas import audio_models, config, image_models, video_models
@@ -70,6 +70,26 @@ _PICTURES_MADE = (
 _TRACES = "A copy of each AI call, to trace Atlas's work"
 
 
+def _add_media_recipients(
+    add: Callable[[ProviderName | None, str], None],
+    off_plan: Callable[[str], ProviderName | None],
+    models: Mapping[str, str],
+) -> None:
+    if video_models.chosen() is not None:
+        if (video := video_models.in_use()) is not None and video.provider.id != "model-server":
+            add(video.provider.id, VIDEOS)
+    elif config.watches_videos():
+        for kind in config.VIDEO_MODELS:
+            add(off_plan(models[kind]), VIDEOS)
+    if (
+        audio_models.chosen() is not None
+        and (audio := audio_models.in_use()) is not None
+        and audio.provider.id != "model-server"
+        and audio.provider.id in PROVIDERS
+    ):
+        add(audio.provider.id, "Audio files it listens to")
+
+
 def recipients(
     database: sqlite3.Connection, *, on: SubscriptionName | None, atlas_key: bool
 ) -> list[DataRecipient]:
@@ -106,19 +126,7 @@ def recipients(
         if kind in config.VIDEO_MODELS or (on and model == main):
             continue
         add(off_plan(_helper_model(model, main)), HELPERS)
-    if video_models.chosen() is not None:
-        if (video := video_models.in_use()) is not None and video.provider.id != "model-server":
-            add(video.provider.id, VIDEOS)
-    elif config.watches_videos():
-        for kind in config.VIDEO_MODELS:
-            add(off_plan(models[kind]), VIDEOS)
-    if (
-        audio_models.chosen() is not None
-        and (audio := audio_models.in_use()) is not None
-        and audio.provider.id != "model-server"
-        and audio.provider.id in PROVIDERS
-    ):
-        add(audio.provider.id, "Audio files it listens to")
+    _add_media_recipients(add, off_plan, models)
     for name, shown, gets, live in _SERVICES:
         if live():
             _join(found, name, shown, gets)

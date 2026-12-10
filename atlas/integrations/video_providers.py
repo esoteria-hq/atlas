@@ -100,21 +100,28 @@ _SPECS: dict[CloudVideoProviderId, _CheckSpec] = {
 async def check_key(provider: VideoProvider, key: str) -> KeyCheck:
     """Check whether cloud `provider` accepts `key` using its cheapest read endpoint."""
     if provider.id == "model-server":
-        return KeyCheck(False, "Configure the local server address instead of a cloud key.")
+        return KeyCheck(
+            works=False, said="Configure the local server address instead of a cloud key."
+        )
     spec = _SPECS[provider.id]
     try:
         async with http_client() as client:
             response = await client.send(spec.request(key))
     except httpx2.HTTPError:
-        return KeyCheck(False, f"Atlas couldn't reach {provider.name}. Try again.")
+        return KeyCheck(works=False, said=f"Atlas couldn't reach {provider.name}. Try again.")
     if spec.refuses(response):
-        return KeyCheck(False, f"{provider.name} refused this key. Check you copied all of it.")
+        return KeyCheck(
+            works=False, said=f"{provider.name} refused this key. Check you copied all of it."
+        )
     if response.is_error:
         return KeyCheck(
-            False,
-            f"Atlas couldn't check the key ({provider.name} answered HTTP {response.status_code}).",
+            works=False,
+            said=(
+                f"Atlas couldn't check the key ({provider.name} answered HTTP"
+                f" {response.status_code})."
+            ),
         )
-    return KeyCheck(True, f"Your {provider.name} key works.")
+    return KeyCheck(works=True, said=f"Your {provider.name} key works.")
 
 
 def _server_models_url(base_url: str) -> str:
@@ -131,10 +138,13 @@ async def check_server(address: str, model: str, key: str | None = None) -> tupl
     try:
         parsed = server_address(address)
     except AddressRefused as refused:
-        return KeyCheck(False, str(refused)), ""
+        return KeyCheck(works=False, said=str(refused)), ""
     clean_model = model.strip()
     if not clean_model:
-        return KeyCheck(False, "Enter a vision model ID installed on your server."), parsed.url
+        return (
+            KeyCheck(works=False, said="Enter a vision model ID installed on your server."),
+            parsed.url,
+        )
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     target = _server_models_url(parsed.url)
     base_v1 = target.removesuffix("/models")
@@ -143,14 +153,14 @@ async def check_server(address: str, model: str, key: str | None = None) -> tupl
             response = await client.get(target, headers=headers)
     except httpx2.HTTPError:
         return (
-            KeyCheck(False, f"Atlas couldn't reach your model server at {parsed.url}."),
+            KeyCheck(works=False, said=f"Atlas couldn't reach your model server at {parsed.url}."),
             base_v1,
         )
     if response.status_code in (401, 403):
-        return KeyCheck(False, "Your model server refused the key."), base_v1
+        return KeyCheck(works=False, said="Your model server refused the key."), base_v1
     if response.is_error:
         return (
-            KeyCheck(False, f"Your model server answered HTTP {response.status_code}."),
+            KeyCheck(works=False, said=f"Your model server answered HTTP {response.status_code}."),
             base_v1,
         )
-    return KeyCheck(True, f"Connected to {clean_model} at {base_v1}."), base_v1
+    return KeyCheck(works=True, said=f"Connected to {clean_model} at {base_v1}."), base_v1

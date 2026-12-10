@@ -172,8 +172,8 @@ def _build_command(
     *,
     mode: MediaMode,
     max_bytes: int,
-    has_ffmpeg: bool,
 ) -> list[str]:
+    has_ffmpeg = ffmpeg_binary() is not None
     cmd = [
         binary,
         "--no-playlist",
@@ -256,7 +256,6 @@ async def fetch_media(
             root / "media.%(ext)s",
             mode=mode,
             max_bytes=cap,
-            has_ffmpeg=ffmpeg_binary() is not None,
         )
         try:
             proc = await asyncio.create_subprocess_exec(

@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 import cloud_computer.audio_capture as audio_capture
 import cloud_computer.captures as captures_module
 from cloud_computer.audio_capture import (
+    AudioCaptureOptions,
     AudioSink,
     active_audio_sink,
     audio_capture_arguments,
@@ -105,7 +106,10 @@ def test_active_audio_sink_probes_pactl_for_atlas_or_null_sink_only(
 
 def test_audio_capture_arguments_for_mp3_opus_and_silence_stop(tmp_path: Path) -> None:
     mp3 = audio_capture_arguments(
-        "atlas_sink.monitor", 45, tmp_path / "clip.mp3", audio_format="mp3", max_bytes=1_000_000
+        "atlas_sink.monitor",
+        45,
+        tmp_path / "clip.mp3",
+        AudioCaptureOptions(audio_format="mp3", max_bytes=1_000_000),
     )
     assert mp3[:8] == [
         "/usr/bin/ffmpeg",
@@ -125,8 +129,7 @@ def test_audio_capture_arguments_for_mp3_opus_and_silence_stop(tmp_path: Path) -
         "atlas_sink.monitor",
         30,
         tmp_path / "clip.opus",
-        audio_format="opus",
-        silence_seconds=3.5,
+        AudioCaptureOptions(audio_format="opus", silence_seconds=3.5),
     )
     assert "libopus" in opus and "ogg" in opus
     assert "-af" in opus

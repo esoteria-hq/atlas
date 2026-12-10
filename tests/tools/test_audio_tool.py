@@ -94,13 +94,11 @@ async def test_listen_to_audio_reads_cloud_computer_path_and_calls_native_audio_
     async def fake_listen(
         model: audio_models.AudioModel,
         key: str | None,
-        content: bytes,
-        media_type: str,
-        question: str,
+        clip: audio_providers.ListenInput,
         *,
         server_url: str | None = None,
     ) -> str:
-        seen.append((model.id, content, media_type, question))
+        seen.append((model.id, clip.content, clip.media_type, clip.question))
         return "Warm acoustic guitar fingerpicking in a calm, upbeat mood."
 
     async def fake_file_bytes(

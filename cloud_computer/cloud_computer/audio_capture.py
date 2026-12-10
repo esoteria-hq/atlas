@@ -88,22 +88,29 @@ def active_audio_sink(
     return _probe_pactl_sink() if probe_pactl else None
 
 
+@dataclass(frozen=True)
+class AudioCaptureOptions:
+    """Format, size, and optional silence-stop limits for an `ffmpeg` audio capture."""
+
+    audio_format: AudioFormat = "mp3"
+    max_bytes: int = DEFAULT_MAX_AUDIO_BYTES
+    silence_seconds: float | None = None
+    silence_db: float = DEFAULT_SILENCE_DB
+
+
 def audio_capture_arguments(
     monitor: str,
     seconds: int,
     output: Path,
-    *,
-    audio_format: AudioFormat = "mp3",
-    max_bytes: int = DEFAULT_MAX_AUDIO_BYTES,
-    silence_seconds: float | None = None,
-    silence_db: float = DEFAULT_SILENCE_DB,
+    options: AudioCaptureOptions | None = None,
 ) -> list[str]:
     """Bounded `ffmpeg` command capturing a PulseAudio monitor source into mp3 or opus."""
+    opts = options or AudioCaptureOptions()
     if not monitor or monitor.startswith("-") or not _SINK_NAME.fullmatch(monitor):
         raise ValueError("Audio capture monitor source name is invalid.")
     if not 1 <= seconds <= MAX_AUDIO_SECONDS:
         raise ValueError(f"Audio capture duration must be between 1 and {MAX_AUDIO_SECONDS}s.")
-    if not MIN_AUDIO_BYTES <= max_bytes <= MAX_AUDIO_BYTES:
+    if not MIN_AUDIO_BYTES <= opts.max_bytes <= MAX_AUDIO_BYTES:
         raise ValueError(
             f"Audio capture size limit must be between {MIN_AUDIO_BYTES} and {MAX_AUDIO_BYTES}."
         )
@@ -121,23 +128,23 @@ def audio_capture_arguments(
         "-ac",
         "1",
     ]
-    if silence_seconds is not None and silence_seconds > 0:
+    if opts.silence_seconds is not None and opts.silence_seconds > 0:
         arguments.extend(
             [
                 "-af",
                 (
-                    f"silenceremove=stop_periods=1:stop_duration={silence_seconds:g}"
-                    f":stop_threshold={silence_db:g}dB"
+                    f"silenceremove=stop_periods=1:stop_duration={opts.silence_seconds:g}"
+                    f":stop_threshold={opts.silence_db:g}dB"
                 ),
             ]
         )
-    if audio_format == "opus":
+    if opts.audio_format == "opus":
         arguments.extend(["-ar", "48000", "-c:a", "libopus", "-b:a", "48k"])
         container = "ogg"
     else:
         arguments.extend(["-ar", "44100", "-c:a", "libmp3lame", "-b:a", "64k"])
         container = "mp3"
-    arguments.extend(["-fs", str(max_bytes), "-f", container, str(output)])
+    arguments.extend(["-fs", str(opts.max_bytes), "-f", container, str(output)])
     return arguments
 
 
@@ -145,21 +152,14 @@ def audio_capture_fd_arguments(
     monitor: str,
     seconds: int,
     descriptor: int,
-    *,
-    audio_format: AudioFormat = "mp3",
-    max_bytes: int = DEFAULT_MAX_AUDIO_BYTES,
-    silence_seconds: float | None = None,
-    silence_db: float = DEFAULT_SILENCE_DB,
+    options: AudioCaptureOptions | None = None,
 ) -> list[str]:
     """Bounded `ffmpeg` capture writing directly to an already opened file descriptor."""
     return audio_capture_arguments(
         monitor,
         seconds,
         Path(f"/proc/self/fd/{descriptor}"),
-        audio_format=audio_format,
-        max_bytes=max_bytes,
-        silence_seconds=silence_seconds,
-        silence_db=silence_db,
+        options=options,
     )
 
 
@@ -236,8 +236,9 @@ async def stop_audio_process(
     try:
         async with asyncio.timeout(grace_seconds):
             await process.wait()
-        return True
     except TimeoutError:
         process.kill()
         await process.wait()
         return False
+    else:
+        return True

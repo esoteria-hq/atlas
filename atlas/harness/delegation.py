@@ -448,6 +448,24 @@ def _runs_commands(database: sqlite3.Connection) -> bool:
     return config.has_cloud_computer() or bool(devices.with_connector(database, _MAC_COMMANDS))
 
 
+def _audio_media(
+    media: list[Picture], videos: list[Picture], audios: list[Picture], *, resumed: bool
+) -> list[Picture] | str:
+    if videos:
+        return "Only watchVideo and videoReview take a video."
+    if not listens_to_audio():
+        return (
+            "Atlas can't listen to audio: configure an Audio model or Speech model in "
+            "Settings › Models."
+        )
+    if not audios and not resumed:
+        return (
+            "Attach the audio in file_attachments or pass audio_url (a direct audio link, "
+            "podcast enclosure, or web media URL)."
+        )
+    return media
+
+
 def _media(
     given: object, subagent_type: SubagentType, *, resumed: bool = False
 ) -> list[Picture] | str:
@@ -458,19 +476,7 @@ def _media(
     videos = [each for each in media if each.media_type.startswith("video/")]
     audios = [each for each in media if each.media_type.startswith("audio/")]
     if subagent_type in AUDIO_TYPES:
-        if videos:
-            return "Only watchVideo and videoReview take a video."
-        if not listens_to_audio():
-            return (
-                "Atlas can't listen to audio: configure an Audio model or Speech model in "
-                "Settings › Models."
-            )
-        if not audios and not resumed:
-            return (
-                "Attach the audio in file_attachments or pass audio_url (a direct audio link, "
-                "podcast enclosure, or web media URL)."
-            )
-        return media
+        return _audio_media(media, videos, audios, resumed=resumed)
     if audios:
         return "Only listenAudio takes an audio attachment."
     if subagent_type not in VIDEO_TYPES:

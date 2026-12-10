@@ -19,6 +19,7 @@ from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import ModelError, ModelNotSetUp, ModelTooSlow, YourKeyNeeded
 from atlas.harness.pricing import Price
+from atlas.harness.wall_clock import utc_now
 from atlas.model_providers import Provider, ProviderName, ServerModel, provider
 from atlas.store import model_keys
 from atlas.store.model_keys import OpenedKey
@@ -239,14 +240,21 @@ class OwnModel:
             raise said from error
 
 
+@dataclass(frozen=True)
+class TransportContext:
+    """Profile, database, and clock shared when building a direct provider transport."""
+
+    profile: str
+    database: sqlite3.Connection | None = None
+    clock: Callable[[], datetime] = utc_now
+
+
 def transport_for(
     provider_name: ProviderName,
     model: str,
     key: str,
     *,
-    profile: str,
-    database: sqlite3.Connection | None,
-    clock: Callable[[], datetime],
+    context: TransportContext,
     server: ServerModel | None = None,
 ) -> "OwnTransport":
     """Build a direct provider transport (Responses, Messages, or generateContent) for a BYO
@@ -273,10 +281,10 @@ def transport_for(
             http_client=http,
         ),
         model=model,
-        profile=profile,
-        database=database,
+        profile=context.profile,
+        database=context.database,
         own=_route(chosen, base_url, budget, server),
-        clock=clock,
+        clock=context.clock,
     )
     if chosen.wire == "responses":
         return shape
@@ -289,9 +297,9 @@ def transport_for(
             model=model,
             price=NOTHING,
             budget=chosen.request_budget,
-            database=database,
+            database=context.database,
             name=chosen.shown,
-            clock=clock,
+            clock=context.clock,
             busy_tries=chosen.busy_tries,
         )
     keyed: dict[str, Any] = (
@@ -306,9 +314,9 @@ def transport_for(
         model=model,
         price=NOTHING,
         budget=chosen.request_budget,
-        database=database,
+        database=context.database,
         name=chosen.shown,
-        clock=clock,
+        clock=context.clock,
     )
 
 
@@ -319,9 +327,7 @@ def _transport(
         opened.own.provider,
         opened.own.model,
         opened.key.get_secret_value(),
-        profile=profile,
-        database=database,
-        clock=clock,
+        context=TransportContext(profile=profile, database=database, clock=clock),
         server=opened.own.server,
     )
 

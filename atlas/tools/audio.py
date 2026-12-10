@@ -54,26 +54,24 @@ def _guess_audio_type(name: str, media_type: str) -> str:
     return media_type or "audio/mpeg"
 
 
+async def _fetch_web_audio(url: str) -> tuple[str, str, bytes] | str:
+    try:
+        fetched = await media_fetch.fetch_media(
+            url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
+        )
+    except media_fetch.MediaFetchError as error:
+        return str(error)
+    return fetched.name, fetched.media_type, fetched.content
+
+
 async def _download_or_extract(url: str) -> tuple[str, str, bytes] | str:
     if media_fetch.is_web_media_host(url):
-        try:
-            fetched = await media_fetch.fetch_media(
-                url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
-            )
-        except media_fetch.MediaFetchError as error:
-            return str(error)
-        return fetched.name, fetched.media_type, fetched.content
+        return await _fetch_web_audio(url)
     try:
         return await audio_providers.download_url(url, message_files.MAX_AUDIO_BYTES)
     except ValueError as error:
         if "does not point to an audio file" in str(error):
-            try:
-                fetched = await media_fetch.fetch_media(
-                    url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
-                )
-            except media_fetch.MediaFetchError as fetch_error:
-                return str(fetch_error)
-            return fetched.name, fetched.media_type, fetched.content
+            return await _fetch_web_audio(url)
         return f"Atlas couldn't download the audio at {url}: {error}"
     except httpx.HTTPError as error:
         return f"Atlas couldn't download the audio at {url}: {error}"
@@ -106,92 +104,114 @@ async def _resolve_source(source: JsonObject, context: ToolContext) -> tuple[str
     return found.name, _guess_audio_type(found.name, found.mime_type), found.content
 
 
-async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
+async def _listen_native(
+    active_audio: audio_models.AudioModel,
+    clip: audio_providers.ListenInput,
+    result: JsonObject,
+) -> str | None:
+    if active_audio.provider.id == "model-server":
+        local = audio_models.server()
+        if local is None:
+            return _NO_AUDIO_MODEL
+        key = provider_keys.value(audio_models.SERVER_KEY_NAME)
+        server_url: str | None = local.address
+    else:
+        key = provider_keys.value(active_audio.key) if active_audio.key else None
+        server_url = None
+    listen_type, listen_bytes = clip.media_type, clip.content
+    if active_audio.provider.id != "gemini" and len(clip.content) > audio_parts.COMPACT_BYTES:
+        try:
+            listen_type, listen_bytes = await asyncio.to_thread(
+                audio_parts.compact_if_large, clip.content, clip.media_type
+            )
+        except ValueError as error:
+            return str(error)
+    try:
+        analysis = await audio_providers.listen(
+            active_audio,
+            key,
+            audio_providers.ListenInput(listen_bytes, listen_type, clip.question),
+            server_url=server_url,
+        )
+    except audio_providers.AudioListenFailed as failed:
+        return str(failed)
+    result["analysis"] = analysis
+    result["audio_model"] = active_audio.id
+    return None
+
+
+async def _add_transcript(
+    context: ToolContext,
+    clip: audio_providers.ListenInput,
+    name: str,
+    result: JsonObject,
+) -> tuple[str | None, str | None]:
+    """Return `(summary_part, error_message)` after attempting transcription."""
+    transcriber = context.services.transcriber
+    if transcriber is None:
+        return None, f"Atlas can't listen to audio here, so it can't read {name}."
+    try:
+        formatted, seconds, speakers = await audio_parts.transcribe_audio(
+            transcriber, clip.content, clip.media_type, about=name
+        )
+    except deepgram.TranscriberUnavailable:
+        return None, f"Atlas can't listen to audio here, so it can't read {name}."
+    except (deepgram.ListenFailed, ValueError) as failed:
+        return None, str(failed)
+    length = _clock(seconds)
+    shown = kept(context, f"{name} audio transcript", formatted, _TEXT_CHARS)
+    result["length"] = length
+    result["speakers"] = speakers
+    result["text"] = shown.text
+    result.update(shown.saved)
+    return f"Transcribed {name}: {length}, {counted(speakers, 'speaker')}.", None
+
+
+def _parse_listen_args(
+    args: JsonObject,
+) -> tuple[JsonObject, str, str, audio_models.AudioModel | None] | str:
     raw_source = args.get("source")
     if not isinstance(raw_source, dict):
-        return tool_error(
-            "Pass a source object with url, message_file_id, path, mac_path, or file_id."
-        )
-    source = cast(JsonObject, raw_source)
+        return "Pass a source object with url, message_file_id, path, mac_path, or file_id."
+    mode = (text(args, "mode") or "auto").lower()
+    if mode not in {"auto", "transcript", "listen"}:
+        return "mode must be 'auto', 'transcript', or 'listen'."
+    active_audio = audio_models.in_use()
+    if mode == "listen" and active_audio is None:
+        return _NO_AUDIO_MODEL
+    return cast(JsonObject, raw_source), mode, text(args, "question") or "", active_audio
+
+
+async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
+    parsed = _parse_listen_args(args)
+    if isinstance(parsed, str):
+        return tool_error(parsed)
+    source, mode, question, active_audio = parsed
     loaded = await _resolve_source(source, context)
     if isinstance(loaded, str):
         return tool_error(loaded)
     name, media_type, content = loaded
 
-    mode = (text(args, "mode") or "auto").lower()
-    if mode not in {"auto", "transcript", "listen"}:
-        return tool_error("mode must be 'auto', 'transcript', or 'listen'.")
-    question = text(args, "question") or ""
-
-    active_audio = audio_models.in_use()
     wants_listen = mode == "listen" or (
         mode == "auto" and bool(question) and active_audio is not None
     )
-    if mode == "listen" and active_audio is None:
-        return tool_error(_NO_AUDIO_MODEL)
-
+    clip = audio_providers.ListenInput(content=content, media_type=media_type, question=question)
     result: JsonObject = {"name": name, "media_type": media_type, "note": FROM_OTHERS}
     parts: list[str] = []
 
     if wants_listen and active_audio is not None:
-        if active_audio.provider.id == "model-server":
-            local = audio_models.server()
-            if local is None:
-                return tool_error(_NO_AUDIO_MODEL)
-            key = provider_keys.value(audio_models.SERVER_KEY_NAME)
-            server_url: str | None = local.address
-        else:
-            key = provider_keys.value(active_audio.key) if active_audio.key else None
-            server_url = None
-        listen_type, listen_bytes = media_type, content
-        if active_audio.provider.id != "gemini" and len(content) > audio_parts.COMPACT_BYTES:
-            try:
-                listen_type, listen_bytes = await asyncio.to_thread(
-                    audio_parts.compact_if_large, content, media_type
-                )
-            except ValueError as error:
-                return tool_error(str(error))
-        try:
-            analysis = await audio_providers.listen(
-                active_audio,
-                key,
-                listen_bytes,
-                listen_type,
-                question,
-                server_url=server_url,
-            )
-        except audio_providers.AudioListenFailed as failed:
-            return tool_error(str(failed))
-        result["analysis"] = analysis
-        result["audio_model"] = active_audio.id
+        if (error := await _listen_native(active_audio, clip, result)) is not None:
+            return tool_error(error)
         parts.append(
             f"Listened to {name} with {active_audio.provider.name} ({active_audio.model})."
         )
 
     if mode != "listen" or not parts:
-        transcriber = context.services.transcriber
-        if transcriber is None:
-            if not parts:
-                return tool_error(f"Atlas can't listen to audio here, so it can't read {name}.")
-        else:
-            try:
-                formatted, seconds, speakers = await audio_parts.transcribe_audio(
-                    transcriber, content, media_type, about=name
-                )
-            except deepgram.TranscriberUnavailable:
-                if not parts:
-                    return tool_error(f"Atlas can't listen to audio here, so it can't read {name}.")
-            except (deepgram.ListenFailed, ValueError) as failed:
-                if not parts:
-                    return tool_error(str(failed))
-            else:
-                length = _clock(seconds)
-                shown = kept(context, f"{name} audio transcript", formatted, _TEXT_CHARS)
-                result["length"] = length
-                result["speakers"] = speakers
-                result["text"] = shown.text
-                result.update(shown.saved)
-                parts.append(f"Transcribed {name}: {length}, {counted(speakers, 'speaker')}.")
+        part, error = await _add_transcript(context, clip, name, result)
+        if part is not None:
+            parts.append(part)
+        elif not parts and error is not None:
+            return tool_error(error)
 
     result["message"] = " ".join(parts)
     return json.dumps(result, ensure_ascii=False)

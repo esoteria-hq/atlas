@@ -331,6 +331,36 @@ async def _finalize_cloud_audio(
         return tool_error("Audio capture stopped. Saved cloud audio remains pending.")
 
 
+async def _capture_cloud_audio(
+    context: ToolContext,
+    body: JsonObject,
+    *,
+    publish: bool,
+) -> str:
+    if context.run_state.task is None:
+        return tool_error("Choose an active task to record audio.")
+    computer = computer_client(context)
+    if computer is None:
+        return tool_error(NO_CLOUD_COMPUTER)
+    identity = hashlib.sha256(
+        f"{context.run_state.task.id}\0{context.run_state.tool_call_id}".encode()
+    ).hexdigest()
+    payload: JsonObject = {"recording_id": identity, **body}
+    try:
+        answer = await ask_cloud_computer(
+            context, lambda client, asker: client.computer("audio", payload, asker)
+        )
+        return await _collect_cloud_audio(answer, context, identity, publish=publish)
+    except (Stopped, asyncio.CancelledError):
+        return await _finalize_cloud_audio(computer, context, identity, publish=publish)
+    except NoAnswer as error:
+        return tool_error(
+            str(error), uncertain=True, task_id=context.run_state.task.id, recording_id=identity
+        )
+    except (CloudComputerError, ValueError, OSError) as error:
+        return tool_error(str(error))
+
+
 async def capture_computer_audio(args: JsonObject, context: ToolContext) -> str:
     """Capture bounded audio from the computer's virtual audio sink."""
     try:
@@ -349,30 +379,10 @@ async def capture_computer_audio(args: JsonObject, context: ToolContext) -> str:
             )
         return tool_error(NO_CLOUD_COMPUTER)
 
-    if context.run_state.task is None:
-        return tool_error("Choose an active task to record audio.")
-    computer = computer_client(context)
-    if computer is None:
-        return tool_error(NO_CLOUD_COMPUTER)
-    identity = hashlib.sha256(
-        f"{context.run_state.task.id}\0{context.run_state.tool_call_id}".encode()
-    ).hexdigest()
-    body: JsonObject = {"recording_id": identity, "seconds": seconds, "format": audio_format}
+    body: JsonObject = {"seconds": seconds, "format": audio_format}
     if silence_seconds is not None:
         body["silence_seconds"] = silence_seconds
-    try:
-        answer = await ask_cloud_computer(
-            context, lambda client, asker: client.computer("audio", body, asker)
-        )
-        return await _collect_cloud_audio(answer, context, identity, publish=publish)
-    except (Stopped, asyncio.CancelledError):
-        return await _finalize_cloud_audio(computer, context, identity, publish=publish)
-    except NoAnswer as error:
-        return tool_error(
-            str(error), uncertain=True, task_id=context.run_state.task.id, recording_id=identity
-        )
-    except (CloudComputerError, ValueError, OSError) as error:
-        return tool_error(str(error))
+    return await _capture_cloud_audio(context, body, publish=publish)
 
 
 register(

@@ -49,6 +49,10 @@ def add_capture_routes(app: FastAPI, captures: Captures) -> None:
     async def stop(request: RecordingStatusRequest) -> CaptureResult:
         return await captures.stop(request)
 
+    _add_audio_routes(app, captures)
+
+
+def _add_audio_routes(app: FastAPI, captures: Captures) -> None:
     @app.post("/computer/audio")
     async def capture_audio(request: AudioCaptureRequest) -> CaptureResult:
         return captures.start_audio(request)

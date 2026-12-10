@@ -259,6 +259,40 @@ class OpenAITransport:
         relayed = self.relayed()
         return NoModel(relayed) if isinstance(relayed, str) else "responses"
 
+    async def _stream_vision_picture(
+        self, request: ModelRequest, heard: Heard
+    ) -> AsyncGenerator[StreamPart]:
+        helper = image_fallback.vision_transport(
+            profile=self._profile, database=self._database, clock=self._clock
+        )
+        if helper is None:
+            raise CantSee()
+        async for part in image_fallback.stream_picture(helper, request, heard=heard):
+            yield part
+
+    async def _adapt_for_text_only(self, request: ModelRequest) -> ModelRequest:
+        if not image_fallback.has_pictures(request):
+            return request
+        return await image_fallback.adapt_request(
+            request,
+            profile=self._profile,
+            database=self._database,
+            clock=self._clock,
+        )
+
+    async def _subscription_reply(self, request: ModelRequest) -> ModelReply | None:
+        if self.uses_background_model():
+            return None
+        if claude_subscription.serves(request, self._database):
+            return await claude_subscription.once(
+                request, self.responses_body(request), self._database
+            )
+        if codex_subscription.serves(request, self._database):
+            return await codex_subscription.once(
+                request, self.responses_body(request), self._database
+            )
+        return None
+
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
     ) -> AsyncGenerator[StreamPart]:
@@ -270,37 +304,19 @@ class OpenAITransport:
         (before the model began answering, after, or while it thought quietly), or the stream ended
         before the reply did; OutputLimitReached when the reply hit its output limit;
         ContextOverflow, before any delta, when the request is too large for the model."""
-        if not self.uses_background_model():
-            if claude_subscription.serves(request, self._database):
-                body = self.responses_body(request)
-                yield await claude_subscription.once(request, body, self._database)
-                return
-            if codex_subscription.serves(request, self._database):
-                yield await codex_subscription.once(
-                    request, self.responses_body(request), self._database
-                )
-                return
+        if (reply := await self._subscription_reply(request)) is not None:
+            yield reply
+            return
         if self._own is not None and (own := self._own.transport()) is not None:
             async for part in self._own.stream(own, request, heard):
                 yield part
             return
+        if not self._sees and request.picture is not None:
+            async for part in self._stream_vision_picture(request, heard):
+                yield part
+            return
         if not self._sees:
-            if request.picture is not None:
-                helper = image_fallback.vision_transport(
-                    profile=self._profile, database=self._database, clock=self._clock
-                )
-                if helper is None:
-                    raise CantSee()
-                async for part in image_fallback.stream_picture(helper, request, heard=heard):
-                    yield part
-                return
-            if image_fallback.has_pictures(request):
-                request = await image_fallback.adapt_request(
-                    request,
-                    profile=self._profile,
-                    database=self._database,
-                    clock=self._clock,
-                )
+            request = await self._adapt_for_text_only(request)
         if config.model_allowance_used_up():
             raise AllowanceUsedUp()
         while True:

@@ -42,6 +42,7 @@ from atlas.harness.loop import RunContext, ToolAnswers, run_turns
 from atlas.harness.model_apis import GEMINI, api_of
 from atlas.harness.named_files import publish_named
 from atlas.harness.openai_transport import OpenAITransport, client_from_config
+from atlas.harness.own_model import TransportContext
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
@@ -495,9 +496,7 @@ class Agent:
                 task.subagent_type,
                 lambda: self._bg_transport if use_bg else self._transport_for(model),
                 transcriber=self._transcriber,
-                profile=self._profile,
-                database=self._connection,
-                clock=self._clock,
+                context=TransportContext(self._profile, self._connection, self._clock),
             )
             or (self._bg_transport if use_bg else self._transport_for(model))
         )

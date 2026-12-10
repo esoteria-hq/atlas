@@ -6,11 +6,9 @@ import asyncio
 import base64
 import hashlib
 import logging
-import sqlite3
 import time
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import replace
-from datetime import datetime
 from typing import Any, cast
 
 import httpx
@@ -28,8 +26,8 @@ from atlas.harness.openai_transport import (
     StreamPart,
     TextDelta,
 )
+from atlas.harness.own_model import TransportContext
 from atlas.harness.request_size import usable_tokens as budget_tokens
-from atlas.harness.wall_clock import utc_now
 from atlas.pictures import Picture
 from atlas.store import traces
 from atlas.store.sessions import Message
@@ -148,9 +146,7 @@ class _OpenAIAudioChatTransport:
         model: str,
         provider_name: str,
         key: str | None,
-        profile: str,
-        database: sqlite3.Connection | None = None,
-        clock: Callable[[], datetime] = utc_now,
+        context: TransportContext,
     ) -> None:
         self._endpoint = endpoint
         self.model = model
@@ -158,9 +154,9 @@ class _OpenAIAudioChatTransport:
         self._key = key
         if key:
             remember(key)
-        self._profile = profile
-        self._database = database
-        self._clock = clock
+        self._profile = context.profile
+        self._database = context.database
+        self._clock = context.clock
 
     @property
     def atlas_key(self) -> bool:
@@ -375,15 +371,17 @@ def audio_model_for(subagent_type: str | None) -> str | None:
 def _native_transport(
     chosen: AudioModel,
     *,
-    profile: str,
-    database: sqlite3.Connection,
-    clock: Callable[[], datetime],
+    context: TransportContext,
 ) -> AudioSubagentTransport | None:
     if chosen.provider.id == "gemini":
         key = provider_keys.value("GEMINI_API_KEY")
         return AudioSubagentTransport(
             GeminiTransport(
-                key, model=chosen.model, profile=profile, database=database, clock=clock
+                key,
+                model=chosen.model,
+                profile=context.profile,
+                database=context.database,
+                clock=context.clock,
             ),
             native=True,
             gemini=True,
@@ -400,9 +398,7 @@ def _native_transport(
                 model=chosen.model,
                 provider_name=chosen.provider.name,
                 key=key,
-                profile=profile,
-                database=database,
-                clock=clock,
+                context=context,
             ),
             native=True,
         )
@@ -416,9 +412,7 @@ def _native_transport(
             model=chosen.model,
             provider_name=chosen.provider.name,
             key=key,
-            profile=profile,
-            database=database,
-            clock=clock,
+            context=context,
         ),
         native=True,
     )
@@ -429,15 +423,13 @@ def audio_transport_for(
     fallback_transport: Callable[[], Any] | Any,
     *,
     transcriber: Transcriber | None,
-    profile: str,
-    database: sqlite3.Connection,
-    clock: Callable[[], datetime],
+    context: TransportContext,
 ) -> Any | None:
     """Return the active transport for `listenAudio`, or None for any other Subagent type."""
     if subagent_type not in AUDIO_TYPES:
         return None
     if (chosen := audio_models.in_use()) is not None:
-        native = _native_transport(chosen, profile=profile, database=database, clock=clock)
+        native = _native_transport(chosen, context=context)
         if native is not None:
             return native
     inner = fallback_transport() if callable(fallback_transport) else fallback_transport

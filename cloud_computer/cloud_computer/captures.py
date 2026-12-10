@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 from cloud_computer.audio_capture import (
+    AudioCaptureOptions,
     active_audio_sink,
     audio_capture_fd_arguments,
     stop_audio_process,
@@ -206,9 +207,11 @@ class Captures:
                 monitor,
                 request.seconds,
                 descriptor,
-                audio_format=request.format,
-                max_bytes=request.max_bytes,
-                silence_seconds=request.silence_seconds,
+                options=AudioCaptureOptions(
+                    audio_format=request.format,
+                    max_bytes=request.max_bytes,
+                    silence_seconds=request.silence_seconds,
+                ),
             )
             launch = asyncio.create_task(
                 asyncio.create_subprocess_exec(
@@ -258,7 +261,7 @@ class Captures:
                 record.update(status="partial", partial=True, detail="Audio encoder interrupted.")
         finally:
             os.close(descriptor)
-        self._confirm(record, request.task_id, True)
+        self._confirm(record, request.task_id, expected=True)
         self._save(request.recording_id, record)
 
     def start(self, request: RecordingRequest) -> CaptureResult:
@@ -460,7 +463,7 @@ class Captures:
                 partial=True,
                 detail="The capture service restarted; only confirmed saved frames remain.",
             )
-            self._confirm(record, request.task_id, True)
+            self._confirm(record, request.task_id, expected=True)
             self._save(request.recording_id, record)
         return self._answer(record)
 

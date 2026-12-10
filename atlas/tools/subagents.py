@@ -47,66 +47,86 @@ from atlas.tools.subagent_types import (
 )
 
 
+async def _resolve_task_links(
+    args: JsonObject, context: ToolContext
+) -> tuple[list[JsonObject], list[MessageFile]] | str:
+    media: list[JsonObject] = []
+    videos: list[MessageFile] = []
+    if isinstance(args.get("video_url"), str):
+        found = await _from_link(str(args["video_url"]), context)
+        if isinstance(found, str):
+            return found
+        media.extend(found[0])
+        videos.extend(found[1])
+    if isinstance(args.get("audio_url"), str):
+        audio_found = await _from_audio_link(str(args["audio_url"]))
+        if isinstance(audio_found, str):
+            return audio_found
+        media.extend(audio_found)
+    return media, videos
+
+
+async def _maybe_watch_in_parts(
+    args: JsonObject,
+    media: list[JsonObject],
+    videos: list[MessageFile],
+    context: ToolContext,
+) -> str | None:
+    if args.get("subagent_type") in VIDEO_TYPES and len(media) == 1 and video_parts.cuts():
+        media_type = str(media[0]["media_type"])
+        if _is_video_file(media_type):
+            content = base64.b64decode(str(media[0]["data"]))
+            try:
+                cut = await asyncio.to_thread(
+                    video_parts.parts,
+                    content,
+                    _ending(media_type),
+                    most_bytes=MOST_ATTACHED_BYTES,
+                )
+            except ValueError as error:
+                return tool_error(str(error))
+            if len(cut) > 1 or len(content) > MOST_ATTACHED_BYTES:
+                return await _watched_in_parts(args, cut, media_type, videos, context)
+    if video_models.in_use() is None and any(
+        len(base64.b64decode(str(each["data"]))) > MOST_ATTACHED_BYTES
+        for each in media
+        if _is_video_file(str(each["media_type"]))
+    ):
+        return tool_error(
+            "This video exceeds the model's inline limit. Watch one video at a time with"
+            " ffmpeg available to split it."
+        )
+    return None
+
+
 async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
     if context.decision.delegate is None:
         return tool_error("Delegation is unavailable outside a task execution.")
     videos: list[MessageFile] = []
-    linked: tuple[list[JsonObject], list[MessageFile]] = ([], [])
     question = str(args.get("prompt") or "")
-    subagent_type = args.get("subagent_type")
-    if name == "Task" and isinstance(args.get("video_url"), str):
-        found = await _from_link(str(args["video_url"]), context)
-        if isinstance(found, str):
-            return tool_error(found)
-        linked = found
-    if name == "Task" and isinstance(args.get("audio_url"), str):
-        audio_found = await _from_audio_link(str(args["audio_url"]))
-        if isinstance(audio_found, str):
-            return tool_error(audio_found)
-        linked = ([*linked[0], *audio_found], linked[1])
-    attached = args.get("file_attachments")
-    if name == "Task" and (attached or linked[0]):
-        media = await _attached(attached, context, subagent_type=subagent_type) if attached else []
-        if isinstance(media, str):
-            return tool_error(media)
-        media = [*media, *linked[0]]
-        args = {
-            **{key: value for key, value in args.items() if key not in {"video_url", "audio_url"}},
-            MEDIA: media,
-        }
-        videos = [
-            *_sent_videos(attached, context),
-            *linked[1],
-            *_kept_videos(media, context),
-        ]
-        args = {**args, MEDIA: [_without_kept(each) for each in media]}
-        if args.get("subagent_type") in VIDEO_TYPES and len(media) == 1 and video_parts.cuts():
-            media_type = str(media[0]["media_type"])
-            if _is_video_file(media_type):
-                content = base64.b64decode(str(media[0]["data"]))
-                try:
-                    cut = await asyncio.to_thread(
-                        video_parts.parts,
-                        content,
-                        _ending(media_type),
-                        most_bytes=MOST_ATTACHED_BYTES,
-                    )
-                except ValueError as error:
-                    return tool_error(str(error))
-                if len(cut) > 1 or len(content) > MOST_ATTACHED_BYTES:
-                    return await _watched_in_parts(args, cut, media_type, videos, context)
-        if video_models.in_use() is None and any(
-            len(base64.b64decode(str(each["data"]))) > MOST_ATTACHED_BYTES
-            for each in media
-            if _is_video_file(str(each["media_type"]))
-        ):
-            return tool_error(
-                "This video exceeds the model's inline limit. Watch one video at a time with"
-                " ffmpeg available to split it."
+    if name == "Task":
+        linked = await _resolve_task_links(args, context)
+        if isinstance(linked, str):
+            return tool_error(linked)
+        attached = args.get("file_attachments")
+        if attached or linked[0]:
+            media = (
+                await _attached(attached, context, subagent_type=args.get("subagent_type"))
+                if attached
+                else []
             )
-        heard = await _heard(videos, context)
-        if heard:
-            args = {**args, "prompt": f"{question}\n\n{heard}"}
+            if isinstance(media, str):
+                return tool_error(media)
+            media = [*media, *linked[0]]
+            videos = [*_sent_videos(attached, context), *linked[1], *_kept_videos(media, context)]
+            args = {
+                **{k: v for k, v in args.items() if k not in {"video_url", "audio_url"}},
+                MEDIA: [_without_kept(each) for each in media],
+            }
+            if (parted := await _maybe_watch_in_parts(args, media, videos, context)) is not None:
+                return parted
+            if heard := await _heard(videos, context):
+                args = {**args, "prompt": f"{question}\n\n{heard}"}
     args = {key: value for key, value in args.items() if key != "at"}
     started = await context.decision.delegate(name, args, context)
     _keep_asked(started, videos, question, context)
@@ -147,38 +167,31 @@ def _keep_video_download(
     return [{"media_type": media_type, "data": base64.b64encode(content).decode()}], [file]
 
 
+async def _fetch_audio_attachment(url: str) -> list[JsonObject] | str:
+    try:
+        fetched = await media_fetch.fetch_media(
+            url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
+        )
+    except media_fetch.MediaFetchError as error:
+        return str(error)
+    return [
+        {
+            "media_type": fetched.media_type,
+            "data": base64.b64encode(fetched.content).decode(),
+        }
+    ]
+
+
 async def _from_audio_link(url: str) -> list[JsonObject] | str:
     if media_fetch.is_web_media_host(url):
-        try:
-            fetched = await media_fetch.fetch_media(
-                url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
-            )
-        except media_fetch.MediaFetchError as error:
-            return str(error)
-        return [
-            {
-                "media_type": fetched.media_type,
-                "data": base64.b64encode(fetched.content).decode(),
-            }
-        ]
+        return await _fetch_audio_attachment(url)
     try:
         _, media_type, content = await audio_providers.download_url(
             url, message_files.MAX_AUDIO_BYTES
         )
     except ValueError as error:
         if "does not point to an audio file" in str(error):
-            try:
-                fetched = await media_fetch.fetch_media(
-                    url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
-                )
-            except media_fetch.MediaFetchError as fetch_error:
-                return str(fetch_error)
-            return [
-                {
-                    "media_type": fetched.media_type,
-                    "data": base64.b64encode(fetched.content).decode(),
-                }
-            ]
+            return await _fetch_audio_attachment(url)
         return f"Atlas couldn't download the audio at {url}: {error}"
     except httpx.HTTPError as error:
         return f"Atlas couldn't download the audio at {url}: {error}"
@@ -193,20 +206,17 @@ async def _from_link(
         active_video = video_models.in_use()
         if active_video is None or active_video.provider.id == "gemini":
             return [{"media_type": video_links.YOUTUBE, "data": url}], []
+    if kind in {"youtube", "page"}:
         try:
             fetched = await media_fetch.fetch_media(
                 url, mode="video", max_bytes=message_files.MAX_VIDEO_BYTES
             )
         except media_fetch.MediaFetchError as error:
-            return f"Atlas couldn't fetch the YouTube video at {url}: {error}"
-        return _keep_video_download(context, fetched.name, fetched.media_type, fetched.content)
-    if kind == "page":
-        try:
-            fetched = await media_fetch.fetch_media(
-                url, mode="video", max_bytes=message_files.MAX_VIDEO_BYTES
+            return (
+                _PAGE_FALLBACK
+                if kind == "page"
+                else f"Atlas couldn't fetch the YouTube video at {url}: {error}"
             )
-        except media_fetch.MediaFetchError:
-            return _PAGE_FALLBACK
         return _keep_video_download(context, fetched.name, fetched.media_type, fetched.content)
     try:
         name, media_type, content = await video_links.download(url, message_files.MAX_VIDEO_BYTES)
@@ -358,6 +368,86 @@ def _keep_asked(
             video_answers.answered(context.database, task_id, child.result)
 
 
+async def _load_attachment_bytes(
+    shape: JsonObject, context: ToolContext
+) -> tuple[str, bytes] | str:
+    if "mac_path" in shape:
+        got = await mac_file_bytes(
+            context,
+            str(shape["mac_path"]),
+            device_id=None,
+            most_bytes=message_files.MAX_VIDEO_BYTES,
+        )
+        if isinstance(got, str):
+            return got
+        return PurePosixPath(got.path).name, got.content
+    try:
+        found = await file_bytes(shape, context, most_bytes=message_files.MAX_VIDEO_BYTES)
+    except Refused as refused:
+        return str(refused)
+    return found.name, found.content
+
+
+async def _attached_video_entry(
+    shape: JsonObject,
+    found_name: str,
+    resolved_type: str,
+    content: bytes,
+    context: ToolContext,
+) -> JsonObject:
+    entry: JsonObject = {
+        "media_type": resolved_type,
+        "data": base64.b64encode(content).decode(),
+    }
+    if "message_file_id" not in shape and not _teach_recording(shape):
+        with transaction(context.database):
+            kept = message_files.kept_download(
+                context.database,
+                context.session_id,
+                found_name,
+                resolved_type,
+                content,
+                now=context.clock().timestamp(),
+            )
+        entry[_KEPT] = kept.id
+    return entry
+
+
+async def _attached_entry(
+    shape: JsonObject, context: ToolContext, *, subagent_type: object
+) -> JsonObject | str:
+    loaded = await _load_attachment_bytes(shape, context)
+    if isinstance(loaded, str):
+        return loaded
+    found_name, content = loaded
+    guessed = mimetypes.guess_type(found_name)[0] or ""
+    kind = message_files.kind_of(found_name, guessed)
+    resolved_type = (
+        message_files.media_type_of(found_name, guessed)
+        if kind and kind.word in {"Video", "Audio"}
+        else guessed
+    )
+    if resolved_type.startswith("audio/"):
+        return {"media_type": resolved_type, "data": base64.b64encode(content).decode()}
+    if resolved_type.startswith("video/"):
+        if subagent_type in AUDIO_TYPES:
+            try:
+                audio_type, audio_bytes = await asyncio.to_thread(
+                    audio_parts.compact_if_large, content, resolved_type
+                )
+            except ValueError as error:
+                return str(error)
+            return {"media_type": audio_type, "data": base64.b64encode(audio_bytes).decode()}
+        return await _attached_video_entry(shape, found_name, resolved_type, content, context)
+    if len(content) > MOST_ATTACHED_BYTES:
+        return f"{found_name} exceeds the picture attachment limit."
+    try:
+        picture = await prepared(content)
+    except Unreadable as error:
+        return f"{found_name} is neither audio, a video, nor a picture Atlas can read: {error}."
+    return {"media_type": picture.media_type, "data": picture.data}
+
+
 async def _attached(
     given: object, context: ToolContext, *, subagent_type: object = None
 ) -> list[JsonObject] | str:
@@ -369,68 +459,10 @@ async def _attached(
         )
     media: list[JsonObject] = []
     for shape in cast(list[JsonObject], shapes):
-        if "mac_path" in shape:
-            got = await mac_file_bytes(
-                context,
-                str(shape["mac_path"]),
-                device_id=None,
-                most_bytes=message_files.MAX_VIDEO_BYTES,
-            )
-            if isinstance(got, str):
-                return got
-            found_name, content = PurePosixPath(got.path).name, got.content
-        else:
-            try:
-                found = await file_bytes(shape, context, most_bytes=message_files.MAX_VIDEO_BYTES)
-            except Refused as refused:
-                return str(refused)
-            found_name, content = found.name, found.content
-        guessed = mimetypes.guess_type(found_name)[0] or ""
-        kind = message_files.kind_of(found_name, guessed)
-        resolved_type = (
-            message_files.media_type_of(found_name, guessed)
-            if kind and kind.word in {"Video", "Audio"}
-            else guessed
-        )
-        if resolved_type.startswith("audio/"):
-            media.append({"media_type": resolved_type, "data": base64.b64encode(content).decode()})
-            continue
-        if resolved_type.startswith("video/"):
-            if subagent_type in AUDIO_TYPES:
-                try:
-                    audio_type, audio_bytes = await asyncio.to_thread(
-                        audio_parts.compact_if_large, content, resolved_type
-                    )
-                except ValueError as error:
-                    return str(error)
-                media.append(
-                    {"media_type": audio_type, "data": base64.b64encode(audio_bytes).decode()}
-                )
-                continue
-            entry: JsonObject = {
-                "media_type": resolved_type,
-                "data": base64.b64encode(content).decode(),
-            }
-            if "message_file_id" not in shape and not _teach_recording(shape):
-                with transaction(context.database):
-                    kept = message_files.kept_download(
-                        context.database,
-                        context.session_id,
-                        found_name,
-                        resolved_type,
-                        content,
-                        now=context.clock().timestamp(),
-                    )
-                entry[_KEPT] = kept.id
-            media.append(entry)
-            continue
-        if len(content) > MOST_ATTACHED_BYTES:
-            return f"{found_name} exceeds the picture attachment limit."
-        try:
-            picture = await prepared(content)
-        except Unreadable as error:
-            return f"{found_name} is neither audio, a video, nor a picture Atlas can read: {error}."
-        media.append({"media_type": picture.media_type, "data": picture.data})
+        entry = await _attached_entry(shape, context, subagent_type=subagent_type)
+        if isinstance(entry, str):
+            return entry
+        media.append(entry)
     return media
 
 

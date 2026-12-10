@@ -87,9 +87,10 @@ def _probe_file(file: Path) -> float | None:
             env=paths.program_environment(),
         )
         duration = float(measured.stdout.strip())
-        return duration if duration > 0 else None
     except (FileNotFoundError, subprocess.TimeoutExpired, ValueError):
         return None
+    else:
+        return duration if duration > 0 else None
 
 
 def probe_duration(content: bytes, media_type: str = "audio/mpeg") -> float | None:
@@ -262,19 +263,31 @@ async def _iter_bytes(data: bytes) -> AsyncIterator[bytes]:
         yield data[offset : offset + _STREAM_CHUNK_BYTES]
 
 
+@dataclass(frozen=True)
+class ChunkOptions:
+    """Duration and byte ceilings used when splitting long audio before transcription."""
+
+    chunk_seconds: float = CHUNK_SECONDS
+    max_bytes: int = COMPACT_BYTES
+
+
 async def transcribe_audio(
     transcriber: Transcriber,
     content: bytes,
     media_type: str,
     *,
     about: str | None = None,
-    chunk_seconds: float = CHUNK_SECONDS,
-    max_bytes: int = COMPACT_BYTES,
+    options: ChunkOptions | None = None,
 ) -> tuple[str, float, int]:
     """Transcribe short or multi-hour audio, chunking with ffmpeg when needed and offsetting
     timestamps across chunks. Returns `(formatted_transcript, total_seconds, speaker_count)`."""
+    opts = options or ChunkOptions()
     chunks = await asyncio.to_thread(
-        chunk_audio, content, media_type, chunk_seconds=chunk_seconds, max_bytes=max_bytes
+        chunk_audio,
+        content,
+        media_type,
+        chunk_seconds=opts.chunk_seconds,
+        max_bytes=opts.max_bytes,
     )
     lines: list[str] = []
     total_seconds = 0.0
@@ -284,8 +297,10 @@ async def transcribe_audio(
         heard = await transcriber.transcribe(
             _iter_bytes(part.content), part.media_type, about=label
         )
-        for turn in heard.turns:
-            lines.append(f"{turn.speaker} ({clock(turn.at_sec + part.starts)}): {turn.text}")
+        lines.extend(
+            f"{turn.speaker} ({clock(turn.at_sec + part.starts)}): {turn.text}"
+            for turn in heard.turns
+        )
         chunk_end = part.starts + (heard.seconds or (part.ends - part.starts))
         total_seconds = max(total_seconds, part.ends, chunk_end)
         max_speakers = max(max_speakers, heard.speakers)

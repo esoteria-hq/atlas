@@ -79,6 +79,7 @@ def vision_transport(
     chosen = video_models.in_use()
     if chosen is None:
         return None
+    ctx = own_model.TransportContext(profile=profile, database=database, clock=clock)
     if chosen.provider.id == "model-server":
         local = video_models.server()
         if local is None:
@@ -88,22 +89,13 @@ def vision_transport(
             "model-server",
             chosen.model,
             key,
-            profile=profile,
-            database=database,
-            clock=clock,
+            context=ctx,
             server=ServerModel(address=local.address, window=None, acts=False, sees=True),
         )
     key = (provider_keys.value(chosen.key) if chosen.key else None) or ""
     if not key:
         return None
-    return own_model.transport_for(
-        chosen.provider.id,
-        chosen.model,
-        key,
-        profile=profile,
-        database=database,
-        clock=clock,
-    )
+    return own_model.transport_for(chosen.provider.id, chosen.model, key, context=ctx)
 
 
 def has_pictures(request: "ModelRequest") -> bool:

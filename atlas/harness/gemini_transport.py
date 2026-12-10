@@ -9,7 +9,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import AsyncGenerator, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal, cast
 
@@ -57,76 +57,80 @@ _NOT_SET_UP = (
 type MediaResolution = Literal["LOW", "MEDIUM", "HIGH"]
 
 
+@dataclass(frozen=True)
+class ChapterOptions:
+    """Slicing bounds and resolution controls for `chapter_segments`."""
+
+    chapter_seconds: float = DEFAULT_CHAPTER_SECONDS
+    overlap_seconds: float = 0.0
+    low_resolution: bool | None = None
+    fps: float | None = None
+
+
 def video_segment(
     picture: Picture,
+    segment: VideoSegment,
     *,
-    start_seconds: float | None = None,
-    end_seconds: float | None = None,
-    fps: float | None = None,
-    duration_seconds: float | None = None,
     low_resolution: bool | None = None,
 ) -> Picture:
     """Attach Gemini `videoMetadata` bounds and resolution hints to a video or YouTube `Picture`."""
-    if start_seconds is not None and start_seconds < 0:
+    if segment.start_seconds is not None and segment.start_seconds < 0:
         raise ValueError("start_seconds must be non-negative")
-    if end_seconds is not None and end_seconds <= 0:
+    if segment.end_seconds is not None and segment.end_seconds <= 0:
         raise ValueError("end_seconds must be positive")
-    if start_seconds is not None and end_seconds is not None and end_seconds <= start_seconds:
+    if (
+        segment.start_seconds is not None
+        and segment.end_seconds is not None
+        and segment.end_seconds <= segment.start_seconds
+    ):
         raise ValueError("end_seconds must be greater than start_seconds")
-    if fps is not None and fps <= 0:
+    if segment.fps is not None and segment.fps <= 0:
         raise ValueError("fps must be positive")
-    if duration_seconds is not None and duration_seconds <= 0:
+    if segment.duration_seconds is not None and segment.duration_seconds <= 0:
         raise ValueError("duration_seconds must be positive")
     span = (
-        end_seconds - start_seconds
-        if start_seconds is not None and end_seconds is not None
+        segment.end_seconds - segment.start_seconds
+        if segment.start_seconds is not None and segment.end_seconds is not None
         else None
     )
-    auto_low = (duration_seconds is not None and duration_seconds > LONG_VIDEO_SECONDS) or (
-        span is not None and span > LONG_VIDEO_SECONDS
-    )
-    use_low = auto_low if low_resolution is None else low_resolution
-    return replace(
-        picture,
-        video=VideoSegment(
-            start_seconds=start_seconds,
-            end_seconds=end_seconds,
-            fps=fps,
-            duration_seconds=duration_seconds,
-            low_resolution=use_low,
-        ),
-    )
+    auto_low = (
+        segment.duration_seconds is not None and segment.duration_seconds > LONG_VIDEO_SECONDS
+    ) or (span is not None and span > LONG_VIDEO_SECONDS)
+    use_low = (segment.low_resolution or auto_low) if low_resolution is None else low_resolution
+    return replace(picture, video=replace(segment, low_resolution=use_low))
 
 
 def chapter_segments(
     picture: Picture,
     total_seconds: float,
-    *,
-    chapter_seconds: float = DEFAULT_CHAPTER_SECONDS,
-    overlap_seconds: float = 0.0,
-    low_resolution: bool | None = None,
-    fps: float | None = None,
+    options: ChapterOptions | None = None,
 ) -> list[Picture]:
     """Slice a long video or YouTube link into sequential time-bounded Gemini segments."""
+    opts = options or ChapterOptions()
     if total_seconds <= 0:
         raise ValueError("total_seconds must be positive")
-    if chapter_seconds <= 0:
+    if opts.chapter_seconds <= 0:
         raise ValueError("chapter_seconds must be positive")
-    if overlap_seconds < 0 or overlap_seconds >= chapter_seconds:
+    if opts.overlap_seconds < 0 or opts.overlap_seconds >= opts.chapter_seconds:
         raise ValueError("overlap_seconds must be in [0, chapter_seconds)")
-    use_low = total_seconds > LONG_VIDEO_SECONDS if low_resolution is None else low_resolution
-    step = chapter_seconds - overlap_seconds
+    use_low = (
+        total_seconds > LONG_VIDEO_SECONDS if opts.low_resolution is None else opts.low_resolution
+    )
+    step = opts.chapter_seconds - opts.overlap_seconds
     segments: list[Picture] = []
     start = 0.0
     while start < total_seconds:
-        end = min(total_seconds, start + chapter_seconds)
+        end = min(total_seconds, start + opts.chapter_seconds)
         segments.append(
             video_segment(
                 picture,
-                start_seconds=start,
-                end_seconds=end,
-                fps=fps,
-                duration_seconds=total_seconds,
+                VideoSegment(
+                    start_seconds=start,
+                    end_seconds=end,
+                    fps=opts.fps,
+                    duration_seconds=total_seconds,
+                    low_resolution=use_low,
+                ),
                 low_resolution=use_low,
             )
         )
@@ -155,10 +159,9 @@ class GeminiTransport(OpenAITransport):
         profile: str,
         database: sqlite3.Connection | None = None,
         clock: Callable[[], datetime] = utc_now,
-        media_resolution: MediaResolution | None = None,
     ) -> None:
         self._key = key
-        self._media_resolution: MediaResolution | None = media_resolution
+        self._media_resolution: MediaResolution | None = None
         if key:
             remember(key)
         own: OwnKeyRoute | None = None
@@ -170,6 +173,11 @@ class GeminiTransport(OpenAITransport):
                 None, model=model, profile=profile, database=database, own=own, clock=clock
             )
         self._own = None
+
+    def with_media_resolution(self, resolution: MediaResolution | None) -> "GeminiTransport":
+        """Override Gemini `generationConfig.mediaResolution` for calls on this transport."""
+        self._media_resolution = resolution
+        return self
 
     @property
     def atlas_key(self) -> bool:

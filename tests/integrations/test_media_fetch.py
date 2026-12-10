@@ -249,9 +249,7 @@ async def test_gemini_resumable_upload_polls_and_cleans_up_for_large_audio(
     answer = await audio_providers.listen(
         audio_models.GEMINI_FLASH,
         "gem-key",
-        os.urandom(64),
-        "audio/mpeg",
-        "Summarize the discussion.",
+        audio_providers.ListenInput(os.urandom(64), "audio/mpeg", "Summarize the discussion."),
     )
     assert answer == "Two hosts discuss quarterly metrics."
     assert poll_count == 2
@@ -287,7 +285,9 @@ async def test_gemini_resumable_upload_deletes_file_when_processing_fails(
 
     with pytest.raises(audio_providers.AudioListenFailed, match="couldn't process"):
         await audio_providers.listen(
-            audio_models.GEMINI_FLASH, "gem-key", b"0" * 32, "audio/mpeg", "Listen"
+            audio_models.GEMINI_FLASH,
+            "gem-key",
+            audio_providers.ListenInput(b"0" * 32, "audio/mpeg", "Listen"),
         )
     assert deleted == ["https://generativelanguage.googleapis.com/v1beta/files/bad-99"]
 

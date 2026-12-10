@@ -155,21 +155,28 @@ _SPECS: dict[CloudAudioProviderId, _CheckSpec] = {
 async def check_key(provider: AudioProvider, key: str) -> KeyCheck:
     """Check whether cloud audio `provider` accepts `key`."""
     if provider.id == "model-server":
-        return KeyCheck(False, "Configure the local server address instead of a cloud key.")
+        return KeyCheck(
+            works=False, said="Configure the local server address instead of a cloud key."
+        )
     spec = _SPECS[provider.id]
     try:
         async with http_client() as client:
             response = await client.send(spec.request(key))
     except httpx2.HTTPError:
-        return KeyCheck(False, f"Atlas couldn't reach {provider.name}. Try again.")
+        return KeyCheck(works=False, said=f"Atlas couldn't reach {provider.name}. Try again.")
     if spec.refuses(response):
-        return KeyCheck(False, f"{provider.name} refused this key. Check you copied all of it.")
+        return KeyCheck(
+            works=False, said=f"{provider.name} refused this key. Check you copied all of it."
+        )
     if response.is_error:
         return KeyCheck(
-            False,
-            f"Atlas couldn't check the key ({provider.name} answered HTTP {response.status_code}).",
+            works=False,
+            said=(
+                f"Atlas couldn't check the key ({provider.name} answered HTTP"
+                f" {response.status_code})."
+            ),
         )
-    return KeyCheck(True, f"Your {provider.name} key works.")
+    return KeyCheck(works=True, said=f"Your {provider.name} key works.")
 
 
 def _server_models_url(base_url: str) -> str:
@@ -182,11 +189,12 @@ async def check_server(address: str, model: str, key: str | None = None) -> tupl
     try:
         parsed = server_address(address)
     except AddressRefused as refused:
-        return KeyCheck(False, str(refused)), ""
+        return KeyCheck(works=False, said=str(refused)), ""
     clean_model = model.strip()
     if not clean_model:
-        return KeyCheck(False, "Enter an audio-capable model ID installed on your server."), (
-            parsed.url
+        return (
+            KeyCheck(works=False, said="Enter an audio-capable model ID installed on your server."),
+            parsed.url,
         )
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     target = _server_models_url(parsed.url)
@@ -196,17 +204,17 @@ async def check_server(address: str, model: str, key: str | None = None) -> tupl
             response = await client.get(target, headers=headers)
     except httpx2.HTTPError:
         return (
-            KeyCheck(False, f"Atlas couldn't reach your model server at {parsed.url}."),
+            KeyCheck(works=False, said=f"Atlas couldn't reach your model server at {parsed.url}."),
             base_v1,
         )
     if response.status_code in (401, 403):
-        return KeyCheck(False, "Your model server refused the key."), base_v1
+        return KeyCheck(works=False, said="Your model server refused the key."), base_v1
     if response.is_error:
         return (
-            KeyCheck(False, f"Your model server answered HTTP {response.status_code}."),
+            KeyCheck(works=False, said=f"Your model server answered HTTP {response.status_code}."),
             base_v1,
         )
-    return KeyCheck(True, f"Connected to {clean_model} at {base_v1}."), base_v1
+    return KeyCheck(works=True, said=f"Connected to {clean_model} at {base_v1}."), base_v1
 
 
 async def _gemini_delete(client: httpx2.AsyncClient, key: str, name: str) -> None:
@@ -283,30 +291,51 @@ async def _gemini_upload(
         raise
 
 
+@dataclass(frozen=True)
+class ListenInput:
+    """Audio payload and prompt sent to a native audio model."""
+
+    content: bytes
+    media_type: str
+    question: str = ""
+
+
+_COMPAT_ENDPOINTS: dict[str, str] = {
+    "openai": "https://api.openai.com/v1/chat/completions",
+    "mistral": "https://api.mistral.ai/v1/chat/completions",
+    "openrouter": "https://openrouter.ai/api/v1/chat/completions",
+}
+
+_DEFAULT_LISTEN_PROMPT = (
+    "Listen closely to this audio and describe what you hear: spoken words, tone, music,"
+    " background sounds, and audio quality."
+)
+
+
 async def _listen_gemini(
     client: httpx2.AsyncClient,
     model: AudioModel,
     key: str,
-    content: bytes,
-    media_type: str,
-    prompt: str,
+    clip: ListenInput,
 ) -> str:
     uploaded_name: str | None = None
     try:
-        if len(content) > INLINE_MAX_BYTES:
-            uploaded_name, uri = await _gemini_upload(client, key, content, media_type)
-            audio_part: dict[str, Any] = {"file_data": {"mime_type": media_type, "file_uri": uri}}
+        if len(clip.content) > INLINE_MAX_BYTES:
+            uploaded_name, uri = await _gemini_upload(client, key, clip.content, clip.media_type)
+            audio_part: dict[str, Any] = {
+                "file_data": {"mime_type": clip.media_type, "file_uri": uri}
+            }
         else:
             audio_part = {
                 "inline_data": {
-                    "mime_type": media_type,
-                    "data": base64.b64encode(content).decode(),
+                    "mime_type": clip.media_type,
+                    "data": base64.b64encode(clip.content).decode(),
                 }
             }
         response = await client.post(
             f"{_GEMINI}/models/{model.model}:generateContent",
             headers={"x-goog-api-key": key},
-            json={"contents": [{"role": "user", "parts": [{"text": prompt}, audio_part]}]},
+            json={"contents": [{"role": "user", "parts": [{"text": clip.question}, audio_part]}]},
         )
         if response.is_error:
             raise AudioListenFailed(
@@ -342,29 +371,27 @@ async def _listen_gemini(
 async def _listen_openai_compat(
     client: httpx2.AsyncClient,
     url: str,
-    model_name: str,
-    provider_name: str,
+    model: AudioModel,
     key: str | None,
-    content: bytes,
-    media_type: str,
-    prompt: str,
+    clip: ListenInput,
 ) -> str:
-    audio_format = _AUDIO_FORMATS.get(media_type.lower(), "mp3")
+    provider_name = model.provider.name
+    audio_format = _AUDIO_FORMATS.get(clip.media_type.lower(), "mp3")
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     response = await client.post(
         url,
         headers=headers,
         json={
-            "model": model_name,
+            "model": model.model,
             "messages": [
                 {
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": prompt},
+                        {"type": "text", "text": clip.question},
                         {
                             "type": "input_audio",
                             "input_audio": {
-                                "data": base64.b64encode(content).decode(),
+                                "data": base64.b64encode(clip.content).decode(),
                                 "format": audio_format,
                             },
                         },
@@ -400,79 +427,31 @@ async def _listen_openai_compat(
 async def listen(
     model: AudioModel,
     key: str | None,
-    content: bytes,
-    media_type: str,
-    question: str,
+    clip: ListenInput,
     *,
     server_url: str | None = None,
 ) -> str:
     """Send raw audio bytes to `model` to hear speech, tone, music, emotion, or sound effects."""
-    prompt = (
-        question.strip()
-        or "Listen closely to this audio and describe what you hear: spoken words, tone, music,"
-        " background sounds, and audio quality."
+    prepared = ListenInput(
+        content=clip.content,
+        media_type=clip.media_type,
+        question=clip.question.strip() or _DEFAULT_LISTEN_PROMPT,
     )
+    provider_id = model.provider.id
+    if provider_id != "model-server" and not key:
+        raise AudioListenFailed(f"Add your {model.provider.name} key in Settings › Audio.")
     try:
         async with http_client(_LISTEN_SECONDS) as client:
-            match model.provider.id:
-                case "gemini":
-                    if not key:
-                        raise AudioListenFailed("Add your Google Gemini key in Settings › Audio.")
-                    return await _listen_gemini(client, model, key, content, media_type, prompt)
-                case "openai":
-                    if not key:
-                        raise AudioListenFailed("Add your OpenAI key in Settings › Audio.")
-                    return await _listen_openai_compat(
-                        client,
-                        "https://api.openai.com/v1/chat/completions",
-                        model.model,
-                        model.provider.name,
-                        key,
-                        content,
-                        media_type,
-                        prompt,
-                    )
-                case "mistral":
-                    if not key:
-                        raise AudioListenFailed("Add your Mistral key in Settings › Audio.")
-                    return await _listen_openai_compat(
-                        client,
-                        "https://api.mistral.ai/v1/chat/completions",
-                        model.model,
-                        model.provider.name,
-                        key,
-                        content,
-                        media_type,
-                        prompt,
-                    )
-                case "openrouter":
-                    if not key:
-                        raise AudioListenFailed("Add your OpenRouter key in Settings › Audio.")
-                    return await _listen_openai_compat(
-                        client,
-                        "https://openrouter.ai/api/v1/chat/completions",
-                        model.model,
-                        model.provider.name,
-                        key,
-                        content,
-                        media_type,
-                        prompt,
-                    )
-                case "model-server":
-                    if not server_url:
-                        raise AudioListenFailed("Configure your local audio server in Settings.")
-                    base = server_url.rstrip("/")
-                    endpoint = f"{base}/chat/completions"
-                    return await _listen_openai_compat(
-                        client,
-                        endpoint,
-                        model.model,
-                        model.provider.name,
-                        key,
-                        content,
-                        media_type,
-                        prompt,
-                    )
+            if provider_id == "gemini":
+                assert key is not None
+                return await _listen_gemini(client, model, key, prepared)
+            if provider_id == "model-server":
+                if not server_url:
+                    raise AudioListenFailed("Configure your local audio server in Settings.")
+                endpoint = f"{server_url.rstrip('/')}/chat/completions"
+            else:
+                endpoint = _COMPAT_ENDPOINTS[provider_id]
+            return await _listen_openai_compat(client, endpoint, model, key, prepared)
     except httpx2.HTTPError as error:
         raise AudioListenFailed(
             f"Atlas couldn't reach {model.provider.name} to listen to this audio."

@@ -18,6 +18,7 @@ import pytest
 from atlas import audio_models, paths, provider_keys
 from atlas.harness import audio_transport, chat_instructions, delegating_prompt
 from atlas.harness.openai_transport import ModelReply, ModelRequest, StreamPart, TextDelta
+from atlas.harness.own_model import TransportContext
 from atlas.integrations.deepgram import Transcript, Turn
 from atlas.pictures import Picture
 from atlas.store.db import connect
@@ -102,7 +103,11 @@ async def test_audio_parts_downsamples_and_chunks_with_offset_timestamps(tmp_pat
 
     transcriber = _FakeTranscriber()
     text, total_seconds, speakers = await audio_parts.transcribe_audio(
-        transcriber, wav, "audio/wav", about="podcast.wav", chunk_seconds=2.0
+        transcriber,
+        wav,
+        "audio/wav",
+        about="podcast.wav",
+        options=audio_parts.ChunkOptions(chunk_seconds=2.0),
     )
     assert len(transcriber.calls) == len(chunks)
     assert speakers == 1
@@ -147,9 +152,11 @@ async def test_audio_transport_routes_to_native_openai_audio_model(
             "listenAudio",
             fallback,
             transcriber=None,
-            profile="test",
-            database=db,
-            clock=lambda: datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
+            context=TransportContext(
+                profile="test",
+                database=db,
+                clock=lambda: datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
+            ),
         )
         assert transport is not None
         req = ModelRequest(
@@ -190,9 +197,11 @@ async def test_audio_transport_transcribes_and_caches_for_language_model_fallbac
             "listenAudio",
             fallback,
             transcriber=transcriber,
-            profile="test",
-            database=db,
-            clock=lambda: datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
+            context=TransportContext(
+                profile="test",
+                database=db,
+                clock=lambda: datetime(2026, 12, 10, 12, 0, tzinfo=UTC),
+            ),
         )
         assert transport is not None
         first_msg = Message(

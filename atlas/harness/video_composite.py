@@ -106,9 +106,10 @@ def _probe_duration(video: Path) -> float | None:
             env=paths.program_environment(),
         )
         duration = float(measured.stdout.strip())
-        return duration if duration > 0 else None
     except (FileNotFoundError, subprocess.TimeoutExpired, ValueError):
         return None
+    else:
+        return duration if duration > 0 else None
 
 
 def _has_audio_stream(video: Path) -> bool:
@@ -300,7 +301,6 @@ def _extract_bundle(
     max_frames: int,
     max_width: int,
     include_audio: bool,
-    max_audio_seconds: float | None = DEFAULT_MAX_AUDIO_SECONDS,
 ) -> tuple[float | None, list[VideoFrame], bytes | None]:
     ffmpeg = shutil.which("ffmpeg", path=paths.PROGRAMS)
     if ffmpeg is None:
@@ -317,7 +317,7 @@ def _extract_bundle(
             ffmpeg, source, root, max_frames=max_frames, max_width=max_width
         )
         audio = (
-            _extract_audio_from_file(ffmpeg, source, root, max_seconds=max_audio_seconds)
+            _extract_audio_from_file(ffmpeg, source, root, max_seconds=DEFAULT_MAX_AUDIO_SECONDS)
             if include_audio
             else None
         )
@@ -484,6 +484,7 @@ def video_transport_for(
             key, model=chosen.model, profile=profile, database=database, clock=clock
         )
     resolved_transcriber = _resolve_transcriber(database, transcriber)
+    ctx = own_model.TransportContext(profile=profile, database=database, clock=clock)
     if chosen.provider.id == "model-server":
         local = video_models.server()
         if local is None:
@@ -493,14 +494,10 @@ def video_transport_for(
             "model-server",
             chosen.model,
             key,
-            profile=profile,
-            database=database,
-            clock=clock,
+            context=ctx,
             server=ServerModel(address=local.address, window=None, acts=False, sees=True),
         )
         return CompositeVideoTransport(inner, transcriber=resolved_transcriber)
     key = (provider_keys.value(chosen.key) if chosen.key else None) or ""
-    inner = own_model.transport_for(
-        chosen.provider.id, chosen.model, key, profile=profile, database=database, clock=clock
-    )
+    inner = own_model.transport_for(chosen.provider.id, chosen.model, key, context=ctx)
     return CompositeVideoTransport(inner, transcriber=resolved_transcriber)
