@@ -10,6 +10,7 @@ import type {
   EventType,
   McpAppCard,
   McpAppPage,
+  ModelSetupCard,
   SavedLoginRow,
   SecretRequest,
   SecureForm,
@@ -29,6 +30,7 @@ export interface McpAppShown extends McpAppCard {
 export interface AskedCards {
   saved_login: SavedLoginRow;
   connect: ConnectCard;
+  model_setup: ModelSetupCard;
   mcp_app: McpAppShown;
   secure_form: SecureForm;
   secret_request: SecretRequest;
@@ -71,6 +73,14 @@ export const ASKED_CARDS: { [Name in AskedCardName]: AskedCardFacts<AskedCards[N
     of: (event) => (event.type === "connect.card" ? event.payload.card : null),
     asking: (card) => card.state === "waiting",
   },
+  model_setup: {
+    key: "model-setup-cards",
+    list: async (engine, sessionId) =>
+      (await engine.request("model_setup_card.list", { session_id: sessionId })).cards,
+    event: "model_setup.card",
+    of: (event) => (event.type === "model_setup.card" ? event.payload.card : null),
+    asking: (card) => card.state === "waiting",
+  },
   mcp_app: {
     key: "mcp-app-cards",
     list: async (engine, sessionId) => {
@@ -107,6 +117,7 @@ export const ASKED_CARDS: { [Name in AskedCardName]: AskedCardFacts<AskedCards[N
 export const ASKED_ORDER = [
   "saved_login",
   "connect",
+  "model_setup",
   "mcp_app",
   "secure_form",
   "secret_request",

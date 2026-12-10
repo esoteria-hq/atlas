@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CanvasSelection } from "../../../contract/generated";
 import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
+import { imageQuery } from "../../api/image";
 import { ALL_PUBLISHED_KEY, allPublishedQuery, chatOf, openFile } from "../../api/published-files";
 import { useSkills } from "../../api/skills";
 import { Orb } from "../../components/orb/Orb";
@@ -42,6 +43,7 @@ import {
 } from "./kinds";
 import { forgetMade, type MadeHere, useMadeHere } from "./made-here";
 import { MakeBox, referencesOf } from "./MakeBox";
+import { MakeModelStrip } from "./MakeModelStrip";
 import { aboutVersion, MAKE_PROMPTS, MAKE_WORDS, type MakePrompt, makingLine } from "./make-words";
 import { type Piece, piecesFrom, waitingMakes } from "./pieces";
 import { PieceView } from "./PieceView";
@@ -76,6 +78,9 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
   const field = useRef<HTMLTextAreaElement>(null);
 
   const read = useQuery(allPublishedQuery(engine));
+  const imageRead = useQuery(imageQuery(engine));
+  const imageUnconfigured = imageRead.data !== undefined && imageRead.data.chosen === null;
+  const needsSetup = imageUnconfigured ? new Set(["picture"]) : undefined;
   const madeHere = useMadeHere();
   const published = read.data?.files ?? [];
   const pieces = piecesFrom(published, madeHere);
@@ -419,7 +424,11 @@ export function MakePage({ reads = MAKE_READS }: { reads?: MakeReads } = {}) {
           fieldRef={field}
           picked={picked}
           onUnpick={() => setPicked(null)}
+          {...(needsSetup ? { needsSetup } : {})}
         />
+        {!siteId && !disabled && kind.id === "picture" && imageUnconfigured && imageRead.data && (
+          <MakeModelStrip image={imageRead.data} />
+        )}
         {!siteId && !disabled && (
           <div className="flex flex-wrap items-center gap-1.5" data-make-prompts="">
             {MAKE_PROMPTS.map((prompt) => (

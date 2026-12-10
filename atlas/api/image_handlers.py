@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas import image_models, provider_keys
+from atlas.api import model_setup_cards
 from atlas.api.contracts.image import (
     ImageGetParams,
     ImageKeyCheckView,
@@ -36,7 +37,7 @@ async def get(_: RpcConnection, __: ImageGetParams) -> ImageView:
     return view()
 
 
-async def choose(_: RpcConnection, params: ImageModelParams) -> ImageView:
+async def choose(connection: RpcConnection, params: ImageModelParams) -> ImageView:
     model = image_models.choice(params.model)
     if model is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Atlas doesn't know that image model.")
@@ -46,10 +47,17 @@ async def choose(_: RpcConnection, params: ImageModelParams) -> ImageView:
             f"Add your {model.provider.name} key before Atlas makes pictures with it.",
         )
     image_models.choose(model)
+    model_setup_cards.carry_on_configured(
+        connection.agent,
+        connection.sessions,
+        connection.database,
+        "image",
+        now=connection.accounts.clock().timestamp(),
+    )
     return view()
 
 
-async def save_key(_: RpcConnection, params: ImageSaveKeyParams) -> ImageKeyResult:
+async def save_key(connection: RpcConnection, params: ImageSaveKeyParams) -> ImageKeyResult:
     model = image_models.for_provider(params.provider, params.model)
     typed_key = params.key.get_secret_value() if params.key is not None else None
     if typed_key is not None:
@@ -68,6 +76,13 @@ async def save_key(_: RpcConnection, params: ImageSaveKeyParams) -> ImageKeyResu
             provider_keys.save(model.key, key)
         if params.model is not None or image_models.in_use() is None:
             image_models.choose(model)
+        model_setup_cards.carry_on_configured(
+            connection.agent,
+            connection.sessions,
+            connection.database,
+            "image",
+            now=connection.accounts.clock().timestamp(),
+        )
     return ImageKeyResult(works=check.works, said=check.said, image=view())
 
 

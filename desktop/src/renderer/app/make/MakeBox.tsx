@@ -71,6 +71,7 @@ export function MakeBox({
   picked = null,
   onUnpick,
   holds = null,
+  needsSetup,
 }: {
   kinds: readonly MakeKind[];
   kind: MakeKind;
@@ -87,6 +88,7 @@ export function MakeBox({
   picked?: CanvasSelection | null;
   onUnpick?: () => void;
   holds?: string | null;
+  needsSetup?: ReadonlySet<string>;
 }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -121,7 +123,15 @@ export function MakeBox({
         <PickedChip picked={picked} {...(onUnpick !== undefined ? { onRemove: onUnpick } : {})} />
       )}
       <AskFrame onSubmit={submit}>
-        {!changing && <KindKey kinds={kinds} kind={kind} onKind={onKind} disabled={disabled} />}
+        {!changing && (
+          <KindKey
+            kinds={kinds}
+            kind={kind}
+            onKind={onKind}
+            disabled={disabled}
+            needsSetup={needsSetup}
+          />
+        )}
         {changing && holds && (
           <span
             data-box-holds=""
@@ -167,11 +177,13 @@ function KindKey({
   kind,
   onKind,
   disabled,
+  needsSetup,
 }: {
   kinds: readonly MakeKind[];
   kind: MakeKind;
   onKind: (kind: MakeKind) => void;
   disabled: boolean;
+  needsSetup?: ReadonlySet<string> | undefined;
 }) {
   const ready = kinds.filter((one) => !one.coming);
   const coming = kinds.filter((one) => one.coming);
@@ -200,11 +212,30 @@ function KindKey({
             if (picked) onKind(picked);
           }}
         >
-          {ready.map((one) => (
-            <DropdownMenuRadioItem key={one.id} value={one.id} mark={one.mark}>
-              {one.word}
-            </DropdownMenuRadioItem>
-          ))}
+          {ready.map((one) => {
+            const setup = needsSetup?.has(one.id) ?? false;
+            return (
+              <DropdownMenuRadioItem
+                key={one.id}
+                value={one.id}
+                mark={one.mark}
+                aria-label={one.word}
+                data-needs-setup={setup ? "" : undefined}
+              >
+                <span className="flex flex-1 items-center justify-between gap-2">
+                  <span>{one.word}</span>
+                  {setup && (
+                    <span
+                      aria-hidden="true"
+                      className="rounded-full bg-paper px-1.5 py-0.5 text-[11px] font-medium text-ink-3 shadow-[inset_0_0_0_1px_var(--color-hair-2)]"
+                    >
+                      Set up
+                    </span>
+                  )}
+                </span>
+              </DropdownMenuRadioItem>
+            );
+          })}
         </DropdownMenuRadioGroup>
         {coming.length > 0 && <div aria-hidden="true" className="mx-2.5 my-1 h-px bg-hair-2" />}
         {coming.map((one) => (

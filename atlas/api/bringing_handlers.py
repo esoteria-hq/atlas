@@ -226,10 +226,16 @@ def _decision(connection: RpcConnection) -> BringingDecision:
         effective = "typesafe"
     else:
         effective = "llm" if has_side else "off"
+    row = connection.database.execute(
+        "SELECT COUNT(*) FROM ambient_decisions "
+        "WHERE model NOT IN ('', 'watched') AND model NOT LIKE 'jev%'"
+    ).fetchone()
+    llm_checks = int(row[0]) if row else 0
     return BringingDecision(
         provider=legacy_provider,
         effective=effective,
         typesafe_configured=has_typesafe,
+        llm_checks=llm_checks,
     )
 
 

@@ -13,23 +13,13 @@ from atlas.api.contracts.apple_mail import (
     MailSearchParams,
     MailSearchResult,
 )
-from atlas.api.contracts.approvals import (
-    ApprovalRequestPayload,
-    ApprovalUpdatePayload,
-)
+from atlas.api.contracts.approvals import ApprovalRequestPayload, ApprovalUpdatePayload
 from atlas.api.contracts.cloud_secrets import SecretRequestPayload
 from atlas.api.contracts.coding_jobs import CodingJobCardPayload
 from atlas.api.contracts.coding_tool_setup import CodingToolsReadParams, CodingToolsReadResult
-from atlas.api.contracts.compose import (
-    QuestionsAskedPayload,
-)
-from atlas.api.contracts.computer import (
-    ComputerUpdatePayload,
-    ScreenRequestedPayload,
-)
-from atlas.api.contracts.connect_cards import (
-    ConnectCardPayload,
-)
+from atlas.api.contracts.compose import QuestionsAskedPayload
+from atlas.api.contracts.computer import ComputerUpdatePayload, ScreenRequestedPayload
+from atlas.api.contracts.connect_cards import ConnectCardPayload
 from atlas.api.contracts.connections import ConnectionsChangedPayload
 from atlas.api.contracts.device import (
     FilesChangedParams,
@@ -154,6 +144,7 @@ from atlas.api.contracts.mac_files import (
     FilesWriteResult,
 )
 from atlas.api.contracts.mcp_apps import McpAppCardPayload
+from atlas.api.contracts.model_setup_cards import ModelSetupCardPayload
 from atlas.api.contracts.obsidian import (
     ObsidianReadParams,
     ObsidianReadResult,
@@ -281,6 +272,12 @@ EVENTS: dict[str, EventContract] = {
         "Atlas asked the user to connect a connector (right after its AskToConnect step's"
         " tool.complete; the run ends next), or that Connect card settled: connected, or Not now."
         " Either settling is the user's reply, and a run carrying the chat on follows.",
+    ),
+    "model_setup.card": EventContract(
+        ModelSetupCardPayload,
+        "Atlas asked the user to configure an image, video or audio model (right after the step's"
+        " tool.complete; the run ends next), or that card settled: configured, or Not now. Either"
+        " settling is the user's reply, and a run carrying the chat on follows.",
     ),
     "mcp_app.card": EventContract(
         McpAppCardPayload,

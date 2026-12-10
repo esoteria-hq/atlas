@@ -17,8 +17,8 @@ const bringingQuery = (engine: EngineClient) =>
     ...kept,
   });
 
-export function useBringing() {
-  return useQuery(bringingQuery(useEngine()));
+export function useBringing(enabled = true) {
+  return useQuery({ ...bringingQuery(useEngine()), enabled });
 }
 
 type Change =

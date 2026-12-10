@@ -100,6 +100,13 @@ class BringingDecision(BaseModel):
     provider: DecisionProvider
     effective: EffectiveDecisionProvider
     typesafe_configured: bool
+    llm_checks: int = Field(
+        default=0,
+        description=(
+            "Recent ambient event filter checks run through the main language model (excluding "
+            "TypeSafe Jev and watched-item fast paths)."
+        ),
+    )
 
 
 class BringingWebhooks(BaseModel):

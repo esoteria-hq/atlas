@@ -62,6 +62,7 @@ from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
 from atlas.store import (
     connect_cards,
+    model_setup_cards,
     review_sources,
     run_kind,
     runs,
@@ -651,10 +652,7 @@ class Agent:
                         event.name,
                         begun.arguments if begun else {},
                         waiting,
-                        connect_card=connect_cards.of_call(
-                            self._connection, task.session_id, event.call_id
-                        )
-                        is not None,
+                        connect_card=self._asked_card(task.session_id, event.call_id),
                     )
                 if isinstance(event, MessageComplete) and event.status == "yielded":
                     now = self._clock().timestamp()
@@ -704,6 +702,12 @@ class Agent:
                 runs.current.reset(run_token)
                 execution_allowance.reset(allowance_token)
                 model_task_context.reset(history_token)
+
+    def _asked_card(self, session_id: str, call_id: str) -> bool:
+        return (
+            connect_cards.of_call(self._connection, session_id, call_id) is not None
+            or model_setup_cards.of_call(self._connection, session_id, call_id) is not None
+        )
 
     async def _titling_first(
         self, session_id: str, events: AsyncIterator[RunEvent]

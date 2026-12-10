@@ -29,6 +29,7 @@ from atlas.api.contracts.events import (
 )
 from atlas.api.contracts.info_cards import InfoCardsShownPayload
 from atlas.api.contracts.mcp_apps import McpAppCardPayload
+from atlas.api.contracts.model_setup_cards import ModelSetupCard, ModelSetupCardPayload
 from atlas.api.contracts.page_changes import ChangedPage, PagesChangedPayload
 from atlas.api.contracts.registry import event_name
 from atlas.api.contracts.rpc import (
@@ -88,6 +89,8 @@ RESERVE_AGAIN_AFTER = 1.0
 type Proposed = Callable[[str, str], list[ApprovalCard]]
 # The Connect card a tool call asked for, by session and call id (`connect_cards.asked_by`).
 type ConnectAsked = Callable[[str, str], ConnectCard | None]
+# The Model setup card a tool call asked for, by session and call id (`model_setup_cards.asked_by`).
+type ModelSetupAsked = Callable[[str, str], ModelSetupCard | None]
 # The Secure Form a tool call asked for, by session and call id (`secure_forms.asked_by`).
 type FormAsked = Callable[[str, str], SecureForm | None]
 # The MCP App card a step answered with, by session and call id (`mcp_app_cards.asked_by`).
@@ -105,19 +108,7 @@ def _no_work_cards(_session_id: str) -> list[ApprovalCard]:
     return []
 
 
-def _none_asked(_session_id: str, _call_id: str) -> ConnectCard | None:
-    return None
-
-
-def _no_form(_session_id: str, _call_id: str) -> SecureForm | None:
-    return None
-
-
-def _no_app(_session_id: str, _call_id: str) -> McpAppCardPayload | None:
-    return None
-
-
-def _no_secret(_session_id: str, _call_id: str) -> SecretRequest | None:
+def _none_for_call(_session_id: str, _call_id: str) -> None:
     return None
 
 
@@ -157,11 +148,12 @@ class LiveSession:
         numbers: StoredEventNumbers,
         proposed: Proposed = _none_proposed,
         everyone: Callable[[], set[Outbox]] = _nobody,
-        connect_asked: ConnectAsked = _none_asked,
+        connect_asked: ConnectAsked = _none_for_call,
+        model_setup_asked: ModelSetupAsked = _none_for_call,
         work_cards: WorkCards = _no_work_cards,
-        form_asked: FormAsked = _no_form,
-        app_shown: AppShown = _no_app,
-        secret_asked: SecretAsked = _no_secret,
+        form_asked: FormAsked = _none_for_call,
+        app_shown: AppShown = _none_for_call,
+        secret_asked: SecretAsked = _none_for_call,
         turn_facts: FactsOf = _no_chat,
         clock: Clock = utc_now,
         shown_in_its_session: Callable[[ApprovalCard], None] = _shown_nowhere,
@@ -175,6 +167,7 @@ class LiveSession:
         self._shown_in_its_session = shown_in_its_session
         self._app_shown = app_shown
         self._connect_asked = connect_asked
+        self._model_setup_asked = model_setup_asked
         self._form_asked = form_asked
         self._secret_asked = secret_asked
         self._work_cards = work_cards
@@ -479,6 +472,8 @@ class LiveSession:
             return
         if (card := self._connect_asked(self.id, complete.call_id)) is not None:
             self.publish(ConnectCardPayload(card=card))
+        if (model_card := self._model_setup_asked(self.id, complete.call_id)) is not None:
+            self.publish(ModelSetupCardPayload(card=model_card))
         if (form := self._form_asked(self.id, complete.call_id)) is not None:
             self.publish(SecureFormPayload(form=form))
         if (app := self._app_shown(self.id, complete.call_id)) is not None:
@@ -606,11 +601,12 @@ class LiveSessions:
         *,
         numbers: StoredEventNumbers,
         proposed: Proposed = _none_proposed,
-        connect_asked: ConnectAsked = _none_asked,
+        connect_asked: ConnectAsked = _none_for_call,
+        model_setup_asked: ModelSetupAsked = _none_for_call,
         work_cards: WorkCards = _no_work_cards,
-        form_asked: FormAsked = _no_form,
-        app_shown: AppShown = _no_app,
-        secret_asked: SecretAsked = _no_secret,
+        form_asked: FormAsked = _none_for_call,
+        app_shown: AppShown = _none_for_call,
+        secret_asked: SecretAsked = _none_for_call,
         turn_facts: FactsOf = _no_chat,
         clock: Clock = utc_now,
     ) -> None:
@@ -621,6 +617,7 @@ class LiveSessions:
         self._numbers = numbers
         self._proposed = proposed
         self.connect_card = connect_asked
+        self._model_setup_asked = model_setup_asked
         self._form_asked = form_asked
         self._app_shown = app_shown
         self._secret_asked = secret_asked
@@ -759,6 +756,7 @@ class LiveSessions:
             proposed=self._proposed,
             everyone=lambda: self._connected,
             connect_asked=self.connect_card,
+            model_setup_asked=self._model_setup_asked,
             work_cards=self._work_cards,
             form_asked=self._form_asked,
             app_shown=self._app_shown,

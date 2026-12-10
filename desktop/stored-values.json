@@ -101,6 +101,13 @@
       "what": "Home's offer of the account the user signed in with was put off with Not now: \"1\"."
     },
     {
+      "key": "atlas.home.model-nudge.not-now",
+      "in": "localStorage",
+      "owner": "src/renderer/store/dismissed-lines.ts",
+      "signOut": "forget",
+      "what": "Home's quiet model capability nudges put off with Not now: a JSON list of nudge kinds (background, decision)."
+    },
+    {
       "key": "atlas.sessions.seen",
       "in": "localStorage",
       "owner": "src/renderer/store/seen.ts",

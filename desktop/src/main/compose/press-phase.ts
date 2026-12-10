@@ -281,6 +281,7 @@ export function takeEvent(working: Working, event: SessionEvent): EventOutcome {
     // Chat-only events ignored in Compose: the Status line and streamed answer cover the press.
     case "computer.update":
     case "mcp_app.card":
+    case "model_setup.card":
     case "coding_job.card":
     case "secure_form.card":
     case "saved_login.card":

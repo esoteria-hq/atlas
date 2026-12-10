@@ -20,6 +20,7 @@ import { needsSentence } from "../needs/NeedsLine";
 import { useScreenMeta } from "../shell/screen-meta";
 import { AskBox } from "./AskBox";
 import { HomeToday, useToday } from "./HomeToday";
+import { HomeModelNudge } from "./HomeModelNudge";
 import { HomeModelStatus } from "./HomeModelStatus";
 import { HomeNeeds } from "./HomeNeeds";
 import { $homeOutput, HomeOutput } from "./HomeOutput";
@@ -160,6 +161,7 @@ export function HomeScreen() {
       <AskBox rest={false} />
       {invitation === "door" && <HomeSay />}
       {!firstRun && !modelOff && <HomeStarters nextMeeting={next?.title ?? null} />}
+      {!firstRun && !modelOff && items.length === 0 && !asksForMail && <HomeModelNudge />}
       <DiscoveryProgress state={discovery} />
       <div
         ref={walkRef}

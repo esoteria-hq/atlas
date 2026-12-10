@@ -70,6 +70,7 @@ import { FakeStuckFixes } from "./fake-stuck-fixes";
 import { FakeSavedLogins } from "./fake-saved-logins";
 import { FakeCodingJobs } from "./fake-coding-jobs";
 import { FakeModelKey } from "./fake-model-key";
+import { FakeModelSetupCards } from "./fake-model-setup-cards";
 import { FakeEmbeddings } from "./fake-embeddings";
 import { FakeSpeech } from "./fake-speech";
 import { FakeSecrets } from "./fake-secrets";
@@ -195,6 +196,9 @@ export class FakeEngine extends FakeWorkEngine {
   readonly codingJobs = new FakeCodingJobs(this);
   readonly secrets = new FakeSecrets(this);
   readonly modelKey = new FakeModelKey();
+  readonly modelSetupCards = new FakeModelSetupCards((sessionId, payload) =>
+    this.publish(sessionId, "model_setup.card", payload),
+  );
   readonly speech = new FakeSpeech();
   readonly embeddings = new FakeEmbeddings();
   /** The files sent with messages; each message sent under the desktop's own id, as it landed. */
@@ -560,6 +564,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.codingJobs.handlers,
     ...this.secrets.handlers,
     ...this.modelKey.handlers,
+    ...this.modelSetupCards.handlers,
     ...this.speech.handlers,
     ...this.embeddings.handlers,
     ...this.cardHandlers,

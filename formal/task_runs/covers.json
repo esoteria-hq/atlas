@@ -1,9 +1,9 @@
 {
-  "sync": "09b5bab2bcbd6a2be9c32e340a4c8f445a4b7549",
+  "sync": "18f37f47820828d704d25c7faaafa83213421229",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
-      "*": "6b52effdc72ac3a7"
+      "*": "8514728758f9b838"
     },
     "atlas/store/lifecycle.py": {
       "Lifecycle.sources": "9d75b7ea7626c184",
@@ -48,7 +48,7 @@
       "_turns": "9d704a85227fb78b"
     },
     "atlas/harness/agent.py": {
-      "Agent._task_events": "7d0482874f62cdcd"
+      "Agent._task_events": "4ae33dd47fc2f396"
     },
     "atlas/api/task_recovery.py": {
       "TaskRecovery.take_up_ready": "bc85cf459650388c",

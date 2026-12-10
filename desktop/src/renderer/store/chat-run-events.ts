@@ -89,6 +89,7 @@ export function runEventListener(
         break;
       }
       case "connect.card":
+      case "model_setup.card":
       case "secure_form.card":
       case "mcp_app.card":
       case "secret_request.card":

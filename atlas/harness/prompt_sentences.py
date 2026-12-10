@@ -348,7 +348,8 @@ ITS_INDEX_FOLLOWS = "Its index follows <memory_context>."
 READING_IS_NOT_ANSWERING = "Reading mail is not answering it."
 NO_VIDEOS = (
     "- You can't watch videos, and Atlas has no video model yet: say so when a video matters, "
-    "and never claim you watched one."
+    "and never claim you watched one. In a chat, call AskToConnect with model='video' and a "
+    "short why so the user gets a card to set up a video model."
 )
 ROUTE_AUDIO_FIRST = (
     "- Route podcasts, interviews, lectures, calls, and voice notes (even on YouTube or web "

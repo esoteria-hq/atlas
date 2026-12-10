@@ -17,6 +17,7 @@ from atlas.secure_form_fields import FormField, FormRequest, FormTarget
 from atlas.store import (
     approvals,
     chat_areas,
+    model_setup_cards,
     routine_states,
     routines,
     secure_forms,
@@ -35,6 +36,7 @@ from atlas.store.lifecycles import (
     CONNECTIONS,
     COORDINATOR_REPORTS,
     DECLARED,
+    MODEL_SETUP_CARDS,
     OPEN_ITEM_MONITORING,
     OPEN_ITEM_STEPS,
     RESEARCH_RUNS,
@@ -381,6 +383,48 @@ class RoutineControlWriters(Writers):
         routine_states.follow(self.database, self.routine_id, state)
 
 
+class ModelSetupCardWriters(Writers):
+    """Drives model setup cards through waiting -> configured | not_now."""
+
+    lifecycle = MODEL_SETUP_CARDS
+    ended = ("configured", "not_now")
+    moves = {
+        "model_setup_card_flow": (
+            moves_to(("waiting",), "configured") | moves_to(("waiting",), "not_now")
+        ),
+    }
+    promises = ("declared", "own moves", "ended stays ended")
+    checked: ClassVar[Counter[str]]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.card_id: str | None = None
+
+    @writer(settle_state=st.sampled_from(["configured", "not_now"]))
+    def model_setup_card_flow(self, settle_state: Literal["configured", "not_now"]) -> None:
+        self.now += 1.0
+        if self.card_id is None:
+            self.card_id = model_setup_cards.ask(
+                self.database,
+                model_setup_cards.ModelSetupAsk(
+                    session_id=self.session,
+                    tool_call_id="tc-model-setup",
+                    capability="image",
+                    why="generate a picture",
+                    now=self.now,
+                ),
+            ).id
+            self.ids.append(self.card_id)
+        else:
+            model_setup_cards.settle(
+                self.database,
+                self.card_id,
+                settle_state,
+                self.now,
+                configured_label="OpenAI · gpt-image-2" if settle_state == "configured" else "",
+            )
+
+
 def test_secure_forms_and_card_work_areas_stay_declared() -> None:
     in_random_order(SecureFormAndCardAreaWriters)
 
@@ -391,6 +435,10 @@ def test_compaction_attempts_stay_declared() -> None:
 
 def test_routine_controls_stay_declared_and_preserve_stop() -> None:
     in_random_order(RoutineControlWriters)
+
+
+def test_model_setup_cards_stay_declared() -> None:
+    in_random_order(ModelSetupCardWriters)
 
 
 def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> None:
@@ -415,6 +463,7 @@ def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> Non
             SecureFormAndCardAreaWriters,
             CompactionWriters,
             RoutineControlWriters,
+            ModelSetupCardWriters,
         )
     }
     co_driven = {

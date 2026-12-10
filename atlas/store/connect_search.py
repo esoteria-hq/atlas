@@ -11,7 +11,10 @@ _ASKS_TO_CONNECT = (
     "json_extract(arguments,'$.query') END IS NULL)"
 )
 _PUT_UP_A_CONNECT_CARD = "call_id IN (SELECT tool_call_id FROM connect_cards)"
-ASKS_THE_USER = f"({ASKED} OR {_ASKS_TO_CONNECT} OR {_PUT_UP_A_CONNECT_CARD})"
+_PUT_UP_A_MODEL_SETUP_CARD = "call_id IN (SELECT tool_call_id FROM model_setup_cards)"
+ASKS_THE_USER = (
+    f"({ASKED} OR {_ASKS_TO_CONNECT} OR {_PUT_UP_A_CONNECT_CARD} OR {_PUT_UP_A_MODEL_SETUP_CARD})"
+)
 
 _CARD_TOOLS = (
     "RequestUserForm",

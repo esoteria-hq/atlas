@@ -1,5 +1,5 @@
 {
-  "sync": "64d73e8a7d0028b1ce306a9f8209a62d8ee4b596",
+  "sync": "18f37f47820828d704d25c7faaafa83213421229",
   "skill": "formal-chat-cards",
   "covers": {
     "atlas/api/approval_cards.py": {
@@ -68,7 +68,7 @@
       "_turns": "9d704a85227fb78b"
     },
     "atlas/harness/agent.py": {
-      "Agent._task_events": "7d0482874f62cdcd"
+      "Agent._task_events": "4ae33dd47fc2f396"
     }
   }
 }
