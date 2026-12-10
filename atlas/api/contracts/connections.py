@@ -91,6 +91,7 @@ type KeyProvider = Literal[
     "xquik",
     "nutshell",
     "icypeas",
+    "blitz",
     "signalhire",
     "fullenrich",
     "zerobounce",

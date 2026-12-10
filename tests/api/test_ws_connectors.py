@@ -70,6 +70,7 @@ def test_a_server_holding_every_client_offers_every_connector_on_its_shelf(
         ("signalhire", "find_people", "key", True),
         ("tomba", "find_people", "sign_in", True),
         ("icypeas", "find_people", "key", True),
+        ("blitz", "find_people", "key", True),
         ("reddit", "research", "sign_in", False),
         ("xquik", "research", "key", True),
         ("x_official", "research", "key", True),
@@ -329,6 +330,7 @@ def test_a_connector_whose_client_secret_is_missing_is_listed_as_not_offered_her
         # Tomba registers each profile itself, as the MCP apps do.
         ("tomba", True),
         ("icypeas", True),
+        ("blitz", True),
         ("reddit", False),
         ("xquik", True),
         ("x_official", True),

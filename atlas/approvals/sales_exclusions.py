@@ -104,6 +104,7 @@ def lookup_problem(
                 "contactid",
                 "leadid",
                 "linkedinurl",
+                "personlinkedinurl",
                 "profileurl",
             )
         ):

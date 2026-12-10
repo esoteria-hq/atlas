@@ -4062,6 +4062,7 @@ export type KeyProvider =
   | "xquik"
   | "nutshell"
   | "icypeas"
+  | "blitz"
   | "signalhire"
   | "fullenrich"
   | "zerobounce"
