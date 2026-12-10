@@ -237,3 +237,18 @@ async def test_a_file_the_user_sent_is_named_in_its_line_by_its_id(
 
     [line] = _deepgram_lines(caplog)
     assert "Deepgram file file-4f2a ended" in line.getMessage()
+
+
+@pytest.mark.anyio
+async def test_deepgram_reuses_provided_http_client_without_allocating_another(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=heard([])))
+    ) as http:
+
+        def forbid(*_args: object, **_kwargs: object) -> httpx.AsyncClient:
+            raise AssertionError("httpx.AsyncClient should not be created when http is provided")
+
+        monkeypatch.setattr(httpx, "AsyncClient", forbid)
+        await Deepgram("dg-key", http=http).transcribe(chunks(b"OggS"), "audio/ogg")

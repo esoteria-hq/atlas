@@ -73,7 +73,7 @@ def test_windows_uses_vault_saved_openai_model_key_for_speech(
         db.close()
 
 
-def test_openai_stt_wraps_pcm16_as_wav_and_transcribes(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_openai_stt_encodes_pcm16_as_mp3_and_transcribes(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[tuple[str, str, bytes]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -83,10 +83,11 @@ def test_openai_stt_wraps_pcm16_as_wav_and_transcribes(monkeypatch: pytest.Monke
     transport = httpx.MockTransport(handler)
     client = httpx.AsyncClient(transport=transport)
     stt = openai_stt.OpenAIStt(api_key_provider=lambda: "sk-test-123", http=client)
+    pcm = b"\x00\x01" * 16_000
 
     async def exercise() -> str:
         stream = await stt.open()
-        await stream.send(b"\x00\x01" * 1600)
+        await stream.send(pcm)
         text = await stream.finish()
         await client.aclose()
         return text
@@ -97,7 +98,9 @@ def test_openai_stt_wraps_pcm16_as_wav_and_transcribes(monkeypatch: pytest.Monke
     url, auth, body = seen[0]
     assert url.endswith("/v1/audio/transcriptions")
     assert auth == "Bearer sk-test-123"
-    assert b"RIFF" in body and b"WAVE" in body
+    assert b'filename="speech.mp3"' in body
+    assert b"audio/mpeg" in body
+    assert len(body) < len(pcm) * 0.25
 
 
 def test_openai_meetings_transcribes_file(tmp_path: Path) -> None:

@@ -465,7 +465,13 @@ def _parts(event: Any, open_calls: dict[int, str]) -> list[StreamPart]:
                 )
                 return [*thought, ReasoningDone(stored)]
             if block.type == "tool_use":
-                return [ToolCallDone(ToolCall(block.id, block.name, json.dumps(block.input)))]
+                return [
+                    ToolCallDone(
+                        ToolCall(
+                            block.id, block.name, json.dumps(block.input, separators=(",", ":"))
+                        )
+                    )
+                ]
             return []
         case _:
             return []

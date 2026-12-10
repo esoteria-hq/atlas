@@ -6,6 +6,7 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncIterable, AsyncIterator, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, Protocol, cast, runtime_checkable
 
@@ -182,9 +183,14 @@ class Deepgram:
             *(("keyterm", term) for term in keyterms),
         )
         headers = {"Authorization": f"Token {self._key}", "Content-Type": media_type}
-        async with httpx.AsyncClient(timeout=_TIMEOUT) as owned:
+        client_cm = (
+            nullcontext(self._http)
+            if self._http is not None
+            else httpx.AsyncClient(timeout=_TIMEOUT)
+        )
+        async with client_cm as client:
             try:
-                response = await (self._http or owned).post(
+                response = await client.post(
                     LISTEN_URL, params=params, headers=headers, content=audio
                 )
             except httpx.HTTPError as error:

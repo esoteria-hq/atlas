@@ -70,10 +70,10 @@ def run_spans(database: sqlite3.Connection, run: runs.Run, *, profile: str, labe
             shared
             | {
                 "langfuse.observation.type": "agent",
-                "langfuse.observation.input": json.dumps(
+                "langfuse.observation.input": _json(
                     trace_texts.scrubbed(asked.content) if asked else None
                 ),
-                "langfuse.observation.output": json.dumps(own[-1].output.text if own else None),
+                "langfuse.observation.output": _json(own[-1].output.text if own else None),
             },
             error=run.detail if failed else None,
         )
@@ -273,22 +273,21 @@ def _generation(
     attributes = shared | {
         "langfuse.observation.type": "generation",
         "langfuse.observation.model.name": call.model,
-        "langfuse.observation.model.parameters": json.dumps(
+        "langfuse.observation.model.parameters": _json(
             {
                 "reasoning_effort": body.get("reasoning", {}).get("effort"),
                 "max_output_tokens": body.get("max_output_tokens")
                 or body.get("generationConfig", {}).get("maxOutputTokens"),
             }
         ),
-        "langfuse.observation.input": json.dumps(
+        "langfuse.observation.input": _json(
             {
                 "instructions": body.get("instructions"),
                 "input": body.get("input", []),
                 "tools": [tool.get("name") for tool in cast(list[Json], body.get("tools") or [])],
-            },
-            ensure_ascii=False,
+            }
         ),
-        "langfuse.observation.output": json.dumps(
+        "langfuse.observation.output": _json(
             {
                 "text": call.output.text,
                 "tool_calls": [
@@ -297,11 +296,10 @@ def _generation(
                 ],
                 "reasoning": call.output.reasoning,
                 **({"reasoning_unavailable": True} if call.output.reasoning_unavailable else {}),
-            },
-            ensure_ascii=False,
+            }
         ),
-        "langfuse.observation.usage_details": json.dumps(_usage_buckets(usage)),
-        "langfuse.observation.cost_details": json.dumps({"total": usage.cost_usd}),
+        "langfuse.observation.usage_details": _json(_usage_buckets(usage)),
+        "langfuse.observation.cost_details": _json({"total": usage.cost_usd}),
         "langfuse.observation.metadata.status": call.status,
     }
     if call.first_token_at is not None:
@@ -346,8 +344,8 @@ def _tool(trace_id: str, root: str, tool: traces.TracedTool, shared: Json) -> Js
     span_id = hashlib.sha256(f"{trace_id}:{tool.call_id}".encode()).hexdigest()[:16]
     attributes = shared | {
         "langfuse.observation.type": "tool",
-        "langfuse.observation.input": json.dumps(tool.arguments, ensure_ascii=False),
-        "langfuse.observation.output": json.dumps(tool.output, ensure_ascii=False),
+        "langfuse.observation.input": _json(tool.arguments),
+        "langfuse.observation.output": _json(tool.output),
         "langfuse.observation.metadata.summary": tool.summary,
         "langfuse.observation.metadata.call_id": tool.call_id,
     }
@@ -412,6 +410,10 @@ def export(spans: list[Json], *, scope: str = "atlas.traces") -> Json:
             }
         ]
     }
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
 
 def _iso(at: float) -> str:

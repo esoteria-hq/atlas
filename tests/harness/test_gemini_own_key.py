@@ -174,7 +174,7 @@ async def test_a_function_call_and_its_result_go_back_with_the_calls_signature(
     reply = parts[-1]
     assert isinstance(reply, ModelReply)
     assert [part.call for part in parts if isinstance(part, ToolCallDone)] == [
-        ToolCall("fc_1", "Calendar", json.dumps({"day": "today"}))
+        ToolCall("fc_1", "Calendar", json.dumps({"day": "today"}, separators=(",", ":")))
     ]
     history = [
         Message("user", "Who renews first?"),

@@ -15,6 +15,7 @@ import openai
 from pydantic import SecretStr
 
 from atlas import config
+from atlas.harness.compressed_http import llm_http_client
 from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import ModelError, ModelNotSetUp, ModelTooSlow, YourKeyNeeded
@@ -250,26 +251,38 @@ def _transport(
     policy = config.execution_policy()
     idle = policy.model_server_idle_seconds if server else policy.model_idle_seconds
     timeout = httpx2.Timeout(idle, connect=policy.model_connect_seconds)
-    http = httpx2.AsyncClient(transport=_http[0], timeout=timeout) if _http[0] else None
+    route = _route(chosen, base_url, budget, server)
+    if chosen.wire == "responses":
+        http = llm_http_client(
+            base_url=base_url, wire="responses", timeout=timeout, transport=_http[0]
+        )
+        return OpenAITransport(
+            openai.AsyncOpenAI(
+                api_key=key or NO_KEY,
+                base_url=base_url,
+                max_retries=0,
+                timeout=timeout,
+                http_client=http,
+            ),
+            model=model,
+            profile=profile,
+            database=database,
+            own=route,
+            clock=clock,
+        )
     shape = OpenAITransport(
-        openai.AsyncOpenAI(
-            api_key=key or NO_KEY,
-            base_url=base_url,
-            max_retries=0,
-            timeout=timeout,
-            http_client=http,
-        ),
+        None,
         model=model,
         profile=profile,
         database=database,
-        own=_route(chosen, base_url, budget, server),
+        own=route,
         clock=clock,
     )
-    if chosen.wire == "responses":
-        return shape
     if chosen.wire == "generate-content":
         return GenerateContentTransport(
-            httpx2.AsyncClient(transport=_http[0], timeout=timeout),
+            llm_http_client(
+                base_url=base_url, wire="generate-content", timeout=timeout, transport=_http[0]
+            ),
             key=key,
             base_url=base_url,
             shape=shape,
@@ -285,7 +298,13 @@ def _transport(
         {"api_key": key} if chosen.key_header == "x-api-key" else {"auth_token": key}
     )
     client = anthropic.AsyncAnthropic(
-        **keyed, base_url=base_url, max_retries=0, timeout=timeout, http_client=http
+        **keyed,
+        base_url=base_url,
+        max_retries=0,
+        timeout=timeout,
+        http_client=llm_http_client(
+            base_url=base_url, wire="messages", timeout=timeout, transport=_http[0]
+        ),
     )
     return MessagesTransport(
         client,

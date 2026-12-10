@@ -9,15 +9,16 @@ evenly across it, and a sent file's voices aren't told apart. A key is read as e
 meeting starts (`provider_keys`), so one saved in Settings is used at once."""
 
 import asyncio
-import io
 import logging
 import tempfile
 import time
 import wave
 from collections.abc import AsyncIterable, Callable, Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Protocol
 
+import httpx
 import numpy as np
 
 from atlas import provider_keys
@@ -30,13 +31,18 @@ from atlas.voice.bleed import RATE
 from atlas.voice.local_meeting_stt import NO_SOUND, NoSound, Unreadable, kept, mono, split_channels
 from atlas.voice.meeting_stt import Json, MeetingTranscript, turns_from_words
 from atlas.voice.stt import OnChecked, OnPartial, SpeechKeyRefused, SpeechToTextUnavailable
-from atlas.voice.whole_takes import WholeTakeStream, pause
+from atlas.voice.whole_takes import Hear, WholeTakeStream, pause
 
 logger = logging.getLogger(__name__)
 
 PART_SECONDS = 30
 # Where in its last seconds a part is cut, at the quietest moment.
 _PAUSE_WITHIN = 4
+_CLIENT_LIMITS = httpx.Limits(
+    max_connections=10,
+    max_keepalive_connections=5,
+    keepalive_expiry=60.0,
+)
 
 
 class CloudHear(Protocol):
@@ -46,7 +52,44 @@ class CloudHear(Protocol):
 
 
 async def _hear(model: CloudModel, key: str, wav: bytes, *, language: str | None = None) -> str:
-    return await cloud_speech.hear(model, key, wav, language=language)
+    return await cloud_speech.hear(model, key, wav, language=language, media_type=cloud_speech.MP3)
+
+
+def _bound_hear(hear: CloudHear, client: httpx.AsyncClient | None) -> CloudHear:
+    if client is None or hear is not _hear:
+        return hear
+
+    async def bound(model: CloudModel, key: str, wav: bytes, *, language: str | None = None) -> str:
+        return await cloud_speech.hear(
+            model, key, wav, language=language, media_type=cloud_speech.MP3, http=client
+        )
+
+    return bound
+
+
+class _CloudTakeStream(WholeTakeStream):
+    """A take stream that owns a reusable `httpx.AsyncClient` and closes it when the take ends."""
+
+    def __init__(
+        self,
+        hear: Hear,
+        on_partial: OnPartial | None,
+        *,
+        by: str,
+        sent: bool,
+        kind: Listening,
+        take_id: str | None,
+        owned_client: httpx.AsyncClient | None,
+    ) -> None:
+        super().__init__(hear, on_partial, by=by, sent=sent, kind=kind, take_id=take_id)
+        self._owned_client = owned_client
+
+    async def close(self) -> None:
+        try:
+            await super().close()
+        finally:
+            if self._owned_client is not None and not self._owned_client.is_closed:
+                await self._owned_client.aclose()
 
 
 class CloudStt:
@@ -83,12 +126,21 @@ class CloudStt:
             )
             raise SpeechKeyRefused(f"There is no {provider.name} key")
         language = voice_language()
+        owned = httpx.AsyncClient(limits=_CLIENT_LIMITS) if self._hear is _hear else None
+        hear_call = _bound_hear(self._hear, owned)
 
         async def hear(pcm: bytes) -> str:
-            return await self._hear(self._model, key, _wav(pcm), language=language)
+            encoded = await asyncio.to_thread(_encode_audio, pcm)
+            return await hear_call(self._model, key, encoded, language=language)
 
-        return WholeTakeStream(
-            hear, on_partial, by=provider.name, sent=True, kind=kind, take_id=take_id
+        return _CloudTakeStream(
+            hear,
+            on_partial,
+            by=provider.name,
+            sent=True,
+            kind=kind,
+            take_id=take_id,
+            owned_client=owned,
         )
 
 
@@ -156,7 +208,13 @@ class CloudFiles:
             )
 
     async def _words(self, key: str, sound: Path, *, channel: int | None) -> list[Json]:
-        return await _heard_words(self._hear, self._model, key, sound, channel)
+        client_cm = (
+            httpx.AsyncClient(limits=_CLIENT_LIMITS) if self._hear is _hear else nullcontext(None)
+        )
+        async with client_cm as client:
+            return await _heard_words(
+                _bound_hear(self._hear, client), self._model, key, sound, channel
+            )
 
 
 class CloudMeetings:
@@ -188,8 +246,15 @@ class CloudMeetings:
             with tempfile.TemporaryDirectory(prefix="atlas-meeting-") as folder:
                 remote, mic = Path(folder) / "remote.wav", Path(folder) / "mic.wav"
                 late = await asyncio.to_thread(split_channels, audio, remote, mic)
-                far_words = await _heard_words(self._hear, self._model, key, remote, 0)
-                mic_words = await _heard_words(self._hear, self._model, key, mic, 1)
+                client_cm = (
+                    httpx.AsyncClient(limits=_CLIENT_LIMITS)
+                    if self._hear is _hear
+                    else nullcontext(None)
+                )
+                async with client_cm as client:
+                    hear_call = _bound_hear(self._hear, client)
+                    far_words = await _heard_words(hear_call, self._model, key, remote, 0)
+                    mic_words = await _heard_words(hear_call, self._model, key, mic, 1)
         except SpeechToTextUnavailable as unavailable:
             raise ValueError(_said(self._model, unavailable)) from None
         turns = await asyncio.to_thread(turns_from_words, far_words + mic_words, speakers, asides)
@@ -222,7 +287,8 @@ async def _heard_words(
     language = voice_language()
     words: list[Json] = []
     for start, end in await asyncio.to_thread(_parts, pcm):
-        text = await hear(model, key, _wav(pcm[start:end]), language=language)
+        encoded = await asyncio.to_thread(_encode_audio, pcm[start:end])
+        text = await hear(model, key, encoded, language=language)
         words += _spread(text.split(), start / 2 / RATE, end / 2 / RATE, channel)
     return words
 
@@ -256,10 +322,6 @@ def _spread(said: list[str], start: float, end: float, channel: int | None) -> l
     ]
 
 
-def _wav(pcm: bytes) -> bytes:
-    """`pcm` (16 kHz mono PCM16) as a whole WAV file's bytes."""
-    output = io.BytesIO()
-    with wave.open(output, "wb") as audio:
-        audio.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-        audio.writeframes(pcm)
-    return output.getvalue()
+def _encode_audio(pcm: bytes) -> bytes:
+    """`pcm` (16 kHz mono PCM16) encoded as compact 32 kbps mono MP3."""
+    return cloud_speech.encode_pcm16_mp3(pcm, rate=RATE)
