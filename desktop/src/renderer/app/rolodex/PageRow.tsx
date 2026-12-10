@@ -30,7 +30,7 @@ export function PageRow({ entry, onOpen }: { entry: RolodexPageEntry; onOpen: ()
         {initials(entry.name)}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <b className="fade-end text-row font-medium text-ink [unicode-bidi:plaintext]">
+        <b className="truncate text-row font-medium text-ink [unicode-bidi:plaintext]">
           {entry.name}
         </b>
         {line && <span className="truncate text-meta leading-[18px] text-ink-3">{line}</span>}

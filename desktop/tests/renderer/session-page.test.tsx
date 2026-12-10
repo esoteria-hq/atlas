@@ -171,4 +171,15 @@ describe("the Session page", () => {
     expect(run.prompt).toBe("Draft a note to Acme");
     expect(within(sessionLog()).getByText("Draft a note to Acme")).toBeInTheDocument();
   });
+
+  it("draws the chat message log cleanly without a cloudy fade mask above the composer", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const { user } = await openSessionPage(engine);
+    await user.click(await screen.findByRole("button", { name: "Acme" }));
+    await waitFor(() => expect(within(sessionLog()).getByText("How is Acme doing?")).toBeVisible());
+
+    expect(sessionLog().className).not.toContain("mask-image");
+    expect(sessionLog().className).not.toContain("bg-gradient");
+  });
 });

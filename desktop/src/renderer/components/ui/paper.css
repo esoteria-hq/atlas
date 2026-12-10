@@ -428,11 +428,6 @@
 }
 
 @layer components {
-  .fade-end {
-    overflow: hidden;
-    white-space: nowrap;
-    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-  }
   [data-capsule-holds] :is([data-card-say], p:has(> [data-say-lead])) {
     visibility: hidden;
   }
