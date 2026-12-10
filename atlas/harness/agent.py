@@ -475,9 +475,11 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
-        effort, base_transport = self._routing.route(
-            task, model=model, transport_for=self._transport_for
-        )
+        effort = self._routing.effort_for(task, model=model)
+
+        def fallback() -> OpenAITransport:
+            return self._routing.route(task, model=model, transport_for=self._transport_for)[1]
+
         transport = (
             video_transport_for(
                 task.subagent_type,
@@ -488,11 +490,11 @@ class Agent:
             )
             or audio_transport_for(
                 task.subagent_type,
-                base_transport,
+                fallback,
                 transcriber=self._transcriber,
                 context=TransportContext(self._profile, self._connection, self._clock),
             )
-            or base_transport
+            or fallback()
         )
         return run_turns(
             RunContext(
