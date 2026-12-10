@@ -40,7 +40,7 @@ from atlas.harness.control import (
     CallCancelled,
     RunControl,
 )
-from atlas.harness.corrections import take_corrections
+from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import (
     Compacted,
     Compacting,
@@ -674,13 +674,7 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
     task = run.tool_context.run_state.task
     if grace and task:
         run.checkpoint_revision = checkpoints.revision(run.connection, task)
-    run.tool_context = replace(
-        run.tool_context,
-        run_state=replace(
-            run.tool_context.run_state,
-            instruction_revision=checkpoints.revision(run.connection, task) if task else None,
-        ),
-    )
+    sync_instruction_revision(run)
     request = _request(run, grace)
     run.turn_chars = 0
     stream = (

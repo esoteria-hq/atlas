@@ -11,7 +11,7 @@ from atlas.config import calendar_timezone
 from atlas.harness.control import ENDED_FIRST, Correction, CorrectionRefused
 from atlas.harness.events import CorrectionTaken
 from atlas.harness.rep_time import api_content
-from atlas.store import traces
+from atlas.store import checkpoints, traces
 from atlas.store.db import transaction
 from atlas.store.sessions import DisplayMetadata, Message, add_message
 
@@ -71,6 +71,20 @@ async def take_corrections(run: "RunContext", *, cut: str | None) -> list[Correc
     await asyncio.sleep(0)  # noqa: TID251 - yields to the event loop, waits for nothing
     run.noted = run.noted and not accepted
     return [CorrectionTaken(message_id, correction.text) for correction, message_id in accepted]
+
+
+def sync_instruction_revision(run: "RunContext") -> None:
+    """Record the task's current instruction revision on `run.tool_context` after corrections are
+    taken in, so `TodoWrite` accepts updates for this turn and rejects stale ones after a newer
+    correction arrives."""
+    task = run.tool_context.run_state.task
+    run.tool_context = replace(
+        run.tool_context,
+        run_state=replace(
+            run.tool_context.run_state,
+            instruction_revision=checkpoints.revision(run.connection, task) if task else None,
+        ),
+    )
 
 
 def _as_message(correction: Correction, now: datetime, zone: ZoneInfo | None) -> Message:
