@@ -6,6 +6,7 @@
 // (website/src/components/cdp-screencast.tsx, https://github.com/remorses/playwriter, MIT License,
 // Copyright (c) 2026 Tommy D. Rossi), whose licence is in THIRD_PARTY_NOTICES.md.
 import { CLIPBOARD_TEXT_LIMIT } from "../../../shared/clipboard";
+import { oneTimer } from "../../lib/timers";
 import { decode, encode, type FromViewer, MAX_TEXT, type ToViewer } from "./page-frames";
 import { keyOf, mouseNavAction, onPicture, pointerOf, wheelOf } from "./page-input";
 import type {
@@ -21,6 +22,8 @@ import type {
 } from "./screen-view";
 
 const MAX_SIDE = 16_384;
+const VIEW_DEBOUNCE_MS = 120;
+const EXPAND_JUMP_PX = 200;
 
 export function openScreenView(target: HTMLElement, url: string, protocols: string[]): ScreenView {
   const platform = window.atlas.platform;
@@ -55,6 +58,9 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   let shown: number | null = null;
   const pressedButtons = new Set<number>();
   let lastView = "";
+  let lastWidth = 0;
+  let lastHeight = 0;
+  const resizeTimer = oneTimer();
 
   const send = (message: FromViewer) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -65,26 +71,50 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
     }
   };
 
-  const sendView = () => {
-    if (socket.readyState !== WebSocket.OPEN) return;
+  const readView = (): FromViewer | null => {
     const box = target.getBoundingClientRect();
-    if (box.width <= 0 || box.height <= 0) return;
+    if (box.width <= 0 || box.height <= 0) return null;
     const side = (length: number) => Math.min(MAX_SIDE, Math.max(1, Math.round(length)));
-    const view: FromViewer = {
+    return {
       type: "view",
       width: side(box.width),
       height: side(box.height),
       scale: Math.min(16, Math.max(0.5, window.devicePixelRatio || 1)),
       keys: platform === "darwin" ? "mac" : "pc",
     };
+  };
+
+  const sendView = () => {
+    resizeTimer.cancel();
+    if (socket.readyState !== WebSocket.OPEN) return;
+    const view = readView();
+    if (!view || view.type !== "view") return;
     const said = JSON.stringify(view);
     if (said === lastView) return;
     lastView = said;
+    lastWidth = view.width;
+    lastHeight = view.height;
     send(view);
   };
-  const sizes = new ResizeObserver(sendView);
+
+  const scheduleView = () => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    const view = readView();
+    if (!view || view.type !== "view") return;
+    const jumped =
+      lastWidth === 0 ||
+      Math.abs(view.width - lastWidth) >= EXPAND_JUMP_PX ||
+      Math.abs(view.height - lastHeight) >= EXPAND_JUMP_PX;
+    if (jumped) {
+      sendView();
+      return;
+    }
+    resizeTimer.start(VIEW_DEBOUNCE_MS, sendView);
+  };
+
+  const sizes = new ResizeObserver(scheduleView);
   sizes.observe(target);
-  window.addEventListener("resize", sendView, { signal });
+  window.addEventListener("resize", scheduleView, { signal });
 
   let newest: { seq: number; bytes: Uint8Array; mime: "image/jpeg" | "image/png" } | null = null;
   let painting = false;
@@ -186,6 +216,7 @@ export function openScreenView(target: HTMLElement, url: string, protocols: stri
   });
   const leave = () => {
     leaving = true;
+    resizeTimer.cancel();
     delete target.dataset.keysPass;
     listening.abort();
     sizes.disconnect();

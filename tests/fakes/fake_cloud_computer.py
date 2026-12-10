@@ -228,6 +228,12 @@ class FakeCloudComputer(FakeFiles, FakeCodingJobs, FakeTerminal, httpx.AsyncBase
         clock its Chrome keeps."""
         self._pages[url] = Page(url, title, snapshot, challenge=challenge, time_zone=time_zone)
 
+    def showing(self, url: str, *, title: str, snapshot: str = "") -> None:
+        """Put Chrome on `url` right now so read-only screen tools see its title and content."""
+        page = Page(url, title, snapshot)
+        self._pages[url] = page
+        self._current = page
+
     def expect_key(self, key: str) -> None:
         """The cloud computer answers only `key` from now on."""
         self._key = key

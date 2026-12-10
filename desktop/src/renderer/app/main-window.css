@@ -7,27 +7,27 @@
 /* Reduce Transparency is on (HIG materials): what is see-through or blurred turns solid. */
 @custom-variant reduce-transparency (@media (prefers-reduced-transparency: reduce));
 
-/* Plus Jakarta Sans (SIL Open Font License 1.1, PlusJakartaSans-OFL.txt beside the files). Read at 400 and 500, 700 for figures only. */
+/* Hanken Grotesk (SIL Open Font License 1.1, HankenGrotesk-OFL.txt beside the files). Read at 400 and 500, 700 for figures only. */
 @font-face {
-  font-family: "Plus Jakarta Sans";
+  font-family: "Hanken Grotesk";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../assets/fonts/plus-jakarta-sans-400.woff2") format("woff2");
+  src: url("../assets/fonts/hanken-grotesk-400.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Plus Jakarta Sans";
+  font-family: "Hanken Grotesk";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("../assets/fonts/plus-jakarta-sans-500.woff2") format("woff2");
+  src: url("../assets/fonts/hanken-grotesk-500.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Plus Jakarta Sans";
+  font-family: "Hanken Grotesk";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("../assets/fonts/plus-jakarta-sans-700.woff2") format("woff2");
+  src: url("../assets/fonts/hanken-grotesk-700.woff2") format("woff2");
 }
 
 @theme {
@@ -65,8 +65,8 @@
   --color-deny: #121117;
   --color-deny-soft: rgba(18, 17, 23, 0.06);
 
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
   --text-hero: 40px;

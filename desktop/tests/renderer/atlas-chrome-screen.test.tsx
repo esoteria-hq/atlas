@@ -203,6 +203,7 @@ describe("the Screen beside the chat, with Atlas's Chrome", () => {
 
     await engineDoes(() => undefined);
     expect(within(sidePane()).queryByText(OPENING)).toBeNull();
+    expect(within(sidePane()).getByRole("button", { name: TAKE_OVER })).toBeDisabled();
     await engineDoes(() => answerNow());
     await waitFor(() => expect(within(sidePane()).getByText(HELD)).toBeVisible());
     expect(within(sidePane()).queryByText(HELD_IN_WINDOW)).toBeNull();

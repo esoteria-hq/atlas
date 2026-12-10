@@ -121,9 +121,10 @@ function useScreenDrawing(
   const [media, setMedia] = useState<ShownMedia | null>(null);
   const [refusal, setRefusal] = useState<GoRefusal | null>(null);
   const [pressedWhileBusy, setPressedWhileBusy] = useState(false);
-  const busy = (useTasks({ sessionId: state.sessionId }).data?.tasks ?? []).some(
+  const runningTask = (useTasks({ sessionId: state.sessionId }).data?.tasks ?? []).some(
     (task) => task.session_id === state.sessionId && task.status === "running",
   );
+  const busy = browsingNow || runningTask;
   const onView = (view: ScreenView) => {
     view.setViewOnly(screen.$screen.get().holder !== "user");
     view.onClipped((way, typed, whole) => setClipNote(clipWords(way, typed, whole)));
@@ -151,7 +152,12 @@ function useScreenDrawing(
 
   useEffect(() => view.current?.setViewOnly(state.holder !== "user"), [view, state.holder]);
   const press =
-    picture === "page" && state.holder !== "user" && !closed
+    picture === "page" &&
+    state.holder !== "user" &&
+    !closed &&
+    !state.watching &&
+    !state.opening &&
+    state.pending === null
       ? (event: MouseEvent) => {
           if (event.button !== 0) return;
           if (busy) setPressedWhileBusy(true);
@@ -691,14 +697,21 @@ export function ScreenPane({ engine, screen }: { engine: EngineClient; screen: S
         <div className="screen-actions">
           <ScreenTeaching engine={engine} screen={screen} />
           {state.holder === "user" ? (
-            <Button type="button" size="sm" onClick={() => void screen.handBack()}>
+            <Button
+              type="button"
+              size="sm"
+              disabled={state.pending !== null}
+              aria-busy={state.pending === "handBack" || undefined}
+              onClick={() => void screen.handBack()}
+            >
               Hand back
             </Button>
           ) : (
             <Button
               type="button"
               size="sm"
-              disabled={state.opening}
+              disabled={state.opening || state.pending !== null}
+              aria-busy={state.pending === "takeOver" || undefined}
               onClick={() => void screen.takeOver(waiting)}
             >
               {words.takeOver}

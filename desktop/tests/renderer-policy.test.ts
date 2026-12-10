@@ -68,7 +68,7 @@ describe("faint ink in the renderer", () => {
   });
 });
 
-// Plus Jakarta Sans ships at 400, 500 and 700 only: a 600 isn't there, so the browser fakes it or
+// Hanken Grotesk ships at 400, 500 and 700 only: a 600 isn't there, so the browser fakes it or
 // draws 700.
 const STYLED = globSync("**/*.{ts,tsx,css}", { cwd: RENDERER });
 

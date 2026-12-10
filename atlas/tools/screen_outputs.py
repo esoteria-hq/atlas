@@ -4,6 +4,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import re
 from dataclasses import asdict, replace
 from typing import cast
 
@@ -61,7 +62,11 @@ async def _publish(answer: JsonObject, context: ToolContext) -> str:
             "retained": {"published_id": file.id, "expected_digest": file.digest},
             **({"capture_type": answer["capture_type"]} if "capture_type" in answer else {}),
             "partial": answer.get("partial", False),
-            "message": answer.get("detail") or f"Published {file.name} for download.",
+            "message": answer.get("detail")
+            or (
+                f"Published {file.name} (attach file.id {file.id} in SendToUser to show it "
+                "inline in chat)."
+            ),
         }
     )
 
@@ -70,6 +75,14 @@ NO_SCREEN = (
     "This Atlas has no cloud computer, so there is no Screen to capture. "
     "Answer from the user's connected apps, the web and what they send you instead."
 )
+
+
+_NON_SLUG = re.compile(r"[^a-z0-9]+")
+
+
+def _screenshot_name(title: str | None) -> str:
+    slug = _NON_SLUG.sub("-", (title or "").lower()).strip("-")[:48].rstrip("-")
+    return f"{slug}-screenshot.jpg" if slug else "page-screenshot.jpg"
 
 
 async def _atlas_chrome_screenshot(context: ToolContext) -> str:
@@ -84,7 +97,7 @@ async def _atlas_chrome_screenshot(context: ToolContext) -> str:
             context.database,
             task_id=context.task.id,
             session_id=context.session_id,
-            name="page-screenshot.jpg",
+            name=_screenshot_name(picture.title),
             content=raw,
             digest=hashlib.sha256(raw).hexdigest(),
             now=context.clock().timestamp(),
@@ -97,7 +110,10 @@ async def _atlas_chrome_screenshot(context: ToolContext) -> str:
             "retained": {"published_id": file.id, "expected_digest": file.digest},
             "capture_type": "viewport_screenshot",
             "partial": False,
-            "message": f"Published {file.name} from Atlas's browser.",
+            "message": (
+                f"Published {file.name} from Atlas's browser "
+                f"(attach file.id {file.id} in SendToUser to show it inline in chat)."
+            ),
         }
     )
 
@@ -324,17 +340,17 @@ register(
     "Screenshot",
     {
         "description": (
-            "Capture the cloud computer's current screen (the task's Screen) without interacting "
-            "with it. This tool is read-only. To click, type, scroll, wait, or otherwise drive "
-            "the desktop, delegate the task to a computerUse Subagent. The screenshot is "
-            "published as a retained download for the user; publish: false keeps it on the "
-            "cloud computer instead and answers its path. Protected login and unverifiable "
-            "windows refuse capture. Do not use for transient vision observations. Prefer the "
-            "readable current viewport; use whole_page only when requested or needed as an "
-            "additional archive. A screenshot is not a website's native export: use the site's "
-            "export and verify its bytes/pixels when the user requests an exported diagram or "
-            "image. Returns the published picture with its published_id, or with publish: false "
-            "its path."
+            "Capture the current screen of the cloud computer or Atlas's browser without "
+            "interacting with it. This tool is read-only. To click, type, scroll, wait, or "
+            "otherwise drive the desktop, delegate the task to a computerUse Subagent. The "
+            "screenshot is published as a retained image that can be shown inline in chat by "
+            "attaching its file.id in SendToUser; publish: false keeps it on the cloud computer "
+            "instead and answers its path. Protected login and unverifiable windows refuse "
+            "capture. Do not use for transient vision observations. Prefer the readable current "
+            "viewport; use whole_page only when requested or needed as an additional archive. A "
+            "screenshot is not a website's native export: use the site's export and verify its "
+            "bytes/pixels when the user requests an exported diagram or image. Returns the "
+            "published picture with its published_id, or with publish: false its path."
         ),
         "parameters": {
             "type": "object",

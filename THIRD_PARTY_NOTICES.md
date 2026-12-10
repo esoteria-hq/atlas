@@ -703,11 +703,11 @@ inside the Python environment.
 
 ## Fonts
 
-`desktop/src/renderer/assets/fonts/`: Plus Jakarta Sans (`plus-jakarta-sans-400.woff2`,
-`plus-jakarta-sans-500.woff2`, `plus-jakarta-sans-700.woff2`), Copyright 2020 The Plus Jakarta Sans
-Project Authors (https://github.com/tokotype/PlusJakartaSans), under the SIL Open Font License,
-Version 1.1. The licence is beside the files, in `PlusJakartaSans-OFL.txt`. (Hosted Atlas uses
-Satoshi, whose licence does not allow sharing its files, so this copy uses Plus Jakarta Sans.)
+`desktop/src/renderer/assets/fonts/`: Hanken Grotesk (`hanken-grotesk-400.woff2`,
+`hanken-grotesk-500.woff2`, `hanken-grotesk-700.woff2`), Copyright 2021 The Hanken Grotesk Project
+Authors (https://github.com/marcologous/hanken-grotesk), under the SIL Open Font License, Version
+1.1. The licence is beside the files, in `HankenGrotesk-OFL.txt`. (Hosted Atlas uses Satoshi, whose
+licence does not allow sharing its files, so this copy uses Hanken Grotesk.)
 
 ## Vendor skills under open licences
 

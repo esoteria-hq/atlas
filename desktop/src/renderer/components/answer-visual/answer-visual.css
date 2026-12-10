@@ -4,7 +4,7 @@
   margin: 0 0 10px;
   color: #121117;
   font-family:
-    "Plus Jakarta Sans",
+    "Hanken Grotesk",
     system-ui,
     -apple-system,
     sans-serif;
@@ -14,7 +14,7 @@
 .answer-visual-label {
   margin: 0;
   font:
-    400 12px/18px "Plus Jakarta Sans",
+    400 12px/18px "Hanken Grotesk",
     system-ui,
     -apple-system,
     sans-serif;
@@ -24,7 +24,7 @@
 .answer-visual-value {
   margin: 2px 0 0;
   font:
-    500 28px/32px "Plus Jakarta Sans",
+    500 28px/32px "Hanken Grotesk",
     system-ui,
     -apple-system,
     sans-serif;
@@ -37,7 +37,7 @@
   gap: 4px;
   margin: 4px 0 0;
   font:
-    400 13px/18px "Plus Jakarta Sans",
+    400 13px/18px "Hanken Grotesk",
     system-ui,
     -apple-system,
     sans-serif;
@@ -60,7 +60,7 @@
 
 .answer-visual th {
   font:
-    500 12px/18px "Plus Jakarta Sans",
+    500 12px/18px "Hanken Grotesk",
     system-ui,
     -apple-system,
     sans-serif;
@@ -71,7 +71,7 @@
 .answer-visual td {
   height: 28px;
   font:
-    400 13px/20px "Plus Jakarta Sans",
+    400 13px/20px "Hanken Grotesk",
     system-ui,
     -apple-system,
     sans-serif;
@@ -124,7 +124,7 @@
   gap: 8px;
   margin: 4px 0 0;
   font:
-    400 12px/18px "Plus Jakarta Sans",
+    400 12px/18px "Hanken Grotesk",
     system-ui,
     -apple-system,
     sans-serif;
