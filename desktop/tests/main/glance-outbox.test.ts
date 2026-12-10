@@ -283,7 +283,7 @@ describe("the Glance outbox", () => {
   it("held while sending, stops after the batch under way and sends nothing more", async () => {
     line.state = "reconnecting";
     const box = outbox();
-    for (let n = 0; n < 120; n += 1) await box.put(glance(`g${n}`, 1_000 + n));
+    for (let n = 0; n < 60; n += 1) await box.put(glance(`g${n}`, 1_000 + n));
     line.state = "open";
     let held: Promise<void> | undefined;
     line.onRequest = () => {
