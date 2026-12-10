@@ -12,6 +12,7 @@ from starlette.datastructures import URL
 
 from atlas import sign_in_return
 from atlas.api import (
+    chat_approvals,
     coding_job_cards,
     coding_job_stops,
     executions,
@@ -78,7 +79,7 @@ from atlas.api.rolodex_changes import RolodexFollowers
 from atlas.api.rpc_errors import RpcError, invalid_params_message
 from atlas.api.session_follow import FOLLOW_ANSWERS, observable_session
 from atlas.api.sign_ins import SignIns
-from atlas.api.task_admission import take_in_message
+from atlas.api.task_admission import refuse_if_paused, take_in_message
 from atlas.api.task_cleanup import forget_session, revoke_stopped
 from atlas.api.teaching_processor import TeachingProcessor
 from atlas.bearer import named_device
@@ -239,21 +240,18 @@ def _start_run(
     card_context: executions.ChatCardContext | None = None,
 ) -> PromptSubmitResult:
     if params.truncate_before_message_id is not None:
-        comebacks.cut_away(
+        _prepare_truncate(connection, session.id, params.truncate_before_message_id)
+        instead, answer_task = None, None
+    else:
+        intake = take_in_message(
             connection.database,
+            connection.accounts.desk,
             session.id,
-            params.truncate_before_message_id,
-            now=connection.accounts.clock().timestamp(),
+            owner=connection.agent.owner,
+            now=connection.accounts.clock,
+            close_forms=lambda: _close_waiting_cards(connection, session.id),
         )
-    intake = take_in_message(
-        connection.database,
-        connection.accounts.desk,
-        session.id,
-        owner=connection.agent.owner,
-        now=connection.accounts.clock,
-        close_forms=lambda: _close_waiting_cards(connection, session.id),
-    )
-    instead, answer_task = intake.instead, intake.carries_on
+        instead, answer_task = intake.instead, intake.carries_on
     told = _model_words(connection, params, card_context)
     try:
         with transaction(connection.database):
@@ -294,6 +292,22 @@ def _start_run(
     connection.attach(session)
     session.start_run(params.text, run)
     return PromptSubmitResult(status="streaming", message_id=run.message_id)
+
+
+def _prepare_truncate(connection: RpcConnection, session_id: str, truncate_before: int) -> None:
+    try:
+        stored.check_editable_message(connection.database, session_id, truncate_before)
+    except stored.NotARepMessage as error:
+        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    refuse_if_paused(tasks.current(connection.database, session_id))
+    now = connection.accounts.clock().timestamp()
+    comebacks.cut_away(connection.database, session_id, truncate_before, now=now)
+    chat_approvals.cancel_waiting(connection.accounts.desk, connection.database, session_id)
+    _close_waiting_cards(connection, session_id)
+    current = tasks.current(connection.database, session_id)
+    if current is not None and current.status in TASKS.group("unfinished"):
+        tasks.stop(connection.database, current.id, now=now, keeping_hand_overs=True)
+        connection.agent.stop_descendants(current.id)
 
 
 def _close_waiting_cards(connection: RpcConnection, session_id: str) -> str | None:

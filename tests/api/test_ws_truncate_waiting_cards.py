@@ -23,6 +23,7 @@ from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_runs import script_browser_step
 from tests.api.widgets import ask
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
@@ -136,7 +137,7 @@ def _user_prompts(fake_openai: FakeOpenAI) -> list[str]:
 
 @pytest.mark.parametrize("bad_target", ["missing", "assistant"])
 def test_invalid_truncate_before_message_id_leaves_waiting_cards_comebacks_and_task_untouched(
-    bad_target: str, fake_openai: FakeOpenAI, rpc: Rpc
+    bad_target: str, fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply("First reply.")
@@ -144,12 +145,15 @@ def test_invalid_truncate_before_message_id_leaves_waiting_cards_comebacks_and_t
     history = rpc.call("session.history", {"session_id": session})["messages"]
     [assistant_msg] = [m for m in history if m["role"] == "atlas"]
 
-    comeback = _seed_waiting_comeback(session, assistant_msg["id"], ready=False)
+    now = clock().timestamp()
+    comeback = _seed_waiting_comeback(session, assistant_msg["id"], now=now, ready=False)
 
     fake_openai.reply(ask("Which quarter?", ["Q1", "Q2"]))
     rpc.submit(session, "Check the numbers")
     with closing(connect()) as database:
-        tasks.requeue(database, comeback, now=50.0)
+        tasks.requeue(database, comeback, now=clock().timestamp())
+        seeded_comeback = tasks.find(database, comeback.id)
+        assert seeded_comeback is not None and seeded_comeback.status == "ready"
     [waiting_task] = [
         t
         for t in rpc.call("task.list", {"session_id": session})["tasks"]
@@ -157,7 +161,9 @@ def test_invalid_truncate_before_message_id_leaves_waiting_cards_comebacks_and_t
     ]
     question_id = rpc.call("task.questions", {"task_id": waiting_task["id"]})["question_id"]
     assert question_id is not None
-    secret_id, form_id, card_id = _seed_waiting_cards(session, waiting_task["id"])
+    secret_id, form_id, card_id = _seed_waiting_cards(
+        session, waiting_task["id"], now=clock().timestamp()
+    )
 
     bad_id = 999999 if bad_target == "missing" else assistant_msg["id"]
     with pytest.raises(RpcError) as exc_info:
@@ -246,7 +252,7 @@ def test_valid_truncate_before_earlier_message_settles_later_waiting_card_withou
 
 
 def test_paused_task_with_valid_truncate_raises_session_busy_without_cutting_comebacks_or_cards(
-    fake_openai: FakeOpenAI, rpc: Rpc
+    fake_openai: FakeOpenAI, rpc: Rpc, clock: MovableClock
 ) -> None:
     session = rpc.call("session.create")["session_id"]
     fake_openai.reply("First reply.")
@@ -254,10 +260,11 @@ def test_paused_task_with_valid_truncate_raises_session_busy_without_cutting_com
     history = rpc.call("session.history", {"session_id": session})["messages"]
     [first_msg] = [m for m in history if m["role"] == "rep"]
 
-    comeback = _seed_waiting_comeback(session, first_msg["id"], ready=False)
+    now = clock().timestamp()
+    comeback = _seed_waiting_comeback(session, first_msg["id"], now=now, ready=False)
     with closing(connect()) as database, database:
         msg_id = stored.add_message(
-            database, session, stored.Message("user", "Paused turn"), now=55.0
+            database, session, stored.Message("user", "Paused turn"), now=now
         )
         paused = tasks.begin(
             database,
@@ -267,11 +274,11 @@ def test_paused_task_with_valid_truncate_raises_session_busy_without_cutting_com
             trigger="chat",
             toolset="chat",
             owner="atlas",
-            now=55.0,
+            now=now,
         )
-        tasks.finish(database, paused, "waiting", now=56.0, wait_reason="recovery")
-        tasks.requeue(database, comeback, now=56.0)
-    secret_id, form_id, card_id = _seed_waiting_cards(session, paused.id)
+        tasks.finish(database, paused, "waiting", now=now, wait_reason="recovery")
+        tasks.requeue(database, comeback, now=now)
+    secret_id, form_id, card_id = _seed_waiting_cards(session, paused.id, now=now)
 
     with pytest.raises(RpcError) as exc_info:
         rpc.call(
