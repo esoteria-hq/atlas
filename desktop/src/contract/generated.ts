@@ -14566,13 +14566,11 @@ export interface RpcMethods {
    */
   "embeddings.get": { params: EmbeddingsGetParams; result: EmbeddingsView };
   /**
-   * Remove the provider's key from the key file. If Atlas used that cloud model, falls back to an
-   * installed local model or the built-in static skill list.
+   * Remove the provider's saved key. If Atlas used that cloud model, falls back to an installed
+   * local model or the built-in static skill list.
    */
   "embeddings.remove_key": { params: EmbeddingProviderParams; result: EmbeddingsView };
-  /**
-   * Try the pasted key with a short embedding call and save it to the key file only if it works.
-   */
+  /** Try the pasted key with a short embedding call and save it only if it works. */
   "embeddings.save_key": { params: EmbeddingSaveKeyParams; result: EmbeddingKeyResult };
   /** Try the provider's saved key on a short embedding call and report plainly whether it works. */
   "embeddings.test_key": { params: EmbeddingProviderParams; result: EmbeddingKeyResult };

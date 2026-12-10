@@ -250,10 +250,7 @@ EMBEDDING_ANSWERS = (
     rpc(
         "embeddings.save_key",
         save_key,
-        (
-            "Try the pasted key with a short embedding call and save it to the key file only"
-            " if it works."
-        ),
+        ("Try the pasted key with a short embedding call and save it only if it works."),
     ),
     rpc(
         "embeddings.test_key",
@@ -267,7 +264,7 @@ EMBEDDING_ANSWERS = (
         "embeddings.remove_key",
         remove_key,
         (
-            "Remove the provider's key from the key file. If Atlas used that cloud model, falls"
+            "Remove the provider's saved key. If Atlas used that cloud model, falls"
             " back to an installed local model or the built-in static skill list."
         ),
     ),
