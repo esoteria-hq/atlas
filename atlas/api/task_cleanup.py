@@ -12,7 +12,6 @@ from datetime import datetime, timedelta
 
 from atlas.api import coding_job_stops
 from atlas.api.live_sessions import LiveSessions
-from atlas.approvals import sales_quotes
 from atlas.connections import campaign_controls
 from atlas.connections.reach import Using
 from atlas.harness import sent_pictures
@@ -69,10 +68,10 @@ async def forget_session(
     *,
     using: Using,
 ) -> None:
-    """Delete a stored session as the user's Delete does: stop and revoke its task families, settle
-    its paid Sales quotes, then delete its messages and saved results and the files sent in it,
-    and drop it from the live registry and the pictures kept for it (`sent_pictures`). An Open
-    item whose due check a Comeback there took is checked again (`comebacks.hand_back`)."""
+    """Delete a stored session as the user's Delete does: stop and revoke its task families, then
+    delete its messages and saved results and the files sent in it, and drop it from the live
+    registry and the pictures kept for it (`sent_pictures`). An Open item whose due check a
+    Comeback there took is checked again (`comebacks.hand_back`)."""
     held = comebacks.leaving(database, session_id)
     for task in tasks.list_tasks(database, session_id):
         if tasks.find(database, task.id):
@@ -86,7 +85,6 @@ async def forget_session(
                 using=using,
                 preserve_routines=True,
             )
-    sales_quotes.settle_chat(database, session_id, now=now)
     stored.delete_session(database, session_id, now=now)
     message_files.delete_session(database, session_id)
     comebacks.hand_back(database, held, now=now)
@@ -156,7 +154,6 @@ async def delete_task(
         database.execute("DELETE FROM tasks WHERE id=?", (task_id,))
     for task in family:
         if not tasks.list_tasks(database, task.session_id):
-            sales_quotes.settle_chat(database, task.session_id, now=now)
             stored.delete_session(database, task.session_id, now=now)
             sessions.forget(task.session_id)
             sent_pictures.forget(task.session_id)

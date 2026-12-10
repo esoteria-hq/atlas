@@ -1,9 +1,11 @@
-"""Model history keeps transient pictures and the session's frozen browser trial."""
+"""Model history keeps transient pictures, anchored tool disclosures, and the frozen browser
+trial."""
 
 from typing import TYPE_CHECKING
 
 from atlas.harness import conversation_notes
 from atlas.harness.browser_history import enabled, for_request
+from atlas.harness.tool_disclosure import apply_disclosures
 from atlas.store.sessions import Message
 
 if TYPE_CHECKING:
@@ -14,7 +16,14 @@ def model_history(run: "RunContext") -> list[Message]:
     """Preserve stored history; a trial uses the frozen prompt version, not a mid-run toggle."""
     history = conversation_notes.history(run)
     if enabled(run.connection, run.session_id):
-        return for_request(
+        history = for_request(
             run.session_id, history, now=run.now(), recorded=run.recorded_tool_outputs
+        )
+    pinned_catalog = [*run.tool_context.catalog.tool_catalog, *run.tool_context.catalog.left_out]
+    if pinned_catalog:
+        history = apply_disclosures(
+            history,
+            catalog=pinned_catalog,
+            eager_names={tool["name"] for tool in run.tools},
         )
     return history

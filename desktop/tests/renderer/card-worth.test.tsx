@@ -117,10 +117,15 @@ describe("what a card is worth", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(within(pilot).queryByRole("button", { name: /^Grow: / })).toBeNull();
-    await user.click(tag);
     expect(within(pilot).getByText("HubSpot deal 18273645")).not.toBeVisible();
     await user.click(within(pilot).getByRole("button", { name: "Details" }));
     expect(within(pilot).getByText("HubSpot deal 18273645")).toBeVisible();
+    expect(within(pilot).queryByText("Wrong?")).toBeNull();
+    await user.click(within(pilot).getByRole("button", { name: "Details" }));
+    expect(within(pilot).getByText("HubSpot deal 18273645")).not.toBeVisible();
+
+    await user.click(tag);
+    expect(within(pilot).queryByRole("button", { name: "Details", expanded: true })).toBeNull();
     expect(within(pilot).queryByText("Wrong?")).toBeNull();
 
     expect(await openCard(user, "Email to sam@globex.com: Renewal")).toHaveTextContent(

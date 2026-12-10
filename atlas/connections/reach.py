@@ -13,7 +13,6 @@ from typing import Any
 
 import httpx
 
-from atlas import supplier_words
 from atlas.apps import APPS, switched_off
 from atlas.authority import also_guarded
 from atlas.connections import (
@@ -80,7 +79,6 @@ from atlas.store.connections import (
     list_connections,
     mark_needs_reconnect,
 )
-from atlas.store.connections import atlas_supplied as atlas_supplied_connection
 
 logger = logging.getLogger(__name__)
 
@@ -209,8 +207,6 @@ class Reach:
 
     @property
     def named(self) -> str:
-        if self.connection.atlas_supplied:
-            return supplier_words.MAILBOX_PARTNER
         return PROVIDER_NAMES[self.connection.provider]
 
     def now(self) -> float:
@@ -501,25 +497,13 @@ def reachable(using: Using, kind: str | None = None) -> list[Reach]:
     return [reach for reach in reaches if kind is None or reach.does(kind)]
 
 
-def atlas_supplied(using: Using) -> Reach | None:
-    """None unless connected and the server has Instantly; the user's choice never narrows it."""
-    connection = atlas_supplied_connection(using.database, "instantly")
-    provider = using.providers.get("instantly")
-    if connection is None or connection.state != "connected" or provider is None:
-        return None
-    return Reach(connection, provider, using, _CLIENTS["instantly"])
-
-
 def reach_by_id(using: Using, connection_id: str) -> Reach | None:
     """None once it's no longer connected or its provider isn't set up."""
     return next((r for r in reachable(using) if r.connection.id == connection_id), None)
 
 
 def reach_bound(using: Using, connection_id: str) -> Reach | None:
-    """Also finds the Atlas-supplied workspace. Never for an id a tool's caller gave."""
-    atlas = atlas_supplied(using)
-    if atlas is not None and atlas.connection.id == connection_id:
-        return atlas
+    """Reach a bound connection by id, or None once disconnected."""
     return reach_by_id(using, connection_id)
 
 
@@ -595,9 +579,15 @@ def not_allowed(reaches: Sequence[Reach], kind: str) -> str:
 
 
 def named_by(reach: Reach, text: str, *listed_as: str) -> bool:
-    """Whether `text` names this connection as Atlas lists it: its address or name, its
-    `described` line, or any of `listed_as`; case and spacing aside."""
-    forms = (reach.account or reach.connection.name, described([reach]), *listed_as)
+    """Whether `text` names this connection as Atlas lists it: its address or name, its connection
+    id (as Open items' Sources line prints it), its `described` line, or any of `listed_as`; case
+    and spacing aside."""
+    forms = (
+        reach.account or reach.connection.name,
+        reach.connection.id,
+        described([reach]),
+        *listed_as,
+    )
     return _even(text) in {_even(form) for form in forms if form}
 
 

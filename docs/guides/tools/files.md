@@ -98,11 +98,7 @@ Files a tool reads or carries: a file the user sent, a file's words, connected d
   Both put the user's own signature for the account (`mail.signature`: Gmail's send-as signature;
   Outlook keeps its own where Graph can't read it, so none) under the body, on the card and as it
   goes, and the body's only marks are those `integrations/email_format.py` draws (a heading or
-  italics the model slips in go as bold and italic, never as symbols). An email a campaign Atlas
-  runs sends (the campaign operation this call is, `store.stackless_campaigns.funded_send`) also
-  carries the footer from the user's business address (`atlas.business_address.footer`) as the
-  card's `footer`, after the signature; no argument writes or removes it, and without the address
-  it refuses (`NO_ADDRESS`). A reply's card carries the
+  italics the model slips in go as bold and italic, never as symbols). A reply's card carries the
   email it answers (`approvals.email_original.answered`) with a preview of what it newly says
   (`integrations/mail_quoted.preview`: not the mail it quotes, its signature or its addresses) and
   how many messages the thread has; `approval.thread` and `approval.original` read the thread

@@ -1,6 +1,6 @@
 # Prospect lists and campaigns
 
-Prospect lists, company lists, Clay research runs, who is Left out, the Instantly campaigns Atlas made, Stacked campaigns, campaign CRM activity and campaign opt-outs. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
+Prospect lists, Clay research runs, who is Left out, the Instantly campaigns Atlas made, Stacked campaigns, campaign CRM activity and campaign opt-outs. Moved from `atlas/AGENTS.md`. A code path in it that doesn't start at the repo root (`store/vault.py`, `api/rounds.py`) is under `atlas/`.
 
 - Prospect lists are `atlas.store.prospects` (`make_list`, `find_list` by id or name,
   `prospect_lists`, `list_rows`, `choose`; `rows_without_email`, the kept rows no app was asked
@@ -11,11 +11,7 @@ Prospect lists, company lists, Clay research runs, who is Left out, the Instantl
   `sheet_rows`, a page of kept rows with that time, for the list view;
   `drop_left_out`, the kept rows of anyone the user left out since, dropped before any spend or
   send; `rows_without_phone` and `write_phones`, a row's phone and its status, `not_found` for a
-  miss, so it isn't asked again): rows numbered from 1, never Rolodex people. Company lists
-  (Glossary: Company list) are `atlas.store.company_lists` (`make_company_list`,
-  `find_company_list` by id or name, `company_lists`, `company_rows`): companies Atlas's own
-  lookups found, each with its LinkedIn page, web address, industry, size, headquarters and
-  matching jobs when a hiring search found it, whose people are found next. A research the user approved is
+  miss, so it isn't asked again): rows numbered from 1, never Rolodex people. A research the user approved is
   `atlas.store.research_runs` (`begin_research`, `research_of`, `record_run`,
   `researches_under_way`): its runs in Clay, each run's id kept as soon as Clay gives it, and how
   many rows it dropped first as left out. Who the
@@ -32,7 +28,7 @@ Prospect lists, company lists, Clay research runs, who is Left out, the Instantl
   `made_campaign`), by connection id, forgotten when the connection is removed: the only
   campaigns Atlas changes.
 
-Retained Stacked campaigns use campaign_types and store/campaign* for versioned intentions, sourced preparation and exact receipts. See docs/specs/2026-10-13-atlas-stacked-business-workflows.md and docs/adr/2026-10-14-retained-campaign-receipts-own-remaining-outreach.md. Every store mutation commits before awaiting provider work. Stackless so far is Atlas's own lookups on a Sales quote (Atlas balance, `docs/guides/engine/atlas-balance.md`): companies, the people at them, their work emails and US phones, and a campaign Atlas runs from the user's own Gmail or Outlook with the footer, or from Atlas mailboxes bought on a quote (`docs/guides/engine/atlas-balance.md`), renewed or ended at the end of their months.
+Retained Stacked campaigns use campaign_types and store/campaign* for versioned intentions, sourced preparation and exact receipts. See docs/specs/2026-10-13-atlas-stacked-business-workflows.md and docs/adr/2026-10-14-retained-campaign-receipts-own-remaining-outreach.md. Every store mutation commits before awaiting provider work.
 
 Campaign CRM activity recording uses selected native HubSpot/Salesforce/Pipedrive accounts, exact observed contact identities and durable per-account receipts. Actual sends/replies and missing people are reconciled independently of outreach; pending CRM updates appear in the existing Task panel. Current requested scope, ownership and Stop fences apply. See `docs/adr/2026-10-14-campaign-activity-keeps-the-selected-crm-current.md`.
 

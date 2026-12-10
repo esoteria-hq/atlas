@@ -160,8 +160,7 @@ class Outgoing:
     attachments: list[tuple[str, str, bytes]] = field(default_factory=list[tuple[str, str, bytes]])
     # The user's signature as their mail service keeps it (HTML), under the body; "" for none.
     signature: str = ""
-    # A campaign Atlas runs ends every email with its footer (`atlas.business_address`), after the
-    # signature; "" for any other email.
+    # Optional footer after the signature; "" for none.
     footer: str = ""
     # The approval card's id it carries, so Atlas can find it in Sent when it can't tell whether
     # it went (`atlas.approvals.checked_sends`); None for a draft or an email no card sends.

@@ -19,7 +19,6 @@ from atlas.api.contracts.approval_bodies import (
     FinanceCardBody,
     NoteCardBody,
     PurchaseCardBody,
-    QuoteCardBody,
     RequestCardBody,
     RuleCardBody,
     SlackCardBody,
@@ -44,7 +43,6 @@ PARTS = {
     "purchase": "finance.buy",
     "request": "google.request",
     "rule": "rule.change",
-    "quote": "sales.quote",
 }
 
 BODY_TYPES: dict[str, type[BaseModel]] = {
@@ -63,7 +61,6 @@ BODY_TYPES: dict[str, type[BaseModel]] = {
     "purchase": PurchaseCardBody,
     "request": RequestCardBody,
     "rule": RuleCardBody,
-    "quote": QuoteCardBody,
 }
 
 

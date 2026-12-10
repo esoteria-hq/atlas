@@ -1,11 +1,11 @@
 // Atlas's questions as one card inside its answer, answered as the user's next message or through
 // task.answer.
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import type { TaskView } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow } from "./open-main-window";
-import userEvent from "@testing-library/user-event";
 import { engineDoes, messageBox, openFromRail, sessionLog } from "./open-session";
 
 function waiting(engine: FakeEngine, id: string, session: string, parent: string | null): void {

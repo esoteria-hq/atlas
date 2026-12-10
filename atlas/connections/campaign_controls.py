@@ -6,13 +6,12 @@ from dataclasses import replace
 import httpx
 
 from atlas.authority import AuthorityChanged
-from atlas.connections.reach import Using, reach_bound
+from atlas.connections.reach import Using, reach_by_id
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.integrations.url_parts import segment
 from atlas.store import campaign_providers
 from atlas.store.campaign_lifecycles import CAMPAIGN_CONTROLS, CAMPAIGNS, CampaignControlStatus
 from atlas.store.db import transaction
-from atlas.supplier_words import unnamed
 
 
 async def pause(campaign_id: str, using: Using) -> dict[str, object] | None:
@@ -67,7 +66,7 @@ async def pause(campaign_id: str, using: Using) -> dict[str, object] | None:
     status: CampaignControlStatus = "completed"
     reach = None
     try:
-        reach = reach_bound(using, found["connection_id"])
+        reach = reach_by_id(using, found["connection_id"])
         if reach is None:
             raise ValueError(
                 "Selected provider access is unavailable; local Stop remains enforced."
@@ -86,9 +85,7 @@ async def pause(campaign_id: str, using: Using) -> dict[str, object] | None:
             )
             else "failed"
         )
-        said = str(error)
-        said = unnamed(said) if reach is not None and reach.connection.atlas_supplied else said
-        result = {"error": said, "uncertain": status == "uncertain"}
+        result = {"error": str(error), "uncertain": status == "uncertain"}
     with transaction(using.database):
         CAMPAIGN_CONTROLS.move(
             using.database,

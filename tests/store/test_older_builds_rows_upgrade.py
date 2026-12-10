@@ -12,19 +12,17 @@ from pathlib import Path
 import pytest
 
 from atlas.bearer import token_digest
-from atlas.store import approvals, atlas_mailboxes, coding_job_tokens, coding_jobs, sessions, tasks
+from atlas.store import approvals, coding_job_tokens, coding_jobs, sessions, tasks
 from atlas.store.card_outcomes import Outcome, SavedToDrafts, card_outcome
 from atlas.store.db import MIGRATIONS, migrate, open_database
 from tests.store.legacy_cards import create_legacy_card
 
 UPGRADES = (
     "202612061700_approvals_keep_what_older_builds_left_out.sql",
-    "202612061701_mailbox_orders_keep_their_quotes_lines.sql",
     "202612061702_coding_job_tokens_all_lapse.sql",
     "202612061703_coding_jobs_name_the_task_they_run_as.sql",
 )
-TABLES = ("approvals", "atlas_mailbox_orders", "coding_job_tokens", "coding_jobs")
-LINES = [{"step": "mailboxes", "price_each": 500, "supplier_cost_each": 300, "periods": 1}]
+TABLES = ("approvals", "coding_job_tokens", "coding_jobs")
 NOW = 1_700_000_000.0
 
 
@@ -90,12 +88,6 @@ def test_rows_older_builds_saved_read_the_same_after_the_upgrade_twice(
         "UPDATE approvals SET status='dismissed', outcome=? WHERE id=?",
         (json.dumps({"saving_to_drafts": True, "saved_to_drafts": "draft-1"}), saved),
     )
-    quote = _card(database, "sales.quote", {"lines": LINES})
-    database.execute(
-        "INSERT INTO atlas_mailbox_orders (id, quote_id, connection_id, domains, months, state,"
-        " asked_at) VALUES ('order-1', ?, 'conn', '[\"acme.co\"]', 1, 'placed', ?)",
-        (quote, NOW),
-    )
     task = _task(database)
     database.execute(
         "INSERT INTO coding_jobs (job_id, task_id, agent, place, repo, title, give_up_at,"
@@ -120,9 +112,6 @@ def test_rows_older_builds_saved_read_the_same_after_the_upgrade_twice(
     drafted = approvals.find_card(database, saved)
     assert drafted is not None
     assert card_outcome(drafted) == Outcome("saved", SavedToDrafts("Gmail"))
-    order = atlas_mailboxes.order_of(database, quote)
-    assert order is not None
-    assert order.lines == LINES
     [job] = coding_jobs.launched_in(database, task.session_id)
     assert job.runs_as == task.id
     assert coding_job_tokens.holder(database, "older-token", now=NOW + 899) is not None

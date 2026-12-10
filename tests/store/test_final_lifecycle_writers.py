@@ -32,11 +32,11 @@ from atlas.store.chat_lifecycles import (
     WORK_AREAS,
 )
 from atlas.store.lifecycles import (
-    ATLAS_MAILBOXES,
     CONNECTIONS,
     COORDINATOR_REPORTS,
     DECLARED,
     OPEN_ITEM_MONITORING,
+    OPEN_ITEM_STEPS,
     RESEARCH_RUNS,
     ROLODEX_NOTES,
     ROUND_SLOTS,
@@ -71,7 +71,6 @@ from tests.store.test_more_lifecycle_writers import (
 )
 from tests.store.test_remaining_lifecycle_writers import (
     JobRunWriters,
-    MailboxWriters,
     OpenItemWriters,
     SavedLoginAndResearchWriters,
     WakeUpWriters,
@@ -406,7 +405,6 @@ def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> Non
             CampaignWriters,
             OpenItemWriters,
             WakeUpWriters,
-            MailboxWriters,
             JobRunWriters,
             SavedLoginAndResearchWriters,
             RecordingDemoConnectionWriters,
@@ -423,7 +421,7 @@ def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> Non
         (lc.table, lc.column)
         for lc in (
             OPEN_ITEM_MONITORING,
-            ATLAS_MAILBOXES,
+            OPEN_ITEM_STEPS,
             TASK_STEPS,
             RESEARCH_RUNS,
             WRITE_UP_PARTS,

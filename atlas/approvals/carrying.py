@@ -19,13 +19,10 @@ from atlas.approvals import (
     launch_cards,
     lesson_offers,
     link_purchases,
-    mailbox_orders,
-    mailbox_renewals,
     purchases,
     ramp_purchases,
     result_links,
     rule_changes,
-    sales_quotes,
     screen_lease_start,
     site_sends,
     skill_suggestions,
@@ -41,7 +38,7 @@ from atlas.card_kinds import KINDS, CardKind, facts
 from atlas.connections import campaign_threads, file_sources, mail, slack_sends
 from atlas.connections import crm_changes as crm_proposals
 from atlas.connections.calendar import change_calendar
-from atlas.connections.reach import Reach, Using, reach_bound
+from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.devices.devices import Devices, NotAnswered, Refused
 from atlas.integrations import api_call, provider_catalogues
 from atlas.integrations.errors import AuthorityChanged, ProviderError, may_have_done
@@ -127,7 +124,7 @@ def _through_connection(
             return finish(card, using, "failed", problem=refusal(*held[0]))
         if first is not None and (problem := await first(card, using)):
             return finish(card, using, "failed", problem=problem)
-        reach = reach_bound(using, card.connection_id) if card.connection_id else None
+        reach = reach_by_id(using, card.connection_id) if card.connection_id else None
         if reach is None:
             return finish(card, using, "failed", problem=carrying(card.kind).disconnected(card))
         return await carry(card, reach, using)
@@ -364,16 +361,6 @@ async def _let_the_page_go(card: Card, using: Using) -> None:
     )
 
 
-async def _its_run_replied(card: Card, using: Using) -> None:
-    await sales_quotes.replied(using.database, card)
-
-
-async def _pay_quote(card: Card, using: Using, _devices: Devices) -> Card:
-    if card.payload.get("renewing"):
-        return mailbox_renewals.pay(card, using)
-    return await mailbox_orders.order(sales_quotes.pay(card, using), using)
-
-
 def _saved(save: Callable[[Card, Using], Card]) -> Route:
     async def route(card: Card, using: Using, _devices: Devices) -> Card:
         return save(card, using)
@@ -554,7 +541,6 @@ _PURCHASE = Carrying(
         else None
     ),
 )
-_QUOTE = Carrying(route=_pay_quote, waits_for=_its_run_replied, unknown=sales_quotes.UNPAID)
 
 
 def _record(kind: CardKind) -> Carrying:
@@ -585,8 +571,6 @@ def _record(kind: CardKind) -> Carrying:
             return _MONEY_APP
         case "finance.buy":
             return _PURCHASE
-        case "sales.quote":
-            return _QUOTE
         case "rule.change":
             return Carrying(route=_saved(rule_changes.save))
         case "skill.save":

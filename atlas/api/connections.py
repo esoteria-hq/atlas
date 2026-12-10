@@ -108,9 +108,9 @@ async def remove_connection(
     (the app's notices stopped at the app). With `forget`, what Atlas read from the account goes
     with the connection, in one transaction (`store.connection_forget`): a removal stopped before
     it deletes nothing and keeps the connection as it was, and a read still under way keeps
-    nothing. Raises NoSuchConnection, for an Atlas-supplied one too, and OnlyGoogleForgets."""
+    nothing. Raises NoSuchConnection and OnlyGoogleForgets."""
     connection = find_connection(database, connection_id)
-    if connection is None or connection.atlas_supplied:
+    if connection is None:
         raise NoSuchConnection(f"No connection {connection_id!r}.")
     if forget and connection.provider != "google":
         raise OnlyGoogleForgets("Only Google's disconnect deletes what Atlas read.")

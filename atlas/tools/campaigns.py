@@ -8,10 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.campaign_types import Plan, Route, parse_plan
 from atlas.connections import crm_changes
-from atlas.store import campaigns, stackless_campaigns, work_area_rules
+from atlas.store import campaigns, work_area_rules
 from atlas.store.connections import find_connection
 from atlas.store.prospects import list_by_id
-from atlas.store.stackless_campaigns import Funding
 from atlas.tools.action_words import USES_CREDITS
 from atlas.tools.campaign_manage import manage
 from atlas.tools.campaign_plan_schema import CampaignPlanChangesParams, CampaignPlanParams
@@ -36,10 +35,8 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
             raise ValueError("Use only the declared campaign plan fields.")
         if context.run_state.task is None:
             raise ValueError("An active task owns the campaign plan.")
-        funded = None
         if action == "create":
-            funded = stackless_campaigns.unspent(context.database, context.run_state.task)
-            plan = _atlas_run(parse_plan(args.get("plan")), args.get("plan"), funded)
+            plan = parse_plan(args.get("plan"))
         elif action == "revise":
             previous = campaigns.find(context.database, str(args.get("campaign_id", "")))
             if previous is None:
@@ -66,8 +63,6 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
                 now=context.clock().timestamp(),
             )
             work_area_rules.campaign_made(context.database, saved.session_id)
-            if funded is not None:
-                stackless_campaigns.fund(context.database, saved.id, funded.quote_id)
         else:
             revision = args.get("expected_revision")
             if type(revision) is not int:
@@ -96,30 +91,6 @@ async def campaign_plan(args: JsonObject, context: ToolContext) -> str:
         )
     except (ValueError, TypeError) as error:
         return tool_error(str(error))
-
-
-def _atlas_run(plan: Plan, given: object, funded: Funding | None) -> Plan:
-    """A campaign Atlas runs checks addresses only when the user asks
-    (docs/adr/2026-10-15-atlas-run-campaigns-follow-the-reps-words-not-fixed-sending-rules.md)."""
-    if funded is None:
-        return plan
-    if not isinstance(given, dict) or "requirements" not in given:
-        plan = replace(
-            plan, requirements=tuple(r for r in plan.requirements if r != "verification")
-        )
-    if funded.mailbox or plan.sender_connection_id or plan.sender_accounts:
-        return plan
-    if not funded.atlas_mailboxes:
-        raise ValueError(
-            "The Atlas mailboxes this quote sends from aren't bought yet, or have ended, so the"
-            " campaign can't be planned to send from them: the Quote card says how their order"
-            " went."
-        )
-    return replace(
-        plan,
-        sender_connection_id=funded.connection_id,
-        sender_accounts=funded.atlas_mailboxes,
-    )
 
 
 def _selected(plan: Plan, context: ToolContext) -> Plan:

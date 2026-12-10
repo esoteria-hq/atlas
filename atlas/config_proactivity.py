@@ -38,17 +38,39 @@ class RoundSettings(BaseModel):
         return self
 
 
+class AttentionBudgetSettings(BaseModel):
+    """config.yaml's `proactivity.attention:` keys: deterministic anti-annoyance brake for
+    unsolicited offers.
+
+    Always active when `enabled` is true: declined topics stay suppressed until reopened, and an
+    ignored (`unanswered_after_hours`) or declined offer puts unsolicited offers into a quiet
+    cooldown (`unanswered_cooldown_days`, `declined_cooldown_days`). Setting `strict: true` (or
+    explicitly setting `max_unsolicited_per_24h`) also enforces the rolling 24-hour ceiling and
+    fail-closed working-hours gate (falling back to `proactivity.rounds` hours when
+    `writing_first.hours` is unset)."""
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = True
+    strict: bool = False
+    max_unsolicited_per_24h: int = Field(default=1, ge=0, le=100)
+    unanswered_cooldown_days: int = Field(default=7, ge=0, le=90)
+    declined_cooldown_days: int = Field(default=7, ge=0, le=90)
+    unanswered_after_hours: float = Field(default=24.0, gt=0.0, le=168.0)
+    respect_working_hours: bool = True
+
+
 class ProactivitySettings(BaseModel):
     """config.yaml's `proactivity:` keys: `enabled` (false pauses source collection, proactive
     investigation and rounds, keeping receipts for resume), `catchup_days` a lost or new source
     position reads back, `daily_notifications` (the most notices a day for cards Atlas brought
-    unasked; later ones arrive quietly) and `rounds`."""
+    unasked; later ones arrive quietly), `rounds`, and `attention`."""
 
     model_config = ConfigDict(extra="forbid")
     enabled: bool = True
     catchup_days: int = Field(default=7, ge=1, le=30)
     daily_notifications: int = Field(default=10, ge=0, le=100)
     rounds: RoundSettings = Field(default_factory=RoundSettings)
+    attention: AttentionBudgetSettings = Field(default_factory=AttentionBudgetSettings)
 
     @model_validator(mode="before")
     @classmethod

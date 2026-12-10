@@ -2,7 +2,7 @@
 // takes an area as the engine does, or answers a refusal instead.
 import type { OpenItemView, RpcMethods } from "../../src/contract/generated";
 
-type Method = "open_item.list";
+type Method = "open_item.list" | "open_item.search";
 type Handlers = {
   [M in Method]: (
     params: RpcMethods[M]["params"],
@@ -28,6 +28,15 @@ export class FakeOpenItems {
         total: all.length,
         next_offset: end < all.length ? end : null,
       });
+    },
+    "open_item.search": ({ query, limit = 5 }, { answer, refuse }) => {
+      if (this.refusal) return refuse({ code: -32000, message: this.refusal });
+      const needle = query.trim().toLowerCase();
+      const hits = this.items
+        .filter((item) => item.heading.toLowerCase().includes(needle))
+        .slice(0, limit)
+        .map((item) => ({ item, score: 1, matched_by: "lexical" as const }));
+      answer({ hits });
     },
   };
 }

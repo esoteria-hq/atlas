@@ -41,6 +41,7 @@ def test_hunter_sits_on_find_people_saying_what_atlas_reads_and_may_change_there
         "signalhire",
         "tomba",
         "icypeas",
+        "blitz",
     ]
     assert next(c for c in connectors if c["id"] == "hunter") == {
         "id": "hunter",

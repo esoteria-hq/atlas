@@ -1,24 +1,14 @@
 // Settings › What Atlas brings you: ambient event filter and self-hosted real-time webhooks.
 import { type FormEvent, useState } from "react";
 import type { BringingDecision, BringingWebhooks } from "../../../contract/generated";
-import type { DecisionProvider, useBringingChange, WebhookMode } from "../../api/bringing";
-import { Icon } from "../../components/icon";
+import type { useBringingChange, WebhookMode } from "../../api/bringing";
+import { useDecision } from "../../api/decision";
 import { Button } from "../../components/ui/button";
 import { attempt } from "../../lib/attempt";
+import { useNavigator } from "../../store/nav";
 import { FIELD, Group, NOTE, Row, ROWS } from "./settings-parts";
 
 type Change = ReturnType<typeof useBringingChange>;
-
-const DECISION_OPTIONS: readonly (readonly [
-  provider: DecisionProvider,
-  name: string,
-  line: string,
-])[] = [
-  ["auto", "Automatic", "Uses TypeSafe Jev when a key is set, otherwise your language model."],
-  ["llm", "Your language model", "Filters noisy app changes with your configured model."],
-  ["typesafe", "TypeSafe Jev", "Uses TypeSafe's Jev classifier when a TypeSafe key is configured."],
-  ["off", "Off", "Every app change wakes Atlas without filtering."],
-];
 
 const WEBHOOK_MODES: readonly (readonly [mode: WebhookMode, label: string])[] = [
   ["auto", "Automatic"],
@@ -30,7 +20,7 @@ const WEBHOOK_MODES: readonly (readonly [mode: WebhookMode, label: string])[] = 
 function decisionSummary(decision: BringingDecision): string {
   if (decision.effective === "typesafe") return "Active: TypeSafe Jev";
   if (decision.effective === "llm") return "Active: your language model";
-  return "Active: off";
+  return "Active: None (triggers go straight to your Language model)";
 }
 
 function webhookSummary(webhooks: BringingWebhooks): string {
@@ -41,39 +31,25 @@ function webhookSummary(webhooks: BringingWebhooks): string {
   return "Active: polling only";
 }
 
-export function EventFilterGroup({
-  decision,
-  locked,
-  run,
-}: {
-  decision: BringingDecision;
-  locked: boolean;
-  run: Change;
-}) {
+export function EventFilterGroup({ decision }: { decision: BringingDecision }) {
+  const navigator = useNavigator();
+  const live = useDecision().data;
+  const label = live ? `Active: ${live.active_label}` : decisionSummary(decision);
   return (
-    <Group anchor="bringing-decision" title="Event filter" sub={decisionSummary(decision)}>
-      <ul role="radiogroup" aria-label="Event filter" className={ROWS}>
-        {DECISION_OPTIONS.map(([value, name, line]) => (
-          <li key={value}>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={decision.provider === value}
-              disabled={locked}
-              onClick={() =>
-                decision.provider !== value &&
-                void attempt(run("bringing.set_decision", { provider: value }))
-              }
-              className="flex min-h-[52px] w-full items-center gap-4 px-5 py-3 text-left disabled:opacity-60"
-            >
-              <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
-                <b className="text-body font-medium text-ink">{name}</b>
-                <span className="text-faint text-ink-3">{line}</span>
-              </span>
-              {decision.provider === value && <Icon name="check" size="s" />}
-            </button>
-          </li>
-        ))}
+    <Group anchor="bringing-decision" title="Event filter" sub={label}>
+      <ul className={ROWS}>
+        <Row
+          title="Decision model"
+          sub="Choose None (direct to Language model), same as Language, or any dedicated decision provider."
+        >
+          <Button
+            size="sm"
+            variant="quiet"
+            onClick={() => navigator.go("settings", { tab: "decision" })}
+          >
+            Change in Models
+          </Button>
+        </Row>
       </ul>
     </Group>
   );

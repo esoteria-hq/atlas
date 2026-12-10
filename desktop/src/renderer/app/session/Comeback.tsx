@@ -20,7 +20,7 @@ export function ComebackHead({ comeback }: { comeback: Comeback }) {
         </p>
         <span aria-hidden="true" className="h-px flex-1 bg-hair" />
       </div>
-      <p className="fade-end m-0 -mb-1 pl-1 text-faint text-ink-3">Watching: {comeback.watching}</p>
+      <p className="truncate m-0 -mb-1 pl-1 text-faint text-ink-3">Watching: {comeback.watching}</p>
     </>
   );
 }

@@ -9,7 +9,6 @@ from atlas import paths
 from atlas.hosted_mcp_catalog import presets
 from atlas.skills import catalog
 from atlas.store.connections import PROVIDER_NAMES
-from atlas.tool_names import current_names
 from atlas.tools.skill_guides import ANY_APP, connector_guides
 
 OUTRIGHT = (
@@ -18,7 +17,6 @@ OUTRIGHT = (
     "unavailable until implemented",
     "are deferred",
 )
-STACKLESS_TOOLS = {"ProposeSalesQuote", "SaveBusinessAddress", "FindProspectCompanies"}
 
 
 def test_no_bundled_skill_calls_atlas_own_service_unavailable_outright() -> None:
@@ -33,7 +31,7 @@ def test_no_bundled_skill_calls_atlas_own_service_unavailable_outright() -> None
 
     outright = sorted(name for name, text in said.items() if any(o in text for o in OUTRIGHT))
     assert outright == []
-    everywhere = {s.name for s in bundled if not current_names(s.requires_tools) & STACKLESS_TOOLS}
+    everywhere = {s.name for s in bundled}
     speaking = [
         name
         for name, text in said.items()
@@ -84,12 +82,7 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 
     assert sorted(set(table) - shipped) == []
     assert sorted(set(table.values()) - known) == []
-    assert shipped - set(table) == {
-        "using-atlas-lookups",
-        "using-atlas-mailboxes",
-        "using-business-address",
-        "using-sales-quotes",
-    }
+    assert shipped - set(table) == set()
 
 
 # Every using-* package's version, including using-github's review and persistent CLI-login rules
@@ -113,8 +106,10 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # them before,
 # docs/adr/2026-12-08-connect-google-asks-for-gmail-calendar-and-drive-alone.md).
 # using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference;
-# using-treg guides Treg's first-class Research MCP connector and supersedes hosted MCP reference).
-GUIDE_VERSIONS = "5b8ec52d336af8782ba30f657987b05acebaf12442c4979fd4d6a9665a283a51"
+# Stackless retired the four atlas-own-service using-* guides; using-blitz guides Blitz's user
+# API-key connector; using-treg guides Treg's first-class Research MCP connector and supersedes
+# hosted MCP reference).
+GUIDE_VERSIONS = "e8539ab4780673b1567babf633a9570752803eb7134440c057a49c28aff47280"
 
 
 def test_no_connector_guide_package_changed() -> None:

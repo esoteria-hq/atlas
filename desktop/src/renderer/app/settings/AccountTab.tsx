@@ -31,7 +31,6 @@ import { useOffline } from "../../store/reach";
 import { type ThemeChoice, useTheme } from "../../store/theme";
 import { SourceMonitoring } from "../connectors";
 import { accountInitials } from "../rolodex";
-import { AtlasMailboxesSection } from "./AtlasMailboxes";
 import { SettingsFrame } from "./SettingsFrame";
 import {
   BOX,
@@ -82,7 +81,6 @@ export function AccountTab() {
   const signedUpAs = useAccountView().data?.email;
   const email = mailbox ?? signedUpAs ?? null;
   const changes = useSettings().data != null;
-  const selfHosted = useSelfHosted();
   const offline = useOffline();
   const browserAlerts = window.atlas.browserAlerts;
   return (
@@ -92,7 +90,6 @@ export function AccountTab() {
       </section>
       {browserAlerts && <BrowserAlerts alerts={browserAlerts} />}
       <Appearance />
-      {!selfHosted && <AtlasMailboxesSection />}
       <Devices />
       {onTheWeb() && <MacAppLine />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

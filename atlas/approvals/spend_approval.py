@@ -13,7 +13,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
-from atlas.approvals import app_spends, purchases, sales_quotes
+from atlas.approvals import app_spends, purchases
 from atlas.approvals.card_refusals import CardRefused
 from atlas.approvals.spent import credits
 from atlas.card_kinds import CardKind
@@ -66,9 +66,6 @@ def charge_of(kind: CardKind, payload: JsonObject) -> Charge | None:
             )
         case "credits.spend":
             return _credit_charge(payload)
-        case "sales.quote":
-            maximum = sales_quotes.dollars(int(payload["maximum"]))
-            return Charge("Atlas", f"Up to {maximum}", "Your Atlas balance")
         case "tool.action" if _effect_kind(payload) == "spend":
             account = str(cast(JsonObject, payload["context"]).get("account") or "The app")
             return Charge(account, NOT_KNOWN, f"Your {account} account")

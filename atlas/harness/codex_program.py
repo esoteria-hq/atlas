@@ -266,7 +266,7 @@ def version_note(version: str | None) -> str | None:
     )
 
 
-def _disabled_extensions(config_read: JsonObject) -> JsonObject:
+def disabled_extensions(config_read: JsonObject) -> JsonObject:
     """Per-thread config overrides switching off every user-configured MCP server, plugin and app
     in Codex's effective config: Codex deep-merges TOML tables across layers, so `-c
     mcp_servers={}` leaves `[mcp_servers.*]` entries from `~/.codex/config.toml` (such as
@@ -297,12 +297,17 @@ def own_tool_label(item: JsonObject) -> str:
 
 
 async def start_thread(
-    codex: Opened, tools: list[JsonObject], instructions: str
+    codex: Opened,
+    tools: list[JsonObject],
+    instructions: str,
+    *,
+    disabled: JsonObject | None = None,
 ) -> tuple[str, str]:
     """A fresh thread on `codex` offered `tools` (Atlas's, as dynamic tools, or none), told
     `instructions` in place of Codex's own: read-only, asking nothing, keeping nothing, in its empty
     folder, with every user-configured MCP server, plugin and app switched off."""
-    disabled = _disabled_extensions(await codex.connection.request("config/read", {}))
+    if disabled is None:
+        disabled = disabled_extensions(await codex.connection.request("config/read", {}))
     params: JsonObject = {
         "dynamicTools": tools,
         "approvalPolicy": "never",
@@ -347,15 +352,15 @@ async def opened(
         )
         await connection.notify("initialized")
         found = await connection.request("account/read", {})
-        account, plan, email = _account(found.get("account"))
-        version = _version(hello.get("userAgent"))
+        account, plan, email = parse_account(found.get("account"))
+        version = parse_version(hello.get("userAgent"))
         yield Opened(connection, work, account, plan, email, version)
     finally:
         with suppress(OSError):
             await server.close()
 
 
-def _account(found: object) -> tuple[Account, str | None, str | None]:
+def parse_account(found: object) -> tuple[Account, str | None, str | None]:
     if not isinstance(found, dict):
         return "signed-out", None, None
     account = cast(JsonObject, found)
@@ -374,6 +379,6 @@ def _account(found: object) -> tuple[Account, str | None, str | None]:
             return "api-key", None, None
 
 
-def _version(user_agent: object) -> str | None:
+def parse_version(user_agent: object) -> str | None:
     found = re.match(r"[^/\s]+/(\d[\w.\-+]*)", user_agent) if isinstance(user_agent, str) else None
     return found.group(1) if found else None

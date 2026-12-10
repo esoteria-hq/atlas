@@ -43,13 +43,12 @@ from atlas.api.plain_headings import NameOf
 from atlas.api.row_titles import TitleInput, cut, words
 from atlas.api.spoken_questions import question
 from atlas.api.stopped_on import sentence as stopped_sentence
-from atlas.approvals import approvals, email_draft_saves, sales_quotes
+from atlas.approvals import approvals, email_draft_saves
 from atlas.authority import AuthorityChanged
 from atlas.card_kinds import facts
 from atlas.store import (
     action_reviews,
     approval_attention,
-    atlas_mailboxes,
     card_estimates,
     card_outcomes,
     card_redrafts,
@@ -342,11 +341,8 @@ def _cards_viewed(
     sending = APPROVALS.group("sending_or_unknown")
     checking = checked_tries.checking(database, [c.id for c in cards if c.status in sending])
     apps = _apps(connected)
-    own = frozenset(c.address.lower() for c in connected if not c.atlas_supplied)
+    own = frozenset(c.address.lower() for c in connected)
     named = _names(cards)
-    quoting = any(card.kind == "sales.quote" for card in cards)
-    paying = sales_quotes.paying_now(database, now) if quoting else None
-    ready = atlas_mailboxes.readiness(database) if quoting else {}
     figures = financial.views(database, ["approval:" + cid for cid in card_ids], in_play)
     in_chats, session_sources, session_areas = _session_meta(database, cards)
     redrafted, returned = _pending_meta(database, cards)
@@ -366,8 +362,6 @@ def _cards_viewed(
                 value=worth,
                 acts_from=_acts_from(card, connected),
                 name_of=named,
-                paying=paying,
-                mailboxes_ready=ready.get(card.id),
                 own=own,
                 paused_by=paused_by_rule(database, card),
                 apps=apps,

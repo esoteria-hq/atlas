@@ -31,7 +31,7 @@ _SETTINGS = Kept("the user's settings and rules, which they change themselves")
 _CONNECTIONS = Kept("the user's connections, computers and own addresses")
 _CREDENTIALS = Kept("sealed sign-ins, secrets and passkeys: credentials, not what Atlas learned")
 _MONEY = Kept(
-    "the Atlas balance's money and what it paid for, so nothing is charged twice "
+    "allowances, research charges and model usage, so spend records stay intact "
     "(docs/adr/2026-10-31-forget-everything-takes-atlass-wake-ups.md)"
 )
 _WHAT_ATLAS_DID = Kept(
@@ -138,6 +138,7 @@ TABLES: dict[str, Fate] = {
         "saved_login_rows",
         "screen_endings",
         "screen_hand_overs",
+        "secret_requests",
         "secure_forms",
         "sends_not_made_again",
         "sent_messages",
@@ -215,6 +216,10 @@ TABLES: dict[str, Fate] = {
         "open_item_reconciliations",
         "open_item_notes",
         "open_item_touches",
+        "open_item_steps",
+        "open_item_attempts",
+        "open_item_embeddings",
+        "open_item_watch_health",
         "failed_yeses",
     ),
     "proactive_observations": Thinned(
@@ -225,6 +230,8 @@ TABLES: dict[str, Fate] = {
     "app_items": GoesWith("proactive_observations"),
     "observation_owners": GoesWith("proactive_observations"),
     "page_suggestions": Forgotten("page suggestions"),
+    "attention_offers": Forgotten("attention budget"),
+    "attention_suppressed_topics": Forgotten("attention budget"),
     "day_starters": Forgotten("day starters"),
     "guest_week": _IDS,
     "guest_asks": _IDS,
@@ -234,9 +241,6 @@ TABLES: dict[str, Fate] = {
     ),
     "suggestion_events": Forgotten("suggestions shown and picked"),
     "takes": Forgotten("Dictate takes"),
-    "secret_requests": Thinned(
-        "secret requests", keeps="a kept session's: the value never reaches this table"
-    ),
     "demonstrations": Scrubbed(
         "demonstrations",
         keeps="a kept session's whole; a gone one's id, state and task, so its recording on the "
@@ -355,6 +359,7 @@ TABLES: dict[str, Fate] = {
         _ROUTINES,
         "routines",
         "github_routine_ends",
+        "playbook_adoptions",
         "routine_automation",
         "routine_controls",
         "routine_folders",
@@ -413,7 +418,7 @@ TABLES: dict[str, Fate] = {
         "campaign_work",
         "made_campaigns",
     ),
-    **_all(_LISTS, "prospect_lists", "prospect_rows", "company_lists", "company_rows"),
+    **_all(_LISTS, "prospect_lists", "prospect_rows"),
     **_all(
         _SETTINGS,
         "allowed_recipients",
@@ -452,17 +457,8 @@ TABLES: dict[str, Fate] = {
     ),
     **_all(
         _MONEY,
-        "atlas_balance_entries",
-        "atlas_data_results",
-        "atlas_lookup_pauses",
-        "atlas_mailbox_notices",
-        "atlas_mailbox_orders",
-        "atlas_mailbox_renewals",
-        "atlas_mailboxes",
         "call_allowances",
         "research_charges",
-        "sales_quote_lookups",
-        "stackless_campaign_quotes",
         "usage",
     ),
     **_all(
@@ -483,6 +479,10 @@ TABLES: dict[str, Fate] = {
     "model_plan": Kept(
         "which Plan the gateway named for this profile, not what Atlas learned: it names it again "
         "on its next request"
+    ),
+    "emergency_stop": Kept(
+        "the operator's global emergency stop switch, kept so Forget everything never releases "
+        "an active halt"
     ),
     "left_out_people": Kept("who is Left out, so Atlas never writes to them"),
     "sign_in_name": Kept(
@@ -559,4 +559,6 @@ TABLES: dict[str, Fate] = {
     ),
     "rejected_notices": NoWords("a refused notice's provider, route and reason, never its content"),
     "skill_embeddings": Kept("cached skill description vectors, rebuilt on demand"),
+    "message_embeddings": Forgotten("search embeddings"),
+    "rolodex_embeddings": Forgotten("search embeddings"),
 }

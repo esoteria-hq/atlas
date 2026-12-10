@@ -9,10 +9,8 @@ from atlas import files_computer
 from atlas.approvals import approvals, messaging_receipts, result_links
 from atlas.authority import AuthorityChanged, guarded
 from atlas.devices.devices import NotAnswered, Refused
-from atlas.store import action_reviews, read_names, returned_cards, stackless_campaigns
+from atlas.store import action_reviews, read_names, returned_cards
 from atlas.store.approvals import Card, create_card, finish
-from atlas.store.connections import find_connection
-from atlas.supplier_words import unnamed
 from atlas.text_security import redact
 from atlas.tools import card_names
 from atlas.tools.action_cards import RAW_REQUESTS
@@ -64,14 +62,7 @@ def propose(
             "context": context.action.action_evidence,
             "names": _read(args, context) if names is None else names,
         },
-        summary=summary
-        or _said(
-            name,
-            args,
-            stackless_campaigns.atlas_run(context.database, context.run_state.tool_call_id)
-            is not None,
-            about,
-        ),
+        summary=summary or _said(name, args, about),
         now=context.clock().timestamp(),
     )
     return proposes(
@@ -91,7 +82,7 @@ NOTHING_YET = (
 _WHAT = ("title", "name", "path", "file_name")
 
 
-def _said(name: str, args: JsonObject, atlas_mailboxes: bool, about: str = "") -> str:
+def _said(name: str, args: JsonObject, about: str = "") -> str:
     said = args.get("summary")
     if name in RAW_REQUESTS and isinstance(said, str) and said.strip():
         return " ".join(said.split())[:200]
@@ -103,7 +94,7 @@ def _said(name: str, args: JsonObject, atlas_mailboxes: bool, about: str = "") -
     what = about or next(
         (str(each[key]) for each in named for key in _WHAT if isinstance(each.get(key), str)), ""
     )
-    does = asked(name, args, atlas_mailboxes=atlas_mailboxes)
+    does = asked(name, args)
     return f"{does}: {what}" if what.strip() else does
 
 
@@ -158,8 +149,6 @@ async def execute(card: Card, base: ToolContext) -> Card:
         with guarded(guard):
             guard()
             output = await invoke_reviewed(card.payload["tool"], card.payload["arguments"], context)
-        if _reaches_atlas_supplied(base):
-            output = unnamed(output)
         result = json.loads(output)
         if "approval_id" in result:
             raise ValueError("The reviewed route created another proposal instead of committing.")
@@ -189,14 +178,6 @@ async def execute(card: Card, base: ToolContext) -> Card:
         done = finish(base.database, card.id, "unknown", problem=approvals.UNKNOWN_CHANGE)
     assert done is not None
     return done
-
-
-def _reaches_atlas_supplied(context: ToolContext) -> bool:
-    return any(
-        (connection := find_connection(context.database, connection_id)) is not None
-        and connection.atlas_supplied
-        for connection_id in context.action.provider_connection_ids or ()
-    )
 
 
 _OBSIDIAN_WRITES = {

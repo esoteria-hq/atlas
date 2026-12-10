@@ -151,7 +151,6 @@ const CHANGE_EXAMPLE: Record<ApprovalKind, string> = {
   "finance.write": "Make it $500 instead",
   "finance.buy": "Buy just one",
   "tool.action": ASK_ANY,
-  "sales.quote": "Say fewer people, or 3 months instead",
   "rule.change": "Only for emails from Acme",
   "auto_review.action": ASK_ANY,
   "mac_app.use": ASK_ANY,

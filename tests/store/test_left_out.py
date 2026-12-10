@@ -7,7 +7,6 @@ import pytest
 
 from atlas import config
 from atlas.store import left_out
-from atlas.store.atlas_lookup_exclusions import excluded
 from atlas.store.db import connect
 from atlas.store.left_out import LeftOutPerson, left_out_among, left_out_people, refusal
 from atlas.store.rolodex_pages import Change, write
@@ -126,12 +125,3 @@ def test_the_refusal_says_who_left_them_out_and_why() -> None:
         "Atlas leaves Dan Ortiz (+447700900123) out of every invite: the user asked it to."
         " The user can lift it by telling Atlas to write to them again."
     )
-
-
-def test_supplier_lookups_know_left_out_profiles_and_phones() -> None:
-    with closing(connect()) as database:
-        assert excluded(database, linkedin="https://www.linkedin.com/in/priya-shah/")
-        assert excluded(database, phone="415-555-0100")
-        assert excluded(database, phone="+44 7700 900123")
-        assert not excluded(database, linkedin="linkedin.com/in/ana-lopez")
-        assert not excluded(database, email="ana@kite.io")

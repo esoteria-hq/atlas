@@ -8,7 +8,6 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard, Worth } from "../../src/contract/generated";
 import { atlasWork } from "./fake-atlas-work";
 import { FakeEngine } from "./fake-engine";
-import { QUOTE_CARD } from "./fake-quotes";
 import { openMainWindow, railTo, shownCard, cardOf } from "./open-main-window";
 
 const NOW = Date.UTC(2026, 10, 2, 14, 14) / 1000;
@@ -118,15 +117,38 @@ describe("the money caption", () => {
   const MONEY = "Money leaves your account, so it always asks.";
 
   it("isn't said even on a card the engine says pays: why a card asks is never said", async () => {
-    // A quote's amount and passkey already say it pays from the Atlas balance
-    // (docs/adr/2026-11-06-cards-say-each-thing-once.md).
-    const quote: ApprovalCard = {
-      ...QUOTE_CARD,
-      charge: { shop: "Atlas", amount: "Up to $5.00", method: "Your Atlas balance" },
+    const spend: ApprovalCard = {
+      ...HELD,
+      id: "card-spend",
+      kind: "credits.spend",
+      account: "Apollo",
+      summary: "Reveal 25 work emails in Apollo",
+      heading: "Allow Atlas to spend 25 Apollo credits?",
+      body: {
+        kind: "credits.spend",
+        spend: {
+          app: "Apollo",
+          action: "Get work emails",
+          prospect_list: "RevOps leads",
+          count: 25,
+          most: 25,
+          unit: "people",
+          credits_each: 1,
+          estimated_credits: 25,
+          balance: 400,
+          left_out: 0,
+          warnings: [],
+          outcome: null,
+        },
+      },
+      click_only: true,
+      yes_word: "Spend credits",
+      no_word: "Dismiss",
+      charge: { shop: "Apollo", amount: "25 email credits", method: "Your Apollo balance" },
     };
-    await shown(quote);
+    await shown(spend);
 
-    await cardNamed(quote.summary);
+    await cardNamed(spend.summary);
     expect(screen.queryByText(MONEY)).toBeNull();
   });
 });

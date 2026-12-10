@@ -434,6 +434,8 @@ class FakeRestVendor(httpx.AsyncBaseTransport):
             return self._keys.get(request.url.params.get(QUERY_KEY) or _key_in(body))
         if auth == "apikey":
             return self._keys.get(request.headers.get("apikey", ""))
+        if auth == "x_api_key":
+            return self._keys.get(request.headers.get("x-api-key", ""))
         if auth == "authorization":
             return self._keys.get(request.headers.get("authorization", ""))
         if auth == "bearer":

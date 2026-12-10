@@ -303,6 +303,7 @@ def add(
         assert item is not None
         _record(database, item, evidence, task_id, now)
     open_items_file.write(database)
+    _sync_embedding(database, item, now)
     return item
 
 
@@ -392,6 +393,7 @@ def change(
             if stopped is not None:
                 stopped.extend(left)
     open_items_file.write(database)
+    _sync_embedding(database, item, now)
     return item
 
 
@@ -465,6 +467,7 @@ def reopen(
         assert item is not None
         _record(database, item, evidence, task_id, now, before=old)
     open_items_file.write(database)
+    _sync_embedding(database, item, now)
     return item
 
 
@@ -735,12 +738,22 @@ def _validate(values: dict[str, Any], now: float, *, evidence: str | None = None
         raise ValueError(" ".join(found))
 
 
+def _sync_embedding(database: sqlite3.Connection, item: Item, now: float) -> None:
+    from atlas.store import open_item_search
+
+    open_item_search.sync_embedding(database, item, now=now)
+
+
 def forget_all(database: sqlite3.Connection) -> None:
     """Forget every Open item and everything kept with it; the caller deletes the check routines
     first (`open_item_checks.check_routines`)."""
     with transaction(database):
         for table in (
             "failed_yeses",
+            "open_item_steps",
+            "open_item_attempts",
+            "open_item_embeddings",
+            "open_item_watch_health",
             "open_item_notes",
             "open_item_touches",
             "open_item_checks",

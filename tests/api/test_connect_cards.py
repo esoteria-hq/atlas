@@ -6,14 +6,20 @@ import json
 import time
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
 
+from atlas.api import engine_work
+from atlas.api.app import create_app
 from atlas.harness.prompt_text import ANSWER_BEFORE_THE_CARD, TODO_REMINDER
+from atlas.integrations.providers import Providers
 from atlas.tools import toolsets
+from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_hubspot_connections import JORDAN, MAYA, connect_hubspot
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_hubspot import FakeHubSpot
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 from tests.waits import HANG_GUARD
 
 _NEEDS_HUBSPOT = ToolCall(
@@ -203,5 +209,80 @@ def test_a_connect_card_is_offered_only_in_a_chat_where_it_works() -> None:
         assert "AskToConnect" not in toolsets.tools_in(toolset), toolset
 
 
+def test_completing_oauth_settles_a_waiting_connect_card_immediately_without_waiting_for_passes(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_openai: FakeOpenAI,
+    fake_hubspot: FakeHubSpot,
+    clock: MovableClock,
+) -> None:
+    fake_openai.reply(_NEEDS_HUBSPOT)
+    fake_openai.reply("Connect HubSpot and I'll carry on.")
+    fake_openai.reply("The Acme deal is in Proposal sent.")
+    monkeypatch.setattr(engine_work, "PASS_EVERY", 60.0)
+    app = create_app(
+        openai=fake_openai.client(),
+        clock=clock,
+        providers=Providers(fake_hubspot.provider()),
+        learn_your_voice=False,
+        run_briefs=False,
+        restart_within=0,
+    )
+    with (
+        rep_client(app) as client,
+        browser_beside(client) as browser,
+        client.websocket_connect("/ws") as socket,
+    ):
+        rpc = Rpc(socket)
+        session = rpc.call("session.create")["session_id"]
+        rpc.submit(session, "What stage is the Acme deal at?")
+
+        connect_hubspot(rpc, browser, fake_hubspot, MAYA)
+
+        [card] = rpc.call("connect_card.list", {"session_id": session})["cards"]
+        assert card["state"] == "connected"
+        assert card["connected_account"] == MAYA.email.lower()
+        rpc.events_until_complete(session_id=session)
+        assert _said(rpc, session)[-1] == "I connected HubSpot: carry on."
+
+
 def _tasks(rpc: Rpc, session: str) -> list[Json]:
     return rpc.call("task.list", {"session_id": session})["tasks"]
+
+
+def test_writing_past_a_connect_card_injects_no_question_note(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    session, _ = _asked(rpc, fake_openai)
+    fake_openai.reply("No problem, skipping HubSpot.")
+
+    rpc.submit(session, "Skip HubSpot and summarize the email instead.")
+
+    users = [item for item in conversation(fake_openai.requests[-1]) if item.get("role") == "user"]
+    assert "they replied in chat instead of answering on the card" not in str(users[-1]["content"])
+
+
+@pytest.mark.parametrize("how", ["stop", "message"])
+def test_a_fresh_connect_card_is_raised_after_the_previous_one_was_stopped_or_moved_on(
+    how: str, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    session, first = _asked(rpc, fake_openai)
+    if how == "stop":
+        assert rpc.call("session.interrupt", {"session_id": session}) == {"status": "interrupted"}
+    else:
+        fake_openai.reply("Okay, checking the email first.")
+        rpc.submit(session, "Check the email first instead.")
+
+    fake_openai.reply(
+        ToolCall(
+            "AskToConnect",
+            {"connector": "hubspot", "why": "to read the Acme deal"},
+            call_id="ask-2",
+        )
+    )
+    fake_openai.reply("Connect HubSpot when you're ready.")
+    events = rpc.submit(session, "Now pull the Acme deal stage from HubSpot.")
+
+    raised = [e["payload"]["card"] for e in events if e["type"] == "connect.card"]
+    assert len(raised) == 1
+    assert raised[0]["id"] != first["id"]
+    assert raised[0]["tool_call_id"] == "ask-2"

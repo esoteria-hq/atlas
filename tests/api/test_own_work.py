@@ -70,7 +70,6 @@ EVERY_PASS = [
     "rolodex_readings",
     "glance_prune",
     "command_wakes",
-    "quotes",
     "reviews",
     "ready_work",
 ]
@@ -113,6 +112,7 @@ EVERYTHING = [
     "routine_rewrites",
     "routine_descriptions",
     "waiting_chats",
+    "warm_side_calls",
     *EVERY_PASS[: EVERY_PASS.index("command_wakes")],
     "page_changes",
     "rolodex_overviews",
@@ -124,7 +124,6 @@ EVERYTHING = [
     *EVERY_PASS[EVERY_PASS.index("command_wakes") : -1],
     "restart_yield",
     "cloud_upkeep",
-    "atlas_mailboxes",
     "campaign_exclusions",
     "finished_work_expiry",
     "rolodex_envelopes",
@@ -190,7 +189,6 @@ def engine(fake_openai: FakeOpenAI) -> Iterator[Engine]:
             decider=None,
             restart_within=0,
             followers=RolodexFollowers(loops, check_every=5),
-            blitz=None,
             hosted=HostedMcp(database, using.providers, clock, "dana"),
             sign_ins=SignIns(database, using.providers, profile="dana", clock=clock),
         )
@@ -217,7 +215,6 @@ def test_with_all_its_own_work_the_engine_lists_every_concern_in_start_order(
         "trace_copy",
         "local_models",
         "cloud_upkeep",
-        "atlas_mailboxes",
         "campaign_exclusions",
     ]
     assert [c.name for c in listed if isinstance(c.cadence, Loop)] == [

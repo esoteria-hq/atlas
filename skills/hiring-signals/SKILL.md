@@ -28,7 +28,7 @@ Standing job-post feed. Connect sources into one shared row format. Ongoing dige
 
 ## Inputs (use what is connected; otherwise fall back)
 - Job-board / market-intel exports
-- Atlas's job-post lookups: the using-theirstack skill, ListPartnerCompanyJobs and FindPartnerHiringCompanies (the using-atlas-lookups skill), the using-coresignal skill, and the site-linkedin guide for LinkedIn job searches
+- Connected job-post lookups: the using-theirstack skill, the using-coresignal skill, and the site-linkedin guide for LinkedIn job searches
 - LinkedIn job searches (connector or manual export)
 - Company careers page captures (paste, screenshot notes, URL lists)
 - CSV / Google Sheets / Notion dumps

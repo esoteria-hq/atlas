@@ -18,6 +18,7 @@ export interface QuestionReply {
 export interface QuestionAnswer {
   taskId: string;
   sessionId: string;
+  chatSessionId?: string | undefined;
   questionId: string | null;
   words: string;
   fileIds: string[];
@@ -51,7 +52,7 @@ export function cancelQuestionAnswers(engine: EngineClient, session: string) {
   for (const [target, pending] of Object.entries($questionAnswers.get())) {
     if (
       pending.engine === engine &&
-      pending.answer.sessionId === session &&
+      (pending.answer.chatSessionId ?? pending.answer.sessionId) === session &&
       pending.phase !== "said"
     )
       forgetQuestionAnswer(target);
@@ -146,7 +147,7 @@ export async function sendQuestionAnswer(target: string) {
     if (!stillMine()) return;
     if (accepted) {
       $questionAnswers.set({ ...$questionAnswers.get(), [target]: { ...sending, phase: "said" } });
-      refreshQuestionAnswer(engine, answer.sessionId, answer.taskId);
+      refreshQuestionAnswer(engine, answer.chatSessionId ?? answer.sessionId, answer.taskId);
     } else {
       forgetQuestionAnswer(target);
       toast(CHANGED);

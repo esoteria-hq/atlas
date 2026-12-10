@@ -58,6 +58,14 @@ class IndexedPage:
     updated: str
 
 
+@dataclass(frozen=True)
+class PageDocument:
+    """A Rolodex page's indexed top block alongside its searchable body text."""
+
+    page: IndexedPage
+    body: str
+
+
 _SHAPE = "6"
 
 
@@ -165,6 +173,19 @@ def indexed_pages(index: sqlite3.Connection, kind: str | None = None) -> list[In
         (kind, kind),
     )
     return [_page(row) for row in rows]
+
+
+def page_documents(index: sqlite3.Connection, *, limit: int = 500) -> list[PageDocument]:
+    """Up to `limit` most recently updated Rolodex pages with their indexed body text."""
+    if limit <= 0:
+        return []
+    rows = index.execute(
+        "SELECT p.path, p.kind, p.name, p.top, p.updated, s.body"
+        " FROM pages p JOIN search s ON s.path = p.path"
+        " ORDER BY p.updated DESC, p.path LIMIT ?",
+        (limit,),
+    )
+    return [PageDocument(_page(row[:5]), str(row[5] or "")) for row in rows]
 
 
 @dataclass(frozen=True)

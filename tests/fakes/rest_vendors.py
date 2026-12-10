@@ -90,6 +90,22 @@ def _icypeas_searches(_user: VendorUser, _used: float) -> Json:
     return {"success": True, "items": [], "total": 0, "sorts": [[], []]}
 
 
+BLITZ_RECORDS = 1000.0
+
+
+def _blitz_key_info(user: VendorUser, used: float) -> Json:
+    """Blitz's `GET /v2/account/key-info`: validity, account id and records remaining, free."""
+    return {
+        "valid": True,
+        "id": user.team or "blitz-acct-1",
+        "records_remaining": max(0.0, BLITZ_RECORDS - used),
+        "next_reset_at": "2026-11-01T00:00:00Z",
+        "max_requests_per_seconds": 10,
+        "limits": [],
+        "active_plans": ["start"],
+    }
+
+
 def _coresignal_jobs(_user: VendorUser, _used: float) -> list[int]:
     """Coresignal's job search by a query: the ids of the jobs it matches."""
     return [413077211]
@@ -113,6 +129,14 @@ ICYPEAS = RestVendor(
         "error": "UnauthorizedAccessError",
         "status": 401,
     },
+)
+
+BLITZ = RestVendor(
+    app="blitz",
+    signs_in="key",
+    account_method="get_key_info",
+    account=_blitz_key_info,
+    key_refused={"error": "Invalid API key"},
 )
 
 # Coresignal's monthly credits on a Starter plan.
@@ -175,4 +199,14 @@ ZEROBOUNCE = RestVendor(
     key_refused_status=200,
 )
 
-API_VENDORS = (COPPER, TOMBA, NUTSHELL, ICYPEAS, FULLENRICH, ZEROBOUNCE, CORESIGNAL, SMARTLEAD)
+API_VENDORS = (
+    COPPER,
+    TOMBA,
+    NUTSHELL,
+    ICYPEAS,
+    BLITZ,
+    FULLENRICH,
+    ZEROBOUNCE,
+    CORESIGNAL,
+    SMARTLEAD,
+)

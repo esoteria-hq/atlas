@@ -22,7 +22,6 @@ type CardKind = Literal[
     "finance.write",
     "finance.buy",
     "tool.action",
-    "sales.quote",
     "rule.change",
     "auto_review.action",
     "mac_app.use",
@@ -116,21 +115,6 @@ def _record(kind: CardKind) -> KindFacts:
             return _held_action_facts(kind)
         case "credits.spend" | "finance.write" | "finance.buy":
             return _payment_facts(kind)
-        case "sales.quote":
-            return KindFacts(
-                family="atlas_own",
-                trail_origin="sales.quote",
-                click_only=True,
-                carries_on=True,
-                money_goes_out=True,
-                on_the_way=True,
-                revised_in_words=(
-                    "a quote for Atlas's own sales work: who it's for, how many at most for each"
-                    " step (0 leaves a step out), for a campaign how many emails each person gets"
-                    " over how many days, and for Atlas mailboxes how many and for how many"
-                    " months; Atlas prices it"
-                ),
-            )
         case "rule.change":
             return KindFacts(
                 family="rule", trail_origin="rule.change", click_only=True, on_the_way=True

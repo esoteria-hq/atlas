@@ -9,7 +9,6 @@ The profile's config.yaml is optional; every key has a default:
     cloud_computer: http://10.0.1.23:8790   # default: none, so chat offers no browser
     timezone: America/New_York   # default: unknown, so the model is given UTC and told so
     rep_name: "Dana Whitfield"   # default: none, so Account shows their Atlas sign-in's name
-    business_address: {"company": "Acme Inc", "address": "1 Main St"}  # default: none, so asked
     writing_first: {"hours": {"start": "09:00", "end": "20:00"}, "notifications_a_day": 3}
     bringing: "quiet"            # the user's level: quiet, balanced (default) or eager
     brief_pre_lead: 15_minutes   # a meeting's brief: 15_, 30_ or 60_minutes or day_before (default)
@@ -30,32 +29,11 @@ The profile's config.yaml is optional; every key has a default:
       link:
         test: on                 # Link's test mode: test cards, nothing charged; default: off
 
-The server's price list for the work Atlas supplies itself (`price_list:`, `price_list()`, with
-the other settings of what the operator supplies a profile in `atlas.config_supplies`) gives
-each unit dated entries of what the supplier charges Esoteria and what the user pays:
-
-    price_list:
-      blitz_result:              # one record Blitz returns: a company, person, email or phone
-        - dated: 2026-10-15
-          supplier_cost_usd: 0.001
-          rep_price_usd: 0.001
-      instantly_mailbox_month:   # an Atlas mailbox a month (and instantly_domain_year, a domain a
-        - dated: 2026-10-16      # year): a quote prices them by Instantly's own price check, this
-          supplier_cost_usd: 10  # list adding its markup (rep price less supplier cost)
-          rep_price_usd: 10
-
-and token trials (`token_trials()`), changes to what the model is sent that are each off until
+Token trials (`token_trials()`), changes to what the model is sent that are each off until
 switched on, to be measured against the default with `atlas cost`:
 
     token_trials:
       task_note_definitions_in_prompt: on  # the Task note's field definitions move to the prompt
-
-and the operator gives the Profile its Blitz share of Esoteria's one Blitz key (`blitz_share()`);
-without it Atlas's own lookups aren't offered:
-
-    blitz_share:
-      requests_a_second: 1       # of Blitz's rate (each endpoint's: 10 a second on its Start plan)
-      records_a_month: 20000     # of its monthly record allowance (200,000 on Start)
 
 and the builder, as the profile's user, says when an invited guest's Free week's Model allowance
 is used up (`model_allowance_used_up()`, `save_model_allowance`): while it holds, the engine makes
@@ -75,7 +53,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from datetime import time as clock_time
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -84,8 +62,13 @@ from atlas.apps import APPS
 from atlas.config_briefs import BriefLead as BriefLead
 from atlas.config_briefs import brief_morning_time as brief_morning_time
 from atlas.config_briefs import brief_pre_lead as brief_pre_lead
+from atlas.config_decision import DECISION_PROVIDERS as DECISION_PROVIDERS
+from atlas.config_decision import DecisionModel as DecisionModel
+from atlas.config_decision import DecisionProvider as DecisionProvider
+from atlas.config_decision import decision_model as decision_model
 from atlas.config_file import load as _load
 from atlas.config_file import section as _section
+from atlas.config_proactivity import AttentionBudgetSettings as AttentionBudgetSettings
 from atlas.config_proactivity import ProactivitySettings as ProactivitySettings
 from atlas.config_proactivity import WritingFirst as WritingFirst
 from atlas.config_profile import link_name as link_name
@@ -94,16 +77,10 @@ from atlas.config_profile import routed_name as routed_name
 from atlas.config_profile import self_hosted as self_hosted
 from atlas.config_profile import serve_as as serve_as
 from atlas.config_supplies import MODEL_ALLOWANCE_USED_UP
-from atlas.config_supplies import BlitzShare as BlitzShare
-from atlas.config_supplies import PriceEntry as PriceEntry
-from atlas.config_supplies import PriceList as PriceList
 from atlas.config_supplies import RedditAccess as RedditAccess
 from atlas.config_supplies import ResearchRate as ResearchRate
-from atlas.config_supplies import UnitPrice as UnitPrice
 from atlas.config_supplies import YouTubeQuota as YouTubeQuota
-from atlas.config_supplies import blitz_share as blitz_share
 from atlas.config_supplies import model_allowance_used_up as model_allowance_used_up
-from atlas.config_supplies import price_list as price_list
 from atlas.config_supplies import reddit_access as reddit_access
 from atlas.config_supplies import research_rate as research_rate
 from atlas.config_supplies import youtube_quota as youtube_quota
@@ -313,45 +290,6 @@ def reviewer_model() -> ReviewerModel:
     return ReviewerModel(model=str(reviewer["model"]), effort=_effort(reviewer, "effort"))
 
 
-DecisionProvider = Literal["auto", "typesafe", "llm", "off"]
-
-
-@dataclass(frozen=True)
-class DecisionModel:
-    """Ambient work decision model (`models.yaml` `llm.decision`, overridden by `decision:`)."""
-
-    provider: DecisionProvider = "auto"
-    model: str = "jev-latest"
-    yes_at: float = 0.3
-    stop_at: float = 0.7
-    within: float = 5.0
-    llm_within: float = 20.0
-
-    @property
-    def sure(self) -> float:
-        """Threshold for lifting a stop marked 'sure' (`ambient_decision.LIFTED_BY`)."""
-        return self.stop_at
-
-
-def decision_model() -> DecisionModel:
-    """`models.yaml`'s `llm.decision` merged with profile `config.yaml`'s `decision:`."""
-    llm = _section(_load(paths.models_file()), "llm")
-    given = {**_section(llm, "decision"), **_section(_load(paths.config_file()), "decision")}
-    d = DecisionModel()
-    raw = given.get("provider", d.provider)
-    provider = "off" if raw is False else str(raw).strip().lower()
-    if provider not in {"auto", "typesafe", "llm", "off"}:
-        raise ValueError(f"Unknown decision.provider {provider!r} (auto, typesafe, llm, off).")
-    return DecisionModel(
-        provider=cast(DecisionProvider, provider),
-        model=str(given.get("model", d.model)),
-        yes_at=float(given.get("yes_at", d.yes_at)),
-        stop_at=float(given.get("stop_at", d.stop_at)),
-        within=float(given.get("within", d.within)),
-        llm_within=float(given.get("llm_within", d.llm_within)),
-    )
-
-
 def _compress_at(llm: dict[str, Any]) -> int:
     value = llm["compress_at_tokens"]
     if isinstance(value, dict):
@@ -476,8 +414,8 @@ def save_cloud_computer_address(address: str) -> None:
 
 
 def setting(name: str) -> object:
-    """config.yaml's top-level `name:` as written (a setting a sibling module owns, such as
-    `atlas.business_address`); None when it has none."""
+    """config.yaml's top-level `name:` as written (a setting a sibling module owns); None when it
+    has none."""
     return _load(paths.config_file()).get(name)
 
 
@@ -645,6 +583,8 @@ class ExecutionPolicy(BaseModel):
     compression_retry_seconds: float = Field(default=1, ge=0, le=30)
     active_tasks: int = Field(default=8, ge=1, le=32)
     queued_tasks: int = Field(default=100, ge=1, le=1000)
+    hourly_spend_cap_usd: float | None = Field(default=None, gt=0, le=10_000)
+    daily_spend_cap_usd: float | None = Field(default=None, gt=0, le=100_000)
 
 
 # Changes to what the model is sent, each off until config.yaml's `token_trials:` switches it on.

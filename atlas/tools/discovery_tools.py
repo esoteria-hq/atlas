@@ -39,7 +39,7 @@ from atlas.tools.registry import (
     tool_configured,
     tool_error,
 )
-from atlas.tools.research_and_lookups import PARTNER_DATA, RESEARCH_SOURCES, SCRAPECREATORS_PRODUCTS
+from atlas.tools.research_and_lookups import RESEARCH_SOURCES, SCRAPECREATORS_PRODUCTS
 from atlas.tools.services import Device
 from atlas.tools.skill_guides import usage_guides
 from atlas.tools.toolsets import CALL_DYNAMIC_TOOL, GET_DYNAMIC_TOOLS
@@ -347,13 +347,6 @@ _GUIDES = {
     "FindApolloProspects": "using-apollo",
     "FindApolloEmails": "using-apollo",
     "RunClayResearch": "using-clay",
-    "ProposeSalesQuote": "using-sales-quotes",
-    "ProposeMailboxRenewal": "using-atlas-mailboxes",
-    "SaveBusinessAddress": "using-business-address",
-    "FindProspectCompanies": "using-atlas-lookups",
-    "FindProspects": "using-atlas-lookups",
-    "FindProspectEmails": "using-atlas-lookups",
-    "FindProspectPhones": "using-atlas-lookups",
 }
 
 
@@ -388,8 +381,6 @@ def _guide(name: str, context: ToolContext) -> JsonObject:
     guide = "using-instantly" if namespace == "instantly" else _GUIDES.get(name)
     if name in {"SearchAppActions", "RunAppAction"}:
         guide = "using-sales-apis"
-    if name in PARTNER_DATA:
-        guide = "using-atlas-lookups"
     result: JsonObject = {"usage_guides": linked} if linked else {}
     if guide and usage_guides(context, [guide.removeprefix("using-")]):
         result["usage_guide"] = guide

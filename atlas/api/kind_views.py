@@ -25,7 +25,6 @@ from atlas.api.contracts.approval_bodies import (
     NoteCardBody,
     OfferCardBody,
     PurchaseCardBody,
-    QuoteCardBody,
     RequestCardBody,
     RuleCardBody,
     ScreenControlCardBody,
@@ -40,11 +39,9 @@ from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.contracts.screen_control import ScreenControlLease
 from atlas.api.held_policies import KindPolicy
 from atlas.api.plain_headings import Heading, NameOf, no_heading
-from atlas.api.quote_views import quote_of
 from atlas.api.yes_words import YesKey, YesWord, no_key, says
-from atlas.approvals import app_spends, sales_quotes
+from atlas.approvals import app_spends
 from atlas.card_kinds import KINDS, CardKind
-from atlas.store import atlas_mailboxes
 from atlas.store.approvals import Card, JsonObject
 from atlas.store.worth import Worth
 from atlas.tools.action_cards import APPLY
@@ -55,18 +52,15 @@ from atlas.tools.step_words import shown_summary
 class CardContext:
     """What a card's view reads besides the card. `value` is the worth kept for it
     (`card_worth`); `acts_from` the account it names (`card_views._acts_from`); `name_of` its
-    people's names; on a Quote card, what its Pay depends on now (`paying`) and, once it bought
-    Atlas mailboxes, how many are ready to send (`mailboxes_ready`); `own` the user's connected
-    addresses, lowercase, which with the card's own account its send key never counts among who it
-    reaches; `paused_by` the user's Ask first rule that paused it, which withholds Always allow;
-    `apps` each of the user's connections' app as they know it, by its id, which a held action
-    naming its connection only by id is said in (`action_cards.Call.apps`)."""
+    people's names; `own` the user's connected addresses, lowercase, which with the card's own
+    account its send key never counts among who it reaches; `paused_by` the user's Ask first rule
+    that paused it, which withholds Always allow; `apps` each of the user's connections' app as
+    they know it, by its id, which a held action naming its connection only by id is said in
+    (`action_cards.Call.apps`)."""
 
     value: Worth | None = None
     acts_from: str | None = None
     name_of: NameOf = lambda address: address
-    paying: sales_quotes.PayingNow | None = None
-    mailboxes_ready: atlas_mailboxes.Readiness | None = None
     own: frozenset[str] = frozenset()
     paused_by: str | None = None
     apps: Mapping[str, str] = field(default_factory=dict[str, str])
@@ -149,12 +143,6 @@ def _tool_action(
     return ToolActionCardBody(
         tool_action=action.action, action_result=action_result, action_said=action_said
     )
-
-
-def _quote(card: Card, context: CardContext, _action: ActionView | None) -> QuoteCardBody:
-    if not context.paying:
-        return QuoteCardBody(quote=None)
-    return QuoteCardBody(quote=quote_of(card, context.paying, context.mailboxes_ready))
 
 
 def _auto_review_body(card: Card) -> AutoReviewCardBody:
@@ -255,12 +243,6 @@ _PURCHASE = KindView(
 _ACTION = KindView(
     body=_tool_action, held=held_policies.HELD, action=action_view, run_by_tools=True
 )
-_QUOTE = KindView(
-    body=_quote,
-    yes=yes_words.quote_yes,
-    summary=lambda card: sales_quotes.summary(card.payload),
-    shows_edits=False,
-)
 _RULE = KindView(
     body=_of_card(lambda card: RuleCardBody(rule=card_bodies.rule_change(card.payload))),
     heading=plain_headings.rule_heading,
@@ -329,8 +311,6 @@ def _record(kind: CardKind) -> KindView:
             return _PURCHASE
         case "tool.action":
             return _ACTION
-        case "sales.quote":
-            return _QUOTE
         case "rule.change":
             return _RULE
         case "auto_review.action":

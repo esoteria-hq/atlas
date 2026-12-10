@@ -25,8 +25,6 @@ A map of this area's topic files.
 - `docs/guides/api/money.md`: `worth.tally` and `financial.summary`.
 - `docs/guides/api/prospect-lists.md`: `prospect_list.list` and `prospect_list.rows`, the lists
   Atlas fills as Sales' list view reads them.
-- `docs/guides/api/atlas-balance.md`: the Atlas balance (Stackless) and `balance.read`, Sales
-  quotes, the business address, retained campaigns.
 - `docs/guides/api/connections.md`: sign-ins and keys, the Connectors page, switched-off apps, API
   connectors, hosted MCP and MCP App cards, GitHub, Notion, Obsidian, Linear, Figma, public
   research.

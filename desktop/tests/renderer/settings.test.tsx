@@ -45,7 +45,7 @@ const drawn = () =>
   TABS.map(([, label]) => label).filter((label) => screen.queryByRole("region", { name: label }));
 
 describe("Settings", () => {
-  it("lists Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite, Models, Coding, Vault, Privacy, This Mac and Where Atlas runs (without Skills), then Updates and Tell us behind a line", async () => {
+  it("lists Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite, Models, Coding, Safety & spend, Vault, Privacy, This Mac and Where Atlas runs (without Skills), then Updates and Tell us behind a line", async () => {
     await openSettings();
     expect(listed()).toEqual([
       "Account",
@@ -56,6 +56,7 @@ describe("Settings", () => {
       "Invite",
       "Models",
       "Coding",
+      "Safety & spend",
       "Vault",
       "Privacy",
       "This Mac",
@@ -88,6 +89,7 @@ describe("Settings", () => {
       "Invite",
       "Models",
       "Coding",
+      "Safety & spend",
       "Vault",
       "Privacy",
       "—",
@@ -479,30 +481,6 @@ describe("Settings", () => {
     await user.clear(box);
     await user.type(box, "language");
     expect(await screen.findByRole("option", { name: /Models/ })).toBeInTheDocument();
-  });
-
-  it("Account leaves out Atlas mailboxes on a Self-hosted Atlas", async () => {
-    const engine = new FakeEngine();
-    engine.atlasMailboxes.listed = [
-      {
-        address: "sam@mail-example.com",
-        domain: "mail-example.com",
-        order_id: "ord-1",
-        months: 1,
-        state: "ready",
-        ends_at: 1794200000,
-      },
-    ];
-    const { user } = await openMainWindow({
-      engine,
-      sources: new FakeSettings().sources,
-      server: { serverUrl: "http://127.0.0.1:8700", token: "dev", selfHosted: true },
-    });
-    await railTo(user, "Settings");
-    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Atlas mailboxes" })).toBeNull(),
-    );
   });
 
   it("an Atlas that keeps no settings offers no control that would only fail", async () => {

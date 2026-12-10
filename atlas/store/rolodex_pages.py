@@ -311,6 +311,14 @@ def listed(kind: str | None = None) -> list[IndexedPage]:
         return page_index.indexed_pages(index, kind)
 
 
+def documents(limit: int = 500) -> list[page_index.PageDocument]:
+    """Up to `limit` most recently updated Rolodex pages with their indexed body text."""
+    if not _readable():
+        return []
+    with _index() as index:
+        return page_index.page_documents(index, limit=limit)
+
+
 def person_names(handles: Collection[str]) -> dict[str, str]:
     """The name on the person page holding each of `handles` (each as `normal_handle` gives it),
     by the handle."""

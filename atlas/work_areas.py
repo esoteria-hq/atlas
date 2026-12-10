@@ -89,10 +89,8 @@ EXTRA_SKILL_AREAS: dict[str, WorkArea] = {
     "pipeline-health-report": "sales",
     "reply-handling": "sales",
     "sales-enablement": "sales",
-    "using-atlas-lookups": "sales",
-    "using-atlas-mailboxes": "sales",
+    "using-blitz": "sales",
     "using-sales-apis": "sales",
-    "using-sales-quotes": "sales",
     # Marketing
     "activecampaign-automation-builder": "marketing",
     "activecampaign-campaign-strategist": "marketing",

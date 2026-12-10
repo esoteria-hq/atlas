@@ -114,7 +114,6 @@ KNOWN_DYNAMIC: dict[tuple[str, str], str] = {
     ("tests/api/test_verify_atlas_computer.py", "import_module"): BY_FOLDER,
     ("tests/api/test_verify_atlas_seeded_purchase.py", "run_path"): BY_FOLDER,
     ("tests/api/test_verify_atlas_seeded_purchase.py", "spec_from_file_location"): BY_FOLDER,
-    ("tests/api/test_verify_atlas_stackless.py", "spec_from_file_location"): BY_FOLDER,
     ("tests/api/test_verify_live_drive.py", "import_module"): BY_FOLDER,
     ("tests/api/test_verify_lost_slack.py", "run_path"): BY_FOLDER,
     ("tests/api/test_verify_send_across_restart.py", "spec_from_file_location"): BY_FOLDER,

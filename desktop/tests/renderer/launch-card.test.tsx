@@ -153,42 +153,6 @@ describe("the launch card", () => {
     );
   });
 
-  it("for a campaign from the rep's Atlas mailboxes, the warning names no supplier", async () => {
-    const leftOut: ApprovalCard = {
-      ...LAUNCH,
-      body: {
-        kind: "instantly.send",
-        campaign: { ...GERMANY, atlas_mailboxes: true, left_out: ["raj@werk9.de"] },
-      },
-    };
-    await proposed(new FakeEngine(), leftOut);
-
-    expect(card()).toHaveTextContent(
-      "raj@werk9.de is in it, but you left them out: its yes sends nothing while they are.",
-    );
-    expect(card()).not.toHaveTextContent(/instantly/i);
-  });
-
-  it("for a campaign from the user's Atlas mailboxes, names no supplier once it went either", async () => {
-    const engine = new FakeEngine();
-    const mailboxes: ApprovalCard = {
-      ...LAUNCH,
-      body: { kind: "instantly.send", campaign: { ...GERMANY, atlas_mailboxes: true } },
-    };
-    const { user } = await proposed(engine, mailboxes);
-    expect(card()).toHaveTextContent(/^Campaign/);
-
-    await user.click(within(card()).getByRole("button", { name: "Launch" }));
-    await waitFor(() => expect(engine.decisions).toHaveLength(1));
-    await engineDoes(() =>
-      engine.settleCampaign("card-1", "sent", "Sending: “Atlas: Germany” is active."),
-    );
-    expect(card()).toHaveTextContent(/Launched|Sent|Sending/);
-    expect(card()).not.toHaveTextContent(/instantly/i);
-    await openSettled(card());
-    expect(card()).not.toHaveTextContent(/instantly/i);
-  });
-
   it("is approved or denied as it stands, with no Edit", async () => {
     await proposed(new FakeEngine());
 

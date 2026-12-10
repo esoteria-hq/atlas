@@ -1,5 +1,5 @@
 {
-  "sync": "c509e5d24697f7db25ab88e2336d2a2da87db744",
+  "sync": "64d73e8a7d0028b1ce306a9f8209a62d8ee4b596",
   "skill": "formal-campaigns",
   "covers": {
     "atlas/store/campaign_lifecycles.py": {
@@ -35,21 +35,21 @@
       "*": "4a13055878173ed4"
     },
     "atlas/tools/campaign_execution.py": {
-      "run": "c0c65cdfc4a553b0"
+      "run": "e8bafb11394a8dfa"
     },
     "atlas/tools/campaign_send.py": {
       "send": "4984122efbd3f390",
       "_deliver": "120d922d78b2b449"
     },
     "atlas/tools/campaign_launch.py": {
-      "_launch": "7583171f06398562"
+      "launch": "3c31d6bf4caedde1"
     },
     "atlas/approvals/launch_cards.py": {
       "_launch": "5605b5ca82772c47"
     },
     "atlas/approvals/approvals.py": {
-      "execute": "238e9139012eb365",
-      "settle_interrupted": "d40b29f3d15dea3f"
+      "execute": "efd78ed839226374",
+      "settle_interrupted": "f591911fe6b8ab5c"
     },
     "atlas/approvals/checked_sends.py": {
       "settle_by_looking": "a15260207178adc5"
@@ -76,7 +76,7 @@
       "keep_within": "083300469e83a54f"
     },
     "atlas/connections/campaign_controls.py": {
-      "pause": "0e50cc8e17ca6465"
+      "pause": "65419aafa3ac2792"
     }
   }
 }

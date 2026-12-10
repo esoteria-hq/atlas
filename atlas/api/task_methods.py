@@ -1,7 +1,6 @@
 """Durable task inspection, continuation, cost tracking and explicit sharing over the socket."""
 
 import json
-import sqlite3
 from functools import partial
 from typing import Any, Protocol
 
@@ -11,6 +10,9 @@ from atlas.api import (
     event_choices,
     mac_shell_stops,
     question_notes,
+    saved_logins,
+    secret_requests,
+    secure_forms,
     stuck_connections,
 )
 from atlas.api.approval_cards import ApprovalDesk
@@ -52,6 +54,7 @@ from atlas.integrations.providers import Providers
 from atlas.store import (
     action_reviews,
     allowances,
+    attention_budget,
     campaigns,
     chat_question_answers,
     chat_questions,
@@ -67,7 +70,6 @@ from atlas.store import (
     question_steps,
     round_started,
     routine_states,
-    stackless_campaigns,
     step_reconciliation,
     stuck_cards,
     stuck_fixes,
@@ -167,17 +169,14 @@ def _task_view(connection: TaskConnection, task: tasks.Task) -> TaskView:
             "status_line": status.text if status else None,
             "steps": []
             if private
-            else [
-                _step_view(database, step) for step in tasks.steps(database, task.id, whole=True)
-            ],
+            else [_step_view(step) for step in tasks.steps(database, task.id, whole=True)],
         }
     )
 
 
-def _step_view(database: sqlite3.Connection, step: dict[str, str]) -> TaskStepView:
+def _step_view(step: dict[str, str]) -> TaskStepView:
     arguments = step.pop("arguments")
-    atlas_run = stackless_campaigns.atlas_run(database, step["call_id"]) is not None
-    words = step_words(step["name"], parse_arguments(arguments) or {}, atlas_mailboxes=atlas_run)
+    words = step_words(step["name"], parse_arguments(arguments) or {})
     summary = shown_summary(step["summary"])[:200]
     return TaskStepView.model_validate(
         {**step, "summary": summary, "doing": words.doing, "did": words.did}
@@ -291,17 +290,24 @@ async def stop(
         connection.database, ids, now=connection.accounts.clock().timestamp()
     )
     connection.agent.stop_descendants(params.task_id)
+    stopped_sessions: set[str] = set()
     for task_id in ids:
         connection.accounts.desk.stop_task(task_id)
         connection.accounts.desk.withdraw_task(task_id)
         task = tasks.find(connection.database, task_id)
         if task:
             connection.agent.status_lines.clear(task.session_id)
+            stopped_sessions.add(task.session_id)
             if session := connection.sessions.get(task.session_id):
                 session.interrupt()
                 session.tell_turn()
             if computer := connection.accounts.cloud_computer:
                 await revoke_stopped(computer, connection.database, task)
+    stopped_ids = set(ids)
+    for session_id in stopped_sessions:
+        secret_requests.end_waiting(connection, session_id, task_ids=stopped_ids)
+        saved_logins.end_waiting(connection, session_id, task_ids=stopped_ids)
+        secure_forms.end_waiting(connection, session_id, task_ids=stopped_ids)
     await coding_job_stops.send(connection.database, connection.accounts.cloud_computer, None, now)
     await mac_shell_stops.send(connection.database, connection.devices)
     for campaign_id in campaign_ids:
@@ -406,7 +412,15 @@ async def dismiss_question(
     if task is None or task.trigger != "chat":
         return TaskContinueResult(accepted=False)
     current = await questions(connection, TaskContinueParams(task_id=task.id))
-    if current.question_id != params.question_id:
+    current_task = tasks.current(database, task.session_id)
+    if (
+        current.question_id != params.question_id
+        or current_task is None
+        or current_task.id != task.id
+        or current_task.superseded
+        or current_task.stop_requested
+        or ((session := connection.sessions.get(task.session_id)) is not None and session.running)
+    ):
         return TaskContinueResult(accepted=False)
     now = connection.accounts.clock().timestamp()
     told = question_notes.dismissed(question_notes.asked(database, task))
@@ -423,6 +437,7 @@ async def dismiss_question(
             stored.add_note(database, last, stored.StoredNote(trusted=told), now=now)
     if ended:
         after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
+        after_the_answer(partial(connection.sessions.tell_turn, task.session_id))
     return TaskContinueResult(accepted=bool(ended))
 
 
@@ -538,7 +553,7 @@ async def _answer(connection: TaskConnection, params: TaskAnswerParams) -> TaskC
         if (
             accepted
             and current.question_id
-            and execution_cards.owning_card(connection.database, task.id)
+            and (owner := execution_cards.owning_card(connection.database, task.id))
         ):
             connection.database.execute(
                 "INSERT OR IGNORE INTO execution_answers VALUES(?,?,?,?,?)",
@@ -550,6 +565,7 @@ async def _answer(connection: TaskConnection, params: TaskAnswerParams) -> TaskC
                     now,
                 ),
             )
+            attention_budget.mark_acted(connection.database, owner, now=now)
     if accepted:
         after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
     return TaskContinueResult(accepted=accepted)

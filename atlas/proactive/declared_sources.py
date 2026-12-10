@@ -109,6 +109,7 @@ PROSPECTING = {
     "signalhire",
     "tomba",
     "icypeas",
+    "blitz",
     "fullenrich",
     "zerobounce",
 }

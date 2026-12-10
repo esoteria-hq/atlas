@@ -1,6 +1,6 @@
 """The atlas CLI: profile API, worker, migration, compaction, Forget everything, retirement, runs'
-Traces and Reruns, the cache report, the prompt a kind of run sends, the Rolodex's accuracy, the
-cloud computer's setup and challenge counts and the Profile's Atlas-supplied Instantly workspace.
+Traces and Reruns, the cache report, the prompt a kind of run sends, the Rolodex's accuracy and the
+cloud computer's setup and challenge counts.
 A command loads only the modules it runs."""
 
 import argparse
@@ -22,7 +22,6 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "linear-event": ("atlas.linear_event_setup", "add_command"),
     "slack-event": ("atlas.slack_event_setup", "add_command"),
     "graph-event": ("atlas.graph_event_setup", "add_command"),
-    "instantly-workspace": ("atlas.instantly_workspace", "add_command"),
     "trace": ("atlas.trace_command", "add_command"),
     "rerun": ("atlas.rerun_command", "add_command"),
     "prompt": ("atlas.prompt_command", "add_command"),
@@ -31,6 +30,8 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "model-ready": ("atlas.model_balance", "add_ready_command"),
     "doctor": ("atlas.doctor_command", "add_command"),
     "model": ("atlas.model_command", "add_command"),
+    "attention": ("atlas.attention_command", "add_command"),
+    "playbooks": ("atlas.playbooks_command", "add_command"),
 }
 
 
@@ -69,62 +70,32 @@ def main(argv: Sequence[str] | None = None) -> None:
         _builtin(args, parser)
 
 
+_CLOCK_COMMANDS = frozenset({"slack-event", "graph-event"})
+_TIMESTAMP_COMMANDS = frozenset({"model", "attention", "playbooks"})
+_PARSER_ONLY_RUNNERS: dict[str, tuple[str, str]] = {
+    "model-ready": ("atlas.model_balance", "run_ready"),
+}
+
+
 def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
-    if args.command == "slack-event":
+    command: str = args.command
+    if command in _PARSER_ONLY_RUNNERS:
+        module_name, runner = _PARSER_ONLY_RUNNERS[command]
+        getattr(importlib.import_module(module_name), runner)(parser)
+        return
+    module_name, _ = COMMAND_MODULES[command]
+    run = importlib.import_module(module_name).run_command
+    if command in _CLOCK_COMMANDS:
         from datetime import UTC, datetime
 
-        from atlas import slack_event_setup
-
-        slack_event_setup.run_command(args, parser, lambda: datetime.now(UTC))  # noqa: TID251 - a developer command, stamped with real time
-    elif args.command == "graph-event":
+        run(args, parser, lambda: datetime.now(UTC))  # noqa: TID251 - a developer command, stamped with real time
+    elif command in _TIMESTAMP_COMMANDS:
         from datetime import UTC, datetime
-
-        from atlas import graph_event_setup
-
-        graph_event_setup.run_command(args, parser, lambda: datetime.now(UTC))  # noqa: TID251 - a developer command, stamped with real time
-    elif args.command == "linear-event":
-        from atlas.linear_event_setup import run_command
-
-        run_command(args, parser)
-    elif args.command == "instantly-workspace":
-        from atlas import instantly_workspace
-
-        instantly_workspace.run_command(parser)
-    elif args.command == "trace":
-        from atlas import trace_command
-
-        trace_command.run_command(args, parser)
-    elif args.command == "rerun":
-        from atlas import rerun_command
-
-        rerun_command.run_command(args, parser)
-    elif args.command == "prompt":
-        from atlas import prompt_command
-
-        prompt_command.run_command(args, parser)
-    elif args.command == "relay":
-        from atlas import relay_command
-
-        relay_command.run_command(args, parser)
-    elif args.command == "model-balance":
-        from atlas import model_balance
-
-        model_balance.run_command(args, parser)
-    elif args.command == "model-ready":
-        from atlas import model_balance
-
-        model_balance.run_ready(parser)
-    elif args.command == "doctor":
-        from atlas import doctor_command
-
-        doctor_command.run_command(args, parser)
-    elif args.command == "model":
-        from datetime import UTC, datetime
-
-        from atlas import model_command
 
         now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
-        model_command.run_command(args, parser, now=now)
+        run(args, parser, now=now)
+    else:
+        run(args, parser)
 
 
 def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -187,6 +158,8 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
         from atlas.api import forget_command
 
         forget_command.run_command(next_tester=args.next_tester)
+    elif args.command == "emergency-stop":
+        _emergency_stop(args)
     elif args.command in {"cache", "cost"}:
         import time
 
@@ -238,6 +211,42 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
             tailscale=args.tailscale,
             ssh=args.ssh,
         )
+
+
+def _emergency_stop(args: argparse.Namespace) -> None:
+    import time
+    from contextlib import closing
+
+    from atlas.store import db, emergency_stop, spend_limits
+
+    now = time.time()  # noqa: TID251 - a CLI command, stamped with real time
+    with closing(db.connect()) as connection:
+        if args.status:
+            state = emergency_stop.status(connection)
+            snap = spend_limits.snapshot(connection, now=now)
+            print(f"Emergency stop: {'ACTIVE' if state.active else 'inactive'}")
+            if state.active and state.reason:
+                print(f"Reason: {state.reason}")
+            if state.active and state.engaged_by:
+                print(f"Engaged by: {state.engaged_by}")
+            hourly_cap = (
+                f"${snap.hourly_cap_usd:.2f}" if snap.hourly_cap_usd is not None else "unlimited"
+            )
+            daily_cap = (
+                f"${snap.daily_cap_usd:.2f}" if snap.daily_cap_usd is not None else "unlimited"
+            )
+            print(f"Hourly spend (rolling 1h): ${snap.hourly_spent_usd:.2f} / {hourly_cap}")
+            print(f"Daily spend (rolling 24h): ${snap.daily_spent_usd:.2f} / {daily_cap}")
+            return
+        if args.resume:
+            emergency_stop.release(connection, now=now)
+            print("Emergency stop released. Atlas can accept new work again.")
+            return
+        state, stopped_ids = emergency_stop.engage(
+            connection, reason=args.reason, engaged_by="cli", now=now
+        )
+        suffix = f" ({state.reason})" if state.reason else ""
+        print(f"Emergency stop ENGAGED{suffix}. Stopped {len(stopped_ids)} task(s).")
 
 
 def _token(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -403,6 +412,7 @@ BUILTIN_COMMANDS = frozenset(
         "migrate",
         "compact",
         "forget-everything",
+        "emergency-stop",
         "cache",
         "cost",
         "lessons",
@@ -436,7 +446,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
                 module, adds = COMMAND_MODULES[name]
                 getattr(importlib.import_module(module), adds)(commands)
 
-    own("linear-event", "slack-event", "graph-event", "instantly-workspace", "relay")
+    own("linear-event", "slack-event", "graph-event", "relay")
     serve = commands.add_parser("serve", help="run this profile's API")
     # Loopback or a Unix socket only: the gateway is the one public door.
     serve.add_argument("--host", default="127.0.0.1")
@@ -461,6 +471,22 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         help="Atlas's own past work and every brief and file it made too: a test profile reset "
         "for its next tester",
     )
+    stop = commands.add_parser(
+        "emergency-stop",
+        help="immediately halt all active and queued work across restarts, or inspect/resume",
+    )
+    stop.add_argument("--reason", default="", help="why the emergency stop is being engaged")
+    stop_mode = stop.add_mutually_exclusive_group()
+    stop_mode.add_argument(
+        "--resume",
+        action="store_true",
+        help="release an active emergency stop so Atlas can accept work again",
+    )
+    stop_mode.add_argument(
+        "--status",
+        action="store_true",
+        help="show emergency stop state and rolling hourly/daily spend against configured caps",
+    )
     own("trace", "rerun", "prompt", "model-balance", "model-ready")
     _reports(commands)
     rolodex = commands.add_parser("rolodex", help="this profile's Rolodex")
@@ -471,7 +497,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "retire", help="stop archived task work after the profile service is stopped"
     )
     _add_token_and_connect_commands(commands)
-    own("doctor", "model")
+    own("doctor", "model", "attention", "playbooks")
     _add_guest_commands(commands)
     langfuse = commands.add_parser("langfuse", help="copy this profile's Traces to your Langfuse")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)

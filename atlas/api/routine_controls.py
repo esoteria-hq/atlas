@@ -8,6 +8,7 @@ from atlas.api import (
     brief_chat,
     item_cards,
     open_items_control,
+    playbooks,
     rolodex_undone,
     round_wake_ups,
     routine_chat,
@@ -16,6 +17,7 @@ from atlas.api import (
 from atlas.api.ws import Accounts
 from atlas.harness.agent import Agent
 from atlas.store import connector_instructions
+from atlas.tool_names import MANAGE_PLAYBOOK
 from atlas.tools.registry import JsonObject, ToolContext
 
 Control = Callable[[Agent, Accounts, str, JsonObject, ToolContext], Awaitable[str]]
@@ -87,6 +89,7 @@ async def _start_wake_up(
 CONTROLS: dict[str, Control] = {
     "GetConnectorStatus": _connector_status,
     "UpdateOpenItems": _open_items,
+    MANAGE_PLAYBOOK: playbooks.control,
     "card_join": _card_join,
     "card_let_go": _card_let_go,
     "StartWakeUp": _start_wake_up,

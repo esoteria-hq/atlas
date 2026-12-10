@@ -92,10 +92,8 @@ export function LaunchShown({
       {!adding && campaign.left_out.length > 0 && (
         <p className="m-0 text-meta text-warn">
           {campaign.left_out.join(", ")} {campaign.left_out.length === 1 ? "is" : "are"} in it, but
-          you left them out:{" "}
-          {campaign.atlas_mailboxes
-            ? "its yes sends nothing while they are."
-            : "its yes sends nothing until you remove them from the campaign in Instantly."}
+          you left them out: its yes sends nothing until you remove them from the campaign in
+          Instantly.
         </p>
       )}
       <CardFolded>

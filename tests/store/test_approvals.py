@@ -292,46 +292,6 @@ def test_a_failed_app_launches_rebuild_leaves_every_card_as_it_was(tmp_path: Pat
     assert APP_LAUNCHES not in applied
 
 
-SALES_QUOTES = "202610152000_approvals_take_sales_quotes.sql"
-_BEFORE_QUOTES = _COLUMNS + ", decided_by, revised_from, heading"
-
-
-@pytest.mark.no_database
-def test_every_card_is_kept_whole_when_the_table_takes_sales_quotes(tmp_path: Path) -> None:
-    with closing(open_database()) as database:
-        migrate(database, _migrated_before(tmp_path, SALES_QUOTES))
-        _cards_then(database, campaign_cards=True)
-        database.execute(
-            "UPDATE approvals SET decided_by = 'pressed', revised_from = ?, heading = 'Reply'",
-            (json.dumps(PROPOSED),),
-        )
-        database.commit()
-        expected = _every_card(database, _BEFORE_QUOTES)
-
-        assert SALES_QUOTES in migrate(database)
-        kept = _every_card(database, _BEFORE_QUOTES)
-        dangling = database.execute("PRAGMA foreign_key_check").fetchall()
-        named = database.execute(
-            "SELECT (SELECT action_id FROM requested_actions), (SELECT approval_id FROM researches)"
-        ).fetchone()
-        quote = create_card(
-            database,
-            session_id="s1",
-            tool_call_id="call-quote",
-            connection_id=None,
-            account="Atlas",
-            kind="sales.quote",
-            payload={"who": "The 25 people you listed", "lines": []},
-            summary="Find work emails, up to 25",
-            now=9.0,
-        )
-
-    assert kept == expected
-    assert dangling == []
-    assert named == ("card-0", "card-5")
-    assert (quote.kind, quote.connection_id) == ("sales.quote", None)
-
-
 def test_a_card_made_before_its_tool_was_renamed_reads_as_the_tool_now(
     database: sqlite3.Connection,
 ) -> None:

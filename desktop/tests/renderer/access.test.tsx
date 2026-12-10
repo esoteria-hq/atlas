@@ -91,27 +91,32 @@ describe("reaching Atlas", () => {
   });
 
   it("when main's own socket is back first, Offline goes at once, the window's socket dials now and Atlas is back once it opens", async () => {
-    vi.useFakeTimers();
-    const engine = new FakeEngine();
-    await openMainWindow({ engine });
-    composeSocket("open");
-    signIn.verdict = "unreachable";
-    engine.refusing = true;
-    await act(async () => engine.drop());
-    composeSocket("reconnecting");
-    await wait(OFFLINE_AFTER_MS);
-    expect(banner("Offline")).toBeInTheDocument();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      vi.useFakeTimers();
+      const engine = new FakeEngine();
+      await openMainWindow({ engine });
+      composeSocket("open");
+      signIn.verdict = "unreachable";
+      engine.refusing = true;
+      await act(async () => engine.drop());
+      composeSocket("reconnecting");
+      await wait(OFFLINE_AFTER_MS);
+      expect(banner("Offline")).toBeInTheDocument();
 
-    engine.refusing = false;
-    const dials = engine.sockets.length;
-    composeSocket("open");
-    await wait(0);
-    expect(banner("Offline")).not.toBeInTheDocument();
-    expect(banner("Connecting")).toBeInTheDocument();
-    await wait(NETWORK_BACK_MS);
-    expect(engine.sockets).toHaveLength(dials + 1);
-    expect(banner("Connecting")).not.toBeInTheDocument();
-    expect(statuses()).toContain("Atlas is back.");
+      engine.refusing = false;
+      const dials = engine.sockets.length;
+      composeSocket("open");
+      await wait(0);
+      expect(banner("Offline")).not.toBeInTheDocument();
+      expect(banner("Connecting")).toBeInTheDocument();
+      await wait(NETWORK_BACK_MS);
+      expect(engine.sockets).toHaveLength(dials + 1);
+      expect(banner("Connecting")).not.toBeInTheDocument();
+      expect(statuses()).toContain("Atlas is back.");
+    } finally {
+      random.mockRestore();
+    }
   });
 
   it("what Atlas couldn't read while it was out reads again when it's back", async () => {

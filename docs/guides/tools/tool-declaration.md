@@ -145,8 +145,8 @@ How a tool is registered and what it declares where it registers: the handler, i
   A new tool is named so; renaming one registers it under its new name only, adds its old name to
   `atlas.tool_names.OLD_TOOL_NAMES` (a leaf, so the skills read it too) and names it the new way
   everywhere in the engine (toolsets, Subagent groups, effect sets, step words; a check over
-  several names is an explicit name set, as `research_and_lookups.RESEARCH_SOURCES` and
-  `research_and_lookups.ATLAS_LOOKUPS` are, never a prefix). `tests/tools/test_tool_format.py` checks the
+  several names is an explicit name set, as `research_and_lookups.RESEARCH_SOURCES`
+  is, never a prefix). `tests/tools/test_tool_format.py` checks the
   format of every registered tool, with no allow-list, that each old name reaches a registered
   tool and none is registered, and that no engine code names an old name outside the old tool names map
   (its documented exceptions are words that are also something else). Old names live only in the

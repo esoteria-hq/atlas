@@ -35,6 +35,7 @@ from atlas.store.vault import VaultUnavailable
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
     from atlas.harness.openai_transport import ModelReply, ModelRequest
+    from atlas.harness.side_workers import SideCallPool
 
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["claude"]
 NOT_INSTALLED = (
@@ -217,7 +218,11 @@ def serves(request: "ModelRequest", database: sqlite3.Connection | None) -> bool
 
 
 async def once(
-    request: "ModelRequest", body: dict[str, object], database: sqlite3.Connection | None
+    request: "ModelRequest",
+    body: dict[str, object],
+    database: sqlite3.Connection | None,
+    *,
+    side_pool: "SideCallPool | None" = None,
 ) -> "ModelReply":
     """The call's reply from Claude (`claude_once`), `body` its Responses API call, signed in as
     `database`'s Settings chose (`signed_in_with`). Raises YourKeyNeeded, saying what to install,
@@ -230,13 +235,19 @@ async def once(
     if claude is None:
         raise YourKeyNeeded(not_installed(sign_in), cause="Claude Code is not installed")
     from atlas.harness import claude_once
+    from atlas.harness.fast_side_calls import claude_side_model
 
     if subscription_choice.atlas_folder_gone("claude", sign_in):
         words = SIGN_IN_WORDS["atlas-signed-out"]
         raise YourKeyNeeded(words, cause="Atlas's own Claude Code folder is gone")
     chosen_sub = model_keys.subscription(database) if database is not None else None
     chosen_model = chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
-    return await claude_once.reply(request, body, claude, sign_in, chosen_model=chosen_model)
+    model = claude_side_model(request, chosen_model)
+    return await claude_once.reply_to(
+        request,
+        body,
+        claude_once.ClaudeTarget(claude, sign_in, chosen_model=model, side_pool=side_pool),
+    )
 
 
 def not_installed(sign_in: ClaudeSignIn) -> str:

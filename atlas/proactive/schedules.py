@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from croniter import croniter
 
 from atlas import config, time_zones
-from atlas.store.routines import Routine
+from atlas.store.routines import RUNS_APART_SECONDS, Routine
 
 _SHORTHANDS = {"@hourly": "0 * * * *", "@daily": "0 0 * * *", "@weekly": "0 0 * * 0"}
 _EVERY = re.compile(r"@every\s+(\d+)\s*([mhd])", re.IGNORECASE)
@@ -39,6 +39,10 @@ def cron_of(schedule: str) -> str:
     if every is None:
         return written
     count, unit = int(every[1]), every[2].lower()
+    if unit == "m" and 0 < count * 60 < RUNS_APART_SECONDS:
+        raise ValueError(
+            "A routine's runs must be at least 5 minutes apart; choose a slower schedule."
+        )
     if unit == "m" and 0 < count < 60 and 60 % count == 0:
         return f"*/{count} * * * *"
     if unit == "m" and count == 60 or unit == "h" and count == 1:

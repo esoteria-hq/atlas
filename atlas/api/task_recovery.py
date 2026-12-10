@@ -23,7 +23,6 @@ from atlas.api.reconciliation import reconcile
 from atlas.api.routine_guard import Environment, ExecutionConnection
 from atlas.api.routine_guard import ready as routine_ready
 from atlas.api.task_cleanup import Budget, retry_cleanup, retry_revocations
-from atlas.approvals import mailbox_orders, mailbox_readiness, sales_quotes
 from atlas.compose.exclusions import filter_draft
 from atlas.connections.reach import Using
 from atlas.devices.devices import Devices
@@ -136,15 +135,11 @@ class TaskRecovery:
 
 class WaitingCards:
     """What the last passes showed of each waiting card, so a pass shows only what changed:
-    its quote's Pay held back or not (`quotes`), and its review problem (`reviews`)."""
+    its review problem (`reviews`)."""
 
     def __init__(self, database: sqlite3.Connection, sessions: LiveSessions) -> None:
         self._database, self._sessions = database, sessions
-        self._said_held: dict[str, str | None] = {}
         self._said_problem: dict[str, str | None] = {}
-
-    def quotes(self, now: float) -> None:
-        _quotes(self._database, self._sessions, now, self._said_held)
 
     def reviews(self, now: float) -> None:
         _reviews(self._database, self._sessions, now, self._said_problem)
@@ -255,34 +250,6 @@ def _held(agent: Agent, database: sqlite3.Connection, task: tasks.Task, now: flo
         return True
     active_children = task_counts.running(database, now=now, subagents=True)
     return active_children >= config.execution_policy().active_children and task.status == "ready"
-
-
-async def follow_mailboxes(sessions: LiveSessions, using: Using) -> None:
-    """Look for each Atlas mailbox order whose answer was lost, and at each placed one whose
-    mailboxes are getting ready, publishing each paid quote's card more of whose mailboxes are
-    ready since; beside the pass loop, never in it, so a supplier slow to answer (each request
-    bounded by the provider's own timeout) holds up no other task's recovery or heartbeat."""
-    await mailbox_orders.look_again(using)
-    readied = await mailbox_readiness.look(using)
-    sessions.approvals.updates([card.id for card in readied])
-
-
-def _quotes(
-    database: sqlite3.Connection,
-    sessions: LiveSessions,
-    now: float,
-    said_held: dict[str, str | None],
-) -> None:
-    shown = {card.id: card for card in sales_quotes.settle_ended(database, now=now)}
-    waiting = sales_quotes.waiting_held_back(database, now=now)
-    for card, held in waiting:
-        if said_held[card.id] != held if card.id in said_held else held is not None:
-            shown[card.id] = card
-        said_held[card.id] = held
-    for gone in set(said_held) - {card.id for card, _ in waiting}:
-        del said_held[gone]
-    if shown:
-        sessions.approvals.updates(list(shown))
 
 
 def _reviews(

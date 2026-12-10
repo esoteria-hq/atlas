@@ -1,4 +1,4 @@
-// The user's account as the engine serves it: name, devices, balance, sign-out, export and forget.
+// The user's account as the engine serves it: name, devices, sign-out, export and forget.
 import { answerOf, type EngineClient, reason } from "../../shared/engine-client";
 import type { AccountView, DevicePlatform, RepDevice, RpcMethods } from "../../contract/generated";
 import { attempt } from "../lib/attempt";
@@ -102,8 +102,6 @@ export type AccountSources = Pick<
   AccountApi,
   | "devices"
   | "timeZone"
-  | "atlasBalance"
-  | "atlasMailboxes"
   | "signOut"
   | "signOutDevice"
   | "settings"
@@ -147,8 +145,6 @@ export function accountSources(engine: EngineClient): AccountSources {
         from: !from ? null : from.id === here ? `this ${COMPUTER_NAMES[from.platform]}` : from.name,
       };
     },
-    atlasBalance: () => engine.request("balance.read", {}),
-    atlasMailboxes: async () => (await engine.request("atlas_mailbox.list", {})).mailboxes,
     signOut: async () => {
       engine.endHold();
       clearAccountCache(engine);

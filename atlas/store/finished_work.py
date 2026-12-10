@@ -141,15 +141,14 @@ KEEPS_IT: tuple[Holder, ...] = (
 
 GOES_WITH_IT = frozenset(
     {
-        "atlas_data_results.session_id",
         "approvals.proposed_run_id",
+        "attention_offers.task_id",
+        "attention_suppressed_topics.source_task_id",
         "routine_stuck.task_id",
         "watched_stuck_cards.task_id",
         "status_cards.task_id",
         "routine_findings.session_id",
         "knowledge_saves.session_id",
-        "atlas_mailbox_notices.session_id",
-        "atlas_mailbox_notices.task_id",
         "auto_review_blocks.session_id",
         "auto_review_blocks.task_id",
         "auto_review_blocks.run_id",
@@ -167,7 +166,6 @@ GOES_WITH_IT = frozenset(
         "chat_question_answers.session_id",
         "compaction_attempts.session_id",
         "compaction_attempts.task_id",
-        "company_lists.session_id",
         "computer_admissions.task_id",
         "connector_result_sources.task_id",
         "coordinator_reports.claimed_by",
@@ -198,6 +196,7 @@ GOES_WITH_IT = frozenset(
         "notepad_pages.session_id",
         "notepad_reads.task_id",
         "observation_owners.decision_task_id",
+        "open_item_attempts.task_id",
         "open_item_history.task_id",
         "open_item_reconciliations.task_id",
         "open_items_cleanup.task_id",

@@ -11,7 +11,6 @@ from typing import Any
 from atlas.harness import earlier_requests
 from atlas.harness.prompt_sentences import ITS_CHANGES_FOLLOW_THE_USERS_SETTINGS
 from atlas.store import (
-    accepted_quotes,
     execution_cards,
     next_check_authority,
     open_items,
@@ -47,7 +46,6 @@ class Authority:
     user_directions: list[task_directions.Direction]
     routine_mandate: JsonObject | None = None
     standing_purpose: str | None = None
-    accepted_quote: JsonObject | None = None
     inherited_scope: JsonObject | None = None
     trigger: str | None = None
     request_context: str | None = None
@@ -134,7 +132,6 @@ def of(database: sqlite3.Connection, task: tasks.Task) -> Authority:
         user_directions=base.user_directions
         + task_directions.user_directions(database, root, began_with_theirs=False),
         routine_mandate=base.routine_mandate,
-        accepted_quote=base.accepted_quote,
         inherited_scope=_joined(base.inherited_scope, own),
         trigger=_started_by(database, root),
         request_context=base.request_context,
@@ -151,7 +148,6 @@ def _own(database: sqlite3.Connection, root: tasks.Task, started: WorkOrigin) ->
         return Authority(
             origin="user_request",
             user_directions=task_directions.user_directions(database, root, began_with_theirs=True),
-            accepted_quote=accepted_quotes.accepted_quote(database, root),
             request_context=_first_words(database, root),
             earlier_user_requests=earlier_requests.context(database, root),
         )
@@ -163,7 +159,6 @@ def _own(database: sqlite3.Connection, root: tasks.Task, started: WorkOrigin) ->
             origin="routine",
             user_directions=directions,
             routine_mandate=_mandate(database, root, started.routine_id),
-            accepted_quote=accepted_quotes.accepted_quote(database, root),
             inherited_scope=inherited,
             trigger=trigger,
         )
@@ -179,7 +174,6 @@ def _own(database: sqlite3.Connection, root: tasks.Task, started: WorkOrigin) ->
         origin="atlas_initiated",
         user_directions=directions,
         standing_purpose=STANDING_PURPOSE,
-        accepted_quote=accepted_quotes.accepted_quote(database, root),
         inherited_scope=inherited,
         trigger=trigger,
     )

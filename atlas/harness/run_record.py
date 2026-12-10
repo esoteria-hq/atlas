@@ -205,7 +205,7 @@ def _ending(last: MessageComplete, task: tasks.Task | None) -> tuple[runs.Ending
         case "stopped":
             return "stopped", None
         case "failed":
-            return "failed", (task.result if task else None) or last.error
+            return "failed", last.error or (task.result if task else None)
         case "ready" | "running" | None:
             return ("yielded", None) if last.status == "yielded" else ("superseded", None)
         case _:

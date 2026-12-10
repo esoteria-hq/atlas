@@ -10,7 +10,6 @@ from typing import Literal, cast
 
 from atlas.store.chat_lifecycles import SECRET_REQUESTS
 from atlas.store.db import transaction
-from atlas.store.forgetting import Phase, Step
 
 type State = Literal["waiting", "saved", "declined", "ended"]
 
@@ -133,21 +132,3 @@ def _request(row: tuple[object, ...]) -> SecretRequest:
         float(cast(float, asked_at)),
         cast(float | None, settled_at),
     )
-
-
-def forget_unbound(database: sqlite3.Connection) -> None:
-    """Forget every request whose session is gone; call it after Forget everything deletes the
-    sessions."""
-    with transaction(database):
-        database.execute(
-            "DELETE FROM secret_requests WHERE session_id NOT IN (SELECT id FROM sessions)"
-        )
-
-
-FORGETTING = (
-    Step(
-        "secret requests",
-        Phase.AFTER_THE_SESSIONS,
-        lambda forgetting: forget_unbound(forgetting.database),
-    ),
-)

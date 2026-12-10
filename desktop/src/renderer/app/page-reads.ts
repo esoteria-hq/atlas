@@ -7,7 +7,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { EngineClient } from "../../shared/engine-client";
-import { atlasBalanceQuery } from "../api/atlas-balance";
 import { autoReviewQuery } from "../api/auto-review";
 import { backsApi } from "../api/backs";
 import { connectorsQuery, waysInQuery } from "../api/connectors";
@@ -162,7 +161,6 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
       ahead(settingsQuery(account)),
       ahead(devicesQuery(account)),
       ahead(timeZoneQuery(account)),
-      ahead(atlasBalanceQuery(account)),
       ahead(autoReviewQuery(engine)),
       ahead(mailAccountQuery(connectorsSource)),
       ahead(vaultQuery(vault)),

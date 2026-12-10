@@ -529,7 +529,7 @@
     {
       "id": "settings/account",
       "title": "Settings › Account",
-      "about": "The first section: who is signed in (the user's name, edited in place, and email), on the website the browser's notifications, Atlas mailboxes, signed-in devices, signing out and deleting the account. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
+      "about": "The first section: who is signed in (the user's name, edited in place, and email), on the website the browser's notifications, signed-in devices, signing out and deleting the account. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
       "self_hosted_about": "The first section: the user's name, edited in place, and email, and the devices Atlas runs on. The first line of the account menu, opened from the user's name at the foot of the sidebar, opens it too.",
       "link": "#atlas/settings/account",
       "rows": [
@@ -567,14 +567,6 @@
           ],
           "link": "#atlas/settings/account/notifications",
           "source": "settings/AccountTab.tsx"
-        },
-        {
-          "anchor": "atlas-mailboxes",
-          "label": "Atlas mailboxes",
-          "path": "Settings › Account › Atlas mailboxes",
-          "about": "Mailboxes Atlas sends campaign email from, and when each ends.",
-          "link": "#atlas/settings/account/atlas-mailboxes",
-          "source": "settings/AtlasMailboxes.tsx"
         },
         {
           "anchor": "signed-in-on",
@@ -836,7 +828,7 @@
     {
       "id": "settings/billing",
       "title": "Settings › Billing",
-      "about": "The plan, the Atlas balance and its history, the card it's charged to, invoices and cancelling.",
+      "about": "The plan, the card it's charged to, invoices and cancelling.",
       "hosted_only": true,
       "link": "#atlas/settings/billing",
       "rows": [
@@ -847,14 +839,6 @@
           "about": "The plan the user is on.",
           "link": "#atlas/settings/billing/your-plan",
           "source": "settings/PlanSection.tsx"
-        },
-        {
-          "anchor": "atlas-balance",
-          "label": "Atlas balance",
-          "path": "Settings › Billing › Atlas balance",
-          "about": "What is left of the user's Atlas balance, and its History, newest first.",
-          "link": "#atlas/settings/billing/atlas-balance",
-          "source": "settings/AtlasBalance.tsx"
         },
         {
           "anchor": "payment-method",
@@ -1052,6 +1036,27 @@
           ],
           "link": "#atlas/settings/coding",
           "source": "settings/CodingTab.tsx",
+          "is_the_page": true
+        }
+      ]
+    },
+    {
+      "id": "settings/safety",
+      "title": "Settings › Safety & spend",
+      "about": "Global emergency stop to halt model calls, tool calls, and routines across restarts, plus optional rolling hourly and daily USD spend caps.",
+      "link": "#atlas/settings/safety",
+      "rows": [
+        {
+          "anchor": "safety-controls",
+          "label": "Global kill switch",
+          "path": "Settings › Safety & spend",
+          "about": "Engages or resumes the persistent emergency stop and configures rolling hourly and daily USD spend caps.",
+          "controls": [
+            "Emergency stop",
+            "Save caps"
+          ],
+          "link": "#atlas/settings/safety",
+          "source": "settings/SafetyTab.tsx",
           "is_the_page": true
         }
       ]

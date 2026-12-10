@@ -16,7 +16,6 @@ from atlas.api import (
     coding_job_cards,
     connect_cards,
     engine_stop,
-    engine_work,
     failed_yes_tries,
     finished_work_expiry,
     github_event_wakes,
@@ -29,6 +28,7 @@ from atlas.api import (
     rolodex_overviews,
     routine_descriptions,
     routine_rewrites,
+    saved_logins,
     screen_control,
     source_observers,
     task_recovery,
@@ -69,7 +69,6 @@ from atlas.devices.devices import ENGINE_DEVICE_ID, Devices
 from atlas.harness.agent import Agent
 from atlas.harness.memory_upkeep import MemoryUpkeep
 from atlas.harness.openai_transport import OpenAITransport
-from atlas.integrations.blitz import Blitz
 from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchdog_for
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.tavily import Tavily
@@ -77,7 +76,7 @@ from atlas.integrations.typesafe import Decider
 from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
 from atlas.memory.store import convert_old_files
-from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
+from atlas.proactive import guest_asks, next_check_wakes, routine_dispatch, trace_copy
 from atlas.side_model import SideModel
 from atlas.skills import catalog as skill_catalog
 from atlas.speech_models import SPEAKER_LABELS, VOICE_DETECTOR, LocalModel
@@ -85,6 +84,7 @@ from atlas.store import (
     background_commands,
     cloud_secrets,
     comebacks,
+    emergency_stop,
     execution_cards,
     how_much_moved,
     login_cards,
@@ -93,7 +93,6 @@ from atlas.store import (
     open_item_checks,
     resumes,
     routine_recovery,
-    saved_login_rows,
     stuck_fixes,
     subagent_reports,
     task_progress,
@@ -158,7 +157,6 @@ class Engine:
     decider: Decider | None
     restart_within: float
     followers: RolodexFollowers
-    blitz: Blitz | None
     hosted: HostedMcp
     sign_ins: SignIns
     speech_downloads: LocalModels = field(default_factory=LocalModels)
@@ -199,7 +197,10 @@ def concerns(
         *_loops(engine),
         *_recovery_upkeep(engine, recovery),
         *_own_ticks(engine, frozenset(work)),
-        _each_pass("command_wakes", lambda now: tasks.wake_commands(database, now=now)),
+        _each_pass(
+            "command_wakes",
+            _unless_emergency_stopped(database, lambda now: tasks.wake_commands(database, now=now)),
+        ),
         *_waiting_cards(engine),
         Concern(
             RESTART_YIELD,
@@ -210,7 +211,7 @@ def concerns(
         *_beside_recovery(engine, recovery, frozenset(work)),
         Concern(
             "ready_work",
-            cadence=EveryPass(recovery.take_up_ready),
+            cadence=EveryPass(_unless_emergency_stopped(database, recovery.take_up_ready)),
             close=recovery.close,
             needs=(RESTART_YIELD,),
         ),
@@ -268,9 +269,8 @@ def _services(engine: Engine) -> list[Concern]:
 
 
 async def _close_paid(engine: Engine) -> None:
-    for client in (engine.web, engine.blitz):
-        if client is not None:
-            await client.aclose()
+    if engine.web is not None:
+        await engine.web.aclose()
 
 
 def _as_it_starts(engine: Engine) -> list[Concern]:
@@ -299,7 +299,7 @@ def _as_it_starts(engine: Engine) -> list[Concern]:
         Concern("desk_carry_on", start=lambda: engine.desk.carry_on()),
         Concern(
             "cut_off_logins",
-            start=lambda: saved_login_rows.fail_cut_off(database, clock().timestamp()),
+            start=lambda: saved_logins.recover_cut_off(database, clock().timestamp()),
         ),
         Concern(
             "engine_jobs",
@@ -416,6 +416,7 @@ def _loops(engine: Engine) -> list[Concern]:
             else []
         ),
         Concern("waiting_chats", start=lambda: agent.name_waiting_chats()),
+        Concern("warm_side_calls", start=lambda: agent.warm_side_calls()),
     ]
 
 
@@ -469,9 +470,15 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
         _each_pass("background_commands", lambda now: background_commands.wake(database, now=now)),
         _each_pass("coding_jobs", lambda now: chat_wakes.coding_job_ends(agent, database, now=now)),
         _each_pass("github_events", lambda now: github_event_wakes.wake(agent, database, now=now)),
-        _each_pass("task_progress", lambda now: task_progress.wake(database, now=now)),
+        _each_pass(
+            "task_progress",
+            _unless_emergency_stopped(database, lambda now: task_progress.wake(database, now=now)),
+        ),
         _each_pass("model_holds", lambda now: model_holds.try_again(database, now=now)),
-        _each_pass("resumes", lambda now: resumes.resume_due(database, now)),
+        _each_pass(
+            "resumes",
+            _unless_emergency_stopped(database, lambda now: resumes.resume_due(database, now)),
+        ),
         _each_pass("card_attention", lambda now: card_attention.wake(database, now, desk)),
         _each_pass("failed_yeses", lambda now: failed_yes_tries.try_due(database, desk, now)),
         _each_pass("stuck_fixes", lambda now: stuck_fixes.connected(database, now)),
@@ -480,11 +487,17 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
         _each_pass("lost_access", lambda now: lost_access.resume(database, now)),
         _each_pass(
             "connected_carry_on",
-            lambda now: connect_cards.carry_on_connected(agent, sessions, database, now),
+            _unless_emergency_stopped(
+                database,
+                lambda now: connect_cards.carry_on_connected(agent, sessions, database, now),
+            ),
         ),
         _each_pass("execution_cards", lambda now: execution_cards.deliver_due(database, now)),
         _each_pass("routine_runs_expire", lambda now: routine_recovery.expire(database, now)),
-        _each_pass("routine_runs_wake", lambda now: routine_recovery.wake(database, now)),
+        _each_pass(
+            "routine_runs_wake",
+            _unless_emergency_stopped(database, lambda now: routine_recovery.wake(database, now)),
+        ),
         _each_pass(
             "open_item_controls", lambda now: open_item_checks.align_controls(database, now)
         ),
@@ -492,16 +505,27 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
             "retired_routine_sources",
             lambda now: retired_routine_sources.reconcile(agent, database, now),
         ),
-        _each_pass("scheduler", lambda now: scheduler.tick(agent, database, now)),
+        _each_pass(
+            "scheduler",
+            _unless_emergency_stopped(
+                database, lambda now: routine_dispatch.tick(agent, database, now)
+            ),
+        ),
         _each_pass(
             "next_checks",
-            lambda now: next_check_wakes.start_due(
-                agent, database, now, own_turn=chat_wakes.own_turn
+            _unless_emergency_stopped(
+                database,
+                lambda now: next_check_wakes.start_due(
+                    agent, database, now, own_turn=chat_wakes.own_turn
+                ),
             ),
         ),
         _each_pass(
             "guest_asks",
-            lambda now: guest_asks.ask_due(agent, database, now, own_turn=chat_wakes.own_turn),
+            _unless_emergency_stopped(
+                database,
+                lambda now: guest_asks.ask_due(agent, database, now, own_turn=chat_wakes.own_turn),
+            ),
         ),
     ]
 
@@ -646,7 +670,6 @@ def _trace_copy(engine: Engine, work: frozenset[OwnWork]) -> list[Concern]:
 def _waiting_cards(engine: Engine) -> list[Concern]:
     waiting = WaitingCards(engine.using.database, engine.sessions)
     return [
-        Concern("quotes", cadence=EveryPass(waiting.quotes)),
         Concern("reviews", cadence=EveryPass(waiting.reviews)),
     ]
 
@@ -662,14 +685,6 @@ def _beside_recovery(
                 lambda: task_recovery.UPKEEP_EVERY,
                 recovery.cloud_upkeep,
                 failed="the cloud computer's upkeep failed; the next pass tries again",
-            ),
-        ),
-        Concern(
-            "atlas_mailboxes",
-            cadence=Every(
-                lambda: engine_work.PASS_EVERY,
-                lambda: task_recovery.follow_mailboxes(engine.sessions, using),
-                failed="looking at the Atlas mailboxes failed",
             ),
         ),
         Concern(
@@ -704,6 +719,17 @@ def _beside_recovery(
 
 def _each_pass(name: str, tick: Callable[[float], object]) -> Concern:
     return Concern(name, cadence=EveryPass(tick))
+
+
+def _unless_emergency_stopped(
+    database: sqlite3.Connection, tick: Callable[[float], object]
+) -> Callable[[float], object]:
+    def guarded(now: float) -> object:
+        if emergency_stop.is_active(database):
+            return None
+        return tick(now)
+
+    return guarded
 
 
 def _voice_starts(voice: YourVoice) -> None:

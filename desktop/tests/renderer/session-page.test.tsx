@@ -171,4 +171,57 @@ describe("the Session page", () => {
     expect(run.prompt).toBe("Draft a note to Acme");
     expect(within(sessionLog()).getByText("Draft a note to Acme")).toBeInTheDocument();
   });
+
+  it("draws the chat message log cleanly without a cloudy fade mask above the composer", async () => {
+    const engine = new FakeEngine();
+    engine.seed("acme", [["rep", "How is Acme doing?"]], "Acme");
+    const { user } = await openSessionPage(engine);
+    await user.click(await screen.findByRole("button", { name: "Acme" }));
+    await waitFor(() => expect(within(sessionLog()).getByText("How is Acme doing?")).toBeVisible());
+
+    expect(sessionLog().className).not.toContain("mask-image");
+    expect(sessionLog().className).not.toContain("bg-gradient");
+  });
+
+  it("underlines pasted web links in sent user bubbles and follow-up corrections while keeping plain text for Copy", async () => {
+    const engine = new FakeEngine();
+    const { user, messageBox } = await openSessionPage(engine);
+    const prompt =
+      "Check https://www.langchain.com/blog/building-persistent-agents. Also www.example.com/docs and javascript:alert(1)";
+    await user.type(messageBox(), `${prompt}{Enter}`);
+    const run = await engine.nextRun();
+
+    // allow-word: rep
+    const sent = sessionLog().querySelector<HTMLElement>('article[data-role="rep"]');
+    if (!sent) throw new Error("expected user message");
+    const links = within(sent).getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveTextContent("https://www.langchain.com/blog/building-persistent-agents");
+    expect(links[0]).toHaveAttribute(
+      "href",
+      "https://www.langchain.com/blog/building-persistent-agents",
+    );
+    expect(links[0]).toHaveAttribute("target", "_blank");
+    expect(links[0]).toHaveAttribute("rel", "noreferrer");
+    expect(links[0]).toHaveClass("underline", "underline-offset-[3px]");
+
+    expect(links[1]).toHaveTextContent("www.example.com/docs");
+    expect(links[1]).toHaveAttribute("href", "https://www.example.com/docs");
+    expect(links[1]).toHaveClass("underline", "underline-offset-[3px]");
+
+    await user.click(within(sent).getByRole("button", { name: "Copy" }));
+    expect(await navigator.clipboard.readText()).toBe(prompt);
+
+    await engineDoes(() => run.delta("Looking into it "));
+    await user.type(messageBox(), "Compare with https://example.org/spec!{Enter}");
+    await waitFor(() =>
+      expect(run.corrections).toEqual(["Compare with https://example.org/spec!"]),
+    );
+
+    const steerLink = within(answer()).getByRole("link", { name: "https://example.org/spec" });
+    expect(steerLink).toHaveAttribute("href", "https://example.org/spec");
+    expect(steerLink).toHaveAttribute("target", "_blank");
+    expect(steerLink).toHaveAttribute("rel", "noreferrer");
+    expect(steerLink).toHaveClass("underline", "underline-offset-[3px]");
+  });
 });

@@ -16,9 +16,7 @@ from atlas.approvals import (
     clay_research,
     cost_cards,
     email_draft_saves,
-    mailbox_orders,
     purchases,
-    sales_quotes,
 )
 from atlas.approvals.approval_authority import (
     AlreadyDecided as AlreadyDecided,
@@ -63,7 +61,7 @@ from atlas.card_kinds import KINDS, CardKind
 from atlas.connections.reach import Reach, Using, reach_by_id
 from atlas.devices.devices import Devices
 from atlas.integrations.errors import AuthorityChanged
-from atlas.store import action_permissions, action_reviews, failed_cards
+from atlas.store import action_permissions, action_reviews, attention_budget, failed_cards
 from atlas.store import approvals as cards
 from atlas.store import email_draft_saves as stored_draft_saves
 from atlas.store import purchases as purchase_store
@@ -163,6 +161,8 @@ def approve(
         if current is not None:
             check_revision(current, card.content_revision)
         raise already_decided(database, card_id)
+    if by is not None:
+        attention_budget.record_approval_outcome(database, card.id, outcome="acted", now=now)
     return approved
 
 
@@ -180,6 +180,10 @@ def dismiss(
     dismissed = cards.dismiss(database, card_id, now=now, by=by, problem=problem)
     if dismissed is None:
         raise already_decided(database, card_id)
+    if by is not None:
+        attention_budget.record_approval_outcome(
+            database, card_id, outcome="declined", now=now, reason="approval_dismissed"
+        )
     return dismissed
 
 
@@ -206,12 +210,13 @@ def bring_back(database: sqlite3.Connection, card_id: str) -> Card:
     back = cards.undismiss(database, card_id)
     if back is None:
         raise CardRefused("This card isn't dismissed.")
+    attention_budget.record_approval_outcome(database, card_id, outcome="recalled", now=0.0)
     return back
 
 
 async def execute(card: Card, using: Using, devices: Devices) -> Card:
     """Carry out an approved (`sending`) card and record it sent, failed or unknown. Never raises
-    for the provider's sake. A Sales quote is paid only once its proposing run has replied."""
+    for the provider's sake."""
     using = replace(
         using, before_request=action_permissions.guard(using.database, card, using.before_request)
     )
@@ -237,8 +242,6 @@ def settle_interrupted(database: sqlite3.Connection) -> None:
     purchase_store.settle_left_paying(
         database, purchases.RAMP, problem=purchases.UNKNOWN_RAMP_PURCHASE
     )
-    sales_quotes.settle_interrupted(database)
-    mailbox_orders.settle_interrupted(database)
     stored_draft_saves.settle_interrupted(database)
     cards.settle_interrupted(
         database,
@@ -289,6 +292,8 @@ async def save_to_drafts(
 ) -> Card:
     """Save the reviewed email snapshot to Drafts once, sending nothing. Raises CardRefused
     before claiming a stale card; a refused save waits again, an uncertain save stays unknown."""
-    return await email_draft_saves.save(
+    saved = await email_draft_saves.save(
         card_id, using, now=now, edits=edits or {}, expected_revision=expected_revision
     )
+    attention_budget.record_approval_outcome(using.database, card_id, outcome="acted", now=now)
+    return saved

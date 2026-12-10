@@ -40,10 +40,7 @@ them), and answers its counts (`leads_uploaded`, `skipped_count`, `invalid_email
 `duplicate_email_count`, `duplicated_leads`, ...) and `created_leads` by their place in the request.
 `POST /api/v2/leads/list` pages the workspace's leads (`limit`, `starting_after`), narrowed to one
 campaign by `campaign`, each with the fields it was added with. `fake.leads_in(id)` and
-`fake.campaign(id)` show what a campaign holds. Done-for-you orders (pre-warmed domains, the price
-check, the order, the orders listed, a sending account's names and cancelling ordered mailboxes)
-are `fake.orders`
-(`tests/fakes/fake_instantly_orders.py`). A route given `fake.answer` answers that; one given
+`fake.campaign(id)` show what a campaign holds. A route given `fake.answer` answers that; one given
 `fake.fail` is refused with Instantly's words. A route given `fake.cut_off` does what it says, then
 drops the connection before answering; one given `fake.hold(method, path, hold)` waits at `hold` (a
 `fake_openai.Hold`) before doing it; one given `fake.breaks(method, path)` raises an error that is
@@ -69,7 +66,6 @@ import httpx
 
 from atlas.integrations.instantly import instantly_app
 from atlas.integrations.providers import Provider
-from tests.fakes.fake_instantly_orders import DoneForYou
 from tests.fakes.fake_openai import Hold
 
 type Json = dict[str, Any]
@@ -132,7 +128,6 @@ class FakeInstantly(httpx.AsyncBaseTransport):
         self._cut_off: set[tuple[str, str]] = set()
         self._holds: dict[tuple[str, str], Hold] = {}
         self._breaking: set[tuple[str, str]] = set()
-        self.orders = DoneForYou()
 
     def provider(self) -> Provider:
         """The engine's Instantly provider, on this transport."""
@@ -421,9 +416,7 @@ class FakeInstantly(httpx.AsyncBaseTransport):
             await self._holds[(request.method, path)].reach()
         if (request.method, path) in self._breaking:
             raise Broken(f"The pretend Instantly broke on {request.method} {path}.")
-        changed = self.orders.answer(workspace, request.method, path, sent, params)
-        if changed is None:
-            changed = self._change(workspace, request.method, path, sent)
+        changed = self._change(workspace, request.method, path, sent)
         if (request.method, path) in self._cut_off:
             raise httpx.ReadError("The pretend Instantly dropped the connection.")
         if changed is not None:

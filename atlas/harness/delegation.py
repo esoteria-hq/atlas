@@ -15,7 +15,7 @@ from atlas import config, files_computer
 from atlas.audio_models import listens_to_audio
 from atlas.browsing_place import has_browser
 from atlas.connector_tiles import mac_app_tile
-from atlas.harness import assignment, deck_stops
+from atlas.harness import assignment, deck_stops, session_fork
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver
 from atlas.harness.prompt import Trigger
 from atlas.harness.task_context import child_blocker, worked_for
@@ -23,7 +23,6 @@ from atlas.pictures import Picture
 from atlas.source_refs import inherit_sources, source_values
 from atlas.store import (
     devices,
-    sales_quotes,
     subagent_reports,
     task_counts,
     task_sources,
@@ -69,6 +68,7 @@ class StartChild(Protocol):
         trigger: Trigger,
         toolset: str,
         instructions: str,
+        model_text: str | None = None,
         parent_id: str,
         delegation_key: str,
         allowed_tools: frozenset[str],
@@ -264,12 +264,29 @@ class Delegations:
         if queued >= policy.queued_tasks:
             return tool_error("The profile task queue is full; wait for existing work to finish.")
         session_id = resumed.session_id if resumed else uuid.uuid4().hex
+        model_text = (
+            session_fork.prepare_clone(
+                self.database,
+                session_fork.CloneOptions(
+                    parent=parent,
+                    child_session_id=session_id,
+                    prompt=prompt,
+                    readonly=readonly,
+                    resumed=resumed is not None,
+                    now=self.now(),
+                    exclude_call_id=context.run_state.tool_call_id,
+                ),
+            )
+            if subagent_type == "clone"
+            else None
+        )
         self.start(
             session_id,
             prompt,
             trigger="job",
             toolset="child",
             instructions=assignment.instructions(self.database, parent, prompt),
+            model_text=model_text,
             parent_id=parent.id,
             delegation_key=key,
             allowed_tools=permitted,
@@ -290,7 +307,16 @@ class Delegations:
         subagent_reports.queue_subagent(self.database, child.id, batch=parent.epoch)
         if args.get("run_in_background", True) is not False:
             return json.dumps({**self._view(parent, child), **lacks})
-        child = await self._waited(child, policy.subagent_wait_seconds)
+        return await self._await_child(parent, child, lacks, policy.subagent_wait_seconds)
+
+    async def _await_child(
+        self,
+        parent: tasks.Task,
+        child: tasks.Task,
+        lacks: dict[str, str],
+        wait_seconds: float,
+    ) -> str:
+        child = await self._waited(child, wait_seconds)
         if child.status == "waiting" and child.wait_reason != "children":
             return json.dumps(
                 {
@@ -435,11 +461,10 @@ def subagent_tools(
     offered: frozenset[str],
 ) -> frozenset[str]:
     """The tools a Subagent of `subagent_type` gets (`registry.subagent_tools`), given what
-    `parent` was `offered`, whether a paid quote covers its family and whether a command can run
-    (`_runs_commands`)."""
+    `parent` was `offered` and whether a command can run (`_runs_commands`)."""
+    del parent
     facts = ToolFacts(
         parent_offered=offered,
-        paid=bool(sales_quotes.accepted(database, parent)),
         runs_commands=_runs_commands(database),
         readonly=readonly,
     )
@@ -555,8 +580,8 @@ def _started(
         return "readonly must be true or false."
     if handed := _hands_off_code(prompt, offered):
         return handed
-    if readonly and subagent_type != "executor":
-        return "Only an executor is started readonly."
+    if readonly and subagent_type not in {"executor", "clone"}:
+        return "Only an executor or clone is started readonly."
     return subagent_type, description.strip(), prompt.strip(), readonly
 
 

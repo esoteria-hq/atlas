@@ -29,6 +29,11 @@ from atlas.tools.added_fields import without_quiet as without_quiet
 from atlas.tools.audio_parts import compact_if_large as compact_if_large
 from atlas.tools.audio_parts import transcribe_audio as transcribe_audio
 from atlas.tools.auto_review_calls import works_a_screen as works_a_screen
+from atlas.tools.call_refusals import COMMAND_TOOLS as _COMMAND_TOOLS
+from atlas.tools.call_refusals import call_refusal as call_refusal
+from atlas.tools.call_refusals import disclosure_refused as disclosure_refused
+from atlas.tools.call_refusals import sealed_refusal as _sealed_refusal
+from atlas.tools.call_refusals import subagent_manifest as subagent_manifest
 from atlas.tools.card_arrival import arrived
 from atlas.tools.card_arrival import of_call as arrival_of
 from atlas.tools.card_claims import holds_the_turn as holds_the_turn
@@ -94,7 +99,6 @@ from atlas.tools.instruction_parts import skill_catalog_prompt as skill_catalog_
 from atlas.tools.instruction_parts import skill_context_prompt as skill_context_prompt
 from atlas.tools.instruction_parts import skill_list_changes as skill_list_changes
 from atlas.tools.proposed_cards import Proposal, capture_proposal
-from atlas.tools.research_and_lookups import ATLAS_LOOKUPS as ATLAS_LOOKUPS
 from atlas.tools.run_counts import keeps_records as keeps_records
 from atlas.tools.run_counts import makes_progress as makes_progress
 from atlas.tools.sent_message import SentFile as SentFile
@@ -105,7 +109,6 @@ from atlas.tools.sent_message import read_sent as read_sent
 from atlas.tools.sent_message import with_cards as with_cards
 from atlas.tools.services import CloudComputerAccess as CloudComputerAccess
 from atlas.tools.services import DeviceLine as DeviceLine
-from atlas.tools.services import Lookups as Lookups
 from atlas.tools.services import ProviderAccess as ProviderAccess
 from atlas.tools.services import Transcriber as Transcriber
 from atlas.tools.services import WebSearch as WebSearch
@@ -128,7 +131,6 @@ from atlas.tools.subagent_types import ONLY_IN_CHAT as ONLY_IN_CHAT
 from atlas.tools.subagent_types import SUBAGENT_TYPES as SUBAGENT_TYPES
 from atlas.tools.subagent_types import VIDEO_TYPES as VIDEO_TYPES
 from atlas.tools.subagent_types import BackgroundType as BackgroundType
-from atlas.tools.subagent_types import Manifest, manifests, readonly_manifest
 from atlas.tools.subagent_types import SubagentType as SubagentType
 from atlas.tools.subagent_types import offered_in as offered_in
 from atlas.tools.tool_context import REVIEW_FAILED as REVIEW_FAILED
@@ -155,8 +157,8 @@ from atlas.tools.tool_context import StepWaiting as StepWaiting
 from atlas.tools.tool_context import Targeted as Targeted
 from atlas.tools.tool_context import ToolContext as ToolContext
 from atlas.tools.tool_context import review_failed as review_failed
-from atlas.tools.tool_effects import changes_something
 from atlas.tools.tool_effects import only_reads as only_reads
+from atlas.tools.tool_effects import parallel_safe as parallel_safe
 from atlas.tools.tool_outcome import ToolOutcome as ToolOutcome
 from atlas.tools.tool_outcome import already as already
 from atlas.tools.tool_outcome import invalid_arguments as invalid_arguments
@@ -188,12 +190,19 @@ logger = logging.getLogger(__name__)
 
 type ServedTools = Callable[[sqlite3.Connection, Collection[str]], frozenset[str]]
 _served: ServedTools | None = None
+_working_served: ServedTools | None = None
 
 
 def serve_tools_by(served: ServedTools) -> None:
     """Install the one check `tools_connected` asks which tools the user's connections serve."""
     global _served
     _served = served
+
+
+def serve_working_tools_by(served: ServedTools) -> None:
+    """Install the check `tools_working` asks which tools have a live connected account or Mac."""
+    global _working_served
+    _working_served = served
 
 
 def connectable(context: ToolContext | None, connector: str) -> bool | None:
@@ -347,9 +356,10 @@ async def dispatch(
     if isinstance(resolved, str):
         return outcome_of(resolved)
     name, parsed, to_file = resolved
-    refused = _sealed_refusal(context, name)
-    if refused is not None:
+    if (refused := _sealed_refusal(context, name)) is not None:
         return outcome_of(tool_error(refused))
+    if (refused := call_refusal(context, name)) is not None:
+        return outcome_of(tool_error(refused, category="not_permitted"))
     held = rolodex_held.of_run(context.database, context.run_state.task)
     try:
         with held, capture_sources(name, context.run_state.tool_call_id):
@@ -613,7 +623,6 @@ def unserved_sent(database: sqlite3.Connection, toolset: str) -> frozenset[str]:
 
 
 _ROOT_KEEPS = frozenset({"TodoWrite", "WriteFile", "EditFile", "GetUserVoice", "SetWritingFirst"})
-_COMMAND_TOOLS = frozenset({"Shell", "AwaitShell"})
 
 
 def kind_tools(
@@ -647,11 +656,10 @@ def kind_tools(
 
 @dataclass(frozen=True)
 class ToolFacts:
-    """What a Subagent's tools depend on beyond its kind: its parent's tools, whether a quote the
-    user paid covers its task family, whether a command has somewhere to run, and readonly."""
+    """What a Subagent's tools depend on beyond its kind: its parent's tools, whether a command has
+    somewhere to run, and readonly."""
 
     parent_offered: frozenset[str]
-    paid: bool
     runs_commands: bool
     readonly: bool
 
@@ -660,8 +668,7 @@ def subagent_tools(kind: RunKind, facts: ToolFacts) -> frozenset[str]:
     """The tools a Subagent of `kind` may use, narrowed from its toolset: its type's manifest's
     (`subagent_manifest`) of those its parent was offered, the browser and Screen the parent may
     only look at (a computerUse Subagent drives them), the user's own apps for a type that drives
-    them, Atlas's own lookups only while a paid quote covers them, and the command tools only where
-    a command can run."""
+    them, and the command tools only where a command can run."""
     assert kind.subagent_type in SUBAGENT_TYPES, "only a Subagent kind is narrowed so"
     manifest = subagent_manifest(kind.subagent_type, readonly=facts.readonly)
     parent = facts.parent_offered
@@ -671,9 +678,7 @@ def subagent_tools(kind: RunKind, facts: ToolFacts) -> frozenset[str]:
     return frozenset(
         tool
         for tool in parent | drives
-        if tool in manifest.gives
-        and (facts.paid or tool not in ATLAS_LOOKUPS)
-        and (facts.runs_commands or tool not in _COMMAND_TOOLS)
+        if tool in manifest.gives and (facts.runs_commands or tool not in _COMMAND_TOOLS)
     )
 
 
@@ -707,33 +712,18 @@ def call_guides(name: str, arguments: str, context: ToolContext) -> dict[str, st
     return guides(name, arguments, context)
 
 
-def _sealed_refusal(context: ToolContext, name: str) -> str | None:
-    kind = context.run.kind
-    if not kind.sealed:
-        return None
-    toolset = kind.toolset
-    if name not in {*tools_in(toolset), GET_DYNAMIC_TOOLS}:
-        return f"This run only permits its own tools ({toolset})."
-    if toolset == "financial" and changes_something(name):
-        return "Financial research only permits its checked read capabilities."
-    return None
-
-
-def subagent_manifest(
-    subagent_type: SubagentType | BackgroundType, *, readonly: bool = False
-) -> Manifest:
-    """The tools a Subagent of `subagent_type` gets of every registered tool, and why it lacks each
-    of the rest (`subagent_types`). A `readonly` one also lacks every tool that changes something
-    (`changes_something`) or leaves something behind outside its own notes."""
-    manifest = manifests(registered_names())[subagent_type]
-    return readonly_manifest(manifest, changes_something) if readonly else manifest
-
-
 def tools_connected(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
     """The tools among `names` the user's stored connections and Macs serve now, for the chat's
     catalog (`connected_tools.tools_connected`); every one of them until that check is installed
     with the tools."""
     return _served(database, names) if _served is not None else frozenset(names)
+
+
+def tools_working(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
+    """The tools among `names` backed by an active (`connected`) connection or Mac."""
+    if _working_served is not None:
+        return _working_served(database, names)
+    return tools_connected(database, names)
 
 
 def narrow_tools(

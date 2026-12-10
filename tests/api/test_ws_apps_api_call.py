@@ -113,9 +113,9 @@ def test_an_app_atlas_doesnt_know_names_those_it_does(fake_openai: FakeOpenAI, r
     assert result == {
         "error": "No app is called Snov. The apps: Attio, Close, folk, Streak, Copper, Nutshell,"
         " Hunter, Prospeo, RocketReach, Anymail Finder, Findymail, SignalHire, Tomba, Icypeas,"
-        " TheirStack, Store Leads, Coresignal, Monid, Treg, n8n, Calendly, Dropbox, Gamma, Canva,"
-        " Miro,"
-        " Atlassian, Asana, monday.com, ClickUp, Todoist, Airtable, Firecrawl, Mailgun, Exa,"
+        " Blitz, TheirStack, Store Leads, Coresignal, Monid, Treg, n8n, Calendly, Dropbox, Gamma,"
+        " Canva, Miro, Atlassian, Asana, monday.com, ClickUp, Todoist, Airtable, Firecrawl,"
+        " Mailgun, Exa,"
         " Apify, Bright Data, Microsoft Dataverse, AgentMail, Glean, Twilio,"
         " WhatsApp Business, Zoho CRM, Zoho Desk, Apollo, Clay, HubSpot,"
         " Salesforce, Pipedrive, Instantly, GitHub."
