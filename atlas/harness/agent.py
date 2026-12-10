@@ -25,6 +25,7 @@ from atlas.harness import (
     task_authority,
     task_endings,
 )
+from atlas.harness.audio_transport import audio_model_for, audio_transport_for
 from atlas.harness.auto_review_runs import RunReviews
 from atlas.harness.compression import Compressor
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver, RunControl
@@ -138,38 +139,22 @@ class Agent:
         reviewer_openai: AsyncOpenAI | None = None,
         one_offs: OneOffTasks | None = None,
     ) -> None:
-        self.owner = uuid.uuid4().hex
-        self.one_offs = one_offs or OneOffTasks()
-        self._own_one_offs = one_offs is None
+        self.owner, self.one_offs = uuid.uuid4().hex, one_offs or OneOffTasks()
+        self._own_one_offs, self._restarting = one_offs is None, False
         self._messages = RunMessages(connection, self.owner)
         self._reviews = RunReviews(
             connection, auto_review.reviewer(reviewer_openai, connection, clock=clock)
         )
         self._controls: dict[str, RunControl] = {}
-        self._restarting = False
         self._delegations = Delegations(
-            connection,
-            self.run,
-            lambda: clock().timestamp(),
-            self.stop_descendants,
-            self.steer,
+            connection, self.run, lambda: clock().timestamp(), self.stop_descendants, self.steer
         )
-        self._connection = connection
-        self._providers = providers
-        self._devices = devices
-        self._cloud_computer = cloud_computer
-        self._web = web
-        self._transcriber = transcriber
-        self._blitz = blitz
-        self._after_run = after_run
-        self._turn_ended = turn_ended
-        self._routine_control = routine_control
-        self._inspect_action = inspect_action
-        self._card_desk = card_desk
-        self._prepare_review = prepare_review
-        self._language_model = language_model
-        self._clock = clock
-        self._tool_answers = tool_answers
+        self._connection, self._providers, self._devices = connection, providers, devices
+        self._cloud_computer, self._web, self._transcriber = cloud_computer, web, transcriber
+        self._blitz, self._after_run, self._turn_ended = blitz, after_run, turn_ended
+        self._routine_control, self._inspect_action = routine_control, inspect_action
+        self._card_desk, self._prepare_review = card_desk, prepare_review
+        self._language_model, self._clock, self._tool_answers = language_model, clock, tool_answers
         self._transport = OpenAITransport(
             openai, model=language_model.model, profile=profile, database=connection, clock=clock
         )
@@ -493,12 +478,24 @@ class Agent:
             if not is_background
             else self._language_model.effort.background_run
         )
-        transport = video_transport_for(
-            task.subagent_type, profile=self._profile, database=self._connection, clock=self._clock
-        ) or (
-            self._bg_transport
-            if is_background and model == self._language_model.model
-            else self._transport_for(model)
+
+        use_bg = is_background and model == self._language_model.model
+        transport = (
+            video_transport_for(
+                task.subagent_type,
+                profile=self._profile,
+                database=self._connection,
+                clock=self._clock,
+            )
+            or audio_transport_for(
+                task.subagent_type,
+                lambda: self._bg_transport if use_bg else self._transport_for(model),
+                transcriber=self._transcriber,
+                profile=self._profile,
+                database=self._connection,
+                clock=self._clock,
+            )
+            or (self._bg_transport if use_bg else self._transport_for(model))
         )
         return run_turns(
             RunContext(
@@ -771,8 +768,8 @@ class Agent:
 
     def _model_of(self, subagent_type: str | None) -> str:
         default = self._language_model.model
-        if (video := video_model_for(subagent_type)) is not None:
-            return video
+        if (media := video_model_for(subagent_type) or audio_model_for(subagent_type)) is not None:
+            return media
         model = subagent_models().get(subagent_type, default) if subagent_type else default
         api = api_of(model)
         return model if api is GEMINI or api == api_of(default) or secret(api.key_name) else default

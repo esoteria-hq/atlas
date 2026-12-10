@@ -154,6 +154,16 @@ The shared base, then "## Your report" (the Status line and each file's check,
 - "If no video is attached, say so and stop."
 - **No Your cloud computer**: a video Subagent holds no tools.
 
+## listenAudio
+
+- "You are Atlas running as the listenAudio Subagent, under a parent agent." (a read-only audio
+  Subagent holds no tools, sibling to `watchVideo` and `videoReview`).
+- Keeps long transcripts and native audio listening isolated from the parent agent's main context
+  window; instructs timestamped quotes, speaker attribution, and audio cues (tone, music, sound)
+  when heard natively.
+- "If no audio or transcript is attached, say so and stop."
+- **No Your cloud computer**: an audio Subagent holds no tools.
+
 ## routineRun ("## Routine run")
 
 - "## Routine run", "a routine", "fresh Subagent".
