@@ -26,13 +26,13 @@ export function WorkAsks({ work }: { work: ExecutionCard }) {
   );
   return (
     <>
-      {work.stuck_reason && work.stuck_fix && (
+      {work.stuck && (
         <StuckCard
           work={work}
           task={work.task}
-          happened={work.stuck_by_atlas ? work.communication : null}
-          reason={work.stuck_reason}
-          fix={work.stuck_fix}
+          happened={work.stuck.by_atlas ? work.communication : null}
+          reason={work.stuck.reason}
+          fix={work.stuck.fix}
         />
       )}
       {forms.map((form) => (
@@ -109,7 +109,7 @@ function TaskWait({
   if (wait === "sign-in")
     return <StuckCard work={work} task={task} reason={(place) => place.signIn} fix="take_over" />;
   const own = ownWords(work, task);
-  const said = work.stuck_by_atlas && own === work.communication ? null : own;
+  const said = work.stuck?.by_atlas && own === work.communication ? null : own;
   return <StuckCard work={work} task={task} reason={said ?? waitWords(wait)} fix="continue" />;
 }
 

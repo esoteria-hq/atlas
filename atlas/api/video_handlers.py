@@ -7,15 +7,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas import provider_keys, video_models
-from atlas.api.contracts.registry_video import (
-    VIDEO_CHOOSE,
-    VIDEO_GET,
-    VIDEO_REMOVE_KEY,
-    VIDEO_REMOVE_SERVER,
-    VIDEO_SAVE_KEY,
-    VIDEO_SAVE_SERVER,
-    VIDEO_TEST_KEY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.video import (
     LocalVideoServerView,
@@ -32,7 +23,7 @@ from atlas.api.contracts.video import (
     VideoTestKeyParams,
     VideoView,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.integrations import video_providers
 from atlas.video_models import VideoModel
@@ -176,11 +167,39 @@ def _row(model: VideoModel) -> VideoModelView:
 
 
 VIDEO_ANSWERS = (
-    answered_by(VIDEO_GET, get),
-    answered_by(VIDEO_CHOOSE, choose),
-    answered_by(VIDEO_SAVE_KEY, save_key),
-    answered_by(VIDEO_TEST_KEY, test_key),
-    answered_by(VIDEO_REMOVE_KEY, remove_key),
-    answered_by(VIDEO_SAVE_SERVER, save_server),
-    answered_by(VIDEO_REMOVE_SERVER, remove_server),
+    rpc(
+        "video.get",
+        get,
+        "Cloud and local video understanding models, provider key status, and active model.",
+    ),
+    rpc(
+        "video.choose",
+        choose,
+        "Select the active video understanding model when its key or local server is ready.",
+    ),
+    rpc(
+        "video.save_key",
+        save_key,
+        "Verify a video provider key and save it sealed with your saved credentials.",
+    ),
+    rpc(
+        "video.test_key",
+        test_key,
+        "Test a typed or saved video provider key without modifying saved settings.",
+    ),
+    rpc(
+        "video.remove_key",
+        remove_key,
+        "Remove a saved video provider key and clear its active choice.",
+    ),
+    rpc(
+        "video.save_server",
+        save_server,
+        "Verify and save a local vision model server for video understanding.",
+    ),
+    rpc(
+        "video.remove_server",
+        remove_server,
+        "Remove the local video model server configuration and clear its active choice.",
+    ),
 )

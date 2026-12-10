@@ -22,17 +22,8 @@ from atlas.api.contracts.audio import (
     AudioView,
     LocalAudioServerView,
 )
-from atlas.api.contracts.registry_audio import (
-    AUDIO_CHOOSE,
-    AUDIO_GET,
-    AUDIO_REMOVE_KEY,
-    AUDIO_REMOVE_SERVER,
-    AUDIO_SAVE_KEY,
-    AUDIO_SAVE_SERVER,
-    AUDIO_TEST_KEY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.audio_models import AudioModel
 from atlas.integrations import audio_providers
@@ -175,11 +166,39 @@ def _row(model: AudioModel) -> AudioModelView:
 
 
 AUDIO_ANSWERS = (
-    answered_by(AUDIO_GET, get),
-    answered_by(AUDIO_CHOOSE, choose),
-    answered_by(AUDIO_SAVE_KEY, save_key),
-    answered_by(AUDIO_TEST_KEY, test_key),
-    answered_by(AUDIO_REMOVE_KEY, remove_key),
-    answered_by(AUDIO_SAVE_SERVER, save_server),
-    answered_by(AUDIO_REMOVE_SERVER, remove_server),
+    rpc(
+        "audio.get",
+        get,
+        "Cloud and local native audio models, provider key status, and active model.",
+    ),
+    rpc(
+        "audio.choose",
+        choose,
+        "Select the active audio understanding model when its key or local server is ready.",
+    ),
+    rpc(
+        "audio.save_key",
+        save_key,
+        "Verify an audio provider key and save it sealed with your saved credentials.",
+    ),
+    rpc(
+        "audio.test_key",
+        test_key,
+        "Test a typed or saved audio provider key without modifying saved settings.",
+    ),
+    rpc(
+        "audio.remove_key",
+        remove_key,
+        "Remove a saved audio provider key and clear its active choice.",
+    ),
+    rpc(
+        "audio.save_server",
+        save_server,
+        "Verify and save a local model server for audio understanding.",
+    ),
+    rpc(
+        "audio.remove_server",
+        remove_server,
+        "Remove the local audio model server configuration and clear its active choice.",
+    ),
 )

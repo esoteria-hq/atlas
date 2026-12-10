@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type {
   ApprovalCard,
   AskedQuestion,
+  CardLifecycle,
   HistoryToolStep,
   SecureForm,
   TaskView,
@@ -26,13 +27,15 @@ const HELD: ApprovalCard = {
   account: "Northwind Linear",
   summary: "Make a Linear issue: Acme needs SSO before signing",
   heading: "Allow Atlas to create the Linear issue Acme needs SSO before signing?",
-  email: null,
+  body: {
+    kind: "tool.action",
+    tool_action: {
+      app: "Linear",
+      lines: [{ label: "Title", value: "Acme needs SSO before signing" }],
+    },
+  },
   yes_word: "Allow once",
   always_allow: true,
-  tool_action: {
-    app: "Linear",
-    lines: [{ label: "Title", value: "Acme needs SSO before signing" }],
-  },
 };
 
 const TEXT: ApprovalCard = {
@@ -41,16 +44,18 @@ const TEXT: ApprovalCard = {
   kind: "imessage.send",
   account: "Rowan's MacBook Pro",
   summary: "Text to Sam Ortiz",
-  email: null,
-  always_allow: true,
-  text_message: {
-    mac: "Rowan's MacBook Pro",
-    to: "Sam Ortiz",
-    group: false,
-    people: ["+15551234567"],
-    replying_to: null,
-    text: "On my way",
+  body: {
+    kind: "imessage.send",
+    text_message: {
+      mac: "Rowan's MacBook Pro",
+      to: "Sam Ortiz",
+      group: false,
+      people: ["+15551234567"],
+      replying_to: null,
+      text: "On my way",
+    },
   },
+  always_allow: true,
 };
 
 const RULE = "Updating opportunity stages in Salesforce";
@@ -62,14 +67,16 @@ const REVIEWED: ApprovalCard = {
   account: "Salesforce",
   summary: "Move Acme to Negotiation",
   heading: "Allow Atlas to make changes in Salesforce?",
-  tool_action: null,
-  auto_review: {
-    reason: "Nobody asked to move Acme.",
-    rule: RULE,
-    review_failed: false,
-    why_failed: null,
-    app: "Salesforce",
-    lines: [{ label: "Stage", value: "Negotiation" }],
+  body: {
+    kind: "auto_review.action",
+    auto_review: {
+      reason: "Nobody asked to move Acme.",
+      rule: RULE,
+      review_failed: false,
+      why_failed: null,
+      app: "Salesforce",
+      lines: [{ label: "Stage", value: "Negotiation" }],
+    },
   },
 };
 
@@ -78,6 +85,13 @@ async function settledInChat(card: ApprovalCard, settled: Partial<ApprovalCard>,
   if (kept) engine.kept.set(card.id, kept);
   const { opened, region } = await settledIn(engine, card, settled);
   return { ...opened, engine, region, shown: within(region) };
+}
+
+function withSettled(card: ApprovalCard, settled: Partial<ApprovalCard>): ApprovalCard {
+  const status = settled.status ?? card.status;
+  const lifecycle =
+    settled.lifecycle ?? (settled.status ? ({ status } as CardLifecycle) : card.lifecycle);
+  return { ...structuredClone(card), ...settled, status, lifecycle };
 }
 
 async function settledIn(engine: FakeEngine, card: ApprovalCard, settled: Partial<ApprovalCard>) {
@@ -92,7 +106,7 @@ async function settledIn(engine: FakeEngine, card: ApprovalCard, settled: Partia
   });
   await screen.findByRole("region", { name: cardOf(card.summary) });
   await engineDoes(() => {
-    const now = { ...structuredClone(card), session_id: run.sessionId, ...settled };
+    const now = withSettled({ ...structuredClone(card), session_id: run.sessionId }, settled);
     engine.cards.set(card.id, now);
     engine.publish(run.sessionId, "approval.update", { card: structuredClone(now) });
   });
@@ -122,8 +136,18 @@ describe("a settled approval card in a chat", () => {
   it.each([
     ["Allowed once", "success", HELD, { status: "sent" }],
     ["Allowed", "success", { ...HELD, always_allow: false, yes_word: "Allow" }, { status: "sent" }],
-    ["Always allowed", "success", HELD, { status: "sent", always_allowed: true }],
-    ["Denied", "quiet", HELD, { status: "dismissed", decided_by: "pressed" }],
+    [
+      "Always allowed",
+      "success",
+      HELD,
+      { status: "sent", lifecycle: { status: "sent", always_allowed: true } },
+    ],
+    [
+      "Denied",
+      "quiet",
+      HELD,
+      { status: "dismissed", lifecycle: { status: "dismissed", decided_by: "pressed" } },
+    ],
     ["Expired", "quiet", HELD, { status: "dismissed" }, EXPIRED],
     ["Cancelled by your new message", "quiet", HELD, { status: "dismissed" }, CANCELLED],
     ["Sent", "success", EMAIL, { status: "sent" }],
@@ -134,23 +158,53 @@ describe("a settled approval card in a chat", () => {
       TEXT,
       {
         status: "failed",
-        stuck: false,
-        problem: "Messages refused it.",
+        lifecycle: { status: "failed", stuck: false, problem: "Messages refused it." },
         allowed_recipient_outcome: "not_sent",
       },
     ],
-    ["Dismissed", "quiet", EMAIL, { status: "dismissed", decided_by: "pressed" }],
-    ["Saved", "success", EMAIL, { status: "dismissed", decided_by: "pressed" }, SAVED],
+    [
+      "Dismissed",
+      "quiet",
+      EMAIL,
+      { status: "dismissed", lifecycle: { status: "dismissed", decided_by: "pressed" } },
+    ],
+    [
+      "Saved",
+      "success",
+      EMAIL,
+      { status: "dismissed", lifecycle: { status: "dismissed", decided_by: "pressed" } },
+      SAVED,
+    ],
     [
       "Didn't send",
       "failure",
       EMAIL,
-      { status: "failed", stuck: false, problem: "Gmail refused it." },
+      {
+        status: "failed",
+        lifecycle: { status: "failed", stuck: false, problem: "Gmail refused it." },
+      },
     ],
     [
       "Booked",
       "success",
-      { ...HELD, kind: "calendar.change", tool_action: null, yes_word: "Book" },
+      {
+        ...HELD,
+        kind: "calendar.change",
+        body: {
+          kind: "calendar.change",
+          calendar: {
+            action: "create",
+            title: "Intro call",
+            start: "2026-10-15T15:00:00+00:00",
+            end: "2026-10-15T15:30:00+00:00",
+            attendees: ["priya@acme.com"],
+            location: "",
+            description: "",
+            response: null,
+          },
+        },
+        yes_word: "Book",
+      } as ApprovalCard,
       { status: "sent" },
     ],
   ] as const)("shrinks to %s (%s)", async (pill, tone, card, settled, kept?: Kept) => {
@@ -179,19 +233,26 @@ describe("a settled approval card in a chat", () => {
 
     const region = await screen.findByRole("region", { name: cardOf(held.summary) });
     expect((await outcomeOf(within(region))).pill).toBe("Denied");
-    expect(engine.cards.get(held.id)?.decided_by).toBe("pressed");
+    const decided = engine.cards.get(held.id);
+    expect(decided?.lifecycle.status === "dismissed" ? decided.lifecycle.decided_by : null).toBe(
+      "pressed",
+    );
   });
 
   it.each([
     ["Sent", EMAIL, { status: "sent" }],
-    ["Denied", HELD, { status: "dismissed", decided_by: "pressed" }],
+    [
+      "Denied",
+      HELD,
+      { status: "dismissed", lifecycle: { status: "dismissed", decided_by: "pressed" } },
+    ],
   ] as const)(
     "from an engine older than its outcome still shrinks to %s, worked out as it was",
     async (pill, card, settled) => {
       const engine = new FakeEngine();
       engine.sendsOutcome = false;
       const shown = within((await settledIn(engine, card, settled)).region);
-      const sent = { ...card, ...settled };
+      const sent = withSettled(card, settled);
 
       const outcome = await outcomeOf(shown);
       expect(outcome.pill).toBe(pill);
@@ -209,7 +270,9 @@ describe("a settled approval card in a chat", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
 
     await user.click(toggle);
-    expect(shown.getByRole("heading", { name: HELD.heading })).toBeVisible();
+    expect(
+      shown.getByRole("heading", HELD.heading !== undefined ? { name: HELD.heading } : undefined),
+    ).toBeVisible();
     expect(shown.queryByRole("button", { name: "Allow once" })).toBeNull();
     expect(shown.queryByRole("button", { name: "Deny" })).toBeNull();
 
@@ -219,10 +282,10 @@ describe("a settled approval card in a chat", () => {
 
   it("keeps Open in its app on the line, a follow-up key with the card still shut", async () => {
     const link = "https://mail.google.com/mail/u/0/#all/thread-1";
-    const { shown } = await settledInChat(
-      { ...EMAIL, link_app: "Gmail" },
-      { status: "sent", link },
-    );
+    const { shown } = await settledInChat(EMAIL, {
+      status: "sent",
+      lifecycle: { status: "sent", link, link_app: "Gmail" },
+    });
 
     expect(shown.getByRole("link", { name: "Open in Gmail" })).toHaveAttribute("href", link);
     expect(shown.queryByRole("heading")).toBeNull();
@@ -230,7 +293,7 @@ describe("a settled approval card in a chat", () => {
 
   it.each([
     ["sending", { status: "sending" }],
-    ["checking", { status: "unknown", checking: true }],
+    ["checking", { status: "unknown", lifecycle: { status: "unknown", checking: true } }],
   ] as const)("stays whole while %s", async (_state, settled) => {
     const { engine, shown } = await settledInChat(EMAIL, settled);
     expect(shown.getByRole("heading")).toBeVisible();
@@ -241,10 +304,10 @@ describe("a settled approval card in a chat", () => {
 
   it("opened once sent, shows no raw receipt id: Open in its app when it has a link", async () => {
     const link = "https://mail.google.com/mail/u/0/#all/thread-1";
-    const { user, region, shown } = await settledInChat(
-      { ...EMAIL, link_app: "Gmail" },
-      { status: "sent", link, result_id: "seeded-message" },
-    );
+    const { user, region, shown } = await settledInChat(EMAIL, {
+      status: "sent",
+      lifecycle: { status: "sent", link, link_app: "Gmail", result_id: "seeded-message" },
+    });
 
     await user.click(shown.getByRole("button", { name: "Show the card" }));
 
@@ -259,7 +322,7 @@ describe("a settled approval card in a chat", () => {
   it("opened once sent with no link, shows nothing in the receipt's place", async () => {
     const { user, region, shown } = await settledInChat(HELD, {
       status: "sent",
-      result_id: "seeded-message",
+      lifecycle: { status: "sent", result_id: "seeded-message" },
     });
 
     await user.click(shown.getByRole("button", { name: "Show the card" }));
@@ -281,14 +344,19 @@ describe("a settled approval card in a chat", () => {
 
     await user.click(shown.getByRole("button", { name: "Show the card" }));
 
-    expect(shown.getByRole("heading", { name: REVIEWED.heading })).toBeVisible();
+    expect(
+      shown.getByRole(
+        "heading",
+        REVIEWED.heading !== undefined ? { name: REVIEWED.heading } : undefined,
+      ),
+    ).toBeVisible();
     expect(shown.queryByRole("region", { name: cardOf(/Allow rules/) })).toBeNull();
   });
 
   it("an Auto Review card always allowed opens with the rule it added", async () => {
     const { user, shown } = await settledInChat(REVIEWED, {
       status: "sent",
-      always_allowed: true,
+      lifecycle: { status: "sent", always_allowed: true },
     });
 
     await user.click(shown.getByRole("button", { name: "Show the card" }));
@@ -301,8 +369,7 @@ describe("a settled approval card in a chat", () => {
   it("stays whole while stuck, with Try again", async () => {
     const { shown, region, user } = await settledInChat(EMAIL, {
       status: "failed",
-      stuck: true,
-      problem: "Gmail refused it.",
+      lifecycle: { status: "failed", stuck: true, problem: "Gmail refused it." },
     });
     expect(shown.getByRole("button", { name: /^(Connect|Reconnect) / })).toBeVisible();
     expect(await moreItems(user, region)).toEqual(["Try again"]);

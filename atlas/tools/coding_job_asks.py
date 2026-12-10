@@ -112,9 +112,9 @@ def without_a_model(
     for Atlas's coding agent now (on a subscription with no key); None for a coding agent it
     doesn't serve, or when it can."""
     del on_the_mac
-    if not is_relayed(agent) or context.coding_wire is None:
+    if not is_relayed(agent) or context.services.coding_wire is None:
         return None
-    wire = context.coding_wire(True)
+    wire = context.services.coding_wire(True)
     return tool_error(f"{nothing} {wire.said}") if isinstance(wire, NoModel) else None
 
 
@@ -142,7 +142,7 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
     named = coding_attachments.named(args)
     if isinstance(named, str):
         return named
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return tool_error("A follow-up needs a task to belong to.")
     attachments = await coding_attachments.handed(*named, context)
@@ -162,7 +162,11 @@ async def reply(args: JsonObject, context: ToolContext) -> str:
             context.database, job_id=job.job_id, task_id=task.id, now=now
         )
     saved = saved_secrets(context) if job.secret_names else {}
-    wire = context.coding_wire(True) if context.coding_wire is not None else "responses"
+    wire = (
+        context.services.coding_wire(True)
+        if context.services.coding_wire is not None
+        else "responses"
+    )
     relay_wire = "messages" if wire == "messages" else "responses"
     follow_up = FollowUp(
         prompt,

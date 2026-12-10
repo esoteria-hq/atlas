@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import type { GrantState } from "../../../preload/bridge";
-import { useSources } from "../../api/sources";
+import { useAccountApi } from "../../api/engine-account";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -47,7 +47,7 @@ export function MacPermissions() {
   });
   const accessibility = useAccessibility();
   const privacy = useGlancePrivacy(glances !== null);
-  const sources = useSources();
+  const account = useAccountApi();
   const offline = useOffline();
   const [entry, setEntry] = useState("");
   const [askingClear, setAskingClear] = useState(false);
@@ -84,7 +84,7 @@ export function MacPermissions() {
 
   const clearHistory = async () => {
     setClearing(true);
-    const done = await attempt(sources.clearGlances());
+    const done = await attempt(account.clearGlances());
     setClearing(false);
     if (!done.ok) {
       toast("Atlas couldn't clear Glances history right now. Try again in a moment.");

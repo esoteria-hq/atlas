@@ -204,8 +204,7 @@ describe("a result card", () => {
       {
         title: "Atlas can't read the pilot thread",
         needs_you: true,
-        stuck_reason: "Gmail stopped letting Atlas read the thread.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "Gmail stopped letting Atlas read the thread." },
         worth,
       },
       { status: "failed" },
@@ -231,9 +230,11 @@ describe("a result card", () => {
       {
         title: "HubSpot stopped letting Atlas in",
         needs_you: true,
-        stuck_reason: "HubSpot no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: "hubspot",
+        stuck: {
+          fix: "connect",
+          reason: "HubSpot no longer accepts Atlas's sign-in.",
+          connector: "hubspot",
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );
@@ -267,9 +268,17 @@ describe("a stuck card", () => {
       {
         title: "The pipeline read is stuck",
         needs_you: true,
-        stuck_reason: "Atlas couldn't read HubSpot's deals: HubSpot timed out three times.",
-        stuck_fix: fix,
-        stuck_connector: fix === "connect" ? "google" : null,
+        stuck:
+          fix === "connect"
+            ? {
+                fix: "connect",
+                reason: "Atlas couldn't read HubSpot's deals: HubSpot timed out three times.",
+                connector: "google",
+              }
+            : {
+                fix,
+                reason: "Atlas couldn't read HubSpot's deals: HubSpot timed out three times.",
+              },
       },
       {
         status: "waiting",
@@ -505,7 +514,7 @@ describe("an approval card a routine prepared", () => {
       title: "Three deals went quiet",
       reviews: [draft],
     });
-    work.set_aside_until = Date.now() / 1000 + 3600;
+    work.disposition = { kind: "set_aside", until: Date.now() / 1000 + 3600 };
     const { user } = await openMainWindow({ engine });
     await railTo(user, /^Needs you/);
     const shown = await card(PRICING_DRAFT.summary);
@@ -567,8 +576,7 @@ describe("Approvals", () => {
       {
         title: "The pipeline read is stuck",
         needs_you: true,
-        stuck_reason: "HubSpot timed out.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "HubSpot timed out." },
       },
       { status: "waiting", wait_reason: "try-again" },
     );
@@ -627,8 +635,7 @@ describe("Approvals", () => {
       {
         title: "The pipeline read is stuck",
         needs_you: true,
-        stuck_reason: "HubSpot timed out.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "HubSpot timed out." },
       },
       { status: "waiting", wait_reason: "answer" },
     );
@@ -661,16 +668,18 @@ describe("Approvals", () => {
       id: "invite",
       kind: "calendar.change",
       summary: "Invite priya@acme.com",
-      email: null,
-      calendar: {
-        action: "create",
-        title: "Acme pilot",
-        start: "2026-10-20T15:00:00",
-        end: "2026-10-20T15:30:00",
-        attendees: ["priya@acme.com"],
-        location: "",
-        description: "",
-        response: null,
+      body: {
+        kind: "calendar.change",
+        calendar: {
+          action: "create",
+          title: "Acme pilot",
+          start: "2026-10-20T15:00:00",
+          end: "2026-10-20T15:30:00",
+          attendees: ["priya@acme.com"],
+          location: "",
+          description: "",
+          response: null,
+        },
       },
     });
     const { user } = await openMainWindow({ engine });
@@ -692,16 +701,21 @@ describe("an approval card's body", () => {
   it("says what to know before its yes in grey, never the warning colour, and a plain fact plainly", async () => {
     const engine = new FakeEngine();
     const note = waiting("c-note");
+    if (note.body.kind !== "notes.append") throw new Error("c-note must be notes.append");
     engine.waiting({
       ...note,
-      note: note.note && { ...note.note, shared: false },
+      body: { kind: "notes.append", note: { ...note.body.note, shared: false } },
     });
     const slackCard = waiting("c-slack");
+    if (slackCard.body.kind !== "slack.send") throw new Error("c-slack must be slack.send");
     engine.waiting({
       ...slackCard,
-      slack: slackCard.slack && {
-        ...slackCard.slack,
-        warnings: ["Notifies everyone in #deals"],
+      body: {
+        kind: "slack.send",
+        slack: {
+          ...slackCard.body.slack,
+          warnings: ["Notifies everyone in #deals"],
+        },
       },
     });
     const { user } = await openMainWindow({ engine });

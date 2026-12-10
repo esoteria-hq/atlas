@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { TrailUndo } from "../../../contract/generated";
 import { answerOf } from "../../api";
 import { useEngine } from "../../api/engine-context";
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import { Icon } from "../../components/icon";
 import { Markdown } from "../../components/markdown";
 import { Button } from "../../components/ui/button";
@@ -15,10 +15,10 @@ import { useLinks } from "../shell/links";
 import { byAtlasItself, byWords } from "./trail-words";
 import { FinancialLine, WorthLine } from "../approvals";
 
-function kindOf(record: TrailRecord): string {
-  if (record.worth === "answer" && !record.out) return "Answer";
-  if (!record.out) return "Done for you";
-  if (record.from?.startsWith("calendar")) return "Booked in your name";
+function kindOf(record: TrailEntry): string {
+  if (record.value?.worth === "answer" && !record.flags?.out) return "Answer";
+  if (!record.flags?.out) return "Done for you";
+  if (record.display?.from?.startsWith("calendar")) return "Booked in your name";
   return "Sent in your name";
 }
 
@@ -32,9 +32,17 @@ const LEADS: Record<string, string> = {
   settings: "Open Settings",
 };
 
-export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose: () => void }) {
+export function TrailReceipt({ record, onClose }: { record: TrailEntry; onClose: () => void }) {
   const links = useLinks();
-  const by = byWords(record.by);
+  const byValue = record.attribution?.by;
+  const by = byWords(byValue);
+  const link = record.display?.link;
+  const sent = record.receipt?.sent;
+  const opens = record.receipt?.opens;
+  const changed = record.receipt?.changed;
+  const worth = record.value?.worth;
+  const financial = record.value?.financial;
+  const undo = record.attribution?.undo;
   const zone = useRepZone();
   const when = record.at
     ? `${dateIn(new Date(record.at), zone, {
@@ -74,72 +82,68 @@ export function TrailReceipt({ record, onClose }: { record: TrailRecord; onClose
         {by && (
           <>
             <dt>Authorized by</dt>
-            <dd className={byAtlasItself(record.by) ? "font-medium" : undefined}>{by}</dd>
+            <dd className={byAtlasItself(byValue) ? "font-medium" : undefined}>{by}</dd>
           </>
         )}
-        {record.sent?.to && record.sent.to.length > 0 && (
+        {sent?.to && sent.to.length > 0 && (
           <>
             <dt>To</dt>
-            <dd>{record.sent.to.join(", ")}</dd>
+            <dd>{sent.to.join(", ")}</dd>
           </>
         )}
-        {record.changed && record.changed.length > 0 && (
+        {changed && changed.length > 0 && (
           <>
             <dt>Also changed</dt>
-            <dd>{record.changed.join(", ")}</dd>
+            <dd>{changed.join(", ")}</dd>
           </>
         )}
-        {record.detail && (
+        {record.display?.detail && (
           <>
             <dt>About</dt>
-            <dd>{record.detail}</dd>
+            <dd>{record.display.detail}</dd>
           </>
         )}
       </dl>
-      {record.financial ? (
-        <FinancialLine value={record.financial} />
+      {financial ? (
+        <FinancialLine value={financial} />
       ) : (
-        typeof record.worth === "object" && <WorthLine worth={record.worth} />
+        typeof worth === "object" && <WorthLine worth={worth} />
       )}
-      {record.worth === "answer" && (
+      {worth === "answer" && (
         <p className="m-0 rounded-[10px] bg-paper px-3 py-2 text-meta text-ink-3">
           An answer: it counts in the month's answers, with no dollar.
         </p>
       )}
-      {record.sent && (
+      {sent && (
         <div className="flex flex-col gap-1.5 rounded-[10px] bg-paper px-4 py-3">
-          {record.sent.subject && <b className="font-medium text-ink">{record.sent.subject}</b>}
-          {record.out ? (
-            <SentWords body={record.sent.body} />
+          {sent.subject && <b className="font-medium text-ink">{sent.subject}</b>}
+          {record.flags?.out ? (
+            <SentWords body={sent.body} />
           ) : (
             <div className="text-ink-2">
-              <Markdown text={record.sent.body} />
+              <Markdown text={sent.body} />
             </div>
           )}
         </div>
       )}
-      {record.opens && (
+      {opens && (
         <a
-          href={record.opens.url}
+          href={opens.url}
           target="_blank"
           rel="noreferrer"
           className="w-fit text-meta text-ink underline underline-offset-[3px]"
         >
-          Open in {record.opens.app}
+          Open in {opens.app}
         </a>
       )}
-      {record.link && links.leads(record.link) && (
+      {link && links.leads(link) && (
         <div>
-          <Button
-            variant="quiet"
-            size="sm"
-            onClick={() => record.link && links.follow(record.link)}
-          >
-            {LEADS[record.link.to] ?? "Open it"}
+          <Button variant="quiet" size="sm" onClick={() => links.follow(link)}>
+            {LEADS[link.to] ?? "Open it"}
           </Button>
         </div>
       )}
-      {record.undo && <UndoKey id={record.id} undo={record.undo} />}
+      {undo && <UndoKey id={record.id} undo={undo} />}
     </article>
   );
 }

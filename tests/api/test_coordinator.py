@@ -597,7 +597,7 @@ def test_the_coordinator_raises_a_checks_stuck_card_on_approvals_when_worth_aski
 
     _until(lambda: [card["id"] for card in _shown(rpc)] == [task_id])
     [card] = _shown(rpc)
-    assert (card["stuck_fix"], card["needs_you"]) == ("try_again", True)
+    assert (card["stuck"]["fix"], card["needs_you"]) == ("try_again", True)
     assert _not_on_routines(rpc, routine_id)
 
 

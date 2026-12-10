@@ -1,12 +1,5 @@
 """Authenticated desktop access to the product skill catalog and personal packages."""
 
-from atlas.api.contracts.registry_skills import (
-    SKILL_ENABLE,
-    SKILL_IMPORT,
-    SKILL_LIST,
-    SKILL_READ,
-    SKILL_REMOVE,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.skills import (
     SkillChangeResult,
@@ -17,9 +10,10 @@ from atlas.api.contracts.skills import (
     SkillParams,
     SkillReadParams,
     SkillReadResult,
+    SkillRemoveParams,
     SkillView,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.routines import Connection
 from atlas.api.rpc_errors import RpcError
 from atlas.skills import catalog, management
@@ -74,9 +68,14 @@ async def remove(_: Connection, params: SkillParams) -> SkillChangeResult:
 
 
 SKILL_ANSWERS = (
-    answered_by(SKILL_LIST, listing),
-    answered_by(SKILL_READ, read),
-    answered_by(SKILL_ENABLE, enable),
-    answered_by(SKILL_IMPORT, import_package),
-    answered_by(SKILL_REMOVE, remove),
+    rpc("skill.list", listing, "List product skills."),
+    rpc("skill.read", read, "Inspect a skill."),
+    rpc("skill.enable", enable, "Enable or disable a skill."),
+    rpc("skill.import", import_package, "Import a personal skill package."),
+    rpc(
+        "skill.remove",
+        remove,
+        "Remove a personal skill or disable a bundled one.",
+        params=SkillRemoveParams,
+    ),
 )

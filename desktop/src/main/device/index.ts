@@ -145,16 +145,20 @@ export async function startDeviceLine({
                   arch: process.arch,
                 })
               : macJobBox({ ...jobBoxPlaces, temp: realpathSync(tmpdir()) }),
-          skills: codingSkillsFolder({
-            packaged: app.isPackaged,
-            resources: process.resourcesPath,
-            app: app.getAppPath(),
-          }),
-          pushes: join(app.getPath("userData"), "coding-job-pushes"),
-          stop: stopTree(process.platform),
-          engine: () => readConnection()?.serverUrl ?? null,
+          paths: {
+            skills: codingSkillsFolder({
+              packaged: app.isPackaged,
+              resources: process.resourcesPath,
+              app: app.getAppPath(),
+            }),
+            pushes: join(app.getPath("userData"), "coding-job-pushes"),
+          },
+          host: {
+            stop: stopTree(process.platform),
+            engine: () => readConnection()?.serverUrl ?? null,
+            openFolder: async (folder) => (await shell.openPath(folder)) === "",
+          },
           offLimits: offLimitsToJobs,
-          openFolder: async (folder) => (await shell.openPath(folder)) === "",
           ended: (job) => line.codingJobEnded(job),
         })
       : undefined;

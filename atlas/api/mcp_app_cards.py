@@ -25,9 +25,8 @@ from atlas.api.contracts.mcp_apps import (
     McpAppListResult,
     McpAppPage,
 )
-from atlas.api.contracts.registry_custom_mcp import MCP_APP_CALL_TOOL, MCP_APP_LIST
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.connections import custom_mcp as live
 from atlas.integrations import mcp
@@ -163,6 +162,14 @@ async def _call(
 
 
 MCP_APP_ANSWERS = (
-    answered_by(MCP_APP_LIST, listing),
-    answered_by(MCP_APP_CALL_TOOL, call_tool),
+    rpc("mcp_app.list", listing, "A chat's MCP App cards, oldest first."),
+    rpc(
+        "mcp_app.call_tool",
+        call_tool,
+        (
+            "A tool call an MCP App card makes: run only after the user's click in it, only a"
+            " tool of its connection whose effect Atlas reads as a read; anything else is"
+            " refused with words to ask Atlas in the chat."
+        ),
+    ),
 )

@@ -108,7 +108,7 @@ The Settings page and its sections, the Vault's contact details and the Account'
   every entry newest first, "Testing grant", when, "+$1,000.00", a hold "−", a charge unsigned as
   its hold already took it; amounts are millionths of a dollar, written by `lib/dollars.ts`).
   Account (`AccountTab.tsx`): a header with the user's initials, name and email (the mailbox, else
-  the account's) over Name, plain text edited where it stands (`sources.renameRep`, Enter or
+  the account's) over Name, plain text edited where it stands (`AccountApi.renameRep`, Enter or
   leaving saves, Escape keeps the old one), and Email, each value beside its label; on the website
   only, Notifications, the browser's own while Atlas's tab is open, allowed from the user's click
   (`window.atlas.browserAlerts`); the Atlas mailboxes from `atlas_mailbox.list`

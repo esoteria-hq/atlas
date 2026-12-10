@@ -249,7 +249,7 @@ async function helperSigningIn(human_control?: TaskView["human_control"]) {
       session_id: "helper-session",
       instruction: "Read LinkedIn profiles",
       wait_reason: "sign-in",
-      human_control,
+      ...(human_control !== undefined ? { human_control } : {}),
       started_by: "research-call",
     }),
   );

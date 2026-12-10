@@ -3164,7 +3164,7 @@
           "default": null,
           "title": "Length"
         },
-        "type": {
+        "media_type": {
           "anyOf": [
             {
               "maxLength": 200,
@@ -3175,7 +3175,7 @@
             }
           ],
           "default": null,
-          "title": "Type"
+          "title": "Media Type"
         },
         "url": {
           "maxLength": 2048,

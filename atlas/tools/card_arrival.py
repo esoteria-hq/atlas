@@ -79,7 +79,7 @@ def _reason_to_be_quiet(today: date) -> bool:
 
 
 def _never_quiet(context: ToolContext) -> Never | None:
-    task = context.task
+    task = context.run_state.task
     owner = execution_cards.owning_card(context.database, task.id) if task else None
     if owner is None:
         return None
@@ -127,11 +127,11 @@ def keep_for_call(context: ToolContext, arrival: Arrival | None) -> Kept:
     """Keep how a card tool's call said its card arrives on the Atlas card its work belongs to, once
     a card the call made waits for the user (`keep`). A card that went now, was refused or went back
     to a Subagent waits on nobody, so nothing is kept for it ("nothing")."""
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return "nothing"
     database = context.database
-    made = approvals.cards_of_call(database, context.session_id, context.tool_call_id)
+    made = approvals.cards_of_call(database, context.session_id, context.run_state.tool_call_id)
     if not any(card.status == "pending" for card in made):
         return "nothing"
     owner = execution_cards.owning_card(database, task.id)

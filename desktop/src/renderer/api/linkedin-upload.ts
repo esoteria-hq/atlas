@@ -1,18 +1,16 @@
 // LinkedIn's connections file, sent to the engine in parts of at most `PART_ROWS` connections.
-import { answerOf } from "../../shared/engine-client";
+import { answerOf, type EngineClient } from "../../shared/engine-client";
 import type { RolodexUploadLinkedinResult } from "../../contract/generated";
-import type { LinkedInFile, LinkedInRead, Refused } from "./connectors";
+import type { ConnectorsApi, LinkedInFile, LinkedInRead, Refused } from "./connectors";
 import { NotAZip, textInZip } from "../lib/zip";
-import type { EngineClient } from "../../shared/engine-client";
 import { refusedOr } from "./csv-upload";
-import type { AtlasSources } from "./sources";
 
 export type LinkedInUpload = "addLinkedInConnections" | "waysIn";
 
 export const PART_ROWS = 1000;
 const CONNECTIONS = "Connections.csv";
 
-export function linkedInSources(engine: EngineClient): Pick<AtlasSources, LinkedInUpload> {
+export function linkedInSources(engine: EngineClient): Pick<ConnectorsApi, LinkedInUpload> {
   return {
     addLinkedInConnections: async (file): Promise<LinkedInRead | Refused> => {
       const found = await connectionsFile(file);

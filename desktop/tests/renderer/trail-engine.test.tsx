@@ -570,7 +570,7 @@ describe("What Atlas did, from the engine", () => {
       ...records(),
     ];
     engine.publish("s-acme", "approval.update", {
-      card: { ...structuredClone(PRICING_DRAFT), status: "sent" },
+      card: { ...structuredClone(PRICING_DRAFT), status: "sent", lifecycle: { status: "sent" } },
     });
 
     expect(

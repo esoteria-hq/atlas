@@ -91,7 +91,7 @@ def test_deleting_a_chat_mid_work_settles_its_quote_and_its_lookups_still_count(
 
     assert charges(rpc) == [200_000]
     assert (balance["held_micro_usd"], balance["available_micro_usd"]) == (0, GRANT - 200_000)
-    assert "more than the 2 left of your share" in later["quote"]["held_back"]
+    assert "more than the 2 left of your share" in later["body"]["quote"]["held_back"]
 
 
 def test_a_chat_deleted_while_its_mailbox_order_is_unknown_still_has_it_found_and_settled(

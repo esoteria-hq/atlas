@@ -2,7 +2,7 @@
 
 Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" card, the Auto Review card, a connector page's permission levels and draft modes, and `auto_review.numbers`. Moved from `atlas/api/AGENTS.md`.
 
-- Settings → Auto-review is `auto_review_handlers.py` (`registry_auto_review.py`): `auto_review.read`
+- Settings → Auto-review is `auto_review_handlers.py`: `auto_review.read`
   answers the user's Auto Review rules in two lists, Allow automatically and Ask first, each
   oldest first with its source (`settings`, `card`, `chat`, `draft_card`), where its words came
   from (`text_source`: `USER_TYPED`, `SERVER_PROPOSAL` from Always allow, `RECIPIENTS_RULE`
@@ -54,7 +54,7 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
   (spoken: `NEEDS_A_CLICK`), and refused with nothing changed on a card that waits, was decided,
   isn't a chat's, has no rule or finds Allow automatically full.
 
-- A connector page's actions are `permission_level_handlers.py` (`registry_permission_levels.py`):
+- A connector page's actions are `permission_level_handlers.py`:
   `permission_levels.read` answers the account's actions (`atlas.tools.connector_actions`), each
   with its toggle, level (`always_allow`, `auto_review`, `needs_approval`; kept while off) and,
   on one that makes drafts, `drafts_off` (`atlas.store.permission_levels`); `permission_levels.set`
@@ -119,10 +119,10 @@ Settings → Auto-review (its rules, Apps on your Mac, Texts), the "Add rule?" c
 Settings › Auto-review › Apps on your Mac: `mac_app_grants.list` (the apps the user always
 allows, by name) and `mac_app_grants.remove` (by `bundle_id`, answering the apps left; one not
 always allowed is `INVALID_PARAMS`) (`mac_app_grant_handlers.py`,
-`contracts/registry_mac_app_grants.py`).
+`mac_app_grant_handlers.py`).
 
 Settings › Auto-review › Texts: `text_sends.read` (whether Text anyone without asking is on, and
 the allowed recipients by name, each with the `handle` their texts go to),
 `text_sends.without_asking` (`on`, the switch; off by default) and `text_sends.remove_recipient`
 (by `handle`; one not allowed is `INVALID_PARAMS`), each answering how texts go now
-(`text_send_handlers.py`, `contracts/registry_text_sends.py`, `store.text_allowances`).
+(`text_send_handlers.py`, `store.text_allowances`).

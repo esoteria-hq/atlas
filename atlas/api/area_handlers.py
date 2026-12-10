@@ -4,6 +4,7 @@
 from atlas.api.admin_links import INVITE_ANSWERS
 from atlas.api.approval_editing import EDITING_ANSWERS
 from atlas.api.approval_revise import REVISE_ANSWERS
+from atlas.api.approval_ws_handlers import APPROVAL_WS_ANSWERS
 from atlas.api.artifacts import ARTIFACT_ANSWERS
 from atlas.api.atlas_balance_handlers import BALANCE_ANSWERS
 from atlas.api.atlas_mailbox_handlers import ATLAS_MAILBOX_ANSWERS
@@ -92,6 +93,7 @@ AREA_ANSWERS = (
     *INVITE_ANSWERS,
     *EDITING_ANSWERS,
     *REVISE_ANSWERS,
+    *APPROVAL_WS_ANSWERS,
     *ARTIFACT_ANSWERS,
     *BALANCE_ANSWERS,
     *ATLAS_MAILBOX_ANSWERS,

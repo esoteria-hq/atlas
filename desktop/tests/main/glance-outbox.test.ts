@@ -8,14 +8,14 @@ import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import { forgetGlanceOutbox, holdGlanceOutbox, releaseGlanceOutbox } from "../../src/main/glances";
 import { GlanceOutbox, type GlanceLine, SEND_EVERY_MS } from "../../src/main/glances/outbox";
 import { GlanceTally } from "../../src/main/glances/tally";
-import { type ConnectionState, EngineError } from "../../src/shared/engine-client";
+import { type SocketConnectionState, EngineError } from "../../src/shared/engine-client";
 
 class FakeLine implements GlanceLine {
-  state: ConnectionState = "open";
+  state: SocketConnectionState = "open";
   sent: DesktopGlancesParams[] = [];
   failing: Error | null = null;
   refusing = new Set<string>();
-  private listeners = new Set<(state: ConnectionState) => void>();
+  private listeners = new Set<(state: SocketConnectionState) => void>();
 
   onRequest: () => void = () => undefined;
 
@@ -29,12 +29,12 @@ class FakeLine implements GlanceLine {
     return { kept: params.glances.length };
   }
 
-  onState(listener: (state: ConnectionState) => void): () => void {
+  onState(listener: (state: SocketConnectionState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  become(state: ConnectionState): void {
+  become(state: SocketConnectionState): void {
     this.state = state;
     for (const listener of this.listeners) listener(state);
   }

@@ -184,11 +184,14 @@ class FileInfo:
     digest: str = ""
 
 
+type AudioCaptureStatus = Literal["running", "completed", "partial", "failed"]
+
+
 @dataclass(frozen=True)
 class AudioCapture:
     """Result of a bounded virtual-sink audio capture on the cloud computer."""
 
-    status: str
+    status: AudioCaptureStatus
     path: str | None = None
     size: int = 0
     digest: str | None = None
@@ -203,8 +206,12 @@ def audio_capture_from_response(answer: dict[str, Any]) -> AudioCapture:
     detail = answer.get("detail")
     epoch = answer.get("epoch")
     size = answer.get("size", 0)
+    raw_status = answer.get("status")
+    status: AudioCaptureStatus = (
+        raw_status if raw_status in {"running", "completed", "partial", "failed"} else "failed"
+    )
     return AudioCapture(
-        status=str(answer.get("status", "failed")),
+        status=status,
         path=path if isinstance(path, str) and path else None,
         size=size if type(size) is int and size >= 0 else 0,
         digest=digest if isinstance(digest, str) and digest else None,

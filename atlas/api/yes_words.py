@@ -5,6 +5,19 @@ See docs/adr/2026-10-13-a-spoken-approve-sends-everyday-cards-only.md."""
 from collections.abc import Callable, Collection
 from email.utils import parseaddr
 
+from atlas.api.contracts.approval_bodies import (
+    BrowserCardBody,
+    CalendarCardBody,
+    EmailCardBody,
+    FinanceCardBody,
+    OfferCardBody,
+    PurchaseCardBody,
+    QuoteCardBody,
+    RuleCardBody,
+    SkillCardBody,
+    SlackCardBody,
+    TextCardBody,
+)
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.plain_headings import NameOf, name_in, people_words
 from atlas.approvals.lesson_offers import YES as OFFER_YES
@@ -32,34 +45,42 @@ def says(word: str) -> YesWord:
 
 
 def browser_yes(card: ApprovalCard) -> str:
-    return (card.browser.button or SEND) if card.browser is not None else APPLY
+    return (card.body.browser.button or SEND) if isinstance(card.body, BrowserCardBody) else APPLY
 
 
 def calendar_yes(card: ApprovalCard) -> str:
-    change = card.calendar
-    if change is None:
+    if not isinstance(card.body, CalendarCardBody):
         return APPLY
+    change = card.body.calendar
     return calendar_yes_word(change.action, change.response, bool(change.declines))
 
 
 def finance_yes(card: ApprovalCard) -> str:
-    return finance_catalogue.YES.get(card.finance.action, APPLY) if card.finance else APPLY
+    return (
+        finance_catalogue.YES.get(card.body.finance.action, APPLY)
+        if isinstance(card.body, FinanceCardBody)
+        else APPLY
+    )
 
 
 def rule_yes(card: ApprovalCard) -> str:
-    return RULE_YES[card.rule.action] if card.rule is not None else APPLY
+    return RULE_YES[card.body.rule.action] if isinstance(card.body, RuleCardBody) else APPLY
 
 
 def skill_yes(card: ApprovalCard) -> str:
-    return SKILL_YES[card.skill.action] if card.skill is not None else APPLY
+    return SKILL_YES[card.body.skill.action] if isinstance(card.body, SkillCardBody) else APPLY
 
 
 def offer_yes(card: ApprovalCard) -> str:
-    return OFFER_YES[card.offer.offer] if card.offer is not None else APPLY
+    return OFFER_YES[card.body.offer.offer] if isinstance(card.body, OfferCardBody) else APPLY
 
 
 def quote_yes(card: ApprovalCard) -> str:
-    return "Pay and renew" if card.quote and card.quote.renewing else "Pay and start"
+    return (
+        "Pay and renew"
+        if isinstance(card.body, QuoteCardBody) and card.body.quote and card.body.quote.renewing
+        else "Pay and start"
+    )
 
 
 def no_key(_card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) -> str | None:
@@ -69,9 +90,9 @@ def no_key(_card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) -> str 
 def purchase_key(card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) -> str | None:
     """A Ramp purchase's key says what it pays ("Buy $1,188.00", the design page's); a Link
     purchase is allowed in Link."""
-    if card.purchase is None or card.purchase.provider == "link":
+    if not isinstance(card.body, PurchaseCardBody) or card.body.purchase.provider == "link":
         return None
-    return f"{BUY} {card.purchase.amount.display}"
+    return f"{BUY} {card.body.purchase.amount.display}"
 
 
 def _send_to(reached: list[str]) -> str | None:
@@ -80,9 +101,9 @@ def _send_to(reached: list[str]) -> str | None:
 
 def email_key(card: ApprovalCard, name_of: NameOf, own: Collection[str]) -> str | None:
     """Everyone the email reaches besides the user (`own`), its main recipient first."""
-    if not card.email:
+    if not isinstance(card.body, EmailCardBody):
         return None
-    draft = card.email
+    draft = card.body.email
     everyone = [*draft.to, *draft.cc, *draft.bcc]
     others = [each for each in everyone if parseaddr(each)[1].lower() not in own]
     return _send_to([_first_name(name_in(address, name_of)) for address in others])
@@ -90,9 +111,9 @@ def email_key(card: ApprovalCard, name_of: NameOf, own: Collection[str]) -> str 
 
 def slack_key(card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) -> str | None:
     """A message's person by first name, a group's people, or a channel by its name."""
-    if not card.slack:
+    if not isinstance(card.body, SlackCardBody):
         return None
-    where = card.slack.destination
+    where = card.body.slack.destination
     if where.kind == "dm":
         return _send_to([_first_name(where.label.removeprefix("DM with "))])
     if where.kind == "group_dm":
@@ -102,9 +123,9 @@ def slack_key(card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) -> st
 
 def text_key(card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) -> str | None:
     """A text's person, a named group by its name, an unnamed one by its people."""
-    if not card.text_message:
+    if not isinstance(card.body, TextCardBody):
         return None
-    draft = card.text_message
+    draft = card.body.text_message
     unnamed = draft.group and draft.to == ", ".join(draft.people)
     return _send_to(draft.people if unnamed else [draft.to])
 

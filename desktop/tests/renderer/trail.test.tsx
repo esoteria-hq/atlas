@@ -1,11 +1,10 @@
 // What Atlas did (ported from old Atlas TrailScreen.tsx), the statement behind Home's month line.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AtlasSources } from "../../src/renderer/api/sources";
 import { FakeDocuments } from "./fake-documents";
 import { type FakeRecord, FakeTrail } from "./fake-trail";
-import { openMainWindow, railTo } from "./open-main-window";
-import { searchTo } from "./open-main-window";
+import { openMainWindow, railTo, searchTo } from "./open-main-window";
+import type { TestSourcePatch } from "./test-sources";
 
 const NOW = new Date(2026, 9, 9, 9, 30);
 
@@ -40,8 +39,7 @@ const RECORDS: FakeRecord[] = [
       usd: 12_000,
       book: "grow",
       basis: "Contoso's Q1 expansion",
-      how: "40 seats × $300",
-      source: "Elena's email of Oct 2",
+      note: { how: "40 seats × $300", source: "Elena's email of Oct 2" },
     },
     sent: { to: ["elena@contoso.com"], subject: "Q1 seats", body: "Hi Elena, 40 seats for Q1." },
     hoursAgo: 2,
@@ -76,7 +74,7 @@ const RECORDS: FakeRecord[] = [
   },
 ];
 
-const TALLY: Partial<AtlasSources> = {
+const TALLY: TestSourcePatch = {
   tally: async () => ({ grow: 31_200, save: 22_500, answers: 14 }),
   financial: async () => ({
     month: "2026-10",
@@ -95,7 +93,7 @@ const rows = () =>
     .filter((b) => b.textContent !== "Written for you")
     .map((b) => b.textContent);
 
-async function openTrail(trail: FakeTrail, more: Partial<AtlasSources> = {}) {
+async function openTrail(trail: FakeTrail, more: TestSourcePatch = {}) {
   const documents = new FakeDocuments(
     [
       { id: "brief-fri", kind: "morning", title: "Two renewals need you before noon", hoursAgo: 3 },

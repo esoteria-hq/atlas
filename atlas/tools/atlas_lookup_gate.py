@@ -38,10 +38,12 @@ def gate(
     """Atlas's lookups and the accepted quote covering `step` in this task, with room left; why
     not, for the model, in words about `doing` ("finding companies") and its `things`
     ("companies")."""
-    lookups = context.blitz
+    lookups = context.services.blitz
     if not isinstance(lookups, Blitz) or not lookups_configured():
         return UNAVAILABLE
-    quote = covering(context.database, context.task, step) if context.task else None
+    quote = (
+        covering(context.database, context.run_state.task, step) if context.run_state.task else None
+    )
     if quote is None:
         return (
             f"No accepted Sales quote covers {doing} in this task. Propose one with"
@@ -94,10 +96,10 @@ async def asked[T](
 async def _once[T](
     context: ToolContext, quote: Covering, most: int, ask: Callable[[int], Awaitable[T]]
 ) -> tuple[Asking, T] | BlitzError | str:
-    share, lookups = config.blitz_share(), context.blitz
+    share, lookups = config.blitz_share(), context.services.blitz
     if share is None or not isinstance(lookups, Blitz):
         return UNAVAILABLE
-    if context.stopped is not None and context.stopped.is_set():
+    if context.run_state.stopped is not None and context.run_state.stopped.is_set():
         return STOPPED
     database, now = context.database, context.clock().timestamp()
     if until := blitz_share.paused_until(database, now):
@@ -136,10 +138,10 @@ async def _once[T](
 async def free_asked[T](context: ToolContext, ask: Callable[[], Awaitable[T]]) -> T | str:
     """A free utility shares the Profile's request rate and Stop fence, but needs no quote. Refusals
     are returned without changing the data allowance or charging the balance."""
-    share, lookups = config.blitz_share(), context.blitz
+    share, lookups = config.blitz_share(), context.services.blitz
     if share is None or not isinstance(lookups, Blitz) or not lookups_configured():
         return UNAVAILABLE
-    if context.stopped is not None and context.stopped.is_set():
+    if context.run_state.stopped is not None and context.run_state.stopped.is_set():
         return STOPPED
     if not await _turn(context, lookups, share):
         return STOPPED
@@ -152,7 +154,7 @@ async def free_asked[T](context: ToolContext, ask: Callable[[], Awaitable[T]]) -
 async def _turn(context: ToolContext, lookups: Blitz, share: config.BlitzShare) -> bool:
     limit = rate_limit(share)
     while True:
-        if context.stopped is not None and context.stopped.is_set():
+        if context.run_state.stopped is not None and context.run_state.stopped.is_set():
             return False
         now = context.clock().timestamp()
         wait = lookups.sent.wait_before((limit,), "", now)
@@ -164,15 +166,19 @@ async def _turn(context: ToolContext, lookups: Blitz, share: config.BlitzShare) 
 
 
 async def _backed_off(context: ToolContext, seconds: float) -> bool:
-    told = context.waiting(_PARTNER, BUSY, seconds) if context.waiting else nullcontext()
+    told = (
+        context.run_state.waiting(_PARTNER, BUSY, seconds)
+        if context.run_state.waiting
+        else nullcontext()
+    )
     with told:
         return await _waited(context, seconds)
 
 
 async def _waited(context: ToolContext, seconds: float) -> bool:
-    providers = context.providers
+    providers = context.services.providers
     wait = providers.wait if providers is not None else asyncio.sleep
-    stopped = context.stopped
+    stopped = context.run_state.stopped
     if stopped is None:
         await wait(seconds)
         return True

@@ -2,7 +2,7 @@
 import { type FormEvent, useState } from "react";
 import type { MessagingSetupView } from "../../../contract/generated";
 import type { AskGuess, Connector, PastedKeys } from "../../api/connectors";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { attempt } from "../../lib/attempt";
 
 export type LandedKey = {
@@ -19,7 +19,7 @@ export function usePastedKeys(
   onDone: (said: string) => void,
   onStepLeft?: () => void,
 ) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(how.fields.flatMap((f) => (!f.secret && f.value ? [[f.id, f.value]] : []))),
   );
@@ -33,7 +33,7 @@ export function usePastedKeys(
     setBusy(true);
     setRefusal(null);
     const checked = await attempt(
-      sources.connectWithKey(
+      connectorsApi.connectWithKey(
         c.id,
         Object.fromEntries(how.fields.map((f) => [f.id, (values[f.id] ?? "").trim()])),
       ),

@@ -67,12 +67,13 @@ export function MakingTile({
   }, [ended, made.id, onEnded]);
   const words = useLastWords(made.session, settled && !made.failed);
   const [w, h] = frameOf(made);
-  const openChat = made.session && (
+  const session = made.session;
+  const openChat = session && (
     <Button
       variant="ghost"
       size="sm"
       {...{ "data-roving": "" }}
-      onClick={() => navigator.go("session", { id: made.session ?? undefined })}
+      onClick={() => navigator.go("session", { id: session })}
     >
       {MAKE_WORDS.openChat}
     </Button>

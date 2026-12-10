@@ -39,22 +39,8 @@ from atlas.api.contracts.bringing import (
     WeekNumbers,
     WritingHours,
 )
-from atlas.api.contracts.registry_bringing import (
-    BRINGING_ADD_CHECK,
-    BRINGING_CORRECT_LESSON,
-    BRINGING_READ,
-    BRINGING_REMOVE_CHECK,
-    BRINGING_REMOVE_LESSON,
-    BRINGING_SET_AUTOMATED_ALERTS,
-    BRINGING_SET_CARD_VALUATION,
-    BRINGING_SET_DECISION,
-    BRINGING_SET_LEVEL,
-    BRINGING_SET_WEBHOOKS,
-    BRINGING_SET_WRITING_FIRST,
-    BRINGING_UNDO,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.integrations import tokens, webhook_config
 from atlas.memory import lessons
@@ -344,16 +330,89 @@ def _changes(since: datetime) -> list[LessonChange]:
 
 
 BRINGING_ANSWERS = (
-    answered_by(BRINGING_READ, read),
-    answered_by(BRINGING_SET_LEVEL, set_level),
-    answered_by(BRINGING_SET_CARD_VALUATION, set_card_valuation),
-    answered_by(BRINGING_SET_AUTOMATED_ALERTS, set_automated_alerts),
-    answered_by(BRINGING_SET_WRITING_FIRST, set_writing_first),
-    answered_by(BRINGING_ADD_CHECK, add_check),
-    answered_by(BRINGING_REMOVE_CHECK, remove_check),
-    answered_by(BRINGING_REMOVE_LESSON, remove_lesson),
-    answered_by(BRINGING_CORRECT_LESSON, correct_lesson),
-    answered_by(BRINGING_UNDO, undo),
-    answered_by(BRINGING_SET_DECISION, set_decision),
-    answered_by(BRINGING_SET_WEBHOOKS, set_webhooks),
+    rpc(
+        "bringing.read",
+        read,
+        (
+            "The whole page: the level, the hours and the number a day (the user's or the"
+            " default), the standing checks, the Preferences, what Atlas noticed with each"
+            " line's record, and this week's number and changes to what Atlas noticed."
+        ),
+    ),
+    rpc(
+        "bringing.set_level",
+        set_level,
+        "Set how much Atlas brings the user: Quiet, Balanced or Eager.",
+    ),
+    rpc(
+        "bringing.set_card_valuation",
+        set_card_valuation,
+        "Switch background dollar valuation on cards on or off.",
+    ),
+    rpc(
+        "bringing.set_automated_alerts",
+        set_automated_alerts,
+        ("Switch waking on automated problem alerts (CI, monitoring, security) on or off."),
+    ),
+    rpc(
+        "bringing.set_writing_first",
+        set_writing_first,
+        (
+            "Set the hours Atlas may write to the user first and the most notifications a day,"
+            " as SetWritingFirst saves them; hours that start and end together are refused."
+        ),
+    ),
+    rpc(
+        "bringing.add_check",
+        add_check,
+        (
+            "Add a standing check in the user's words, as UpdateStandingChecks adds one; with"
+            " an area, it is that area's Tune and replaces the area's check."
+        ),
+    ),
+    rpc(
+        "bringing.remove_check",
+        remove_check,
+        "Take out the standing check saying these words, the area's with an area.",
+    ),
+    rpc(
+        "bringing.remove_lesson",
+        remove_lesson,
+        (
+            "Take a line out of what Atlas noticed; the weekly review learns it again only from"
+            " later cards."
+        ),
+    ),
+    rpc(
+        "bringing.correct_lesson",
+        correct_lesson,
+        (
+            "Give a line of what Atlas noticed the user's words, read back from the second"
+            " person it was shown in; its record stays."
+        ),
+    ),
+    rpc(
+        "bringing.undo",
+        undo,
+        (
+            "Undo one of this week's changes to what Atlas noticed: a line put back where it"
+            " stood, an update's earlier words, an add taken out."
+        ),
+    ),
+    rpc(
+        "bringing.set_decision",
+        set_decision,
+        (
+            "Choose which ambient decision classifier filters app changes: auto, typesafe, llm,"
+            " or off."
+        ),
+    ),
+    rpc(
+        "bringing.set_webhooks",
+        set_webhooks,
+        (
+            "Save self-hosted real-time webhook routing settings; seals any relay token with"
+            " the Vault key."
+        ),
+    ),
 )

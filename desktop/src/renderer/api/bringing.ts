@@ -1,16 +1,20 @@
 // Settings › What Atlas brings you, as the engine serves it; each change answers the whole page.
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlreadyDone, type EngineClient } from "../../shared/engine-client";
-import type { BringingPage, RpcMethods } from "../../contract/generated";
+import type {
+  BringingPage,
+  DecisionProvider,
+  RpcMethods,
+  WebhookMode,
+  WritingHours,
+} from "../../contract/generated";
 import { useEngine } from "./engine-context";
 import { kept } from "./page-copy";
 
 export const BRINGING_KEY = ["bringing"] as const;
 
 export type BringingLevel = BringingPage["level"];
-export type WritingHours = NonNullable<BringingPage["hours"]>;
-export type DecisionProvider = BringingPage["decision"]["provider"];
-export type WebhookMode = BringingPage["webhooks"]["mode"];
+export type { DecisionProvider, WebhookMode, WritingHours };
 
 const bringingQuery = (engine: EngineClient) =>
   queryOptions({

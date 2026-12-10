@@ -179,7 +179,7 @@ def test_execution_list_counts_the_failed_action_and_the_waiting_draft_it_holds(
         )
 
     shown = next(card for card in rpc.call("execution.list")["cards"] if card["id"] == task.id)
-    assert shown["stuck_need"] == "Reconnect Slack so Atlas can carry on with 2 things it holds."
+    assert shown["stuck"]["need"] == "Reconnect Slack so Atlas can carry on with 2 things it holds."
 
 
 def test_a_waiting_action_through_a_lost_custom_connection_counts_under_it() -> None:

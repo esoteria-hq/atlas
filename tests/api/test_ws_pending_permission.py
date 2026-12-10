@@ -53,7 +53,7 @@ def test_switching_off_an_action_refuses_its_waiting_card_before_any_effect(
         rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
 
     [waiting] = rpc.call("approval.list")["cards"]
-    assert (waiting["id"], waiting["status"], waiting["decided_by"]) == (
+    assert (waiting["id"], waiting["status"], waiting["lifecycle"].get("decided_by")) == (
         card["id"],
         "pending",
         None,
@@ -91,5 +91,7 @@ def test_switching_off_during_finance_readback_fences_the_later_write(
 
     settled = updates_until_settled(rpc)[-1]
     assert settled["status"] == "unknown"
-    assert "switched" in settled["problem"] and "off" in settled["problem"]
+    assert (
+        "switched" in settled["lifecycle"]["problem"] and "off" in settled["lifecycle"]["problem"]
+    )
     assert writes(fake_brex) == []

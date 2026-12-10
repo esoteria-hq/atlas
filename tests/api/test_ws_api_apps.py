@@ -312,13 +312,13 @@ def test_a_tomba_lookup_waits_on_a_cost_card_with_its_balance_and_runs_once_on_a
     updates = updates_until_settled(rpc)
 
     assert (card["kind"], card["summary"]) == ("credits.spend", "Run EmailFinder in Tomba")
-    assert card["app_action"]["estimated_credits"] == 1.0
-    assert card["app_action"]["up_to"] is True
-    assert card["app_action"]["balance"] == 4880.0
+    assert card["body"]["app_action"]["estimated_credits"] == 1.0
+    assert card["body"]["app_action"]["up_to"] is True
+    assert card["body"]["app_action"]["balance"] == 4880.0
     assert nothing_yet == []
     assert [call.query for call in tomba.called("EmailFinder")] == [find]
-    assert updates[-1]["app_action"]["outcome"]["credits_spent"] == 1.0
-    assert updates[-1]["app_action"]["outcome"]["balance"] == 4879.0
+    assert updates[-1]["body"]["app_action"]["outcome"]["credits_spent"] == 1.0
+    assert updates[-1]["body"]["app_action"]["outcome"]["balance"] == 4879.0
 
 
 def test_tombas_verifier_shows_its_verification_credits_not_its_search_credits(
@@ -336,7 +336,7 @@ def test_tombas_verifier_shows_its_verification_credits_not_its_search_credits(
 
     card = card_of(rpc.submit(session_id, "Check p@acme.com with Tomba"))
 
-    assert card["app_action"]["balance"] == 4988.0
+    assert card["body"]["app_action"]["balance"] == 4988.0
 
 
 def test_tombas_account_secret_never_reaches_the_model(
@@ -404,8 +404,8 @@ def test_a_tomba_domain_search_is_held_to_ten_results_before_its_cost_card(
 
     card = card_of(rpc.submit(session_id, "Everyone's email at acme.com, with Tomba"))
 
-    assert {"name": "Limit", "value": "10"} in card["app_action"]["runs_on"]
-    assert card["app_action"]["estimated_credits"] == 1.0
+    assert {"name": "Limit", "value": "10"} in card["body"]["app_action"]["runs_on"]
+    assert card["body"]["app_action"]["estimated_credits"] == 1.0
     assert tomba.called("DomainSearch") == []
 
 

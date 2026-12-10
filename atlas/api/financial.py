@@ -16,9 +16,8 @@ from atlas.api.contracts.financial import (
     FinancialSummary,
     FinancialSummaryParams,
 )
-from atlas.api.contracts.registry_worth import FINANCIAL_SUMMARY
 from atlas.api.live_sessions import LiveSessions
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.month_worth import this_month
 from atlas.harness.agent import Agent, Clock
 from atlas.memory.store import memory_snapshot, prompt_blocks
@@ -171,4 +170,13 @@ def _approval_thread_refs(
     return (SourceRef(connection_id=str(row[0]), resource=row[1]),)
 
 
-FINANCIAL_ANSWERS = (answered_by(FINANCIAL_SUMMARY, summary),)
+FINANCIAL_ANSWERS = (
+    rpc(
+        "financial.summary",
+        summary,
+        (
+            "In play and realized financial benefits, each counted once in its own currency;"
+            " with an area, only the benefits of that work area's cards and work."
+        ),
+    ),
+)

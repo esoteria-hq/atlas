@@ -5,8 +5,8 @@ import type { AutoReviewSettings } from "../../../contract/generated";
 import { failureWords } from "../../../shared/engine-client";
 import { AUTO_REVIEW_KEY, useAutoReview, useAutoReviewChange } from "../../api/auto-review";
 import { useEngine } from "../../api/engine-context";
-import { useSources } from "../../api/sources";
-import type { TrailRecord } from "../../api/trail";
+import { useTrailApi } from "../../api/engine-trail";
+import type { TrailEntry } from "../../api/trail";
 import {
   CardFoot,
   CardFrame,
@@ -32,18 +32,23 @@ import { iconOf } from "../trail";
 
 const NOT_SAVED = "Atlas couldn't save that rule. Nothing changed.";
 
-export function HomeResult({ record, bare = false }: { record: TrailRecord; bare?: boolean }) {
+export function HomeResult({ record, bare = false }: { record: TrailEntry; bare?: boolean }) {
   const navigator = useNavigator();
   useSeenOnOpening(record.id);
-  const worth = typeof record.worth === "object" ? record.worth : undefined;
-  const letGo = letGoOf(record.by);
-  const rule = useSavedRule(record.by?.kind === "rule" ? record.by.name : null);
-  const opens = record.opens;
-  const byRule = bare && record.by?.kind === "rule";
+  const worth = typeof record.value?.worth === "object" ? record.value.worth : undefined;
+  const category = {
+    ...(record.value?.financial !== undefined ? { financial: record.value.financial } : {}),
+    ...(worth !== undefined ? { worth } : {}),
+  };
+  const by = record.attribution?.by;
+  const letGo = letGoOf(by);
+  const rule = useSavedRule(by?.kind === "rule" ? by.name : null);
+  const opens = record.receipt?.opens;
+  const byRule = bare && by?.kind === "rule";
   const body = (
     <>
-      <FigureSource of={{ financial: record.financial, worth }} />
-      {record.sent && <Sent sent={record.sent} />}
+      <FigureSource of={category} />
+      {record.receipt?.sent && <Sent sent={record.receipt.sent} />}
       {letGo && (
         <CardRuleBox
           label={byRule ? "Went without asking, by your rule." : letGo.label}
@@ -62,7 +67,7 @@ export function HomeResult({ record, bare = false }: { record: TrailRecord; bare
           {byRule ? undefined : ownWordsMarked(letGo.words)}
         </CardRuleBox>
       )}
-      <CardFoot menu={offersAskFirst(record.by) ? <AskFirst record={record} /> : undefined}>
+      <CardFoot menu={offersAskFirst(by) ? <AskFirst record={record} /> : undefined}>
         <Button size="sm" variant="ghost" onClick={() => navigator.go("trail", { id: record.id })}>
           Open the record
         </Button>
@@ -81,14 +86,14 @@ export function HomeResult({ record, bare = false }: { record: TrailRecord; bare
       </div>
     );
   return (
-    <CardFrame label={record.text} book={bookOf({ financial: record.financial, worth })}>
+    <CardFrame label={record.text} book={bookOf(category)}>
       <CardHead
         icon={iconOf(record)}
         kind={resultTopLine(record)}
         tag={
           <CardStatePill
             state={{ tone: "success", word: resultOutcome(record) }}
-            worth={pillWorth({ financial: record.financial, worth })}
+            worth={pillWorth(category)}
           />
         }
       />
@@ -110,7 +115,7 @@ export function ownWordsMarked(words: string | null | undefined) {
   );
 }
 
-function Sent({ sent }: { sent: NonNullable<TrailRecord["sent"]> }) {
+function Sent({ sent }: { sent: NonNullable<NonNullable<TrailEntry["receipt"]>["sent"]> }) {
   const to = sent.to?.join(", ");
   return (
     <>
@@ -140,13 +145,13 @@ function useSavedRule(words: string | null | undefined): string | null {
 }
 
 function useSeenOnOpening(id: string) {
-  const sources = useSources();
+  const trailApi = useTrailApi();
   useEffect(() => {
-    sources.markTrailRead([id]).catch(() => undefined);
-  }, [sources, id]);
+    trailApi.markTrailRead([id]).catch(() => undefined);
+  }, [trailApi, id]);
 }
 
-function AskFirst({ record }: { record: TrailRecord }) {
+function AskFirst({ record }: { record: TrailEntry }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const change = useAutoReviewChange();

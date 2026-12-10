@@ -1,19 +1,28 @@
-// The preview's page sources: `bun run dev`'s (api/source-map.ts), what the engine serves asked of
-// the fake engine (the Rolodex, connectors, chat, the month's tally as world.ts sets it), with the
-// samples' meetings, routines and documents too (api/sample.ts), and what the samples leave out
-// filled in so every control has something to do: Find a time's guests, New meeting, offering
-// times and sending a call's link (drafted as cards by the fake engine) and the calendar accounts
-// (the fake engine's), and every waiting card's worth.
+// The preview's page sources: what the engine serves asked of the fake engine (the Rolodex,
+// connectors, chat, the month's tally as world.ts sets it), with the samples' meetings, routines
+// and documents too (samples/sample.ts), and what the samples leave out filled in so every control
+// has something to do: Find a time's guests, New meeting, offering times and sending a call's link
+// (drafted as cards by the fake engine) and the calendar accounts (the fake engine's), and every
+// waiting card's worth.
 // A meeting the fake engine recorded (world-meetings.ts) is read and acted on through it, and a
 // file it published (in a chat) is read from it.
-import { liveMeetingSources } from "../src/renderer/api/live-meetings";
-import { publishedFileSources } from "../src/renderer/api/published-files";
-import { SAMPLES } from "../src/renderer/api/sample";
-import { type Reads, sourcesFor } from "../src/renderer/api/source-map";
-import type { AtlasSources } from "../src/renderer/api/sources";
+import { backsApi } from "../src/renderer/api/backs";
+import { chatApi } from "../src/renderer/api/chat-engine";
+import { accountApi, engineRep } from "../src/renderer/api/engine-account";
+import { documentsApi } from "../src/renderer/api/engine-documents";
+import { routinesApi } from "../src/renderer/api/engine-routines";
+import {
+  liveMeetingSources,
+  meetingsApi,
+  recordingActionsApi,
+} from "../src/renderer/api/live-meetings";
 import type { Busy, FreeBusyRead } from "../src/renderer/api/meetings";
+import { remindersApi } from "../src/renderer/api/person";
+import { filesApi, publishedFileSources } from "../src/renderer/api/published-files";
 import type { EngineClient } from "../src/shared/engine-client";
 import type { FakeEngine } from "../tests/renderer/fake-engine";
+import { EMPTY } from "./samples/empty";
+import { SAMPLES } from "./samples/sample";
 
 const at = (days: number, hour: number, minutes = 0) => {
   const day = new Date();
@@ -42,12 +51,13 @@ function freeBusy(guests: readonly string[]): FreeBusyRead {
 
 /** The sample meetings, with what they leave out: a meeting the user makes (and the calendar
  * accounts) is the engine's. */
-function meetings(client: EngineClient, engine: FakeEngine): Partial<Reads<"meetings">> {
+function configureMeetings(client: EngineClient, engine: FakeEngine): void {
   const live = liveMeetingSources(client);
   const sample = SAMPLES.meetings;
   const engineRecording = (id: string) =>
     [...engine.calendar.records.values()].some((record) => record.id === id);
-  return {
+  meetingsApi.replace(client, {
+    ...sample,
     meetings: async (from, to) => {
       const [ours, made] = await Promise.all([sample.meetings(from, to), live.meetings(from, to)]);
       return {
@@ -57,12 +67,11 @@ function meetings(client: EngineClient, engine: FakeEngine): Partial<Reads<"meet
       };
     },
     meeting: async (id) => (await sample.meeting(id)) ?? live.meeting(id),
-    createMeeting: live.createMeeting,
-    offerTimes: live.offerTimes,
-    sendLink: live.sendLink,
-    selectCalendar: live.selectCalendar,
-    downloadTranscript: live.downloadTranscript,
-    retryRecording: live.retryRecording,
+    ...(live.createMeeting !== undefined ? { createMeeting: live.createMeeting } : {}),
+    ...(live.offerTimes !== undefined ? { offerTimes: live.offerTimes } : {}),
+    ...(live.sendLink !== undefined ? { sendLink: live.sendLink } : {}),
+    ...(live.selectCalendar !== undefined ? { selectCalendar: live.selectCalendar } : {}),
+    freeTime: async (guests) => freeBusy(guests),
     // A write-up the engine wrote (world-meetings.ts) is acted on through the engine; a sample's,
     // through the samples.
     tellAtlas: async (id, index, answer) =>
@@ -73,17 +82,18 @@ function meetings(client: EngineClient, engine: FakeEngine): Partial<Reads<"meet
       (engineRecording(id) ? live : sample).renameSpeaker(id, from, to),
     rewriteWriteUp: (id) => (engineRecording(id) ? live : sample).rewriteWriteUp(id),
     undoRewrite: (id) => (engineRecording(id) ? live : sample).undoRewrite(id),
-  };
+  });
+  recordingActionsApi.replace(client, {
+    ...(live.downloadTranscript !== undefined
+      ? { downloadTranscript: live.downloadTranscript }
+      : {}),
+    ...(live.retryRecording !== undefined ? { retryRecording: live.retryRecording } : {}),
+  });
+  chatApi.override(client, { ...SAMPLES.pageAsks, pageAsks: undefined });
 }
 
-/** Everything the main window reads in the preview. */
-export function previewSources(client: EngineClient, engine: FakeEngine): AtlasSources {
-  // The fake engine keeps no meetings of the samples, routines or documents.
-  const served = sourcesFor({
-    engine: client,
-    build: "dev",
-    served: { meetings: "sample", routines: "sample", documents: "sample" },
-  });
+/** Configures everything the main window reads in the preview. */
+export function previewSources(client: EngineClient, engine: FakeEngine): void {
   const published = publishedFileSources(client);
   // A file Atlas published in a chat is the engine's; any other (What Atlas did's, Documents')
   // is a sample.
@@ -91,20 +101,39 @@ export function previewSources(client: EngineClient, engine: FakeEngine): AtlasS
     <T>(engines: (id: string) => Promise<T>, ours: (id: string) => Promise<T>) =>
     (id: string) =>
       engine.publishedFiles.has(id) ? engines(id) : ours(id);
-  return {
-    ...served,
-    ...meetings(client, engine),
+  backsApi.replace(client, { proactivity: true });
+  accountApi.replace(client, { ...engineRep(client), ...SAMPLES.account });
+  filesApi.replace(client, {
+    ...SAMPLES.files,
     sessionFiles: published.sessionFiles,
-    file: either(published.file, served.file),
-    fileBytes: either(published.fileBytes, served.fileBytes),
-    fileText: either(published.fileText, served.fileText),
-    fileSheets: either(published.fileSheets, served.fileSheets),
-    filePdf: either(published.filePdf, served.filePdf),
-    freeTime: async (guests) => freeBusy(guests),
+    file: either(published.file, SAMPLES.files.file),
+    fileBytes: either(published.fileBytes, SAMPLES.files.fileBytes),
+    fileText: either(published.fileText, SAMPLES.files.fileText),
+    fileSheets: either(published.fileSheets, SAMPLES.files.fileSheets),
+    filePdf: either(published.filePdf, SAMPLES.files.filePdf),
+  });
+  configureMeetings(client, engine);
+  routinesApi.replace(client, {
+    ...SAMPLES.routines,
     // The samples' suggestions, then the world's own findings (world.ts).
     routineSuggestions: async () => [
-      ...(await served.routineSuggestions()),
+      ...(await SAMPLES.routines.routineSuggestions()),
       ...engine.work.suggestions,
     ],
-  };
+  });
+  documentsApi.replace(client, SAMPLES.documents);
+  remindersApi.replace(client, SAMPLES.reminders);
+}
+
+/** First run has nothing yet: no sample meeting, routine or document either. */
+export function firstRunSources(client: EngineClient): void {
+  backsApi.replace(client, { proactivity: true });
+  accountApi.replace(client, { ...engineRep(client), ...SAMPLES.account });
+  filesApi.replace(client, SAMPLES.files);
+  remindersApi.replace(client, SAMPLES.reminders);
+  meetingsApi.replace(client, EMPTY.meetings);
+  recordingActionsApi.replace(client, {});
+  chatApi.override(client, { ...EMPTY.pageAsks, pageAsks: undefined });
+  routinesApi.replace(client, EMPTY.routines);
+  documentsApi.replace(client, EMPTY.documents);
 }

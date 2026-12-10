@@ -162,17 +162,19 @@ it("the card to book the time a guest picked says it adds a call link", async ()
     id: "booking",
     kind: "calendar.change",
     summary: "Invite elena@contoso.com: Call with elena, Wed, Oct 14, 11:00 am to 11:30 am EDT",
-    email: null,
-    calendar: {
-      action: "create",
-      title: "Call with elena",
-      start: new Date(2026, 9, 14, 11).toISOString(),
-      end: new Date(2026, 9, 14, 11, 30).toISOString(),
-      attendees: ["elena@contoso.com"],
-      location: "",
-      description: "",
-      response: null,
-      conference: true,
+    body: {
+      kind: "calendar.change",
+      calendar: {
+        action: "create",
+        title: "Call with elena",
+        start: new Date(2026, 9, 14, 11).toISOString(),
+        end: new Date(2026, 9, 14, 11, 30).toISOString(),
+        attendees: ["elena@contoso.com"],
+        location: "",
+        description: "",
+        response: null,
+        conference: true,
+      },
     },
   });
   await railTo(user, /^Needs you/);

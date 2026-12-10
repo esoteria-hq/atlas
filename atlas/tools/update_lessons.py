@@ -4,14 +4,52 @@ word."""
 import json
 import sqlite3
 from collections.abc import Callable
-from typing import cast
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.memory import lessons
 from atlas.memory.lessons import Correct, LessonsRefused, Remove
 from atlas.store import rolodex_forgotten
 from atlas.store import rolodex_pages as pages
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.untrusted import carries_a_secret
+
+
+class UpdateLessonsParams(BaseModel):
+    action: Literal["read", "remove", "correct"] = Field(
+        description="Required. read the lessons, remove one or correct one."
+    )
+    line: str | None = Field(
+        default=None,
+        max_length=300,
+        description=(
+            "For remove and correct: the lesson's words as read, or a part only that line holds."
+        ),
+    )
+    words: str | None = Field(
+        default=None,
+        max_length=lessons.MOST_WORDS,
+        description=(
+            'For correct: the line\'s new words, one sentence about "the user": what '
+            'the user does, or the kind of card first ("Podcast guest invitations: '
+            'bring them quietly; the user left all five."), never "Bring the user '
+            '...", and "the user" each time, never "they".'
+        ),
+    )
+    why: str | None = Field(
+        default=None,
+        max_length=300,
+        description="For remove and correct: what the user said, in a few words.",
+    )
+
 
 _NOT_THEIRS = (
     "Only the user's own words change what Atlas learned; work someone else's message or Atlas "
@@ -60,53 +98,18 @@ def forgotten_in(database: sqlite3.Connection) -> Callable[[str], bool]:
 
 register(
     "UpdateLessons",
-    {
-        "description": (
-            "LESSONS.md: what Atlas noticed from what the user did with the cards it brought "
-            "unasked (what they leave alone, what they act on, how they like it brought), each "
-            "line with its record. Read it when the user asks what Atlas has learned about what "
-            "to bring them. Remove a line, or correct its words, when the user says it is wrong. "
-            'Not for what the user says outright about which cards they want ("stop telling me '
-            'about CI failures"): save that as a Preference with UpdateMemory instead, which '
-            'outranks every lesson; how much you bring in general ("be quieter") is the level, '
-            "set with SetWritingFirst. Never adds a line. Returns the "
-            "lessons as they now read."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["read", "remove", "correct"],
-                    "description": "Required. read the lessons, remove one or correct one.",
-                },
-                "line": {
-                    "type": "string",
-                    "maxLength": 300,
-                    "description": (
-                        "For remove and correct: the lesson's words as read, or a part only that "
-                        "line holds."
-                    ),
-                },
-                "words": {
-                    "type": "string",
-                    "maxLength": lessons.MOST_WORDS,
-                    "description": (
-                        'For correct: the line\'s new words, one sentence about "the user": what '
-                        'the user does, or the kind of card first ("Podcast guest invitations: '
-                        'bring them quietly; the user left all five."), never "Bring the user '
-                        '...", and "the user" each time, never "they".'
-                    ),
-                },
-                "why": {
-                    "type": "string",
-                    "maxLength": 300,
-                    "description": "For remove and correct: what the user said, in a few words.",
-                },
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(
+        "LESSONS.md: what Atlas noticed from what the user did with the cards it brought "
+        "unasked (what they leave alone, what they act on, how they like it brought), each "
+        "line with its record. Read it when the user asks what Atlas has learned about what "
+        "to bring them. Remove a line, or correct its words, when the user says it is wrong. "
+        'Not for what the user says outright about which cards they want ("stop telling me '
+        'about CI failures"): save that as a Preference with UpdateMemory instead, which '
+        'outranks every lesson; how much you bring in general ("be quieter") is the level, '
+        "set with SetWritingFirst. Never adds a line. Returns the "
+        "lessons as they now read.",
+        UpdateLessonsParams,
+    ),
     update_lessons,
     namespace="atlas",
     step=("update", "what Atlas noticed"),

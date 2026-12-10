@@ -24,7 +24,7 @@ class FeedEnclosure(_Contract):
     """A media enclosure linked from an RSS `<enclosure>` or Atom `<link rel="enclosure">`."""
 
     url: str = Field(max_length=2048)
-    type: str | None = Field(default=None, max_length=200)
+    media_type: str | None = Field(default=None, max_length=200)
     length: int | None = Field(default=None, ge=0)
 
 

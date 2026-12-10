@@ -1,49 +1,53 @@
 // The Calendar and meeting page's sources the engine serves: invites, busy times, transcripts and
 // write-ups.
-import { AlreadyDone, answerOf } from "../../shared/engine-client";
+import { AlreadyDone, answerOf, type EngineClient } from "../../shared/engine-client";
 import type {
   Meeting as WireMeeting,
   Recording,
   CalendarCreateParams,
 } from "../../contract/generated";
-import type { EngineClient } from "./index";
-import { livePageAsks } from "./live-page-asks";
+import { defineEngineApi, useEngineApi } from "./engine-api";
 import type { MeetingRecord } from "./meeting";
-import type { Meeting } from "./meetings";
-import type { Reads } from "./source-map";
-import type { AtlasSources } from "./sources";
+import type { CalendarMeeting, MeetingsApi, RecordingActionsApi } from "./meetings";
 import { sleep } from "../lib/timers";
 
-export function meetingRow(m: WireMeeting): Meeting {
+export function meetingRow(m: WireMeeting): CalendarMeeting {
   // All-day dates are calendar dates, never instants converted to this computer's zone.
   const day = (iso: string) => iso.slice(0, 10);
   return {
     id: m.id,
     title: m.title,
-    offCalendar: m.off_calendar,
     start: m.start,
     end: m.end,
     attendees: m.attendees,
     organizer: m.organizer || null,
-    joinUrl: m.join_url,
-    transcriptOnly: !m.briefs_enabled,
-    retainedChat: true,
+    ...(m.join_url !== undefined ? { joinUrl: m.join_url } : {}),
     allDay: m.all_day ? { from: day(m.start), to: day(m.end) } : null,
-    declined: m.declined,
     brief: {
       state: m.brief_state ?? "absent",
-      documentId: m.brief_id,
+      ...(m.brief_id !== undefined ? { documentId: m.brief_id } : {}),
       skip: m.declined ? "Declined" : "",
     },
-    writeUp: { state: m.write_up_state ?? "absent", documentId: m.write_up_id },
-    unwritten: m.unwritten ?? null,
-    transcript: {
-      state:
-        m.transcript_state === "ready"
-          ? "ready"
-          : ["pending", "transcribing"].includes(m.transcript_state)
-            ? "drafting"
-            : "absent",
+    flags: {
+      ...(m.off_calendar !== undefined ? { offCalendar: m.off_calendar } : {}),
+      transcriptOnly: !m.briefs_enabled,
+      retainedChat: true,
+      ...(m.declined !== undefined ? { declined: m.declined } : {}),
+    },
+    recording: {
+      writeUp: {
+        state: m.write_up_state ?? "absent",
+        ...(m.write_up_id !== undefined ? { documentId: m.write_up_id } : {}),
+      },
+      unwritten: m.unwritten ?? null,
+      transcript: {
+        state:
+          m.transcript_state === "ready"
+            ? "ready"
+            : ["pending", "transcribing"].includes(m.transcript_state)
+              ? "drafting"
+              : "absent",
+      },
     },
   };
 }
@@ -55,17 +59,23 @@ function recordingRow(r: Recording): MeetingRecord {
     title: r.title,
     startedAt: Date.parse(r.started_at),
     endedAt: Date.parse(r.ended_at),
-    transcriptOnly: true,
-    transcriptState: r.state,
-    problem: r.problem,
-    writing: r.state === "pending" || r.state === "transcribing",
-    failed: r.state === "failed",
-    skipped: r.skipped ?? null,
-    endedBy: r.ended_by,
-    captureLossMs: r.capture_loss_ms,
-    stalledMs: r.stalled_ms,
-    micSilent: r.mic_silent,
-    speakerBleed: r.speaker_bleed,
+    transcript: {
+      only: true,
+      state: r.state,
+      ...(r.problem !== undefined ? { problem: r.problem } : {}),
+    },
+    writeUp: {
+      writing: r.state === "pending" || r.state === "transcribing",
+      failed: r.state === "failed",
+      skipped: r.skipped ?? null,
+    },
+    capture: {
+      ...(r.ended_by !== undefined ? { endedBy: r.ended_by } : {}),
+      ...(r.capture_loss_ms !== undefined ? { lossMs: r.capture_loss_ms } : {}),
+      ...(r.stalled_ms !== undefined ? { stalledMs: r.stalled_ms } : {}),
+      ...(r.mic_silent !== undefined ? { micSilent: r.mic_silent } : {}),
+      ...(r.speaker_bleed !== undefined ? { speakerBleed: r.speaker_bleed } : {}),
+    },
     summary: parts?.summary ?? "",
     decisions: parts?.decisions ?? [],
     risks: parts?.risks ?? [],
@@ -88,10 +98,12 @@ function recordingRow(r: Recording): MeetingRecord {
       .filter((p) => p.whose === "unclear")
       .map((p) => ({ task: p.task, quote: p.quote, due: p.due, condition: p.condition })),
     unbacked: parts?.unbacked ?? [],
-    rewritten: parts?.rewritten ?? false,
-    verdict: parts?.verdict ?? null,
-    moments: parts?.moments ?? [],
-    read: !!parts,
+    review: {
+      rewritten: parts?.rewritten ?? false,
+      verdict: parts?.verdict ?? null,
+      moments: parts?.moments ?? [],
+      read: !!parts,
+    },
     turns: r.turns?.map((t) => ({ atSec: t.at_sec, speaker: t.speaker, text: t.text })) ?? [],
   };
 }
@@ -100,16 +112,36 @@ const GUESTS_AT_ONCE = 20;
 const addressOf = (guest: string) => guest.trim().toLowerCase();
 const isAddress = (guest: string) => /^[^\s@]+@[^\s@]+$/.test(guest.trim());
 
-export function liveMeetingSources(engine: EngineClient): Reads<"meetings"> {
+type MeetingSources = MeetingsApi & RecordingActionsApi;
+
+export function liveMeetingSources(engine: EngineClient): MeetingSources {
   return {
     ...calendarSources(engine),
-    ...recordingSources(engine),
-    ...livePageAsks(engine),
+    ...meetingRecordSources(engine),
+    ...recordingActionSources(engine),
   };
 }
 
+export const meetingsApi = defineEngineApi<MeetingsApi>("meetings", (engine) => ({
+  ...calendarSources(engine),
+  ...meetingRecordSources(engine),
+}));
+
+export function useMeetingsApi(): MeetingsApi {
+  return useEngineApi(meetingsApi);
+}
+
+export const recordingActionsApi = defineEngineApi<RecordingActionsApi>(
+  "recording-actions",
+  recordingActionSources,
+);
+
+export function useRecordingActionsApi(): RecordingActionsApi {
+  return useEngineApi(recordingActionsApi);
+}
+
 type CalendarSources = Pick<
-  AtlasSources,
+  MeetingsApi,
   "meetings" | "freeTime" | "selectCalendar" | "createMeeting" | "offerTimes" | "sendLink"
 >;
 
@@ -132,7 +164,7 @@ function calendarSources(engine: EngineClient): CalendarSources {
         start: new Date(from).toISOString(),
         end: new Date(to).toISOString(),
         attendees: asked.slice(0, GUESTS_AT_ONCE),
-        connection_id: account,
+        ...(account !== undefined ? { connection_id: account } : {}),
       });
       return {
         mine: read.mine,
@@ -155,30 +187,26 @@ function calendarSources(engine: EngineClient): CalendarSources {
   };
 }
 
-type RecordingSources = Pick<
-  AtlasSources,
+type MeetingRecordSources = Pick<
+  MeetingsApi,
   | "meeting"
   | "renameMeeting"
   | "renameSpeaker"
-  | "downloadTranscript"
   | "tellAtlas"
   | "rateWriteUp"
   | "rewriteWriteUp"
   | "undoRewrite"
-  | "retryRecording"
-  | "retryBrief"
-  | "retryWriteUp"
 >;
 
-function recordingSources(engine: EngineClient): RecordingSources {
+function meetingRecordSources(engine: EngineClient): MeetingRecordSources {
   return {
     meeting: async (id) => {
       const { meeting, recording } = await engine.request("meeting.get", { meeting_id: id });
       return meeting
         ? {
             meeting: meetingRow(meeting),
-            location: meeting.location,
-            agenda: meeting.agenda,
+            ...(meeting.location !== undefined ? { location: meeting.location } : {}),
+            ...(meeting.agenda !== undefined ? { agenda: meeting.agenda } : {}),
             record: recording ? recordingRow(recording) : null,
           }
         : null;
@@ -196,16 +224,6 @@ function recordingSources(engine: EngineClient): RecordingSources {
         from_name: from,
         to_name: to,
       });
-    },
-    downloadTranscript: async (recordingId) => {
-      const result = await engine.request("transcript.download", { recording_id: recordingId });
-      if (
-        !(await window.atlas.files.saveToDownloads(
-          result.name,
-          new TextEncoder().encode(result.text),
-        ))
-      )
-        throw new Error("Atlas couldn't save the transcript to Downloads.");
     },
     tellAtlas: async (recordingId, index, answer) =>
       (
@@ -228,6 +246,21 @@ function recordingSources(engine: EngineClient): RecordingSources {
     },
     undoRewrite: async (recordingId) => {
       await engine.once("write_up.undo_rewrite", { recording_id: recordingId });
+    },
+  };
+}
+
+function recordingActionSources(engine: EngineClient): RecordingActionsApi {
+  return {
+    downloadTranscript: async (recordingId) => {
+      const result = await engine.request("transcript.download", { recording_id: recordingId });
+      if (
+        !(await window.atlas.files.saveToDownloads(
+          result.name,
+          new TextEncoder().encode(result.text),
+        ))
+      )
+        throw new Error("Atlas couldn't save the transcript to Downloads.");
     },
     retryRecording: async (recordingId) => {
       await engine.once("recording.retry", { recording_id: recordingId });

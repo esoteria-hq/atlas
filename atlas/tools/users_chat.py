@@ -27,8 +27,8 @@ def in_users_chat(context: ToolContext) -> bool:
     Subagent's, and still on the user's newest words, with no run of its task ended since but on
     the user or the chat's own helpers, nor picked up again by Atlas after losing its place
     (`task_resumes`)."""
-    task = context.task
-    if context.trigger != "chat":
+    task = context.run_state.task
+    if context.run_state.trigger != "chat":
         return False
     if task is None:
         return True
@@ -51,7 +51,7 @@ def user_is_there(context: ToolContext) -> bool:
     its place: the user started it, so they are there to see what it signs in to."""
     if in_users_chat(context):
         return True
-    task = context.task
+    task = context.run_state.task
     if task is None or task.toolset != login_cards.TOOLSET or task.parent_id is not None:
         return False
     database = context.database

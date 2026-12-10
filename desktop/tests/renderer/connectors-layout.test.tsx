@@ -346,6 +346,24 @@ describe("Connectors: adding an app", () => {
     expect(tile("HubSpot").querySelector("[data-letter-mark]")).toBeNull();
     expect(tile("HubSpot").querySelector("svg path")).not.toBeNull();
   });
+
+  it("an app tile gives its full product line its own row without clamping Slides off", async () => {
+    const googleToAdd = connector({
+      id: "google",
+      connector: "google",
+      name: "Google",
+      shelf: "mail_and_calendar",
+      what: "Gmail, Calendar, Drive, Docs, Sheets, Slides",
+      reads: "Gmail, Calendar, Drive, Docs, Sheets and Slides",
+    });
+    await openConnectors(new FakeConnectors([googleToAdd, HUBSPOT]));
+    const card = await screen.findByRole("article", { name: "Google" });
+    const line = within(card).getByText("Gmail, Calendar, Drive, Docs, Sheets, Slides");
+    const button = within(card).getByRole("button", { name: "Connect Google" });
+    expect(line.className).not.toMatch(/\bline-clamp-/);
+    expect(line.parentElement).toBe(card);
+    expect(button.parentElement).not.toBe(card);
+  });
 });
 
 describe("Connectors: Manage's panel", () => {

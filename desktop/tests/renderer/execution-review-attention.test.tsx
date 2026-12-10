@@ -26,7 +26,7 @@ it("Not now sets a result aside and leaves the approval card its work prepared w
   expect(await openCard(user, PRICING_DRAFT.summary)).toBeVisible();
   expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
   await railTo(user, "Home");
-  stored.set_aside_until = Date.now() / 1000 - 1;
+  stored.disposition = { kind: "set_aside", until: Date.now() / 1000 - 1 };
   expect(await screen.findByRole("button", { name: "Pricing follow-up" })).toBeVisible();
   expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
   await shownCard("Pricing follow-up");

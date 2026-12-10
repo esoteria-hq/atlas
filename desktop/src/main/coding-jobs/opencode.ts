@@ -240,10 +240,9 @@ export class OpenCodeServer {
           const kind = eventOf(buffered.slice(0, end), session);
           buffered = buffered.slice(end + 1);
           if (kind === "session.step.ended") return "stepped";
-          if (kind !== null && TURN_ENDS.has(kind)) {
-            const outcome = await this.settled(session);
-            if (outcome !== null) return outcome;
-          }
+          if (kind === null || !TURN_ENDS.has(kind)) continue;
+          const outcome = await this.settled(session);
+          if (outcome !== null) return outcome;
         }
       }
     } finally {

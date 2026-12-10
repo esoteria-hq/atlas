@@ -21,6 +21,7 @@ from atlas.tools.cloud_computer_asks import (
 )
 from atlas.tools.no_cloud_computer import NO_WHOLE_CLOUD_COMPUTER
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext, ServiceContext
 from tests.api.cloud_computers import name_atlas_chrome, name_cloud_computer
 from tests.fakes.fake_cloud_computer import ADDRESS, KEY, FakeCloudComputer
 
@@ -34,7 +35,11 @@ def database() -> Iterator[sqlite3.Connection]:
 def _context(database: sqlite3.Connection, fake: FakeCloudComputer) -> ToolContext:
     client = CloudComputer(ADDRESS, KEY, transport=fake, wait=fake.wait)
     return ToolContext(
-        "atlas-chrome-asks", MemoryStore(), database, cloud_computer=client, trigger="chat"
+        "atlas-chrome-asks",
+        MemoryStore(),
+        database,
+        services=ServiceContext(cloud_computer=client),
+        run_state=RunContext(trigger="chat"),
     )
 
 
@@ -131,10 +136,9 @@ def test_a_chats_next_message_chains_browser_asks_but_not_whole_computer_asks(
         "chat-1",
         MemoryStore(),
         database,
-        cloud_computer=client,
-        trigger="chat",
-        task=second,
         clock=lambda: datetime.fromtimestamp(3.0, tz=UTC),
+        services=ServiceContext(cloud_computer=client),
+        run_state=RunContext(trigger="chat", task=second),
     )
 
     assert run_asker(context).task_id == first.id
@@ -200,10 +204,9 @@ def test_shell_action_evidence_reads_named_files_on_the_messages_own_task(
         "chat-shell",
         MemoryStore(),
         database,
-        cloud_computer=client,
-        trigger="chat",
-        task=second,
         clock=lambda: datetime.fromtimestamp(3.0, tz=UTC),
+        services=ServiceContext(cloud_computer=client),
+        run_state=RunContext(trigger="chat", task=second),
     )
 
     evidence = asyncio.run(inspect_action("Shell", {"command": "cat work/notes.txt"}, context))
@@ -318,10 +321,9 @@ def test_checkout_pay_on_a_borrowed_browser_claims_browser_only(
         "chat-buy",
         MemoryStore(),
         database,
-        cloud_computer=client,
-        trigger="chat",
-        task=second,
         clock=lambda: datetime.fromtimestamp(3.0, tz=UTC),
+        services=ServiceContext(cloud_computer=client),
+        run_state=RunContext(trigger="chat", task=second),
     )
     browsing = run_asker(context)
     card = approvals.create_card(

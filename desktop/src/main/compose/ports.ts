@@ -80,7 +80,7 @@ export interface ComposePorts {
   /** ⌘J, the door: taken only while an unsettled sheet with a door shows. */
   door?: EscapePort;
   /** Brings Atlas's window up on this press's session (the door). */
-  openSession?: (session: string) => void;
+  openSession: (session: string) => void;
   /** Rings the window just photographed, so no picture is taken unseen. */
   ring: { show(bounds: Bounds): void };
   /** Brings the main window up on Approvals with this card lit. */
@@ -95,11 +95,11 @@ export interface ComposePorts {
    */
   platform?: NodeJS.Platform;
   /** Whether the Accessibility switch is on: which look row a press with no window gets. */
-  accessibilityOn?: () => Promise<boolean>;
+  accessibilityOn: () => Promise<boolean>;
   /** Brings Atlas's window up on Connectors (the Connect key). */
-  openConnectors?: () => void;
+  openConnectors: () => void;
   /** Opens the System Settings page the look row's `Allow` names. */
-  openSettings?: (page: "screen-settings" | "typing-settings") => void;
+  openSettings: (page: "screen-settings" | "typing-settings") => void;
   /** How many answers have taught "hold the key to ask more", kept on this computer. */
   askMore?: { taught(): number; count(): void };
   /** Whether the Compose key's binding shows the bead at key-down (shared/keys.ts beadAtKeyDown). */
@@ -112,7 +112,7 @@ export interface ComposePorts {
   /** Atlas's own window: the capsule never takes focus, so it can be in front at the press. */
   atlasWindow: AtlasWindowPort;
   /** Each press's timings for its run's Trace (`main/beats.ts`): never what the user said. */
-  beat?: Beat;
+  beat: Beat;
   /** What needs the user, as the main window last said it, for "what needs me?" over any app. */
-  needsNow?: () => NeedsSummary;
+  needsNow: () => NeedsSummary;
 }

@@ -16,7 +16,7 @@ import { useState } from "react";
 import type { CodingJobComputer, FilesOpenParams } from "../../../contract/generated";
 import type { MacFileHere } from "../../../preload/bridge";
 import { macFileId, previewOf } from "../../api/mac-file-sources";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -53,7 +53,7 @@ export function MacFileCard({
   card: string;
   tile: (icon: IconName) => React.ReactNode;
 }) {
-  const mac = useSources().macFiles;
+  const mac = useFilesApi().macFiles;
   const here: MacFileHere | null | undefined = useQuery({
     queryKey: ["mac-file", path],
     queryFn: () => mac.file(path),

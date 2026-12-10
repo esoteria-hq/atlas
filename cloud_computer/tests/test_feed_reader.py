@@ -326,7 +326,7 @@ def test_rss_and_atom_enclosures_parse_into_structured_fields(tmp_path: Path) ->
         assert rss_resp.status_code == 200, rss_resp.text
         rss_entries = rss_resp.json()["entries"]
         assert rss_entries[0]["enclosures"] == [
-            {"url": "https://cdn.example/ep-1.mp3", "type": "audio/mpeg", "length": 48123456}
+            {"url": "https://cdn.example/ep-1.mp3", "media_type": "audio/mpeg", "length": 48123456}
         ]
         assert rss_entries[1]["enclosures"] == []
 
@@ -336,5 +336,5 @@ def test_rss_and_atom_enclosures_parse_into_structured_fields(tmp_path: Path) ->
         assert atom_resp.status_code == 200, atom_resp.text
         atom_entries = atom_resp.json()["entries"]
         assert atom_entries[0]["enclosures"] == [
-            {"url": "https://cdn.example/ep-2.m4a", "type": "audio/mp4", "length": 9876}
+            {"url": "https://cdn.example/ep-2.m4a", "media_type": "audio/mp4", "length": 9876}
         ]

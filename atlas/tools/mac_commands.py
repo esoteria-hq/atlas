@@ -55,9 +55,9 @@ async def run_on_mac(command: str, block_ms: int, args: JsonObject, context: Too
             f" to {MOST_SECONDS * 1000}, as its time limit."
         )
     seconds = min(max(math.ceil(block_ms / 1000), 1), MOST_SECONDS)
-    devices = context.devices
+    devices = context.services.devices
     device_id = text(args, "machineId")
-    named = context.reviewed_device_id or device_id
+    named = context.action.reviewed_device_id or device_id
     called = devices.called(named, CONNECTOR) if devices is not None and named else None
     if called is not None and called.platform != "macos":
         if called.platform == "windows":
@@ -69,8 +69,8 @@ async def run_on_mac(command: str, block_ms: int, args: JsonObject, context: Too
             return tool_error(_ONLY_A_MAC)
         device_id = named or macs[0]
         args = {**args, "machineId": device_id}
-        if context.reviewed_card_id is None and context.prepare_review is not None:
-            return await context.prepare_review("Shell", args, context)
+        if context.action.reviewed_card_id is None and context.decision.prepare_review is not None:
+            return await context.decision.prepare_review("Shell", args, context)
     answered = await ask_mac(
         context,
         CONNECTOR,

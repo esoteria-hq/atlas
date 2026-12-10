@@ -130,7 +130,9 @@ export function NeedsToolbar({
       .request("approval.decide_all", {
         cards: drafts.map((part) => ({
           approval_id: part.card.id,
-          expected_revision: part.card.content_revision,
+          ...(part.card.content_revision !== undefined
+            ? { expected_revision: part.card.content_revision }
+            : {}),
         })),
         decision: "approve",
         decision_id: crypto.randomUUID(),

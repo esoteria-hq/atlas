@@ -1,6 +1,7 @@
 // When Atlas can't start, a small window of its own says so and offers what can get the user going.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../../src/preload/bridge";
+import { withoutUpdater } from "../../src/main/updater";
 import type { Build, Startups } from "../../src/main/startups";
 import {
   ACTION_SCHEME,
@@ -60,13 +61,9 @@ function starting({
 
 function updates(state: Partial<UpdateState>) {
   let value: UpdateState = {
-    current: "0.1.4",
-    latest: null,
-    available: false,
-    tooOld: false,
+    ...withoutUpdater("0.1.4"),
     checks: true,
     canUpdate: true,
-    phase: "idle",
     ...state,
   };
   const listeners = new Set<() => void>();

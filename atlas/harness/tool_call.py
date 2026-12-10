@@ -25,9 +25,14 @@ async def run_call(
     wait its step shows changes, then its ToolOutcome, last. Every wait shown ends (a ToolWaiting
     with none) before the outcome. Closing the iterator, or cancelling the task iterating it,
     cancels the call."""
-    waits = _Waits(context.tool_call_id)
+    waits = _Waits(context.run_state.tool_call_id)
     running = asyncio.ensure_future(
-        dispatch(name, arguments, replace(context, waiting=waits.waiting), offered=offered)
+        dispatch(
+            name,
+            arguments,
+            replace(context, run_state=replace(context.run_state, waiting=waits.waiting)),
+            offered=offered,
+        )
     )
     try:
         while True:

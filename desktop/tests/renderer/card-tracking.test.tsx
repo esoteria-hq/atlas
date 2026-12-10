@@ -1,18 +1,17 @@
 // Pause, Stop, Resume and Stop bringing these on an Atlas card follow its Open item's tracking.
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import type { ExecutionCard } from "../../src/contract/generated";
+import type { OpenItemTracking } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { atlasWork } from "./fake-atlas-work";
 import { openMainWindow, shownCard, statuses, actOf } from "./open-main-window";
 
-async function pilotCard(tracking: ExecutionCard["tracking"]) {
+async function pilotCard(tracking: OpenItemTracking | null) {
   const engine = new FakeEngine();
   atlasWork(engine, "pilot", {
     title: "Pilot proposal",
     communication: "Wingtip might buy.",
-    open_item_id: "item-1",
-    tracking,
+    open_item: { id: "item-1", tracking },
     own_work: true,
   });
   const page = await openMainWindow({ engine });

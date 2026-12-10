@@ -16,6 +16,7 @@ from atlas.tools.action_decision.carry_out import carry_out
 from atlas.tools.action_decision.decision import CardDecision, Refused, WaitsOnCard, Withdraws
 from atlas.tools.action_decision.when_a_card_is_made import decide_card
 from atlas.tools.registry import JsonObject, ToolContext
+from atlas.tools.tool_context import RunContext
 
 NOW = 1794111780.0
 PROPOSED = json.dumps({"approval_id": "<its card>", "message": "Ready for the user's yes."})
@@ -72,10 +73,8 @@ def _context(
         session_id=session,
         memory=MemoryStore(),
         database=database,
-        trigger=trigger,
         clock=lambda: datetime.fromtimestamp(at, UTC),
-        tool_call_id="call-1",
-        task=task,
+        run_state=RunContext(trigger=trigger, tool_call_id="call-1", task=task),
     )
 
 
@@ -83,7 +82,7 @@ def _proposed(context: ToolContext, payload: JsonObject, *, account: str = "rowa
     return create_card(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connection_id=f"google-{account}",
         account=f"{account}@gmail.com",
         kind="email.send",
@@ -136,8 +135,8 @@ def test_a_subagent_of_atlas_own_work_is_refused_and_its_card_withdrawn(
 ) -> None:
     _dismissed(database, _reply(), "pressed")
     wake_up = _context(database, "event")
-    assert wake_up.task is not None
-    context = _context(database, "job", parent=wake_up.task)
+    assert wake_up.run_state.task is not None
+    context = _context(database, "job", parent=wake_up.run_state.task)
     again = _proposed(context, _reply())
 
     decision = _decide(again, context)

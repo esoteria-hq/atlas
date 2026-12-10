@@ -4,6 +4,8 @@ import json
 from functools import partial
 from typing import cast
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas import config
 from atlas.approvals import blitz_share
 from atlas.integrations.blitz import lookups_configured
@@ -15,7 +17,15 @@ from atlas.store.db import transaction
 from atlas.tools import atlas_data_lists
 from atlas.tools.atlas_lookup_gate import LookupNotAsked, asked, charged, free_asked, gate
 from atlas.tools.discovery import schema_problem
-from atlas.tools.registry import JsonObject, StatusKind, ToolContext, Words, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    StatusKind,
+    ToolContext,
+    Words,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def execute(operation: Operation, args: JsonObject, context: ToolContext) -> str:
@@ -66,7 +76,7 @@ async def execute(operation: Operation, args: JsonObject, context: ToolContext) 
 async def _free(
     operation: Operation, args: JsonObject, context: ToolContext
 ) -> JsonObject | list[JsonObject] | str:
-    lookups = context.blitz
+    lookups = context.services.blitz
     if lookups is None:
         return "Atlas's own lookups aren't available."
     result = await free_asked(context, partial(lookups.data, operation.name, args))
@@ -147,36 +157,32 @@ def read(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
 
 
-_READ: JsonObject = {
-    "description": "Read the whole answer a data partner tool (FindPartner…, GetPartner…,"
+class ReadPartnerResultParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    result_id: str = Field(description="Required. The result_id a data partner tool returned.")
+    start: int | None = Field(
+        default=None,
+        ge=0,
+        description="Optional. The character to start at, from the last page's"
+        " next_start; default 0.",
+    )
+    limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=20000,
+        description="Optional. How many characters to read, 1 to 20000; default 12000.",
+    )
+
+
+_READ: JsonObject = schema_from_model(
+    "Read the whole answer a data partner tool (FindPartner…, GetPartner…,"
     " ReadPartner…, ListPartner…) kept, a page of its JSON text at a time, with no new supplier"
     " call or charge. Not for a new lookup: call the partner tool itself. Returns the result's"
     " tool, arguments and time, a page of its content, its total_characters and the start of the"
     " next page.",
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "result_id": {
-                "type": "string",
-                "description": "Required. The result_id a data partner tool returned.",
-            },
-            "start": {
-                "type": "integer",
-                "minimum": 0,
-                "description": "Optional. The character to start at, from the last page's"
-                " next_start; default 0.",
-            },
-            "limit": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 20000,
-                "description": "Optional. How many characters to read, 1 to 20000; default 12000.",
-            },
-        },
-        "required": ["result_id"],
-        "additionalProperties": False,
-    },
-}
+    ReadPartnerResultParams,
+)
 
 
 def _schema(operation: Operation) -> JsonObject:

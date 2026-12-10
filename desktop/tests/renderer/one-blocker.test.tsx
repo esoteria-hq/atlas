@@ -18,23 +18,24 @@ const POST: ApprovalCard = {
   summary: "Slack to #deals: Globex renewal note",
   heading: "Post in #deals",
   status: "failed",
-  stuck: true,
-  problem: "Slack isn't connected any more.",
-  email: null,
-  slack: {
-    workspace: "Northwind",
-    workspace_address: "northwind.slack.com",
-    destination: {
-      channel_id: "C0DEALS",
-      label: "#deals",
-      kind: "channel",
-      shared: false,
-      members: 6,
+  lifecycle: { status: "failed", stuck: true, problem: "Slack isn't connected any more." },
+  body: {
+    kind: "slack.send",
+    slack: {
+      workspace: "Northwind",
+      workspace_address: "northwind.slack.com",
+      destination: {
+        channel_id: "C0DEALS",
+        label: "#deals",
+        kind: "channel",
+        shared: false,
+        members: 6,
+      },
+      thread: null,
+      text: "Globex renewal: terms sent to Marcus.",
+      markup: "Globex renewal: terms sent to Marcus.",
+      warnings: [],
     },
-    thread: null,
-    text: "Globex renewal: terms sent to Marcus.",
-    markup: "Globex renewal: terms sent to Marcus.",
-    warnings: [],
   },
 };
 
@@ -52,10 +53,12 @@ function lostSlack({ blocker = true } = {}) {
       {
         title: "Slack stopped letting Atlas in",
         origin: { kind: "connection", id: slack.id },
-        stuck_reason: "Slack no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: "slack",
-        stuck_need: "Connect Slack so Atlas can carry on with this work.",
+        stuck: {
+          fix: "connect",
+          reason: "Slack no longer accepts Atlas's sign-in.",
+          connector: "slack",
+          need: "Connect Slack so Atlas can carry on with this work.",
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );

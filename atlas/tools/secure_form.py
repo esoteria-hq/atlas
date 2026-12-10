@@ -108,8 +108,8 @@ async def request_user_form(args: JsonObject, context: ToolContext) -> str:
         context.database,
         asked,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
-        task_id=context.task.id if context.task else None,
+        tool_call_id=context.run_state.tool_call_id,
+        task_id=context.run_state.task.id if context.run_state.task else None,
         now=context.clock().timestamp(),
     )
     return json.dumps(

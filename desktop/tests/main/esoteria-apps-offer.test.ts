@@ -3,7 +3,7 @@
 // another computer that has none connects in one click; Esoteria's server is offered nothing, and
 // an offer the Atlas refuses is a line in the desktop's log, never with an ID.
 import { describe, expect, it } from "vitest";
-import type { ConnectionState } from "../../src/shared/engine-client";
+import type { SocketConnectionState } from "../../src/shared/engine-client";
 import type { Connection } from "../../src/main/connection";
 import { offerEsoteriaApps } from "../../src/main/self-hosting/esoteria-apps";
 
@@ -11,8 +11,8 @@ const MAC_MINI: Connection = { serverUrl: "http://100.64.0.9:8700", token: "t", 
 const ESOTERIA: Connection = { serverUrl: "https://atlas.esoteria.ai", token: "t" };
 const CARRIED = { GOOGLE_DESKTOP_CLIENT_ID: "g.apps", MS_DESKTOP_CLIENT_ID: "m-id" };
 
-function socket(state: ConnectionState = "connecting", refuses = false) {
-  const listeners = new Set<(state: ConnectionState) => void>();
+function socket(state: SocketConnectionState = "connecting", refuses = false) {
+  const listeners = new Set<(state: SocketConnectionState) => void>();
   const sent: { method: string; params: unknown }[] = [];
   const logged: string[] = [];
   return {
@@ -21,7 +21,7 @@ function socket(state: ConnectionState = "connecting", refuses = false) {
     log: (line: string) => logged.push(line),
     engine: {
       state,
-      onState: (listener: (state: ConnectionState) => void) => {
+      onState: (listener: (state: SocketConnectionState) => void) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
@@ -32,7 +32,7 @@ function socket(state: ConnectionState = "connecting", refuses = false) {
           : Promise.resolve({ kept: [] });
       },
     },
-    moves: (to: ConnectionState) => {
+    moves: (to: SocketConnectionState) => {
       for (const listener of listeners) listener(to);
     },
   };

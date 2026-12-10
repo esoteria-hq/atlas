@@ -124,7 +124,7 @@ const MAIN_KEY = { grow: "yes", save: "save" } as const;
 export function CardMainKey({
   quiet = false,
   ...props
-}: Omit<ComponentProps<typeof Button>, "variant"> & { quiet?: boolean }) {
+}: Omit<ComponentProps<typeof Button>, "variant"> & { quiet?: boolean | undefined }) {
   const book = use(CardBook);
   const unlit = use(CardShines) === false;
   const unreachable = useKeysWait();
@@ -167,8 +167,8 @@ export interface SettledLine {
   source: string;
   outcome: string;
   tone: SettledTone;
-  detail?: string;
-  keys?: ReactNode;
+  detail?: string | undefined;
+  keys?: ReactNode | undefined;
 }
 
 /** The card's sheet. `id` makes it one the voice layer can light (`aimable` while it waits).
@@ -188,25 +188,25 @@ export function CardFrame({
   presses = true,
   children,
 }: {
-  presses?: boolean;
-  id?: string;
+  presses?: boolean | undefined;
+  id?: string | undefined;
   /** What a screen reader calls the card: its heading, the title it prints. */
   label: string;
   /** Said after its name: the engine's longer words for it, when they differ from the title. */
-  description?: string;
-  lit?: boolean;
+  description?: string | undefined;
+  lit?: boolean | undefined;
   /** The book of the figure it shows, which tints the dot light and its main key's dot. */
-  book?: Book | null;
-  aimable?: boolean;
-  compact?: boolean;
+  book?: Book | null | undefined;
+  aimable?: boolean | undefined;
+  compact?: boolean | undefined;
   /** Drawn inside an outer card (e.g. expanded in CardGroupView): flat inset, no shadow. */
-  nested?: boolean;
+  nested?: boolean | undefined;
   /** One of a list the arrows walk: the card takes Tab and shows its focus ring. */
-  roving?: boolean;
+  roving?: boolean | undefined;
   /** What to know before saying yes, as a caption under the sheet: the card's warning, never a
    * key's colour (the main key stays black). */
-  caption?: readonly string[];
-  settled?: SettledLine | null;
+  caption?: readonly string[] | undefined;
+  settled?: SettledLine | null | undefined;
   children: ReactNode;
 }) {
   const captionId = useId();
@@ -319,9 +319,9 @@ function SettledCard({
   compact,
   children,
 }: {
-  id?: string;
+  id?: string | undefined;
   label: string;
-  description?: string;
+  description?: string | undefined;
   line: SettledLine;
   compact: boolean;
   children: ReactNode;
@@ -422,12 +422,12 @@ export function CardHead<K extends string>({
 }: {
   icon: IconName;
   /** The app or site it acts in ("Salesforce"), before its kind: "Salesforce · Auto Review". */
-  source?: string;
+  source?: string | undefined;
   kind: KindWord<K>;
   /** Where the card came from, outside a chat; none inside one. */
-  from?: AboutOf | null;
-  meta?: ReactNode;
-  tag?: ReactNode;
+  from?: AboutOf | null | undefined;
+  meta?: ReactNode | undefined;
+  tag?: ReactNode | undefined;
 }) {
   const came = aboutLine(from?.about, from?.origin?.kind);
   const closes = use(HeadCloses);
@@ -584,13 +584,13 @@ export function CardFoot({
   words,
   children,
 }: {
-  say?: readonly Sayable[];
-  lit?: boolean;
-  card?: string;
-  menu?: ReactNode;
+  say?: readonly Sayable[] | undefined;
+  lit?: boolean | undefined;
+  card?: string | undefined;
+  menu?: ReactNode | undefined;
   /** Words the card registers itself, printed while lit, never registered here (a question's
    * options). */
-  words?: readonly string[];
+  words?: readonly string[] | undefined;
   children: ReactNode;
 }) {
   const waiting = useSaid(lit ? (say ?? []) : [], card);

@@ -1,6 +1,6 @@
 // A routine's schedule and runs in words (ported from old Atlas tests/routines_paper.test.tsx).
 import { describe, expect, it } from "vitest";
-import type { Routine, Run } from "../../src/renderer/api/routines";
+import type { Routine, Run, SkipReason } from "../../src/renderer/api/routines";
 import {
   cadenceOf,
   howOften,
@@ -32,11 +32,45 @@ const routine = (over: Partial<Routine>): Routine => ({
 describe("each routine's runs", () => {
   const now = new Date(2026, 8, 27, 13, 40);
   const at = (d: number, h: number, m = 0) => new Date(2026, 8, d, h, m).toISOString();
-  const run = (over: Partial<Run>): Run => ({
-    at: at(27, 7, 2),
-    status: "ran",
-    ...over,
-  });
+  const run = (
+    over: {
+      at?: string;
+      status?: Run["status"];
+      taskId?: string;
+      said?: string | null;
+      heading?: string | null;
+      quiet?: boolean;
+      made?: number;
+      skipped?: SkipReason | null;
+      tool?: string | null;
+    } = {},
+  ): Run => {
+    const when = over.at ?? at(27, 7, 2);
+    const refs = over.taskId ? { taskId: over.taskId } : undefined;
+    if (over.status === "skipped") {
+      return {
+        status: "skipped",
+        at: when,
+        ...(refs ? { refs } : {}),
+        ...(over.said !== undefined ? { said: over.said } : {}),
+        skip: {
+          ...(over.skipped !== undefined ? { reason: over.skipped } : {}),
+          ...(over.tool !== undefined ? { tool: over.tool } : {}),
+        },
+      };
+    }
+    return {
+      status: over.status ?? "ran",
+      at: when,
+      ...(refs ? { refs } : {}),
+      output: {
+        ...(over.said !== undefined ? { said: over.said } : {}),
+        ...(over.heading !== undefined ? { heading: over.heading } : {}),
+        ...(over.quiet !== undefined ? { quiet: over.quiet } : {}),
+        ...(over.made !== undefined ? { made: over.made } : {}),
+      },
+    };
+  };
 
   it("says a run's time the way the prototype does", () => {
     expect(runWhen(at(27, 7, 2), now)).toBe("7:02 am");
@@ -231,17 +265,21 @@ describe("a routine in a sentence", () => {
   });
 
   it("how often a routine runs leaves out the user's own zone and names one they chose", () => {
-    const often = (trigger: Routine["trigger"]) => howOften({ trigger, cadence: "x" });
+    const often = (trigger: Exclude<NonNullable<Routine["schedule"]>["trigger"], undefined>) =>
+      howOften({ schedule: { trigger }, cadence: "x" });
     expect(often({ kind: "schedule", cron: "0 9 * * 1-5" })).toBe("Every weekday at 9 am");
     expect(often({ kind: "schedule", cron: "0 9 * * 1-5", timezone: "America/New_York" })).toBe(
       "Every weekday at 9 am (America/New_York)",
     );
     expect(often({ kind: "once", at: 1793404800 })).toBe("Once");
-    expect(howOften({ trigger: null, cadence: "after meetings" })).toBe("After meetings");
+    expect(howOften({ schedule: { trigger: null }, cadence: "after meetings" })).toBe(
+      "After meetings",
+    );
   });
 
   it("a routine GitHub starts names its pull request or Repository", () => {
-    const often = (trigger: Routine["trigger"]) => howOften({ trigger, cadence: "x" });
+    const often = (trigger: Exclude<NonNullable<Routine["schedule"]>["trigger"], undefined>) =>
+      howOften({ schedule: { trigger }, cadence: "x" });
     expect(often({ kind: "github", repo: "acme/site", pr: 12, events: ["pr-merged"] })).toBe(
       "On GitHub, pull request #12 in acme/site",
     );
@@ -291,8 +329,10 @@ it("Edit reads an end in the routine's clock rather than this computer's", () =>
     sentenceOf({
       cadence: "every Monday at 7 am (Pacific/Honolulu)",
       does: "Read the market sources",
-      timezone: "Pacific/Honolulu",
-      endsAt: Date.UTC(2026, 9, 31, 17, 30) / 1000,
+      schedule: {
+        timezone: "Pacific/Honolulu",
+        endsAt: Date.UTC(2026, 9, 31, 17, 30) / 1000,
+      },
     }),
   ).toBe(
     "Every Monday at 7 am (Pacific/Honolulu), read the market sources. Stop on October 31, 2026 at 7:30 AM.",

@@ -3,7 +3,7 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { HealthAlert } from "../../src/renderer/api/sources";
+import type { HealthAlert } from "../../src/renderer/api/health";
 import { connector, FakeConnectors } from "./fake-connectors";
 import { FakeEngine } from "./fake-engine";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
@@ -560,7 +560,7 @@ describe("the banners for a lost connection", () => {
       ...SLACK,
       status: "need" as const,
       reads: "channels",
-      note: "needs reconnecting",
+      issue: { note: "needs reconnecting" },
     };
     await openConnectors(new FakeConnectors([GOOGLE, lost]));
     const card = await within(await screen.findByRole("region", { name: "Connected" })).findByRole(

@@ -20,9 +20,13 @@ _OPENS_A_PAGE = "OpenUrl"
 def refusal(name: str, arguments: JsonObject, context: ToolContext) -> str | None:
     """Why the call of `name` with `arguments` can't run: it reaches a money app in the Round's
     work. None for any other call, and for one carrying out a card the user decided."""
-    if not reaches_money(name, arguments) or context.run.decided_card or context.task is None:
+    if (
+        not reaches_money(name, arguments)
+        or context.run.decided_card
+        or context.run_state.task is None
+    ):
         return None
-    return REFUSED if round_started.by_the_round(context.database, context.task) else None
+    return REFUSED if round_started.by_the_round(context.database, context.run_state.task) else None
 
 
 def reaches_money(name: str, arguments: JsonObject) -> bool:

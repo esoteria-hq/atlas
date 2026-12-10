@@ -9,6 +9,7 @@ from atlas.store import last_looked, rounds, sessions, tasks
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext
 from atlas.tools.round_note import round_note
+from atlas.tools.tool_context import RunContext
 
 LISTED = [("conn-linear", "Linear"), ("conn-hubspot", "HubSpot")]
 
@@ -31,7 +32,7 @@ def test_a_note_naming_an_app_the_round_didnt_list_is_kept_without_it() -> None:
         )
         rounds.record(database, "slot-9", 9.0, task.id, 10.0, LISTED)
         database.commit()
-        context = ToolContext("round", MemoryStore(), database, task=task)
+        context = ToolContext("round", MemoryStore(), database, run_state=RunContext(task=task))
         apps = [
             {"connection_id": "conn-linear", "product": "Linear"},
             {"connection_id": "conn-gmail", "product": "Gmail"},

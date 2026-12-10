@@ -32,7 +32,7 @@ def _enclosures(nodes: list[ET.Element], base: str, *, href_attr: str) -> list[F
         found.append(
             FeedEnclosure(
                 url=resolved,
-                type=raw_type,
+                media_type=raw_type,
                 length=_enclosure_length(item.get("length")),
             )
         )

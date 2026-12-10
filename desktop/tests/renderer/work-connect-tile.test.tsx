@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { Connector } from "../../src/renderer/api/connectors";
 import { areaById, type ListedStarter } from "../../src/renderer/app/work/areas";
 import { ConnectTile, connectTilesFor } from "../../src/renderer/app/work/ConnectTile";
 import { StarterTile } from "../../src/renderer/app/work/StarterTile";
@@ -64,7 +65,10 @@ describe("which connect tiles end the grid", () => {
       waiting("receipts", { app: "ramp" }),
       waiting("failed", { app: "stripe" }),
     ];
-    const seen = { ...stripe, why: "You had Stripe open on 6 days in the past month." };
+    const seen: Connector = {
+      ...stripe,
+      copy: { why: "You had Stripe open on 6 days in the past month." },
+    };
     const tiles = connectTilesFor(finance, starters, [ramp, seen]);
     expect(tiles.map(({ app }) => app.id)).toEqual(["stripe", "ramp"]);
   });
@@ -101,7 +105,11 @@ describe("a connect tile", () => {
     render(
       <ul>
         <ConnectTile
-          app={{ ...connector("ramp", "Ramp", "finance", "off"), what: "Your card spend.", why }}
+          app={{
+            ...connector("ramp", "Ramp", "finance", "off"),
+            what: "Your card spend.",
+            copy: { why },
+          }}
           onOpen={vi.fn()}
         />
       </ul>,

@@ -329,8 +329,15 @@ def run_round_case(case: RoundCase, rpc: Rpc, fake_openai: FakeOpenAI, clock: Mo
         opening = next(body for body in fake_openai.requests if for_item(ids[label])(body))
         for said in words:
             assert said in first_message(opening), (said, first_message(opening)[:2000])
-    needs = [c["open_item_id"] for c in rpc.call("execution.list")["cards"] if c["needs_you"]]
-    shown = [c["open_item_id"] for c in rpc.call("execution.list")["cards"]]
+    needs = [
+        c["open_item"]["id"] if c["open_item"] else None
+        for c in rpc.call("execution.list")["cards"]
+        if c["needs_you"]
+    ]
+    shown = [
+        c["open_item"]["id"] if c["open_item"] else None
+        for c in rpc.call("execution.list")["cards"]
+    ]
     for label in case.cards:
         assert ids[label] in shown, (label, shown, needs, answers(fake_openai, is_wake_up))
     if case.next_round:

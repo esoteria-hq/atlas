@@ -50,7 +50,7 @@ export function CustomMcpManage({
     return (
       <ConfirmDisconnect
         name={current.name}
-        blocked={waits ? { why } : null}
+        blocked={waits ? (why !== undefined ? { why } : {}) : null}
         going={busy}
         onKeep={() => setRemoving(false)}
         onDisconnect={() => void run("remove")}
@@ -101,7 +101,7 @@ export function CustomMcpManage({
         <ConnectorMark c={{ id: preset?.service_id ?? current.id, monogram: current.name }} large />
       }
       status={customStatus(connection)}
-      purpose={preset?.about}
+      purpose={preset?.about ?? null}
       onClose={onClose}
       foot={
         <>

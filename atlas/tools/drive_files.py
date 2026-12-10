@@ -69,7 +69,7 @@ async def place_published(
     app, link) and `drive_message` once it is placed in the first connected drive that lets Atlas
     save there (the one `account` names, when it names one), and `drive_lost`, what converting it
     lost, when it lost anything."""
-    task = context.task
+    task = context.run_state.task
     if office_kind(file.name) is None or unfinished_checks(checks) or task is None:
         return {}
     database = context.database
@@ -149,7 +149,7 @@ def _not_placed(context: ToolContext, file: PublishedFile, error: NotPlaced) -> 
 
 
 def _connect_card(context: ToolContext, file: PublishedFile, connector: str) -> str | None:
-    if context.trigger != "chat":
+    if context.run_state.trigger != "chat":
         return None
     database = context.database
     if any(
@@ -160,7 +160,7 @@ def _connect_card(context: ToolContext, file: PublishedFile, connector: str) -> 
     return connect_cards.ask(
         database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         connector=connector,
         why=f"to put {file.name} in your drive",
         now=context.clock().timestamp(),

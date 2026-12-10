@@ -3,7 +3,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { hidePhrases, phraseOf, showPhrases } from "../../src/renderer/store/say";
 import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
@@ -33,30 +33,19 @@ const DRAFT: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to sam@globex.com: Pricing for Q4",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Re: Pricing for Q4",
-    body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
-    thread_id: "t-pricing",
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@globex.com"],
+      cc: [],
+      bcc: [],
+      subject: "Re: Pricing for Q4",
+      body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
+      thread_id: "t-pricing",
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: NOW.getTime() / 1000,
   click_only: false,
   yes_word: "Send",
@@ -64,7 +53,7 @@ const DRAFT: ApprovalCard = {
   category: "answer",
 };
 
-const CASTELL_CALL: Meeting = {
+const CASTELL_CALL: CalendarMeeting = {
   id: "castell",
   title: "Castell pricing call",
   start: new Date(2026, 9, 9, 14, 30).toISOString(),

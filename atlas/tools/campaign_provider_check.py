@@ -19,7 +19,7 @@ async def check(campaign_id: str, context: ToolContext) -> tuple[bool, list[str]
     found = campaign_providers.find(context.database, campaign_id)
     if found is None:
         return False, []
-    if not {"ListInstantlyCampaigns", "ListInstantlyReplies"} <= context.offered:
+    if not {"ListInstantlyCampaigns", "ListInstantlyReplies"} <= context.catalog.offered:
         raise ValueError("This task does not permit the selected provider campaign/reply reads.")
     reach = reach_bound(using(context), found["connection_id"])
     if reach is None or reach.connection.provider != found["provider"]:
@@ -62,7 +62,7 @@ async def check(campaign_id: str, context: ToolContext) -> tuple[bool, list[str]
             campaigns.pause_for_safety(
                 context.database,
                 campaign_id,
-                context.task.id if context.task else "",
+                context.run_state.task.id if context.run_state.task else "",
                 now=context.clock().timestamp(),
             )
         paused = await pause(campaign_id, context)

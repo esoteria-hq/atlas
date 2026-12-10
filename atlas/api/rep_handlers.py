@@ -9,16 +9,6 @@ from typing import TYPE_CHECKING, get_args
 from atlas import business_address, config, time_zones
 from atlas.api import forgetting
 from atlas.api.contracts.device import DevicePlatform
-from atlas.api.contracts.registry_rep import (
-    REP_BUSINESS_ADDRESS,
-    REP_CLOCK,
-    REP_EXPORT,
-    REP_FORGET,
-    REP_FORGET_DEVICE,
-    REP_GET,
-    REP_RENAME,
-    REP_SAVE_BUSINESS_ADDRESS,
-)
 from atlas.api.contracts.rep import (
     BusinessAddress,
     ExportedGlance,
@@ -48,7 +38,7 @@ from atlas.api.contracts.rep import (
     RepView,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.memory import store as memory
@@ -234,12 +224,48 @@ async def forget(connection: RpcConnection, _: RepForgetParams) -> RepForgetResu
 
 
 REP_ANSWERS = (
-    answered_by(REP_GET, get),
-    answered_by(REP_RENAME, rename),
-    answered_by(REP_BUSINESS_ADDRESS, read_business_address),
-    answered_by(REP_SAVE_BUSINESS_ADDRESS, save_business_address),
-    answered_by(REP_FORGET_DEVICE, forget_device),
-    answered_by(REP_CLOCK, clock),
-    answered_by(REP_EXPORT, export),
-    answered_by(REP_FORGET, forget),
+    rpc(
+        "rep.get",
+        get,
+        ("The user's name, mailbox, time zone and the computers signed in to their Atlas."),
+    ),
+    rpc("rep.rename", rename, "Save the name Atlas calls the user by."),
+    rpc(
+        "rep.business_address",
+        read_business_address,
+        (
+            "The user's company and business postal address, which end every email of a"
+            " campaign Atlas runs; null until saved."
+        ),
+    ),
+    rpc(
+        "rep.save_business_address",
+        save_business_address,
+        "Save the user's company and business postal address, as Atlas keeps them.",
+    ),
+    rpc("rep.forget_device", forget_device, "A computer signed out: stop listing it."),
+    rpc(
+        "rep.clock",
+        clock,
+        (
+            "The zone the website's browser clock is in; the user's time zone moves to it when"
+            " that browser's own zone changed, as a computer's does on the device line. The"
+            " website's alone (the gateway names its Device): refused elsewhere, and for a zone"
+            " Atlas doesn't know."
+        ),
+    ),
+    rpc(
+        "rep.export",
+        export,
+        ("Every session the user had with Atlas (chats and Compose) and its memory of them."),
+    ),
+    rpc(
+        "rep.forget",
+        forget,
+        (
+            "Forget for good every session rep.export holds,"  # allow-word: rep
+            " and Atlas's memory of the user."
+            " Their mail, calendar, files, meetings, Rolodex and connections stay."
+        ),
+    ),
 )

@@ -2,6 +2,9 @@
 the user's name."""
 
 from collections.abc import Awaitable, Callable
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.approvals import text_files
 from atlas.approvals.approvals import MAX_ATTACHED
@@ -11,7 +14,15 @@ from atlas.tools import declarations, missing_app, slack_send, step_words
 from atlas.tools.call_targets import CallAction
 from atlas.tools.email_send import EMAIL_FIELDS, propose_email
 from atlas.tools.imessage import TEXT_FIELDS, propose_text
-from atlas.tools.registry import Effects, JsonObject, Step, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    Step,
+    ToolContext,
+    parameters_from_model,
+    register,
+    tool_error,
+)
 from atlas.tools.slack_send import SLACK_FIELDS, propose_slack_message
 
 type _Propose = Callable[[JsonObject, ToolContext], Awaitable[str]]
@@ -108,6 +119,19 @@ def _fields() -> JsonObject:
     return merged
 
 
+class DraftExternalMessageParams(BaseModel):
+    platform: Literal["email", "slack", "imessage"] = Field(
+        description="Required. Draft platform: email, slack, or imessage for a text"
+        " from Messages on a Mac of the user's; each field says when it is required.",
+    )
+
+
+def _parameters() -> JsonObject:
+    params = parameters_from_model(DraftExternalMessageParams)
+    cast(dict[str, JsonObject], params["properties"]).update(_fields())
+    return params
+
+
 _SCHEMA: JsonObject = {
     "description": (
         "Draft an email, Slack message or text for the user to review as an editable draft card"
@@ -139,19 +163,7 @@ _SCHEMA: JsonObject = {
         " Task note's auto_review_rules names for sending without a draft card. Returns the"
         " waiting card's approval_id, or, when the message went at once, what was sent."
     ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            PLATFORM: {
-                "type": "string",
-                "enum": list(_PLATFORMS),
-                "description": "Required. Draft platform: email, slack, or imessage for a text"
-                " from Messages on a Mac of the user's; each field says when it is required.",
-            },
-            **_fields(),
-        },
-        "required": [PLATFORM],
-    },
+    "parameters": _parameters(),
 }
 
 register(

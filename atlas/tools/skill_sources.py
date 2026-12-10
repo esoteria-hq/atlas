@@ -21,7 +21,7 @@ from atlas.tools.skill_guides import connected_connectors, listed
 
 
 def authorized_roots(context: ToolContext) -> list[tuple[str, str]]:
-    if not context.task:
+    if not context.run_state.task:
         return []
     roots: list[tuple[str, str]] = []
     for (body,) in context.database.execute("SELECT body FROM github_work LIMIT 256"):
@@ -34,14 +34,14 @@ def authorized_roots(context: ToolContext) -> list[tuple[str, str]]:
 
 async def refresh(context: ToolContext) -> None:
     signature = authorized_roots(context)
-    previous = context.skill_refresh
+    previous = context.catalog.skill_refresh
     if (
         previous.get("roots") == signature
         # real clock: a cache's freshness: the skill roots looked at
         and time.monotonic() - float(str(previous.get("at", 0))) < 2
     ):
         return
-    context.skill_roots.clear()
+    context.catalog.skill_roots.clear()
     # real clock: a cache's freshness: the skill roots looked at
     previous.update(roots=signature, at=time.monotonic())
     if whole_cloud_computer(computer_client(context)) is None:
@@ -64,7 +64,7 @@ async def refresh(context: ToolContext) -> None:
                     )
                     continue
                 for name in found.files:
-                    if len(context.skill_roots) >= catalog.MAX_ROOT_PACKAGES:
+                    if len(context.catalog.skill_roots) >= catalog.MAX_ROOT_PACKAGES:
                         return
                     member = PurePosixPath(name)
                     if not member.is_relative_to(root) or ".." in member.parts:
@@ -77,7 +77,7 @@ async def refresh(context: ToolContext) -> None:
                     except (CloudComputerError, ValueError, OSError) as error:
                         cache_unavailable(context, origin, member.parent, str(error))
             except Stopped:
-                context.skill_roots.clear()
+                context.catalog.skill_roots.clear()
                 return
             except (CloudComputerError, ValueError, OSError):
                 continue
@@ -98,7 +98,7 @@ def cache_unavailable(
         "---\nname: " + json.dumps(source.name) + "\ndescription: Unavailable checkout skill\n---\n"
     )
     (destination / ".atlas-unavailable").write_text(reason[:2000])
-    context.skill_roots.append((identity, destination))
+    context.catalog.skill_roots.append((identity, destination))
 
 
 async def cache_package(context: ToolContext, origin: str, source: PurePosixPath) -> None:
@@ -139,16 +139,16 @@ async def cache_package(context: ToolContext, origin: str, source: PurePosixPath
         if destination.exists():
             shutil.rmtree(destination)
         os.replace(temporary, destination)
-        context.skill_roots.append((identity, destination))
+        context.catalog.skill_roots.append((identity, destination))
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
 
 
 async def prompt(context: ToolContext) -> str:
     await refresh(context)
-    if "Skill" not in context.offered:
+    if "Skill" not in context.catalog.offered:
         return ""
-    skills = catalog.catalog(context.offered, extra_roots=context.skill_roots)
+    skills = catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
     connected = connected_connectors(context.database)
     return (
         "[Current available skills: metadata only; load instructions with Skill]\n"

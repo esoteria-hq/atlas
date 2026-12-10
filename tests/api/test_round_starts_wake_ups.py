@@ -113,7 +113,7 @@ def test_a_round_starts_a_wake_up_for_an_open_item_whose_card_reaches_needs_you(
         lambda: any(c["title"] == card["title"] for c in rpc.call("execution.list")["cards"])
     )
     [shown] = rpc.call("execution.list")["cards"]
-    assert shown["open_item_id"] == item
+    assert shown["open_item"] is not None and shown["open_item"]["id"] == item
     [started] = outputs(fake_openai)[:1]
     assert started["started"] is True
     [run] = wake_ups()

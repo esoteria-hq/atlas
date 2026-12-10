@@ -3,7 +3,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsMarks.tsx and
 // ConnectorsSheet.tsx `Kv`.
 import { Fragment, type ReactNode, useId, useState } from "react";
-import type { Connector, SignInProblem } from "../../api/connectors";
+import { type Connector, connectorId, type ConnectorSignInProblem } from "../../api/connectors";
 import { Icon, type IconName } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { iconOf, logoOf } from "./connector-logos";
@@ -59,38 +59,38 @@ export function AppTile({
         press();
       }}
       className={cn(
-        "flex min-w-0 items-center gap-3 rounded-paper px-3.5 py-3 shadow-line transition-colors duration-150 ease-paper motion-reduce:transition-none",
+        "flex min-w-0 flex-col gap-2 rounded-paper px-3.5 py-3 shadow-line transition-colors duration-150 ease-paper motion-reduce:transition-none",
         live && "cursor-pointer hover:bg-paper",
       )}
     >
-      {mark}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 items-center gap-3">
+        {mark}
         <b
           className={cn(
-            "truncate text-body font-medium",
+            "min-w-0 flex-1 truncate text-body font-medium",
             locked ? "font-medium text-ink-2" : "text-ink",
           )}
         >
           {name}
         </b>
-        <span id={described} title={line} className="line-clamp-2 text-faint text-ink-3">
-          {line}
-        </span>
+        {connect && (
+          <Button
+            size="sm"
+            variant="quiet"
+            className="flex-none"
+            disabled={connect.disabled}
+            title={connect.title}
+            aria-label={connect.label}
+            onClick={connect.onClick}
+          >
+            <Icon name="plus" size="xs" />
+            Connect
+          </Button>
+        )}
       </span>
-      {connect && (
-        <Button
-          size="sm"
-          variant="quiet"
-          className="flex-none"
-          disabled={connect.disabled}
-          title={connect.title}
-          aria-label={connect.label}
-          onClick={connect.onClick}
-        >
-          <Icon name="plus" size="xs" />
-          Connect
-        </Button>
-      )}
+      <span id={described} title={line} className="text-faint text-ink-3">
+        {line}
+      </span>
     </article>
   );
 }
@@ -181,11 +181,11 @@ export function ConnectorMark({
   large = false,
   small = false,
 }: {
-  c: Pick<Connector, "id" | "connector" | "monogram" | "glyph">;
+  c: Pick<Connector, "id" | "monogram" | "identity" | "copy">;
   large?: boolean;
   small?: boolean;
 }) {
-  const key = c.connector ?? c.id;
+  const key = connectorId(c);
   const logo = logoOf(key);
   const icon = logo ? undefined : iconOf(key);
   const size = large
@@ -216,10 +216,10 @@ export function ConnectorMark({
       </span>
     );
   }
-  if (c.glyph) {
+  if (c.copy?.glyph) {
     return (
       <span aria-hidden="true" className={square}>
-        <Icon name={c.glyph} size={large ? "l" : small ? "s" : "m"} />
+        <Icon name={c.copy.glyph} size={large ? "l" : small ? "s" : "m"} />
       </span>
     );
   }
@@ -265,7 +265,7 @@ export function MatchLine({
   );
 }
 
-export function SignInProblemNote({ problem }: { problem: SignInProblem }) {
+export function SignInProblemNote({ problem }: { problem: ConnectorSignInProblem }) {
   const [copied, setCopied] = useState(false);
   const link = problem.adminLink;
   return (

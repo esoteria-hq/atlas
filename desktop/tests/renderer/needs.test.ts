@@ -56,7 +56,7 @@ describe("the one list", () => {
         cadence: "once",
         source: "user",
         label: "$50,000",
-      } as unknown as ApprovalCard["value"],
+      } as unknown as NonNullable<ApprovalCard["value"]>,
     });
     const recentNoMoney = draft("recent-no-money", 1);
     const items = needsOf({
@@ -107,8 +107,7 @@ describe("the one list", () => {
       "stuck",
       {
         title: "The pipeline read is stuck",
-        stuck_reason: "HubSpot timed out.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "HubSpot timed out." },
       },
       { status: "waiting", wait_reason: "try-again" },
     );
@@ -147,7 +146,7 @@ describe("the one list", () => {
       ...structuredClone(PRICING_DRAFT),
       id: "bounced",
       status: "failed",
-      stuck: true,
+      lifecycle: { status: "failed", stuck: true },
     });
     const [only] = needsOf({ waiting: [], stuck: [failed], works: [], now: NOW });
     expect(only && [only.kind, only.when]).toEqual(["unblock", "now"]);
@@ -158,7 +157,6 @@ describe("one lost connection is one blocker", () => {
   const engine = new FakeEngine();
   const lostTile = (id: string, connector: string, name: string, account: string): Connector => ({
     id,
-    connector,
     name,
     monogram: name.slice(0, 2).toUpperCase(),
     shelf: "messaging",
@@ -166,7 +164,7 @@ describe("one lost connection is one blocker", () => {
     reads: "",
     status: "need",
     connect: null,
-    account,
+    identity: { connector, account },
   });
   const slack = lostTile("conn-slack", "slack", "Slack", "dana@northwind.io in Northwind");
   const google = lostTile("conn-google", "google", "Google", "dana@northwind.io");
@@ -177,9 +175,11 @@ describe("one lost connection is one blocker", () => {
       {
         title: `${connector} stopped letting Atlas in`,
         origin: { kind: "connection", id: connection },
-        stuck_reason: "It no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: connector,
+        stuck: {
+          fix: "connect",
+          reason: "It no longer accepts Atlas's sign-in.",
+          connector,
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );
@@ -190,7 +190,7 @@ describe("one lost connection is one blocker", () => {
       account: "dana@northwind.io",
       proposed_at: at(1),
       status: "failed",
-      stuck: true,
+      lifecycle: { status: "failed", stuck: true },
       ...extra,
     }),
   });
@@ -252,7 +252,14 @@ describe("one lost connection is one blocker", () => {
 
   it("a failed card whose connection is on is never held", () => {
     const items = needsOf({
-      waiting: [waitingPart({ ...post.card, id: "waits", status: "pending", stuck: false })],
+      waiting: [
+        waitingPart({
+          ...post.card,
+          id: "waits",
+          status: "pending",
+          lifecycle: { status: "pending" },
+        }),
+      ],
       stuck: [post],
       works: [blocker("slack-lost", "slack", "conn-slack")],
       connectors: [{ ...slack, status: "on" }],
@@ -267,7 +274,7 @@ describe("one lost connection is one blocker", () => {
         ...post.card,
         id,
         status: "pending",
-        stuck: false,
+        lifecycle: { status: "pending" },
         yes_word: "Post",
         group: "slack-drafts",
         ...extra,
@@ -275,7 +282,12 @@ describe("one lost connection is one blocker", () => {
     const items = needsOf({
       waiting: [
         waits("waits"),
-        waits("returned", { failed_before: { at: at(2), connection_id: "conn-slack" } }),
+        waits("returned", {
+          lifecycle: {
+            status: "pending",
+            failed_before: { at: at(2), connection_id: "conn-slack" },
+          },
+        }),
         draft("a", 1),
       ],
       stuck: [],
@@ -313,7 +325,6 @@ describe("one lost connection is one blocker", () => {
 describe("a card returned after its yes failed", () => {
   const slack: Connector = {
     id: "connection-9",
-    connector: "slack",
     name: "Slack",
     monogram: "SL",
     shelf: "messaging",
@@ -321,13 +332,14 @@ describe("a card returned after its yes failed", () => {
     reads: "",
     status: "on",
     connect: null,
+    identity: { connector: "slack" },
   };
   it("is a yes for today, never an unblock or held, its line the reminder", () => {
     const returned = draft("post", 1, {
       kind: "slack.send",
       yes_word: "Post",
-      failed_before: { at: at(2), connection_id: "connection-9" },
-    } as Partial<ApprovalCard>);
+      lifecycle: { status: "pending", failed_before: { at: at(2), connection_id: "connection-9" } },
+    });
     const [need] = needsOf({
       waiting: [returned],
       stuck: [],
@@ -345,10 +357,13 @@ describe("engine row words", () => {
   it("uses the short engine title and known-failure explanation", () => {
     const part = draft("failed-words", 1, {
       status: "failed",
-      stuck: true,
+      lifecycle: {
+        status: "failed",
+        stuck: true,
+        stopped_on: "Atlas can't post in #deals until Slack is back.",
+      },
       heading: "A long card heading that stays on the opened card",
       row_title: "Post in #deals",
-      stopped_on: "Atlas can't post in #deals until Slack is back.",
     });
     const [need] = needsOf({
       waiting: [],
@@ -364,7 +379,11 @@ describe("engine row words", () => {
   });
 
   it("keeps older-engine fallbacks", () => {
-    const part = draft("older-words", 1, { status: "failed", stuck: true, heading: "Email Priya" });
+    const part = draft("older-words", 1, {
+      status: "failed",
+      lifecycle: { status: "failed", stuck: true },
+      heading: "Email Priya",
+    });
     const [need] = needsOf({
       waiting: [],
       stuck: [part],

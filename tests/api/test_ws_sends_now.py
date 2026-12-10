@@ -324,7 +324,7 @@ def test_an_email_whose_to_joins_people_with_semicolons_goes_to_each_on_the_user
     [card] = _cards(_chat(fake_openai, rpc, _draft(joined)))
     decide(rpc, card, "approve")
 
-    assert (card["email"]["to"], card["email"]["cc"]) == (
+    assert (card["body"]["email"]["to"], card["body"]["email"]["cc"]) == (
         ["sam@acme.com", "priya@acme.com"],
         ["dana@acme.com", "raj@acme.com"],
     )
@@ -345,7 +345,7 @@ def test_an_email_whose_to_ends_in_a_separator_goes_on_the_users_send(
     [card] = _cards(_chat(fake_openai, rpc, _draft(trailing)))
     decide(rpc, card, "approve")
 
-    assert (card["email"]["to"], card["email"]["cc"]) == (
+    assert (card["body"]["email"]["to"], card["body"]["email"]["cc"]) == (
         ["sam@acme.com"],
         ["dana@acme.com", "raj@acme.com"],
     )

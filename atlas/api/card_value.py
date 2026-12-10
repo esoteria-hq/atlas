@@ -8,9 +8,8 @@ from typing import TYPE_CHECKING
 from atlas.api.card_decisions import ALREADY_DECIDED
 from atlas.api.card_views import card_viewed
 from atlas.api.contracts.approvals import ApprovalValueParams, ApprovalValueResult
-from atlas.api.contracts.registry_worth import APPROVAL_VALUE
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import after_the_answer, answered_by
+from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.approvals import card_worth
 from atlas.store import financial_corrections
@@ -67,4 +66,18 @@ def _forget(connection: RpcConnection, card: Card, *, now: float) -> ApprovalVal
     return ApprovalValueResult(card=card_viewed(connection.database, card, now=now))
 
 
-CARD_VALUE_ANSWERS = (answered_by(APPROVAL_VALUE, value),)
+CARD_VALUE_ANSWERS = (
+    rpc(
+        "approval.value",
+        value,
+        (
+            "The user's own figure for a card, typed or spoken (\"it's worth 30k\"): it"
+            " replaces Atlas's wherever the card's worth is read (the card, the month's tally,"
+            ' a routine\'s worth), marked by "rep" and "You said". On a card with a deal it is'
+            " that deal's amount, so the month still counts the deal once; on one without, it"
+            " counts on its own. A null amount forgets it and Atlas's figure is the card's"
+            " again. Every client hears the card as approval.update. Refused (invalid params)"
+            " for an unknown card and a payment."
+        ),
+    ),
+)

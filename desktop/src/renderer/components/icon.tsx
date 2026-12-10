@@ -126,8 +126,8 @@ export function Icon({
   className,
 }: {
   name: IconName;
-  size?: IconSize;
-  className?: string;
+  size?: IconSize | undefined;
+  className?: string | undefined;
 }) {
   return drawIcon({ name, size, stroke: 1.5, className });
 }
@@ -145,9 +145,9 @@ export function drawIcon({
   name: IconName;
   size: IconSize;
   /** Constant path data from this file or a family's own, never anyone's text. */
-  drawing?: string;
+  drawing?: string | undefined;
   stroke: number;
-  className?: string;
+  className?: string | undefined;
 }) {
   const px = SIZES[size];
   return (

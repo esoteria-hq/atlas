@@ -12,7 +12,7 @@ import {
   CardWhy,
   type CardFrom,
 } from "../../components/card-frame";
-import type { ApprovalCard, ApprovalKind } from "../../../contract/generated";
+import type { ApprovalCard } from "../../../contract/generated";
 import { ToolActionShown } from "./card-parts";
 import { kindsWhere } from "../../../shared/card-kind-facts";
 
@@ -40,39 +40,62 @@ export const ICON: Record<ApprovalCard["kind"], IconName> = {
   "lessons.offer": "spark",
 };
 
-const TOP_LINE: {
-  [Kind in ApprovalKind]: { named: string; source?: (card: ApprovalCard) => string | undefined };
-} = {
-  "email.send": { named: "Email" },
-  "calendar.change": { named: "Calendar" },
-  "google.request": { named: "", source: (card) => card.request?.app },
-  "microsoft.request": { named: "", source: (card) => card.request?.app },
-  "slack.send": { named: "Slack" },
-  "notes.append": { named: "Notes" },
-  "imessage.send": { named: "Messages" },
-  "crm.change": { named: "CRM", source: (card) => card.crm?.crm },
-  "browser.send": { named: "", source: (card) => card.browser?.site },
-  "credits.spend": { named: "Credits", source: (card) => card.spend?.app ?? card.app_action?.app },
-  "instantly.send": {
-    named: "Campaign",
-    source: (card) => (card.campaign && !card.campaign.atlas_mailboxes ? "Instantly" : undefined),
-  },
-  "app.launch": { named: "Campaign", source: (card) => card.app_launch?.app },
-  "finance.write": { named: "Money app", source: (card) => card.finance?.app },
-  "finance.buy": { named: "Purchase", source: (card) => card.purchase?.app },
-  "tool.action": { named: "", source: (card) => card.tool_action?.app ?? card.request?.app },
-  "sales.quote": { named: "Atlas" },
-  "rule.change": { named: "Auto Review" },
-  "auto_review.action": { named: "Auto Review", source: (card) => card.auto_review?.app },
-  "mac_app.use": { named: "", source: (card) => (card.mac_app ? card.account : undefined) },
-  "skill.save": { named: "Skill" },
-  "lessons.offer": { named: "Atlas" },
-};
-
 export function sourceOf(card: ApprovalCard): { source?: string; kind: string } {
-  const line = TOP_LINE[card.kind];
-  const source = line.source?.(card);
-  return source ? { source, kind: "" } : { kind: line.named };
+  const { body } = card;
+  switch (body.kind) {
+    case "email.send":
+      return { kind: "Email" };
+    case "calendar.change":
+      return { kind: "Calendar" };
+    case "google.request":
+    case "microsoft.request":
+    case "tool.request":
+      return body.request.app ? { source: body.request.app, kind: "" } : { kind: "" };
+    case "slack.send":
+      return { kind: "Slack" };
+    case "notes.append":
+      return { kind: "Notes" };
+    case "imessage.send":
+      return { kind: "Messages" };
+    case "crm.change":
+      return body.crm.crm ? { source: body.crm.crm, kind: "" } : { kind: "CRM" };
+    case "browser.send":
+      return body.browser.site ? { source: body.browser.site, kind: "" } : { kind: "" };
+    case "credits.spend":
+      return body.spend.app ? { source: body.spend.app, kind: "" } : { kind: "Credits" };
+    case "credits.app_action":
+      return body.app_action.app ? { source: body.app_action.app, kind: "" } : { kind: "Credits" };
+    case "instantly.send":
+      return !body.campaign.atlas_mailboxes
+        ? { source: "Instantly", kind: "" }
+        : { kind: "Campaign" };
+    case "app.launch":
+      return body.app_launch.app ? { source: body.app_launch.app, kind: "" } : { kind: "Campaign" };
+    case "finance.write":
+      return body.finance.app ? { source: body.finance.app, kind: "" } : { kind: "Money app" };
+    case "finance.buy":
+      return body.purchase.app ? { source: body.purchase.app, kind: "" } : { kind: "Purchase" };
+    case "tool.action":
+      return body.tool_action.app ? { source: body.tool_action.app, kind: "" } : { kind: "" };
+    case "sales.quote":
+      return { kind: "Atlas" };
+    case "rule.change":
+      return { kind: "Auto Review" };
+    case "auto_review.action":
+      return body.auto_review.app
+        ? { source: body.auto_review.app, kind: "" }
+        : { kind: "Auto Review" };
+    case "mac_app.use":
+      return card.account ? { source: card.account, kind: "" } : { kind: "" };
+    case "skill.save":
+      return { kind: "Skill" };
+    case "lessons.offer":
+      return { kind: "Atlas" };
+    default: {
+      const _exhaustive: never = body;
+      return _exhaustive;
+    }
+  }
 }
 
 export function ApprovalHead({
@@ -84,11 +107,11 @@ export function ApprovalHead({
   reminder = null,
 }: {
   card: ApprovalCard;
-  from?: CardFrom | null;
+  from?: CardFrom | null | undefined;
   tag: ReactNode;
   state: CardState | null;
-  reminder?: string | null;
-  letter?: boolean;
+  reminder?: string | null | undefined;
+  letter?: boolean | undefined;
 }) {
   const { source, kind } = sourceOf(card);
   return (
@@ -96,10 +119,15 @@ export function ApprovalHead({
       {!letter && (
         <CardHead
           icon={ICON[card.kind]}
-          source={source}
+          {...(source !== undefined ? { source } : {})}
           kind={kind}
           from={
-            card.about || from ? { about: card.about ?? from?.about, origin: from?.origin } : null
+            card.about || from
+              ? {
+                  about: card.about ?? from?.about ?? null,
+                  ...(from?.origin !== undefined ? { origin: from.origin } : {}),
+                }
+              : null
           }
           tag={tag}
         />
@@ -119,8 +147,8 @@ export function ApprovalHead({
 }
 
 export const titleOf = (card: ApprovalCard) =>
-  card.purchase
-    ? `${card.purchase.item} · ${card.purchase.amount.display}`
+  card.body.kind === "finance.buy"
+    ? `${card.body.purchase.item} · ${card.body.purchase.amount.display}`
     : card.heading || card.summary;
 
 export function lineSource(card: ApprovalCard): string {
@@ -134,20 +162,28 @@ export const DRAFTS = kindsWhere((facts) => facts.family === "draft");
  * changes something), or a raw Google or Microsoft request: where it acts, and the exact call
  * under Details. The summary is the card's sub, under its title. */
 export function RequestShown({ card }: { card: ApprovalCard }) {
+  const { body } = card;
+  const action = body.kind === "tool.action" ? body.tool_action : null;
+  const request =
+    body.kind === "google.request" ||
+    body.kind === "microsoft.request" ||
+    body.kind === "tool.request"
+      ? body.request
+      : null;
   return (
     <div className="flex flex-col gap-2">
       {!card.acts_from && <p className="m-0 text-meta text-ink-3">In {card.account}</p>}
-      {(card.tool_action || card.request) && (
+      {(action || request) && (
         <CardFolded>
-          {card.tool_action && <ToolActionShown action={card.tool_action} />}
-          {card.request?.http_method && (
+          {action && <ToolActionShown action={action} />}
+          {request?.http_method && (
             <p className="m-0 font-mono text-faint break-all text-ink-2">
-              {card.request.http_method} {card.request.url}
+              {request.http_method} {request.url}
             </p>
           )}
-          {card.request?.body && (
+          {request?.body && (
             <pre className="m-0 overflow-x-auto rounded-inset bg-paper p-2.5 font-mono text-faint whitespace-pre-wrap text-ink-2">
-              {card.request.body}
+              {request.body}
             </pre>
           )}
         </CardFolded>

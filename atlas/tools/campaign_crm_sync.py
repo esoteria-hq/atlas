@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 import httpx
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.connections import crm_changes
 from atlas.connections.reach import NotConnected, Reach
@@ -12,17 +13,25 @@ from atlas.store import campaign_crm, campaign_crm_people, campaigns
 from atlas.tools.campaign_crm_contacts import ensure
 from atlas.tools.campaign_log import log
 from atlas.tools.connected import reachable_from
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def sync(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if campaign is None or context.task is None:
+        if campaign is None or context.run_state.task is None:
             raise ValueError("Choose a retained campaign in an active task.")
         if not campaign.plan.crm_sync or not campaign.plan.crm_connection_id:
             return json.dumps({"status": "not_configured", "incomplete": False, "updated": 0})
-        if not {"EditCrmRecord", "RecordCampaignInCrm"} <= context.offered:
+        if not {"EditCrmRecord", "RecordCampaignInCrm"} <= context.catalog.offered:
             raise ValueError(
                 "This task needs the selected CRM connection and record-keeping tools."
             )
@@ -105,9 +114,9 @@ async def sync(args: JsonObject, context: ToolContext) -> str:
 async def _authorize_sync(
     campaign_id: str, reach: Reach, retry_failed: bool, context: ToolContext
 ) -> None:
-    if context.authorize is None:
+    if context.decision.authorize is None:
         raise ValueError("Current requested CRM synchronization scope is required.")
-    decision = await context.authorize(
+    decision = await context.decision.authorize(
         "RecordCampaignInCrm",
         {
             "campaign_id": campaign_id,
@@ -164,32 +173,27 @@ async def _event(
         return {"status": "failed", "error": str(error)}
 
 
+class RecordCampaignInCrmParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    retry_failed: bool | None = Field(
+        default=None,
+        description="true to try again the events that failed to record before.",
+    )
+
+
 register(
     "RecordCampaignInCrm",
-    {
-        "description": "Reconcile observed campaign sends/replies into its selected native CRM. "
+    schema_from_model(
+        "Reconcile observed campaign sends/replies into its selected native CRM. "
         "Resolve exact email identities first; create a missing contact only under current scope. "
         "Keep delegated senders separate. Record each event/contact once with durable receipts. "
         "Failures remain visible without repeating sends; unknown writes never replay. "
         "Future checks use the same admitted campaign/CRM accounts and routine scheduler. Not "
         "for one event's note alone (CreateCampaignCrmNote). Returns whether the sync completed, "
         "how many records it updated, its gaps and whether more remain.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "retry_failed": {
-                    "type": "boolean",
-                    "description": "true to try again the events that failed to record before.",
-                },
-            },
-            "required": ["campaign_id"],
-            "additionalProperties": False,
-        },
-    },
+        RecordCampaignInCrmParams,
+    ),
     sync,
     needs=Account("crm"),
     namespace="atlas",

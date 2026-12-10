@@ -26,9 +26,9 @@ export function placeOf(link: Link): { section: Section; opts?: NavOpts } | null
     case "card":
       return { section: "approvals", opts: { id: link.id } };
     case "memory":
-      return { section: "memory", opts: link.tab ? { tab: link.tab } : undefined };
+      return link.tab ? { section: "memory", opts: { tab: link.tab } } : { section: "memory" };
     case "settings":
-      return { section: "settings", opts: link.tab ? { tab: link.tab } : undefined };
+      return link.tab ? { section: "settings", opts: { tab: link.tab } } : { section: "settings" };
     default:
       return null;
   }

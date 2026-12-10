@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class _Enclosure(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str = Field(max_length=2048)
-    type: str | None = Field(default=None, max_length=200)
+    media_type: str | None = Field(default=None, max_length=200)
     length: int | None = Field(default=None, ge=0)
 
 

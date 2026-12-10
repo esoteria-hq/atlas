@@ -9,8 +9,8 @@ import type {
   SuggestionPlace,
   TryStarter,
 } from "../../contract/generated";
+import { type ChatApi, useChatApi } from "./chat-engine";
 import type { AskChip } from "./page-ask";
-import { type AtlasSources, useSources } from "./sources";
 import { usePlaceReports } from "./suggestion-reports";
 
 /** Where the day's starters are shown, as they are reported shown and picked. */
@@ -44,7 +44,7 @@ const OWED_WITHIN_MS = 3 * 60_000;
 
 export const STARTERS_KEY = ["starters"] as const;
 
-export const startersQuery = (sources: Pick<AtlasSources, "starters">, visitedAt = Date.now()) =>
+export const startersQuery = (sources: Pick<ChatApi, "starters">, visitedAt = Date.now()) =>
   queryOptions({
     queryKey: STARTERS_KEY,
     queryFn: () => sources.starters(),
@@ -78,7 +78,7 @@ export function useStarters(): {
   outOfDate: boolean;
 } {
   const [visitedAt] = useState(() => Date.now());
-  const read = useQuery(startersQuery(useSources(), visitedAt));
+  const read = useQuery(startersQuery(useChatApi(), visitedAt));
   const outOfDate = useOutOfDate([read]);
   return { starters: read.data ?? (read.isError ? NO_STARTERS : NOT_READ), outOfDate };
 }

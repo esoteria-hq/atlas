@@ -41,8 +41,11 @@ function world(engine: FakeEngine, { invite = false } = {}) {
     summary: "Email to sam@globex.com: Pricing",
     proposed_at: Date.now() / 1000 - 600,
     status: "failed" as const,
-    problem: "Gmail said the address bounced.",
-    stuck: true,
+    lifecycle: {
+      status: "failed" as const,
+      problem: "Gmail said the address bounced.",
+      stuck: true,
+    },
   };
   engine.cards.set(stuck.id, stuck);
   if (invite)

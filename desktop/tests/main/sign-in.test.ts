@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { version } from "../../package.json";
 import { CLIENT_VERSION_HEADER } from "../../src/contract/generated";
 import { checkSignIn, isSignInPage, opensAsSignIn, SignInState } from "../../src/main/sign-in";
-import type { ConnectionState } from "../../src/shared/chat-socket";
+import type { SocketConnectionState } from "../../src/shared/chat-socket";
 
 const SERVER = { serverUrl: "https://dana.atlas.example.com", token: "rep-token" };
 const answering = (status: number) =>
@@ -258,15 +258,15 @@ it("an open engine connection supersedes an older sign-in refusal still in fligh
 });
 
 function composeSocket() {
-  const listeners: ((state: ConnectionState) => void)[] = [];
+  const listeners: ((state: SocketConnectionState) => void)[] = [];
   const socket = {
-    state: "connecting" as ConnectionState,
+    state: "connecting" as SocketConnectionState,
     reachable: vi.fn(),
-    onState(listener: (state: ConnectionState) => void) {
+    onState(listener: (state: SocketConnectionState) => void) {
       listeners.push(listener);
       return () => undefined;
     },
-    move(state: ConnectionState) {
+    move(state: SocketConnectionState) {
       socket.state = state;
       for (const listener of listeners) listener(state);
     },

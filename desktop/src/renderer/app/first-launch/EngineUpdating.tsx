@@ -37,7 +37,7 @@ function EngineUpdating({ update }: { update: Holding }) {
       className="fixed inset-0 z-95 overflow-auto bg-paper"
     >
       <TakeoverFrame center>
-        <Orb size={72} state={update.phase === "running" ? "working" : undefined} />
+        <Orb size={72} {...(update.phase === "running" ? { state: "working" } : {})} />
         <div className="flex flex-col items-center gap-2">
           <h1 id="engine-update" className="m-0 font-display text-page font-normal">
             Updating Atlas on this {computer}

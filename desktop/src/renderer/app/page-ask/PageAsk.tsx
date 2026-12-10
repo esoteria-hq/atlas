@@ -157,7 +157,10 @@ function AskDock({
   onAsk: () => void;
 }) {
   const modelOff = useModelOff();
-  const suggested = useSuggestedAsks(spec.page, { given: spec.asks, enabled: !modelOff });
+  const suggested = useSuggestedAsks(spec.page, {
+    ...(spec.asks !== undefined ? { given: spec.asks } : {}),
+    enabled: !modelOff,
+  });
   const example = spec.example;
   const fallback: readonly PageAction[] =
     !modelOff && suggested.length === 0 && actions.length === 0 && example

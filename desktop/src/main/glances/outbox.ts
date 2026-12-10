@@ -5,7 +5,7 @@
 import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type DesktopGlancesParams, type Glance, MOST_IN_A_BATCH } from "../../contract/generated";
-import { type ConnectionState, EngineError } from "../../shared/engine-client";
+import { type SocketConnectionState, EngineError } from "../../shared/engine-client";
 import { isFiniteNumber, isRecord, isString, isStringOrNull, readJson } from "../../shared/narrow";
 import type { GlanceTally } from "./tally";
 
@@ -18,9 +18,9 @@ export const MAX_HELD = 200;
 const FILE = /^\d{15}-[\w-]{1,128}\.json$/;
 
 export interface GlanceLine {
-  readonly state: ConnectionState;
+  readonly state: SocketConnectionState;
   once(method: "desktop.glances", params: DesktopGlancesParams): Promise<unknown>;
-  onState(listener: (state: ConnectionState) => void): () => void;
+  onState(listener: (state: SocketConnectionState) => void): () => void;
 }
 
 export interface GlanceOutboxOptions {

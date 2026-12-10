@@ -19,7 +19,7 @@ async function openAcme(answer: string, platform?: string) {
     ],
     "Acme",
   );
-  const page = await openMainWindow({ engine, platform });
+  const page = await openMainWindow({ engine, ...(platform !== undefined ? { platform } : {}) });
   return { ...page, open: () => openFromRail("Acme") };
 }
 

@@ -29,7 +29,7 @@ def test_a_sending_campaign_changed_after_an_add_people_card_was_made_gets_nobod
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         f"The campaign changed after the card was made: {what}. Nothing was sent."
     )
     assert leads_added(acme) == []
@@ -58,7 +58,7 @@ def test_an_add_people_card_whose_campaign_cant_be_read_again_adds_nobody(
     decide(rpc, card, "approve")
     updates = updates_until_settled(rpc)
 
-    assert (updates[-1]["status"], updates[-1]["problem"]) == (
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["problem"]) == (
         "failed",
         "Atlas couldn't read the campaign again before adding people to it: Instantly has no"
         " such item: Campaign not found. Nothing was sent.",
@@ -81,4 +81,4 @@ def test_instantly_failing_on_its_side_while_adding_people_to_a_sending_campaign
     decide(rpc, card_of(events), "approve")
     updates = updates_until_settled(rpc)
 
-    assert (updates[-1]["status"], updates[-1]["problem"]) == ("unknown", UNKNOWN)
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["problem"]) == ("unknown", UNKNOWN)

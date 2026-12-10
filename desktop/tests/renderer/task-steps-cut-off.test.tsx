@@ -45,6 +45,7 @@ async function stepsOf(status: TaskView["status"]) {
     followups: [],
     discussion: [],
     category: "answer",
+    disposition: { kind: "active" },
   });
   const { user } = await openMainWindow({ engine, bridge: { developer: true } });
   const card = within(await shownCard("Pipeline review"));

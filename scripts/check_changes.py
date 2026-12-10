@@ -36,6 +36,7 @@ import glossary_words
 import hand_rolled_waits
 import prompt_sources
 import scratch_links
+import structural_rules
 import suppressions
 import user_facing_words
 import workaround_comments
@@ -73,6 +74,11 @@ PAGE_EFFECTS = "desktop/page-effects.json"
 PAGE_EFFECTS_SHAPE = (
     'page-effects.json is not the shape lint reads: write it as JSON {"about": "<why>", '
     '"files": {"src/renderer/app/<file>": <its effects, a whole number above 0>}}'
+)
+DATA_MODELING = "desktop/data-modeling.json"
+DATA_MODELING_SHAPE = (
+    'data-modeling.json is not the shape lint reads: write it as JSON {"about": "<why>", '
+    '"optionalBags": {"src/<file>": <count>}, "shadowWireTypes": {"src/<file>": <count>}}'
 )
 # A stored value ("rep", 'rep', `rep`) or a wire method's name ("rep.rename") is kept as it is;
 # the words around it are not.
@@ -309,6 +315,55 @@ def _page_effect_counts(text: str) -> dict[str, int] | None:
     return whole if len(whole) == len(counts) else None
 
 
+def _data_modeling_problems(repo: Repo, base: str) -> list[str]:
+    """desktop/data-modeling.json only goes down: lint holds each file to its count, and this
+    holds each category total to the base's and each line to a file that still exists."""
+    file = repo.root / DATA_MODELING
+    if not file.is_file():
+        return []
+    now = _data_modeling_counts(file.read_text())
+    if now is None:
+        return [f"{DATA_MODELING}:1: {DATA_MODELING_SHAPE}"]
+    old = _data_modeling_counts(repo.old_text(base, DATA_MODELING) or "")
+    problems: list[str] = []
+    for key, label in (
+        ("optionalBags", "optional-field bags"),
+        ("shadowWireTypes", "shadow wire types"),
+    ):
+        for path in sorted(now[key]):
+            if not (file.parent / path).is_file():
+                problems.append(f'{DATA_MODELING}:1: "{path}" is gone: delete its line from {key}')
+        total = sum(now[key].values())
+        was = sum(old[key].values()) if old is not None else None
+        if was is not None and total > was:
+            problems.append(
+                f"{DATA_MODELING}:1: desktop {label} total {total}, was {was}: "
+                "use discriminated unions and import wire types from src/contract/generated.ts"
+            )
+    return problems
+
+
+def _data_modeling_counts(text: str) -> dict[str, dict[str, int]] | None:
+    try:
+        read: object = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(read, dict):
+        return None
+    parsed = cast("dict[str, object]", read)
+    out: dict[str, dict[str, int]] = {}
+    for key in ("optionalBags", "shadowWireTypes"):
+        section = parsed.get(key)
+        if not isinstance(section, dict):
+            return None
+        entries = cast("dict[str, object]", section)
+        whole = {path: count for path, count in entries.items() if type(count) is int and count > 0}
+        if len(whole) != len(entries):
+            return None
+        out[key] = whole
+    return out
+
+
 def _desktop_unused_export_problems(root: Path, base: str, changed: set[str]) -> list[str]:
     """Newly added exports in changed `desktop/src/` files that no other desktop file imports."""
     if not any(
@@ -361,6 +416,10 @@ def problems(root: Path, base: str | None = None) -> list[str] | None:
         + prompt_sources.problems(root, added, changed | set(added))
         + _migration_problems(repo, base, changed)
         + _page_effect_problems(repo, base)
+        + _data_modeling_problems(repo, base)
+        + structural_rules.problems(
+            root, lambda path: repo.old_text(base, path), changed | set(added)
+        )
         + boundary_moves.problems(
             root, lambda path: repo.old_text(base, path), changed | set(added), added, adrs
         )

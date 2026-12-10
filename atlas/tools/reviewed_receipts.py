@@ -22,7 +22,7 @@ def record(
     let_go: LetGo,
 ) -> None:
     """Keep the receipt of the call `name` that just ran with `output`, let go by `let_go`."""
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return
     result = parse_arguments(output)

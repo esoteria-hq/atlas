@@ -7,6 +7,8 @@ import re
 from collections.abc import Awaitable
 from datetime import UTC, timedelta
 
+from pydantic import BaseModel, Field
+
 from atlas.config import rep_timezone
 from atlas.connections.reach import NO_SLACK, NotConnected, Reach
 from atlas.connections.slack_conversations import Asked, one_message
@@ -27,6 +29,7 @@ from atlas.tools.registry import (
     JsonObject,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
     tools_where,
 )
@@ -46,7 +49,7 @@ _NOT_ATLAS = (
 
 
 def _a_slack_change(tool: Declaration) -> bool:
-    return tool.namespace == "slack" and tool.effects.review == "card"
+    return tool.exposure.namespace == "slack" and tool.governance.effects.review == "card"
 
 
 def slack_changes() -> frozenset[str]:
@@ -253,40 +256,62 @@ async def slack_status(args: JsonObject, context: ToolContext) -> str:
 
 _SLACK = AppCards("Slack", ("connection", "workspace", "link"))
 _MESSAGE = (Line("Conversation", "channel"), Line("Message", "ts"))
-_WHERE = {
-    "link": {"type": "string", "description": "The message's Slack link."},
-    "channel": {
-        "type": "string",
-        "description": "Instead of link: the conversation's name or id; give ts too.",
-    },
-    "ts": {"type": "string", "description": "With channel: the message's ts."},
-    "workspace": {
-        "type": "string",
-        "description": "The workspace, by name or Slack address, when channel is used.",
-    },
-}
+
+
+class _SlackMessageParams(BaseModel):
+    link: str | None = Field(default=None, description="The message's Slack link.")
+    channel: str | None = Field(
+        default=None,
+        description="Instead of link: the conversation's name or id; give ts too.",
+    )
+    ts: str | None = Field(default=None, description="With channel: the message's ts.")
+    workspace: str | None = Field(
+        default=None,
+        description="The workspace, by name or Slack address, when channel is used.",
+    )
+
+
+class EditSlackMessageParams(_SlackMessageParams):
+    text: str = Field(description="The message's new words.")
+
+
+class DeleteSlackMessageParams(_SlackMessageParams):
+    pass
+
+
+class ReactToSlackMessageParams(_SlackMessageParams):
+    emoji: str = Field(
+        description="The emoji's Slack name, such as eyes or :white_check_mark:.",
+    )
+    remove: bool | None = Field(default=None, description="Take the reaction off instead.")
+
+
+class SetSlackStatusParams(BaseModel):
+    text: str | None = Field(default=None, description="The status, at most 100 characters.")
+    emoji: str | None = Field(default=None, description="Its emoji, such as :palm_tree:.")
+    minutes: int | None = Field(
+        default=None,
+        description="How long it lasts, up to a week; leave out for no end.",
+    )
+    clear: bool | None = Field(default=None, description="Clear the status instead.")
+    workspace: str | None = Field(
+        default=None,
+        description="The workspace, when more than one is connected.",
+    )
+
 
 register(
     "EditSlackMessage",
-    {
-        "description": (
-            "Change the words of a Slack message Atlas sent for the user (one an approved Slack "
-            "card posted), to fix a mistake or update it. Never a message the user typed or anyone "
-            "else's: those are refused. Name it by link (the link its card gave), or channel and "
-            "ts. text is the whole new message in Slack's markup. Slack shows it as edited and "
-            "notifies nobody again. It goes once Auto Review lets it; one adding @channel, @here "
-            "or a link to a private file waits on its card. Returns an action receipt. Not for "
-            "posting a new message."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                **_WHERE,
-                "text": {"type": "string", "description": "The message's new words."},
-            },
-            "required": ["text"],
-        },
-    },
+    schema_from_model(
+        "Change the words of a Slack message Atlas sent for the user (one an approved Slack "
+        "card posted), to fix a mistake or update it. Never a message the user typed or anyone "
+        "else's: those are refused. Name it by link (the link its card gave), or channel and "
+        "ts. text is the whole new message in Slack's markup. Slack shows it as edited and "
+        "notifies nobody again. It goes once Auto Review lets it; one adding @channel, @here "
+        "or a link to a private file waits on its card. Returns an action receipt. Not for "
+        "posting a new message.",
+        EditSlackMessageParams,
+    ),
     slack_edit,
     needs=Account("slack"),
     card=_SLACK.card("Edit your Slack message", "Edit", *_MESSAGE, Line("New words", "text")),
@@ -304,16 +329,14 @@ register(
 )
 register(
     "DeleteSlackMessage",
-    {
-        "description": (
-            "Take back a Slack message Atlas sent for the user (one an approved Slack card "
-            "posted): it is deleted for everyone and can't be restored. Never a message the user "
-            "typed or anyone else's: those are refused. Name it by link or channel and ts. It "
-            "always waits on its card for the user's yes. Returns its approval card. Not for "
-            "editing a message."
-        ),
-        "parameters": {"type": "object", "properties": _WHERE},
-    },
+    schema_from_model(
+        "Take back a Slack message Atlas sent for the user (one an approved Slack card "
+        "posted): it is deleted for everyone and can't be restored. Never a message the user "
+        "typed or anyone else's: those are refused. Name it by link or channel and ts. It "
+        "always waits on its card for the user's yes. Returns its approval card. Not for "
+        "editing a message.",
+        DeleteSlackMessageParams,
+    ),
     slack_delete,
     needs=Account("slack"),
     card=_SLACK.card("Delete your Slack message", "Delete", *_MESSAGE),
@@ -331,26 +354,13 @@ register(
 )
 register(
     "ReactToSlackMessage",
-    {
-        "description": (
-            "React to a Slack message as the user with an emoji, or take the user's reaction off "
-            "(remove: true): to acknowledge a message (eyes), mark it done (white_check_mark) or "
-            "agree. Any message the user can see. Name it by link or channel and ts. It goes once "
-            "Auto Review lets it. Returns an action receipt. Not for replying with text."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                **_WHERE,
-                "emoji": {
-                    "type": "string",
-                    "description": "The emoji's Slack name, such as eyes or :white_check_mark:.",
-                },
-                "remove": {"type": "boolean", "description": "Take the reaction off instead."},
-            },
-            "required": ["emoji"],
-        },
-    },
+    schema_from_model(
+        "React to a Slack message as the user with an emoji, or take the user's reaction off "
+        "(remove: true): to acknowledge a message (eyes), mark it done (white_check_mark) or "
+        "agree. Any message the user can see. Name it by link or channel and ts. It goes once "
+        "Auto Review lets it. Returns an action receipt. Not for replying with text.",
+        ReactToSlackMessageParams,
+    ),
     slack_react,
     needs=Account("slack"),
     card=_SLACK.card("React in Slack", "React", *_MESSAGE, Line("Emoji", "emoji")),
@@ -368,29 +378,12 @@ register(
 )
 register(
     "SetSlackStatus",
-    {
-        "description": (
-            "Set the user's Slack status (text, emoji, for minutes) or clear it (clear: true), "
-            "only when they ask. Everyone in the workspace sees it. It goes once Auto Review lets "
-            "it. Returns an action receipt. Not for setting a status on someone else's account."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "text": {"type": "string", "description": "The status, at most 100 characters."},
-                "emoji": {"type": "string", "description": "Its emoji, such as :palm_tree:."},
-                "minutes": {
-                    "type": "integer",
-                    "description": "How long it lasts, up to a week; leave out for no end.",
-                },
-                "clear": {"type": "boolean", "description": "Clear the status instead."},
-                "workspace": {
-                    "type": "string",
-                    "description": "The workspace, when more than one is connected.",
-                },
-            },
-        },
-    },
+    schema_from_model(
+        "Set the user's Slack status (text, emoji, for minutes) or clear it (clear: true), "
+        "only when they ask. Everyone in the workspace sees it. It goes once Auto Review lets "
+        "it. Returns an action receipt. Not for setting a status on someone else's account.",
+        SetSlackStatusParams,
+    ),
     slack_status,
     needs=Account("slack"),
     card=_SLACK.card(

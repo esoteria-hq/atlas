@@ -9,9 +9,10 @@ import asyncio
 import json
 import mimetypes
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas import audio_models, provider_keys
 from atlas.connections import file_sources
@@ -22,7 +23,7 @@ from atlas.tools.arguments import text
 from atlas.tools.cloud_computer_asks import Stopped
 from atlas.tools.file_shape import file_bytes
 from atlas.tools.mac_file_bytes import mac_file_bytes
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import JsonObject, ToolContext, register, schema_from_model, tool_error
 from atlas.tools.saved import kept
 from atlas.tools.untrusted import FROM_OTHERS
 from atlas.tools.wording import counted
@@ -196,64 +197,84 @@ async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
     return json.dumps(result, ensure_ascii=False)
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Listen to or transcribe an audio file from any source: a chat upload (message_file_id),"
-        " cloud computer file (path), user's computer file (mac_path), Google Drive / OneDrive /"
-        " Slack / email attachment (file_id or message_id + attachment_id + account), or a public"
-        " HTTPS audio or web media URL (url). Use mode='transcript' for fast speaker-diarized"
-        " speech transcripts, mode='listen' with a question to hear music, tone, emotion,"
-        " background sounds, or audio quality through the user's configured Audio model, or"
-        " mode='auto'. Not for visual videos (use watchVideo) or long multi-question podcasts"
-        " (use the listenAudio Subagent). Returns the file name, media type, timestamped"
-        " transcript text with length and speaker count, and/or native audio analysis."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "source": {
-                **file_sources.SHAPE,
-                "description": (
-                    "Where the audio file lives: one of {url}, {message_file_id}, {path},"
-                    " {mac_path}, {file_id, account}, or {message_id, attachment_id, account}."
-                ),
-                "properties": {
-                    **cast(JsonObject, file_sources.SHAPE["properties"]),
-                    "message_file_id": {
-                        "type": "string",
-                        "description": "A chat-attached audio file's message_file_id.",
-                    },
-                    "mac_path": {
-                        "type": "string",
-                        "description": "A local audio file path on the user's computer.",
-                    },
-                    "url": {
-                        "type": "string",
-                        "description": (
-                            "A public HTTPS audio file (.mp3, .m4a, .wav, ...), podcast enclosure,"
-                            " or web media URL (YouTube, Vimeo, Loom, X, SoundCloud, podcast page)."
-                        ),
-                    },
-                },
-            },
-            "question": {
-                "type": "string",
-                "description": (
-                    "Optional question about what to hear (tone, music, mood, background sounds,"
-                    " or specific moments). Uses the configured native Audio model when present."
-                ),
-            },
-            "mode": {
-                "type": "string",
-                "enum": ["auto", "transcript", "listen"],
-                "description": (
-                    "Optional: 'auto' (default), 'transcript' (STT), or 'listen' (native audio)."
-                ),
-            },
-        },
-        "required": ["source"],
-    },
-}
+class _AudioSourceParams(BaseModel):
+    message_file_id: str | None = Field(
+        default=None,
+        description="A chat-attached audio file's message_file_id.",
+    )
+    published_id: str | None = Field(
+        default=None,
+        description="A published file ID produced by Atlas.",
+    )
+    path: str | None = Field(
+        default=None,
+        description="A file path on the cloud computer (task folder or ~/...).",
+    )
+    mac_path: str | None = Field(
+        default=None,
+        description="A local audio file path on the user's computer.",
+    )
+    device_id: str | None = Field(
+        default=None,
+        description="Optional device ID when reading mac_path across multiple computers.",
+    )
+    file_id: str | None = Field(
+        default=None,
+        description="A Google Drive, OneDrive, or Slack file ID.",
+    )
+    message_id: str | None = Field(
+        default=None,
+        description="With attachment_id: an email attachment's message ID.",
+    )
+    attachment_id: str | None = Field(
+        default=None,
+        description="With message_id: an email attachment's attachment ID.",
+    )
+    account: str | None = Field(
+        default=None,
+        description="Optional connected account name for file_id or email attachments.",
+    )
+    url: str | None = Field(
+        default=None,
+        description=(
+            "A public HTTPS audio file (.mp3, .m4a, .wav, ...), podcast enclosure,"
+            " or web media URL (YouTube, Vimeo, Loom, X, SoundCloud, podcast page)."
+        ),
+    )
+
+
+class _ListenToAudioParams(BaseModel):
+    source: _AudioSourceParams = Field(
+        description=(
+            "Where the audio file lives: one of {url}, {message_file_id}, {path},"
+            " {mac_path}, {file_id, account}, or {message_id, attachment_id, account}."
+        ),
+    )
+    question: str | None = Field(
+        default=None,
+        description=(
+            "Optional question about what to hear (tone, music, mood, background sounds,"
+            " or specific moments). Uses the configured native Audio model when present."
+        ),
+    )
+    mode: Literal["auto", "transcript", "listen"] | None = Field(
+        default=None,
+        description="Optional: 'auto' (default), 'transcript' (STT), or 'listen' (native audio).",
+    )
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Listen to or transcribe an audio file from any source: a chat upload (message_file_id),"
+    " cloud computer file (path), user's computer file (mac_path), Google Drive / OneDrive /"
+    " Slack / email attachment (file_id or message_id + attachment_id + account), or a public"
+    " HTTPS audio or web media URL (url). Use mode='transcript' for fast speaker-diarized"
+    " speech transcripts, mode='listen' with a question to hear music, tone, emotion,"
+    " background sounds, or audio quality through the user's configured Audio model, or"
+    " mode='auto'. Not for visual videos (use watchVideo) or long multi-question podcasts"
+    " (use the listenAudio Subagent). Returns the file name, media type, timestamped"
+    " transcript text with length and speaker count, and/or native audio analysis.",
+    _ListenToAudioParams,
+)
 
 register(
     "ListenToAudio",

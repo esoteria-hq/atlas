@@ -2,7 +2,9 @@
 on a Quote card (`approvals.sales_quotes`)."""
 
 import json
-from typing import cast
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas import config
 from atlas.approvals import mailbox_quotes
@@ -30,7 +32,14 @@ from atlas.store import atlas_mailboxes as store_mailboxes
 from atlas.tools.arguments import text
 from atlas.tools.connected import reachable_from, using
 from atlas.tools.proposed_cards import ProposedCard, proposes
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.toolsets import GET_DYNAMIC_TOOLS
 
 UNAVAILABLE = "Atlas's own lookups aren't switched on for this user, so there's nothing to quote."
@@ -81,7 +90,7 @@ async def sales_quote(args: JsonObject, context: ToolContext) -> str:
     card = propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         payload=payload,
         now=now,
     )
@@ -222,84 +231,89 @@ def _sending_words(sends: JsonObject, payload: JsonObject) -> str:
     )
 
 
-_SCHEMA: JsonObject = {
-    "description": (
-        "Offer Atlas's paid service for the steps the user named no tool of theirs for: it shows"
-        " the user a Quote card with each step, the most it can take, its price and the most it"
-        " can cost. The engine prices it; never write or estimate a price. Give the plan only."
-        " Nothing is spent until the user presses Pay and start; then this task carries on with"
-        " what the quote covers and nothing beyond, as your main instructions say. Not for a"
-        " step a tool the user connected can do: use that tool instead. Returns the card's"
-        " approval id, the plan as priced and the words to tell the user, or that the user's"
-        " business address is needed first (SaveBusinessAddress)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "who": {
-                "type": "string",
-                "description": "Who it's for, in one line, such as “The 25 people you listed”.",
-            },
-            "lines": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "step": {
-                            "type": "string",
-                            "enum": PLANNED,
-                            "description": "companies: find companies by industry, size,"
-                            " place, funding, keywords or who is hiring. people: find the people"
-                            " at them (or anywhere) by title, level and department. work_emails:"
-                            " find each person's work email from their LinkedIn profile. phones:"
-                            " find US people's phones, only when the user asks for phones."
-                            " jobs: find job postings. enrichment: enrich a person/company,"
-                            " identify a person from email/phone, resolve a company's domain"
-                            " or LinkedIn URL, or read employee distributions; each lookup"
-                            " counts once, a miss free. Discover the exact data partner tool."
-                            " research_and_writing: researching each person and writing to them,"
-                            " free; include it when Atlas will write to them.",
-                        },
-                        "most": {"type": "integer", "description": "How many at most."},
-                    },
-                    "required": ["step", "most"],
-                },
-                "description": "Required. Each step the quote pays for, with how many at most.",
-            },
-            "sending": {
-                "type": "object",
-                "description": "For a campaign Atlas runs: which of the user's connected"
-                " mailboxes it sends from (none named: the Atlas mailboxes this quote buys, or"
-                " buying none the Atlas mailboxes the user already has), how many emails each"
-                " person gets and over how many days, as the user said or as you choose when they"
-                " didn't. Leave it out when nothing is sent.",
-                "properties": {
-                    "mailbox": {
-                        "type": "string",
-                        "description": "The user's own address it sends from; leave it out to send"
-                        " from Atlas mailboxes, the ones this quote buys or the user already has.",
-                    },
-                    "emails": {"type": "integer", "description": "Emails each person gets."},
-                    "over_days": {"type": "integer", "description": "Days they go out over."},
-                },
-                "required": ["emails", "over_days"],
-            },
-            "mailboxes": {
-                "type": "object",
-                "description": "New Atlas mailboxes for the user, bought in the user's name for"
-                " the months the user pays for: how many, and for how many months, as the user"
-                " said or as you choose when they didn't. Leave it out when Atlas buys none. It"
-                " never renews the mailboxes the user has: their renewal is a quote of its own.",
-                "properties": {
-                    "count": {"type": "integer", "description": "How many mailboxes."},
-                    "months": {"type": "integer", "description": "For how many months."},
-                },
-                "required": ["count", "months"],
-            },
-        },
-        "required": ["who", "lines"],
-    },
-}
+class SalesQuoteLineItem(BaseModel):
+    step: Literal[
+        "companies",
+        "people",
+        "work_emails",
+        "phones",
+        "jobs",
+        "enrichment",
+        "research_and_writing",
+    ] = Field(
+        description=(
+            "companies: find companies by industry, size,"
+            " place, funding, keywords or who is hiring. people: find the people"
+            " at them (or anywhere) by title, level and department. work_emails:"
+            " find each person's work email from their LinkedIn profile. phones:"
+            " find US people's phones, only when the user asks for phones."
+            " jobs: find job postings. enrichment: enrich a person/company,"
+            " identify a person from email/phone, resolve a company's domain"
+            " or LinkedIn URL, or read employee distributions; each lookup"
+            " counts once, a miss free. Discover the exact data partner tool."
+            " research_and_writing: researching each person and writing to them,"
+            " free; include it when Atlas will write to them."
+        ),
+    )
+    most: int = Field(description="How many at most.")
+
+
+class SalesQuoteSendingItem(BaseModel):
+    mailbox: str | None = Field(
+        default=None,
+        description=(
+            "The user's own address it sends from; leave it out to send"
+            " from Atlas mailboxes, the ones this quote buys or the user already has."
+        ),
+    )
+    emails: int = Field(description="Emails each person gets.")
+    over_days: int = Field(description="Days they go out over.")
+
+
+class SalesQuoteMailboxesItem(BaseModel):
+    count: int = Field(description="How many mailboxes.")
+    months: int = Field(description="For how many months.")
+
+
+class ProposeSalesQuoteParams(BaseModel):
+    who: str = Field(
+        description="Who it's for, in one line, such as “The 25 people you listed”.",
+    )
+    lines: list[SalesQuoteLineItem] = Field(
+        description="Required. Each step the quote pays for, with how many at most.",
+    )
+    sending: SalesQuoteSendingItem | None = Field(
+        default=None,
+        description=(
+            "For a campaign Atlas runs: which of the user's connected"
+            " mailboxes it sends from (none named: the Atlas mailboxes this quote buys, or"
+            " buying none the Atlas mailboxes the user already has), how many emails each"
+            " person gets and over how many days, as the user said or as you choose when they"
+            " didn't. Leave it out when nothing is sent."
+        ),
+    )
+    mailboxes: SalesQuoteMailboxesItem | None = Field(
+        default=None,
+        description=(
+            "New Atlas mailboxes for the user, bought in the user's name for"
+            " the months the user pays for: how many, and for how many months, as the user"
+            " said or as you choose when they didn't. Leave it out when Atlas buys none. It"
+            " never renews the mailboxes the user has: their renewal is a quote of its own."
+        ),
+    )
+
+
+_SCHEMA: JsonObject = schema_from_model(
+    "Offer Atlas's paid service for the steps the user named no tool of theirs for: it shows"
+    " the user a Quote card with each step, the most it can take, its price and the most it"
+    " can cost. The engine prices it; never write or estimate a price. Give the plan only."
+    " Nothing is spent until the user presses Pay and start; then this task carries on with"
+    " what the quote covers and nothing beyond, as your main instructions say. Not for a"
+    " step a tool the user connected can do: use that tool instead. Returns the card's"
+    " approval id, the plan as priced and the words to tell the user, or that the user's"
+    " business address is needed first (SaveBusinessAddress).",
+    ProposeSalesQuoteParams,
+)
 
 register(
     "ProposeSalesQuote",

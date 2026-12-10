@@ -132,7 +132,7 @@ function LostBanner({
   return (
     <Banner
       label={c.local ? `${c.name} needs you` : `${c.name} stopped working`}
-      title={c.note && !c.local ? `${c.name} ${c.note}.` : undefined}
+      title={c.issue?.note && !c.local ? `${c.name} ${c.issue.note}.` : undefined}
       mark={<ConnectorMark c={c} small />}
       fix={
         mac ? (
@@ -151,7 +151,7 @@ function LostBanner({
     >
       <b className="font-medium">{c.name}</b>{" "}
       {waits
-        ? `${c.note ?? "stopped working"}, and Atlas hasn't answered yet: reconnecting waits until it's back.`
+        ? `${c.issue?.note ?? "stopped working"}, and Atlas hasn't answered yet: reconnecting waits until it's back.`
         : lostLine(c, opened)}
     </Banner>
   );

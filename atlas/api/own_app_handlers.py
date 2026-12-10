@@ -25,14 +25,8 @@ from atlas.api.contracts.connectors import (
     OwnAppSaveParams,
     OwnAppSaveResult,
 )
-from atlas.api.contracts.registry_connections import (
-    CONNECTOR_BUILT_IN_OFFER,
-    CONNECTOR_OWN_APP_CONNECT,
-    CONNECTOR_OWN_APP_REMOVE,
-    CONNECTOR_OWN_APP_SAVE,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_ins import CantStart, NotSetUp, Refused
 from atlas.integrations import built_in_apps, tokens
@@ -104,8 +98,51 @@ def _changeable(connection: RpcConnection, provider: str) -> str:
 
 
 OWN_APP_ANSWERS = (
-    answered_by(CONNECTOR_OWN_APP_SAVE, save),
-    answered_by(CONNECTOR_OWN_APP_REMOVE, remove),
-    answered_by(CONNECTOR_OWN_APP_CONNECT, connect),
-    answered_by(CONNECTOR_BUILT_IN_OFFER, offer),
+    rpc(
+        "connector.own_app.save",
+        save,
+        (
+            "Keep the client ID and secret of the app the user registered with a vendor"
+            " themselves, on an Atlas that offers their own app for it (`own_app`), replacing"
+            " any they saved; the connector is offered at once, its sign-in through that app."
+            " Refused (invalid params) where no own app is offered, with an empty ID or secret,"
+            " or while an account is connected through it."
+        ),
+    ),
+    rpc(
+        "connector.own_app.remove",
+        remove,
+        (
+            "Forget the user's own app with a vendor; the connector is offered no more until"
+            " another is saved. Refused (invalid params) while an account is connected through"
+            " it."
+        ),
+    ),
+    rpc(
+        "connector.own_app.connect",
+        connect,
+        (
+            "Connect the account whose token the user's own app showed, for a vendor whose"
+            " sign-in can't return to this Atlas (Slack's User OAuth Token, `own_app.kind`"
+            " token): checked with the vendor and kept with no expiry, never refreshed; the"
+            " same account again updates its connection. Refused (invalid params) where no such"
+            " app is offered, or with the vendor's reason in the user's words when the token"
+            " isn't one or the vendor refuses it; an internal error when the vendor didn't"
+            " answer."
+        ),
+    ),
+    rpc(
+        "connector.built_in.offer",
+        offer,
+        (
+            "The IDs of Esoteria's desktop apps the signed Mac app carries, offered to the"
+            " Self-hosted Atlas it connects to: each one neither this Atlas's environment nor a"
+            " line of its own in its key file holds is kept"  # allow-word: internals
+            " in the key file as an offer's line,"  # allow-word: internals
+            " replacing an earlier offer's but never a line the user or the installer wrote,"
+            " and its connector signs in through it at once where nothing else is set up."
+            " Answers the names whose ID changed; offering the same again keeps nothing more."
+            " Refused (invalid params) for an ID a shell would read as more than its letters."
+        ),
+    ),
 )

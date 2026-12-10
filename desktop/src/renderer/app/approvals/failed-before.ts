@@ -5,12 +5,7 @@ import { useCustomMcp } from "../../api/custom-mcp";
 import { useHeldBy } from "./card-voice";
 import { failedBeforeWords } from "../../api/failed-before-mark";
 
-export {
-  type FailedBefore,
-  failedBeforeOf,
-  failedBeforeWords,
-  yesNowKey,
-} from "../../api/failed-before-mark";
+export { failedBeforeOf, failedBeforeWords, yesNowKey } from "../../api/failed-before-mark";
 
 export function useFailedBefore(card: ApprovalCard): string | null {
   const read = useConnectors();

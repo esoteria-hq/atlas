@@ -17,6 +17,7 @@ from atlas.integrations.providers import Provider, Providers
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, assemble_tools, capability_names, dispatch
+from atlas.tools.tool_context import ActionContext, CatalogContext, RunContext, ServiceContext
 from tests.api.apollo_chat import run_tool
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
@@ -576,11 +577,10 @@ def test_dataverse_guide_and_reads_obey_selected_accounts_across_general_surface
                 "dataverse-surfaces",
                 MemoryStore(),
                 database,
-                providers=dataverse_providers(vendor),
-                offered=offered,
-                tool_catalog=catalogue,
-                provider_connection_ids=selected,
-                trigger="compose" if toolset == "compose" else "chat",
+                services=ServiceContext(providers=dataverse_providers(vendor)),
+                run_state=RunContext(trigger="compose" if toolset == "compose" else "chat"),
+                catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
+                action=ActionContext(provider_connection_ids=selected),
             )
             guide = asyncio.run(
                 dispatch("Skill", '{"name":"using-dataverse"}', context, offered=offered)
@@ -611,7 +611,10 @@ def test_dataverse_guide_does_not_enable_a_disabled_execution_tool(
     offered = capability_names(tools, catalogue)
     with closing(connect()) as database:
         context = ToolContext(
-            "disabled-dataverse", MemoryStore(), database, offered=offered, tool_catalog=catalogue
+            "disabled-dataverse",
+            MemoryStore(),
+            database,
+            catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
         )
         guide = asyncio.run(
             dispatch("Skill", '{"name":"using-dataverse"}', context, offered=offered)

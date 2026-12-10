@@ -71,7 +71,7 @@ def test_a_lasting_rule_shows_an_add_rule_card_with_its_sentence_and_list(
     assert (card["kind"], card["status"], card["click_only"]) == ("rule.change", "pending", True)
     assert card["heading"] == "Add rule?"
     assert card["yes_word"] == "Add rule"
-    assert card["rule"] == {
+    assert card["body"]["rule"] == {
         "action": "add",
         "text": FOLLOW_UPS,
         "kind": "allow_automatically",
@@ -197,7 +197,7 @@ def test_stopping_a_rule_offers_remove_for_it_and_the_click_removes_it(
 
     assert card["heading"] == "Remove rule?"
     assert card["yes_word"] == "Remove rule"
-    assert card["rule"] == {
+    assert card["body"]["rule"] == {
         "action": "remove",
         "text": FOLLOW_UPS,
         "kind": "allow_automatically",
@@ -230,7 +230,7 @@ def test_an_update_card_shows_the_rule_before_and_after_and_the_click_changes_it
     )
 
     assert card["heading"] == "Update rule?"
-    assert card["rule"] == {
+    assert card["body"]["rule"] == {
         "action": "update",
         "text": changed,
         "kind": "allow_automatically",
@@ -291,7 +291,7 @@ def test_an_update_card_into_another_rules_words_in_other_capitals_leaves_that_r
     )
     settled = press(fake_openai, rpc, card, "approve")
 
-    assert (settled["status"], settled["result_id"]) == ("sent", kept.id)
+    assert (settled["status"], settled["lifecycle"]["result_id"]) == ("sent", kept.id)
     rules = rpc.call("auto_review.read")["allow_automatically"]
     assert [(each["id"], each["text"]) for each in rules] == [(kept.id, FOLLOW_UPS)]
 
@@ -308,7 +308,10 @@ def test_a_rule_removed_before_the_click_fails_saying_so_and_changes_nothing(
     settled = press(fake_openai, rpc, card, "approve")
 
     assert settled["status"] == "failed"
-    assert settled["problem"] == "That rule is no longer in Settings, so nothing was changed."
+    assert (
+        settled["lifecycle"]["problem"]
+        == "That rule is no longer in Settings, so nothing was changed."
+    )
 
 
 def test_reading_the_rules_gives_their_ids_and_makes_no_card(
@@ -382,7 +385,7 @@ def test_a_chat_finds_the_tool_in_its_catalog_and_calls_it_through_call_dynamic_
     sent = {tool["name"] for tool in fake_openai.requests[0]["tools"]}
     assert "ProposeRuleChange" in catalog and "ProposeRuleChange" not in sent
     card = card_of([e for e in events if e["type"] == "approval.request"])
-    assert (card["kind"], card["rule"]["text"]) == ("rule.change", FOLLOW_UPS)
+    assert (card["kind"], card["body"]["rule"]["text"]) == ("rule.change", FOLLOW_UPS)
 
 
 @pytest.mark.parametrize(
@@ -432,7 +435,7 @@ def test_a_list_filled_before_the_click_fails_saying_so_and_saves_nothing(
     settled = press(fake_openai, rpc, card, "approve")
 
     assert settled["status"] == "failed"
-    assert settled["problem"] == (
+    assert settled["lifecycle"]["problem"] == (
         "You already have 50 Ask first rules, the most there can be. Remove or reword one first."
     )
     assert CLIENTS not in [rule["text"] for rule in rpc.call("auto_review.read")["ask_first"]]

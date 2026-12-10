@@ -45,7 +45,7 @@ describe("what a new chat offers from the user's day", () => {
 
 describe("an empty new chat", () => {
   async function openNewChat(engine = new FakeEngine(), served?: MainWindowOptions["served"]) {
-    const page = await openMainWindow({ engine, served });
+    const page = await openMainWindow({ engine, ...(served !== undefined ? { served } : {}) });
     await page.user.click(screen.getByRole("button", { name: "Start a new chat" }));
     const invite = await screen.findByRole("region", { name: "What should we work on?" });
     return { ...page, engine, invite };

@@ -139,7 +139,11 @@ def test_an_item_whose_goal_ended_ends_with_its_deadline_card_not_a_comeback(
     wait_until(lambda: item_now(item).monitoring == "paused")
 
     assert item_now(item).check_at is None
-    [card] = [c for c in rpc.call("execution.list")["cards"] if c["open_item_id"] == item]
+    [card] = [
+        c
+        for c in rpc.call("execution.list")["cards"]
+        if c["open_item"] and c["open_item"]["id"] == item
+    ]
     assert "its deadline passed" in str(card)
     assert quiet_for(0.75, lambda: check_rows(item) or _comebacks(fake_openai))
     assert rpc.call("session.history", {"session_id": session})["messages"] == before

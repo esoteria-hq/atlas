@@ -40,23 +40,26 @@ async def with_live_evidence(
         return context
     if name == "Shell" and not has_cloud_computer():
         return no_computer_for_commands(context.database)
-    if context.cloud_computer is None:
+    if context.services.cloud_computer is None:
         return NO_CLOUD_COMPUTER
-    if context.inspect_action is None:
+    if context.decision.inspect_action is None:
         return context if name == "Shell" else "No live target inspector is connected."
     try:
-        evidence = await context.inspect_action(name, args, context)
+        evidence = await context.decision.inspect_action(name, args, context)
     except Refused as error:
         return str(error)
     inspected = replace(
         context,
-        action_evidence=evidence.get("context"),
-        expected_evidence=str(evidence["digest"]) if "digest" in evidence else None,
+        action=replace(
+            context.action,
+            action_evidence=evidence.get("context"),
+            expected_evidence=str(evidence["digest"]) if "digest" in evidence else None,
+        ),
     )
     if (
         name in PRESSES_A_BUTTON
         and not (name in {"ClickElement", "ClickPoint"} and args.get("mode") == "hover")
-        and (inspected.action_evidence or {}).get("sends") is True
+        and (inspected.action.action_evidence or {}).get("sends") is True
     ):
-        return replace(inspected, review_required=True)
+        return replace(inspected, action=replace(inspected.action, review_required=True))
     return inspected

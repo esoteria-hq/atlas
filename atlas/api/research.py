@@ -5,14 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlas import config
-from atlas.api.contracts.registry_research import RESEARCH_ENABLE, RESEARCH_SOURCES
 from atlas.api.contracts.research import (
     ResearchEnableParams,
     ResearchSourcesParams,
     ResearchSourcesResult,
     ResearchSourceView,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 
 if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
@@ -112,6 +111,6 @@ def _reddit_ready(connection: RpcConnection) -> bool:
 
 
 RESEARCH_ANSWERS = (
-    answered_by(RESEARCH_SOURCES, sources),
-    answered_by(RESEARCH_ENABLE, enable),
+    rpc("research.sources", sources, "Read public research source availability."),
+    rpc("research.enable", enable, "Enable or disable a Profile-local public source."),
 )

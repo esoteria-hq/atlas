@@ -10,7 +10,7 @@ export function DriveFileKey({
   removed = false,
 }: {
   driveFile: DriveFileView;
-  removed?: boolean;
+  removed?: boolean | undefined;
 }) {
   if (removed)
     return (

@@ -65,7 +65,7 @@ card stuck with those words and its `stuck_fix` (`connect` with its `connector`,
 `try_again` or `apply`; `store/stuck_cards.py`): the run then waits as `blocked`, never completed.
 The reason is the card's need line, its first line under the heading: one plain sentence of at
 most 140 characters saying what Atlas needs and why, naming the app for `connect`, else refused
-(`store/stuck_needs.py`); `ExecutionCard.stuck_need` carries it, or for a card the engine raised
+(`store/stuck_needs.py`); `ExecutionCard.stuck` carries its `need`, or for a card the engine raised
 the fix's own line, and the desktop folds the reason and `text` under Details. A `take_over` on a
 site of an app the user can connect and hasn't is refused for its `connect`, as are chat's
 `RequestTakeOver` (for AskToConnect) and `LeaveLoginCard`: one rule, `tools/connect_first.py`,

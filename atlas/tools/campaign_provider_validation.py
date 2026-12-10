@@ -12,19 +12,23 @@ from atlas.tools.registry import JsonObject, ToolContext
 
 
 def validate(found: Campaign, leads: list[JsonObject], context: ToolContext) -> None:
-    if context.campaign_leads is None:
+    if context.action.campaign_leads is None:
         return
     row = context.database.execute(
         "SELECT r.plan_json,p.sequence_json FROM campaign_operations o "
         "JOIN campaign_revisions r ON r.campaign_id=o.campaign_id AND r.revision=o.revision "
         "JOIN campaign_providers p ON p.campaign_id=o.campaign_id "
         "WHERE o.task_id=? AND o.call_id=? AND p.external_id=?",
-        (context.task.id if context.task else "", context.tool_call_id, found.summary.id),
+        (
+            context.run_state.task.id if context.run_state.task else "",
+            context.run_state.tool_call_id,
+            found.summary.id,
+        ),
     ).fetchone()
     if row is None:
         raise ValueError("No bound provider preparation matches this launch.")
     plan, sequence = parse_plan(json.loads(row[0])), json.loads(row[1])
-    compare(found, leads, plan, sequence, context.campaign_leads, context.clock())
+    compare(found, leads, plan, sequence, context.action.campaign_leads, context.clock())
 
 
 def compare(

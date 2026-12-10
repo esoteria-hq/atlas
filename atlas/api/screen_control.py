@@ -23,17 +23,8 @@ from atlas.api.contracts.computer import (
     ScreenStateResult,
     ScreenTakeOverParams,
 )
-from atlas.api.contracts.registry_screen import (
-    COMPUTER_PRESENCE,
-    SCREEN_ENDINGS,
-    SCREEN_HAND_BACK,
-    SCREEN_OPEN,
-    SCREEN_SHOW,
-    SCREEN_STATE,
-    SCREEN_TAKE_OVER,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_views import TAKE_OVER_NAMES
 from atlas.harness import card_wakes
@@ -410,11 +401,75 @@ def _shown_task(connection: RpcConnection, params: ScreenStateParams) -> tasks.T
 
 
 SCREEN_ANSWERS = (
-    answered_by(SCREEN_OPEN, open_screen),
-    answered_by(SCREEN_SHOW, show),
-    answered_by(SCREEN_TAKE_OVER, take_over),
-    answered_by(SCREEN_HAND_BACK, hand_back),
-    answered_by(SCREEN_ENDINGS, endings),
-    answered_by(COMPUTER_PRESENCE, presence),
-    answered_by(SCREEN_STATE, state),
+    rpc(
+        "screen.open",
+        open_screen,
+        (
+            "A ticket for the Screen: the user's cloud computer live, opened once with it at"
+            " /screen?ticket=<ticket> (the user's token, as /ws) within 30 seconds. Refused"
+            " (unavailable) when the profile has no cloud computer or it has no screen."
+        ),
+    ),
+    rpc(
+        "screen.show",
+        show,
+        (
+            "On a Self-hosted Atlas browsing in Atlas's Chrome, the chat's browser opens in its"
+            " own window on the user's computer for them to watch: Atlas keeps holding it and"
+            " working in it, and closing the window hides it again. Only screen.take_over gives"
+            " it to the user. Refused (unavailable) on a cloud computer, whose Screen shows it,"
+            " or where the computer has no screen."
+        ),
+    ),
+    rpc(
+        "screen.take_over",
+        take_over,
+        (
+            "The user takes the cloud computer's mouse and keyboard on the Screen: their input"
+            " reaches it, and Atlas's browser steps say the user has control until they hand"
+            " back."
+        ),
+    ),
+    rpc(
+        "screen.hand_back",
+        hand_back,
+        (
+            "The user gives the cloud computer back to Atlas; continue_session resumes the same"
+            " waiting task after a safe Hand back, without adding a synthetic user message."
+            " With ask, that step's ending is kept for screen.endings. It ends the chat's"
+            " hand-over: each card the user chose to send themselves keeps the ending, and"
+            " Atlas checks their pages."
+        ),
+    ),
+    rpc(
+        "screen.endings",
+        endings,
+        (
+            "How each step Atlas asked the user for on a chat's cloud computer ended (done,"
+            " skipped, closed), by its ask, oldest first; and the cloud computer's stage the"
+            " engine holds for the chat (none for a chat it hasn't told since it started), for"
+            " a window following it again."
+        ),
+    ),
+    rpc(
+        "computer.presence",
+        presence,
+        (
+            "The user is about to need a chat's cloud computer (typing in the chat): the engine"
+            " wakes it early when the chat used it, as a run's early wake does, and tells the"
+            " chat's windows each stage of a start it sets off; the answer says what it did"
+            " (none, in_flight, woken, refused) and why."
+        ),
+    ),
+    rpc(
+        "screen.state",
+        state,
+        (
+            "A chat's Screen now, read by a window that opens the chat or reconnects: the cloud"
+            " computer's last update for it, whether the user holds it (Take over until Hand"
+            " back) and for which task, whether a website card in it waits on a page there, and"
+            " ask: the newest card the user chose to send themselves, for the window's Hand"
+            " back to name."
+        ),
+    ),
 )

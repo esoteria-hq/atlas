@@ -3,7 +3,7 @@
 The month at a glance (`worth.tally`), canonical financial values (`financial.summary`) and
 Finance's money picture (`finance.picture`). Moved from `atlas/api/AGENTS.md`.
 
-- Finance's money picture (`finance_picture.py`, `registry_finance.py`): `finance.picture {}`
+- Finance's money picture (`finance_picture.py`): `finance.picture {}`
   runs each connected money app's catalogue reads at once (Stripe's balance and open invoices,
   QuickBooks' unpaid invoices and this month's profit and loss, Xero's unpaid invoices; the app
   table `READS`) and answers `{cash, owed_to_you, overdue, spent_this_month, read_at, failed,
@@ -25,7 +25,7 @@ Finance's money picture (`finance.picture`). Moved from `atlas/api/AGENTS.md`.
   `docs/adr/2026-11-18-the-round-never-reads-money-apps.md`). Other money apps have no reads in
   it yet.
 
-- The month at a glance (`month_worth.py`, `registry_worth.py`): `worth.tally {month?}` (the
+- The month at a glance (`month_worth.py`): `worth.tally {month?}` (the
   user's month as "2026-10", in their time zone, UTC until a computer says theirs; the one under
   way when null) answers `{month, figures, answers}` from `store.month_worth`: `figures` is one
   `MonthFigure {book, amount_cents, currency, basis, how}` per book and currency, dollars first

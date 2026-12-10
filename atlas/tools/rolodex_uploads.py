@@ -3,9 +3,17 @@ Rolodex reading."""
 
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas.store import rolodex_uploads
 from atlas.tools.arguments import count, text, whole_number
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.untrusted import FROM_OTHERS
 
 _MOST_LINES = 500
@@ -39,34 +47,27 @@ def read_upload(args: JsonObject, context: ToolContext) -> str:
     )
 
 
+class ReadRolodexUploadParams(BaseModel):
+    upload: str = Field(description="The file's id (u_…), as the reading's message names it.")
+    from_line: int | None = Field(
+        default=None,
+        description="The first line to read, from 1 (1 by default).",
+    )
+    lines: int | None = Field(
+        default=None,
+        description="How many lines (200 by default, 500 at most).",
+    )
+
+
 register(
     "ReadRolodexUpload",
-    {
-        "description": (
-            "Read a file the user handed in for the Rolodex, a part at a time, as its lines (the"
-            " header is line 1; LinkedIn's file starts with its own notes): a CRM's CSV export, or"
-            " LinkedIn's connections file. Not for a page or a source note: use ReadRolodexFile."
-            " Returns the lines, with whether more follow. " + FROM_OTHERS
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "upload": {
-                    "type": "string",
-                    "description": "The file's id (u_…), as the reading's message names it.",
-                },
-                "from_line": {
-                    "type": "integer",
-                    "description": "The first line to read, from 1 (1 by default).",
-                },
-                "lines": {
-                    "type": "integer",
-                    "description": "How many lines (200 by default, 500 at most).",
-                },
-            },
-            "required": ["upload"],
-        },
-    },
+    schema_from_model(
+        "Read a file the user handed in for the Rolodex, a part at a time, as its lines (the"
+        " header is line 1; LinkedIn's file starts with its own notes): a CRM's CSV export, or"
+        " LinkedIn's connections file. Not for a page or a source note: use ReadRolodexFile."
+        " Returns the lines, with whether more follow. " + FROM_OTHERS,
+        ReadRolodexUploadParams,
+    ),
     read_upload,
     namespace="atlas",
     step=("read", "a file you handed in for your Rolodex"),

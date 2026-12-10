@@ -64,7 +64,10 @@ describe("the Quote card", () => {
   });
 
   it("lists finding companies, people, emails and phones, and research and writing as free", async () => {
-    await proposed(new FakeEngine(), { ...QUOTE_CARD, quote: PROSPECTING_QUOTE });
+    await proposed(new FakeEngine(), {
+      ...QUOTE_CARD,
+      body: { kind: "sales.quote", quote: PROSPECTING_QUOTE },
+    });
 
     const table = within(card()).getByRole("table", { name: "What it costs" });
     expect([1, 2, 3, 4, 5].map((n) => cells(rowOf(table, n)))).toEqual([
@@ -78,7 +81,10 @@ describe("the Quote card", () => {
   });
 
   it("names the mailbox a campaign sends from, its sequence, and previews the footer", async () => {
-    await proposed(new FakeEngine(), { ...QUOTE_CARD, quote: CAMPAIGN_QUOTE });
+    await proposed(new FakeEngine(), {
+      ...QUOTE_CARD,
+      body: { kind: "sales.quote", quote: CAMPAIGN_QUOTE },
+    });
 
     expect(card()).toHaveTextContent("From dana@acme.com: 3 emails to each person over 14 days");
     const footer = within(card()).getByRole("group", { name: "Every email ends with" });
@@ -116,12 +122,15 @@ describe("the Quote card", () => {
     const reason = "That's more than your Atlas balance of $1,000.00: ask Atlas for fewer.";
     await proposed(new FakeEngine(), {
       ...QUOTE_CARD,
-      quote: {
-        ...EMAILS_QUOTE,
-        maximum_micro_usd: 1_200_000_000,
-        set_aside_micro_usd: 1_200_000_000,
-        left_after_micro_usd: -200_000_000,
-        held_back: reason,
+      body: {
+        kind: "sales.quote",
+        quote: {
+          ...EMAILS_QUOTE,
+          maximum_micro_usd: 1_200_000_000,
+          set_aside_micro_usd: 1_200_000_000,
+          left_after_micro_usd: -200_000_000,
+          held_back: reason,
+        },
       },
     });
 
@@ -137,7 +146,7 @@ describe("the Quote card", () => {
   ])("holds Pay and start back saying why when %s, and Change still asks", async (_, reason) => {
     await proposed(new FakeEngine(), {
       ...QUOTE_CARD,
-      quote: { ...EMAILS_QUOTE, held_back: reason },
+      body: { kind: "sales.quote", quote: { ...EMAILS_QUOTE, held_back: reason } },
     });
 
     expect(within(card()).getByRole("button", { name: "Pay and start" })).toBeDisabled();
@@ -162,7 +171,7 @@ describe("the Quote card", () => {
     engine.revisions.rewrite = (shown) => ({
       ...shown,
       summary: "Find work emails, up to 200",
-      quote: TWO_HUNDRED_QUOTE,
+      body: { kind: "sales.quote", quote: TWO_HUNDRED_QUOTE },
     });
     const { user } = await proposed(engine);
 

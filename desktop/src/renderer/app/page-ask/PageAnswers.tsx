@@ -196,7 +196,7 @@ export function Suggestions({
 export function chipPhrase(chip: AskChip, onAsk: (question: string) => void): Sayable {
   return {
     words: chip.label,
-    whole: chip.label.includes("…") ? chip.ask : undefined,
+    ...(chip.label.includes("…") ? { whole: chip.ask } : {}),
     run: () => onAsk(chip.ask),
     effect: "goes",
     doing: `Asking “${chip.label}”`,
@@ -240,7 +240,7 @@ function Answer({
   ask: Ask;
   source: PageAskSpec["source"];
   session: string | null;
-  title?: string;
+  title?: string | undefined;
 }) {
   const { chat } = useChatStores();
   const navigator = useNavigator();

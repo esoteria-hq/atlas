@@ -19,18 +19,8 @@ from atlas.api.contracts.embeddings import (
     EmbeddingsView,
     LocalEmbeddingModelView,
 )
-from atlas.api.contracts.registry_embeddings import (
-    EMBEDDINGS_CANCEL,
-    EMBEDDINGS_CHOOSE,
-    EMBEDDINGS_DELETE,
-    EMBEDDINGS_DOWNLOAD,
-    EMBEDDINGS_GET,
-    EMBEDDINGS_REMOVE_KEY,
-    EMBEDDINGS_SAVE_KEY,
-    EMBEDDINGS_TEST_KEY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.embedding_models import (
     OFF,
@@ -217,12 +207,65 @@ def _model_of(provider_id: str) -> CloudEmbeddingModel:
 
 
 EMBEDDING_ANSWERS = (
-    answered_by(EMBEDDINGS_GET, get),
-    answered_by(EMBEDDINGS_CHOOSE, choose),
-    answered_by(EMBEDDINGS_DOWNLOAD, download),
-    answered_by(EMBEDDINGS_CANCEL, cancel),
-    answered_by(EMBEDDINGS_DELETE, delete),
-    answered_by(EMBEDDINGS_SAVE_KEY, save_key),
-    answered_by(EMBEDDINGS_TEST_KEY, test_key),
-    answered_by(EMBEDDINGS_REMOVE_KEY, remove_key),
+    rpc(
+        "embeddings.get",
+        get,
+        (
+            "Every embedding model Atlas supports, local ONNX download states, cloud provider"
+            " key status, and which mode is active (`local`, `cloud`, or `static`). Never"
+            " returns a key."
+        ),
+    ),
+    rpc(
+        "embeddings.choose",
+        choose,
+        (
+            "Use this embedding model from the next chat on, or `off` to stay on the built-in"
+            " static skill list. Refused (invalid params) for an unknown model, a local model"
+            " not on disk yet, or a cloud model whose provider has no key."
+        ),
+    ),
+    rpc(
+        "embeddings.download",
+        download,
+        (
+            "Start downloading a local ONNX embedding model in the background; embeddings.get"
+            " reports its progress. Refused (invalid params) for an id that isn't a local"
+            " embedding model."
+        ),
+    ),
+    rpc(
+        "embeddings.cancel",
+        cancel,
+        "Stop an in-progress local embedding model download; nothing partial stays on disk.",
+    ),
+    rpc(
+        "embeddings.delete",
+        delete,
+        (
+            "Delete a downloaded local embedding model from this computer. Refused (invalid"
+            " params) while that model is active."
+        ),
+    ),
+    rpc(
+        "embeddings.save_key",
+        save_key,
+        ("Try the pasted key with a short embedding call and save it only if it works."),
+    ),
+    rpc(
+        "embeddings.test_key",
+        test_key,
+        (
+            "Try the provider's saved key on a short embedding call and report plainly whether"
+            " it works."
+        ),
+    ),
+    rpc(
+        "embeddings.remove_key",
+        remove_key,
+        (
+            "Remove the provider's saved key. If Atlas used that cloud model, falls"
+            " back to an installed local model or the built-in static skill list."
+        ),
+    ),
 )

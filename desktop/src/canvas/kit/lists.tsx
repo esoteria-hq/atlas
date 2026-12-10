@@ -6,7 +6,11 @@ import type { Tone } from "./text";
 export type ListItem = string | { text: ReactNode; items?: ListItem[]; bullets?: boolean };
 export type ListMarker = "pro" | "con";
 
-function Items(props: { items: ListItem[]; ordered?: boolean; marker?: ListMarker }): ReactNode {
+function Items(props: {
+  items: ListItem[];
+  ordered?: boolean;
+  marker?: ListMarker | undefined;
+}): ReactNode {
   const List = props.ordered ? "ol" : "ul";
   return (
     <List className="ac-list" data-marker={props.marker}>

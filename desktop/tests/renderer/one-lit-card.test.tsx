@@ -38,30 +38,19 @@ const EMAIL: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to sam@globex.com: Pricing for Q4",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Re: Pricing for Q4",
-    body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
-    thread_id: "t-pricing",
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["sam@globex.com"],
+      cc: [],
+      bcc: [],
+      subject: "Re: Pricing for Q4",
+      body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
+      thread_id: "t-pricing",
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: NOW,
   click_only: false,
   yes_word: "Send",
@@ -69,11 +58,16 @@ const EMAIL: ApprovalCard = {
   category: "answer",
 };
 
+const emailOf = (card: ApprovalCard) => {
+  if (card.body.kind !== "email.send") throw new Error("Expected email.send card");
+  return card.body.email;
+};
+
 const OLDER: ApprovalCard = {
   ...EMAIL,
   id: "card-older",
   summary: "Email to ana@initech.com: Renewal",
-  email: { ...(EMAIL.email as NonNullable<ApprovalCard["email"]>), to: ["ana@initech.com"] },
+  body: { kind: "email.send", email: { ...emailOf(EMAIL), to: ["ana@initech.com"] } },
   proposed_at: NOW - 600,
 };
 
@@ -172,7 +166,7 @@ const THIRD: ApprovalCard = {
   ...EMAIL,
   id: "card-third",
   summary: "Email to raj@umbrella.com: Security review",
-  email: { ...(EMAIL.email as NonNullable<ApprovalCard["email"]>), to: ["raj@umbrella.com"] },
+  body: { kind: "email.send", email: { ...emailOf(EMAIL), to: ["raj@umbrella.com"] } },
   proposed_at: NOW - 1200,
 };
 
@@ -311,7 +305,7 @@ describe("the lit card in view", () => {
       id: "card-dan",
       session_id: "dan-chat",
       summary: "Email to dan@acme.com: Pricing for the pilot",
-      email: { ...(EMAIL.email as NonNullable<ApprovalCard["email"]>), to: ["dan@acme.com"] },
+      body: { kind: "email.send", email: { ...emailOf(EMAIL), to: ["dan@acme.com"] } },
       proposed_at: NOW - 1800,
     };
     engine.seed(
@@ -624,8 +618,7 @@ describe("an arrival card that takes no verbs, beside other waiting cards", () =
     id: "card-failed",
     summary: "Email to dana@acme.com: Thursday agenda",
     status: "failed",
-    stuck: true,
-    problem: "Gmail refused it.",
+    lifecycle: { status: "failed", stuck: true, problem: "Gmail refused it." },
     place: "approvals",
   };
   const FAILED_TOO: ApprovalCard = {

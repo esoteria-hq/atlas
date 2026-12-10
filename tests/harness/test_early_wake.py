@@ -12,6 +12,7 @@ from atlas.store import coding_jobs, db, routines, tasks
 from atlas.store.coding_jobs import Job
 from atlas.store.sessions import Message, Source, ToolCall, add_message, create_session
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext, ServiceContext
 
 OFFERED = frozenset({"SearchEmailThreads", "ListCalendarEvents", "OpenUrl", "Shell"})
 
@@ -210,7 +211,11 @@ class _Computer:
 def _begin(database: sqlite3.Connection, task: tasks.Task) -> list[str]:
     computer = _Computer()
     context = ToolContext(
-        task.session_id, MemoryStore(), database, cloud_computer=computer, task=task
+        task.session_id,
+        MemoryStore(),
+        database,
+        services=ServiceContext(cloud_computer=computer),
+        run_state=RunContext(task=task),
     )
     early_wake.begin(database, context, OFFERED)
     return computer.woken

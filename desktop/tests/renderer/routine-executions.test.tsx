@@ -376,7 +376,7 @@ it("Dismiss takes a result off for good, and a refusal says why and keeps it", a
   );
   const next = await region("Globex renewal");
   expect(screen.queryByRole("region", { name: "Wingtip opportunity" })).toBeNull();
-  expect(engine.executions.get("opportunity")?.dismissed).toBe(true);
+  expect(engine.executions.get("opportunity")?.disposition.kind).toBe("dismissed");
   engine.tasks.delete("obligation");
   await user.click(next.getByRole("button", { name: "Dismiss" }));
   expect(await next.findByRole("alert")).toHaveTextContent("This card is no longer kept.");
@@ -391,7 +391,11 @@ it("an event card's review is its own card on Home, with the work's about line, 
   expect(review.getByText(/Here is the pricing we discussed/)).toBeVisible();
   expect(review.queryByText(/From something in your apps/)).toBeNull();
   expect(screen.getAllByRole("region", { name: PRICING_DRAFT.summary })).toHaveLength(1);
-  expect(review.getByText(PRICING_DRAFT.email?.subject ?? "")).toBeVisible();
+  expect(
+    review.getByText(
+      PRICING_DRAFT.body.kind === "email.send" ? PRICING_DRAFT.body.email.subject : "",
+    ),
+  ).toBeVisible();
   await user.click(await review.findByRole("button", { name: "Send" }));
   await waitFor(() =>
     expect(engine.decisions).toMatchObject([

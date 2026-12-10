@@ -71,8 +71,8 @@ def _known(context: ToolContext) -> frozenset[str]:
     database, session = context.database, context.session_id
     found = _found(session_reads.results_of(database, session, "WebSearch"))
     theirs = {session}
-    if context.task is not None:
-        theirs.add(tasks.root(database, context.task).session_id)
+    if context.run_state.task is not None:
+        theirs.add(tasks.root(database, context.run_state.task).session_id)
     said = _written(words for each in theirs for words in session_reads.users_words(database, each))
     return frozenset(key for each in [*found, *said] if (key := _key(each)) is not None)
 

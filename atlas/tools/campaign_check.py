@@ -6,6 +6,7 @@ import json
 from dataclasses import asdict, replace
 
 import httpx
+from pydantic import BaseModel, ConfigDict, Field
 
 from atlas.connections import mail, mail_reading
 from atlas.connections.campaign_threads import record_replies
@@ -17,7 +18,14 @@ from atlas.supplier_words import unnamed
 from atlas.text_security import redact
 from atlas.tools.campaign_provider_check import check as provider_check
 from atlas.tools.connected import using
-from atlas.tools.registry import Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 async def check(args: JsonObject, context: ToolContext) -> str:
@@ -31,7 +39,11 @@ async def _checked(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
         provider = campaign_providers.find(context.database, campaign.id) if campaign else None
-        if campaign is None or provider is None and "ReadEmailThread" not in context.offered:
+        if (
+            campaign is None
+            or provider is None
+            and "ReadEmailThread" not in context.catalog.offered
+        ):
             raise ValueError("Select a campaign with permitted connected mailbox reads.")
         changed, gaps = (
             await provider_check(campaign.id, context) if provider else (False, list[str]())
@@ -73,7 +85,11 @@ async def _checked(args: JsonObject, context: ToolContext) -> str:
         # A check keeps its campaign's selected CRM current, in a routine too
         # (docs/adr/2026-10-14-campaign-activity-keeps-the-selected-crm-current.md).
         recording = replace(
-            context, offered=context.offered | {"RecordCampaignInCrm", "EditCrmRecord"}
+            context,
+            catalog=replace(
+                context.catalog,
+                offered=context.catalog.offered | {"RecordCampaignInCrm", "EditCrmRecord"},
+            ),
         )
         crm_sync = json.loads(await sync({"campaign_id": campaign.id}, recording))
         changed |= campaigns.finish_if_done(
@@ -111,7 +127,7 @@ async def confirm_sent(
         if (
             reach is None
             or not mail_reading.readable(reach)
-            or "ReadEmailThread" not in context.offered
+            or "ReadEmailThread" not in context.catalog.offered
         ):
             raise ValueError(
                 "Mailbox observation is unavailable; the accepted send remains retained."
@@ -177,10 +193,20 @@ async def _poll(
     return changed
 
 
+class CheckCampaignMailboxParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    offset: int | None = Field(
+        default=None,
+        ge=0,
+        description="Where to start in the mailbox's messages; default 0.",
+    )
+
+
 register(
     "CheckCampaignMailbox",
-    {
-        "description": "Check up to 100 owned campaign mailbox messages using "
+    schema_from_model(
+        "Check up to 100 owned campaign mailbox messages using "
         "authenticated provider reads. "
         "Deduplicate actual sent/reply events and stop owned follow-ups after a "
         "reply. No event is accepted "
@@ -192,23 +218,8 @@ register(
         "quiet unchanged outcomes. Not for the CRM records alone (RecordCampaignInCrm). Returns "
         "the campaign, its sent and reply events, its CRM sync, whether anything changed, gaps "
         "and next_offset.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "offset": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "Where to start in the mailbox's messages; default 0.",
-                },
-            },
-            "required": ["campaign_id"],
-            "additionalProperties": False,
-        },
-    },
+        CheckCampaignMailboxParams,
+    ),
     check,
     namespace="atlas",
     step=("check", "campaign replies and progress"),

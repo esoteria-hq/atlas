@@ -10,17 +10,16 @@ from typing import cast
 from atlas.store.run_kind import Run
 from atlas.tools.registry import ToolContext
 from atlas.tools.skills import view
+from atlas.tools.tool_context import CatalogContext, RunContext, ServiceContext
 from atlas.tools.toolsets import tools_in
 from tests.api.tool_runs import skill_names
 
 
 def _found(run: Run) -> list[str]:
     context = SimpleNamespace(
-        task=None,
-        skill_refresh={},
-        skill_roots=[],
-        cloud_computer=None,
-        offered=frozenset(tools_in("chat")),
+        run_state=RunContext(),
+        catalog=CatalogContext(offered=frozenset(tools_in("chat"))),
+        services=ServiceContext(),
         run=run,
     )
     said = asyncio.run(view({"query": "slides executor"}, cast(ToolContext, context)))

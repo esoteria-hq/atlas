@@ -35,7 +35,7 @@ export function SettingUpHere() {
     <TakeoverFrame center>
       <Orb
         size={72}
-        state={setUp.phase === "running" || setUp.phase === "idle" ? "working" : undefined}
+        {...(setUp.phase === "running" || setUp.phase === "idle" ? { state: "working" } : {})}
       />
       <div className="flex flex-col items-center gap-2">
         <h1 className="m-0 font-display text-page font-normal">

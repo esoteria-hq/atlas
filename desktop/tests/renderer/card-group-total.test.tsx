@@ -52,7 +52,7 @@ describe("a group's total", () => {
     const total = groupWorth([PRIYA, SAM]);
     expect(total?.usd).toBe(32_500);
     expect(total?.book).toBe("grow");
-    expect(total?.yours).toBe(true);
+    expect(total?.by?.kind).toBe("user");
   });
 
   it("adds nothing for a card with no figure, and is the one figure when one card has it", () => {
@@ -64,7 +64,7 @@ describe("a group's total", () => {
   it("counts a deal once, as In play does", () => {
     const deal = (card: ApprovalCard): ApprovalCard => ({
       ...card,
-      value: card.value && { ...card.value, deal_id: "deal-acme", by: "atlas" },
+      value: card.value ? { ...card.value, deal_id: "deal-acme", by: "atlas" } : null,
     });
     expect(groupWorth([deal(PRIYA), deal(yours(SAM, 2_250_000, "Email Sam Lee"))])?.usd).toBe(
       22_500,

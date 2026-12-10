@@ -39,7 +39,7 @@ def reads(fake_openai: FakeOpenAI) -> list[str]:
 
 def stuck_reasons(rpc: Rpc) -> list[str]:
     cards = rpc.call("execution.list")["cards"]
-    return [card["stuck_reason"] for card in cards if card["stuck_reason"]]
+    return [card["stuck"]["reason"] for card in cards if card["stuck"]]
 
 
 def one_stuck_reason(rpc: Rpc) -> str:
@@ -72,8 +72,8 @@ def test_one_guests_yes_of_two_books_nothing_until_the_other_agrees_too(
     clock.now += EVERY
     booking = proposed(rpc)
 
-    assert datetime.fromisoformat(booking["calendar"]["start"]) == WED_11
-    assert booking["calendar"]["attendees"] == [ELENA, RAJ]
+    assert datetime.fromisoformat(booking["body"]["calendar"]["start"]) == WED_11
+    assert booking["body"]["calendar"]["attendees"] == [ELENA, RAJ]
     first, second = reads(fake_openai)
     assert ELENA in first and RAJ in first
     assert second.index("Wednesday works for me.") < second.index("Same here.")
@@ -106,7 +106,7 @@ def test_the_guest_named_to_decide_for_the_group_picks_for_everyone(
 
     booking = proposed(rpc)
 
-    assert datetime.fromisoformat(booking["calendar"]["start"]) == WED_11
+    assert datetime.fromisoformat(booking["body"]["calendar"]["start"]) == WED_11
     [read] = reads(fake_openai)
     assert f'decides_for_group: "{ELENA}"' in read
 

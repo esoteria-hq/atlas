@@ -27,15 +27,17 @@ def preflight(name: str, arguments: JsonObject, context: ToolContext) -> None:
         from atlas.store.financial_evidence import fence
 
         fence(context.database, context.session_id)
-    if context.reviewed_card_id:
+    if context.action.reviewed_card_id:
         action_reviews.check(
-            context.database, context.reviewed_card_id, now=context.clock().timestamp()
+            context.database, context.action.reviewed_card_id, now=context.clock().timestamp()
         )
-    elif context.task and not tasks.owned(
-        context.database, context.task, now=context.clock().timestamp()
+    elif context.run_state.task and not tasks.owned(
+        context.database, context.run_state.task, now=context.clock().timestamp()
     ):
         raise AuthorityChanged("The research task stopped or lost ownership.")
-    if context.task and not open_item_checks.allowed(context.database, context.task.id, name):
+    if context.run_state.task and not open_item_checks.allowed(
+        context.database, context.run_state.task.id, name
+    ):
         raise AuthorityChanged("This outcome is resolved or its automatic monitoring is inactive.")
 
 
@@ -71,12 +73,12 @@ def check_dispatch(name: str, arguments: JsonObject, context: ToolContext) -> No
 
 
 def dispatch_guard(name: str, arguments: JsonObject, context: ToolContext) -> Callable[[], None]:
-    root = tasks.root(context.database, context.task) if context.task else None
+    root = tasks.root(context.database, context.run_state.task) if context.run_state.task else None
     granted = task_directions.rep_instructions(context.database, root) if root else None
 
     def check() -> None:
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
         if root and granted != task_directions.rep_instructions(context.database, root):
             raise AuthorityChanged("The user corrected the research scope before dispatch.")
         check_dispatch(name, arguments, context)
@@ -97,11 +99,14 @@ def financial_read_context(
     if financial_read:
         context = replace(
             context,
-            action_evidence={
-                "effect": "read",
-                "operation": name,
-                "enforced_by": "financial research capability set",
-            },
+            action=replace(
+                context.action,
+                action_evidence={
+                    "effect": "read",
+                    "operation": name,
+                    "enforced_by": "financial research capability set",
+                },
+            ),
         )
     return context, financial_read
 
@@ -120,7 +125,7 @@ def retain_financial_read(
         financial.remember(
             context.database,
             context.session_id,
-            context.tool_call_id,
+            context.run_state.tool_call_id,
             redact(output),
             context.clock().timestamp(),
             current_sources(),

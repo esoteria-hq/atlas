@@ -12,13 +12,8 @@ from atlas.api.contracts.feeds import (
     FeedRemoveParams,
     FeedView,
 )
-from atlas.api.contracts.registry_research import (
-    RESEARCH_FEED_ADD,
-    RESEARCH_FEED_LIST,
-    RESEARCH_FEED_REMOVE,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.integrations.feed_types import public_url
@@ -57,7 +52,7 @@ async def remove(connection: RpcConnection, params: FeedRemoveParams) -> FeedLis
 
 
 FEED_ANSWERS = (
-    answered_by(RESEARCH_FEED_ADD, add),
-    answered_by(RESEARCH_FEED_LIST, list_feeds),
-    answered_by(RESEARCH_FEED_REMOVE, remove),
+    rpc("research.feed_add", add, "Add a Profile-local public feed."),
+    rpc("research.feed_list", list_feeds, "Read public feed setup and availability."),
+    rpc("research.feed_remove", remove, "Remove a public feed and its validators."),
 )

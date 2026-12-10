@@ -10,5 +10,5 @@ export const newestUnreadFirst = (a: DocSummary, b: DocSummary) =>
   Date.parse(b.at) - Date.parse(a.at) || Number(a.readAt !== null) - Number(b.readAt !== null);
 
 export function readsOf(area: Pick<Area, "id">, documents: readonly DocSummary[]): DocSummary[] {
-  return documents.filter((doc) => doc.area === area.id).sort(newestUnreadFirst);
+  return documents.filter((doc) => doc.origin?.area === area.id).sort(newestUnreadFirst);
 }

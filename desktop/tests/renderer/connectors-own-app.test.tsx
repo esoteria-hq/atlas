@@ -59,7 +59,7 @@ describe("Connectors → the user's own app", () => {
     );
     const waiting = await within(drawer).findByText(/Finish signing in in your browser/);
     expect(waiting).toHaveTextContent("Google may warn that it hasn't verified your app");
-    expect(waiting).not.toHaveTextContent("hasn't verified Atlas");
+    expect(waiting).not.toHaveTextContent("Pick your Google account");
   });
 
   it("says why Atlas refused the app, keeping what was typed", async () => {

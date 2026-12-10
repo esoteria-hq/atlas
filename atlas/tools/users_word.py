@@ -43,7 +43,7 @@ def users_word(args: JsonObject, context: ToolContext) -> str | NotSaid | None:
     said = text(args, "users_word")
     if said is None:
         return None
-    if context.task is not None and context.task.toolset == "rolodex_reading":
+    if context.run_state.task is not None and context.run_state.task.toolset == "rolodex_reading":
         return _in_a_note(said, context)
     if context.memory_writes != "full" or not _the_user_speaks_here(context):
         return NotSaid(
@@ -117,7 +117,7 @@ def said_in_full(said: str, context: ToolContext) -> list[str]:
 
 
 def _the_user_speaks_here(context: ToolContext) -> bool:
-    if context.trigger in {"chat", "compose"}:
+    if context.run_state.trigger in {"chat", "compose"}:
         return True
-    task = context.task
+    task = context.run_state.task
     return task is not None and task.parent_id is None and task.toolset in DISCUSSIONS

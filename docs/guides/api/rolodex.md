@@ -2,8 +2,7 @@
 
 The Rolodex's pages and methods, `rolodex.changed`, the Rolodex's readings, and evidence-backed saving, retired. Moved from `atlas/api/AGENTS.md`.
 
-- The Rolodex (`rolodex_pages.py`, contracts in `contracts/rolodex_pages.py`,
-  `registry_rolodex_pages.py`) reads the page store
+- The Rolodex (`rolodex_pages.py`, contracts in `contracts/rolodex_pages.py`) reads the page store
   (`store.rolodex_pages`) on every call. `rolodex.pages {tab, skip, limit, words, named,
   reach}` answers a screen of entries, never every page at once:
   `limit` (1 to 200, 50 by default) of one list's rows past the first `skip`, with `more` while

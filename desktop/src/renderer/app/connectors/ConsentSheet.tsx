@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   type AdminLink,
   type Connector,
+  connectorId,
   CONNECTORS_KEY,
   type HowItConnects,
   type PastedKeys,
@@ -17,7 +18,7 @@ import { reason } from "../../api";
 import { HEALTH_KEY } from "../../api/health";
 import { MAIL_ACCOUNT_KEY } from "../../api/mail";
 import { useAccountView } from "../../api/plan";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { Drawer } from "../../components/drawer";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
@@ -120,13 +121,16 @@ export function ConsentSheet({
   const landed = useLanded(onDone);
   const verb = needsYou(c) ? "Reconnect" : "Connect";
   const account = useAccountView().data;
-  const as = needsYou(c) ? undefined : loginHint({ connector: c.connector ?? c.id, account });
+  const as = needsYou(c) ? undefined : loginHint({ connector: connectorId(c), account });
   const facts: Fact[] = [
     ["eye", "Reads", cap(c.reads)],
-    ...(c.mayDraft ? [["doc", "When you ask", c.mayDraft] as const] : []),
+    ...(c.copy?.mayDraft ? [["doc", "When you ask", c.copy.mayDraft] as const] : []),
     ["lock", "Always asks", ALWAYS_ASKS],
   ];
-  const lost = needsYou(c) && c.note ? `${cap(c.note)}${c.problem ? `: ${c.problem}` : "."}` : "";
+  const lost =
+    needsYou(c) && c.issue?.note
+      ? `${cap(c.issue.note)}${c.issue.problem ? `: ${c.issue.problem}` : "."}`
+      : "";
   const sub = needsYou(c) ? (
     <StatusWords status={{ words: "Needs reconnecting", health: "lost" }} className="text-meta" />
   ) : (
@@ -144,7 +148,7 @@ export function ConsentSheet({
       ) : (
         <p className="m-0 text-body">
           {lost && `${lost} `}
-          {c.purpose || c.what}
+          {c.copy?.purpose || c.what}
         </p>
       )}
       {offline && (
@@ -154,7 +158,7 @@ export function ConsentSheet({
       )}
       {c.status === "unavailable" || !c.connect ? (
         <p className="m-0 flex items-center gap-1.5 text-faint text-ink-3">
-          <Icon name="info" size="xs" /> {c.note || NOT_SWITCHED_ON}
+          <Icon name="info" size="xs" /> {c.issue?.note || NOT_SWITCHED_ON}
         </p>
       ) : (
         <ConnectFlow
@@ -166,7 +170,7 @@ export function ConsentSheet({
           onBack={onClose}
         />
       )}
-      <ConnectorSkills connectorId={c.connector ?? c.id} connected={false} />
+      <ConnectorSkills connectorId={connectorId(c)} connected={false} />
       {!noticeOf(c) && (
         <PanelGroup label="Information">
           <FactRows rows={facts} />
@@ -187,10 +191,10 @@ export function ConnectFlow({
   c: Connector;
   how: HowItConnects;
   onDone: (said: string) => void;
-  as?: string;
-  onStepLeft?: () => void;
+  as?: string | undefined;
+  onStepLeft?: (() => void) | undefined;
   /** Leaves without connecting: a notice's Not now. */
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
 }) {
   const offline = useOffline();
   // A sign-in Atlas couldn't start opens the key folded under it, the other way in.
@@ -241,7 +245,13 @@ export function ConnectFlow({
   );
 }
 
-function SignInWords({ reads, never }: { reads?: string | null; never?: string | null }) {
+function SignInWords({
+  reads,
+  never,
+}: {
+  reads?: string | null | undefined;
+  never?: string | null | undefined;
+}) {
   return (
     <>
       {reads && <p className="m-0 text-body">{reads}</p>}
@@ -271,21 +281,21 @@ function SignIn({
   c: Connector;
   how: Extract<HowItConnects, { kind: "signIn" }>;
   onDone: (said: string) => void;
-  as?: string;
+  as?: string | undefined;
   /** Atlas refused to start the sign-in. */
   onRefused: () => void;
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
 }) {
   const notice = noticeOf(c);
   const recipient = useRecipient();
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const { stage, waiting, wait } = useSignInWait();
   const fields = how.fields ?? [];
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       fields.flatMap((f) => {
-        const value = c.answers?.[f.id] ?? f.value;
+        const value = c.access?.answers?.[f.id] ?? f.value;
         return value ? [[f.id, value]] : [];
       }),
     ),
@@ -304,7 +314,7 @@ function SignIn({
       ? Object.fromEntries(fields.map((f) => [f.id, (values[f.id] ?? "").trim()]))
       : undefined;
     wait(
-      (signal, shown) => sources.signInTo(c.id, signal, answers, as, shown),
+      (signal, shown) => connectorsApi.signInTo(c.id, signal, answers, as, shown),
       (account) => onDone(account ? `Connected as ${account}.` : "Connected."),
       (gaveUp, error) => {
         void queries.invalidateQueries({ queryKey: CONNECTORS_KEY });
@@ -325,7 +335,7 @@ function SignIn({
   return (
     <div className="flex flex-col gap-3">
       <SignInWords reads={how.reads} never={how.never} />
-      {!waiting && c.signInProblem && <SignInProblemNote problem={c.signInProblem} />}
+      {!waiting && c.issue?.signInProblem && <SignInProblemNote problem={c.issue.signInProblem} />}
       {how.beforehand && <p className="m-0 text-meta text-ink-2">{how.beforehand}</p>}
       {ownApp?.kind === "client" && !builtIn && !waiting && <OwnAppSaved c={c} app={ownApp} />}
       {!waiting &&
@@ -386,13 +396,13 @@ function SignIn({
 }
 
 function SendToAdmin({ c }: { c: Connector }) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const [link, setLink] = useState<AdminLink | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const send = async () => {
     setBusy(true);
-    const made = await attempt(sources.inviteAdmin(c.id));
+    const made = await attempt(connectorsApi.inviteAdmin(c.id));
     if (made.ok) setLink(made.value);
     else toast(`Atlas couldn't make a link for your admin. ${reason(made.error)}`);
     setBusy(false);
@@ -450,9 +460,9 @@ function PastedKey({
   c: Connector;
   how: PastedKeys;
   onDone: (said: string) => void;
-  onStepLeft?: () => void;
+  onStepLeft?: (() => void) | undefined;
 }) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const { values, setValues, busy, refusal, landed, ready, connect } = usePastedKeys(
     c,
     how,
@@ -477,7 +487,7 @@ function PastedKey({
         answers={{}}
         guesses={landed.guesses}
         onSave={async (answers) => {
-          await sources.saveAnswers(landed.id, answers);
+          await connectorsApi.saveAnswers(landed.id, answers);
           answered();
           onDone(landed.said);
         }}

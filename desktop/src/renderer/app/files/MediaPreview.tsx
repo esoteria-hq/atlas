@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { type OpenFile, PREVIEW_READ } from "../../api/files";
-import { useSources } from "../../api/sources";
+import { useFilesApi } from "../../api/published-files";
 import { PictureViewer } from "./PictureViewer";
 import { viewedPicture } from "./viewed-pictures";
 
@@ -12,9 +12,9 @@ const GUESSED_TYPE: Partial<Record<OpenFile["kind"], string>> = {
 };
 
 export function MediaPreview({ file }: { file: OpenFile }) {
-  const type = file.mediaType ?? GUESSED_TYPE[file.kind] ?? "video/mp4";
-  const sources = useSources();
-  const { read, attach } = useLocalSource(file.id, type, file.preparedPicture);
+  const type = file.meta.mediaType ?? GUESSED_TYPE[file.kind] ?? "video/mp4";
+  const filesApi = useFilesApi();
+  const { read, attach } = useLocalSource(file.id, type, file.meta.preview?.preparedPicture);
   const [viewing, setViewing] = useState(false);
   if (read.isError) return <p role="alert">Preview unavailable. Download the original file.</p>;
   if (!read.data) return <p role="status">Opening the preview</p>;
@@ -37,7 +37,7 @@ export function MediaPreview({ file }: { file: OpenFile }) {
       </button>
       {viewing && (
         <PictureViewer
-          pictures={[viewedPicture(sources, { ...file, mediaType: type })]}
+          pictures={[viewedPicture(filesApi, { ...file, mediaType: type })]}
           at={0}
           onClose={() => setViewing(false)}
         />
@@ -56,13 +56,13 @@ export function MediaPreview({ file }: { file: OpenFile }) {
 
 /** A retained file's bytes; `attach` puts them on an element as a local URL, freed when it goes. */
 export function useLocalSource(id: string, mediaType: string, prepared = false) {
-  const sources = useSources();
+  const filesApi = useFilesApi();
   const read = useQuery({
     queryKey: [prepared ? "file-picture" : "file-bytes", id],
     queryFn: async (): Promise<{ bytes: Uint8Array; mediaType?: string }> =>
-      prepared && sources.filePicture
-        ? sources.filePicture(id)
-        : { bytes: await sources.fileBytes(id) },
+      prepared && filesApi.filePicture
+        ? filesApi.filePicture(id)
+        : { bytes: await filesApi.fileBytes(id) },
     ...PREVIEW_READ,
   });
   const drawn = read.data;

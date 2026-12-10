@@ -18,6 +18,7 @@ from atlas.store.db import connect
 from atlas.tools import declarations
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import JsonObject, ToolContext, definitions, namespace_of
+from atlas.tools.tool_context import CatalogContext, ServiceContext
 from atlas.tools.toolsets import TOOLSETS
 
 _REACHES = re.compile(
@@ -47,9 +48,10 @@ def nothing_connected(devices: Devices) -> ToolContext:
         "discovery",
         MemoryStore(),
         devices.database,
-        devices=devices,
-        tool_catalog=catalog,
-        offered=frozenset(tool["name"] for tool in catalog),
+        services=ServiceContext(devices=devices),
+        catalog=CatalogContext(
+            tool_catalog=catalog, offered=frozenset(tool["name"] for tool in catalog)
+        ),
     )
 
 
@@ -166,7 +168,7 @@ def test_every_tool_that_reaches_an_account_or_a_mac_says_what_it_needs() -> Non
         f"{name} ({registered[name]})"
         for name in checked
         if (tool := declarations.declared_now(name)) is not None
-        and tool.needs is declarations.Undeclared.NEEDS
+        and tool.connector.needs is declarations.Undeclared.NEEDS
     )
     assert len(checked) > 60
     assert undeclared == [], (
@@ -191,7 +193,15 @@ def test_the_catalog_says_which_files_each_search_reaches_before_its_cut(
     nothing_connected: ToolContext, platform: str | None, computer: str
 ) -> None:
     files_computer.engine_reads_on(platform)
-    listed = json.loads(get_dynamic_tools({}, replace(nothing_connected, tool_catalog=_catalog())))
+    listed = json.loads(
+        get_dynamic_tools(
+            {},
+            replace(
+                nothing_connected,
+                catalog=replace(nothing_connected.catalog, tool_catalog=_catalog()),
+            ),
+        )
+    )
     short = {
         tool["name"]: tool["description"]
         for namespace in listed["namespaces"]

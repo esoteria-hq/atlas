@@ -120,7 +120,7 @@ def test_paying_with_the_ramp_agent_card_waits_for_approve_then_fills_the_checko
     assert card["summary"] == (
         "Buy SaaStr Annual 2027 ticket from SaaStr for $399.00 with your Ramp Agent Card (Software)"
     )
-    assert card["purchase"] == {
+    assert card["body"]["purchase"] == {
         "provider": "ramp",
         "app": "Ramp",
         "item": "SaaStr Annual 2027 ticket",
@@ -146,13 +146,13 @@ def test_paying_with_the_ramp_agent_card_waits_for_approve_then_fills_the_checko
     decide(rpc, card, "approve")
     updates = updates_until_settled(rpc)
 
-    assert [u["purchase"]["status"] for u in updates][-2:] == [
+    assert [u["body"]["purchase"]["status"] for u in updates][-2:] == [
         "Approved: paying on the site",
         "Paid",
     ]
     paid = updates[-1]
     assert paid["status"] == "sent"
-    assert paid["purchase"]["outcome"] == (
+    assert paid["body"]["purchase"]["outcome"] == (
         "Paid $399.00 at SaaStr with your Ramp Agent Card ending 5678: Paid with the card ending"
         " 5678: the site confirmed the order."
     )
@@ -186,7 +186,7 @@ def test_with_link_connected_too_the_ramp_agent_card_pays_and_links_cards_follow
 
     _, events = propose(fake_openai, rpc)
 
-    purchase = card_of(events)["purchase"]
+    purchase = card_of(events)["body"]["purchase"]
     assert (purchase["provider"], purchase["card"]) == ("ramp", "Ramp Agent Card (Software)")
     assert purchase["pay_with"] == [
         "Ramp Agent Card (Software)",
@@ -212,8 +212,11 @@ def test_pay_with_a_link_card_asks_link_and_follows_it_rather_than_approve(
     _, events = propose(fake_openai, rpc, pay_with="Visa 4242")
 
     card = card_of(events)
-    assert (card["purchase"]["provider"], card["purchase"]["card"]) == ("link", "Visa ending 4242")
-    assert card["purchase"]["status"] == "Waiting for you in Link"
+    assert (card["body"]["purchase"]["provider"], card["body"]["purchase"]["card"]) == (
+        "link",
+        "Visa ending 4242",
+    )
+    assert card["body"]["purchase"]["status"] == "Waiting for you in Link"
     assert fake_link.only_spend_request().asked["payment_details"] == "csmrpd_visa"
     with pytest.raises(RpcError):
         decide(rpc, card, "approve")
@@ -227,7 +230,7 @@ def test_pay_with_a_link_card_asks_link_and_follows_it_rather_than_approve(
 def test_pay_with_names_a_ramp_fund(fake_openai: FakeOpenAI, rpc: Rpc, ramp: FakeRamp) -> None:
     _, events = propose(fake_openai, rpc, pay_with="Events", amount="99.00")
 
-    assert card_of(events)["purchase"]["card"] == "Ramp Agent Card (Events)"
+    assert card_of(events)["body"]["purchase"]["card"] == "Ramp Agent Card (Events)"
 
 
 def test_a_purchase_over_the_funds_ramp_limit_is_refused_before_any_card(
@@ -266,12 +269,12 @@ def test_ramp_refusing_the_agent_card_fails_the_card_in_ramps_words_and_nothing_
     decide(rpc, card_of(events), "approve")
     settled = updates_until_settled(rpc)[-1]
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "Ramp said: SaaStr isn't an allowed merchant for the Software fund. Nothing was charged.",
     )
-    assert settled["purchase"]["status"] == "Not paid"
-    assert settled["purchase"]["receipt"] is None
+    assert settled["body"]["purchase"]["status"] == "Not paid"
+    assert settled["body"]["purchase"]["receipt"] is None
     assert fills(fake_cloud_computer) == []
 
 
@@ -294,7 +297,7 @@ def test_a_paid_purchases_receipt_names_the_card_that_paid_the_order_and_its_pag
     paid = updates_until_settled(rpc)[-1]
 
     assert paid["status"] == "sent"
-    assert paid["purchase"]["receipt"] == {
+    assert paid["body"]["purchase"]["receipt"] == {
         "paid_with": "Ramp ·· 5678",
         "order": "GNG-20931",
         "page": order_page,
@@ -308,7 +311,7 @@ def test_dismissing_a_ramp_purchase_buys_nothing(
 
     dismissed = decide(rpc, card_of(events), "dismiss")
 
-    assert dismissed["purchase"]["status"] == "Dismissed"
+    assert dismissed["body"]["purchase"]["status"] == "Dismissed"
     assert card_asks(ramp) == []
     assert fills(fake_cloud_computer) == []
 
@@ -335,7 +338,7 @@ def test_a_routines_run_buying_waits_for_the_users_buy_and_pays_nothing(
         time.sleep(0.02)
     [card] = cards
     assert (card["kind"], card["status"]) == ("finance.buy", "pending")
-    assert card["purchase"]["status"] is None
+    assert card["body"]["purchase"]["status"] is None
     assert card_asks(ramp) == []
     assert fills(fake_cloud_computer) == []
 
@@ -351,7 +354,7 @@ def test_a_checkout_atlas_cant_fill_asks_the_rep_to_take_over(
     decide(rpc, card_of(events), "approve")
     settled = updates_until_settled(rpc)[-1]
 
-    assert (settled["status"], settled["problem"]) == (
+    assert (settled["status"], settled["lifecycle"]["problem"]) == (
         "failed",
         "The card fields are in a frame Atlas can't type into. Nothing was paid yet: take over on"
         " the Screen and finish the checkout, or ask Atlas to buy it again.",
@@ -386,7 +389,7 @@ def test_a_restart_after_the_card_was_fetched_ends_it_unknown_and_never_fills_tw
 
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
-    assert (card["status"], card["problem"]) == (
+    assert (card["status"], card["lifecycle"]["problem"]) == (
         "unknown",
         "Atlas can't tell whether the purchase went through: check your Ramp transactions and the"
         " site before trying again.",

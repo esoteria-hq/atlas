@@ -1,6 +1,6 @@
 // The chosen day: its date and how far away it is, then its meetings, one open at a time.
 import type { Ref } from "react";
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import type { Person } from "../../api/people";
 import { Icon } from "../../components/icon";
 import { Skeleton } from "../../components/page";
@@ -23,9 +23,9 @@ import { guestsOf, type Me, shownAs, whoOf } from "./meeting-people";
 import { initials } from "../rolodex";
 
 export interface RailMoves {
-  toggle: (m: Meeting) => void;
-  join: (m: Meeting) => void;
-  open: (m: Meeting, doc?: DocKey) => void;
+  toggle: (m: CalendarMeeting) => void;
+  join: (m: CalendarMeeting) => void;
+  open: (m: CalendarMeeting, doc?: DocKey) => void;
 }
 
 export function DayRail({
@@ -43,10 +43,10 @@ export function DayRail({
 }: {
   date: Date;
   now: number;
-  meetings: readonly Meeting[];
+  meetings: readonly CalendarMeeting[];
   people: readonly Person[];
-  open: Meeting | null;
-  next: Meeting | null;
+  open: CalendarMeeting | null;
+  next: CalendarMeeting | null;
   joined: ReadonlySet<string>;
   state: "reading" | "failed" | "ready";
   connected: boolean;
@@ -102,7 +102,7 @@ export function DayRail({
   );
 }
 
-function facesOf(m: Meeting, people: readonly Person[], me: Me): string[] {
+function facesOf(m: CalendarMeeting, people: readonly Person[], me: Me): string[] {
   const guests = guestsOf(whoOf(m.attendees, people, me));
   return [...guests.known, ...guests.others].slice(0, 3).map((w) => initials(shownAs(w).name));
 }
@@ -117,7 +117,7 @@ function MeetingRow({
   faces,
   people,
 }: {
-  m: Meeting;
+  m: CalendarMeeting;
   now: number;
   open: boolean;
   canJoin: boolean;
@@ -143,16 +143,18 @@ function MeetingRow({
           ))}
         </span>
         <span data-content="" className="meeting-name">
-          {m.offCalendar && <Icon name="mic" size="xs" className="mr-1 inline" />}
+          {m.flags?.offCalendar && <Icon name="mic" size="xs" className="mr-1 inline" />}
           {meetingName(m)}
         </span>
         <Icon name="down" size="xs" className="meeting-chev" />
       </button>
       {open && (
         <div className="meeting-docs">
-          {m.offCalendar && <p className="m-0 px-3 text-meta text-ink-3">Not on your calendar</p>}
+          {m.flags?.offCalendar && (
+            <p className="m-0 px-3 text-meta text-ink-3">Not on your calendar</p>
+          )}
           <div className="px-3 text-meta empty:hidden">
-            <ManyGuests attendees={m.attendees} organizer={m.organizer} people={people} />
+            <ManyGuests attendees={m.attendees} organizer={m.organizer ?? null} people={people} />
           </div>
           {docsOf(m, now)
             .filter((doc) => doc.key === "brief" || isOver(m, now) || doc.state !== "later")

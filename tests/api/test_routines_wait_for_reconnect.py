@@ -90,12 +90,12 @@ def test_a_timed_run_waits_for_a_reconnect_told_once_and_carries_on_by_itself(
 
     assert held(rpc, task_id)["status"] == "waiting"
     card = rpc.call("execution.get", {"task_id": task_id})["card"]
-    assert (card["stuck_reason"], card["needs_you"]) == (None, False)
+    assert (card["stuck"], card["needs_you"]) == (None, False)
     assert notifications_of(task_id) == 0
     later = rpc.call("routine.run", {"routine_id": routine["id"]})
     assert (later["status"], later["task_id"]) == ("running", task_id)
     [told] = until(lambda: connection_cards(rpc))
-    assert (told["stuck_fix"], told["stuck_connector"]) == ("connect", "hubspot")
+    assert (told["stuck"]["fix"], told["stuck"]["connector"]) == ("connect", "hubspot")
     assert notifications_of(told["id"]) == 1
 
     fake_openai.reply(

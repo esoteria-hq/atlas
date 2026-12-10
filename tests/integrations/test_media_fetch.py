@@ -309,7 +309,7 @@ def test_feed_types_parses_enclosures_and_keeps_backward_compatibility() -> None
                     "enclosures": [
                         {
                             "url": "https://cdn.example/ep-1.mp3",
-                            "type": "audio/mpeg",
+                            "media_type": "audio/mpeg",
                             "length": 12345,
                         }
                     ],

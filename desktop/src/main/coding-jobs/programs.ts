@@ -188,12 +188,11 @@ function claudeEntries(said: Line[]): CodingTranscriptEntry[] {
     } else if (event["type"] === "user") {
       for (const block of blocks(told)) {
         const used = tools.get(String(block["tool_use_id"]));
-        if (block["type"] === "tool_result" && used) {
-          used.status = block["is_error"] ? "error" : "completed";
-          const content = block["content"];
-          const raw = typeof content === "string" ? content : textOf(blocks(block));
-          if (raw.trim()) used.output = raw.trim().slice(0, 4_000);
-        }
+        if (block["type"] !== "tool_result" || !used) continue;
+        used.status = block["is_error"] ? "error" : "completed";
+        const content = block["content"];
+        const raw = typeof content === "string" ? content : textOf(blocks(block));
+        if (raw.trim()) used.output = raw.trim().slice(0, 4_000);
       }
     } else if (event["type"] === "result" && event["subtype"] !== INTERRUPTED) {
       const text = String(event["result"] ?? "");
