@@ -60,7 +60,6 @@ def test_side_model_writes_prompt_aware_status_line_and_clears_before_complete(
 
     rpc.call("prompt.submit", {"session_id": session, "text": "When does Acme renew?"})
     hold.wait_reached()
-    # Wait until the side-model status line lands before releasing the main run.
     first = rpc.event()
     while first["type"] != "status_line.set":
         first = rpc.event()
@@ -345,7 +344,6 @@ def test_background_subagent_keeps_status_line_alive_across_resume_and_task_list
     assert root_views and root_views[0]["wait_reason"] == "children"
     assert root_views[0]["status_line"] == resumed["status_line"]
 
-    # Interrupting clears the status line.
     rpc.call("session.interrupt", {"session_id": session})
     child_hold.release()
     with client.websocket_connect("/ws") as other_socket:

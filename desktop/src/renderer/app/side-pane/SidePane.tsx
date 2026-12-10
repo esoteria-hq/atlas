@@ -356,10 +356,16 @@ function useBrowsingNow(sessionId: string | null, sessionBrowsing: boolean): boo
     onCloudComputer,
   } = useStore(useChatStores().chat.$chat);
   const tasks = useTasks({ sessionId }).data?.tasks ?? [];
+  const active =
+    messages.some((message) => message.role === "atlas" && message.status === "streaming") ||
+    tasks.some(
+      (task) => !task.parent_id && task.status === "waiting" && task.wait_reason === "children",
+    );
   const cantStart = useChromeCantStart();
   return (
     (sessionBrowsing ||
-      cloudComputerUse(messages, tasks, openSessionId === sessionId && onCloudComputer).now) &&
+      cloudComputerUse(messages, tasks, openSessionId === sessionId && active && onCloudComputer)
+        .now) &&
     !cantStart
   );
 }

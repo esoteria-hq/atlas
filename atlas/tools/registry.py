@@ -114,7 +114,6 @@ from atlas.tools.status_line import StatusKind as StatusKind
 from atlas.tools.status_line import StatusPace as StatusPace
 from atlas.tools.status_line import pace_of as pace_of
 from atlas.tools.step_words import names_a_tool as names_a_tool
-from atlas.tools.step_words import shown_summary as shown_summary
 from atlas.tools.step_words import step_words as step_words
 from atlas.tools.step_words import thought_line as thought_line
 

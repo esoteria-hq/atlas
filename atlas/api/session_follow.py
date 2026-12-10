@@ -71,6 +71,7 @@ async def _session_resume(
         inflight = _as_comeback(connection, task, inflight)
     _turn_after_answer(session)
     live = connection.agent.status_lines.snapshot(session.id)
+    session.seed_status_line(live)
     return SessionResumeResult(
         running=session.running or continuing,
         inflight=inflight,

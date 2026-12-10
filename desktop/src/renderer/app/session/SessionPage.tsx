@@ -108,12 +108,12 @@ export function SessionPage() {
     pane: sidePane,
     offer: (card, text) => boxHandles.put(text, fromView(card.server)),
   });
+  const working = atWork(turn);
   const { now: onComputerNow, used: usedComputer } = cloudComputerUse(
     state.messages,
     job.helpers,
-    state.onCloudComputer,
+    working && state.onCloudComputer,
   );
-  const working = atWork(turn);
   const canAct = canSend && !streaming && !working;
   useWaitingCardsRead({
     sessionId: state.sessionId,

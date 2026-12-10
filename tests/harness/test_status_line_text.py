@@ -5,8 +5,14 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass, field
 
-from atlas.harness.status_lines import parse_status_line, synthesize_children_fallback
+from atlas.harness.status_lines import (
+    StatusUpdate,
+    build_status_input,
+    parse_status_line,
+    synthesize_children_fallback,
+)
 from atlas.store import sessions, tasks
 from atlas.store.db import connect
 
@@ -112,3 +118,21 @@ def test_synthesize_children_fallback_prefers_live_step_then_description_then_su
         )
         assert synthesize_children_fallback([c_tool], {}) == "is coordinating background work"
         assert synthesize_children_fallback([], {}) == "is coordinating background work"
+
+
+@dataclass
+class _StubState:
+    prompt: str
+    phase: str = "parent_running"
+    parent_calls: dict[str, object] = field(default_factory=dict)
+    children: dict[str, object] = field(default_factory=dict)
+    follow_ups: list[str] = field(default_factory=list)
+    recent_completed: list[str] = field(default_factory=list)
+    latest_thought: str = ""
+    published: StatusUpdate = field(default_factory=lambda: StatusUpdate(None, False))
+
+
+def test_build_status_input_preserves_follow_up_on_long_prompts() -> None:
+    long_prompt = "Audit Acme contract " + ("clause " * 120)
+    built = build_status_input(_StubState(prompt=long_prompt, follow_ups=["Also check Globex"]))
+    assert "User follow-up: Also check Globex" in built

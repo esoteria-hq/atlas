@@ -4,6 +4,7 @@ cloud-computer immediacy, and background-subagent status ownership."""
 from __future__ import annotations
 
 import asyncio
+import logging
 import sqlite3
 from collections import deque
 from collections.abc import AsyncIterator, Callable
@@ -68,6 +69,8 @@ from atlas.tools.registry import (
     thought_line,
 )
 
+logger = logging.getLogger(__name__)
+
 QUIET_WINDOW_SECONDS: dict[StatusPace, float] = {
     "immediate": 0.0,
     "thinking": 2.5,
@@ -120,6 +123,7 @@ class _ActiveCall:
     call_id: str
     kind: StatusKind
     doing: str
+    did: str
     on_computer: bool
 
 
@@ -152,6 +156,7 @@ class _SessionState:
     published_origin: LineOrigin | None = None
     parent_calls: dict[str, _ActiveCall] = field(default_factory=dict[str, _ActiveCall])
     children: dict[str, _ChildState] = field(default_factory=dict[str, _ChildState])
+    follow_ups: deque[str] = field(default_factory=lambda: deque(maxlen=3))
     recent_completed: deque[str] = field(default_factory=lambda: deque(maxlen=4))
     latest_thought: str = ""
     fallback_kind: StatusKind | None = None
@@ -217,7 +222,7 @@ class StatusLineDirector:
                 self.abort(task)
 
     def start(self, task: Task) -> None:
-        """Called when any run begins in `Agent._task_events`."""
+        """Called by `track` when a run begins."""
         if task.parent_id is None:
             if task.trigger in ("chat", "compose"):
                 mode: StatusMode = "chat" if task.trigger == "chat" else "compose"
@@ -226,7 +231,11 @@ class StatusLineDirector:
         root = tasks.chat_root(self._connection, task)
         if root is None:
             return
-        state = self._sessions.get(root.session_id) or self._rehydrate_waiting_children(root)
+        state = self._sessions.get(root.session_id)
+        if state is None:
+            if not _can_wait_on_children(self._connection, root):
+                return
+            state = self._rehydrate_waiting_children(root)
         state.children[task.id] = _ChildState(
             task_id=task.id,
             description=task.description or task.instruction,
@@ -299,7 +308,7 @@ class StatusLineDirector:
         return state
 
     def observe(self, task: Task, event: RunEvent) -> None:
-        """Called for each `RunEvent` in `Agent._task_events`."""
+        """Called by `track` for each `RunEvent` before it is yielded."""
         resolved = self._resolve_state(task)
         if resolved is None:
             return
@@ -346,7 +355,8 @@ class StatusLineDirector:
         if kind == "on_its_cloud_computer" and where_atlas_browses() == "atlas_chrome":
             kind = "in_its_browser"
         on_cc = on_the_cloud_computer(name, arguments)
-        call = _ActiveCall(call_id, kind, step_words(name, arguments).doing, on_cc)
+        words = step_words(name, arguments)
+        call = _ActiveCall(call_id, kind, words.doing, words.did, on_cc)
         (state.parent_calls if child is None else child.active_calls)[call_id] = call
 
         if kind == "speaking" and not on_cc:
@@ -389,21 +399,20 @@ class StatusLineDirector:
     ) -> None:
         finished = (state.parent_calls if child is None else child.active_calls).pop(call_id, None)
         if finished is not None and finished.kind != "speaking":
-            did = step_words(name, {}).did
+            did = finished.did or step_words(name, {}).did
             if did and (not state.recent_completed or state.recent_completed[-1] != did):
                 state.recent_completed.append(did)
         self._sync_cloud_flag(state)
 
     def _on_correction(self, state: _SessionState, text: str) -> None:
         if note := text.strip():
-            state.prompt = f"{state.prompt}\nUser follow-up: {note}"[-800:]
+            state.follow_ups.append(note[:240])
         state.generation += 1
         self._cancel_throttle_and_call(state)
         self._request_side_call(state, urgent=True)
 
     def finish(self, task: Task, *, yielded: bool = False) -> None:
-        """Called right after `task_endings.finished` / `yielded`, strictly BEFORE yielding
-        `MessageComplete`."""
+        """Called by `track` on `MessageComplete`, strictly before yielding it."""
         if task.parent_id is None:
             self._finish_root(task, yielded=yielded)
         else:
@@ -472,17 +481,16 @@ class StatusLineDirector:
         if state.phase != "waiting_children":
             return
         fresh_root = tasks.find(self._connection, root.id)
-        if fresh_root is None or fresh_root.stop_requested or tasks.terminal(fresh_root):
+        if fresh_root is None or fresh_root.stop_requested or fresh_root.superseded:
             self.clear(root.session_id)
-        elif fresh_root.status == "waiting" and fresh_root.wait_reason == waits.CHILDREN:
-            if _helpers_held(self._connection, fresh_root):
-                self.clear(root.session_id)
-            elif state.children or tasks.active_children(self._connection, fresh_root.id):
+        elif _can_wait_on_children(self._connection, fresh_root):
+            if state.children or tasks.active_children(self._connection, fresh_root.id):
                 self._request_side_call(state, urgent=False)
+        elif fresh_root.status not in ("ready", "running"):
+            self.clear(root.session_id)
 
     def abort(self, task: Task) -> None:
-        """Called from `_task_events` `finally:` when a run crashes or is cancelled without
-        `MessageComplete`."""
+        """Called by `track` when a run is interrupted, crashes, or ends without completion."""
         if task.parent_id is None:
             state = self._sessions.get(task.session_id)
             if state is not None and state.root_task_id == task.id:
@@ -498,16 +506,20 @@ class StatusLineDirector:
             if (
                 fresh_root is None
                 or fresh_root.stop_requested
-                or tasks.terminal(fresh_root)
-                or _helpers_held(self._connection, fresh_root)
+                or fresh_root.superseded
+                or (
+                    fresh_root.status not in ("ready", "running")
+                    and not _can_wait_on_children(self._connection, fresh_root)
+                )
             ):
                 self.clear(root.session_id)
 
     def clear(self, session_id: str) -> None:
         """Idempotently cancels timers and in-flight side calls, drops session state, and emits
-        `StatusUpdate(None, False)` if a line was published."""
+        `StatusUpdate(None, False)` so any live client clears even after a cold restart."""
         state = self._sessions.pop(session_id, None)
         if state is None:
+            self._on_status(session_id, StatusUpdate(None, False))
             return
         state.generation += 1
         self._cancel_timers_and_call(state)
@@ -645,6 +657,9 @@ class StatusLineDirector:
                     )
             except (TimeoutError, ModelError, ModelNotSetUp):
                 return
+            except Exception:
+                logger.debug("status_line side call failed", exc_info=True)
+                return
             record_usage(
                 self._connection,
                 state.session_id,
@@ -701,6 +716,16 @@ def _cloud_kind() -> StatusKind:
 
 def _child_steps(children: dict[str, _ChildState]) -> dict[str, str]:
     return {cid: child.latest_doing for cid, child in children.items() if child.latest_doing}
+
+
+def _can_wait_on_children(database: sqlite3.Connection, task: Task) -> bool:
+    return (
+        task.status == "waiting"
+        and task.wait_reason == waits.CHILDREN
+        and not task.stop_requested
+        and not task.superseded
+        and not _helpers_held(database, task)
+    )
 
 
 def _helpers_held(database: sqlite3.Connection, task: Task) -> bool:

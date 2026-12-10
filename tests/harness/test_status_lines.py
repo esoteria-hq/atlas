@@ -160,9 +160,6 @@ async def _drain() -> None:
         await asyncio.sleep(0)
 
 
-# --- Quiet windows anchored to turn start ---
-
-
 @pytest.mark.anyio
 async def test_quiet_windows_anchor_thinking_and_generic_to_turn_start() -> None:
     with closing(connect()) as db:
@@ -245,9 +242,6 @@ async def test_generic_tool_during_thinking_window_suppresses_thinking_until_fiv
 
         director.finish(task)
         await one_offs.aclose()
-
-
-# --- Precedence, authored lines, throttling, cap, timeout/error ---
 
 
 @pytest.mark.anyio
@@ -344,9 +338,6 @@ async def test_side_calls_are_capped_and_errors_fall_back_silently() -> None:
         await one_offs.aclose()
 
 
-# --- Cloud-computer immediacy ---
-
-
 @pytest.mark.anyio
 async def test_on_cloud_computer_is_never_delayed_and_clears_immediately() -> None:
     with closing(connect()) as db:
@@ -379,9 +370,6 @@ async def test_on_cloud_computer_is_never_delayed_and_clears_immediately() -> No
         director.finish(task)
         assert emitted[-1] == StatusUpdate(None, False)
         await one_offs.aclose()
-
-
-# --- CorrectionTaken, yielded, waiting_children, multi-child, helpers_held, cold snapshot ---
 
 
 @pytest.mark.anyio
@@ -460,11 +448,9 @@ async def test_yielded_keeps_line_alive_and_waiting_children_tracks_background_h
         await _drain()
         assert emitted == [StatusUpdate("is checking Acme's renewal", False)]
 
-        # Yielded quantum keeps line alive without clearing.
         director.finish(root, yielded=True)
         assert emitted == [StatusUpdate("is checking Acme's renewal", False)]
 
-        # Spawn two background children and transition root to waiting/children.
         child_a = _begin(
             db,
             session_id="child-a",
@@ -492,21 +478,18 @@ async def test_yielded_keeps_line_alive_and_waiting_children_tracks_background_h
             "is digging into Acme's pricing in parallel", False
         )
 
-        # Child A uses cloud computer -> propagates at 0 ms!
         director.start(child_a)
         director.observe(child_a, ToolStart("cc1", "OpenUrl", {"url": "https://acme.test"}))
         assert emitted[-1] == StatusUpdate("is digging into Acme's pricing in parallel", True)
         director.observe(child_a, ToolComplete("cc1", "OpenUrl", True, "done"))
         assert emitted[-1] == StatusUpdate("is digging into Acme's pricing in parallel", False)
 
-        # Child A finishes; child B remains active -> throttled side call updates line.
         db.execute("UPDATE tasks SET status='completed' WHERE id=?", (child_a.id,))
         scheduler.advance(MIN_SIDE_CALL_INTERVAL_SECONDS + 0.1)
         director.finish(child_a)
         await _drain()
         assert emitted[-1] == StatusUpdate("is checking Globex's contract", False)
 
-        # If remaining child B pauses on user (helpers_held), status line clears.
         db.execute(
             "UPDATE tasks SET status='waiting', wait_reason='answer' WHERE id=?",
             (child_b.id,),
@@ -557,7 +540,6 @@ async def test_cold_snapshot_synthesizes_fallback_from_db_after_restart() -> Non
         assert snap.text is not None and snap.text.startswith("is ")
         assert snap.on_cloud_computer is True
 
-        # When child is held on user (helpers_held), cold snapshot returns None.
         db.execute(
             "UPDATE tasks SET status='waiting', wait_reason='answer' WHERE id=?", (child.id,)
         )
@@ -720,13 +702,11 @@ async def test_abort_clear_close_speaking_noop_and_wake_from_waiting_children() 
         director.start(root)
         await _drain()
 
-        # Speaking tools (SendToUser, ReactToMessage) do not trigger side calls or alter status.
         before_calls = len(transport.requests)
         director.observe(root, ToolStart("s1", "SendToUser", {"content": "Checking now."}))
         director.observe(root, ToolComplete("s1", "SendToUser", True, "Sent"))
         assert len(transport.requests) == before_calls
 
-        # Enter waiting_children, then parent wakes up smoothly without clearing.
         child = _begin(
             db, session_id="c1", trigger="job", parent_id=root.id, description="Research Acme"
         )
@@ -745,16 +725,49 @@ async def test_abort_clear_close_speaking_noop_and_wake_from_waiting_children() 
         assert None not in [u.text for u in emitted]
         assert emitted[-1].text == "is wrapping up Acme's renewal"
 
-        # Abort clears status line; repeated clear is idempotent.
         director.abort(root)
         assert emitted[-1] == StatusUpdate(None, False)
-        count = len(emitted)
         director.clear("s1")
-        assert len(emitted) == count
+        assert emitted[-1] == StatusUpdate(None, False)
 
-        # Close cancels pending timers cleanly without emitting.
         root2 = _begin(db, session_id="s2", instruction="Another", now=clock().timestamp())
         director.start(root2)
         director.close()
         assert scheduler.pending == 0
+        await one_offs.aclose()
+
+
+@pytest.mark.anyio
+async def test_late_child_start_does_not_rehydrate_stopped_or_user_waiting_root() -> None:
+    with closing(connect()) as db:
+        clock = _FakeClock()
+        scheduler = _FakeScheduler(clock)
+        transport = _FakeTransport()
+        one_offs = OneOffTasks()
+        emitted: list[StatusUpdate] = []
+        director = StatusLineDirector(
+            db,
+            transport,
+            effort="none",
+            clock=clock,
+            on_status=lambda _sid, u: emitted.append(u),
+            one_offs=one_offs,
+            schedule=scheduler,
+        )
+        root = _begin(db, session_id="s1", instruction="Draft reply", now=clock().timestamp())
+        child = _begin(
+            db,
+            session_id="c1",
+            trigger="job",
+            parent_id=root.id,
+            description="Late helper",
+            now=clock().timestamp(),
+        )
+        db.execute("UPDATE tasks SET status='waiting', wait_reason='answer' WHERE id=?", (root.id,))
+        director.start(child)
+        assert emitted == []
+        assert director.snapshot("s1") is None
+
+        director.clear("s1")
+        assert emitted == [StatusUpdate(None, False)]
         await one_offs.aclose()

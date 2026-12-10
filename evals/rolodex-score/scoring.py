@@ -22,7 +22,7 @@ ROLODEX_CALLS = {
     "ListRolodexHistory",
 }
 PAST_CHAT_CALLS = {"SearchPastChats", "ReadTranscript"}
-NOT_LOOKUPS = {"SendToUser", "SetStatus"}
+NOT_LOOKUPS = {"SendToUser"}
 _DIGIT_COMMA = re.compile(r"(?<=\d),(?=\d{3}\b)")
 _SPACES = re.compile(r"\s+")
 

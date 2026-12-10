@@ -251,6 +251,15 @@ class LiveSession:
             on_cloud_computer=self._on_cloud_computer,
         )
 
+    def seed_status_line(self, update: StatusUpdate | None) -> None:
+        """Align reconnect state with a cold-restart snapshot returned by `session.resume` without
+        publishing, so a subsequent `clear()` emits `status_line.cleared`."""
+        if update is None or update.text is None:
+            return
+        if self._status_line is None:
+            self._status_line = update.text
+            self._on_cloud_computer = update.on_cloud_computer
+
     def set_status_line(self, update: StatusUpdate) -> None:
         """Apply a domain `StatusUpdate` from `StatusLineDirector`, update reconnect state,
         and publish `status_line.set` or `status_line.cleared` to attached clients."""

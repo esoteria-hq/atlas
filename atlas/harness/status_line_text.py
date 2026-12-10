@@ -34,7 +34,7 @@ STATUS_LINE_PROMPT: str = (
     "- Never invent steps that have not started. At turn start with no tool running yet, frame it"
     " as looking into, reading, or figuring out the user's specific request.\n"
     "- Never mention tool names, function names, APIs, subagents, 'LLM wiki', or 'notepad'.\n"
-    "- Write in the language of the user's message.\n"
+    "- Write in English.\n"
     "- If the previous line already accurately describes the current activity, keep it steady.\n"
     "\n"
     + "".join(f'Good: {{"status": "{example}"}}\n' for example in _GOOD_EXAMPLES)
@@ -109,6 +109,8 @@ class _StatusInputState(Protocol):
     @property
     def children(self) -> Mapping[str, _ChildLike]: ...
     @property
+    def follow_ups(self) -> Iterable[str]: ...
+    @property
     def recent_completed(self) -> Iterable[str]: ...
     @property
     def latest_thought(self) -> str: ...
@@ -136,6 +138,9 @@ def build_status_input(state: _StatusInputState) -> str:
     lines: list[str] = []
     if state.prompt:
         lines.append(f"User request: {state.prompt[:500]}")
+    for note in state.follow_ups:
+        if note:
+            lines.append(f"User follow-up: {note}")
     lines.append(
         "Phase: running background work"
         if state.phase == "waiting_children"
@@ -211,7 +216,8 @@ def synthesize_children_fallback(children: list[Task], steps_by_task: dict[str, 
         if candidate is None:
             candidate = f"is working on {desc}"
         if len(candidate) > MOST_CHARS:
-            candidate = candidate[:MOST_CHARS].rstrip(" ,;:-–—")
+            clipped = candidate[:MOST_CHARS]
+            candidate = (clipped.rsplit(" ", 1)[0] if " " in clipped else clipped).rstrip(" ,;:-–—")
         if len(candidate.split()) >= 2:
             return candidate
     return STATUS_PHRASES["subagents"][0]
