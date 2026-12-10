@@ -64,18 +64,6 @@ class Reacted:
 
 
 @dataclass(frozen=True)
-class StatusLine:
-    """The Status line beside the orb changed: `text` is what Atlas is doing in a few words, in
-    the third person ("is checking your calendar"), from its own SetStatus or else the phrase for
-    the step it runs; None clears it, as the run's end does.
-    `on_cloud_computer` is whether a step on the cloud computer runs now (its own screen step, or
-    a hand-off to a helper there), whatever the words say."""
-
-    text: str | None
-    on_cloud_computer: bool = False
-
-
-@dataclass(frozen=True)
 class ToolStart:
     """A tool call is about to run, or a stop kept it from running and its ToolComplete follows at
     once. `arguments` is empty when the model sent no JSON object."""
@@ -182,7 +170,6 @@ type RunEvent = (
     | MessageSentDelta
     | MessageSentRetract
     | MessageSent
-    | StatusLine
     | Reacted
     | ToolStart
     | ToolComplete

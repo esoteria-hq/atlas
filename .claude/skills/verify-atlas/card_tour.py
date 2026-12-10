@@ -5,7 +5,7 @@ a signed Linear event or a chat message calls the tool that makes it (`DraftExte
 `EditCalendarEvent`, `CreateLinearComment`, `CreateLinearIssue`, `AskUserQuestion` off a chat, a
 `SendToUser` widget in one, `AskToConnect`, `PublishResultCard`), and the engine checks and keeps
 it as it would any model's call. A chat talks as Atlas does in one: through `SendToUser`, its
-Status line set by `SetStatus`, a reaction by `ReactToMessage`
+Status line written automatically by the side model, a reaction by `ReactToMessage`
 (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md). Only the model's words are
 scripted: each reply is routed by words the run's own input holds (the routine's instruction, the
 user's chat message, the Linear issue's text), so the user can drive the tour in any order.
@@ -28,7 +28,7 @@ from tests.api.open_item_writes import block
 from tests.fakes.fake_google import FakeGoogle
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
 from tests.fakes.google_calendar import Event
-from tests.fakes.side_calls import is_side_call
+from tests.fakes.side_calls import is_side_call, is_status_line_call, status_line_reply
 
 type Json = dict[str, Any]
 
@@ -678,15 +678,34 @@ def _talking(model: FakeOpenAI) -> None:
     # held at `WORKING` so the user can watch it and send words and a file into the turn, which
     # its next step reads; then the result, which clears the line.
     working = _holding(CHATS["working"])
+    model.fallback_reply(
+        status_line_reply("is reading the Acme renewal thread"),
+        when=lambda body: (
+            is_status_line_call(body)
+            and "Acme renewal" in json.dumps(body.get("input"), ensure_ascii=False)
+        ),
+    )
+    model.fallback_reply(
+        status_line_reply("is checking when Initech renews"),
+        when=lambda body: (
+            is_status_line_call(body)
+            and "Initech" in json.dumps(body.get("input"), ensure_ascii=False)
+        ),
+    )
+    model.fallback_reply(
+        status_line_reply("is reading the pilot results"),
+        when=lambda body: (
+            is_status_line_call(body)
+            and "Acme pilot" in json.dumps(body.get("input"), ensure_ascii=False)
+        ),
+    )
     model.reply(
         say("Checking the Acme renewal now."),
-        ToolCall("SetStatus", {"status": "is reading the Acme renewal thread"}),
+        ToolCall("TodoWrite", {"todos": []}),
         when=working,
     )
     # Held after its call; a message sent meanwhile waits for this step and joins the next one.
-    model.reply(
-        ToolCall("SetStatus", {"status": "is checking the renewal date"}), WORKING, when=working
-    )
+    model.reply(ToolCall("TodoWrite", {"todos": []}), WORKING, when=working)
     model.reply(
         say("Acme renews on 30 November; nothing in the thread is open.", end_turn=True),
         when=working,
@@ -740,12 +759,12 @@ def _long_answer_held_then_ending_on_it(model: FakeOpenAI) -> None:
     results = _holding(CHATS["results"])
     model.reply(
         say("Checking the results now."),
-        ToolCall("SetStatus", {"status": "is reading the pilot results"}),
+        ToolCall("TodoWrite", {"todos": []}),
         when=results,
     )
     model.reply(
         say(PILOT_RESULTS_LONG_ENOUGH_TO_WRAP),
-        ToolCall("SetStatus", {"status": "is wrapping up"}),
+        ToolCall("TodoWrite", {"todos": []}),
         when=results,
     )
     model.reply(RESULTS, PILOT_RESULTS_LONG_ENOUGH_TO_WRAP, when=results)

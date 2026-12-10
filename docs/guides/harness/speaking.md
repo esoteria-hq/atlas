@@ -9,7 +9,7 @@ events through `speaking.spoken`, which drops its streamed words and reasoning, 
 showed, `with_cards`: its lead, then each card's line), sends the words a run ends on with nothing sent since
 its last step, or sent only beside calls that brought results to report (a holding line beside a
 lookup), unless they repeat a message already sent (marking the stored message `sent` and the
-run `unsent_answer`; a step that only kept Atlas's own records, `SetStatus`, `TodoWrite`, an
+run `unsent_answer`; a step that only kept Atlas's own records, `TodoWrite`, an
 Open items change or a follow-up routine of its own, changes neither), and makes the
 ending's `text` the last message; a stall notice is sent even when it repeats one. A run that
 carries on after its task's run before it was cut off with no new message from the user
@@ -19,12 +19,12 @@ on the user's Try again once the retries ran out; or its checkpoint couldn't be 
 picks the work up itself, `resumes`) starts from every message sent since the turn's first,
 across the chain's earlier runs, and how the latest step left it, read from the stored messages
 (`_Turn.so_far`); any other run, such as one woken by a helper or a command that finished or
-pressed on with Continue past a stall, starts afresh. It also yields a `StatusLine` each time the Status line
-changes: what the run's last `SetStatus` set (it stands until the next one), else a phrase for
-the kind of work the step it begins is (`registry.status_kind`: the kind the tool declares where it
-registers, else its namespace's: "is digging around" for a web search, drawn in turn from the kind's phrases, kept while the
-steps stay that kind; a message or reaction leaves it, so a step never clears it), and
-`StatusLine(None)` just before the ending; a correction leaves it as it is. A ReactToMessage that worked is a `Reacted` (the message's reaction now), and words
+pressed on with Continue past a stall, starts afresh. Live status lines are owned separately by
+`StatusLineDirector` (`status_lines.py`): it writes prompt-aware third-person lines with an async
+side-model call, enforces quiet windows anchored to turn start (2.5 s for thinking, 5.0 s for
+generic working, 0 ms for specific step phrases, authored lines, and cloud-computer transitions),
+tracks active background subagents across `waiting / children`, and clears synchronously before
+`MessageComplete` when the turn ends. A ReactToMessage that worked is a `Reacted` (the message's reaction now), and words
 after it stay private. Such a run's history (`conversation_notes.history`) sends each of the
 user's own messages with its address first (`[t<id>u] …`, `store.reactions.addressed`), which
 ReactToMessage names it by. What its model calls write is stored `private`. In a turn the user
@@ -35,7 +35,7 @@ after more than six calls since the last send
 reminder rides there too, in any run, not only a chat's (`docs/guides/harness/compression.md`).
 The undelivered-reply reminder (`undelivered_reply.py`) goes once a run, as the Task note's request
 after a reply of words alone, when the turn's latest send that worked didn't end it:
-`UNDELIVERED_REPLY` when work (any call but a send, a reaction, SetStatus or TodoWrite) came
+`UNDELIVERED_REPLY` when work (any call but a send, a reaction or TodoWrite) came
 beside or after it, `UNDELIVERED_AFTER_MESSAGE` when none did (a correction written straight
 after a message; whether a send ended the turn is `sent_message.ends_turn`). While the turn's
 task still has a Subagent working, or its report to come, either reminder adds
@@ -100,8 +100,8 @@ your own style", the chat briefed its builder past the stop the `slides` skill s
 
 A Compose press talks the same way without SendToUser: its result is its final reply, which
 Compose's `answer_filter` (the Rolodex exclusion check) already holds until the call ends, so the
-capsule shows it directly. `Agent.run` passes a Compose run's events through
-`speaking.status_lined` (the Status line from its steps' kinds of work; Compose has no SetStatus)
+capsule shows it directly. `Agent` drives a Compose run's status line through
+`StatusLineDirector` (step fallbacks and quiet windows without side-model calls)
 and marks its `Run.quiet`, so its clients hear no steps, reasoning or streamed words, as a chat's
 don't. Its prompt (`compose_instructions.py`) is v2's shared rules (Safety, Who you are, the
 communication style without SendToUser's beats, Never fabricate data, Never send, Autonomy,

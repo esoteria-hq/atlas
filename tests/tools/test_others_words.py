@@ -37,8 +37,6 @@ def test_reads_of_others_words_are_from_others(name: str) -> None:
     assert registry.from_others(name), name
 
 
-@pytest.mark.parametrize(
-    "name", ["SendToUser", "TodoWrite", "SetStatus", "UpdateMemory", "AskUserQuestion"]
-)
+@pytest.mark.parametrize("name", ["SendToUser", "TodoWrite", "UpdateMemory", "AskUserQuestion"])
 def test_atlas_own_bookkeeping_is_not(name: str) -> None:
     assert not registry.from_others(name), name

@@ -39,7 +39,7 @@ def test_kinds_of_work_read_as_the_user_would_say_them() -> None:
     assert phrases_of("Shell") == ("is running a few commands",)
     assert phrases_of("CodingAgent") == ("is coding",)
     assert phrases_of("ClickElement") == phrases_of("Screenshot") == ("is on its cloud computer",)
-    assert "is getting it done" in phrases_of("TodoWrite")
+    assert "is working on it" in phrases_of("TodoWrite")
     assert phrases_of("SendToUser") == phrases_of("ReactToMessage") == ()
 
 

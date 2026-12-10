@@ -70,11 +70,14 @@ async def _session_resume(
     if inflight is not None and task is not None:
         inflight = _as_comeback(connection, task, inflight)
     _turn_after_answer(session)
+    live = connection.agent.status_lines.snapshot(session.id)
     return SessionResumeResult(
         running=session.running or continuing,
         inflight=inflight,
         epoch=session.epoch,
         latest_seq=session.latest_seq,
+        status_line=live.text if live else None,
+        on_cloud_computer=live.on_cloud_computer if live else False,
     )
 
 

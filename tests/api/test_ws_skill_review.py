@@ -420,7 +420,7 @@ def test_the_review_reads_each_chat_as_it_went_and_the_ones_where_a_skill_fell_s
     plain = asks(fake_openai, rpc, "Summarise Acme's account")
     fell_short = rpc.call("session.create")["session_id"]
     fake_openai.reply(ToolCall("Skill", {"name": PIPELINE}))
-    fake_openai.reply(ToolCall("SetStatus", {"status": "is writing the pipeline email"}))
+    fake_openai.reply(ToolCall("TodoWrite", {"todos": []}))
     fake_openai.reply(ToolCall("SearchRolodex", {"words": "Acme"}))
     dynamic = {"namespace": "atlas", "toolName": "SearchRolodex", "arguments": {"words": "Globex"}}
     fake_openai.reply(ToolCall("CallDynamicTool", dynamic))
@@ -464,8 +464,8 @@ def test_the_review_reads_each_chat_as_it_went_and_the_ones_where_a_skill_fell_s
     assert chat[5] == "Atlas: Here is your pipeline email: 3 open deals."
     assert chat[6] == "user: Add the close dates to each deal"
     assert chat[7] == "Atlas: Added the close dates."
-    assert not any("SetStatus" in line or "writing the pipeline" in line for line in chat), (
-        "the Status line is Atlas's own bookkeeping"
+    assert not any("TodoWrite" in line for line in chat), (
+        "Atlas's own bookkeeping never goes into the reviewed chat"
     )
     assert second["went_wrong"] == []
     assert second["the_chat"][0] == "user: Summarise Acme's account"

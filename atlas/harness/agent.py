@@ -44,7 +44,7 @@ from atlas.harness.openai_transport import OpenAITransport, client_from_config
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
-from atlas.harness.speaking import status_lined
+from atlas.harness.status_lines import StatusLineDirector, StatusListener, StatusUpdate
 from atlas.harness.titles import TitleListener, Titler
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
@@ -108,6 +108,10 @@ def _no_listener(_session_id: str, _title: str) -> None:
     pass
 
 
+def _no_status_listener(_session_id: str, _update: StatusUpdate) -> None:
+    pass
+
+
 class Agent:
     """Runs the agent for one profile: every run's model calls go through `openai`. Without a client
     (no key for the model's API on the server) each run ends with status "error" saying so."""
@@ -121,6 +125,7 @@ class Agent:
         profile: str,
         clock: Clock = utc_now,
         on_title: TitleListener = _no_listener,
+        on_status: StatusListener = _no_status_listener,
         providers: ProviderAccess | None = None,
         devices: DeviceLine | None = None,
         cloud_computer: CloudComputerAccess | None = None,
@@ -190,6 +195,14 @@ class Agent:
             effort=language_model.effort.title,
             clock=clock,
             on_title=on_title,
+            one_offs=self.one_offs,
+        )
+        self.status_lines = StatusLineDirector(
+            connection,
+            self._transport,
+            effort=language_model.effort.status_line,
+            clock=clock,
+            on_status=on_status,
             one_offs=self.one_offs,
         )
         self._looker = Looker(
@@ -267,6 +280,12 @@ class Agent:
             found = tasks.find(self._connection, current)
             if found is None or found.stop_requested or tasks.terminal(found):
                 self._first_pictures.pop(current, None)
+            if (
+                found is not None
+                and found.parent_id is None
+                and (found.stop_requested or tasks.terminal(found))
+            ):
+                self.status_lines.clear(found.session_id)
             pending.extend(child.id for child in tasks.children(self._connection, current))
 
     def rebuild_prompts(self) -> None:
@@ -307,8 +326,9 @@ class Agent:
         self._titler.name_waiting()
 
     async def aclose(self) -> None:
-        """Stop the title calls left going, when its one-off tasks are its own; the engine's
-        close before it (`api.own_work`)."""
+        """Stop the title and status-line calls left going, when its one-off tasks are its own;
+        the engine's close before it (`api.own_work`)."""
+        self.status_lines.close()
         if self._own_one_offs:
             await self.one_offs.aclose()
 
@@ -448,8 +468,6 @@ class Agent:
             answer_filter,
             model,
         )
-        if trigger == "compose":
-            events = status_lined(events)
         reviewed = (
             events
             if run_kind.kind_of(toolset).sealed
@@ -619,14 +637,17 @@ class Agent:
                 now=self._clock().timestamp(),
             )
             runs.current.set(running)
+            self.status_lines.start(task)
             async for event in events:
                 accepted_event = tasks.same_execution(self._connection, task)
                 if not accepted_event:
                     if isinstance(event, MessageComplete):
                         superseded = True
                         last = MessageComplete("interrupted", "", usage=event.usage)
+                        self.status_lines.abort(task)
                         yield last
                     continue
+                self.status_lines.observe(task, event)
                 if isinstance(event, ToolStart):
                     started[event.call_id] = event
                 if isinstance(event, CorrectionTaken):
@@ -645,6 +666,7 @@ class Agent:
                 if isinstance(event, MessageComplete) and event.status == "yielded":
                     now = self._clock().timestamp()
                     last = task_endings.yielded(self._connection, task, event, waiting, now=now)
+                    self.status_lines.finish(task, yielded=True)
                     yield last
                     continue
                 if isinstance(event, MessageComplete):
@@ -668,12 +690,15 @@ class Agent:
                         and current.wait_reason == "command"
                     ):
                         event = MessageComplete("yielded", "", usage=event.usage)
+                    self.status_lines.finish(task, yielded=(event.status == "yielded"))
                     last = event
                 yield event
         except BaseException as error:
             failure = error
             raise
         finally:
+            if last is None:
+                self.status_lines.abort(task)
             if self._controls.get(task.id) is control:
                 self._controls.pop(task.id, None)
             try:

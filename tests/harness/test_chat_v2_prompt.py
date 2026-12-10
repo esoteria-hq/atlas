@@ -115,7 +115,6 @@ def test_every_tool_v2_names_is_one_atlas_has() -> None:
     named = {
         "SendToUser",
         "ReactToMessage",
-        "SetStatus",
         "Shell",
         "Read",
         "AwaitShell",

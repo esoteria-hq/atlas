@@ -1,0 +1,256 @@
+"""Prompt, structured-output schema, boundary parser, and deterministic fallback text for live
+status lines (`status_lines`)."""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Iterable, Mapping
+from typing import Protocol
+
+from atlas.harness.openai_transport import ModelRequest, OutputSchema
+from atlas.model_settings import Effort
+from atlas.store.sessions import Message
+from atlas.store.tasks import Task
+from atlas.tools.registry import MOST_CHARS, STATUS_PHRASES, names_a_tool
+
+STATUS_ANSWER_TOKENS = 64
+STATUS_INPUT_CHARS = 1_200
+MAX_STATUS_WORDS = 9
+
+_GOOD_EXAMPLES = (
+    "is checking Globex's Q4 contract",
+    "is comparing March invoices with Linear",
+)
+_VAGUE_EXAMPLE = "is working on your request"
+
+STATUS_LINE_PROMPT: str = (
+    "You write a live status line beside Atlas's orb while Atlas works on a user's request.\n"
+    "\n"
+    '- Write one short third-person present-participle phrase starting with "is ", 3 to 7 words,'
+    f" at most {MOST_CHARS} characters, no trailing period or ellipsis, no quotes.\n"
+    "- Name the concrete topic, person, company, file, or goal from the user's request and the"
+    " current activity shown.\n"
+    "- Never invent steps that have not started. At turn start with no tool running yet, frame it"
+    " as looking into, reading, or figuring out the user's specific request.\n"
+    "- Never mention tool names, function names, APIs, subagents, 'LLM wiki', or 'notepad'.\n"
+    "- Write in the language of the user's message.\n"
+    "- If the previous line already accurately describes the current activity, keep it steady.\n"
+    "\n"
+    + "".join(f'Good: {{"status": "{example}"}}\n' for example in _GOOD_EXAMPLES)
+    + f'Too generic: {{"status": "{_VAGUE_EXAMPLE}"}}\n'
+    "\n"
+    'Reply with JSON only: {"status": "is ..."}'
+)
+
+STATUS_LINE_SCHEMA = OutputSchema(
+    name="status_line",
+    schema={
+        "type": "object",
+        "properties": {"status": {"type": "string"}},
+        "required": ["status"],
+        "additionalProperties": False,
+    },
+)
+
+_GENERIC_FILLER: frozenset[str] = frozenset(
+    {
+        *(phrase.lower() for phrase in STATUS_PHRASES["thinking"]),
+        *(phrase.lower() for phrase in STATUS_PHRASES["working"]),
+        *(phrase.lower() for phrase in STATUS_PHRASES["subagents"]),
+        *(example.lower() for example in _GOOD_EXAMPLES),
+        _VAGUE_EXAMPLE.lower(),
+        "is getting it done",
+        "is chipping away",
+        "is mulling it over",
+        "is running background tasks",
+        "is working",
+        "is working on this",
+        "is working on your request",
+        "is thinking",
+        "is processing",
+        "is processing your request",
+        "is handling your request",
+        "is helping you",
+    }
+)
+
+_FORBIDDEN_INTERNAL = re.compile(
+    r"(?<![\w.@-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![\w@-]|\.\w)"
+    r"|\b(?:subagents?|llm\s+wiki|notepad)\b",
+    re.IGNORECASE,
+)
+
+
+class _CallLike(Protocol):
+    @property
+    def doing(self) -> str: ...
+
+
+class _ChildLike(Protocol):
+    @property
+    def description(self) -> str: ...
+    @property
+    def latest_doing(self) -> str: ...
+
+
+class _PublishedLike(Protocol):
+    @property
+    def text(self) -> str | None: ...
+
+
+class _StatusInputState(Protocol):
+    @property
+    def prompt(self) -> str: ...
+    @property
+    def phase(self) -> str: ...
+    @property
+    def parent_calls(self) -> Mapping[str, _CallLike]: ...
+    @property
+    def children(self) -> Mapping[str, _ChildLike]: ...
+    @property
+    def recent_completed(self) -> Iterable[str]: ...
+    @property
+    def latest_thought(self) -> str: ...
+    @property
+    def published(self) -> _PublishedLike: ...
+
+
+def status_line_request(context_text: str, effort: Effort) -> ModelRequest:
+    """Build the side-model request with `runs_own=False`, `cache_scope='status_line'`,
+    structured output schema, and `answer_tokens=STATUS_ANSWER_TOKENS`."""
+    return ModelRequest(
+        STATUS_LINE_PROMPT,
+        [Message("user", context_text)],
+        effort,
+        STATUS_ANSWER_TOKENS,
+        output=STATUS_LINE_SCHEMA,
+        cache_scope="status_line",
+        runs_own=False,
+    )
+
+
+def build_status_input(state: _StatusInputState) -> str:
+    """Compact bounded input (<= `STATUS_INPUT_CHARS`) with user prompt, phase, active
+    parent/child sanitized steps, recent completed steps, thought context, and previous line."""
+    lines: list[str] = []
+    if state.prompt:
+        lines.append(f"User request: {state.prompt[:500]}")
+    lines.append(
+        "Phase: running background work"
+        if state.phase == "waiting_children"
+        else "Phase: working on reply"
+    )
+    if state.parent_calls:
+        active = "; ".join(call.doing for call in state.parent_calls.values() if call.doing)
+        if active:
+            lines.append(f"Current activity: {active}")
+    if state.children:
+        parts: list[str] = []
+        for child in state.children.values():
+            detail = child.latest_doing or child.description
+            if detail:
+                parts.append(detail)
+        if parts:
+            lines.append(f"Background work: {'; '.join(parts[:4])}")
+    recent = list(state.recent_completed)
+    if recent:
+        lines.append(f"Recently finished: {'; '.join(recent)}")
+    if state.latest_thought:
+        lines.append(f"Focus: {state.latest_thought}")
+    if state.published.text:
+        lines.append(f"Previous status: {state.published.text}")
+    return "\n".join(lines)[:STATUS_INPUT_CHARS]
+
+
+def parse_status_line(raw: str) -> str | None:
+    """Validate and normalize side-model JSON output at the boundary."""
+    text = raw.strip()
+    if not text:
+        return None
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
+    if fenced:
+        text = fenced.group(1).strip()
+    extracted = _json_status(text)
+    if extracted is None:
+        cut_off = text.startswith("```") and text.count("```") % 2 == 1
+        if text.startswith(('{"', '["', "[{")) or cut_off:
+            return None
+        extracted = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    normalized = _normalize_phrase(extracted)
+    if normalized is None or len(normalized) > MOST_CHARS:
+        return None
+    words = normalized.split()
+    if len(words) < 2 or len(words) > MAX_STATUS_WORDS:
+        return None
+    if normalized.lower() in _GENERIC_FILLER:
+        return None
+    if names_a_tool(normalized) or _FORBIDDEN_INTERNAL.search(normalized):
+        return None
+    return normalized
+
+
+def synthesize_children_fallback(children: list[Task], steps_by_task: dict[str, str]) -> str:
+    """Deterministic fallback for `waiting / children` before the side model answers or after
+    an engine restart."""
+    for child in children:
+        if doing := steps_by_task.get(child.id, "").strip():
+            candidate = _normalize_phrase(doing)
+            if (
+                candidate is not None
+                and len(candidate) <= MOST_CHARS
+                and not names_a_tool(candidate)
+                and not _FORBIDDEN_INTERNAL.search(candidate)
+            ):
+                return candidate
+    for child in children:
+        desc = " ".join(child.description.split()).strip().rstrip(".!,;:…")
+        if not desc or names_a_tool(desc) or _FORBIDDEN_INTERNAL.search(desc):
+            continue
+        candidate = _normalize_phrase(desc)
+        if candidate is None:
+            candidate = f"is working on {desc}"
+        if len(candidate) > MOST_CHARS:
+            candidate = candidate[:MOST_CHARS].rstrip(" ,;:-–—")
+        if len(candidate.split()) >= 2:
+            return candidate
+    return STATUS_PHRASES["subagents"][0]
+
+
+def _json_status(raw: str) -> str | None:
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        parsed = None
+    match parsed:
+        case {"status": str() as status}:
+            return status.strip()
+        case _:
+            pass
+    loose = re.search(r'"status"\s*:\s*"((?:[^"\\]|\\.)*)"', raw)
+    if loose is None:
+        return None
+    try:
+        return str(json.loads(f'"{loose.group(1)}"')).strip()
+    except ValueError:
+        return loose.group(1).strip()
+
+
+def _normalize_phrase(text: str) -> str | None:
+    cleaned = " ".join(text.split()).strip("\"'“”‘’").strip()
+    if cleaned.lower().startswith("status:"):
+        cleaned = cleaned[7:].strip().strip("\"'“”‘’").strip()
+    if cleaned.lower().startswith("atlas "):
+        cleaned = cleaned[6:].strip()
+    cleaned = cleaned.rstrip(".!,;:…").strip()
+    if not cleaned:
+        return None
+    if re.match(r"^is\s+", cleaned, re.IGNORECASE):
+        rest = cleaned[2:].lstrip()
+        return f"is {rest}" if rest else None
+    words = cleaned.split()
+    first = words[0]
+    if len(first) > 3 and first.lower().endswith("ing"):
+        lowered = first[0].lower() + first[1:] if first[0].isupper() else first
+        return " ".join(["is", lowered, *words[1:]])
+    return None

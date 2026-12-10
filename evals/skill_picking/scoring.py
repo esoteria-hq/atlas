@@ -7,7 +7,7 @@ from atlas.store.question_steps import WIDGET
 
 type Json = dict[str, Any]
 
-SPEAKING = frozenset({"SetStatus", "ReactToMessage", "SendToUser"})
+SPEAKING = frozenset({"ReactToMessage", "SendToUser"})
 READS = frozenset(
     {
         "SearchRolodex",

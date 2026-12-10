@@ -22,9 +22,8 @@ WRITING_FIRST = "SetWritingFirst"
 # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 SEND_TO_USER = "SendToUser"
 SENT_UNFINISHED = "unfinished"
-SET_STATUS = "SetStatus"
 REACT_TO_MESSAGE = "ReactToMessage"
-TALKS_IN_CHAT = (SEND_TO_USER, REACT_TO_MESSAGE, SET_STATUS)
+TALKS_IN_CHAT = (SEND_TO_USER, REACT_TO_MESSAGE)
 SUBAGENT_TOOLS = frozenset({"Task", "CheckSubagent", "MessageSubagent", "StopSubagent"})
 # Only when the user asks in their chat
 # (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).

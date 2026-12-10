@@ -32,8 +32,7 @@ The harness's public face: `Agent(...)`, `Agent.run(...)`, `Run.events` and its 
   the work limits) ends at once on the line its chat is told, and Task recovery starts it later
   with the pictures it came with. `Run.events` is an async iterator of
   `RunEvent`s (`events.py`: `MessageDelta`, `MessageSent` (a SendToUser call that worked, or
-  the words a run that talks through it ended on unsent, `speaking.py`), `StatusLine` (the
-  same runs' Status line, set or cleared), `ToolStart`, `ToolWaiting`, `ToolComplete` (both
+  the words a run that talks through it ended on unsent, `speaking.py`), `ToolStart`, `ToolWaiting`, `ToolComplete` (both
   stamped `at` from `run.now()`), `Thinking` (one reasoning summary part as OpenAI wrote it, for
   the API to word for the step line; the transport keeps every part in the call's Trace too,
   `traces.Output.reasoning`, never resent), `Compacting`, `Compacted` and `CorrectionTaken`, then always one `MessageComplete`, whose `status` is how

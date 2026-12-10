@@ -420,6 +420,7 @@ def _agent(
         profile=profile,
         clock=using.clock,
         on_title=lambda sid, title: sessions.publish(sid, SessionTitlePayload(title=title)),
+        on_status=sessions.set_status_line,
         providers=using.providers,
         devices=devices,
         cloud_computer=cloud_computer,

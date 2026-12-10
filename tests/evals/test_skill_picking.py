@@ -25,7 +25,7 @@ def test_the_expected_skill_loaded_before_any_read_or_work_passes_both_counts() 
     result = score(
         CASE,
         [
-            ("SetStatus", {"status": "Looking"}),
+            ("SendToUser", {"content": "On it."}),
             ("Skill", {"query": "forget personal information"}),
             ("Skill", {"name": "bundled:forget"}),
             ("RecallMemory", {"query": "Sarah"}),

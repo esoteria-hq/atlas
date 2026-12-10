@@ -1,17 +1,16 @@
-"""The Status line's words: what a SetStatus call sets it to, and the phrase a step fills it with
-when Atlas set none: every tool is one kind of work (its namespace's, unless it
-declares its own where it registers), each kind has a few phrases ("is digging around" for a web
-search), and none is ever a tool's name. Plain thinking, with no step, shows the moving orb alone.
-A leaf the tool and the harness (through the registry) share."""
+"""Fallback Status line phrases for each kind of tool work: every tool is one kind of work (its
+namespace's, unless it declares its own where it registers), each kind has a few phrases ("is
+digging around" for a web search), and none is ever a tool's name. A leaf the tools and the
+harness (through the registry) share."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal, assert_never
+from typing import TYPE_CHECKING, Literal, assert_never
 
 if TYPE_CHECKING:
     from atlas.tools.declarations import Namespace
 
-MOST_CHARS = 80
+MOST_CHARS = 60
 
 type StatusPace = Literal["immediate", "thinking", "generic"]
 
@@ -52,8 +51,8 @@ type StatusKind = Literal[
 
 STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
     "speaking": (),
-    "thinking": ("is thinking it through", "is mulling it over", "is putting it together"),
-    "working": ("is getting it done", "is working on it", "is chipping away"),
+    "thinking": ("is thinking it through", "is putting it together", "is working through it"),
+    "working": ("is working on it", "is looking into it", "is sorting through the details"),
     "subagents": ("is coordinating background work",),
     "searching_web": ("is digging around",),
     "reading": ("is doing some reading",),
@@ -153,12 +152,3 @@ def kind_of_namespace(namespace: Namespace) -> StatusKind:
             return "working"
         case _:
             assert_never(namespace)
-
-
-def read_status(args: dict[str, Any]) -> str | None:
-    """The line a SetStatus call's arguments set, on one line, or None when they set none."""
-    status = args.get("status")
-    if not isinstance(status, str):
-        return None
-    line = " ".join(status.split())
-    return line if line and len(line) <= MOST_CHARS else None
