@@ -12,6 +12,7 @@ from atlas.harness.agent import Agent
 from atlas.proactive import scheduler
 from atlas.store import (
     approvals,
+    attention_budget,
     card_dismissals,
     connect_cards,
     connections,
@@ -77,7 +78,7 @@ class Coordinator:
                 "Background work to decide",
                 trigger="job",
                 toolset="coordinator",
-                model_text=_opening(database, reports),
+                model_text=opening(database, reports, now=now),
                 surface="coordinator",
             )
             coordinator_reports.claim(database, task.id, reports)
@@ -105,11 +106,21 @@ class Coordinator:
                 routine_stuck.ran(database, routine_id)
 
 
-def _opening(database: sqlite3.Connection, reports: list[coordinator_reports.Report]) -> str:
+def opening(
+    database: sqlite3.Connection, reports: list[coordinator_reports.Report], *, now: float
+) -> str:
     parts = [
         f"{len(reports)} report{'s' if len(reports) != 1 else ''} from the user's background work "
         "wait for your decision."
     ]
+    budget_note = attention_budget.format_for_prompt(
+        database,
+        now=now,
+        zone=config.rep_timezone(),
+        policy=attention_budget.policy_from_config(),
+    )
+    if budget_note:
+        parts.append(budget_note)
     for each in reports:
         card = execution_cards.find(database, each.task_id)
         routine = routines.find(database, card.routine_id) if card and card.routine_id else None
