@@ -136,3 +136,33 @@ async def test_an_account_named_as_the_connected_list_reads_it_is_reached(
     assert [reach.connection.provider for reach in as_listed] == ["google", "microsoft"]
     assert bare.connection.provider == "google"
     assert "jordan@acme.test (Slack) isn't connected" in str(other_provider.value)
+
+
+async def test_an_account_named_by_its_connection_id_is_reached_only_when_in_scope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hold_clients(monkeypatch)
+    database = connect()
+    google = save_connection(
+        database, provider="google", address="jordan@acme.test", name="Jordan", scopes=(), now=1.0
+    )
+    microsoft = save_connection(
+        database,
+        provider="microsoft",
+        address="jordan@acme.test",
+        name="Jordan",
+        scopes=(),
+        now=2.0,
+    )
+    providers = providers_from_config()
+    using = Using(database, providers, lambda: NOW)
+    narrowed = Using(database, providers, lambda: NOW, connection_ids=frozenset({google.id}))
+
+    found_google = reach_for(using, google.id, "mail")
+    found_microsoft = reach_for(using, microsoft.id, "mail")
+    with pytest.raises(NotConnected):
+        reach_for(narrowed, microsoft.id, "mail")
+    await providers.aclose()
+
+    assert found_google.connection.id == google.id
+    assert found_microsoft.connection.id == microsoft.id

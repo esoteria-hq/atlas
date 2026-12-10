@@ -69,11 +69,7 @@ def selected_connection(context: ToolContext, kind: str, identifier: str | None)
             f"{product_names(kind)} isn't connected. Ask the user to connect it on the Connectors"
             " page."
         )
-    selected = (
-        [r for r in candidates if named_by(r, identifier, r.connection.id, listed(r))]
-        if identifier
-        else []
-    )
+    selected = [r for r in candidates if named_by(r, identifier, listed(r))] if identifier else []
     if len(selected) == 1 or (not identifier and len(candidates) == 1):
         return (selected or candidates)[0]
     connected = ", ".join(listed(reach) for reach in candidates)

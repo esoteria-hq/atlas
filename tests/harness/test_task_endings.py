@@ -77,3 +77,33 @@ def test_a_run_that_asked_nothing_waits_on_the_card_it_left(database: sqlite3.Co
     )
 
     assert _ended(database, task) == ("waiting", "approval")
+
+
+def test_a_failed_run_records_its_error_over_earlier_text(database: sqlite3.Connection) -> None:
+    sessions.create_session(database, "chat", source="chat", model="", now=NOW)
+    message = sessions.add_message(
+        database, "chat", sessions.Message("user", "Check flights"), now=NOW
+    )
+    task = tasks.begin(
+        database,
+        session_id="chat",
+        message_id=message,
+        instruction="Check flights",
+        trigger="chat",
+        toolset="chat",
+        owner="test",
+        now=NOW,
+    )
+
+    task_endings.finished(
+        database,
+        task,
+        MessageComplete("error", "I'll check fares now.", "The model broke."),
+        None,
+        now=NOW + 1,
+    )
+
+    found = tasks.find(database, task.id)
+    assert found is not None
+    assert found.status == "failed"
+    assert found.result == "The model broke."

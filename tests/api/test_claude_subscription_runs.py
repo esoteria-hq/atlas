@@ -261,3 +261,33 @@ def test_claude_chat_receives_delegation_nudges_after_two_rounds_and_on_handoff(
 
     parent = next(s for s in fake_claude.sessions if "toolu_task" in s.answers)
     assert HANDED_OFF in parent.answers["toolu_task"]
+
+
+def test_a_claude_run_can_update_its_todo_checklist(rpc: Rpc, fake_claude: FakeClaude) -> None:
+    fake_claude.turn(
+        Step(
+            _atlas("GetDynamicTools", {"namespace": "atlas", "toolName": "TodoWrite"}, "toolu_get")
+        ),
+        Step(
+            _atlas(
+                "CallDynamicTool",
+                {
+                    "namespace": "atlas",
+                    "toolName": "TodoWrite",
+                    "arguments": {
+                        "merge": True,
+                        "todos": [{"id": "check", "content": "Check fares", "status": "completed"}],
+                    },
+                },
+                "toolu_todo",
+            )
+        ),
+        Step(_said("Done.")),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session, "Track the fare check")
+
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert "checklist update rejected" not in fake_claude.sessions[-1].answers["toolu_todo"]
+    assert [item["text"] for item in task["todos"]["items"]] == ["Check fares"]

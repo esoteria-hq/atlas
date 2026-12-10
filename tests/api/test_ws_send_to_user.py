@@ -649,3 +649,28 @@ def test_a_file_changed_since_it_was_sent_goes_again_as_it_is_now(
     files = rpc.call("artifact.list", {"session_id": session})["files"]
     sizes = sorted(file["size"] for file in files if file["name"] == "notes.txt")
     assert sizes == [len(b"First draft."), len(b"Second draft.")]
+
+
+def test_a_turn_that_fails_after_sending_a_message_records_the_error_not_the_message(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    ack = "I will check fares now."
+    fake_openai.reply(send(ack))
+    fake_openai.fail(400, message="Bad request from model")
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Check flights")
+
+    complete = events[-1]["payload"]
+    assert [message["content"] for message in sent(events)] == [ack]
+    assert complete["status"] == "error"
+    assert complete["text"] == ""
+    assert complete["error"] and complete["error"] != ack
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert task["status"] == "failed"
+    assert task["result"] == complete["error"]
+    with closing(connect()) as database:
+        row = database.execute(
+            "SELECT ending, detail FROM runs WHERE session_id = ?", (session,)
+        ).fetchone()
+    assert row == ("failed", complete["error"])
