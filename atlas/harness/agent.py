@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from openai import AsyncOpenAI
 
-from atlas.config import LanguageModelConfig, rep_timezone, secret, subagent_models
+from atlas.config import LanguageModelConfig, rep_timezone
 from atlas.harness import (
     app_act_reading,
     auto_review,
@@ -17,6 +17,7 @@ from atlas.harness import (
     frozen_prompt,
     mcp_effects,
     memory_said,
+    model_transports,
     request_scope,
     routine_reading,
     run_admission,
@@ -36,15 +37,13 @@ from atlas.harness.events import (
     ToolComplete,
     ToolStart,
 )
-from atlas.harness.gemini_transport import GeminiTransport
 from atlas.harness.loop import RunContext, ToolAnswers, run_turns
-from atlas.harness.model_apis import GEMINI, api_of
 from atlas.harness.named_files import publish_named
-from atlas.harness.openai_transport import OpenAITransport, client_from_config
+from atlas.harness.openai_transport import OpenAITransport
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
-from atlas.harness.status_lines import StatusLineDirector, StatusListener, StatusUpdate
+from atlas.harness.status_lines import StatusLineDirector, StatusListener, no_status_listener
 from atlas.harness.titles import TitleListener, Titler
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
@@ -108,10 +107,6 @@ def _no_listener(_session_id: str, _title: str) -> None:
     pass
 
 
-def _no_status_listener(_session_id: str, _update: StatusUpdate) -> None:
-    pass
-
-
 class Agent:
     """Runs the agent for one profile: every run's model calls go through `openai`. Without a client
     (no key for the model's API on the server) each run ends with status "error" saying so."""
@@ -125,7 +120,7 @@ class Agent:
         profile: str,
         clock: Clock = utc_now,
         on_title: TitleListener = _no_listener,
-        on_status: StatusListener = _no_status_listener,
+        on_status: StatusListener = no_status_listener,
         providers: ProviderAccess | None = None,
         devices: DeviceLine | None = None,
         cloud_computer: CloudComputerAccess | None = None,
@@ -281,7 +276,7 @@ class Agent:
             if found is None or found.stop_requested or tasks.terminal(found):
                 self._first_pictures.pop(current, None)
             if (
-                found is not None
+                found
                 and found.parent_id is None
                 and (found.stop_requested or tasks.terminal(found))
             ):
@@ -487,7 +482,8 @@ class Agent:
         )
         browsing = tasks.browser_owner(self._connection, task).session_id
         quiet = speaks or trigger == "compose"
-        return Run(message_id, self._then_after_run(task, browsing, visible), control, quiet)
+        tracked = self.status_lines.track(task, visible)
+        return Run(message_id, self._then_after_run(task, browsing, tracked), control, quiet)
 
     def _turns(
         self,
@@ -637,17 +633,14 @@ class Agent:
                 now=self._clock().timestamp(),
             )
             runs.current.set(running)
-            self.status_lines.start(task)
             async for event in events:
                 accepted_event = tasks.same_execution(self._connection, task)
                 if not accepted_event:
                     if isinstance(event, MessageComplete):
                         superseded = True
                         last = MessageComplete("interrupted", "", usage=event.usage)
-                        self.status_lines.abort(task)
                         yield last
                     continue
-                self.status_lines.observe(task, event)
                 if isinstance(event, ToolStart):
                     started[event.call_id] = event
                 if isinstance(event, CorrectionTaken):
@@ -666,7 +659,6 @@ class Agent:
                 if isinstance(event, MessageComplete) and event.status == "yielded":
                     now = self._clock().timestamp()
                     last = task_endings.yielded(self._connection, task, event, waiting, now=now)
-                    self.status_lines.finish(task, yielded=True)
                     yield last
                     continue
                 if isinstance(event, MessageComplete):
@@ -690,15 +682,12 @@ class Agent:
                         and current.wait_reason == "command"
                     ):
                         event = MessageComplete("yielded", "", usage=event.usage)
-                    self.status_lines.finish(task, yielded=(event.status == "yielded"))
                     last = event
                 yield event
         except BaseException as error:
             failure = error
             raise
         finally:
-            if last is None:
-                self.status_lines.abort(task)
             if self._controls.get(task.id) is control:
                 self._controls.pop(task.id, None)
             try:
@@ -792,31 +781,15 @@ class Agent:
         )
 
     def _model_of(self, subagent_type: str | None) -> str:
-        default = self._language_model.model
-        model = subagent_models().get(subagent_type, default) if subagent_type else default
-        api = api_of(model)
-        if api is GEMINI or api == api_of(default) or secret(api.key_name):
-            return model
-        return default
+        return model_transports.model_of(self._language_model.model, subagent_type)
 
     def _transport_for(self, model: str) -> OpenAITransport:
         if model not in self._transports:
-            if api_of(model) is GEMINI:
-                key = secret(GEMINI.key_name)
-                self._transports[model] = GeminiTransport(
-                    key,
-                    model=model,
-                    profile=self._profile,
-                    database=self._connection,
-                    clock=self._clock,
-                )
-            else:
-                client = client_from_config(model) or self._openai
-                self._transports[model] = OpenAITransport(
-                    client,
-                    model=model,
-                    profile=self._profile,
-                    database=self._connection,
-                    clock=self._clock,
-                )
+            self._transports[model] = model_transports.build_transport(
+                model,
+                openai=self._openai,
+                profile=self._profile,
+                database=self._connection,
+                clock=self._clock,
+            )
         return self._transports[model]

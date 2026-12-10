@@ -1,5 +1,5 @@
 {
-  "sync": "208f3a8af6f906c373b744ae64fb11a0870ea495",
+  "sync": "9df3519e7f52924ad8faaae388ad3bf0ba14a191",
   "skill": "formal-wake-ups",
   "covers": {
     "atlas/proactive/next_check_wakes.py": {
@@ -47,14 +47,14 @@
       "_refresh": "63164129f6ab1d01"
     },
     "atlas/api/task_cleanup.py": {
-      "forget_session": "a0515f3c679e727a",
-      "delete_task": "2d78e5fb267d9d55"
+      "forget_session": "e5fa9319deb8e2f3",
+      "delete_task": "c17fe504b2f06d80"
     },
     "atlas/api/task_admission.py": {
       "resume_with_message": "0b7d3e618d407348"
     },
     "atlas/api/task_methods.py": {
-      "stop": "ea881b082db49d41"
+      "stop": "2a73648c4727b0fe"
     },
     "atlas/api/ws.py": {
       "_start_run": "a23be849b0086a5e"

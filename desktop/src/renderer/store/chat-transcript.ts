@@ -210,7 +210,7 @@ export interface ChatState {
   /** The result card attached to a fresh chat before its first message is sent; null once sent
    * or detached. */
   attachedCard: AttachedCard | null;
-  /** Session-level live Status line, covering both streaming runs and waiting on background work. */
+  /** Session-level live Status line across streaming runs and background work. */
   statusLine: string | null;
   /** Whether a step on the cloud computer runs now in this session (including background work). */
   onCloudComputer: boolean;

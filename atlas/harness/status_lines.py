@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol
@@ -14,6 +14,7 @@ from typing import Any, Literal, Protocol
 from atlas.browsing_place import where_atlas_browses
 from atlas.harness.events import (
     CorrectionTaken,
+    MessageComplete,
     RunEvent,
     Thinking,
     ToolComplete,
@@ -92,6 +93,10 @@ class StatusUpdate:
 
 
 type StatusListener = Callable[[str, StatusUpdate], None]
+
+
+def no_status_listener(_session_id: str, _update: StatusUpdate) -> None:
+    pass
 
 
 class TimerHandle(Protocol):
@@ -176,7 +181,7 @@ class StatusLineDirector:
         *,
         effort: Effort,
         clock: Callable[[], datetime],
-        on_status: StatusListener,
+        on_status: StatusListener = no_status_listener,
         one_offs: OneOffTasks,
         schedule: Schedule = _schedule_on_loop,
     ) -> None:
@@ -191,6 +196,25 @@ class StatusLineDirector:
 
     def _now(self) -> float:
         return self._clock().timestamp()
+
+    async def track(self, task: Task, events: AsyncIterator[RunEvent]) -> AsyncIterator[RunEvent]:
+        """Observe one task's event stream from start through MessageComplete or abort."""
+        self.start(task)
+        finished = False
+        try:
+            async for event in events:
+                if isinstance(event, MessageComplete):
+                    finished = True
+                    if event.status == "interrupted":
+                        self.abort(task)
+                    else:
+                        self.finish(task, yielded=(event.status == "yielded"))
+                else:
+                    self.observe(task, event)
+                yield event
+        finally:
+            if not finished:
+                self.abort(task)
 
     def start(self, task: Task) -> None:
         """Called when any run begins in `Agent._task_events`."""
