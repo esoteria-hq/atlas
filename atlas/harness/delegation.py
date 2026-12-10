@@ -275,7 +275,6 @@ class Delegations:
                     resumed=resumed is not None,
                     now=self.now(),
                     exclude_call_id=context.run_state.tool_call_id,
-                    quotes=assignment.quote_lines(self.database, parent),
                 ),
             )
             if subagent_type == "clone"
