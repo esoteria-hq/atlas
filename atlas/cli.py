@@ -534,7 +534,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "retire", help="stop archived task work after the profile service is stopped"
     )
     _add_token_and_connect_commands(commands)
-    own("doctor", "model")
+    own("doctor", "model", "attention")
     _add_guest_commands(commands)
     langfuse = commands.add_parser("langfuse", help="copy this profile's Traces to your Langfuse")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)

@@ -31,9 +31,15 @@ _INACTIVE = EmergencyStopState(
 
 def status(database: sqlite3.Connection) -> EmergencyStopState:
     """Return the persisted emergency stop state."""
-    row = database.execute(
-        "SELECT active, reason, engaged_at, engaged_by, released_at FROM emergency_stop WHERE id=1"
-    ).fetchone()
+    try:
+        row = database.execute(
+            "SELECT active, reason, engaged_at, engaged_by, released_at "
+            "FROM emergency_stop WHERE id=1"
+        ).fetchone()
+    except sqlite3.OperationalError as error:
+        if "no such table: emergency_stop" in str(error):
+            return _INACTIVE
+        raise
     if row is None:
         return _INACTIVE
     return EmergencyStopState(
@@ -47,7 +53,12 @@ def status(database: sqlite3.Connection) -> EmergencyStopState:
 
 def is_active(database: sqlite3.Connection) -> bool:
     """Fast single-row check for whether the global emergency stop is active."""
-    row = database.execute("SELECT active FROM emergency_stop WHERE id=1").fetchone()
+    try:
+        row = database.execute("SELECT active FROM emergency_stop WHERE id=1").fetchone()
+    except sqlite3.OperationalError as error:
+        if "no such table: emergency_stop" in str(error):
+            return False
+        raise
     return bool(row and row[0])
 
 

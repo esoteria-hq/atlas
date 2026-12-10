@@ -239,8 +239,9 @@ def test_rounds_and_coordinator_prompts_include_attention_budget_status() -> Non
 
 def test_cli_attention_status_reopen_and_clear_cooldown(
     capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import argparse
+    from atlas import cli
 
     paths.config_file().write_text(
         "timezone: America/New_York\nproactivity:\n  attention:\n    strict: true\n"
@@ -256,10 +257,7 @@ def test_cli_attention_status_reopen_and_clear_cooldown(
             topic_label="Newsletter summary",
         )
 
-    parser = argparse.ArgumentParser()
-    sub = parser.add_subparsers(dest="command")
-    attention_command.add_command(sub)
-
+    parser = cli._parser()
     args = parser.parse_args(["attention", "status"])
     attention_command.run_command(args, parser, now=now)
     out = capsys.readouterr().out
@@ -273,3 +271,7 @@ def test_cli_attention_status_reopen_and_clear_cooldown(
     args = parser.parse_args(["attention", "clear-cooldown"])
     attention_command.run_command(args, parser, now=now)
     assert "Cleared cooldown on 1 offer(s)." in capsys.readouterr().out
+
+    monkeypatch.setattr("sys.argv", ["atlas", "attention", "status"])
+    cli.main()
+    assert "enabled: yes" in capsys.readouterr().out
