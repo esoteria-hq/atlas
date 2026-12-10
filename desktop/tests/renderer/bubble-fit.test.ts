@@ -11,7 +11,7 @@ class TenPixelCanvas {
 }
 Object.assign(globalThis, { OffscreenCanvas: TenPixelCanvas });
 
-const FONT = "14px 'Plus Jakarta Sans'";
+const FONT = "14px 'Hanken Grotesk'";
 const LINE_PX = 21.7;
 const words = (text: string) => prepare(text, FONT, { whiteSpace: "pre-wrap" });
 const drawn = (widthPx: number, lines: number) => ({

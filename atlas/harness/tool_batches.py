@@ -1,5 +1,5 @@
 """Which of the calls the model made in one step run at the same time: runs of calls that only read
-the web, each with nothing of its own to share (Hermes's `_plan_tool_batch_segments` and
+without mutating shared state (Hermes's `_plan_tool_batch_segments` and
 `_PARALLEL_SAFE_TOOLS`, `agent/tool_dispatch_helpers.py`)."""
 
 import asyncio
@@ -10,14 +10,80 @@ from typing import cast
 from atlas.store.sessions import ToolCall
 from atlas.tools.registry import concrete_call
 
-TOGETHER = frozenset({"WebSearch", "WebFetch"})
+TOGETHER = frozenset(
+    {
+        "WebSearch",
+        "WebFetch",
+        "Read",
+        "SearchFiles",
+        "SearchConnectedFiles",
+        "ReadConnectedFile",
+        "SearchComputerFiles",
+        "ListComputerFolder",
+        "SearchEmailThreads",
+        "ReadEmailThread",
+        "FindContacts",
+        "ListCalendarEvents",
+        "FindFreeTime",
+        "SearchSlack",
+        "ReadSlackConversation",
+        "FindSlackPeopleAndChannels",
+        "SearchLinear",
+        "ReadLinearIssue",
+        "ReadLinearProject",
+        "ListLinearComments",
+        "SearchNotion",
+        "ReadNotionPage",
+        "ListNotionBlocks",
+        "FindNotionRows",
+        "ListGitHubRepositories",
+        "ReadFigmaFile",
+        "ListFigmaFileItems",
+        "SearchRolodex",
+        "ReadRolodexFile",
+        "RecallMemory",
+        "SearchPastChats",
+        "ReadTranscript",
+        "GetDynamicTools",
+    }
+)
+
+
+# External connectors with per-account rate limits or stop-before-next expectations: at most one
+# call per provider family runs in a parallel batch, while calls across different providers and
+# local/web reads still run together.
+_PROVIDER_GROUP: dict[str, str] = {
+    "SearchEmailThreads": "mail",
+    "ReadEmailThread": "mail",
+    "FindContacts": "contacts",
+    "ListCalendarEvents": "calendar",
+    "FindFreeTime": "calendar",
+    "SearchConnectedFiles": "drive",
+    "ReadConnectedFile": "drive",
+    "SearchSlack": "slack",
+    "ReadSlackConversation": "slack",
+    "FindSlackPeopleAndChannels": "slack",
+    "SearchLinear": "linear",
+    "ReadLinearIssue": "linear",
+    "ReadLinearProject": "linear",
+    "ListLinearComments": "linear",
+    "SearchNotion": "notion",
+    "ReadNotionPage": "notion",
+    "ListNotionBlocks": "notion",
+    "FindNotionRows": "notion",
+    "ListGitHubRepositories": "github",
+    "ReadFigmaFile": "figma",
+    "ListFigmaFileItems": "figma",
+}
 
 
 def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
-    """`calls` in their order, split into what runs at once: two or more neighbouring calls in
-    `TOGETHER` share a batch; every other call is a batch of its own."""
+    """`calls` in their order, split into what runs at once: neighbouring calls in `TOGETHER` share
+    a batch as long as no rate-limited external provider family appears twice in the same batch;
+    every other call is a batch of its own."""
     found: list[list[ToolCall]] = []
     reads: list[ToolCall] = []
+    seen_providers: set[str] = set()
 
     def close() -> None:
         if len(reads) > 1:
@@ -25,10 +91,16 @@ def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
         else:
             found.extend([call] for call in reads)
         reads.clear()
+        seen_providers.clear()
 
     for call in calls:
         name, _ = concrete_call(call.name, call.arguments)
         if name in TOGETHER:
+            provider = _PROVIDER_GROUP.get(name)
+            if provider is not None and provider in seen_providers:
+                close()
+            if provider is not None:
+                seen_providers.add(provider)
             reads.append(call)
             continue
         close()

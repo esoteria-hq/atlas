@@ -175,7 +175,7 @@ def _server(app: OAuthApp) -> McpServer:
         resource=cast(ApiRoute, entry.route).base,
         issuer=sign_in.issuer,
         scopes=sign_in.scopes,
-        resource_by_default=False,
+        resource_by_default=sign_in.resource_by_default,
     )
 
 

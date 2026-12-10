@@ -323,7 +323,7 @@ export function createAtlasOrb(canvas, opts = {}) {
     figGoal = 0,
     scrubP = null;
   const demoVoice = !!opts.demoVoice,
-    family = opts.fontFamily || "'Plus Jakarta Sans', -apple-system, sans-serif";
+    family = opts.fontFamily || "'Hanken Grotesk', -apple-system, sans-serif";
 
   function build() {
     small = opts.level ? opts.level === "small" : size < 64;

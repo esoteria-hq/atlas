@@ -503,3 +503,35 @@ def test_four_parallel_subagents_run_concurrently_by_default(
         for hold in holds.values():
             hold.release()
     _settled(rpc)
+
+
+def test_default_active_children_matches_prompt_guidance() -> None:
+    from atlas.config import ExecutionPolicy
+
+    assert ExecutionPolicy().active_children == 4
+
+
+def test_resuming_a_subagent_does_not_burn_children_per_task_quota(
+    fake_openai: FakeOpenAI, rpc: Rpc, isolated_home: Path
+) -> None:
+    (isolated_home / "config.yaml").write_text("execution:\n  children_per_task: 1\n")
+    fake_openai.reply(_start("Find Acme's renewal date.", "first"), when=_parent)
+    answered = Hold()
+    fake_openai.reply(answered, "Renewal: 1 March.", when=_child)
+    fake_openai.reply("On it.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Check Acme then Globex")
+    answered.wait_reached()
+    [first] = [task for task in rpc.call("task.list")["tasks"] if task["parent_id"]]
+    fake_openai.reply(
+        _start("Now find Globex's renewal date.", "again", resume=first["id"]),
+        _start("Separate fresh worker.", "extra"),
+        when=_parent,
+    )
+    fake_openai.reply("Globex: 1 June.", when=_child)
+    fake_openai.fallback_reply("Done.", when=_parent)
+    answered.release()
+    _settled(rpc)
+
+    assert "error" not in _output(fake_openai, "again")
+    assert "child limit" in _output(fake_openai, "extra")["error"]

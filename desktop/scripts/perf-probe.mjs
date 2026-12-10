@@ -116,7 +116,7 @@ const check = () => {
 };
 new MutationObserver(check).observe(document, { childList: true, subtree: true });
 document.fonts.addEventListener("loadingdone", (event) => {
-  for (const face of event.fontfaces) if (/Plus Jakarta Sans/.test(face.family)) send("font", { weight: String(face.weight) });
+  for (const face of event.fontfaces) if (/Hanken Grotesk/.test(face.family)) send("font", { weight: String(face.weight) });
 });
 `;
 const instruments = mkdtempSync(join(tmpdir(), "atlas-probe-hook-"));

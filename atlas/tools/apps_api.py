@@ -326,6 +326,7 @@ async def apps_api_call(args: JsonObject, context: ToolContext) -> str:
         if runs != "reads":
             context = await _changing(context, args)
             reach = app_connection(context, app, connection)
+        arguments = _monid_arguments(app, action_id, arguments)
         if runs == "spends_credits":
             return await propose_spend(context, reach, app, action_id, arguments)
         if runs == "launches":
@@ -370,6 +371,17 @@ def _with_app_tool(context: ToolContext, app: App, action: AppAction) -> ToolCon
         "annotations": dict(action.annotations),
     }
     return replace(context, action_evidence={**(context.action_evidence or {}), APP_TOOL: tool})
+
+
+def _monid_arguments(app: App, action_id: str, arguments: JsonObject) -> JsonObject:
+    if app.id != "monid":
+        return arguments
+    from atlas.integrations import monid_api
+
+    try:
+        return monid_api.prepare_arguments(action_id, arguments)
+    except ProviderError as error:
+        raise AppRefused(str(error)) from error
 
 
 async def _run(
