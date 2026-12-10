@@ -13,7 +13,7 @@ import httpx
 from atlas import config
 from atlas.apps import App, McpRoute, address_asked, app_named
 from atlas.credential_privacy import without_secrets
-from atlas.integrations import app_actions, mcp, mcp_sign_in
+from atlas.integrations import api_request_identity, app_actions, mcp, mcp_sign_in, treg_mcp
 from atlas.integrations.app_actions import AppAction, cut_short
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.mcp_sign_in import McpServer
@@ -179,6 +179,8 @@ async def account(app: App, http: httpx.AsyncClient, tokens: Tokens) -> Account:
                 dict(read.arguments),
                 server=app.name,
             )
+            if app.id == "treg":
+                treg_mcp.validate_answer(read.action, answer)
         except (ProviderError, httpx.HTTPError) as error:
             raise OAuthError("profile_failed", str(error)) from error
         signed_in = app_actions.signed_in(app, read, answer)
@@ -227,9 +229,17 @@ async def run(
             check_arguments(app.id, action, arguments)
         except ValueError as error:
             raise ProviderError("not_allowed", str(error)) from error
+    if app.id == "treg":
+        arguments = treg_mcp.prepare_arguments(action, arguments)
+        if action in treg_mcp.PAID_ACTIONS:
+            arguments = treg_mcp.with_idempotency(
+                action, arguments, api_request_identity.idempotency_key()
+            )
     answer = await mcp.call_tool(
         http, _at(app, at), access_token, action, arguments, server=app.name
     )
+    if app.id == "treg":
+        treg_mcp.validate_answer(action, answer)
     return without_secrets(answer, credentials=False) if sales else answer
 
 
