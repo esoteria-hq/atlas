@@ -29,7 +29,7 @@ MP3 = "audio/mpeg"
 _OGG = "audio/ogg"
 
 
-def encode_pcm16_mp3(pcm: bytes, *, rate: int = 16_000, bit_rate: int = 32_000) -> bytes:
+def encode_pcm16_mp3(pcm: bytes, *, rate: int = 16_000, bit_rate: int = 64_000) -> bytes:
     """Encode mono 16-bit signed PCM at `rate` Hz to compact MP3 (`audio/mpeg`) via PyAV."""
     usable = (len(pcm) // 2) * 2
     if usable == 0:

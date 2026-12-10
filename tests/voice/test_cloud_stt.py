@@ -107,7 +107,7 @@ async def test_a_sent_recording_is_heard_in_parts_cut_at_pauses_as_one_voice(
 
     assert len(groq.heard) == 3 and 64.5 < sum(groq.heard) < 65.5
     assert all(26 <= seconds <= 30 for seconds in groq.heard[:2])
-    assert sum(groq.sent_bytes) < 65 * A_SECOND * 0.2
+    assert sum(groq.sent_bytes) < 65 * A_SECOND * 0.35
     assert {turn.speaker for turn in transcript.turns} == {"Speaker 1"}
     assert sum(len(turn.text.split()) for turn in transcript.turns) == sum(
         round(seconds) for seconds in groq.heard

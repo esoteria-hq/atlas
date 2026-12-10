@@ -100,7 +100,7 @@ def test_openai_stt_encodes_pcm16_as_mp3_and_transcribes(monkeypatch: pytest.Mon
     assert auth == "Bearer sk-test-123"
     assert b'filename="speech.mp3"' in body
     assert b"audio/mpeg" in body
-    assert len(body) < len(pcm) * 0.25
+    assert len(body) < len(pcm) * 0.35
 
 
 def test_openai_meetings_transcribes_file(tmp_path: Path) -> None:

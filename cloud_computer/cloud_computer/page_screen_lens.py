@@ -236,7 +236,7 @@ class PageLens:
                         "quality": JPEG_QUALITY,
                         "maxWidth": width,
                         "maxHeight": height,
-                        "everyNthFrame": 2,
+                        "everyNthFrame": 1,
                     },
                 )
         except BaseException:

@@ -113,7 +113,7 @@ class Computer:
         await self.verify_surface(display)
         picture = await _run(
             display,
-            ["/usr/bin/import", "-window", "root", "-quality", "65", "jpeg:-"],
+            ["/usr/bin/import", "-window", "root", "-quality", "78", "jpeg:-"],
             limit=10_000_000,
         )
         await self.check_capture(display, window_class)
@@ -265,7 +265,7 @@ class Computer:
         await self.verify_surface(display)
         picture = await _run(
             display,
-            ["/usr/bin/import", "-window", "root", "-quality", "65", "jpeg:-"],
+            ["/usr/bin/import", "-window", "root", "-quality", "78", "jpeg:-"],
             limit=10_000_000,
         )
         await self.verify_surface(display)

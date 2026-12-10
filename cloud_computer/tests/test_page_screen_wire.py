@@ -80,7 +80,7 @@ def _blank_screen(viewer: _Viewer) -> _PageScreen:
 
 
 @pytest.mark.anyio
-async def test_screencast_uses_tuned_jpeg_quality_and_every_second_frame() -> None:
+async def test_screencast_uses_tuned_jpeg_quality_and_capped_dpr() -> None:
     cdp = _RecordingCDP()
     lens = PageLens(
         cast(Any, _FakeChrome()),
@@ -99,7 +99,7 @@ async def test_screencast_uses_tuned_jpeg_quality_and_every_second_frame() -> No
     assert len(started) == 1
     assert JPEG_QUALITY == 72
     assert started[0]["quality"] == 72
-    assert started[0]["everyNthFrame"] == 2
+    assert started[0]["everyNthFrame"] == 1
     assert SHARPEST == 1.5
     assert picture_box(View(900, 600, 2.0, "mac")) == (1350, 900)
 

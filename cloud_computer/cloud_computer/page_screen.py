@@ -514,8 +514,7 @@ class _PageScreen:
             await self._browsers.viewer_arrived(self._task_id)
         self._tell(Status("live" if self._lens else "closed", self._browsers.shown(self._task_id)))
         if self._lens is None or chrome is None:
-            self._last = self._last_crisp = self._last_crisp_digest = None
-            self._last_frame_key = None
+            self._last = self._last_crisp = self._last_crisp_digest = self._last_frame_key = None
             self._page = self._tabs = self._dialog = self._media = None
             self._shapes.clear()
             return
@@ -530,6 +529,8 @@ class _PageScreen:
             focused=held,
             picture=picture_box(self._view),
         )
+        if sight.tab != lens.tab or sight.fit != lens.fit:
+            self._last_frame_key = None
         if held or (sight.tab == lens.tab and sight.fit == lens.fit):
             await lens.aim(sight, layout=layout)
         else:
@@ -636,8 +637,7 @@ class _PageScreen:
         self._shapes[seq] = page
         while len(self._shapes) > _SHAPES_KEPT:
             self._shapes.popitem(last=False)
-        self._last = encode(PageFrame(seq, jpeg))
-        self._last_crisp = None
+        self._last, self._last_crisp = encode(PageFrame(seq, jpeg)), None
         for viewer in self._viewers:
             viewer.show(self._last)
         if not self._capturing_crisp:
