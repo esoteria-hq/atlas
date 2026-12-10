@@ -145,3 +145,33 @@ it.each([
   expect(screen.queryByRole("region", { name: `Signed in as ${DANA}` })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Connect (Gmail|Outlook)/ })).toBeNull();
 });
+
+it("Reopen restarts Google's sign-in without reopening the notice, and a refusal shows an alert", async () => {
+  const engine = waitingForMail();
+  const { user } = await openHome(engine);
+
+  await user.click(
+    within(await offer()).getByRole("button", { name: "Connect Gmail and Calendar" }),
+  );
+  await agreeToGoogle(user, screen.getByRole("dialog", { name: "Connect Google" }));
+  const waiting = await screen.findByRole("region", { name: "Waiting for Google" });
+
+  await user.click(within(waiting).getByRole("button", { name: "Reopen" }));
+  await waitFor(() =>
+    expect(engine.requests.filter((request) => request.method === "connection.start")).toHaveLength(
+      2,
+    ),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  engine.signInProblem = {
+    provider: "google",
+    text: "Not connected: you said no on Google's page. You can connect from Atlas any time.",
+    admin_link: null,
+  };
+  await comeBack();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Not connected: you said no on Google's page.",
+  );
+});
