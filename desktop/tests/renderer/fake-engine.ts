@@ -45,6 +45,7 @@ import { FakeRolodex } from "./fake-rolodex";
 import { FakeRolodexPages } from "./fake-rolodex-pages";
 import { FakeTeaching } from "./fake-teaching";
 import { FakeOpenItems } from "./fake-open-items";
+import { playbookHandlers } from "./fake-playbooks";
 import { salesListHandlers } from "./fake-sales-lists";
 import { FakeSourceSetups } from "./fake-source-setups";
 import { FakeRun } from "./fake-run";
@@ -490,34 +491,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.workHandlers,
     ...this.teaching.handlers,
     ...this.openItems.handlers,
-    "playbook.list": (_params, { answer }) => answer({ playbooks: [] }),
-    "playbook.inspect": (_params, { refuse }) =>
-      refuse({ code: -32602, message: "Playbook not found." }),
-    "playbook.adopt": (
-      { playbook_id, name, schedule, preferences = {}, state = {}, activate },
-      { answer },
-    ) =>
-      answer({
-        playbook_id,
-        routine_id: `routine-${playbook_id}`,
-        name: name ?? playbook_id,
-        schedule: schedule ?? null,
-        enabled: activate ?? false,
-        version: "1",
-        preferences,
-        state,
-        getting_started: "",
-      }),
-    "playbook.configure": ({ routine_id, preferences, state }, { answer }) =>
-      answer({
-        playbook_id: routine_id,
-        routine_id,
-        preferences: preferences ?? {},
-        state: state ?? {},
-        updated_at: 0,
-      }),
-    "playbook.status": (_params, { answer }) =>
-      answer({ adoptions: [], runs_last_hour: 0, max_runs_per_hour: 30 }),
+    ...playbookHandlers,
     ...this.work.handlers,
     "task.dismiss_question": ({ task_id }, { answer }) => {
       const task = this.work.tasks.get(task_id);

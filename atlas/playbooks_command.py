@@ -49,6 +49,7 @@ def _print_list(database: db.sqlite3.Connection, *, as_json: bool) -> None:
             "version": entry.version,
             "default_schedule": entry.spec.default_schedule,
             "needs": list(entry.spec.needs),
+            "never": list(entry.spec.never),
             "adopted": entry.adopted,
             "routine_id": entry.routine_id,
             "enabled": entry.enabled,
