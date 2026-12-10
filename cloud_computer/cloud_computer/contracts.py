@@ -143,6 +143,9 @@ from cloud_computer.contracts_browser_state import (
 from cloud_computer.contracts_browser_state import (
     WaitOutcome as WaitOutcome,
 )
+from cloud_computer.contracts_egress import EgressAllowlist as EgressAllowlist
+from cloud_computer.contracts_egress import ProxyCredentialList as ProxyCredentialList
+from cloud_computer.contracts_egress import ProxyCredentialSpec as ProxyCredentialSpec
 from cloud_computer.contracts_private_fill import FieldCheck as FieldCheck
 from cloud_computer.contracts_private_fill import FieldReceipt as FieldReceipt
 from cloud_computer.contracts_private_fill import FillTarget as FillTarget
@@ -307,6 +310,10 @@ class RunRequest(SessionRequest):
     timeout: int = Field(default=120, ge=1, le=3600)
     cli_logins: bool = False
     secrets: dict[str, str] = Field(default_factory=dict[str, str], repr=False)
+    proxy_credentials: ProxyCredentialList = Field(
+        default_factory=list[ProxyCredentialSpec], repr=False
+    )
+    egress_allowlist: EgressAllowlist = None
 
     @field_validator("secrets")
     @classmethod

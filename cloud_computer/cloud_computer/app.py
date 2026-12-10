@@ -80,7 +80,7 @@ from cloud_computer.storage import Storage
 from cloud_computer.storage_routes import add_storage_routes
 from cloud_computer.teaching import Teaching
 from cloud_computer.teaching_routes import add_teaching_routes
-from cloud_computer.terminal import LocalTerminal, RunnerTerminal
+from cloud_computer.terminal import LocalTerminal, RunnerTerminal, Terminal
 from cloud_computer.this_computer import ThisComputer
 from cloud_computer.tunnel_routes import add_tunnel_routes
 from cloud_computer.turns import NotYourTurn
@@ -474,15 +474,7 @@ def _machine_routes(app: FastAPI, service: _Service, release: str) -> None:
 
     @app.post("/terminal/run")
     async def run(request: RunRequest) -> Command:
-        return await terminal.run(
-            request.session_id,
-            request.command,
-            request.timeout,
-            request.task_id,
-            cli_logins=request.cli_logins,
-            folder=request.folder,
-            secrets=request.secrets,
-        )
+        return await _run_terminal(terminal, request)
 
     @app.post("/terminal/stop")
     async def stop(request: TerminalStopRequest) -> Released:
@@ -527,3 +519,17 @@ def _monitor_routes(app: FastAPI, service: _Service, release: str) -> None:
     def challenges() -> ChallengeCounts:
         """The sites that stood in the way, counted per day and kind, for admins."""
         return service.browsers.challenge_counts()
+
+
+async def _run_terminal(terminal: Terminal, request: RunRequest) -> Command:
+    return await terminal.run(
+        request.session_id,
+        request.command,
+        request.timeout,
+        request.task_id,
+        cli_logins=request.cli_logins,
+        folder=request.folder,
+        secrets=request.secrets,
+        proxy_credentials=[spec.to_credential() for spec in request.proxy_credentials] or None,
+        egress_allowlist=request.egress_allowlist,
+    )

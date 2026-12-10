@@ -266,8 +266,8 @@ def the_terminal_reaches_public_services_and_refuses_private_destinations(key: s
         "cc-terminal", "curl", *proxy, "-w", "%{http_code}", "https://pypi.org/simple/six/"
     )
     assert pypi.stdout == "200", f"pypi through the proxy: {pypi.stdout} {pypi.stderr}"
-    other = as_user("cc-terminal", "curl", *proxy, "https://example.com/")
-    assert other.returncode == 0, "the public proxy refused example.com"
+    other = as_user("cc-terminal", "curl", *proxy, "-w", "%{http_code}", "https://example.com/")
+    assert other.returncode != 0 or other.stdout == "403", f"example.com allowed: {other.stdout}"
     direct = as_user(
         "cc-terminal", "curl", "--noproxy", "*", "--max-time", "10", "-s", "https://pypi.org/"
     )
