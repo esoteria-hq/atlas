@@ -9376,6 +9376,26 @@ export interface OpenItemListResult {
   next_offset: number | null;
 }
 
+export type OpenItemMatchKind = "hybrid" | "semantic" | "lexical";
+
+/** Find open items matching `query` by hybrid semantic and lexical relevance. */
+export interface OpenItemSearchParams {
+  query: string;
+  limit?: number;
+  include_closed?: boolean;
+}
+
+export interface OpenItemSearchHit {
+  item: OpenItemView;
+  /** Relevance score; higher is closer. */
+  score: number;
+  matched_by: OpenItemMatchKind;
+}
+
+export interface OpenItemSearchResult {
+  hits: OpenItemSearchHit[];
+}
+
 // atlas.api.contracts.page_asks: Asking about a Rolodex page or a document: the page, the question,
 // and its kept answers.
 
@@ -14650,6 +14670,10 @@ export interface RpcMethods {
    * area, only that area's.
    */
   "open_item.list": { params: OpenItemListParams; result: OpenItemListResult };
+  /**
+   * Find open items matching a paraphrased or keyword query via hybrid semantic and lexical search.
+   */
+  "open_item.search": { params: OpenItemSearchParams; result: OpenItemSearchResult };
   /**
    * Ask about a person's page or a document, grounded in that page's own record; starts the work
    * before progress events, as meeting.ask does. A page Atlas can't find is refused.

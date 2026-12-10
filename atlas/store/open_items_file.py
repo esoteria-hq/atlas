@@ -23,7 +23,16 @@ _MOVES = {"user": "user", "them": "them", "atlas": "atlas", "nobody": "none"}
 _MOVE_WORDS = {value: word for word, value in _MOVES.items()}
 _CLOSED = {"fulfilled": "done", "not_applicable": "not needed", "dropped": "dropped"}
 WRITTEN = ("Done when", "Deadline", "Opened", "People", "Whose move", "Tracking", "Next check")
-KEPT = ("Live card", "Decisions asked", "Already told", "Work so far", "Closed")
+KEPT = (
+    "Live card",
+    "Decisions asked",
+    "Already told",
+    "Work so far",
+    "Steps",
+    "Attempts",
+    "Attention",
+    "Closed",
+)
 SOURCES = "Sources"
 SOURCE_PARTS = " · "
 OWN = "atlas"
@@ -58,19 +67,21 @@ class Block:
 def render(database: sqlite3.Connection, *, now: float) -> Document:
     """Both files as they read at `now`: a Finding that faded off Home by then is no item's Live
     card."""
-    return _document(database, lambda item_id: _live_cards(database, item_id, now))
+    return _document(database, lambda item_id: _live_cards(database, item_id, now), now=now)
 
 
 def stored(database: sqlite3.Connection) -> Document:
     """Both files as stored, with no clock read: the copy on disk."""
-    return _document(database, lambda item_id: _shown_cards(database, item_id))
+    return _document(database, lambda item_id: _shown_cards(database, item_id), now=None)
 
 
-def _document(database: sqlite3.Connection, cards: _Cards) -> Document:
+def _document(database: sqlite3.Connection, cards: _Cards, *, now: float | None) -> Document:
     zone = _zone()
     rows = database.execute(f"SELECT {_ROW} FROM open_items ORDER BY created_at,id").fetchall()
-    opened = [_block(database, row, zone, cards) for row in rows if row[6] == "open"]
-    closed = [_block(database, row, zone, cards, closed=True) for row in rows if row[6] != "open"]
+    opened = [_block(database, row, zone, cards, now=now) for row in rows if row[6] == "open"]
+    closed = [
+        _block(database, row, zone, cards, closed=True, now=now) for row in rows if row[6] != "open"
+    ]
     header = f"<!-- Times are in {getattr(zone, 'key', 'UTC')}. -->\n"
     open_text = "# Open items\n" + header + "".join("\n" + block for block in opened)
     closed_text = "# Closed items\n" + header + "".join("\n" + block for block in closed)
@@ -92,6 +103,7 @@ def block_of(
         lambda each: _live_cards(database, each, now),
         closed=row[6] != "open",
         reader=reader,
+        now=now,
     )
 
 
@@ -315,6 +327,7 @@ def _block(
     *,
     closed: bool = False,
     reader: str | None = None,
+    now: float | None = None,
 ) -> str:
     (
         item_id,
@@ -349,7 +362,12 @@ def _block(
         f"- Whose move: {_MOVE_WORDS.get(waiting_on, waiting_on)}",
         *([] if closed else [f"- Tracking: {tracking}", f"- Next check: {check}"]),
         *([f"- {SOURCES}: {sources}"] if (sources := _sources_line(sources_json)) else []),
-        *(f"- {name}: {value}" for name, value in _kept(database, item_id, zone, cards, reader)),
+        *(
+            f"- {name}: {value}"
+            for name, value in _kept(
+                database, item_id, zone, cards, reader, deadline=deadline, closed=closed, now=now
+            )
+        ),
     ]
     if closed:
         lines.append(f"- Closed: {_day(updated_at, zone)}, {closed_why(status, inactive_reason)}")
@@ -379,9 +397,17 @@ def _sources_line(sources_json: str | None) -> str:
 
 
 def _kept(
-    database: sqlite3.Connection, item_id: str, zone: tzinfo, cards: _Cards, reader: str | None
+    database: sqlite3.Connection,
+    item_id: str,
+    zone: tzinfo,
+    cards: _Cards,
+    reader: str | None,
+    *,
+    deadline: float | None,
+    closed: bool,
+    now: float | None,
 ) -> list[tuple[str, str]]:
-    from atlas.store import open_item_notes, open_item_work
+    from atlas.store import open_item_health, open_item_notes, open_item_work
 
     live = cards(item_id)
     notes = {
@@ -389,12 +415,27 @@ def _kept(
         for kind in ("asked", "told")
     }
     work = open_item_work.of(database, item_id, reader=reader)
-    return [
+
+    def fmt(at: float) -> str:
+        return _when(at, zone)
+
+    entries: list[tuple[str, str]] = [
         ("Live card", _live_card(database, live[0].task_id, zone) if live else "none"),
         ("Decisions asked", notes["asked"]),
         ("Already told", notes["told"]),
-        ("Work so far", work.line(lambda at: _when(at, zone))),
+        ("Work so far", work.line(fmt)),
     ]
+    if steps := open_item_health.steps_line(database, item_id):
+        entries.append(("Steps", steps))
+    if attempts := open_item_health.attempts_line(database, item_id, fmt):
+        entries.append(("Attempts", attempts))
+    if not closed and (
+        attention := open_item_health.attention_line(
+            database, item_id, deadline=deadline, now=now, fmt_when=fmt
+        )
+    ):
+        entries.append(("Attention", attention))
+    return entries
 
 
 def _live_cards(database: sqlite3.Connection, item_id: str, now: float) -> list["Card"]:

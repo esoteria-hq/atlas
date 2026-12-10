@@ -1,0 +1,504 @@
+"""Hybrid semantic and lexical search plus near-duplicate detection for Open items, backed by
+cached float32 vectors in `open_item_embeddings` with graceful lexical fallback."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import math
+import re
+import sqlite3
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import numpy as np
+
+from atlas import config_embeddings, local_embeddings
+from atlas.embedding_models import LocalEmbeddingModel
+from atlas.store import open_items
+from atlas.store.db import transaction
+
+logger = logging.getLogger(__name__)
+
+type Embedder = Callable[[list[str], bool], np.ndarray[Any, Any]]
+type MatchKind = Literal["hybrid", "semantic", "lexical"]
+
+_RRF_K = 60
+_MAX_EMBED_CHARS = 2000
+_CUSTOM_FLOOR = 0.30
+_TOKEN_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_ID_RE = re.compile(r"(?:#\d+|\b[a-z]+-(?:\d+|one|two|three|four|five)\b|\b\d+\b)")
+_STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "for",
+        "from",
+        "get",
+        "has",
+        "have",
+        "in",
+        "is",
+        "it",
+        "its",
+        "of",
+        "on",
+        "or",
+        "our",
+        "out",
+        "still",
+        "that",
+        "the",
+        "their",
+        "them",
+        "this",
+        "to",
+        "up",
+        "was",
+        "we",
+        "with",
+    }
+)
+_SYNONYMS: dict[str, str] = {
+    "agreement": "contract",
+    "msa": "contract",
+    "redline": "contract",
+    "redlines": "contract",
+    "bill": "invoice",
+    "billing": "invoice",
+    "unpaid": "overdue",
+    "late": "overdue",
+    "payment": "pay",
+    "paid": "pay",
+    "wire": "pay",
+    "chase": "followup",
+    "chasing": "followup",
+    "follow": "followup",
+    "followup": "followup",
+    "follow-up": "followup",
+    "ping": "followup",
+    "remind": "followup",
+    "reminder": "followup",
+    "signed": "sign",
+    "signature": "sign",
+    "countersign": "sign",
+    "countersigned": "sign",
+    "countersignature": "sign",
+    "quote": "pricing",
+    "proposal": "pricing",
+    "meeting": "call",
+    "sync": "call",
+    "intro": "call",
+    "pr": "pullrequest",
+    "pull": "pullrequest",
+    "merge": "merged",
+    "retreat": "offsite",
+    "hotel": "venue",
+    "location": "venue",
+    "space": "venue",
+    "catering": "venue",
+    "infosec": "security",
+    "soc2": "security",
+    "compliance": "security",
+    "audit": "security",
+    "questionnaire": "security",
+}
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    item: open_items.Item
+    score: float
+    matched_by: MatchKind
+
+
+@dataclass(frozen=True)
+class NearDuplicate:
+    item: open_items.Item
+    similarity: float
+    reason: Literal["semantic", "lexical"]
+
+
+def _item_embed_text(item: open_items.Item) -> str:
+    people: list[str] = json.loads(item.people_json or "[]")
+    parts = [
+        item.text.strip(),
+        item.done_when.strip(),
+        item.next.strip(),
+        ", ".join(people),
+        item.notes.strip(),
+    ]
+    return " | ".join(part for part in parts if part)[:_MAX_EMBED_CHARS]
+
+
+def _text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
+
+
+def _resolve_embedder(
+    embedder: Embedder | None, model_name: str | None
+) -> tuple[str, float, Embedder] | None:
+    if embedder is not None:
+        return (model_name or "custom", _CUSTOM_FLOOR, embedder)
+    active = config_embeddings.active_embedding_model()
+    if isinstance(active, LocalEmbeddingModel):
+        return (
+            active.id,
+            active.floor,
+            lambda texts, is_query: local_embeddings.embed_local(active, texts, is_query=is_query),
+        )
+    return None
+
+
+def _normalize_vector(vec: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    arr = vec.astype(np.float32, copy=False).reshape(-1)
+    norm = float(np.linalg.norm(arr))
+    if norm > 1e-12:
+        arr = (arr / norm).astype(np.float32, copy=False)
+    return arr
+
+
+def sync_embedding(
+    database: sqlite3.Connection,
+    item: open_items.Item,
+    *,
+    now: float,
+    embedder: Embedder | None = None,
+    model_name: str | None = None,
+) -> bool:
+    """Keep `open_item_embeddings` current for `item`; returns False when embeddings are off."""
+    resolved = _resolve_embedder(embedder, model_name)
+    if resolved is None:
+        return False
+    model_id, _, fn = resolved
+    text = _item_embed_text(item)
+    digest = _text_hash(text)
+    existing = database.execute(
+        "SELECT text_hash,model FROM open_item_embeddings WHERE item_id=?",
+        (item.id,),
+    ).fetchone()
+    if existing is not None and str(existing[0]) == digest and str(existing[1]) == model_id:
+        return True
+    try:
+        matrix = fn([text], False)
+        vec = _normalize_vector(matrix[0])
+    except Exception as error:  # noqa: BLE001 - graceful fallback when embeddings fail
+        logger.warning("Open item embedding failed for %s: %s", item.id, error)
+        return False
+    with transaction(database):
+        database.execute(
+            "INSERT INTO open_item_embeddings"
+            "(item_id,text_hash,model,dimensions,vector,updated_at) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(item_id) DO UPDATE SET "
+            "text_hash=excluded.text_hash,model=excluded.model,dimensions=excluded.dimensions,"
+            "vector=excluded.vector,updated_at=excluded.updated_at",
+            (item.id, digest, model_id, int(vec.size), vec.tobytes(), now),
+        )
+    return True
+
+
+def _load_vectors(
+    database: sqlite3.Connection,
+    candidates: Sequence[open_items.Item],
+    *,
+    model_id: str,
+    fn: Embedder,
+    now: float | None,
+) -> dict[str, np.ndarray[Any, Any]]:
+    rows = database.execute(
+        "SELECT item_id,text_hash,model,dimensions,vector FROM open_item_embeddings WHERE model=?",
+        (model_id,),
+    ).fetchall()
+    cached: dict[str, tuple[str, int, bytes]] = {
+        str(r[0]): (str(r[1]), int(r[3]), bytes(r[4])) for r in rows
+    }
+    vectors: dict[str, np.ndarray[Any, Any]] = {}
+    missing: list[tuple[open_items.Item, str, str]] = []
+    for item in candidates:
+        text = _item_embed_text(item)
+        digest = _text_hash(text)
+        hit = cached.get(item.id)
+        if hit is not None and hit[0] == digest:
+            vec = np.frombuffer(hit[2], dtype=np.float32)
+            if vec.size == hit[1]:
+                vectors[item.id] = _normalize_vector(vec)
+                continue
+        missing.append((item, digest, text))
+    if missing:
+        embedded = fn([text for _, _, text in missing], False)
+        to_save: list[tuple[str, str, str, int, bytes, float]] = []
+        for idx, (item, digest, _) in enumerate(missing):
+            vec = _normalize_vector(embedded[idx])
+            vectors[item.id] = vec
+            stamp = now if now is not None else item.updated_at
+            to_save.append((item.id, digest, model_id, int(vec.size), vec.tobytes(), stamp))
+        with transaction(database):
+            database.executemany(
+                "INSERT INTO open_item_embeddings"
+                "(item_id,text_hash,model,dimensions,vector,updated_at) VALUES(?,?,?,?,?,?) "
+                "ON CONFLICT(item_id) DO UPDATE SET "
+                "text_hash=excluded.text_hash,model=excluded.model,dimensions=excluded.dimensions,"
+                "vector=excluded.vector,updated_at=excluded.updated_at",
+                to_save,
+            )
+    return vectors
+
+
+def _stem(token: str) -> str:
+    mapped = _SYNONYMS.get(token)
+    if mapped is not None:
+        return mapped
+    for suffix in ("ing", "ed", "es", "s"):
+        if len(token) > len(suffix) + 3 and token.endswith(suffix):
+            base = token[: -len(suffix)]
+            return _SYNONYMS.get(base, base)
+    return token
+
+
+def _canonical_tokens(text: str) -> set[str]:
+    tokens: set[str] = set()
+    for raw in _TOKEN_RE.findall(text.lower()):
+        if raw in _STOPWORDS:
+            continue
+        tokens.add(_stem(raw))
+        if "-" in raw:
+            for part in raw.split("-"):
+                if part and part not in _STOPWORDS:
+                    tokens.add(_stem(part))
+    return tokens
+
+
+def _char_ngrams(text: str, n: int = 3) -> Counter[str]:
+    cleaned = " ".join(text.lower().split())
+    if len(cleaned) < n:
+        return Counter([cleaned]) if cleaned else Counter()
+    return Counter(cleaned[i : i + n] for i in range(len(cleaned) - n + 1))
+
+
+def _ngram_cosine(left: str, right: str) -> float:
+    a, b = _char_ngrams(left), _char_ngrams(right)
+    if not a or not b:
+        return 0.0
+    shared = set(a) & set(b)
+    if not shared:
+        return 0.0
+    dot = sum(a[k] * b[k] for k in shared)
+    norm_a = math.sqrt(sum(v * v for v in a.values()))
+    norm_b = math.sqrt(sum(v * v for v in b.values()))
+    return dot / (norm_a * norm_b) if norm_a > 0 and norm_b > 0 else 0.0
+
+
+def _conflicting_ids(left: str, right: str) -> bool:
+    left_ids = set(_ID_RE.findall(left.lower()))
+    right_ids = set(_ID_RE.findall(right.lower()))
+    if not left_ids or not right_ids:
+        return False
+    return left_ids.isdisjoint(right_ids)
+
+
+def _source_keys(refs: Sequence[Mapping[str, Any]]) -> frozenset[tuple[str, str, str]]:
+    return frozenset(
+        (
+            str(ref.get("source", "")),
+            str(ref.get("connection_id", "")),
+            str(ref.get("resource", "")),
+        )
+        for ref in refs
+        if ref.get("source") and ref.get("resource")
+    )
+
+
+def _lexical_rank(
+    query: str, candidates: Sequence[open_items.Item]
+) -> list[tuple[open_items.Item, float]]:
+    q_tokens = _canonical_tokens(query)
+    q_low = query.lower().strip()
+    if not q_low:
+        return []
+    doc_tokens = [(item, _canonical_tokens(_item_embed_text(item))) for item in candidates]
+    doc_freq: Counter[str] = Counter()
+    for _, toks in doc_tokens:
+        for tok in toks:
+            doc_freq[tok] += 1
+    total_docs = max(len(candidates), 1)
+    scored: list[tuple[open_items.Item, float]] = []
+    for item, toks in doc_tokens:
+        haystack = _item_embed_text(item).lower()
+        overlap = q_tokens & toks
+        idf_hit = sum(math.log(1.0 + total_docs / (1.0 + doc_freq[t])) for t in overlap)
+        idf_all = sum(math.log(1.0 + total_docs / (1.0 + doc_freq.get(t, 0))) for t in q_tokens)
+        token_score = (idf_hit / idf_all) if idf_all > 0 else 0.0
+        exact_bonus = 0.35 if q_low in haystack else 0.0
+        ngram = _ngram_cosine(q_low, item.text) * 0.25
+        score = token_score + exact_bonus + ngram
+        if overlap or exact_bonus > 0 or ngram >= 0.12:
+            scored.append((item, score))
+    scored.sort(key=lambda pair: (-pair[1], pair[0].created_at, pair[0].id))
+    return scored
+
+
+def search(
+    database: sqlite3.Connection,
+    query: str,
+    *,
+    limit: int = 5,
+    include_closed: bool = False,
+    now: float | None = None,
+    embedder: Embedder | None = None,
+    model_name: str | None = None,
+) -> list[SearchHit]:
+    """Hybrid semantic + lexical RRF search over Open items with automatic lexical fallback."""
+    cleaned = query.strip()
+    if not cleaned or limit <= 0:
+        return []
+    candidates = _candidate_items(database, include_closed=include_closed)
+    if not candidates:
+        return []
+    lexical = _lexical_rank(cleaned, candidates)
+    semantic: list[tuple[open_items.Item, float]] = []
+    resolved = _resolve_embedder(embedder, model_name)
+    if resolved is not None:
+        model_id, floor, fn = resolved
+        try:
+            vectors = _load_vectors(database, candidates, model_id=model_id, fn=fn, now=now)
+            q_vec = _normalize_vector(fn([cleaned], True)[0])
+            for item in candidates:
+                vec = vectors.get(item.id)
+                if vec is None or vec.shape != q_vec.shape:
+                    continue
+                sim = float(np.dot(q_vec, vec))
+                if sim >= floor:
+                    semantic.append((item, sim))
+            semantic.sort(key=lambda pair: (-pair[1], pair[0].created_at, pair[0].id))
+        except Exception as error:  # noqa: BLE001 - fall back cleanly to lexical search
+            logger.warning("Open item semantic search fell back to lexical: %s", error)
+            semantic = []
+
+    if not semantic:
+        return [
+            SearchHit(item=item, score=score, matched_by="lexical")
+            for item, score in lexical[:limit]
+        ]
+
+    by_id = {item.id: item for item in candidates}
+    lex_rank = {item.id: idx for idx, (item, _) in enumerate(lexical, start=1)}
+    sem_rank = {item.id: idx for idx, (item, _) in enumerate(semantic, start=1)}
+    scores: dict[str, float] = {}
+    for item_id, rank in lex_rank.items():
+        scores[item_id] = scores.get(item_id, 0.0) + 1.0 / (_RRF_K + rank)
+    for item_id, rank in sem_rank.items():
+        scores[item_id] = scores.get(item_id, 0.0) + 1.0 / (_RRF_K + rank)
+    ordered = sorted(
+        scores,
+        key=lambda iid: (-scores[iid], sem_rank.get(iid, 10**9), lex_rank.get(iid, 10**9)),
+    )
+    hits: list[SearchHit] = []
+    for item_id in ordered[:limit]:
+        kind: MatchKind = (
+            "hybrid"
+            if item_id in lex_rank and item_id in sem_rank
+            else "semantic"
+            if item_id in sem_rank
+            else "lexical"
+        )
+        hits.append(SearchHit(item=by_id[item_id], score=scores[item_id], matched_by=kind))
+    return hits
+
+
+def _candidate_items(
+    database: sqlite3.Connection, *, include_closed: bool
+) -> list[open_items.Item]:
+    if not include_closed:
+        return open_items.open_now(database)
+    cols = ",".join(open_items.Item.__dataclass_fields__)
+    rows = database.execute(f"SELECT {cols} FROM open_items ORDER BY created_at,id").fetchall()
+    return [open_items.Item(*row) for row in rows]
+
+
+def find_near_duplicates(
+    database: sqlite3.Connection,
+    *,
+    text: str,
+    done_when: str = "",
+    people: Sequence[str] = (),
+    notes: str = "",
+    source_refs: Sequence[Mapping[str, Any]] = (),
+    separate_from: frozenset[str] = frozenset(),
+    limit: int = 3,
+    semantic_threshold: float = 0.80,
+    lexical_threshold: float = 0.65,
+    embedder: Embedder | None = None,
+    model_name: str | None = None,
+) -> list[NearDuplicate]:
+    """Detect existing open items that are semantic or lexical near-duplicates of a new item."""
+    candidates = [item for item in open_items.open_now(database) if item.id not in separate_from]
+    if not candidates or not text.strip():
+        return []
+    new_sources = _source_keys(source_refs)
+    new_title_tokens = _canonical_tokens(text)
+    new_full = " | ".join(
+        part for part in (text.strip(), done_when.strip(), ", ".join(people), notes.strip()) if part
+    )
+    new_full_tokens = _canonical_tokens(new_full)
+
+    vectors: dict[str, np.ndarray[Any, Any]] = {}
+    q_vec: np.ndarray[Any, Any] | None = None
+    resolved = _resolve_embedder(embedder, model_name)
+    if resolved is not None:
+        model_id, _, fn = resolved
+        try:
+            vectors = _load_vectors(database, candidates, model_id=model_id, fn=fn, now=None)
+            q_vec = _normalize_vector(fn([new_full[:_MAX_EMBED_CHARS]], False)[0])
+        except Exception as error:  # noqa: BLE001 - fall back to lexical duplicate detection
+            logger.warning("Duplicate guard fell back to lexical matching: %s", error)
+            vectors, q_vec = {}, None
+
+    found: list[NearDuplicate] = []
+    for item in candidates:
+        existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
+        if new_sources and existing_sources and new_sources.isdisjoint(existing_sources):
+            continue
+        if _conflicting_ids(text, item.text):
+            continue
+        best_sim = 0.0
+        reason: Literal["semantic", "lexical"] | None = None
+        if (
+            q_vec is not None
+            and (vec := vectors.get(item.id)) is not None
+            and vec.shape == q_vec.shape
+        ):
+            cos = float(np.dot(q_vec, vec))
+            if cos >= semantic_threshold:
+                best_sim = cos
+                reason = "semantic"
+        lex = _lexical_duplicate_score(new_title_tokens, new_full_tokens, item)
+        if lex >= lexical_threshold and lex > best_sim:
+            best_sim = lex
+            reason = "lexical"
+        if reason is not None:
+            found.append(NearDuplicate(item=item, similarity=best_sim, reason=reason))
+    found.sort(key=lambda dup: (-dup.similarity, dup.item.created_at, dup.item.id))
+    return found[:limit]
+
+
+def _lexical_duplicate_score(
+    new_title: set[str], new_full: set[str], item: open_items.Item
+) -> float:
+    old_title = _canonical_tokens(item.text)
+    shared_title = new_title & old_title
+    if len(shared_title) < 2:
+        return 0.0
+    title_jaccard = len(shared_title) / max(len(new_title | old_title), 1)
+    old_full = _canonical_tokens(_item_embed_text(item))
+    shared_full = new_full & old_full
+    full_jaccard = len(shared_full) / max(len(new_full | old_full), 1)
+    return max(title_jaccard, (title_jaccard + full_jaccard) / 2.0)

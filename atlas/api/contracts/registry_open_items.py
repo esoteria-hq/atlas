@@ -1,6 +1,11 @@
 """Open items: the RPC descriptor of listing them."""
 
-from atlas.api.contracts.open_items import OpenItemListParams, OpenItemListResult
+from atlas.api.contracts.open_items import (
+    OpenItemListParams,
+    OpenItemListResult,
+    OpenItemSearchParams,
+    OpenItemSearchResult,
+)
 from atlas.api.contracts.registry_types import MethodContract
 
 OPEN_ITEM_LIST = MethodContract(
@@ -13,4 +18,12 @@ OPEN_ITEM_LIST = MethodContract(
     " and with an area, only that area's.",
 )
 
-OPEN_ITEM_METHODS = (OPEN_ITEM_LIST,)
+OPEN_ITEM_SEARCH = MethodContract(
+    "open_item.search",
+    OpenItemSearchParams,
+    OpenItemSearchResult,
+    "Find open items matching a paraphrased or keyword query via hybrid semantic and lexical"
+    " search.",
+)
+
+OPEN_ITEM_METHODS = (OPEN_ITEM_LIST, OPEN_ITEM_SEARCH)
