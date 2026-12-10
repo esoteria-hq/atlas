@@ -23,7 +23,9 @@ class _NeverValidatingSessionManager:
 
 class _TargetInfoNamespace:
     async def getTargetInfo(self, params: dict[str, Any]) -> dict[str, Any]:
-        return {"targetInfo": {"targetId": params["targetId"], "type": "iframe"}}
+        target_id = str(params["targetId"])
+        kind = "iframe" if "iframe" in target_id else "page"
+        return {"targetInfo": {"targetId": target_id, "type": kind}}
 
 
 class _FakeSend:
@@ -79,6 +81,8 @@ def test_focused_and_main_targets_keep_attach_seconds_and_raise_page_stuck(
     async def exercise() -> None:
         with pytest.raises(PageStuck):
             await session.get_or_create_cdp_session("new-page-target", focus=True)
+        with pytest.raises(PageStuck):
+            await session.get_or_create_cdp_session("new-page-target", focus=False)
         with pytest.raises(PageStuck):
             await session.get_or_create_cdp_session("main-page-target", focus=False)
 

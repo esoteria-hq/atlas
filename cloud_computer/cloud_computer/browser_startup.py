@@ -186,14 +186,14 @@ class ReadySession(BrowserSession):
         self, target_id: TargetID | None = None, focus: bool = True
     ) -> CDPSession:
         if target_id is not None and self.session_manager is not None:
-            non_focus = not focus and target_id != self.agent_focus_target_id
-            wait = _IFRAME_ATTACH_SECONDS if non_focus else _ATTACH_SECONDS
+            started = time.monotonic()
+            iframe = False
             try:
-                async with asyncio.timeout(wait):
+                async with asyncio.timeout(_ATTACH_SECONDS):
                     while not await self.session_manager.validate_session(target_id):
                         # Readiness: docs/adr/2026-10-18-wait-for-browser-attachment.md.
                         try:
-                            await self.cdp_client.send.Target.getTargetInfo(
+                            info = await self.cdp_client.send.Target.getTargetInfo(
                                 params={"targetId": target_id}
                             )
                         except RuntimeError as error:
@@ -202,11 +202,23 @@ class ReadySession(BrowserSession):
                                     f"Target {target_id} detached before session lookup."
                                 ) from None
                             raise
+                        if (
+                            not focus
+                            and target_id != self.agent_focus_target_id
+                            and info.get("targetInfo", {}).get("type") == "iframe"
+                        ):
+                            iframe = True
+                            if time.monotonic() - started >= _IFRAME_ATTACH_SECONDS:
+                                raise ValueError(
+                                    f"Target {target_id} did not finish attaching within "
+                                    f"{_IFRAME_ATTACH_SECONDS:g} seconds."
+                                )
                         await asyncio.sleep(0.05)
             except TimeoutError:
-                if non_focus:
+                if iframe:
                     raise ValueError(
-                        f"Target {target_id} did not finish attaching within {wait:g} seconds."
+                        f"Target {target_id} did not finish attaching within "
+                        f"{_ATTACH_SECONDS:g} seconds."
                     ) from None
                 raise PageStuck(
                     "Chrome did not finish attaching the page within "
