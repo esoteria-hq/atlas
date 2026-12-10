@@ -38,6 +38,9 @@
   overflow: hidden;
   background: var(--color-ink);
 }
+:root[data-theme="dark"] .screen-view {
+  background: var(--color-paper);
+}
 .screen-hidden {
   position: absolute;
   top: 12px;

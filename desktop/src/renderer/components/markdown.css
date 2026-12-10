@@ -76,16 +76,34 @@
   .markdown pre {
     padding: 12px 14px;
     border-radius: var(--radius-paper);
-    background: var(--color-paper-2);
+    background: var(--color-paper);
     box-shadow: inset 0 0 0 1px var(--color-hair-2);
     overflow: auto;
   }
-  [data-message="atlas"] .markdown code {
+  [data-message="atlas"] .markdown pre {
+    background: var(--color-paper-2);
+  }
+  [data-message="atlas"] .markdown :not(pre) > code {
     background: var(--color-paper-2);
   }
   .markdown pre code {
     padding: 0;
     background: none;
+  }
+  :root[data-theme="dark"] .markdown pre,
+  :root[data-theme="dark"] [data-message="atlas"] .markdown pre {
+    background: var(--color-well);
+    box-shadow: inset 0 0 0 1px var(--color-hair);
+  }
+  :root[data-theme="dark"] [data-message="atlas"] .markdown :not(pre) > code {
+    background: var(--color-paper-3);
+  }
+  :root[data-theme="dark"] .markdown-copy {
+    background: var(--color-paper-2);
+  }
+  :root[data-theme="dark"] .markdown-copy:hover,
+  :root[data-theme="dark"] .markdown-copy:focus-visible {
+    background: var(--color-paper-3);
   }
   .markdown a {
     color: var(--color-ink);

@@ -54,6 +54,7 @@ const THEME_OPTIONS: readonly { value: ThemeChoice; label: string }[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
+  { value: "obsidian", label: "Obsidian" },
 ];
 
 function Appearance() {

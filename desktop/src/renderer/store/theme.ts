@@ -1,26 +1,32 @@
-// Appearance theme (System, Light, Dark): owned by localStorage key "atlas.appearance.theme"
-// (stored-values.json), synced to :root[data-theme] and reactive via nanostores.
+// Appearance theme (System, Light, Dark, Obsidian): owned by localStorage key
+// "atlas.appearance.theme" (stored-values.json), synced to :root[data-theme] and
+// :root[data-theme-variant], and reactive via nanostores.
 import { useStore } from "@nanostores/react";
 import { atom } from "nanostores";
 import { holdKept, keep, readKept } from "./kept";
 
-export type ThemeChoice = "system" | "light" | "dark";
+export type ThemeChoice = "system" | "light" | "dark" | "obsidian";
+type ResolvedAppearance = "light" | "dark" | "obsidian";
 export type ResolvedTheme = "light" | "dark";
 
 const THEME_KEY = "atlas.appearance.theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function isThemeChoice(value: string | null): value is ThemeChoice {
-  return value === "system" || value === "light" || value === "dark";
+  return value === "system" || value === "light" || value === "dark" || value === "obsidian";
 }
 
 function systemPrefersDark(): boolean {
   return typeof matchMedia === "function" && matchMedia(DARK_QUERY).matches;
 }
 
-function resolveTheme(choice: ThemeChoice): ResolvedTheme {
-  if (choice === "light" || choice === "dark") return choice;
-  return systemPrefersDark() ? "dark" : "light";
+function resolveAppearance(choice: ThemeChoice): ResolvedAppearance {
+  if (choice === "system") return systemPrefersDark() ? "dark" : "light";
+  return choice;
+}
+
+function themePolarity(appearance: ResolvedAppearance): ResolvedTheme {
+  return appearance === "light" ? "light" : "dark";
 }
 
 function readInitialChoice(): ThemeChoice {
@@ -29,20 +35,24 @@ function readInitialChoice(): ThemeChoice {
 }
 
 export const $themeChoice = atom<ThemeChoice>(readInitialChoice());
-export const $resolvedTheme = atom<ResolvedTheme>(resolveTheme($themeChoice.get()));
+export const $resolvedTheme = atom<ResolvedTheme>(
+  themePolarity(resolveAppearance($themeChoice.get())),
+);
 
 let listening = false;
 
-function writeToDom(resolved: ResolvedTheme): void {
-  if (typeof document !== "undefined") {
-    document.documentElement.dataset.theme = resolved;
-  }
+function writeToDom(appearance: ResolvedAppearance): void {
+  if (typeof document === "undefined") return;
+  const { dataset } = document.documentElement;
+  dataset.theme = themePolarity(appearance);
+  if (appearance === "obsidian") dataset.themeVariant = "obsidian";
+  else delete dataset.themeVariant;
 }
 
 function syncFromCurrent(): void {
-  const resolved = resolveTheme($themeChoice.get());
-  $resolvedTheme.set(resolved);
-  writeToDom(resolved);
+  const appearance = resolveAppearance($themeChoice.get());
+  $resolvedTheme.set(themePolarity(appearance));
+  writeToDom(appearance);
 }
 
 /** Apply the persisted theme immediately before React mounts and watch OS dark-mode changes. */

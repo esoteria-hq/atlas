@@ -262,7 +262,7 @@ function Answer({
   };
   return (
     <div className="flex flex-col gap-3">
-      <div className="max-w-[80%] self-end rounded-[14px_14px_4px_14px] bg-ink px-3.5 py-[9px] text-body leading-[1.45] whitespace-pre-wrap text-paper-2 [overflow-wrap:anywhere] selection:bg-paper-2 selection:text-ink">
+      <div className="max-w-[80%] self-end rounded-[14px_14px_4px_14px] bg-bubble-user px-3.5 py-[9px] text-body leading-[1.45] whitespace-pre-wrap text-bubble-user-ink shadow-[inset_0_0_0_1px_var(--color-bubble-user-edge)] [overflow-wrap:anywhere] selection:bg-bubble-user-ink selection:text-bubble-user">
         {ask.question}
       </div>
       <div className="flex min-w-0 flex-col gap-2">

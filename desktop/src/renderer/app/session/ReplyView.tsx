@@ -307,7 +307,7 @@ function SentMessageView({
         {said && (
           <div
             data-message="atlas"
-            className="flex min-w-0 flex-col gap-2 rounded-[16px_16px_16px_6px] bg-paper-3 px-3.5 py-2.5"
+            className="flex min-w-0 flex-col gap-2 rounded-[16px_16px_16px_6px] bg-bubble-atlas px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--color-bubble-atlas-edge)]"
           >
             {said}
           </div>

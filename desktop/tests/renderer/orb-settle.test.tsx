@@ -94,6 +94,10 @@ describe("the orb while Atlas is behind another app", () => {
     frames(100);
     expect(lastFill).toContain("rgba(237,235,240,");
 
+    act(() => setTheme("obsidian"));
+    frames(100);
+    expect(lastFill).toContain("rgba(237,235,240,");
+
     act(() => setTheme("light"));
     frames(100);
     expect(lastFill).toContain("rgba(18,17,23,");
