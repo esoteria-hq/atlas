@@ -15,6 +15,7 @@ import openai
 from pydantic import SecretStr
 
 from atlas import config
+from atlas.harness import subscription_choice
 from atlas.harness.compressed_http import llm_http_client
 from atlas.harness.fast_side_calls import is_fast_side_call
 from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
@@ -87,7 +88,7 @@ class OwnKeyRoute:
 
 
 type Checked = Literal["works", "refused", "unreached"]
-type _Slot = Literal["primary", "background", "subagent"]
+type _Slot = Literal["primary", "background", "subagent", "side"]
 
 
 async def check_key(chosen: Provider, key: SecretStr) -> Checked:
@@ -171,7 +172,9 @@ class OwnModel:
                         )
                 if self._made is not None and self._made[0] == made:
                     return self._made[1]
-        if self._slot == "background":
+        if self._slot == "background" or (
+            self._slot == "side" and subscription_choice.chosen(self._database) is not None
+        ):
             bg = model_keys.saved_background(self._database)
             if bg is not None and bg.refused_at is None:
                 made = ("background", bg.provider, bg.model, bg.saved_at)

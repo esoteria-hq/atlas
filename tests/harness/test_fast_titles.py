@@ -43,6 +43,7 @@ from atlas.store.db import connect
 from atlas.store.sessions import Message
 from tests.fakes.fake_claude import FakeClaude, claude_program
 from tests.fakes.fake_codex import FakeCodex, codex_program
+from tests.waits import HANG_GUARD
 
 
 def _json_body(request: httpx2.Request) -> dict[str, Any]:
@@ -198,7 +199,7 @@ def test_claude_pool_uses_haiku_warm_slot_and_nonblocking_close(
                 side_pool=pool,
             )
             req = title_request("Check unread emails", "none")
-            reply = await asyncio.wait_for(transport.reply(req), timeout=1.0)
+            reply = await asyncio.wait_for(transport.reply(req), timeout=HANG_GUARD)
             assert reply.text == '{"title": "Unread emails"}'
             assert opened_models[0] == CLAUDE_FAST_MODEL
 

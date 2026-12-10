@@ -92,7 +92,7 @@ class _WarmCodex:
     used_at: float
 
 
-def sign_in_key(sign_in: ClaudeSignIn) -> str:
+def _sign_in_key(sign_in: ClaudeSignIn) -> str:
     if isinstance(sign_in, SecretStr):
         digest = hashlib.sha256(sign_in.get_secret_value().encode("utf-8")).hexdigest()
         return f"token:{digest}"
@@ -112,7 +112,7 @@ def claude_slot_key(
     schema_str = None if schema is None else json.dumps(schema, sort_keys=True)
     return ClaudeSlotKey(
         claude=claude,
-        sign_in_key=sign_in_key(sign_in),
+        sign_in_key=_sign_in_key(sign_in),
         model=model,
         effort=effort,
         instructions_sha256=instructions_sha,

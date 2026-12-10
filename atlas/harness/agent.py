@@ -184,7 +184,6 @@ class Agent:
             profile=profile,
             database=connection,
             clock=clock,
-            background=True,
             side_pool=self._side_pool,
         )
         self._titler = Titler(
