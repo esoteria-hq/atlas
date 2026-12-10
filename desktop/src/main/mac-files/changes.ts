@@ -1,6 +1,7 @@
 // Changing files on this Mac for chat (files.change, files.write), at the user's request: nothing
 // is overwritten without going to the Trash first, so every change can be undone from Finder
 // (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md; allow-word: rep).
+import { createHash, randomBytes } from "node:crypto";
 import type { Dirent } from "node:fs";
 import {
   appendFile,
@@ -9,6 +10,7 @@ import {
   lstat,
   mkdir,
   readdir,
+  readFile,
   rename,
   rm,
   stat,
@@ -19,6 +21,8 @@ import { basename, dirname, extname, join } from "node:path";
 import type {
   FilesChangeParams,
   FilesChangeResult,
+  FilesPatchParams,
+  FilesPatchResult,
   FilesWriteParams,
   FilesWriteResult,
 } from "../../contract/generated";
@@ -55,11 +59,124 @@ const MOST_LOOKED = 100_000;
 export function macFileChanges(
   ports: AnywherePorts,
   mostLooked = MOST_LOOKED,
-): Pick<DeviceHandlers, "files.change" | "files.write"> {
+): Pick<DeviceHandlers, "files.change" | "files.write" | "files.patch"> {
   return {
     "files.change": (params) => change(ports, params, mostLooked),
     "files.write": (params) => write(ports, params, mostLooked),
+    "files.patch": (params) => patch(ports, params, mostLooked),
   };
+}
+
+const MOST_PATCH_BYTES = 10 * 1024 * 1024;
+
+async function patch(
+  ports: AnywherePorts,
+  params: FilesPatchParams,
+  mostLooked: number,
+): Promise<FilesPatchResult> {
+  if (!params.old_string) {
+    throw new DeviceRefused("bad_request", "old_string must not be empty.");
+  }
+  const place = places(ports);
+  const file = await place.resolve(params.path);
+  changeable(ports, fixedPlaces(ports), file.real);
+  const targetWhy = await whyLeftAsIs(place, file.real, mostLooked);
+  if (targetWhy) throw refusal(targetWhy, file.shown, mostLooked);
+  const info = await stat(file.real);
+  if (!info.isFile()) throw new DeviceRefused("bad_request", `${file.shown} isn't a file.`);
+  if (info.size > MOST_PATCH_BYTES) {
+    throw new DeviceRefused("bad_request", `${file.shown} is too large to patch in place.`);
+  }
+  const raw = await readFile(file.real);
+  const currentHash = createHash("sha256").update(raw).digest("hex");
+  if (
+    params.fingerprint !== null &&
+    params.fingerprint !== undefined &&
+    params.fingerprint !== currentHash
+  ) {
+    throw new DeviceRefused("changed", `${file.shown} changed since Atlas read it.`);
+  }
+  const text = raw.toString("utf8");
+  const { updated, replaced } = applyReplacement(
+    text,
+    params.old_string,
+    params.new_string,
+    params.replace_all,
+    file.shown,
+  );
+  const token = randomBytes(8).toString("hex");
+  const partial = join(dirname(file.real), `.${basename(file.real)}.${token}.atlas-partial`);
+  await writeFile(partial, updated, "utf8");
+  try {
+    await ports.trash(file.real);
+    await link(partial, file.real);
+  } finally {
+    await unlink(partial).catch(() => undefined);
+  }
+  return {
+    path: file.shown,
+    replaced,
+    diff: simpleDiff(file.shown, params.old_string, params.new_string),
+    trashed: [file.shown],
+  };
+}
+
+function applyReplacement(
+  text: string,
+  oldString: string,
+  newString: string,
+  replaceAll: boolean,
+  shown: string,
+): { updated: string; replaced: number } {
+  const parts = text.split(oldString);
+  const exactCount = parts.length - 1;
+  if (exactCount === 1 || (exactCount > 1 && replaceAll)) {
+    return { updated: parts.join(newString), replaced: exactCount };
+  }
+  if (exactCount > 1) {
+    throw new DeviceRefused(
+      "bad_request",
+      `old_string matched ${exactCount} places in ${shown}: add more context or set replace_all.`,
+    );
+  }
+  const sourceLines = text.split("\n");
+  const oldLines = oldString.split("\n").map((line) => line.trimEnd());
+  const matches: number[] = [];
+  for (let i = 0; i <= sourceLines.length - oldLines.length; i += 1) {
+    let ok = true;
+    for (let j = 0; j < oldLines.length; j += 1) {
+      if ((sourceLines[i + j] ?? "").trimEnd() !== oldLines[j]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) matches.push(i);
+  }
+  if (matches.length === 0) {
+    throw new DeviceRefused("bad_request", `old_string wasn't found in ${shown}.`);
+  }
+  if (matches.length > 1 && !replaceAll) {
+    throw new DeviceRefused(
+      "bad_request",
+      `old_string matched ${matches.length} places in ${shown}: add more context or set replace_all.`,
+    );
+  }
+  const replacementLines = newString.split("\n");
+  const out: string[] = [];
+  let cursor = 0;
+  for (const start of matches) {
+    if (start < cursor) continue;
+    out.push(...sourceLines.slice(cursor, start), ...replacementLines);
+    cursor = start + oldLines.length;
+  }
+  out.push(...sourceLines.slice(cursor));
+  return { updated: out.join("\n"), replaced: matches.length };
+}
+
+function simpleDiff(shown: string, oldString: string, newString: string): string {
+  const removed = oldString.split("\n").map((line) => `-${line}`);
+  const added = newString.split("\n").map((line) => `+${line}`);
+  return [`--- ${shown}`, `+++ ${shown}`, ...removed, ...added].join("\n");
 }
 
 async function write(

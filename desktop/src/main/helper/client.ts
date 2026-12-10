@@ -3,7 +3,7 @@
 import { StringDecoder } from "node:string_decoder";
 import { errorCode, isFiniteNumber, isRecord, readJson } from "../../shared/narrow";
 import { doublingWait } from "../../shared/redial";
-import type { FocusEvent, HelperReply, KeyEvent } from "./protocol";
+import type { FocusEvent, HelperReply, KeyEvent, ScreenInputEvent } from "./protocol";
 
 /** The slice of a child process the client uses; Node's ChildProcess fits. */
 export interface HelperChild {
@@ -18,6 +18,8 @@ export interface HelperClientOptions {
   onKeyEvent: (event: KeyEvent) => void;
   /** The focus events `watch-focus` turns on (Glances). */
   onFocusEvent?: (event: FocusEvent) => void;
+  /** Physical mouse/keyboard events `watch-screen-input` turns on (Full-screen control). */
+  onScreenInputEvent?: (event: ScreenInputEvent) => void;
   /** A helper that had spoken went: a key it held down will never come up. */
   onInterrupted?(): void;
   /** True on platforms without a native helper (Linux outside verify runs): never spawns or
@@ -63,6 +65,7 @@ export class HelperClient {
   private keysArmedNow = false;
   private keysSuspended = false;
   private focusWatched = false;
+  private screenInputWatched = false;
   private restarts = 0;
   private stopped = false;
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
@@ -102,6 +105,8 @@ export class HelperClient {
       });
     }
     if (this.focusWatched) this.send({ cmd: "watch-focus", on: true }, () => undefined);
+    if (this.screenInputWatched)
+      this.send({ cmd: "watch-screen-input", on: true }, () => undefined);
   }
 
   /** Whether `keys` is armed in a running helper: its tap hears the keys now. */
@@ -131,6 +136,8 @@ export class HelperClient {
       this.keysSuspended = request.on;
     if (request.cmd === "watch-focus" && typeof request.on === "boolean")
       this.focusWatched = request.on;
+    if (request.cmd === "watch-screen-input" && typeof request.on === "boolean")
+      this.screenInputWatched = request.on;
     return new Promise((resolve) =>
       this.send(request, (reply) => {
         if (reply.ok) this.restarts = 0;
@@ -198,6 +205,10 @@ export class HelperClient {
   }
 
   private message(message: HelperReply | HelperEvent): void {
+    if (isScreenInputEvent(message)) {
+      this.options.onScreenInputEvent?.(message);
+      return;
+    }
     if (isFocusEvent(message)) {
       this.options.onFocusEvent?.(message);
       return;
@@ -219,7 +230,11 @@ export function cannotRun(error: unknown): boolean {
   return code === "ENOENT" || code === "EACCES";
 }
 
-type HelperEvent = KeyEvent | FocusEvent;
+type HelperEvent = KeyEvent | FocusEvent | ScreenInputEvent;
+
+function isScreenInputEvent(message: HelperReply | HelperEvent): message is ScreenInputEvent {
+  return !("ok" in message) && message.event === "screen.input";
+}
 
 function isFocusEvent(message: HelperReply | HelperEvent): message is FocusEvent {
   return (
@@ -236,7 +251,8 @@ function isKeyEvent(message: HelperReply | HelperEvent): message is KeyEvent {
 function parse(line: string): HelperReply | HelperEvent | undefined {
   const value = readJson(line);
   if (!isRecord(value)) return undefined;
-  if ("event" in value && !("ok" in value)) return focusEvent(value) ?? keyEvent(value);
+  if ("event" in value && !("ok" in value))
+    return screenInputEvent(value) ?? focusEvent(value) ?? keyEvent(value);
   if (value.ok === true) return { ...value, ok: true };
   return { ok: false, error: typeof value.error === "string" ? value.error : "helper_bad_reply" };
 }
@@ -261,6 +277,33 @@ function keyEvent(line: Record<string, unknown>): KeyEvent | undefined {
     default:
       return undefined;
   }
+}
+
+function screenInputEvent(line: Record<string, unknown>): ScreenInputEvent | undefined {
+  if (line.event !== "screen.input") return undefined;
+  const synthetic = line.synthetic === true ? true : undefined;
+  if (
+    (line.kind === "move" || line.kind === "click") &&
+    typeof line.x === "number" &&
+    typeof line.y === "number"
+  ) {
+    return {
+      event: "screen.input",
+      kind: line.kind,
+      x: line.x,
+      y: line.y,
+      ...(synthetic ? { synthetic } : {}),
+    };
+  }
+  if (line.kind === "key") {
+    return {
+      event: "screen.input",
+      kind: "key",
+      ...(typeof line.key === "string" ? { key: line.key } : {}),
+      ...(synthetic ? { synthetic } : {}),
+    };
+  }
+  return undefined;
 }
 
 function focusEvent(line: Record<string, unknown>): FocusEvent | undefined {

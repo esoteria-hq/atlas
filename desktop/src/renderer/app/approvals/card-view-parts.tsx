@@ -36,6 +36,7 @@ export const ICON: Record<ApprovalCard["kind"], IconName> = {
   "rule.change": "shield",
   "auto_review.action": "shield",
   "mac_app.use": "computer",
+  "screen_control.lease": "computer",
   "skill.save": "book",
   "lessons.offer": "spark",
 };
@@ -87,6 +88,10 @@ export function sourceOf(card: ApprovalCard): { source?: string; kind: string } 
         : { kind: "Auto Review" };
     case "mac_app.use":
       return card.account ? { source: card.account, kind: "" } : { kind: "" };
+    case "screen_control.lease":
+      return body.screen_control.device_name
+        ? { source: body.screen_control.device_name, kind: "Full-screen control" }
+        : { kind: "Full-screen control" };
     case "skill.save":
       return { kind: "Skill" };
     case "lessons.offer":

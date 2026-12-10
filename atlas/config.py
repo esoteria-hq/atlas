@@ -70,7 +70,6 @@ import logging
 import math
 import os
 import re
-import tempfile
 import zoneinfo
 from dataclasses import dataclass
 from datetime import datetime
@@ -78,7 +77,6 @@ from datetime import time as clock_time
 from pathlib import Path
 from typing import Any, Literal, cast
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from atlas import paths, time_zones
@@ -109,7 +107,7 @@ from atlas.config_supplies import price_list as price_list
 from atlas.config_supplies import reddit_access as reddit_access
 from atlas.config_supplies import research_rate as research_rate
 from atlas.config_supplies import youtube_quota as youtube_quota
-from atlas.config_text import one_line, replace_setting
+from atlas.config_text import one_line, replace_file, write_setting
 from atlas.config_voice import SpeechToTextConfig as SpeechToTextConfig
 from atlas.config_voice import speech_to_text as speech_to_text
 from atlas.config_voice import voice_keyterms as voice_keyterms
@@ -494,14 +492,20 @@ def save_line(name: str, value: str) -> None:
     Other settings and comments stay as written; the file is replaced atomically only on change.
     A setting that would leave the file unreadable is refused (ValueError), and nothing written:
     every read of the settings would fail after it."""
-    path = paths.config_file()
-    text = path.read_text() if path.is_file() else ""
-    try:
-        updated = replace_setting(text, name, value)
-    except yaml.YAMLError as error:
-        raise ValueError(f"config.yaml's {name} wasn't saved: it can't be read back.") from error
-    if updated != text:
-        _replace_file(path, updated)
+    write_setting(paths.config_file(), name, value)
+
+
+def save_files_whole_disk(*, enabled: bool) -> None:
+    """Save `files.whole_disk` in config.yaml, preserving existing `files:` folder settings."""
+    raw = _load(paths.config_file()).get("files")
+    if raw is False and not enabled:
+        return
+    base: dict[str, object] = (
+        {"desktop": False, "documents": False, "downloads": False}
+        if raw is False
+        else (dict(cast(dict[str, object], raw)) if isinstance(raw, dict) else {})
+    )
+    save_value("files", {**base, "whole_disk": enabled})
 
 
 def save_speech_model(model_id: str) -> None:
@@ -564,14 +568,7 @@ def save_calendar_connection(connection_id: str) -> None:
         else (text + ("\n" if text and not text.endswith("\n") else "") + line + "\n")
     )
     if updated != text:
-        _replace_file(path, updated)
-
-
-def _replace_file(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as temporary:
-        temporary.write(text)
-    Path(temporary.name).replace(path)
+        replace_file(path, updated)
 
 
 _UNITS = {"s": 1.0, "m": 60.0, "h": 3600.0}

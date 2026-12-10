@@ -325,7 +325,7 @@ async def test_files_read_keeps_to_the_folders_switched_on(files: EngineFiles, h
 
 async def test_an_ask_files_does_not_answer_here_is_refused(files: EngineFiles) -> None:
     with pytest.raises(Refused) as refused:
-        await files.ask("files.write", {"path": "~/Documents/x.md"})
+        await files.ask("files.open", {"path": "~/Documents/x.md", "how": "app"})
 
     assert refused.value.code == "bad_request"
 
@@ -447,3 +447,111 @@ async def test_a_junction_from_documents_into_appdata_is_never_listed_or_read(
             "files.read", {"path": "~/Documents/protect/key.txt", "fingerprint": None, "offset": 0}
         )
     assert refused.value.code == "off_limits"
+
+
+async def test_whole_disk_chat_reads_outside_wiki_folders_only_when_opted_in(
+    files: EngineFiles, home: Path
+) -> None:
+    put(home, "work/project.md", "secret project plan")
+    put(home, "Downloads/invoice.pdf", b"%PDF")
+    config("files:\n  downloads: off\n")
+
+    # Even with whole_disk=True in params, refused until config.yaml opts in.
+    with pytest.raises(Refused) as refused:
+        await files.ask(
+            "files.read",
+            {"path": "~/work/project.md", "fingerprint": None, "offset": 0, "whole_disk": True},
+        )
+    assert refused.value.code == "bad_request"
+
+    config("files:\n  downloads: off\n  whole_disk: true\n")
+
+    # Background / non-whole_disk request still stays confined.
+    with pytest.raises(Refused) as refused:
+        await files.ask(
+            "files.read", {"path": "~/work/project.md", "fingerprint": None, "offset": 0}
+        )
+    assert refused.value.code == "bad_request"
+
+    # files.changed and files.scope always remain confined to enabled Wiki folders.
+    assert listed(await changed(files)) == []
+    scoped = await files.ask("files.scope", {"path": "~/work/project.md", "folder": False})
+    assert scoped["eligible"] is False
+
+    # Chat whole_disk=True reads outside Wiki folders and in switched-off Wiki folders.
+    got = await files.ask(
+        "files.read",
+        {"path": "~/work/project.md", "fingerprint": None, "offset": 0, "whole_disk": True},
+    )
+    assert base64.b64decode(got["data"]) == b"secret project plan"
+    got_dl = await files.ask(
+        "files.read",
+        {"path": "~/Downloads/invoice.pdf", "fingerprint": None, "offset": 0, "whole_disk": True},
+    )
+    assert base64.b64decode(got_dl["data"]) == b"%PDF"
+
+
+async def test_whole_disk_chat_still_blocks_secrets_and_standin_escapes(
+    home: Path, tmp_path: Path
+) -> None:
+    real_home = tmp_path / "real_home"
+    put(real_home, "Documents/private.md", "real account")
+    put(home, ".ssh/id_rsa", "PRIVATE")
+    put(home, "work/.env", "TOKEN=1")
+    put(home, "work/ok.md", "ok")
+    (home / "work/escape.md").symlink_to(real_home / "Documents/private.md")
+    config("files:\n  whole_disk: true\n")
+    files = EngineFiles("linux", home, name="Framework", account_home=real_home)
+
+    got = await files.ask(
+        "files.read",
+        {"path": "~/work/ok.md", "fingerprint": None, "offset": 0, "whole_disk": True},
+    )
+    assert base64.b64decode(got["data"]) == b"ok"
+
+    for blocked in (
+        "~/.ssh/id_rsa",
+        "~/work/.env",
+        "~/work/escape.md",
+        str(real_home / "Documents/private.md"),
+    ):
+        with pytest.raises(Refused) as refused:
+            await files.ask(
+                "files.read",
+                {"path": blocked, "fingerprint": None, "offset": 0, "whole_disk": True},
+            )
+        assert refused.value.code == "off_limits", blocked
+
+
+def test_save_files_whole_disk_preserves_existing_folder_switches() -> None:
+    from atlas import config as atlas_config
+    from atlas.devices import local_folders
+
+    config("files: false\n")
+    assert local_folders.whole_disk_enabled() is False
+
+    # Saving False when files: false keeps files: false.
+    atlas_config.save_files_whole_disk(enabled=False)
+    assert local_folders.whole_disk_enabled() is False
+
+    # Saving True when files: false preserves desktop/documents/downloads: False.
+    atlas_config.save_files_whole_disk(enabled=True)
+    assert local_folders.whole_disk_enabled() is True
+    saved = atlas_config.setting("files")
+    assert isinstance(saved, dict)
+    assert saved["desktop"] is False
+    assert saved["documents"] is False
+    assert saved["downloads"] is False
+    assert saved["whole_disk"] is True
+
+    # Preserves custom settings like home and downloads: false when toggling back off.
+    config("files:\n  home: /tmp/custom\n  downloads: false\n")
+    atlas_config.save_files_whole_disk(enabled=True)
+    saved = atlas_config.setting("files")
+    assert saved == {"home": "/tmp/custom", "downloads": False, "whole_disk": True}
+    atlas_config.save_files_whole_disk(enabled=False)
+    assert atlas_config.setting("files") == {
+        "home": "/tmp/custom",
+        "downloads": False,
+        "whole_disk": False,
+    }

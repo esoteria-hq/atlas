@@ -2,7 +2,7 @@
 import Foundation
 
 enum Commands {
-    private static let offMain = AppCommands.names.union(["window-text", "clock"])
+    private static let offMain = AppCommands.names.union(ScreenCommands.names.subtracting(["watch-screen-input"])).union(["window-text", "clock"])
 
     static func runsOffMain(_ line: String) -> Bool {
         let request = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any]
@@ -104,6 +104,7 @@ enum Commands {
             guard let handles = request["handles"] as? [String] else { return failure("bad_request") }
             return ContactsBook.resolve(handles)
         case _ where AppCommands.names.contains(cmd): return AppCommands.handle(cmd, request)
+        case _ where ScreenCommands.names.contains(cmd): return ScreenCommands.handle(cmd, request)
         default: return failure("unknown_command")
         }
     }

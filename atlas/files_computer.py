@@ -26,18 +26,27 @@ class FilesComputers:
     """The computers whose files Files reads: the one the engine's own Device reads, by its
     platform (None: it reads none), and whether a Mac app answers for a Mac's (remembered with
     Files on, awake or asleep); whether a Mac app runs Shell's commands (remembered with Commands
-    on); whether a Windows app is remembered, whatever is switched on there; and whether a Linux
-    app runs Shell's commands (remembered with Commands on), which takes coding jobs as a Mac's
-    does."""
+    on); whether a Mac app is remembered, whatever is switched on there; whether a Windows app is
+    remembered, whatever is switched on there; whether a Linux app is remembered, whatever is
+    switched on there; and whether a Linux app runs Shell's commands (remembered with Commands
+    on), which takes coding jobs as a Mac's does."""
 
     engine: str | None = None
     mac: bool = True
     commands: bool = True
+    mac_app: bool = False
     windows_app: bool = False
     linux_commands: bool = False
+    linux_app: bool = False
 
 
 _computers = FilesComputers()
+
+
+def set_computers(computers: FilesComputers) -> None:
+    """Record the full set of computers Files, Commands, and Apps reach."""
+    global _computers
+    _computers = computers
 
 
 def engine_reads_on(
@@ -53,9 +62,14 @@ def engine_reads_on(
     `mac_commands`: a Mac app runs Shell's commands there. `beside_a_windows_app`: a Windows app
     is remembered on the device line. `linux_commands`: a Linux app is remembered with Commands
     on."""
-    global _computers
-    _computers = FilesComputers(
-        platform, beside_a_mac, mac_commands, beside_a_windows_app, linux_commands
+    set_computers(
+        FilesComputers(
+            engine=platform,
+            mac=beside_a_mac,
+            commands=mac_commands,
+            windows_app=beside_a_windows_app,
+            linux_commands=linux_commands,
+        )
     )
 
 
@@ -70,17 +84,19 @@ def on_a_mac() -> bool:
 
 
 def an_app_records_glances() -> bool:
-    """Whether an app that records Glances is the user's: a Mac app (remembered with Files or
-    Commands on), or a Windows app, even before Glances is switched on there, since a PC starts
-    with it off. Off both, as on Linux, nothing ever records one."""
-    return _computers.mac or _computers.commands or _computers.windows_app
+    """Whether an app that records Glances is the user's: a Mac app, or a Windows app, even before
+    Glances is switched on there, since a PC starts with it off. Off both, as on Linux, nothing
+    ever records one."""
+    return _computers.mac or _computers.commands or _computers.mac_app or _computers.windows_app
 
 
 def apps_computer() -> Word | None:
-    """The computer whose apps Apps drives, as "your …" names it: "Mac" while a Mac app is the
-    user's, "PC" while a Windows app is, "computer" while both are; None while neither is (Linux),
-    where Apps drives no app."""
-    a_mac = _computers.mac or _computers.commands
+    """The computer whose apps Apps drives, as "your …" names it: "Mac" while only a Mac app is
+    the user's, "PC" while only a Windows app is, "computer" while a Linux app or multiple
+    platforms are; None while no desktop app is remembered."""
+    a_mac = _computers.mac or _computers.commands or _computers.mac_app
+    if _computers.linux_app:
+        return "computer"
     if not _computers.windows_app:
         return "Mac" if a_mac else None
     return "computer" if a_mac else "PC"

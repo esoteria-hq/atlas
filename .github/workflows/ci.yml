@@ -627,6 +627,7 @@ jobs:
               "mac-commands / box": $mac.box,
               "native-helpers / mac": $native.mac,
               "native-helpers / windows": $native.windows,
+              "native-helpers / linux-x64": $native["linux-x64"],
               "windows-desktop / tests": $windows_desktop.tests,
               "mac-desktop / tests": $mac_desktop.tests
             } | [to_entries[] | select($runs[.key | split(" / ")[0]] != "false") |

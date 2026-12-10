@@ -71,6 +71,7 @@ const CLICK_ONLY = new Set<ApprovalCard["kind"]>([
   "microsoft.request",
   "sales.quote",
   "rule.change",
+  "screen_control.lease",
 ]);
 
 /** What each kind's yes says, as the engine names it (atlas/api/yes_words.py): a new meeting
@@ -95,6 +96,7 @@ const YES: Record<ApprovalCard["kind"], string> = {
   "rule.change": "Add rule",
   "auto_review.action": "Allow once",
   "mac_app.use": "Allow",
+  "screen_control.lease": "Allow",
   "skill.save": "Save skill",
   "lessons.offer": "Send without asking",
 };
@@ -604,6 +606,19 @@ export const WAITING: ApprovalCard[] = [
     no_word: "Don't allow",
     always_allow: true,
     body: { kind: "mac_app.use", mac_app: { app: "Numbers" } },
+  }),
+  card("c-screen-control", "s-pipeline", 321, {
+    kind: "screen_control.lease",
+    account: MAC,
+    summary:
+      "Atlas will control your cursor and keyboard on this computer for this task. Press Cmd+Shift+Escape or move the mouse to stop immediately.",
+    heading: "Let Atlas control your screen for this task?",
+    no_word: "Don't allow",
+    always_allow: false,
+    body: {
+      kind: "screen_control.lease",
+      screen_control: { shortcut: "Cmd+Shift+Escape", device_name: MAC },
+    },
   }),
   card("c-tool", "s-pipeline", 320, {
     kind: "tool.action",

@@ -59,7 +59,7 @@ def test_a_page_the_browser_opens_and_notes_on_the_users_mac_are_checked() -> No
     assert isinstance(effects("OpenUrl").auto_review, AsItRuns)
     assert not only_looks("OpenUrl", {"url": "https://acme.com/"})
     for name in (
-        "EditMacFiles",
+        "EditComputerFiles",
         "MacWriteNotes",
         "CreateObsidianNote",
         "EditObsidianNote",

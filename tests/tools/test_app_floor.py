@@ -3,10 +3,10 @@
 import pytest
 
 from atlas.tool_names import old_names
-from atlas.tools.action_decision.floor import app_input_clear
-from atlas.tools.auto_review_calls import works_the_users_computer
+from atlas.tools.action_decision.floor import app_input_clear, screen_input_clear
+from atlas.tools.auto_review_calls import works_a_screen, works_the_users_computer
 from atlas.tools.registry import tools_where
-from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
+from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER, DRIVES_THE_USERS_SCREEN
 
 
 @pytest.mark.parametrize("name", ["ClickInComputerApp", "PerformComputerAppAction"])
@@ -77,3 +77,50 @@ def test_every_mac_app_tool_by_any_name_it_had_reaches_the_floor() -> None:
             assert works_the_users_computer(name), name
     inputs = tools_where(lambda tool: tool.governance.effects.users_computer_input)
     assert inputs and inputs < DRIVES_THE_USERS_COMPUTER
+
+
+@pytest.mark.parametrize(
+    "title", ["Send", "Pay now", "Delete account", "Grant access", "Revoke token", "Transfer funds"]
+)
+def test_foreground_screen_click_on_sensitive_control_keeps_its_card(title: str) -> None:
+    args = {"observation_id": "obs-1", "x": 400, "y": 300}
+    target = {"role": "AXButton", "title": title}
+    assert not screen_input_clear("ClickComputerScreen", args, target)
+    assert not app_input_clear("ClickComputerScreen", args, target)
+
+
+def test_foreground_screen_click_on_unknown_unnamed_or_atlas_target_keeps_its_card() -> None:
+    args = {"observation_id": "obs-1", "x": 400, "y": 300}
+    assert not screen_input_clear("ClickComputerScreen", args, None)
+    assert not screen_input_clear("ClickComputerScreen", args, {"role": "AXButton"})
+    assert not screen_input_clear(
+        "ClickComputerScreen", args, {"role": "AXButton", "title": "Next", "is_atlas": True}
+    )
+
+
+def test_foreground_screen_click_on_named_ordinary_control_is_clear_of_fixed_floor() -> None:
+    args = {"observation_id": "obs-1", "x": 400, "y": 300}
+    assert screen_input_clear("ClickComputerScreen", args, {"role": "AXButton", "title": "Next"})
+
+
+def test_foreground_screen_drag_and_destructive_shortcuts_keep_their_card() -> None:
+    assert not screen_input_clear(
+        "DragComputerScreen",
+        {"observation_id": "obs-1", "start_x": 100, "start_y": 100, "end_x": 400, "end_y": 300},
+        None,
+    )
+    for key in ("cmd+shift+delete", "cmd+alt+delete", "Shift+ForwardDelete"):
+        assert not screen_input_clear(
+            "PressKeyOnComputerScreen", {"observation_id": "obs-1", "key": key}, None
+        )
+    assert screen_input_clear(
+        "PressKeyOnComputerScreen", {"observation_id": "obs-1", "key": "cmd+space"}, None
+    )
+
+
+def test_every_foreground_screen_tool_reaches_screen_floor_and_never_carries_over_allow_once() -> (
+    None
+):
+    for tool in DRIVES_THE_USERS_SCREEN:
+        assert works_the_users_computer(tool)
+        assert works_a_screen(tool)

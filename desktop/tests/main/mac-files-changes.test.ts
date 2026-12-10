@@ -488,3 +488,78 @@ describe("what the review found", () => {
     expect(existsSync(mac.at("~/.ssh"))).toBe(false);
   });
 });
+
+describe("patching a file in place", () => {
+  it.skipIf(ON_WINDOWS)(
+    "replaces exact text, puts a backup in Trash, and returns a diff",
+    async () => {
+      const mac = aMac();
+      mac.put("~/Work/notes.md", "alpha\nbeta\ngamma\n");
+
+      const patched = await mac.ask("files.patch", {
+        path: "~/Work/notes.md",
+        old_string: "beta",
+        new_string: "BETA",
+        replace_all: false,
+        fingerprint: null,
+      });
+
+      expect(patched.path).toBe("~/Work/notes.md");
+      expect(patched.replaced).toBe(1);
+      expect(patched.trashed).toEqual(["~/Work/notes.md"]);
+      expect(patched.diff).toContain("-beta");
+      expect(patched.diff).toContain("+BETA");
+      expect(readFileSync(mac.at("~/Work/notes.md"), "utf8")).toBe("alpha\nBETA\ngamma\n");
+      expect(mac.trashed).toEqual(["~/Work/notes.md"]);
+    },
+  );
+
+  it.skipIf(ON_WINDOWS)("refuses a mismatched fingerprint or ambiguous match", async () => {
+    const mac = aMac();
+    mac.put("~/Work/notes.md", "dup\ndup\n");
+
+    const stale = await mac.refusal("files.patch", {
+      path: "~/Work/notes.md",
+      old_string: "dup",
+      new_string: "one",
+      replace_all: true,
+      fingerprint: "0".repeat(64),
+    });
+    const ambiguous = await mac.refusal("files.patch", {
+      path: "~/Work/notes.md",
+      old_string: "dup",
+      new_string: "one",
+      replace_all: false,
+      fingerprint: null,
+    });
+
+    expect(stale.code).toBe("changed");
+    expect(ambiguous.code).toBe("bad_request");
+    expect(readFileSync(mac.at("~/Work/notes.md"), "utf8")).toBe("dup\ndup\n");
+  });
+
+  it.skipIf(ON_WINDOWS)("refuses secrets and Obsidian vaults", async () => {
+    const mac = aMac();
+    mac.put("~/Work/.env", "TOKEN=1\n");
+    mac.put("~/Vault/Acme.md", "note\n");
+    mac.vaults = [mac.at("~/Vault")];
+
+    const secret = await mac.refusal("files.patch", {
+      path: "~/Work/.env",
+      old_string: "1",
+      new_string: "2",
+      replace_all: false,
+      fingerprint: null,
+    });
+    const vault = await mac.refusal("files.patch", {
+      path: "~/Vault/Acme.md",
+      old_string: "note",
+      new_string: "edited",
+      replace_all: false,
+      fingerprint: null,
+    });
+
+    expect(secret.code).toBe("off_limits");
+    expect(vault.code).toBe("bad_request");
+  });
+});
