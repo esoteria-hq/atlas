@@ -66,6 +66,7 @@ import { FakeStuckFixes } from "./fake-stuck-fixes";
 import { FakeSavedLogins } from "./fake-saved-logins";
 import { FakeCodingJobs } from "./fake-coding-jobs";
 import { FakeModelKey } from "./fake-model-key";
+import { FakeEmbeddings } from "./fake-embeddings";
 import { FakeSpeech } from "./fake-speech";
 import { FakeSecrets } from "./fake-secrets";
 import { FakeSecureForms } from "./fake-secure-forms";
@@ -194,6 +195,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly secrets = new FakeSecrets(this);
   readonly modelKey = new FakeModelKey();
   readonly speech = new FakeSpeech();
+  readonly embeddings = new FakeEmbeddings();
   /** The files sent with messages; each message sent under the desktop's own id, as it landed. */
   readonly messageFiles = new FakeMessageFiles();
   readonly sentMessages = new FakeSentMessages();
@@ -564,6 +566,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.secrets.handlers,
     ...this.modelKey.handlers,
     ...this.speech.handlers,
+    ...this.embeddings.handlers,
     ...this.cardHandlers,
     ping: (_params, { answer }) => answer({}),
     ...screenHandlers(this),

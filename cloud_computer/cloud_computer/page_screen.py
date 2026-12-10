@@ -69,15 +69,29 @@ from cloud_computer.page_screen_frames import (
     encode,
 )
 from cloud_computer.page_screen_keys import chrome_key, pointer_modifiers
-from cloud_computer.page_screen_lens import Fit, PageLens, Sight
+from cloud_computer.page_screen_lens import (
+    NARROWEST as NARROWEST,
+)
+from cloud_computer.page_screen_lens import (
+    SHARPEST as SHARPEST,
+)
+from cloud_computer.page_screen_lens import (
+    Fit,
+    PageLens,
+    Sight,
+)
+from cloud_computer.page_screen_lens import (
+    pane_fit as pane_fit,
+)
+from cloud_computer.page_screen_lens import (
+    picture_box as picture_box,
+)
 from cloud_computer.page_screen_media import cut_to as _cut_to
 from cloud_computer.page_screen_media import openable as openable
 
 _LOG = logging.getLogger(__name__)
 
 TICK = 0.25
-NARROWEST = 768
-SHARPEST = 2.0
 CLOSES_UNREADABLE = 4400
 _SHAPES_KEPT = 64
 _SETTLE_DELAY = 0.35
@@ -100,19 +114,6 @@ type Input = (
 )
 
 _RESTORE_WAITS_AT_MOST = 60.0
-
-
-def pane_fit(view: View, scale: float) -> Fit:
-    if view.width >= NARROWEST:
-        return Fit(view.width, view.height, scale)
-    return Fit(NARROWEST, max(1, int(view.height * NARROWEST / view.width)), scale)
-
-
-def picture_box(view: View | None) -> tuple[int, int]:
-    if view is None:
-        return 1280, 800
-    scale = min(view.scale, SHARPEST)
-    return max(1, round(view.width * scale)), max(1, round(view.height * scale))
 
 
 class PageScreens:
@@ -444,12 +445,13 @@ class _PageScreen:
                 await lens.dismiss_dialog()
             tab = tab or lens.tab
             with contextlib.suppress(Exception):
+                fit = self._fit(held=False, layout=lens.chrome.screen.layout)
                 await lens.aim(
                     Sight(
                         lens.tab,
-                        self._fit(held=False, layout=lens.chrome.screen.layout),
+                        fit,
                         False,
-                        picture_box(self._view),
+                        picture_box(self._view, fit),
                     )
                 )
             if tab is not None:
@@ -525,11 +527,12 @@ class _PageScreen:
             self._user_tab = chrome.screen.front_tab
         layout = chrome.screen.layout
         lens = self._lens
+        fit = self._fit(held=held, layout=layout)
         sight = Sight(
             tab=self._user_tab if held else chrome.screen.front_tab,
-            fit=self._fit(held=held, layout=layout),
+            fit=fit,
             focused=held,
-            picture=picture_box(self._view),
+            picture=picture_box(self._view, fit),
         )
         if held or (sight.tab == lens.tab and sight.fit == lens.fit):
             await lens.aim(sight, layout=layout)

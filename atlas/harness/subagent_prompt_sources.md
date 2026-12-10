@@ -215,6 +215,11 @@ Written in the routine run's layout, keeping every rule the earlier prompts had:
   shown; it investigates and assesses, never carries out the card's work, changes records or
   sends; the card, the user's statements and the profile facts are evidence; quiet; it ends with
   SubmitFinancialFindings, without which nothing is saved.
+- **ReportEnvironmentProblem** (shared across routineRun, openItemCheck, brief, wakeUp, and
+  financial when offered): tells the unattended run to record a genuinely broken tool, connector,
+  or environment step once with `ReportEnvironmentProblem` instead of hiding it behind a quiet
+  completion, without using it for normal empty results or reconnect prompts
+  (`docs/adr/2026-12-09-unattended-runs-report-environment-problems.md`).
 
 ## Finding tools
 

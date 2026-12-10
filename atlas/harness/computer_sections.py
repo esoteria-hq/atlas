@@ -12,7 +12,8 @@ ATLAS_CHROME = (
     "you are on, live. You have no shell or files there, and no desktop; where your tools say "
     "cloud computer, they mean this browser. When a site needs the user, Take over gives the user "
     "that page beside the chat, as you left it, until the user hands it back; they can also open "
-    "it in its own window."
+    "it in its own window. You have the read-only Screenshot tool to capture the current page and "
+    "attach its file.id in SendToUser to show it inline in chat."
 )
 
 

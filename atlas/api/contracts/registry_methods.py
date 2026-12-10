@@ -18,6 +18,7 @@ from atlas.api.contracts.registry_compose import COMPOSE_METHODS
 from atlas.api.contracts.registry_connections import CONNECTION_METHODS
 from atlas.api.contracts.registry_custom_mcp import MCP_METHODS
 from atlas.api.contracts.registry_desktop import DESKTOP_METHODS
+from atlas.api.contracts.registry_embeddings import EMBEDDING_METHODS
 from atlas.api.contracts.registry_feedback import FEEDBACK_METHODS
 from atlas.api.contracts.registry_files import FILE_METHODS
 from atlas.api.contracts.registry_files_reach import FILES_REACH_METHODS
@@ -76,6 +77,7 @@ METHODS = by_name(
     *CONNECTION_METHODS,
     *MCP_METHODS,
     *DESKTOP_METHODS,
+    *EMBEDDING_METHODS,
     *FEEDBACK_METHODS,
     *FILE_METHODS,
     *FILES_REACH_METHODS,

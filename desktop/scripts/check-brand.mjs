@@ -10,7 +10,7 @@
 //   meaning    plum (`work`) classes, and the warning colour (`warn`: something Atlas tried that
 //              did not go, a caution before a yes that spends or sends to many), only where named
 //   glass      `backdrop-*` blur only on what floats (pinned files)
-//   type       every font-family named in the renderer's CSS is Plus Jakarta Sans or the system mono
+//   type       every font-family named in the renderer's CSS is Hanken Grotesk or the system mono
 //   words      no em dash and no emoji in a string or JSX text in the renderer
 //   files      each brand image the app ships equals the brand kit's file, or the file the
 //              script it names drew (sha256 in scripts/brand-kit.json; with --kit
@@ -19,12 +19,12 @@
 //   contrast   the faintest text (ink-3) holds 4.5:1 on every fill it is drawn on
 //
 // Live (--live <url>...): opens each page in headless Chrome (playwright-core) at 1280x800 and
-// 840x560 and fails on: a computed font family that is not Plus Jakarta Sans (code views may use mono); a
-// computed text or background colour outside the app's tokens; plum outside a working orb or a
-// working line; a Grow or Save colour on text that is not money; a coloured figure outside
-// `[data-figure-display]`; `backdrop-filter` inside `main`; an em dash or emoji in a text
-// node; the text "Atlas" in the rail's head; a brand image drawn more than 1% off its file's
-// proportions, either way.
+// 840x560 and fails on: a computed font family that is not Hanken Grotesk (code views may use
+// mono); a computed text or background colour outside the app's tokens; plum outside a working
+// orb or a working line; a Grow or Save colour on text that is not money; a coloured figure
+// outside `[data-figure-display]`; `backdrop-filter` inside `main`; an em dash or emoji in a
+// text node; the text "Atlas" in the rail's head; a brand image drawn more than 1% off its
+// file's proportions, either way.
 //
 // Every rule was shown to see before it was trusted: one planted violation each, failing, then
 // passing once removed. Usage, from desktop/ or the repo root:
@@ -193,7 +193,7 @@ const EMOJI =
   /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{2B50}\u{2705}\u{274C}\u{2728}]/u;
 const FAMILY = /font-family\s*:\s*([^;}]+)/g;
 const FACES =
-  /^(?:"?Plus Jakarta Sans"?|var\(--font(?:-[a-z]+)?\)|ui-monospace|SFMono-Regular|Menlo|Monaco|Consolas|"Liberation Mono"|"Courier New"|monospace|ui-sans-serif|system-ui|-apple-system|sans-serif|inherit)$/;
+  /^(?:"?Hanken Grotesk"?|var\(--font(?:-[a-z]+)?\)|ui-monospace|SFMono-Regular|Menlo|Monaco|Consolas|"Liberation Mono"|"Courier New"|monospace|ui-sans-serif|system-ui|-apple-system|sans-serif|inherit)$/;
 
 const hexOf = (text) => {
   let hex = text.toLowerCase();
@@ -510,7 +510,7 @@ function liveRules(tokens) {
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (own) {
       const face = style.fontFamily.split(",")[0].replace(/["']/g, "").trim();
-      if (face !== "Plus Jakarta Sans" && !el.closest("code, pre, [data-code]"))
+      if (face !== "Hanken Grotesk" && !el.closest("code, pre, [data-code]"))
         say("type", `${face} on ${name(el)}`);
       const text = [...el.childNodes]
         .filter((n) => n.nodeType === 3)

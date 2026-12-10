@@ -133,13 +133,18 @@ def _wrap(
     wrapped = not isinstance(result, dict) or any(
         key in result for key in ("atlas_source", "atlas_news")
     )
+    already_labelled = (
+        not wrapped
+        and isinstance(result, dict)
+        and cast(dict[str, object], result).get("untrusted") in (FROM_OTHERS, FROM_THE_WEB)
+    )
     source = {
         "authority": "evidence",
         "tool": tool,
         "call_id": call_id,
         "format": "wrapped" if wrapped else "fields",
         "references": source_values(references),
-        **({"untrusted": FROM_OTHERS} if from_others else {}),
+        **({"untrusted": FROM_OTHERS} if from_others and not already_labelled else {}),
     }
     payload: dict[str, object] = (
         {"result": cast(object, result)} if wrapped else cast(dict[str, object], result)

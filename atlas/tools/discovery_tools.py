@@ -330,11 +330,14 @@ def search(args: JsonObject, context: ToolContext) -> str:
 
 
 def _summary(tool: JsonObject, context: ToolContext) -> JsonObject:
+    about: str = tool["description"]
+    if len(about) > 300:
+        about = about[:300] + "... [truncated]"
     return {
         "name": tool["name"],
         "namespace": _namespace_of(tool),
         **_guide(tool["name"], context),
-        "about": tool["description"][:300],
+        "about": about,
         "required": tool["parameters"].get("required", []),
         "availability": _availability(tool, context),
     }

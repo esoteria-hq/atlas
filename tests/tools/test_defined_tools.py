@@ -94,10 +94,14 @@ def _defined(toolset: str) -> set[str]:
                 "UpdateOpenItems",
                 "UpdateRoutineProgress",
                 "PublishResultCard",
+                "ReportEnvironmentProblem",
             },
         ),
         # A brief can't ask the user (docs/adr/2026-11-04-built-in-briefs-get-a-routines-tools.md).
-        ("brief", {"UpdateRoutine", LEAVE_LOGIN_CARD, "SetBriefCategory"}),
+        (
+            "brief",
+            {"UpdateRoutine", LEAVE_LOGIN_CARD, "SetBriefCategory", "ReportEnvironmentProblem"},
+        ),
         (
             "discussion",
             {
@@ -236,6 +240,7 @@ def test_a_routines_run_defines_the_core_but_the_sign_in_hand_off_and_its_run_co
         "UpdateRoutineProgress",
         "PublishResultCard",
         LEAVE_LOGIN_CARD,
+        "ReportEnvironmentProblem",
     }
 
 

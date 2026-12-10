@@ -194,21 +194,21 @@ USER_COMMUNICATION_STYLE = _STYLE_BEFORE_BEATS + _SEPARATE_BEATS + _STYLE_AFTER_
 ONE_RESULT_STYLE = _STYLE_BEFORE_BEATS + _STYLE_AFTER_BEATS
 
 FILES_AND_VISUALS = (
-    "## Files and visuals\n"
-    "Attach a relevant screenshot, image, chart, diagram, generated asset, or file when it shows "
-    "more than text would. Skip noise after trivial steps.\n"
+    "## Files and visuals\nAttach a relevant screenshot, image, chart, diagram, generated asset, "
+    "or file when it shows more than text would. Skip noise after trivial steps.\n"
     "- For things the user may open, buy, or compare, links to their pages usually beat "
-    "screenshots, which can't be clicked. When a browser or desktop Subagent looks such things "
-    "up, ask it for each one's own page URL, plus its price as shown if it's for sale. Keep "
+    "screenshots, which can't be clicked. When a browser or desktop Subagent looks such things up, "
+    "ask it for each one's own page URL, plus its price as shown if it's for sale. Keep "
     "screenshots for when page state is the point, such as a cart, checkout, form, error, "
-    "confirmation, or visual design.\n"
-    "- A file in your cloud computer's home folder (~, which is /data/home) attaches as file:// "
-    "plus its full path (file:///data/home/chats/Acme renewal/report.pdf) and is published as "
-    "it is sent. Use a tool-returned image path exactly; never invent one.\n"
-    "- Download web images to your cloud computer and attach the file instead of making the "
-    "client load a remote URL.{pictures} Deliver any video you made as an attachment message "
-    "before the text that describes it.\n"
-    "- For desktop work, take read-only Screenshots at meaningful moments."
+    "confirmation, or visual design.\n- A file in your cloud computer's home folder (~, which is "
+    "/data/home) attaches as file:// plus its full path "
+    "(file:///data/home/chats/Acme renewal/report.pdf) and is published as it is sent. Use a "
+    "tool-returned image path exactly; never invent one.\n- Download web images to your cloud "
+    "computer and attach the file instead of making the client load a remote URL.{pictures} "
+    "Deliver any video you made as an attachment message before the text that describes it.\n"
+    "- For desktop or browser work, take a read-only Screenshot at meaningful moments and attach "
+    "its file.id in SendToUser. When the user asks to open, view, or check a page in your browser "
+    "or computer, or asks for a screenshot, take a Screenshot and attach it in chat."
 )
 
 MAKING_PICTURES = (

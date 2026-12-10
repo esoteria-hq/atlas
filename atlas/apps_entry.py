@@ -79,6 +79,7 @@ class RegistersItself:
     # The authorization server, whose metadata names its endpoints (RFC 8414).
     issuer: str
     scopes: tuple[str, ...]
+    resource_by_default: bool = False
 
 
 # How a call carries the user's token or key; `api_key` puts it in every request's address, which

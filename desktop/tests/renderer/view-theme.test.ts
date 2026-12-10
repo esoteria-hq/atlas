@@ -70,7 +70,7 @@ describe("what a view is told to wear", () => {
     expect(values.length).toBeGreaterThan(4);
     for (const value of values) expect(sent.toLowerCase()).not.toContain(value);
     expect(sent.toLowerCase()).not.toContain(read("--color-rec").toLowerCase());
-    expect(sent).not.toMatch(/satoshi/i);
+    expect(sent).not.toMatch(/satoshi|hanken grotesk/i);
     expect(sent).not.toContain('"fonts"');
   });
 });

@@ -447,8 +447,11 @@ class SignIns:
         except CredentialsShut as shut:
             self.problem = SignInProblem(flow.provider, str(shut))
             return Page(200, "Not connected", str(shut))
-        if flow.settings:
-            connection = save_settings(self._database, connection.id, flow.settings) or connection
+        kept_settings = dict(flow.settings)
+        if flow.provider == "monid" and signed_in.workspace is not None:
+            kept_settings["workspace_id"] = signed_in.workspace.id
+        if kept_settings:
+            connection = save_settings(self._database, connection.id, kept_settings) or connection
         self.problem = None
         self._connected(connection.id, flow.provider, signed_in)
         allowed = products(flow.provider, tokens.scopes)
