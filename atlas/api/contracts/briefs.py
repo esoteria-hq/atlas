@@ -36,6 +36,10 @@ class DocumentChangeParams(Keyed, DocumentParams):
     """DocumentParams for a method that changes something: with its request key."""
 
 
+def _is_unset(value: object) -> bool:
+    return value is None or value is False or value == "" or value == []
+
+
 class DocumentSource(BriefWire):
     """Something a brief's run opened, named the way the user knows it: an email's subject and
     sender, a meeting's title and time, a deal's name and stage."""
@@ -50,13 +54,15 @@ class DocumentSummary(BriefWire):
     title: str
     for_date: str
     created_at: float
-    meeting_id: str | None = None
-    starts_at: str | None = None
+    meeting_id: str | None = Field(default=None, exclude_if=_is_unset)
+    starts_at: str | None = Field(default=None, exclude_if=_is_unset)
     task_id: str
     skill_id: str = Field(
-        default="", description="The brief skill that wrote it; empty for a file."
+        default="",
+        exclude_if=_is_unset,
+        description="The brief skill that wrote it; empty for a file.",
     )
-    skill_version: str = ""
+    skill_version: str = Field(default="", exclude_if=_is_unset)
     preview: str = Field(
         default="",
         description=(
@@ -66,6 +72,7 @@ class DocumentSummary(BriefWire):
     )
     made_in: str = Field(
         default="",
+        exclude_if=_is_unset,
         description=(
             "Where a file document was made, as the user knows it: its chat's name, its "
             "routine's, or the heading of the card of Atlas's own work that made it."
@@ -74,29 +81,36 @@ class DocumentSummary(BriefWire):
     read_at: float | None = None
     file_id: str | None = Field(
         default=None,
+        exclude_if=_is_unset,
         description=(
             "The published file a chat document or routine report is, which the reader "
             "previews, and its name, whose ending says what kind of file it is (a web "
             "page has its own icon)."
         ),
     )
-    file_name: str | None = None
+    file_name: str | None = Field(default=None, exclude_if=_is_unset)
     page: bool = Field(
         default=False,
+        exclude_if=_is_unset,
         description="A web page or a Canvas: a page the reader draws, with the dashboard icon.",
     )
     routine_id: str | None = Field(
-        default=None, description="The routine whose run made a routine report."
+        default=None,
+        exclude_if=_is_unset,
+        description="The routine whose run made a routine report.",
     )
     session_id: str | None = Field(
         default=None,
+        exclude_if=_is_unset,
         description=(
             "The session of the work a file document belongs to: for a chat document the chat, "
             "which Open the chat opens, even when a Subagent of that chat made the file."
         ),
     )
     area: WorkArea | None = Field(
-        default=None, description="The work area of that work's chat; null for none."
+        default=None,
+        exclude_if=_is_unset,
+        description="The work area of that work's chat; null for none.",
     )
     sources: list[DocumentSource] = Field(
         default_factory=list[DocumentSource],

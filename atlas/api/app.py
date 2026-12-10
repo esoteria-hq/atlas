@@ -38,6 +38,7 @@ from atlas.api.custom_mcp import HostedMcp
 from atlas.api.engine_jobs import EngineJobs
 from atlas.api.engine_work import EngineWork
 from atlas.api.event_buffers import EventBuffers
+from atlas.api.http_compression import HttpCompressionMiddleware
 from atlas.api.live_sessions import LiveSessions
 from atlas.api.mac_route_ws import MacRouteTiming
 from atlas.api.model_relay import add_model_relay_routes
@@ -282,7 +283,11 @@ def _attach_relay_forwarder(
                 headers=list(req.headers),
                 content=req.body,
             )
-        headers = tuple((k, v) for k, v in response.headers.multi_items())
+        headers = tuple(
+            (k, v)
+            for k, v in response.headers.multi_items()
+            if k.lower() not in ("content-encoding", "content-length")
+        )
         return RelayHttpResponse(response.status_code, headers, response.content)
 
     relay.set_forwarder(forward)
@@ -393,6 +398,7 @@ def _app(work: EngineWork) -> FastAPI:
         exception_handlers={RequestValidationError: refused_input},
     )
     app.state.engine_work = work
+    app.add_middleware(HttpCompressionMiddleware)
     return app
 
 

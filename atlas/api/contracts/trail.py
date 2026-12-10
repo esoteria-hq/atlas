@@ -116,6 +116,10 @@ class TrailOpens(BaseModel):
     app: str
 
 
+def _is_unset(value: object) -> bool:
+    return value is None or value is False or value == []
+
+
 type TrailLive = Literal["writing", "paused"]
 
 
@@ -164,8 +168,8 @@ class TrailRecord(BaseModel):
     seen: bool
     opens: TrailOpens | None
     went_without_card: bool
-    done_for_you: bool = False
-    changed: list[str] = Field(default_factory=list[str])
+    done_for_you: bool = Field(default=False, exclude_if=_is_unset)
+    changed: list[str] = Field(default_factory=list[str], exclude_if=_is_unset)
     covers: int = 1
     yes_word: str | None = Field(
         default=None,
@@ -179,7 +183,9 @@ class TrailRecord(BaseModel):
         default=None, description="Its Undo (trail.undo); null for a record with none."
     )
     area: WorkArea | None = Field(
-        default=None, description="The work area of the chat it was done or made in; null for none."
+        default=None,
+        exclude_if=_is_unset,
+        description="The work area of the chat it was done or made in; null for none.",
     )
 
 
@@ -301,6 +307,7 @@ class DismissedCard(BaseModel):
     dismissed_at: float
     withdrawn_reason: str | None = Field(
         default=None,
+        exclude_if=_is_unset,
         description=(
             "Why Atlas withdrew this Atlas card itself, in Atlas's words; null when the "
             "user dismissed it."

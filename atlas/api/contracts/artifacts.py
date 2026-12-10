@@ -73,6 +73,7 @@ class ArtifactView(BaseModel):
     )
     area: WorkArea | None = Field(
         default=None,
+        exclude_if=_none,
         description="The work area of the chat (or other work) it was made in; null for none.",
     )
     reply_id: int | None
@@ -82,7 +83,7 @@ class ArtifactView(BaseModel):
     size: int
     digest: str
     created_at: float
-    verification: ArtifactVerification | None = None
+    verification: ArtifactVerification | None = Field(default=None, exclude_if=_none)
     source_path: str | None = Field(
         default=None,
         description=(

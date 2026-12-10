@@ -89,7 +89,6 @@ class CardAbout(BaseModel):
     """The card's about line: where it came from, outside a chat."""
 
     model_config = ConfigDict(extra="forbid")
-
     routine: str | None = Field(
         default=None,
         description=(
@@ -107,7 +106,6 @@ class RuleBefore(BaseModel):
     """A kept Auto Review rule as it stands, before an update changes it."""
 
     model_config = ConfigDict(extra="forbid")
-
     text: str
     kind: AutoReviewRuleKind
 
@@ -120,7 +118,6 @@ class RuleChange(BaseModel):
     (from `before`) or removed, with its sentence and its list."""
 
     model_config = ConfigDict(extra="forbid")
-
     action: RuleChangeAction
     text: str = Field(description="The sentence as it is saved; a remove's, the kept rule's.")
     kind: AutoReviewRuleKind
@@ -134,7 +131,6 @@ class AutoReviewBlock(BaseModel):
     the reviewer's reason, and the action exactly as Allow once carries it out."""
 
     model_config = ConfigDict(extra="forbid")
-
     reason: str
     rule: str | None = Field(
         description=(
@@ -172,7 +168,6 @@ class MacAppUse(BaseModel):
     removes it in Settings."""
 
     model_config = ConfigDict(extra="forbid")
-
     app: str = Field(min_length=1, description="The app's name, as the Mac named it.")
 
 
@@ -200,7 +195,6 @@ class SpokenConfirm(BaseModel):
     """The question the engine asks before an early spoken approval of this action kind."""
 
     model_config = ConfigDict(extra="forbid")
-
     question: str = Field(max_length=60)
     wait_ms: int = 30000
 
@@ -231,7 +225,6 @@ class ApprovalCard(BaseModel):
 
     financial: FinancialView | None = None
     model_config = ConfigDict(extra="forbid")
-
     id: str
     session_id: str
     area: WorkArea | None = Field(
@@ -649,19 +642,16 @@ class ApprovalCard(BaseModel):
 
 class ApprovalRequestPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     card: ApprovalCard
 
 
 class ApprovalUpdatePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     card: ApprovalCard
 
 
 class ApprovalListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     set_aside: bool = Field(
         default=False,
         description=(
@@ -678,13 +668,11 @@ class ApprovalListResult(BaseModel):
     """Every card waiting for the user's decision, from any session, newest first."""
 
     model_config = ConfigDict(extra="forbid")
-
     cards: list[ApprovalCard]
 
 
 class ApprovalDecideParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     approval_id: str
     expected_revision: int = Field(
         default=1,
@@ -744,7 +732,6 @@ class ApprovalDecideResult(BaseModel):
     approval.update)."""
 
     model_config = ConfigDict(extra="forbid")
-
     card: ApprovalCard
 
 
@@ -752,7 +739,6 @@ class ApprovalValueParams(Keyed):
     """The user's own figure for a card ("it's worth 30k"), in place of Atlas's."""
 
     model_config = ConfigDict(extra="forbid")
-
     approval_id: str
     amount_cents: int | None = Field(
         gt=0,
@@ -778,13 +764,11 @@ class ApprovalValueResult(BaseModel):
     """The card with its worth as it now reads: the user's figure, by "rep", or Atlas's again."""
 
     model_config = ConfigDict(extra="forbid")
-
     card: ApprovalCard
 
 
 class ApprovalPictureParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     approval_id: str
 
 
@@ -793,5 +777,22 @@ class ApprovalPictureResult(BaseModel):
     purchase card's of the checkout once paid."""
 
     model_config = ConfigDict(extra="forbid")
-
     jpeg: str = Field(description="A JPEG, base64.")
+
+
+def _omit_defaults(model: type[BaseModel], *fields: str) -> None:
+    """Exclude optional defaulted fields on `model` when they still hold their default value."""
+    for name in fields:
+        default = model.model_fields[name].default
+        model.model_fields[name].exclude_if = lambda v, d=default: type(v) is type(d) and v == d
+    model.model_rebuild(force=True)
+
+
+_omit_defaults(
+    ApprovalCard,
+    *("state_revision", "own_work", "ends", "urgency", "heading", "row_title", "row_detail"),
+    *("stopped_on", "link_app", "quote", "rule", "skill", "offer", "mac_app", "draft_mode"),
+    *("allowed_recipient_outcome", "stuck", "checking", "charge", "yes_key", "never_allow"),
+    *("always_allowed", "risk", "no_word", "action_result", "action_said", "tool_action"),
+    *("result_id", "group", "provider_accepted", "email_before", "outcome"),
+)

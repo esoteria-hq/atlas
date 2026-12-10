@@ -62,6 +62,7 @@ class WebSocketTunnel:
                     additional_headers={"Authorization": f"Bearer {key}"},
                     max_size=None,
                     open_timeout=_OPEN_WITHIN,
+                    compression=None,
                 )
             except (OSError, TimeoutError, websockets.InvalidHandshake) as error:
                 raise TunnelUnavailable(str(error)) from error

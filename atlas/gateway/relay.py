@@ -20,6 +20,7 @@ from typing import Any, cast
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from starlette.middleware.gzip import GZipMiddleware
 
 from atlas import bearer, source_event_route
 
@@ -228,12 +229,15 @@ async def _handle_rpc(
         answer = state.forget(tenant_id, str(frame.get("connection_id") or ""))
     else:
         answer = {"ok": False, "error": f"Unknown relay op: {op}"}
-    await ws.send_text(json.dumps({"type": "rpc_result", "id": req_id, **answer}))
+    await ws.send_text(
+        json.dumps({"type": "rpc_result", "id": req_id, **answer}, separators=(",", ":"))
+    )
 
 
 def create_app(cfg: RelayConfig) -> FastAPI:
     """Build the FastAPI webhook relay app for Esoteria or self-hosted VPS deployment."""
     app = FastAPI(title="Atlas Webhook Relay", docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(GZipMiddleware, minimum_size=500)
     state = _RelayState(cfg)
 
     @app.get("/health")
@@ -257,7 +261,7 @@ def create_app(cfg: RelayConfig) -> FastAPI:
             with suppress(OSError, RuntimeError, WebSocketDisconnect):
                 await previous.close(code=4000)
         try:
-            await ws.send_text(json.dumps(state.hello_frame()))
+            await ws.send_text(json.dumps(state.hello_frame(), separators=(",", ":")))
             while True:
                 raw = await ws.receive_text()
                 try:
@@ -301,7 +305,7 @@ def create_app(cfg: RelayConfig) -> FastAPI:
             "body_b64": base64.b64encode(body).decode(),
         }
         try:
-            await ws.send_text(json.dumps(frame))
+            await ws.send_text(json.dumps(frame, separators=(",", ":")))
             reply = await asyncio.wait_for(future, timeout=cfg.forward_timeout)
         except TimeoutError:
             state.pending.pop(req_id, None)
