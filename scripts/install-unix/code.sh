@@ -42,14 +42,9 @@ in_code() { git -C "$code" -c core.hooksPath=/dev/null -c advice.detachedHead=fa
 same_repository() { [ "$(repository_of "$1")" = "$(repository_of "$2")" ]; }
 repository_of() { set -- "${1%/}"; printf '%s' "${1%.git}"; }
 
-# The code at `source`'s `ref` (its own default when none), fetched into the same folder each time.
-# Piped with no ref, Atlas's own repository is fetched at the commit its installer was
-# (pasted_commit), so the code and the installer are one version; the settings keep no ref, so the
-# next piped install takes main's newest.
-get_code() {
+fetch_code() {
   code_ref=$ref
-  [ -z "$code_ref" ] && same_repository "$source" "$DEFAULT_SOURCE" && code_ref=$pasted_commit
-  if [ -d "$code/.git" ]; then say_step code "Updating Atlas's code from $source"; else say_step code "Getting Atlas's code from $source"; fi
+  [ -z "$code_ref" ] && same_repository "$source" "$DEFAULT_SOURCE" && code_ref=${pasted_commit:-}
   mkdir -p "$code"
   [ -d "$code/.git" ] || quietly git init -q "$code" || fail 6 "couldn't make $code."
   if in_code remote get-url origin >/dev/null 2>&1; then
@@ -57,10 +52,26 @@ get_code() {
   else
     quietly in_code remote add origin "$source"
   fi
+  if is_commit_sha "$code_ref" && in_code cat-file -e "$code_ref^{commit}" 2>/dev/null; then
+    target_commit=$code_ref
+    return 0
+  fi
   quietly in_code fetch --depth 1 origin "${code_ref:-HEAD}" ||
     fail 6 "couldn't fetch Atlas's code from $source${code_ref:+ at $code_ref}. Check the address, and that you can reach it."
-  quietly in_code checkout -q --force --detach FETCH_HEAD || fail 6 "couldn't check out the fetched code in $code."
+  target_commit=$(in_code rev-parse FETCH_HEAD) ||
+    fail 6 "couldn't resolve fetched code in $code."
+}
+
+checkout_code() {
+  quietly in_code checkout -q --force --detach "$target_commit" ||
+    fail 6 "couldn't check out the fetched code in $code."
   say_note "Atlas $(in_code rev-parse --short HEAD)"
+}
+
+get_code() {
+  if [ -d "$code/.git" ]; then say_step code "Updating Atlas's code from $source"; else say_step code "Getting Atlas's code from $source"; fi
+  fetch_code
+  checkout_code
 }
 
 # shellcheck disable=SC2317 # reached through quietly
@@ -69,6 +80,54 @@ uv_env() {
     UV_CACHE_DIR="$install_dir/cache" UV_PYTHON_INSTALL_DIR="$install_dir/python" \
     UV_PYTHON_PREFERENCE=only-managed UV_PYTHON_INSTALL_BIN=0 UV_NO_CONFIG=1 UV_NO_PROGRESS=1 \
     "$uv" "$@"
+}
+
+warm_uv_project() {
+  warm_from=$1
+  warm_to=$2
+  warm_subdir=$3
+  shift 3
+  if [ -n "$warm_subdir" ]; then warm_prefix="$warm_subdir/"; else warm_prefix=""; fi
+  if [ -n "$warm_from" ] &&
+    in_code diff --quiet "$warm_from" "$warm_to" -- \
+      "${warm_prefix}pyproject.toml" "${warm_prefix}uv.lock" "${warm_prefix}.python-version" 2>/dev/null; then
+    return 0
+  fi
+  if ! in_code cat-file -e "$warm_to:${warm_prefix}pyproject.toml" 2>/dev/null &&
+    ! in_code cat-file -e "$warm_to:${warm_prefix}uv.lock" 2>/dev/null; then
+    return 0
+  fi
+  warm_dir="$prewarm_scratch/${warm_subdir:-engine}"
+  mkdir -p "$warm_dir" || return 1
+  for wf in pyproject.toml uv.lock .python-version; do
+    if in_code cat-file -e "$warm_to:${warm_prefix}$wf" 2>/dev/null; then
+      in_code show "$warm_to:${warm_prefix}$wf" >"$warm_dir/$wf" || return 1
+    fi
+  done
+  (
+    cd "$warm_dir" &&
+      env -u VIRTUAL_ENV \
+        UV_PROJECT_ENVIRONMENT="$warm_dir/venv" \
+        UV_CACHE_DIR="$install_dir/cache" UV_PYTHON_INSTALL_DIR="$install_dir/python" \
+        UV_PYTHON_PREFERENCE=only-managed UV_PYTHON_INSTALL_BIN=0 UV_NO_CONFIG=1 UV_NO_PROGRESS=1 \
+        "$uv" sync "$@" --no-install-project --color never </dev/null >>"$log" 2>&1
+  )
+}
+
+warm_uv_cache() {
+  warm_base=$1
+  warm_target=$2
+  prewarm_scratch="$install_dir/.prewarm/$$"
+  warm_ok=yes
+  warm_uv_project "$warm_base" "$warm_target" "" \
+    --locked --no-dev --extra claude --no-binary-package claude-agent-sdk || warm_ok=no
+  if [ "$warm_ok" = yes ] && [ "$browser" = yes ]; then
+    warm_uv_project "$warm_base" "$warm_target" "cloud_computer" --locked --no-dev || warm_ok=no
+  fi
+  rm -rf "$prewarm_scratch"
+  rmdir "$install_dir/.prewarm" 2>/dev/null || true
+  prewarm_scratch=""
+  [ "$warm_ok" = yes ]
 }
 
 # uv says "Downloading numpy (5.2MiB)" as a download starts and " Downloaded numpy" once it has it.
@@ -107,6 +166,19 @@ get_packages() {
   (cd "$code" && uv_env sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk \
     --color never </dev/null 2>&1) | log_and_count_downloads packages ||
     fail 7 "couldn't install Atlas's packages."
+  atlas="$code/.venv/bin/atlas"
+  python="$code/.venv/bin/python"
+  [ -x "$atlas" ] || fail 7 "the packages installed, but $atlas isn't there."
+}
+
+sync_packages_update() {
+  say_step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
+  if ! { (cd "$code" && uv_env sync --offline --locked --no-dev --extra claude --no-binary-package claude-agent-sdk \
+    --color never </dev/null 2>&1) | log_and_count_downloads packages; }; then
+    (cd "$code" && uv_env sync --locked --no-dev --extra claude --no-binary-package claude-agent-sdk \
+      --color never </dev/null 2>&1) | log_and_count_downloads packages ||
+      fail 7 "couldn't install Atlas's packages."
+  fi
   atlas="$code/.venv/bin/atlas"
   python="$code/.venv/bin/python"
   [ -x "$atlas" ] || fail 7 "the packages installed, but $atlas isn't there."

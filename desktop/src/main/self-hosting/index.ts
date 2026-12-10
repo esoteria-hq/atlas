@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, shell } from "electron";
 import type { EngineClient } from "../../shared/engine-client";
-import { type PlanName, runsHere } from "../../shared/self-hosting";
+import { isCommitSha, type PlanName, runsHere } from "../../shared/self-hosting";
 import { selfHostingEdge } from "../../preload/edges/self-hosting";
 import { answer } from "../answer";
 import { atlasHome } from "../atlas-home";
@@ -17,7 +17,13 @@ import { type Environment, loginEnvironment, withFullPath } from "../login-envir
 import { shellOf } from "../mac-commands/shell";
 import { installedStamp, readCompatibility } from "../update-runtime";
 import { sendToMainWindow } from "../windows";
-import { engineUpdater, installDirOf, installedHere, updatedForFile } from "./engine-update";
+import {
+  engineUpdater,
+  installDirOf,
+  installedHere,
+  resolveInstalledHere,
+  updatedForFile,
+} from "./engine-update";
 import { offerEsoteriaApps, readEsoteriaApps } from "./esoteria-apps";
 import { installer, installerPath } from "./installer";
 import { download, installPlanProgram } from "./plan-installs";
@@ -35,7 +41,6 @@ function planNamed(value: unknown): PlanName {
 
 const log = (line: string) => console.info(line);
 
-const PAUSE_MS = 5_000;
 /** How long an update may run before it is stopped as stalled: a first install, with Python and
  * every package to download, takes a few minutes. */
 const MOST_UPDATE_MS = 15 * 60_000;
@@ -68,14 +73,25 @@ export function offerEsoteriaAppsOver(engine: EngineClient): void {
   });
 }
 
+interface DesktopUpdateFeed {
+  state(): { phase: string; available: boolean; targetBuild: string | null };
+  onState(listener: () => void): () => void;
+}
+
 export interface SelfHosting {
   /** Whether the installer or a plan's program is working, so an app update never installs over
    * it. */
   busy(): boolean;
   stopAll(): void;
-  /** Brings Atlas on this computer up to the app's version when it is older, once `busy` (the
-   * app's other work) says nothing is working. */
-  updateEngine(busy: () => boolean): void;
+  /** Brings Atlas on this computer up to the app's version when it is older, prewarms verified
+   * desktop updates before restart, and wakes sockets once the update completes. */
+  startEngineUpdates(
+    busy: () => boolean,
+    deviceLine: Promise<{ check(): void }>,
+    keysEngine: { reachable(): void },
+    signIn: { check(connection: ReturnType<typeof readConnection>): Promise<string> },
+    updates: DesktopUpdateFeed,
+  ): void;
 }
 
 export function answerSelfHosting(): SelfHosting {
@@ -125,25 +141,34 @@ export function answerSelfHosting(): SelfHosting {
     open: (url) => shell.openExternal(url),
     log,
   });
+  const checkInstalledHere = (): Promise<boolean> =>
+    runsHere(process.platform)
+      ? resolveInstalledHere({
+          clientFile: CLIENT_FILE,
+          env: process.env,
+          home,
+          platform: process.platform,
+          loginEnv: environment,
+        })
+      : Promise.resolve(false);
   let othersBusy: () => boolean = () => true;
+  let updateReady: (() => Promise<void>) | undefined;
+  let updateDone: (() => void) | undefined;
+  let prewarmEpoch = 0;
+  let lastPrewarmCommit: string | null = null;
   const engine = engineUpdater({
     appVersion: app.getVersion(),
-    installedHere: async () =>
-      runsHere(process.platform) &&
-      readConnection()?.selfHosted === true &&
-      installedHere({
-        clientFile: CLIENT_FILE,
-        installDir: installDirOf(await environment(), home, process.platform),
-      }),
+    installedHere: checkInstalledHere,
     engineVersion: async () => (await readCompatibility(readConnection()))?.version ?? null,
     updatedFor: updatedForFile(atlasHome()),
+    ready: () => updateReady?.() ?? Promise.resolve(),
     busy: () => othersBusy() || plans.busy(),
-    pause: () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS)),
     overdue: () =>
       new Promise((resolve) => {
         setTimeout(resolve, MOST_UPDATE_MS).unref();
       }),
     installer: setUp,
+    onUpdated: () => updateDone?.(),
     log,
   });
   engine.onChange((state) => sendToMainWindow(selfHostingEdge.part.onEngineUpdate, state));
@@ -198,14 +223,54 @@ export function answerSelfHosting(): SelfHosting {
       return outcome;
     },
   });
+  const prewarmEngine = (commit: string) => {
+    if (!isCommitSha(commit)) return;
+    if (!runsHere(process.platform)) return;
+    if (!app.isPackaged && !process.env["ATLAS_INSTALL_FROM"]) return;
+    if (lastPrewarmCommit === commit) return;
+    lastPrewarmCommit = commit;
+    const epoch = ++prewarmEpoch;
+    void checkInstalledHere().then((here) => {
+      if (!here || epoch !== prewarmEpoch) return;
+      void setUp.prewarm(commit);
+    });
+  };
+  const stopPrewarm = () => {
+    prewarmEpoch += 1;
+    lastPrewarmCommit = null;
+    setUp.stopPrewarm();
+  };
+
+  app.on("before-quit", stopPrewarm);
+
   return {
     busy: () => setUp.busy() || plans.busy(),
     stopAll: () => {
+      prewarmEpoch += 1;
+      lastPrewarmCommit = null;
       setUp.stopAll();
       plans.stopAll();
     },
-    updateEngine: (busy) => {
+    startEngineUpdates: (busy, deviceLine, keysEngine, signIn, updates) => {
+      const sync = () => {
+        const updateState = updates.state();
+        if (updateState.phase === "ready" && updateState.available && updateState.targetBuild) {
+          prewarmEngine(updateState.targetBuild);
+        } else if (updateState.phase === "verifying" || updateState.phase === "installing") {
+          stopPrewarm();
+        }
+      };
+      updates.onState(sync);
+      sync();
       othersBusy = busy;
+      updateReady = () => deviceLine.then(() => undefined);
+      updateDone = () => {
+        keysEngine.reachable();
+        void deviceLine.then((line) => line.check());
+        void signIn
+          .check(readConnection())
+          .then((v) => v === "signed-in" && keysEngine.reachable());
+      };
       void engine.start();
     },
   };

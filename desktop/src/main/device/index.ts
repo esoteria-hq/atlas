@@ -58,6 +58,7 @@ const WITHHELD = new Set<DeviceRefusalCode>([
 
 export interface StartedDeviceLine {
   active(): void;
+  check(): void;
   stop(): void;
   busy(): boolean;
   screenAborted(leaseId: string, reason: ScreenAbortReason): void;
@@ -66,6 +67,7 @@ export interface StartedDeviceLine {
 /** The line when it couldn't start (a device.json it can't read): Atlas runs on without it. */
 export const NO_DEVICE_LINE: StartedDeviceLine = {
   active: () => undefined,
+  check: () => undefined,
   stop: () => undefined,
   busy: () => false,
   screenAborted: () => undefined,
@@ -340,6 +342,7 @@ export async function startDeviceLine({
   const online = watchOnline({ isOnline: () => net.isOnline(), cameBack: () => line.check() });
   return {
     active,
+    check: () => line.check(),
     stop: () => {
       online.stop();
       zone.stop();

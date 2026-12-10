@@ -15,7 +15,6 @@ const PLACES: Record<string, { Orb?: string[]; AtlasMark?: string[]; Lockup?: st
   "app/access/SignedOut.tsx": { Orb: ["128", "18"] },
   "app/onboarding/Onboarding.tsx": { Orb: ["18"] },
   "app/first-launch/SettingUpHere.tsx": { Orb: ["72"] },
-  "app/first-launch/EngineUpdating.tsx": { Orb: ["72"] },
   "app/first-launch/SetUpChecklist.tsx": { Orb: ["18"] },
   "app/first-launch/PlanSetUp.tsx": { Orb: ["18"] },
   "app/session/StatusLine.tsx": { Orb: ["18"] },

@@ -33,14 +33,109 @@ function Invoke-Atlas([string[]]$Arguments, [switch]$Secret) {
     -Environment @{ ATLAS_HOME = $script:AtlasHome; PYTHONUTF8 = "1"; PATH = "$(Get-GitFolder);$env:Path" }
 }
 
-function Invoke-Uv([string]$Directory, [string[]]$Arguments) {
+function Invoke-Uv([string]$Directory, [string[]]$Arguments, [string]$ProjectEnvironment = "") {
   $dir = $script:InstallDir
+  $projEnv = if ($ProjectEnvironment) { $ProjectEnvironment } else { $null }
   return Invoke-Program $script:Uv $Arguments -Directory $Directory -Environment @{
-    VIRTUAL_ENV = $null; UV_PROJECT_ENVIRONMENT = $null
+    VIRTUAL_ENV = $null; UV_PROJECT_ENVIRONMENT = $projEnv
     UV_CACHE_DIR = "$dir\cache"; UV_PYTHON_INSTALL_DIR = "$dir\python"
     UV_PYTHON = $Python; UV_PYTHON_PREFERENCE = "only-managed"; UV_PYTHON_INSTALL_BIN = "0"
     UV_PYTHON_INSTALL_REGISTRY = "0"; UV_NO_CONFIG = "1"; UV_NO_PROGRESS = "1"
   }
+}
+
+function Get-BundledGit {
+  $git = "$($script:InstallDir)\git\$GitVersion\cmd\git.exe"
+  if (Test-Path -PathType Leaf -LiteralPath $git) { return $git }
+  return ""
+}
+
+function Invoke-BundledGit([string]$Git, [string[]]$Arguments, [switch]$Secret) {
+  $gitArgs = @("-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false") + $Arguments
+  return Invoke-Program $Git $gitArgs -Secret:$Secret -Environment @{ GIT_TERMINAL_PROMPT = "0" }
+}
+
+function Test-GitSource([string]$Source) {
+  if (Test-Path -PathType Container -LiteralPath $Source) {
+    return (Test-Path -LiteralPath "$Source\.git") -or (Test-Path -PathType Leaf -LiteralPath "$Source\HEAD")
+  }
+  return ($Source -match '^(?:https?://|ssh://|git@|file://)') -or ($null -ne (Get-ArchiveUrl $Source ""))
+}
+
+function Initialize-CodeGit([string]$Git, [string]$Code, [string]$Source) {
+  New-Folder $Code
+  if (-not (Test-Path -LiteralPath "$Code\.git")) {
+    if ((Invoke-BundledGit $Git @("-C", $Code, "init", "-q")).Code -ne 0) { return $false }
+  }
+  if ((Invoke-BundledGit $Git @("-C", $Code, "remote", "get-url", "origin")).Code -eq 0) {
+    return (Invoke-BundledGit $Git @("-C", $Code, "remote", "set-url", "origin", $Source)).Code -eq 0
+  }
+  return (Invoke-BundledGit $Git @("-C", $Code, "remote", "add", "origin", $Source)).Code -eq 0
+}
+
+function Fetch-CodeCommit([string]$Git, [string]$Code, [string]$Ref) {
+  $isSha = $Ref -cmatch '^[0-9a-f]{40}\z'
+  if ($isSha -and (Invoke-BundledGit $Git @("-C", $Code, "cat-file", "-e", "$Ref^{commit}")).Code -eq 0) {
+    return $Ref
+  }
+  $fetchRef = if ($Ref) { $Ref } else { "HEAD" }
+  if ((Invoke-BundledGit $Git @("-C", $Code, "fetch", "--depth", "1", "origin", $fetchRef)).Code -ne 0) {
+    return ""
+  }
+  if ($isSha -and (Invoke-BundledGit $Git @("-C", $Code, "cat-file", "-e", "$Ref^{commit}")).Code -eq 0) {
+    return $Ref
+  }
+  $rev = Invoke-BundledGit $Git @("-C", $Code, "rev-parse", "FETCH_HEAD")
+  if ($rev.Code -eq 0) { return $rev.Out.Trim() }
+  return ""
+}
+
+function Initialize-CodeGitHead([string]$Code, [string]$Source, [string]$Ref) {
+  $git = Get-BundledGit
+  if (-not $git -or -not (Test-GitSource $Source)) {
+    Remove-Folder "$Code\.git"
+    return
+  }
+  if (-not (Initialize-CodeGit $git $Code $Source)) {
+    Remove-Folder "$Code\.git"
+    return
+  }
+  $fetched = Fetch-CodeCommit $git $Code $Ref
+  if (-not $fetched -or (Invoke-BundledGit $git @("-C", $Code, "reset", "--mixed", "-q", $fetched)).Code -ne 0) {
+    Remove-Folder "$Code\.git"
+  }
+}
+
+function Update-CodeWithGit([string]$Code, [string]$Source, [string]$Ref) {
+  $git = Get-BundledGit
+  if (-not $git -or -not (Test-Path -LiteralPath "$Code\pyproject.toml") -or -not (Test-GitSource $Source)) {
+    return $false
+  }
+  if (-not (Test-Path -LiteralPath "$Code\.git")) { return $false }
+  $head = Invoke-BundledGit $git @("-C", $Code, "rev-parse", "--verify", "HEAD")
+  if ($head.Code -ne 0) { return $false }
+  $script:PrevHead = $head.Out.Trim()
+  if (-not (Initialize-CodeGit $git $Code $Source)) {
+    $script:PrevHead = ""
+    return $false
+  }
+  $targetCommit = Fetch-CodeCommit $git $Code $Ref
+  if (-not $targetCommit) {
+    $script:PrevHead = ""
+    return $false
+  }
+  if ((Invoke-BundledGit $git @("-C", $Code, "cat-file", "-e", "$($targetCommit):pyproject.toml")).Code -ne 0) {
+    $at = if ($Ref) { " at $Ref" } else { "" }
+    Fail 6 "$Source$at has no Atlas code (no pyproject.toml)."
+  }
+  $script:SkipChrome = Test-CanSkipChrome $git $Code $script:PrevHead $targetCommit
+  if ($script:SkipChrome) { Stop-EngineTask } else { Stop-Tasks }
+  $script:InPhase2 = $true
+  if ((Invoke-BundledGit $git @("-C", $Code, "checkout", "-q", "--force", "--detach", $targetCommit)).Code -ne 0) {
+    Fail 6 "couldn't check out Atlas's code at $targetCommit."
+  }
+  Say-Note "Atlas $($targetCommit.Substring(0, 7))"
+  return $true
 }
 
 # uv at the version Atlas pins, in Atlas's own folder; the user's own uv is never used or changed.
@@ -90,14 +185,14 @@ function Get-Code {
   $source = $script:Source
   if (Test-Path "$code\pyproject.toml") { $doing = "Updating" } else { $doing = "Getting" }
   Say-Step code "$doing Atlas's code from $source"
+  $ref = $script:Ref
+  if (-not $ref -and (Get-ArchiveUrl $source) -eq (Get-ArchiveUrl $DefaultSource)) { $ref = $script:Pasted }
+  if ($script:Update -and (Update-CodeWithGit $code $source $ref)) { return }
   $next = "$($script:InstallDir)\code-next"
   Remove-Folder $next
   New-Folder $next
   $commit = ""
   $fetched = "$next\tree"
-  $ref = $script:Ref
-  # Atlas's own repository by any address GitHub takes for it (.git, a trailing /) is pinned too.
-  if (-not $ref -and (Get-ArchiveUrl $source) -eq (Get-ArchiveUrl $DefaultSource)) { $ref = $script:Pasted }
   $at = ""
   if ($ref) { $at = " at $ref" }
   if (Test-Path -PathType Container -LiteralPath $source) {
@@ -122,6 +217,13 @@ function Get-Code {
   if (-not (Copy-Tree $fetched $code)) { Fail 6 "couldn't put the fetched code in $code." }
   Remove-Folder $next
   if ($commit) { Say-Note "Atlas $($commit.Substring(0, 7))" }
+  $script:SeedRef = if ($commit) { $commit } else { $ref }
+  if (Get-BundledGit) {
+    $script:NeedsGitSeed = $false
+    Initialize-CodeGitHead $code $source $script:SeedRef
+  } else {
+    $script:NeedsGitSeed = $true
+  }
 }
 
 # GitHub writes the commit a zip holds as the zip's comment, its last 40 bytes.
@@ -136,13 +238,19 @@ function Get-ZipComment([string]$Zip) {
 function Get-Packages {
   Say-Step packages "Installing Python and Atlas's packages (the first time takes a few minutes)"
   if ($script:OnArm) { Say-Note "This PC has an ARM processor, so Atlas's engine runs as an x64 program, which Windows 11 runs on ARM." }
-  if ((Invoke-Uv $script:Code @("sync", "--locked", "--no-dev", "--extra", "claude", "--no-binary-package", "claude-agent-sdk")).Code -ne 0) {
+  $syncArgs = @("sync", "--locked", "--no-dev", "--extra", "claude", "--no-binary-package", "claude-agent-sdk")
+  $synced = $false
+  if ($script:Update) {
+    $synced = (Invoke-Uv $script:Code @("sync", "--offline", "--locked", "--no-dev", "--extra", "claude", "--no-binary-package", "claude-agent-sdk")).Code -eq 0
+  }
+  if (-not $synced -and (Invoke-Uv $script:Code $syncArgs).Code -ne 0) {
     Fail 7 "couldn't install Atlas's packages."
   }
   $script:Atlas = "$($script:Code)\.venv\Scripts\atlas.exe"
   if (-not (Test-Path $script:Atlas)) { Fail 7 "the packages installed, but $($script:Atlas) isn't there." }
   Add-VcRuntime
   Get-Git
+  Initialize-CodeGitHead $script:Code $script:Source $script:SeedRef
 }
 
 # The runtime files put from Microsoft's download into each Python home where either is missing,
