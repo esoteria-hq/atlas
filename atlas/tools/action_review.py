@@ -5,6 +5,7 @@ import logging
 from dataclasses import replace
 from typing import cast
 
+from atlas import files_computer
 from atlas.approvals import approvals, messaging_receipts, result_links
 from atlas.authority import AuthorityChanged, guarded
 from atlas.devices.devices import NotAnswered, Refused
@@ -110,7 +111,9 @@ def _mac_named(args: JsonObject, context: ToolContext) -> str:
     on_line = [
         d for c in ("obsidian", "apple_notes", "mac_files") for d in context.devices.switched_on(c)
     ]
-    return next((d.name for d in on_line if d.device_id == device_id), "your Mac")
+    return next(
+        (d.name for d in on_line if d.device_id == device_id), f"your {files_computer.word()}"
+    )
 
 
 async def execute(card: Card, base: ToolContext) -> Card:
@@ -220,7 +223,7 @@ async def prepare(name: str, args: JsonObject, context: ToolContext) -> str:
             return prepared
         args = prepared
         account = str(args["account"])
-    if name in {"EditMacFiles", "CopyFromCloudComputer", "WriteFile", "EditFile"}:
+    if name in {"EditComputerFiles", "CopyFromCloudComputer", "WriteFile", "EditFile"}:
         return await _prepare_mac_file(name, args, context)
     if name in ("RunComputerCommand", "CodingAgent"):
         return _prepare_command(name, args, context)
@@ -341,7 +344,7 @@ def _prepare_command(name: str, args: JsonObject, context: ToolContext) -> str:
 async def _prepare_mac_file(name: str, args: JsonObject, context: ToolContext) -> str:
     from atlas.tools.mac_file_changes import prepare_save, validate_change
 
-    if name == "EditMacFiles":
+    if name == "EditComputerFiles":
         if reason := validate_change(args):
             return reason
     elif name == "CopyFromCloudComputer":
@@ -351,14 +354,23 @@ async def _prepare_mac_file(name: str, args: JsonObject, context: ToolContext) -
         args = prepared
     devices = context.devices
     on_line = devices.switched_on("mac_files") if devices is not None else ()
+    if name == "CopyFromCloudComputer":
+        on_line = [d for d in on_line if d.platform == "macos"]
     named = args.get("machineId")
-    chosen = (
-        next((d for d in on_line if d.device_id == named), None)
-        if named
-        else next(iter(on_line), None)
-    )
+    if isinstance(named, str) and named.strip():
+        chosen = next((d for d in on_line if d.device_id == named), None)
+        if chosen is None and devices is not None:
+            called = devices.called(named, "mac_files")
+            if called is not None and called in on_line:
+                chosen = called
+    else:
+        chosen = next((d for d in on_line if d.platform == "macos"), None) or next(
+            iter(on_line), None
+        )
     if chosen is None:
-        return tool_error("The requested Mac with files enabled is not connected.")
+        return tool_error(
+            f"The requested {files_computer.word()} with files enabled is not connected."
+        )
     context = replace(context, reviewed_device_id=chosen.device_id)
     args = {**args, "machineId": chosen.device_id}
     account = chosen.name

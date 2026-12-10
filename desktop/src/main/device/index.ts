@@ -179,12 +179,27 @@ export async function startDeviceLine({
     process.platform === "darwin" || process.platform === "linux"
       ? savedFiles(home, openOnScreen)
       : undefined;
-  const handlers = localApps(() => device, home, anywhere, commands, helper, {
-    ...commandsShell.handlers,
-    ...codingJobs?.handlers,
-    ...projects,
-    ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
-  });
+  const handlers = localApps(
+    () => device,
+    home,
+    anywhere,
+    commands,
+    helper,
+    {
+      ...commandsShell.handlers,
+      ...codingJobs?.handlers,
+      ...projects,
+      ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
+    },
+    process.platform !== "darwin"
+      ? {
+          home,
+          accountHome,
+          atlasFolders: () => [app.getPath("userData"), atlasHome()],
+          open: openOnScreen,
+        }
+      : undefined,
+  );
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
     {

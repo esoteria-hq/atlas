@@ -21,7 +21,7 @@ _APPS = {
     "RunGoogleMethod": "Google",
     "RunMicrosoftMethod": "Microsoft",
     "UploadFile": "Files",
-    "EditMacFiles": "Mac files",
+    "EditComputerFiles": "Computer files",
     "CopyFromCloudComputer": "Mac files",
     "CreateFigmaComment": "Figma",
     "Task": "Subagent",
@@ -36,7 +36,7 @@ _APPS = {
 _DOES = {
     "EditCalendarEvent": "change your calendar",
     "UploadFile": "save a file in your files",
-    "EditMacFiles": "change files on your Mac",
+    "EditComputerFiles": "change files on your computer",
     "CopyFromCloudComputer": "save a file on your Mac",
     "CreateFigmaComment": "comment in Figma",
     "CreateLinearComment": "comment in Linear",

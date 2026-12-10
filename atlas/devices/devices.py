@@ -212,6 +212,17 @@ class Devices:
         on = (d for d in self._on_line if connector in d.connectors)
         return sorted(on, key=lambda d: (d.device_id in self._quiet, -d.recency))
 
+    def desktop_apps(self) -> list[OnTheLine]:
+        """Connected desktop app Devices on the line now (never the engine's own Device): a Mac
+        app with `mac_files` switched on, or any Windows/Linux desktop app, in recency order."""
+        apps = (
+            d
+            for d in self._on_line
+            if d.device_id != ENGINE_DEVICE_ID
+            and (d.platform != "macos" or "mac_files" in d.connectors)
+        )
+        return sorted(apps, key=lambda d: (d.device_id in self._quiet, -d.recency))
+
     def files_open(self) -> list[OnTheLine]:
         """The Devices on the line now with Files switched on and a folder of it open to Atlas, in
         `switched_on`'s order; a Device whose Atlas doesn't say which are open counts as open."""

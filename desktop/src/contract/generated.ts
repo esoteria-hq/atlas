@@ -7859,6 +7859,8 @@ export interface FilesChangeParams {
   to: string | null;
   name: string | null;
   replace: boolean;
+  /** Change outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface FilesChangeResult {
@@ -7885,6 +7887,8 @@ export interface FilesWriteParams {
   data: string;
   end: boolean;
   replace: boolean;
+  /** Write outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface FilesWriteResult {
@@ -7908,6 +7912,8 @@ export interface FilesPatchParams {
   new_string: string;
   replace_all: boolean;
   fingerprint?: string | null;
+  /** Patch outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface FilesPatchResult {

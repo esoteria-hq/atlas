@@ -232,7 +232,7 @@ def _tool_clear(payload: JsonObject) -> bool:
             text
         )
     if declared.review == "card":
-        trashes = name == "EditMacFiles" and arguments.get("action") == "trash"
+        trashes = name == "EditComputerFiles" and arguments.get("action") == "trash"
         return not trashes and not arguments.get("replace")
     if name != "RunAppAction":
         return False

@@ -166,6 +166,12 @@ class FilesChangeParams(BaseModel):
     to: str | None
     name: str | None
     replace: bool
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Change outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FilesChangeResult(BaseModel):
@@ -201,6 +207,12 @@ class FilesWriteParams(BaseModel):
     data: str = Field(description="The bytes, base64.")
     end: bool
     replace: bool
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Write outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FilesWriteResult(BaseModel):
@@ -232,6 +244,12 @@ class FilesPatchParams(BaseModel):
     new_string: str
     replace_all: bool
     fingerprint: str | None = None
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Patch outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FilesPatchResult(BaseModel):

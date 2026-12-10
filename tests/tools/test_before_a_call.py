@@ -186,9 +186,9 @@ IN_A_JOBS_FOLDER = [
     ("Read", {"path": f"{MAC_REPOSITORY}/README.md", "machineId": "mac-1"}),
     ("Read", {"path": f"~/coding-jobs/{JOB}/src/login.py"}),
     ("SearchFiles", {"pattern": "TODO", "path": f"/data/home/coding-jobs/{JOB}"}),
-    ("OpenMacFile", {"path": f"{MAC_REPOSITORY}/index.html", "in": "app"}),
+    ("OpenComputerFile", {"path": f"{MAC_REPOSITORY}/index.html", "in": "app"}),
     (
-        "EditMacFiles",
+        "EditComputerFiles",
         {
             "action": "copy",
             "paths": [f"{MAC_REPOSITORY}/screenshots/mobile.png"],

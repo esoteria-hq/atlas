@@ -117,6 +117,7 @@ const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>(["coding.stop", "command
 export function answerer(
   switchedOn: () => readonly DeviceConnector[],
   handlers: Partial<DeviceHandlers>,
+  platform: NodeJS.Platform = process.platform,
 ): (ask: DeviceAsk, signal?: AbortSignal) => Promise<DeviceResult> {
   return async (ask, signal) => {
     const connector = CONNECTOR_OF[ask.method];
@@ -124,7 +125,10 @@ export function answerer(
     if (!connector || !handled) {
       throw new DeviceRefused("bad_request", `This computer can't do ${ask.method}.`);
     }
-    if (!switchedOn().includes(connector) && !ALLOWED_WHEN_SWITCHED_OFF.has(ask.method)) {
+    const allowedOff =
+      ALLOWED_WHEN_SWITCHED_OFF.has(ask.method) ||
+      (ask.method === "files.open" && platform !== "darwin");
+    if (!switchedOn().includes(connector) && !allowedOff) {
       throw new DeviceRefused(
         "switched_off",
         `${CONNECTOR_NAMES[connector]} is switched off on this computer.`,

@@ -20,11 +20,13 @@ FILES_TOOLS = (
     "SearchComputerFiles",
     "ListComputerFolder",
     "ListChangedComputerDocuments",
+    "OpenComputerFile",
+    "EditComputerFiles",
     "Read",
     "SearchFiles",
 )
 A_MACS = re.compile(r"\bMacs?\b|Spotlight|iCloud|macOS|Finder")
-CHANGES = ("OpenMacFile", "EditMacFiles", "CopyFromCloudComputer")
+CHANGES = ("OpenComputerFile", "EditComputerFiles", "CopyFromCloudComputer")
 
 
 def offered(*toolsets: str) -> dict[str, JsonObject]:
@@ -42,7 +44,8 @@ def test_off_a_mac_the_files_tools_name_the_users_computer(platform: str, word: 
         assert not A_MACS.search(said), f"{name} says {A_MACS.search(said)}: {said}"
     assert f"the user's {word}" in tools["SearchComputerFiles"]["description"]
     assert f"the user's {word}" in tools["Read"]["description"]
-    assert not set(CHANGES) & tools.keys()
+    assert "CopyFromCloudComputer" not in tools
+    assert {"OpenComputerFile", "EditComputerFiles"} <= tools.keys()
 
 
 @pytest.mark.parametrize(("platform", "word"), [("linux", "computer"), ("windows", "PC")])

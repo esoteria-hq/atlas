@@ -325,7 +325,7 @@ async def test_files_read_keeps_to_the_folders_switched_on(files: EngineFiles, h
 
 async def test_an_ask_files_does_not_answer_here_is_refused(files: EngineFiles) -> None:
     with pytest.raises(Refused) as refused:
-        await files.ask("files.write", {"path": "~/Documents/x.md"})
+        await files.ask("files.open", {"path": "~/Documents/x.md", "how": "app"})
 
     assert refused.value.code == "bad_request"
 
