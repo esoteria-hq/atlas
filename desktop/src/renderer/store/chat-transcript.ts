@@ -210,6 +210,10 @@ export interface ChatState {
   /** The result card attached to a fresh chat before its first message is sent; null once sent
    * or detached. */
   attachedCard: AttachedCard | null;
+  /** Session-level live Status line, covering both streaming runs and waiting on background work. */
+  statusLine: string | null;
+  /** Whether a step on the cloud computer runs now in this session (including background work). */
+  onCloudComputer: boolean;
 }
 
 /** An area page, and the start that began the chat there (its skill's id), or null. */
@@ -288,6 +292,8 @@ export function createTranscript(connection: ConnectionState) {
     refreshWhenBack: false,
     startedFrom: null,
     attachedCard: null,
+    statusLine: null,
+    onCloudComputer: false,
   });
   const update = updater($chat);
   let ids = 0;
@@ -380,6 +386,8 @@ export function createTranscript(connection: ConnectionState) {
       update(({ messages }) => ({ messages: messages.map(withReaction(messageId, emoji)) })),
     updateCard: (id: string, change: Partial<CardPart>) =>
       update(({ messages }) => ({ messages: messages.map(withCardChanged(id, change)) })),
+    setStatusLine: (statusLine: string | null, onCloudComputer: boolean) =>
+      update(() => ({ statusLine, onCloudComputer: statusLine !== null && onCloudComputer })),
   };
 }
 

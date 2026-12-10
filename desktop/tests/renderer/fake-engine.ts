@@ -87,6 +87,8 @@ export { FakeRun };
 interface LiveSession {
   seq: number;
   run: FakeRun | null;
+  statusLine: string | null;
+  onCloudComputer: boolean;
   sockets: Set<FakeSocket>;
   /** The latest events, kept for `session.events.since`. */
   recent: SessionEvent[];
@@ -583,6 +585,8 @@ export class FakeEngine extends FakeWorkEngine {
         inflight: run && run.snapshot(),
         epoch: this.epoch,
         latest_seq: session.seq,
+        status_line: session.statusLine ?? run?.statusLine ?? null,
+        on_cloud_computer: session.onCloudComputer || Boolean(run?.onCloudComputer),
       });
     },
     "session.events.since": ({ session_id, epoch, last_seen }, { socket, answer, refuse }) => {
@@ -780,12 +784,27 @@ export class FakeEngine extends FakeWorkEngine {
 
   private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
 
+  /** Set or clear a session's live status line (during a run or between runs on background work). */
+  setStatusLine(sessionId: string, text: string | null, onCloudComputer = false): void {
+    const session = this.liveSession(sessionId);
+    session.statusLine = text;
+    session.onCloudComputer = text !== null && onCloudComputer;
+    if (text === null) this.publish(sessionId, "status_line.cleared", {});
+    else
+      this.publish(sessionId, "status_line.set", {
+        text,
+        on_cloud_computer: session.onCloudComputer,
+      });
+  }
+
   private liveSession(sessionId: string): LiveSession {
     const existing = this.sessions.get(sessionId);
     if (existing) return existing;
     const created: LiveSession = {
       seq: 0,
       run: null,
+      statusLine: null,
+      onCloudComputer: false,
       sockets: new Set(),
       recent: [],
       droppedThrough: 0,

@@ -163,30 +163,59 @@ it("a job working between runs keeps the orb and Status line under its reply, as
   expect(await within(reply).findByRole("status", { name: "Atlas is working" })).toBeVisible();
 });
 
-it("a turn that ended on its helpers says so on the Status line while they work", async () => {
+it("a turn waiting on helpers shows the task's status_line on the Status line while they work", async () => {
   const engine = new FakeEngine();
-  engine.tasks.set("job", job({ status: "waiting", wait_reason: "children" }));
+  engine.tasks.set(
+    "job",
+    job({
+      status: "waiting",
+      wait_reason: "children",
+      status_line: "is checking Initech's renewal date",
+    }),
+  );
   await openAcme(engine);
   const reply = (await within(sessionLog()).findByText("Working on it: research first.")).closest(
     "article[data-role='atlas']",
   ) as HTMLElement;
 
   const line = await within(reply).findByRole("status", {
-    name: "Atlas is running background tasks",
+    name: "Atlas is checking Initech's renewal date",
   });
-  expect(line).toHaveTextContent("Running background tasks");
+  expect(line).toHaveTextContent("Checking Initech's renewal date");
+});
+
+it("a turn waiting on helpers with no status_line shows Atlas is working, never a hardcoded helpers phrase", async () => {
+  const engine = new FakeEngine();
+  engine.tasks.set("job", job({ status: "waiting", wait_reason: "children", status_line: null }));
+  await openAcme(engine);
+  const reply = (await within(sessionLog()).findByText("Working on it: research first.")).closest(
+    "article[data-role='atlas']",
+  ) as HTMLElement;
+
+  const line = await within(reply).findByRole("status", { name: "Atlas is working" });
+  expect(line).toHaveTextContent("");
+  expect(reply).not.toHaveTextContent(/Running background tasks/i);
 });
 
 it("the helpers' Status line follows the engine's turn state: at work it shows, idle it goes", async () => {
   const engine = new FakeEngine();
-  engine.tasks.set("job", job({ status: "waiting", wait_reason: "children" }));
+  engine.tasks.set(
+    "job",
+    job({
+      status: "waiting",
+      wait_reason: "children",
+      status_line: "is checking Initech's renewal date",
+    }),
+  );
   await openAcme(engine);
   const reply = (await within(sessionLog()).findByText("Working on it: research first.")).closest(
     "article[data-role='atlas']",
   ) as HTMLElement;
   await engineDoes(() => sayTurn(engine, "acme", { state: "working" }));
   expect(
-    await within(reply).findByRole("status", { name: "Atlas is running background tasks" }),
+    await within(reply).findByRole("status", {
+      name: "Atlas is checking Initech's renewal date",
+    }),
   ).toBeVisible();
 
   await engineDoes(() => sayTurn(engine, "acme", { state: "idle", ended: "answered" }));

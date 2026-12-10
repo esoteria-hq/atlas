@@ -51,7 +51,8 @@ export function ReplyView({
   onGroup,
   working = false,
   stopping = false,
-  jobLine = null,
+  statusLine = null,
+  statusNote = null,
   rating,
   askAgain,
   plan,
@@ -63,7 +64,8 @@ export function ReplyView({
   onGroup?: (group: string) => void;
   working?: boolean;
   stopping?: boolean;
-  jobLine?: string | null;
+  statusLine?: string | null;
+  statusNote?: string | null;
   plan?: ReactNode;
   asks?: ReactNode;
   rating: Rating | null;
@@ -81,7 +83,6 @@ export function ReplyView({
   const { callIds, infoCards, permission } = underReply(reply);
   const comeback = shown.length > 0 || callIds.length > 0 ? reply.comeback : null;
   const handsOver = askIn(reply) !== null;
-  const note = streaming ? reply.note : null;
 
   const lastMessage = shown.map((part) => part.kind).lastIndexOf("message");
   const endsOnMessage =
@@ -112,11 +113,7 @@ export function ReplyView({
         {comeback && <NextLook at={comeback.nextLook} />}
         {permission && <MacPermissionCard wait={permission} />}
         {newest && working && (
-          <StatusLine
-            line={streaming ? (reply.statusLine ?? null) : jobLine}
-            note={note}
-            stopping={stopping}
-          />
+          <StatusLine line={statusLine} note={statusNote} stopping={stopping} />
         )}
         <InfoCards cards={infoCards} />
         <AskedCardsFor sessionId={sessionId} callIds={callIds} />
