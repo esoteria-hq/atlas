@@ -78,7 +78,7 @@ if (-not $hidden) {
 [Console]::WriteLine($sb.ToString())`;
   try {
     // Cold PowerShell 5.1 on a loaded 4-core Windows runner can exceed 15 s before running the
-    // script; avoiding utility cmdlets skips module autoloading and 45 s absorbs runner cold starts.
+    // script; avoiding utility cmdlets skips module autoloading and 45 s absorbs cold starts.
     const { stdout } = await run(
       "powershell.exe",
       [
