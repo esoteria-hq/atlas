@@ -13,12 +13,14 @@ import type { Installer } from "./installer";
 
 /** The installer's own port when its settings name none (scripts/install.sh, DEFAULT_PORT). */
 const INSTALLER_PORT = "8700";
+const SILENT_PAUSE_MS = 1_000;
 /** How many pauses an engine not answering yet is waited for: at login the app often starts
  * first. */
-const MOST_SILENT_PAUSES = 24;
+const MOST_SILENT_PAUSES = 120;
+const BUSY_PAUSE_MS = 500;
 /** How many pauses work on this computer is waited for before the update is left to the next
  * launch, so it never holds the window long after the user started working. */
-const MOST_BUSY_PAUSES = 120;
+const MOST_BUSY_PAUSES = 1_200;
 
 export interface EngineUpdatePorts {
   readonly appVersion: string;
@@ -29,14 +31,22 @@ export interface EngineUpdatePorts {
   engineVersion(): Promise<string | null>;
   /** The app version an update last finished for. */
   readonly updatedFor: { read(): string | null; write(version: string): void };
+  /** Awaited before the first `busy` check, so startup subsystems have finished wiring. */
+  ready?(): Promise<void>;
   /** Whether something on this computer is working that an engine restart would cut short. */
   busy(): boolean;
-  /** Waits a while before the engine or `busy` is asked again. */
-  pause(): Promise<void>;
+  /** Waits a while before the engine or `busy` is asked again (fallback when `silentPause` or
+   * `busyPause` is omitted). */
+  pause?(): Promise<void>;
+  /** Waits before polling an engine that hasn't answered yet. */
+  silentPause?(): Promise<void>;
+  busyPause?(): Promise<void>;
   /** Resolves once a run has gone on too long (a stalled download), and it is stopped. */
   overdue(): Promise<void>;
   /** The app's installer, shared with the first launch: one run at a time. */
   readonly installer: Pick<Installer, "run" | "onChange" | "stopAll">;
+  /** Called immediately after an update finishes and its version is recorded. */
+  onUpdated?(): void;
   log(line: string): void;
 }
 
@@ -69,15 +79,24 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
     }
   };
 
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const silentPause = () => (ports.silentPause ?? ports.pause)?.() ?? sleep(SILENT_PAUSE_MS);
+  const busyPause = () => (ports.busyPause ?? ports.pause)?.() ?? sleep(BUSY_PAUSE_MS);
+
   const engineVersion = async (): Promise<string | null> => {
     for (let pauses = 0; ; pauses += 1) {
       const version = await ports.engineVersion();
       if (version !== null || pauses === MOST_SILENT_PAUSES) return version;
-      await ports.pause();
+      await silentPause();
     }
   };
 
   const update = async (): Promise<EngineUpdate> => {
+    if (ports.ready) {
+      await ports.ready().catch((error: unknown) => {
+        ports.log(`[self-hosting] startup readiness wait failed: ${String(error)}`);
+      });
+    }
     for (let pauses = 0; ports.busy(); pauses += 1) {
       if (pauses === MOST_BUSY_PAUSES) {
         ports.log(
@@ -87,7 +106,7 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
         return state;
       }
       if (state.phase !== "waiting") move({ phase: "waiting", to });
-      await ports.pause();
+      await busyPause();
     }
     move({ phase: "running", to, step: null });
     const following = ports.installer.onChange((setUp: SetUp) => {
@@ -101,7 +120,7 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
       ports.installer.stopAll();
     });
     const ended: SetUp = await ports.installer
-      .run()
+      .run({ update: true })
       .catch((error: unknown) => {
         ports.log(`[self-hosting] the installer didn't run: ${String(error)}`);
         return { phase: "failed" as const, code: null };
@@ -113,7 +132,8 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
     if (ended.phase === "done") {
       ports.log(`[self-hosting] Atlas on this computer is updated for ${to}`);
       keep();
-      move({ phase: "none" });
+      move({ phase: "updated", to });
+      ports.onUpdated?.();
     } else {
       const code = ended.phase === "failed" ? ended.code : null;
       ports.log(`[self-hosting] updating Atlas on this computer failed (${String(code)})`);
@@ -131,10 +151,14 @@ export function engineUpdater(ports: EngineUpdatePorts): EngineUpdater {
     },
     start: async () => {
       if (!(await ports.installedHere())) return state;
-      const engine = await engineVersion();
-      if (engine === null || !isDesktopVersion(engine) || !versionLess(engine, to)) return state;
       if (ports.updatedFor.read() === to) {
-        ports.log(`[self-hosting] Atlas on this computer is ${engine}, already updated for ${to}`);
+        ports.log(`[self-hosting] Atlas on this computer was already updated for ${to}`);
+        return state;
+      }
+      move({ phase: "checking" });
+      const engine = await engineVersion();
+      if (engine === null || !isDesktopVersion(engine) || !versionLess(engine, to)) {
+        move({ phase: "none" });
         return state;
       }
       ports.log(`[self-hosting] Atlas on this computer is ${engine}; updating it for ${to}`);
@@ -168,6 +192,31 @@ export function installedHere({
   }
   const port = /^port=(\d+)$/m.exec(settings)?.[1] ?? INSTALLER_PORT;
   return connection.serverUrl === `http://127.0.0.1:${port}`;
+}
+
+/** Fast-first check for whether this computer's Atlas was set up by the installer: checks the
+ * default or process-environment install folder synchronously first, and only asks the slow login
+ * shell when `client.json` is self-hosted and the fast check did not match. */
+export async function resolveInstalledHere({
+  clientFile,
+  env,
+  home,
+  platform,
+  loginEnv,
+}: {
+  clientFile: string;
+  env: Readonly<Record<string, string | undefined>>;
+  home: string;
+  platform: NodeJS.Platform;
+  loginEnv: () => Promise<Readonly<Record<string, string | undefined>>>;
+}): Promise<boolean> {
+  if (!readConnection(clientFile)?.selfHosted) return false;
+  const fastDir = installDirOf(env, home, platform);
+  if (installedHere({ clientFile, installDir: fastDir })) return true;
+  if (platform === "win32") return false;
+  const slowDir = installDirOf(await loginEnv(), home, platform);
+  if (slowDir === fastDir) return false;
+  return installedHere({ clientFile, installDir: slowDir });
 }
 
 /** Where the installer keeps Atlas's code and settings, as it finds the place itself: install.sh

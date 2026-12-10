@@ -236,17 +236,14 @@ function startAtlas(): void {
       console.error(`[device] the device line didn't start: ${String(error)}`);
       return NO_DEVICE_LINE;
     });
-    let deviceBusy: () => boolean = () => true;
+    let deviceBusy: () => boolean = () => false;
     void deviceLine.then((line) => {
       deviceBusy = line.busy;
     });
     let keysBusy = () => true;
-    const updates = startUpdates(
-      mainWindow,
-      () => keysBusy() || deviceBusy() || selfHosting.busy(),
-    );
+    const appBusy = () => keysBusy() || deviceBusy();
+    const updates = startUpdates(mainWindow, () => appBusy() || selfHosting.busy());
     startup.useUpdates(updates);
-    selfHosting.updateEngine(() => keysBusy() || deviceBusy());
     const keys = startKeys({
       signIn,
       openedAtLogin: login.openedAtLogin(),
@@ -282,6 +279,7 @@ function startAtlas(): void {
       },
     });
     keysBusy = keys.busy;
+    selfHosting.startEngineUpdates(appBusy, deviceLine, keys.engine, signIn, updates);
     linkOpened = () => keys.front?.leaving();
     mainWindow.once("ready-to-show", () => setImmediate(keys.openCapsule));
     let scripted: { answers: ScriptedAnswers; came: (outcome: ReportOutcome) => void } | null =
@@ -427,7 +425,7 @@ interface VoiceRuntime {
   helper: Helper;
   screenControl: ScreenControlController;
   front: CapsuleFront | null;
-  engine: GlanceLine & AccountsLine;
+  engine: GlanceLine & AccountsLine & { reachable(): void };
 }
 
 function startKeys({

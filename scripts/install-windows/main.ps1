@@ -10,7 +10,9 @@ function Show-Usage {
 Installs Atlas's engine on this PC and keeps it running.
 
   install.ps1 [-From <GitHub address or folder>] [-Ref <branch, tag or commit>] [-Port <n>]
-              [-NoBrowser | -Browser] [-Listen <address> | -NoListen] [-AtBoot | -NoAtBoot] [-NoApp] [-Machine]
+              [-NoBrowser | -Browser] [-Listen <address> | -NoListen] [-AtBoot | -NoAtBoot]
+              [-Update] [-NoApp] [-Machine]
+  install.ps1 -Prewarm -Ref <40-hex commit> [-From <GitHub address or folder>]
   install.ps1 -Uninstall [-RemoveData] [-Machine]
 
   -From        where to get Atlas's code (default: $DefaultSource)
@@ -22,6 +24,8 @@ Installs Atlas's engine on this PC and keeps it running.
                connect code they take (remembered; -NoListen undoes it)
   -AtBoot      print an administrator PowerShell command to register a boot-time S4U task so Atlas
                starts before Windows sign-in (remembered; -NoAtBoot undoes it)
+  -Update      fast incremental update of an existing install using bundled git and cached packages
+  -Prewarm     fetch -Ref and warm the package cache in the background without stopping Atlas
   -NoApp       don't download the Atlas app (the app passes it)
   -Machine     tab-separated progress lines, for a program to read
   -Uninstall   remove the engine's tasks and code; your data stays
@@ -125,6 +129,113 @@ function Show-ConnectCode {
   Say-Next "Windows Firewall keeps other computers out until an administrator lets them in: press Allow where Windows asks about Python, or run this in PowerShell as administrator: $(Get-FirewallCommand)"
 }
 
+function Invoke-PrewarmProject([string]$Git, [string]$Code, [string]$Ref, [string]$Scratch, [string]$Subdir, [string[]]$SyncArgs) {
+  $prefix = if ($Subdir) { "$Subdir/" } else { "" }
+  $files = @("pyproject.toml", "uv.lock", ".python-version")
+  $diffPaths = @($files | ForEach-Object { "$prefix$_" })
+  $diffArgs = @("-C", $Code, "diff", "--quiet", "HEAD", $Ref, "--") + $diffPaths
+  if ((Invoke-BundledGit $Git $diffArgs).Code -eq 0) { return $true }
+  $hasPyproj = (Invoke-BundledGit $Git @("-C", $Code, "cat-file", "-e", "$($Ref):$($prefix)pyproject.toml")).Code -eq 0
+  $hasLock = (Invoke-BundledGit $Git @("-C", $Code, "cat-file", "-e", "$($Ref):$($prefix)uv.lock")).Code -eq 0
+  if (-not $hasPyproj -and -not $hasLock) { return $true }
+  $warmDir = if ($Subdir) { Join-Path $Scratch $Subdir } else { Join-Path $Scratch "engine" }
+  New-Folder $warmDir
+  foreach ($wf in $files) {
+    if ((Invoke-BundledGit $Git @("-C", $Code, "cat-file", "-e", "$($Ref):$($prefix)$wf")).Code -eq 0) {
+      $shown = Invoke-BundledGit $Git @("-C", $Code, "show", "$($Ref):$($prefix)$wf") -Secret
+      if ($shown.Code -ne 0) { return $false }
+      Write-Text (Join-Path $warmDir $wf) $shown.Out
+    }
+  }
+  return (Invoke-Uv $warmDir ($SyncArgs + @("--no-install-project")) "$warmDir\.venv").Code -eq 0
+}
+
+function Invoke-Prewarm {
+  $dir = $script:InstallDir
+  $code = "$dir\code"
+  $script:Code = $code
+  if (-not (Test-Path -LiteralPath "$dir\.atlas-install") -or -not (Test-Path -PathType Container -LiteralPath $code)) {
+    Stop-Install 0
+  }
+  $git = Get-BundledGit
+  if (-not $git) { Stop-Install 0 }
+  if (-not (Take-PrewarmLock)) { Stop-Install 0 }
+  New-Folder "$dir\logs"
+  $script:Log = "$dir\logs\prewarm.log"
+  Write-Text $script:Log ""
+  Read-Settings
+  if ($script:From) {
+    $source = $script:From
+    if (Test-Path -PathType Container -LiteralPath $source) { $source = (Resolve-Path -LiteralPath $source).ProviderPath }
+  } else {
+    $source = $script:SavedSource
+    if (-not $source) { $source = $DefaultSource }
+  }
+  $ref = $script:RefFlag
+  $browser = if ($script:BrowserFlag) { $script:BrowserFlag } elseif ($script:SavedBrowser) { $script:SavedBrowser } else { "yes" }
+  if (-not (Test-Path -LiteralPath "$code\.git") -or
+      (Invoke-BundledGit $git @("-C", $code, "rev-parse", "--verify", "HEAD")).Code -ne 0) {
+    Stop-Install 0
+  }
+  $prewarmedFile = "$dir\.prewarmed"
+  if (Test-Path -PathType Leaf -LiteralPath $prewarmedFile) {
+    $cached = Get-Content -Raw -LiteralPath $prewarmedFile -ErrorAction SilentlyContinue
+    if ($cached -and $cached.Trim() -ceq $ref -and
+        (Invoke-BundledGit $git @("-C", $code, "cat-file", "-e", "$ref^{commit}")).Code -eq 0) {
+      Stop-Install 0
+    }
+  }
+  if (-not (Test-GitSource $source)) { Stop-Install 1 }
+  if (-not (Initialize-CodeGit $git $code $source)) { Stop-Install 1 }
+  $fetched = Fetch-CodeCommit $git $code $ref
+  if (-not $fetched) { Stop-Install 1 }
+  $uv = if ($env:ATLAS_INSTALL_UV) { $env:ATLAS_INSTALL_UV } else { "$dir\uv\$UvVersion\uv.exe" }
+  $script:Uv = $uv
+  if (Test-Path -PathType Leaf -LiteralPath $uv) {
+    $scratch = "$dir\.prewarm\$PID"
+    Remove-Folder $scratch
+    New-Folder $scratch
+    $warmed = $false
+    try {
+      $warmed = Invoke-PrewarmProject $git $code $ref $scratch "" `
+        @("sync", "--locked", "--no-dev", "--extra", "claude", "--no-binary-package", "claude-agent-sdk")
+      if ($warmed -and $browser -eq "yes") {
+        $warmed = Invoke-PrewarmProject $git $code $ref $scratch "cloud_computer" @("sync", "--locked", "--no-dev")
+      }
+    } finally {
+      Remove-Folder $scratch
+    }
+    if (-not $warmed) { Stop-Install 1 }
+  }
+  Write-Text $prewarmedFile "$ref`n"
+  Stop-Install 0
+}
+
+function Restore-PreviousVersion {
+  $savedCode = $script:EndCode
+  $git = Get-BundledGit
+  $code = $script:Code
+  try {
+    Add-Log "`n== Rolling back to $($script:PrevHead)`n"
+    Stop-EngineTask
+    if ($git -and $code -and (Test-Path -LiteralPath "$code\.git")) {
+      Invoke-BundledGit $git @("-C", $code, "checkout", "-q", "--force", "--detach", $script:PrevHead) | Out-Null
+    }
+    if ($script:Uv -and (Test-Path -LiteralPath $script:Uv)) {
+      Invoke-Uv $code @("sync", "--offline", "--locked", "--no-dev", "--extra", "claude", "--no-binary-package", "claude-agent-sdk") | Out-Null
+    }
+    $script:Atlas = "$code\.venv\Scripts\atlas.exe"
+    Start-Engine -Quiet
+    foreach ($service in $script:Stopped) {
+      if ($service -ne "engine" -and (Test-Task $service)) { Start-Task $service }
+    }
+  } catch {
+    Add-Log "rollback failed: $($_.Exception.Message)`n"
+  } finally {
+    $script:EndCode = $savedCode
+  }
+}
+
 function Install-Atlas {
   Test-System
   Test-NotElevated
@@ -168,22 +279,31 @@ function Install-Atlas {
   Get-Uv
   Get-Code
   Get-Packages
+  if ($script:NeedsGitSeed) {
+    $script:NeedsGitSeed = $false
+    Initialize-CodeGitHead $script:Code $script:Source $script:SeedRef
+  }
   Get-CanvasCompiler
   Install-Command
   Write-Settings
   Set-UpProfile
   New-VaultKey
   Set-EsoteriaApps
-  if ($script:Browser -eq "yes") { Start-AtlasChrome } else { Stop-AtlasChrome }
+  if ($script:Browser -eq "yes") {
+    if (-not $script:SkipChrome) { Start-AtlasChrome }
+  } else {
+    Stop-AtlasChrome
+  }
   Start-Engine
   Wait-Engine
+  $script:InPhase2 = $false
   if ($script:Listen) {
     Say-Note "The engine answers on $($script:Listen):$($script:Port), and on this computer at 127.0.0.1:$($script:Port)."
   } else {
     Say-Note "The engine answers on 127.0.0.1:$($script:Port)."
   }
   Get-WindowsApp
-  Show-NextSteps
+  if (-not $script:Update) { Show-NextSteps }
   Show-ConnectCode
   if ($script:AtBoot -eq "yes") {
     Say-Next "To start Atlas automatically at Windows boot before sign-in, run this in PowerShell as administrator: $(Get-BootStartCommand)"
@@ -244,6 +364,7 @@ function Read-Flags([object[]]$Arguments) {
   $script:ListenFlag = ""; $script:ListenGiven = ""
   $script:AtBootFlag = ""; $script:AtBootGiven = ""
   $script:NoApp = $false; $script:Machine = $false; $script:Uninstall = $false; $script:RemoveData = $false
+  $script:Prewarm = $false; $script:Update = $false
   $cloudComputer = ""
   for ($i = 0; $i -lt $Arguments.Count; $i++) {
     $flag = ([string]$Arguments[$i] -replace '^--?', '' -replace '-', '').ToLowerInvariant()
@@ -269,6 +390,8 @@ function Read-Flags([object[]]$Arguments) {
       "atboot" { $script:AtBootFlag = "yes"; $script:AtBootGiven = "yes" }
       "noatboot" { $script:AtBootFlag = "no"; $script:AtBootGiven = "no" }
       "machine" { $script:Machine = $true }
+      "prewarm" { $script:Prewarm = $true }
+      "update" { $script:Update = $true }
       "uninstall" { $script:Uninstall = $true }
       "removedata" { $script:RemoveData = $true }
       { $_ -in @("h", "help") } { Write-Host (Show-Usage); Stop-Install 0 }
@@ -292,6 +415,12 @@ function Read-Flags([object[]]$Arguments) {
   if ($script:RemoveData -and -not $script:Uninstall) {
     [Console]::Error.WriteLine("Atlas install: -RemoveData goes with -Uninstall."); Stop-Install 2
   }
+  if ($script:Prewarm -and ($script:Uninstall -or $script:Update)) {
+    [Console]::Error.WriteLine("Atlas install: -Prewarm cannot be combined with -Uninstall or -Update."); Stop-Install 2
+  }
+  if ($script:Prewarm -and $script:RefFlag -cnotmatch '^[0-9a-f]{40}\z') {
+    [Console]::Error.WriteLine("Atlas install: -Prewarm requires -Ref with a 40-character lowercase hex commit SHA."); Stop-Install 2
+  }
   if ($cloudComputer) {
     Fail 4 "the cloud computer runs in Docker on a Mac or Linux only; on Windows, Atlas browses with its own Chrome." "cloud-computer"
   }
@@ -304,7 +433,12 @@ function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
   $script:EndCode = $null
   $script:Log = $null
   $script:LockDir = $null
+  $script:PrewarmLockDir = $null
   $script:Stopped = @()
+  $script:PrevHead = ""
+  $script:SeedRef = ""
+  $script:InPhase2 = $false
+  $script:SkipChrome = $false
   $script:Utf8 = New-Object Text.UTF8Encoding $false
   $script:AppElsewhere = $false; $script:AppOnAnother = $false; $script:AppPlace = ""; $script:EngineClient = ""
   $script:ChromeFailed = $false; $script:ChromeBlocked = $false
@@ -320,7 +454,9 @@ function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
     $script:InstallDir = $env:ATLAS_INSTALL_DIR
     if (-not $script:InstallDir) { $script:InstallDir = "$env:LOCALAPPDATA\atlas" }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    if ($script:Uninstall) { Uninstall-Atlas } else { Install-Atlas }
+    if ($script:Uninstall) { Uninstall-Atlas }
+    elseif ($script:Prewarm) { Invoke-Prewarm }
+    else { Install-Atlas }
   } catch {
     if ($null -eq $script:EndCode) {
       Add-Log "$($_ | Out-String)"
@@ -329,11 +465,15 @@ function Invoke-Main([object[]]$Arguments, [string]$Pasted = "") {
       $script:EndCode = 1
     }
   } finally {
+    if ($null -ne $script:EndCode -and $script:EndCode -notin @(0, 9, 10)) {
+      if ($script:Update -and $script:InPhase2 -and $script:PrevHead) {
+        Restore-PreviousVersion
+      } else {
+        foreach ($service in $script:Stopped) { if (Test-Task $service) { Start-Task $service } }
+      }
+    }
     Release-Lock
-  }
-  # A failed update starts again what it stopped, so the Atlas from before runs on if it can.
-  if ($script:EndCode -notin @(0, 9, 10)) {
-    foreach ($service in $script:Stopped) { if (Test-Task $service) { Start-Task $service } }
+    Release-PrewarmLock
   }
   return $script:EndCode
 }
