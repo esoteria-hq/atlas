@@ -9,15 +9,25 @@ from atlas.config import finance_switched_on
 from atlas.connections.reach import does
 from atlas.store import custom_mcp, devices
 from atlas.store.connections import Connection, list_connections
-from atlas.tools.registry import Account, OnTheMac, needs_of, serve_tools_by
+from atlas.tools.registry import (
+    Account,
+    OnTheMac,
+    needs_of,
+    serve_tools_by,
+    serve_working_tools_by,
+)
 
 
-def tools_connected(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
-    """The tools among `names` that work now: each that needs nothing, each whose account a
-    connection serves (any state: one needing reconnecting is still the user's), the apps tools
-    once a custom MCP server is added, and each Mac tool while a Mac has its app switched on."""
-    connections = [c for c in list_connections(database) if switched_off(c.provider) is None]
-    has_custom = bool(custom_mcp.listing(database))
+def _served_tools(
+    database: sqlite3.Connection, names: Collection[str], *, working_only: bool
+) -> frozenset[str]:
+    connections = [
+        c
+        for c in list_connections(database)
+        if switched_off(c.provider) is None and (not working_only or c.state == "connected")
+    ]
+    custom_entries = custom_mcp.listing(database)
+    has_custom = any(not working_only or c.state == "connected" for c in custom_entries)
 
     def serves(connection: Connection, kind: str | None, provider: str | None) -> bool:
         return (
@@ -40,4 +50,18 @@ def tools_connected(database: sqlite3.Connection, names: Collection[str]) -> fro
     return frozenset(name for name in names if works(name))
 
 
+def tools_connected(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
+    """The tools among `names` that work now: each that needs nothing, each whose account a
+    connection serves (any state: one needing reconnecting is still the user's), the apps tools
+    once a custom MCP server is added, and each Mac tool while a Mac has its app switched on."""
+    return _served_tools(database, names, working_only=False)
+
+
+def tools_working(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
+    """The tools among `names` backed by a currently connected account or Mac (excluding
+    connections in `needs_reconnect`), used to gate inline tool disclosure."""
+    return _served_tools(database, names, working_only=True)
+
+
 serve_tools_by(tools_connected)
+serve_working_tools_by(tools_working)

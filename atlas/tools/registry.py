@@ -174,12 +174,19 @@ logger = logging.getLogger(__name__)
 
 type ServedTools = Callable[[sqlite3.Connection, Collection[str]], frozenset[str]]
 _served: ServedTools | None = None
+_working_served: ServedTools | None = None
 
 
 def serve_tools_by(served: ServedTools) -> None:
     """Install the one check `tools_connected` asks which tools the user's connections serve."""
     global _served
     _served = served
+
+
+def serve_working_tools_by(served: ServedTools) -> None:
+    """Install the check `tools_working` asks which tools have a live connected account or Mac."""
+    global _working_served
+    _working_served = served
 
 
 def connectable(context: ToolContext | None, connector: str) -> bool | None:
@@ -317,12 +324,10 @@ async def dispatch(
     if isinstance(resolved, str):
         return outcome_of(resolved)
     name, parsed, to_file = resolved
-    refused = _sealed_refusal(context, name)
-    if refused is not None:
+    if (refused := _sealed_refusal(context, name)) is not None:
         return outcome_of(tool_error(refused))
-    clone_refused = _clone_refusal(context, name)
-    if clone_refused is not None:
-        return outcome_of(tool_error(clone_refused, category="not_permitted"))
+    if (refused := call_refusal(context, name)) is not None:
+        return outcome_of(tool_error(refused, category="not_permitted"))
     held = rolodex_held.of_run(context.database, context.task)
     try:
         with held, capture_sources(name, context.tool_call_id):
@@ -693,6 +698,29 @@ def _clone_refusal(context: ToolContext, name: str) -> str | None:
     return None
 
 
+def _readonly_refusal(context: ToolContext, name: str) -> str | None:
+    """Enforce a readonly run's manifest at call time, even for direct concrete calls."""
+    task = context.task
+    if task is None or not task.readonly or task.subagent_type == "clone":
+        return None
+    if name in (GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL):
+        return None
+    if task.subagent_type in SUBAGENT_TYPES or task.subagent_type in BACKGROUND_TYPES:
+        manifest = subagent_manifest(task.subagent_type, readonly=True)
+        if name not in manifest.gives:
+            reason = manifest.reason(name) or "This tool is not permitted for a readonly Subagent."
+            return f"{name} is not permitted for a readonly Subagent: {reason}"
+        return None
+    if changes_something(name):
+        return f"{name} is not permitted for a readonly run."
+    return None
+
+
+def call_refusal(context: ToolContext, name: str) -> str | None:
+    """Refusal reason for a clone or readonly subagent calling `name`, or None if permitted."""
+    return _clone_refusal(context, name) or _readonly_refusal(context, name)
+
+
 def _sealed_refusal(context: ToolContext, name: str) -> str | None:
     kind = context.run.kind
     if not kind.sealed:
@@ -720,6 +748,18 @@ def tools_connected(database: sqlite3.Connection, names: Collection[str]) -> fro
     catalog (`connected_tools.tools_connected`); every one of them until that check is installed
     with the tools."""
     return _served(database, names) if _served is not None else frozenset(names)
+
+
+def tools_working(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
+    """The tools among `names` backed by an active (`connected`) connection or Mac."""
+    if _working_served is not None:
+        return _working_served(database, names)
+    return tools_connected(database, names)
+
+
+def disclosure_refused(context: ToolContext, name: str) -> bool:
+    """Whether sealed, clone, or readonly manifest rules forbid disclosing `name` in `context`."""
+    return _sealed_refusal(context, name) is not None or call_refusal(context, name) is not None
 
 
 def narrow_tools(

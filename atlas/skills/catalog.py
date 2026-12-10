@@ -40,12 +40,14 @@ class Skill:
     packages: tuple[str, ...] = ()
     # Listed only in a Subagent's prompt (frontmatter `subagent_only: true`); loads for any run.
     subagent_only: bool = False
+    include_tools: tuple[str, ...] = ()
 
     def view(self) -> dict[str, Any]:
         return {
             k: v
             for k, v in asdict(self).items()
-            if k not in {"directory", "requires_tools", "packages", "subagent_only"}
+            if k
+            not in {"directory", "requires_tools", "packages", "subagent_only", "include_tools"}
         }
 
 
@@ -285,6 +287,7 @@ def _listed(origin: str, root: Path) -> list[Skill]:
                 string_list(data.get("requires_tools", [])),
                 string_list(data.get("packages", [])),
                 data.get("subagent_only") is True,
+                _include_tools_of(data.get("include_tools")),
             )
         )
     return result
@@ -319,6 +322,7 @@ def _scanned(origin: str, folder: Path) -> _Scan:
                 data["description"],
                 *string_list(data.get("requires_tools", [])),
                 *string_list(data.get("packages", [])),
+                *_include_tools_of(data.get("include_tools")),
             ]
         )
         if problem := instruction_problem(metadata):
@@ -437,6 +441,29 @@ def string_list(value: object) -> tuple[str, ...]:
     return tuple(v for v in cast(list[object], value) if isinstance(v, str))[:100]
 
 
+def _include_tools_of(value: object) -> tuple[str, ...]:
+    """Parse optional `include_tools` frontmatter (a space-separated string or YAML list of tool or
+    namespace names) into a bounded, deduplicated tuple; malformed entries are ignored safely."""
+    raw: list[str] = []
+    if isinstance(value, str):
+        raw.extend(value.split())
+    elif isinstance(value, list):
+        for item in cast(list[object], value):
+            if isinstance(item, str):
+                raw.extend(item.split())
+    seen: list[str] = []
+    added: set[str] = set()
+    for entry in raw:
+        cleaned = entry.strip()
+        if not cleaned or len(cleaned) > 200 or cleaned.startswith("-") or cleaned in added:
+            continue
+        added.add(cleaned)
+        seen.append(cleaned)
+        if len(seen) >= 100:
+            break
+    return tuple(seen)
+
+
 def read_member(root: Path, name: str) -> bytes:
     """Open every package component without following links, including concurrent changes."""
     safe_file(root, name)
@@ -475,6 +502,7 @@ def metadata(skills: list[Skill]) -> str:
                 "origin": skill.origin,
                 "version": skill.version,
                 **({"subagent_only": True} if skill.subagent_only else {}),
+                **({"include_tools": list(skill.include_tools)} if skill.include_tools else {}),
             }
             for skill in effective(skills)
             if skill.enabled and not skill.problem
