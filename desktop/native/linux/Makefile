@@ -2,7 +2,7 @@ CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -pthread
 LDFLAGS ?= -pthread -ldl
 
-SRCS := main.cpp app_commands.cpp atspi_dbus.cpp x11_dyn.cpp jpeg_enc.cpp json.cpp keys.cpp
+SRCS := main.cpp app_commands.cpp screen_commands.cpp atspi_dbus.cpp x11_dyn.cpp jpeg_enc.cpp json.cpp keys.cpp
 TEST_SRCS := tests/test_helper.cpp jpeg_enc.cpp json.cpp keys.cpp
 TARGET := atlas-helper
 TEST_BIN := build/test_helper

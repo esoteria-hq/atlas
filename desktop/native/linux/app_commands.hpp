@@ -59,6 +59,15 @@ class CommandDispatcher {
   Json handle_app_type(const Json& req);
   Json handle_app_set_value(const Json& req);
   Json handle_app_action(const Json& req);
+  Json handle_watch_screen_input(const Json& req);
+  Json handle_screen_screenshot(const Json& req);
+  Json handle_screen_click(const Json& req);
+  Json handle_screen_drag(const Json& req);
+  Json handle_screen_move(const Json& req);
+  Json handle_screen_scroll(const Json& req);
+  Json handle_screen_key(const Json& req);
+  Json handle_screen_type(const Json& req);
+  Json handle_screen_hit_test(const Json& req);
 
   struct Aim {
     bool is_element = false;

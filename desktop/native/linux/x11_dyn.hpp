@@ -101,6 +101,15 @@ class X11Client {
                    const std::string& direction, int amount);
   bool send_key(uint64_t window_id, unsigned long keysym, unsigned int modifiers);
 
+  // Foreground full-display capture and global XTest input synthesis.
+  std::optional<X11CaptureImage> capture_screen(Rect& out_bounds);
+  bool screen_move(int x, int y);
+  bool screen_click(int x, int y, int button, int clicks);
+  bool screen_drag(int from_x, int from_y, int to_x, int to_y, int button);
+  bool screen_scroll(int x, int y, const std::string& direction, int amount);
+  bool screen_key(unsigned long keysym, unsigned int modifiers);
+  bool screen_type(const std::string& text);
+
  private:
   struct Impl;
   Impl* impl_ = nullptr;

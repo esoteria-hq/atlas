@@ -86,9 +86,10 @@ const ON_A_MAC: MacConnector[] = [
  * Windows asks no permission for. */
 const ON_WINDOWS: MacConnector[] = ["mac_commands", "mac_apps", "mac_screen_control"];
 
-/** On Linux, Commands and Apps: commands run in the user's own shell (`mac-commands/shell.ts`),
- * and the Helper drives apps over X11 and AT-SPI2. */
-const ON_LINUX: MacConnector[] = ["mac_commands", "mac_apps"];
+/** On Linux, Commands, Apps and Full-screen control: commands run in the user's own shell
+ * (`mac-commands/shell.ts`), and the Helper drives apps and foreground screen actions over X11
+ * and AT-SPI2. */
+const ON_LINUX: MacConnector[] = ["mac_commands", "mac_apps", "mac_screen_control"];
 
 const HERE: Partial<Record<string, MacConnector[]>> = {
   darwin: ON_A_MAC,
@@ -248,10 +249,11 @@ function macApps(
     // Foreground full-screen control needs the same Accessibility and Screen Recording permissions
     // as Apps, and is off by default until the user explicitly turns it on.
     mac_screen_control: {
-      access: async () => (ports.platform === "darwin" ? ports.appsAccess() : "allowed"),
-      settings: ACCESSIBILITY,
+      access: async () =>
+        ports.platform === "darwin" || ports.platform === "linux" ? ports.appsAccess() : "allowed",
+      settings: ports.platform === "darwin" ? ACCESSIBILITY : "",
       checkedEachRead: true,
-      noPrompt: true,
+      noPrompt: ports.platform === "darwin",
     },
     // Read through the Helper's Contacts framework commands; its prompt only at switch-on.
     mac_contacts: {

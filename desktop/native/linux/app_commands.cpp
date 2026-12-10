@@ -355,6 +355,15 @@ Json CommandDispatcher::handle(const Json& req) {
   if (c == "app-type") return handle_app_type(req);
   if (c == "app-set-value") return handle_app_set_value(req);
   if (c == "app-action") return handle_app_action(req);
+  if (c == "watch-screen-input") return handle_watch_screen_input(req);
+  if (c == "screen-screenshot") return handle_screen_screenshot(req);
+  if (c == "screen-click") return handle_screen_click(req);
+  if (c == "screen-drag") return handle_screen_drag(req);
+  if (c == "screen-move") return handle_screen_move(req);
+  if (c == "screen-scroll") return handle_screen_scroll(req);
+  if (c == "screen-key") return handle_screen_key(req);
+  if (c == "screen-type") return handle_screen_type(req);
+  if (c == "screen-hit-test") return handle_screen_hit_test(req);
   return error_reply("unknown_command");
 }
 

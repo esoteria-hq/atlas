@@ -362,13 +362,14 @@ describe("the apps on this Mac", () => {
     expect(ports.switched).toHaveBeenCalledTimes(2);
   });
 
-  it("Linux has Commands and Apps, probing helper availability without opening macOS settings", async () => {
+  it("Linux has Commands, Apps and Full-screen control, probing helper availability without opening macOS settings", async () => {
     const { ports, opened } = mac("allowed", "allowed", "allowed");
     const linux = createMacConnectors({ ...ports, platform: "linux" });
 
     expect(await linux.read()).toEqual([
       { connector: "mac_commands", on: false, needsPermission: false },
       { connector: "mac_apps", on: false, needsPermission: false },
+      { connector: "mac_screen_control", on: false, needsPermission: false },
     ]);
     expect(
       (await linux.switchOn("mac_commands")).find((s) => s.connector === "mac_commands"),

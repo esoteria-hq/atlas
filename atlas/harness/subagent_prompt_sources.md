@@ -134,10 +134,11 @@ The shared base, then "## Your report" (the Status line and each file's check,
   ClickComputerScreen, DragComputerScreen, MoveComputerScreen, ScrollComputerScreen,
   PressKeyOnComputerScreen, and TypeOnComputerScreen.
 - Background-first escalation rule: prefer background `app-*` tools whenever a single app suffices,
-  and escalate to foreground screen tools only when system UI, Spotlight, menu bar extras, OS
-  dialogs, cross-app drags, or full keyboard shortcuts require foreground control after the user
-  approves the per-task session grant card. Always call LookAtComputerScreen first for a fresh
-  `observation_id`, respect Atlas window exclusion masks, and stop immediately on `user_aborted`.
+  and escalate to foreground screen tools only when system UI, system launchers, menu bar or panel
+  extras, OS dialogs, cross-app drags, or full keyboard shortcuts require foreground control after
+  the user approves the per-task session grant card. Always call LookAtComputerScreen first for a
+  fresh `observation_id`, respect Atlas window exclusion masks, and stop immediately on
+  `user_aborted`.
 - "pass its pid on every action"; ReadComputerAppState names the ids, an older snapshot is refused, and
   an action's result says how it was done, so observe again (Atlas's tools return no fresh view).
 - "after they allow it", with "for Atlas on that computer".

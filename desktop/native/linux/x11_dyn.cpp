@@ -1148,4 +1148,145 @@ bool X11Client::send_key(uint64_t window_id, unsigned long keysym, unsigned int 
   return ok;
 }
 
+std::optional<X11CaptureImage> X11Client::capture_screen(Rect& out_bounds) {
+  std::lock_guard<std::mutex> lk(mu_);
+  if (!connect_locked().empty()) return std::nullopt;
+
+  XWindowAttributes attr{};
+  g_x11_error_code.store(0, std::memory_order_relaxed);
+  if (!impl_->XGetWindowAttributes(impl_->dpy, impl_->root, &attr) || attr.width <= 0 ||
+      attr.height <= 0) {
+    return std::nullopt;
+  }
+  XImage* img = impl_->XGetImage(impl_->dpy, impl_->root, 0, 0,
+                                 static_cast<unsigned int>(attr.width),
+                                 static_cast<unsigned int>(attr.height), kAllPlanes, kZPixmap);
+  impl_->XSync(impl_->dpy, 0);
+  if (g_x11_error_code.load() != 0 || !img) {
+    if (img) img->f.destroy_image(img);
+    return std::nullopt;
+  }
+
+  out_bounds = Rect{0, 0, img->width, img->height};
+  X11CaptureImage out;
+  out.width = img->width;
+  out.height = img->height;
+  out.rgb.resize(static_cast<size_t>(out.width) * out.height * 3);
+  for (int y = 0; y < out.height; ++y) {
+    uint8_t* dst = out.rgb.data() + static_cast<size_t>(y) * out.width * 3;
+    for (int x = 0; x < out.width; ++x) {
+      unsigned long px = img->f.get_pixel(img, x, y);
+      dst[x * 3 + 0] = extract_channel(px, img->red_mask);
+      dst[x * 3 + 1] = extract_channel(px, img->green_mask);
+      dst[x * 3 + 2] = extract_channel(px, img->blue_mask);
+    }
+  }
+  img->f.destroy_image(img);
+  return out;
+}
+
+bool X11Client::screen_move(int x, int y) {
+  std::lock_guard<std::mutex> lk(mu_);
+  if (!connect_locked().empty() || !impl_->has_xtest) return false;
+  impl_->XTestFakeMotionEvent(impl_->dpy, -1, x, y, 0);
+  impl_->XFlush(impl_->dpy);
+  return true;
+}
+
+bool X11Client::screen_click(int x, int y, int button, int clicks) {
+  std::lock_guard<std::mutex> lk(mu_);
+  if (!connect_locked().empty() || !impl_->has_xtest) return false;
+  impl_->XTestFakeMotionEvent(impl_->dpy, -1, x, y, 0);
+  for (int i = 0; i < clicks; ++i) {
+    impl_->XTestFakeButtonEvent(impl_->dpy, static_cast<unsigned int>(button), 1, 0);
+    impl_->XTestFakeButtonEvent(impl_->dpy, static_cast<unsigned int>(button), 0, 0);
+  }
+  impl_->XFlush(impl_->dpy);
+  return true;
+}
+
+bool X11Client::screen_drag(int from_x, int from_y, int to_x, int to_y, int button) {
+  std::lock_guard<std::mutex> lk(mu_);
+  if (!connect_locked().empty() || !impl_->has_xtest) return false;
+  impl_->XTestFakeMotionEvent(impl_->dpy, -1, from_x, from_y, 0);
+  impl_->XTestFakeButtonEvent(impl_->dpy, static_cast<unsigned int>(button), 1, 0);
+  impl_->XFlush(impl_->dpy);
+  constexpr int kSteps = 10;
+  for (int s = 1; s <= kSteps; ++s) {
+    double t = static_cast<double>(s) / kSteps;
+    int mx = static_cast<int>(from_x + (to_x - from_x) * t);
+    int my = static_cast<int>(from_y + (to_y - from_y) * t);
+    impl_->XTestFakeMotionEvent(impl_->dpy, -1, mx, my, 0);
+    impl_->XFlush(impl_->dpy);
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  impl_->XTestFakeButtonEvent(impl_->dpy, static_cast<unsigned int>(button), 0, 0);
+  impl_->XFlush(impl_->dpy);
+  return true;
+}
+
+bool X11Client::screen_scroll(int x, int y, const std::string& direction, int amount) {
+  int button = 5;
+  if (direction == "up") button = 4;
+  else if (direction == "down") button = 5;
+  else if (direction == "left") button = 6;
+  else if (direction == "right") button = 7;
+  return screen_click(x, y, button, amount);
+}
+
+bool X11Client::screen_key(unsigned long keysym, unsigned int modifiers) {
+  std::lock_guard<std::mutex> lk(mu_);
+  if (!connect_locked().empty() || !impl_->has_xtest) return false;
+
+  XKeyCode kc = impl_->XKeysymToKeycode(impl_->dpy, static_cast<XKeySym>(keysym));
+  if (kc == 0 && keysym >= 'A' && keysym <= 'Z') {
+    kc = impl_->XKeysymToKeycode(impl_->dpy, static_cast<XKeySym>(keysym - 'A' + 'a'));
+    modifiers |= (1u << 0);
+  }
+  if (kc == 0) return false;
+
+  std::vector<XKeyCode> mods;
+  auto push_mod = [&](unsigned int mask, XKeySym sym) {
+    if (modifiers & mask) {
+      XKeyCode mk = impl_->XKeysymToKeycode(impl_->dpy, sym);
+      if (mk != 0) mods.push_back(mk);
+    }
+  };
+  push_mod(1u << 0, 0xFFE1UL);  // Shift_L
+  push_mod(1u << 2, 0xFFE3UL);  // Control_L
+  push_mod(1u << 3, 0xFFE9UL);  // Alt_L
+  push_mod(1u << 6, 0xFFEBUL);  // Super_L
+
+  for (XKeyCode mk : mods) impl_->XTestFakeKeyEvent(impl_->dpy, mk, 1, 0);
+  impl_->XTestFakeKeyEvent(impl_->dpy, kc, 1, 0);
+  impl_->XTestFakeKeyEvent(impl_->dpy, kc, 0, 0);
+  for (auto it = mods.rbegin(); it != mods.rend(); ++it) {
+    impl_->XTestFakeKeyEvent(impl_->dpy, *it, 0, 0);
+  }
+  impl_->XFlush(impl_->dpy);
+  return true;
+}
+
+bool X11Client::screen_type(const std::string& text) {
+  static const std::string kShifted = "~!@#$%^&*()_+{}|:\"<>?";
+  for (unsigned char ch : text) {
+    unsigned long sym = 0;
+    unsigned int mod = 0;
+    if (ch == '\n' || ch == '\r') {
+      sym = 0xFF0DUL;  // Return
+    } else if (ch == '\t') {
+      sym = 0xFF09UL;  // Tab
+    } else if (ch >= 0x20 && ch <= 0x7E) {
+      sym = static_cast<unsigned long>(ch);
+      if ((ch >= 'A' && ch <= 'Z') || kShifted.find(static_cast<char>(ch)) != std::string::npos) {
+        mod = (1u << 0);
+      }
+    } else {
+      continue;
+    }
+    if (!screen_key(sym, mod)) return false;
+  }
+  return true;
+}
+
 }  // namespace atlas

@@ -179,6 +179,14 @@ const ON_LINUX: Partial<
     refused: "needs X11 and desktop accessibility (AT-SPI2)",
     reopens: false,
   },
+  mac_screen_control: {
+    what: "Your whole screen on this computer, when you approve a task in chat",
+    does: "Off by default. When you approve a session card in chat, Atlas takes over your cursor and focus on your active display to reach system menus, dialogs or drag across apps. An active border stays visible and you can stop immediately at any time with Ctrl+Shift+Escape or by clicking Stop.",
+    needs:
+      "Atlas needs an X11 session with desktop accessibility (AT-SPI2) running for full-screen control on this computer.",
+    refused: "needs X11 and desktop accessibility (AT-SPI2)",
+    reopens: false,
+  },
 };
 
 /** What a public research source reads, where Atlas has words for it. */
