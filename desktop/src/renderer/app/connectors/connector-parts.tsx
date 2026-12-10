@@ -59,38 +59,38 @@ export function AppTile({
         press();
       }}
       className={cn(
-        "flex min-w-0 items-center gap-3 rounded-paper px-3.5 py-3 shadow-line transition-colors duration-150 ease-paper motion-reduce:transition-none",
+        "flex min-w-0 flex-col gap-2 rounded-paper px-3.5 py-3 shadow-line transition-colors duration-150 ease-paper motion-reduce:transition-none",
         live && "cursor-pointer hover:bg-paper",
       )}
     >
-      {mark}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 items-center gap-3">
+        {mark}
         <b
           className={cn(
-            "truncate text-body font-medium",
+            "min-w-0 flex-1 truncate text-body font-medium",
             locked ? "font-medium text-ink-2" : "text-ink",
           )}
         >
           {name}
         </b>
-        <span id={described} title={line} className="line-clamp-2 text-faint text-ink-3">
-          {line}
-        </span>
+        {connect && (
+          <Button
+            size="sm"
+            variant="quiet"
+            className="flex-none"
+            disabled={connect.disabled}
+            title={connect.title}
+            aria-label={connect.label}
+            onClick={connect.onClick}
+          >
+            <Icon name="plus" size="xs" />
+            Connect
+          </Button>
+        )}
       </span>
-      {connect && (
-        <Button
-          size="sm"
-          variant="quiet"
-          className="flex-none"
-          disabled={connect.disabled}
-          title={connect.title}
-          aria-label={connect.label}
-          onClick={connect.onClick}
-        >
-          <Icon name="plus" size="xs" />
-          Connect
-        </Button>
-      )}
+      <span id={described} title={line} className="text-faint text-ink-3">
+        {line}
+      </span>
     </article>
   );
 }

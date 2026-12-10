@@ -92,7 +92,7 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   },
   custom_mcp: { hint: "Sign in to your hosted MCP server.", ticks: false },
   google: {
-    hint: "Google may warn that it hasn't verified Atlas yet: choose Advanced, then Go to Atlas (unsafe).",
+    hint: "Pick your Google account, choose what Atlas may access, then press Continue.",
     ticks: true,
   },
   microsoft: {

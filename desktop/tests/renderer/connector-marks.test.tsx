@@ -84,7 +84,7 @@ async function markOf(user: User, name: string): Promise<string> {
   const tile = within(screen.getByRole("region", { name: "Add an app" })).getByRole("article", {
     name,
   });
-  const mark = tile.firstElementChild;
+  const mark = tile.firstElementChild?.firstElementChild;
   if (!mark) return "none";
   if (mark.hasAttribute("data-letter-mark")) return `letter ${mark.textContent ?? ""}`;
   const glyph = mark.querySelector("svg[data-icon]");

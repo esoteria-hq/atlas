@@ -47,7 +47,10 @@ describe("Connectors → Esoteria's built-in app", () => {
       ),
     );
     const waiting = await within(drawer).findByText(/Finish signing in in your browser/);
-    expect(waiting).toHaveTextContent("hasn't verified Atlas");
+    expect(waiting).toHaveTextContent(
+      "Pick your Google account, choose what Atlas may access, then press Continue.",
+    );
+    expect(waiting).not.toHaveTextContent("hasn't verified your app");
   });
 
   it("an own app saved instead signs in, and Change hands back to Atlas's app", async () => {
