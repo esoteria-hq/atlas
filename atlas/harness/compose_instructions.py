@@ -22,6 +22,7 @@ from atlas.harness.rep_time import CURRENT_TIME, conversation_started
 from atlas.harness.rolodex_kept import kept_as_it_is
 from atlas.harness.subagent_prompt import utc_offset
 from atlas.harness.subagent_prompt_text import time_section, user_line
+from atlas.model_providers import PromptSize
 from atlas.tools.registry import ASK_USER_QUESTION, agent_skills_block
 
 TOOLSET = "compose"
@@ -31,6 +32,7 @@ TO_READ = "[to read]"
 _KIND_LINE = re.compile(
     r"\A\s*(\[to type\]|\[to read\])[ \t]*(?:\r?\n(?:[ \t]*\r?\n)*)?", re.IGNORECASE
 )
+_PENDING_AFTER_KIND = re.compile(r"\A(?:[\x20\t]*\r?\n)*[\x20\t]*\r?\Z")
 
 
 def declared_kind(reply: str) -> tuple[bool | None, str]:
@@ -40,6 +42,48 @@ def declared_kind(reply: str) -> tuple[bool | None, str]:
     if found is None:
         return None, reply
     return found.group(1).lower() == TO_TYPE, reply[found.end() :]
+
+
+class ComposeStreamBuffer:
+    """Strips Compose's leading `[to type]` / `[to read]` line from streaming text deltas without
+    buffering past the moment the opening prefix is decided."""
+
+    def __init__(self) -> None:
+        self._buffer = ""
+        self._passthrough = False
+
+    def feed(self, delta: str) -> str:
+        """Accept the next text delta and return any body text ready to stream now."""
+        if self._passthrough or not delta:
+            return delta
+        self._buffer += delta
+        if self._could_still_be_kind_line(self._buffer):
+            return ""
+        return self._emit()
+
+    def flush(self) -> str:
+        """Emit any buffered body text once the stream ends."""
+        if self._passthrough or not self._buffer:
+            return ""
+        return self._emit()
+
+    def _emit(self) -> str:
+        _, body = declared_kind(self._buffer)
+        self._buffer = ""
+        self._passthrough = True
+        return body
+
+    @staticmethod
+    def _could_still_be_kind_line(text: str) -> bool:
+        rest = text.lstrip()
+        if not rest:
+            return True
+        lower = rest.lower()
+        if TO_TYPE.startswith(lower) or TO_READ.startswith(lower):
+            return True
+        if lower.startswith((TO_TYPE, TO_READ)):
+            return _PENDING_AFTER_KIND.match(rest[len(TO_TYPE) :]) is not None
+        return False
 
 
 COMPOSE = (
@@ -53,7 +97,8 @@ COMPOSE = (
     "- One request, one result. Do the work, then write the result as your final reply: the "
     "capsule shows that reply alone, directly, once you finish. Write no opening "
     "acknowledgement or progress update; nothing you write before it is shown, and while you "
-    "work the capsule shows its moving orb.\n"
+    "work the capsule shows its moving orb. Keep your thinking brief and go straight to the "
+    "answer or the first needed lookup.\n"
     "- When they want words to put somewhere (a reply, an email, a message, a rewrite, or a "
     'change to your last draft such as "warmer", "shorter" or "in my voice"), your whole answer '
     "is that text, ready to type: no preamble, no quotation marks, no comment after it, no "
@@ -132,6 +177,7 @@ def build(
     connected: Collection[str],
     facts: ChatFacts,
     cloud_computer: bool = False,
+    size: PromptSize = "full",
 ) -> str:
     """The press's frozen prompt: v2's shared rules with Compose's surface after who Atlas is,
     <agent_skills> (connector guides only for a connector in `connected`),
@@ -166,8 +212,8 @@ def build(
     ]
     blocks = [
         task_note_terms(),
-        agent_skills_block(names, model=model, connected=connected),
-        tool_catalog(names, facts, TOOLSET),
+        agent_skills_block(names, model=model, connected=connected, compact=True),
+        tool_catalog(names, facts, TOOLSET, size=size),
         text.TOOL_USE_CLOSING,
     ]
     context = [

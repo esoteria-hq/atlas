@@ -107,10 +107,10 @@ html.capsule-shell #root {
 .capsule-bar {
   flex: none;
   width: var(--bar-w);
+  height: 3px;
   border-radius: 2px;
   background: var(--ink-on-void);
   opacity: 0.95;
-  transition: height 45ms linear;
 }
 
 .capsule:not([data-view="listening"]) .capsule-bar {
@@ -269,7 +269,6 @@ html.capsule-shell #root {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .capsule-bar,
   .capsule-line {
     transition: none;
   }

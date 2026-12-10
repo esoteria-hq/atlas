@@ -21,6 +21,7 @@ export interface AtlasOrb {
   setState(s: AtlasOrbState): void;
   state(): AtlasOrbState;
   setBook(b: "grow" | "save" | null): void;
+  setVoice(frame: { readonly level: number } | null): void;
   setGround(g: AtlasOrbGround): void;
   amount(text: string, o?: { book?: "grow" | "save" }): void;
   release(): void;

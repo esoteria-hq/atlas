@@ -1,10 +1,13 @@
 """P0 cost controls: card valuation toggleable on own keys, low background effort, token counts."""
 
 from contextlib import closing
+from pathlib import Path
 
+import pytest
+import yaml
 from pydantic import SecretStr
 
-from atlas import config
+from atlas import config, paths
 from atlas.api import financial
 from atlas.store import model_keys
 from atlas.store.db import connect
@@ -68,3 +71,51 @@ def test_cost_read_includes_recorded_token_totals(rpc: Rpc, fake_openai: FakeOpe
     overall = rpc.call("cost.read", {})
     assert overall["input_tokens"] >= for_task["input_tokens"]
     assert overall["output_tokens"] >= for_task["output_tokens"]
+
+
+def test_compose_uses_low_effort_and_brief_thinking_nudge_while_chat_stays_high(
+    rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    fake_openai.reply("[to read]\nThursday works.")
+    rpc.call(
+        "compose.submit",
+        {
+            "instruction": "What day works?",
+            "screen": {"app": "Google Chrome", "title": "Inbox - Gmail"},
+        },
+    )
+    rpc.events_until_complete()
+    compose_call = fake_openai.requests[-1]
+    assert compose_call["reasoning"]["effort"] == "low"
+    assert (
+        "Keep your thinking brief and go straight to the answer or the first needed lookup."
+        in compose_call["instructions"]
+    )
+
+    efforts = config.language_model().effort
+    assert efforts.run == "high"
+    assert efforts.compose == "low"
+
+    before_chat = len(fake_openai.requests)
+    fake_openai.reply("Hello from chat.")
+    session_id = rpc.call("session.create")["session_id"]
+    rpc.submit(session_id, "Say hello")
+    chat_call = next(
+        body
+        for body in fake_openai.requests[before_chat:]
+        if body.get("reasoning", {}).get("effort") != "none"
+    )
+    assert chat_call["reasoning"]["effort"] == "high"
+
+
+def test_compose_effort_respects_per_model_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = yaml.safe_load(paths.models_file().read_text(encoding="utf-8"))
+    model_name = raw["llm"]["model"]
+    raw["llm"]["effort"].setdefault("models", {}).setdefault(model_name, {})["compose"] = "medium"
+    custom = tmp_path / "models.yaml"
+    custom.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    monkeypatch.setattr(paths, "models_file", lambda: custom)
+
+    assert config.language_model().effort.compose == "medium"

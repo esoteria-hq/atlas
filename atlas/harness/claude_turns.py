@@ -56,11 +56,10 @@ from atlas.harness import (
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
 from atlas.harness.claude_history import ATLAS_TOOLS, first_message, follow_up
-from atlas.harness.compose_instructions import declared_kind
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import sync_instruction_revision, take_corrections
 from atlas.harness.events import MessageComplete, RunEvent, RunFailure, ToolComplete
-from atlas.harness.loop import compress_due, wrap_up
+from atlas.harness.loop import compress_due, deliver_reply, wrap_up
 from atlas.harness.openai_transport import ModelRequest
 from atlas.harness.tool_call import tool_start
 from atlas.harness.tool_step import run_tool
@@ -492,10 +491,11 @@ class _Turn:
     async def _step(self, asked: _Asked) -> AsyncGenerator[RunEvent]:
         run, call = self._run, asked.call
         task = run.tool_context.run_state.task
-        if not self._save(stored.Message("assistant", self._words, tool_calls=[call])):
+        before, to_type = deliver_reply(run, self._words)
+        if not self._save(stored.Message("assistant", before, tool_calls=[call])):
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
-        before, self._words = self._words, ""
+        self._words = ""
         lost = task is not None and task_endings.lost(
             run.connection, task, run.control, now=run.now()
         )
@@ -527,10 +527,12 @@ class _Turn:
             yield event
             if isinstance(event, ToolComplete):
                 done = event
-        for event in self._after(asked, done, before):
+        for event in self._after(asked, done, before, to_type=to_type):
             yield event
 
-    def _after(self, asked: _Asked, done: ToolComplete | None, before: str) -> list[RunEvent]:
+    def _after(
+        self, asked: _Asked, done: ToolComplete | None, before: str, *, to_type: bool | None
+    ) -> list[RunEvent]:
         run, task = self._run, self._run.tool_context.run_state.task
         current = tasks.find(run.connection, task.id) if task else None
         if run.control.stop_requested:
@@ -552,7 +554,11 @@ class _Turn:
             if done.ok and hands_over(run, asked.call):
                 run.control.hand_over()
             ended = MessageComplete(
-                "complete", before, usage=self.total, before_steps=bool(before.strip())
+                "complete",
+                before,
+                usage=self.total,
+                before_steps=bool(before.strip()),
+                to_type=to_type,
             )
             return [self._end(ended)]
         started = done is not None and done.ok and done.name == "Task"
@@ -566,7 +572,7 @@ class _Turn:
         return []
 
     def _finished(self, result: ResultMessage | None) -> list[RunEvent]:
-        words, to_type = self._delivered(self._words)
+        words, to_type = deliver_reply(self._run, self._words)
         self._words = ""
         if words.strip() and not self._save(stored.Message("assistant", words)):
             return [self._end(MessageComplete("interrupted", "", usage=self.total))]
@@ -612,14 +618,6 @@ class _Turn:
             return []
         answered = MessageComplete("complete", words, usage=self.total, to_type=to_type)
         return [self._end(answered)]
-
-    def _delivered(self, words: str) -> tuple[str, bool | None]:
-        to_type = None
-        if self._run.tool_context.run.in_compose:
-            kind, words = declared_kind(words)
-            to_type = kind if words.strip() else None
-        filtered = self._run.answer_filter
-        return (filtered(words) if filtered else words), to_type
 
     def _save(self, message: stored.Message) -> bool:
         run, task = self._run, self._run.tool_context.run_state.task
@@ -685,7 +683,8 @@ class _Turn:
         return self._end(MessageComplete("error", "", said, usage=self.total, reason=why))
 
     def _so_far(self) -> SoFar:
-        return SoFar(self._model, text=self._words)
+        words, _ = deliver_reply(self._run, self._words)
+        return SoFar(self._model, text=words)
 
     def _options(self, instructions: Path) -> ClaudeAgentOptions:
         tools = [

@@ -10,6 +10,8 @@ export interface Bounds {
 
 export interface RingWindow {
   setOpacity(value: number): void;
+  setBounds?(bounds: Bounds): void;
+  hide?(): void;
   showInactive(): void;
   destroy(): void;
   isDestroyed(): boolean;
@@ -36,7 +38,8 @@ export function ringFrame(window: Bounds, display?: Bounds): Bounds {
   return { x: left, y: top, width, height };
 }
 
-/** One ring at a time: a newer picture's ring replaces the one still showing. */
+/** One parked ring window reused across captures: a newer picture updates its bounds and restarts
+ * its hold. */
 export class CaptureRing {
   private current: RingWindow | undefined;
   private generation = 0;
@@ -47,16 +50,29 @@ export class CaptureRing {
    * failed press, so this never throws. */
   show(bounds: Bounds): void {
     try {
-      const window = this.ports.createWindow(bounds);
-      if (!window) return;
-      this.drop();
+      let window = this.current;
+      if (window && !window.isDestroyed()) {
+        window.setBounds?.(bounds);
+        window.setOpacity(1);
+      } else {
+        window = this.ports.createWindow(bounds) ?? undefined;
+        if (!window) return;
+        this.current = window;
+      }
       const generation = ++this.generation;
-      this.current = window;
       window.showInactive();
       void this.fadeAfterHold(window, generation);
     } catch {
       // No ring this time; the press goes on.
     }
+  }
+
+  /** Destroys the parked ring window on shutdown. */
+  dispose(): void {
+    this.generation += 1;
+    const window = this.current;
+    this.current = undefined;
+    if (window && !window.isDestroyed()) window.destroy();
   }
 
   private async fadeAfterHold(window: RingWindow, generation: number): Promise<void> {
@@ -66,13 +82,10 @@ export class CaptureRing {
       window.setOpacity(step / FADE_STEPS);
       await sleep(FADE_MS / FADE_STEPS);
     }
-    if (generation === this.generation) this.drop();
-  }
-
-  private drop(): void {
-    const window = this.current;
-    this.current = undefined;
-    if (window && !window.isDestroyed()) window.destroy();
+    if (generation === this.generation && !window.isDestroyed()) {
+      window.setOpacity(0);
+      window.hide?.();
+    }
   }
 }
 
@@ -80,7 +93,5 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 export const RING_PAGE = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden}
-.ring{position:fixed;inset:0;border-radius:12px;box-sizing:border-box;border:1px solid rgba(9,9,13,.7);box-shadow:inset 0 0 0 1px #edebf0;animation:ring 800ms linear forwards}
-@keyframes ring{0%{opacity:0}8%{opacity:1}62%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.ring{animation:none;opacity:.9}}
+.ring{position:fixed;inset:0;border-radius:12px;box-sizing:border-box;border:1px solid rgba(9,9,13,.7);box-shadow:inset 0 0 0 1px #edebf0;opacity:1}
 </style><div class="ring"></div>`;

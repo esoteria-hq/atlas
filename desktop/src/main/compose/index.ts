@@ -95,6 +95,7 @@ export function startCompose(shared: {
       atlasWindow.answered(event.sender, id, outcome),
   });
   const grants = systemGrantPorts(shared.helper);
+  const ring = createCaptureRing();
   const controller: ComposeController = new ComposeController({
     helper: shared.helper,
     capsule: shared.capsule,
@@ -103,7 +104,7 @@ export function startCompose(shared: {
     clipboard: electronClipboard,
     escape: shared.escape,
     tab: shared.tab,
-    ring: createCaptureRing(),
+    ring,
     openApprovals: (card) => showMainPage({ section: "approvals", card }),
     openConnectors: () => showMainPage("connectors"),
     openSession: (session) => showTaskSession({ session_id: session }),
@@ -160,6 +161,7 @@ export function startCompose(shared: {
     connectionState: () => client.state,
     engine: client,
     stop: () => {
+      ring.dispose();
       stopLongFrames();
       clearTimeout(firstCheck);
       clearInterval(checks);

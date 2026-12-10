@@ -15,7 +15,7 @@ import numpy as np
 from atlas import config_embeddings, local_embeddings
 from atlas.embedding_models import CloudEmbeddingModel, EmbeddingModel, LocalEmbeddingModel
 from atlas.integrations import cloud_embeddings
-from atlas.skills.catalog import catalog, metadata
+from atlas.skills import catalog as skill_catalog
 from atlas.store import skill_embeddings
 from atlas.tools.instruction_parts import (
     CHAT_LOAD_FIRST,
@@ -149,14 +149,20 @@ async def relevant_skills_note(
     context: "ToolContext",
     query: str,
     tool_names: Collection[str] | None = None,
+    *,
+    skills: list[dict[str, Any]] | None = None,
 ) -> str:
     """Per-turn `<relevant_skills>` note for `query` from the run's live skill catalog."""
     offered = frozenset(tool_names if tool_names is not None else context.catalog.offered)
     if "Skill" not in offered:
         return ""
-    connected = connected_connectors(context.database)
-    available = listed(catalog(offered, extra_roots=context.catalog.skill_roots), connected)
-    skills: list[dict[str, Any]] = json.loads(metadata(available))
+    if skills is None:
+        connected = connected_connectors(context.database)
+        available = listed(
+            skill_catalog.catalog(offered, extra_roots=context.catalog.skill_roots), connected
+        )
+        skills = json.loads(skill_catalog.metadata(available))
+    assert skills is not None
     return await relevant_skills_for_skills(context.database, query, skills)
 
 

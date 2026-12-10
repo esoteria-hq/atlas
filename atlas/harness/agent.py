@@ -111,6 +111,8 @@ class Run:
     # Clients see no steps or streamed words
     # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
     quiet: bool = False
+    # A quiet Compose run with no draft filter streams its reply text live.
+    streams_reply: bool = False
 
 
 def _no_listener(_session_id: str, _title: str) -> None:
@@ -464,18 +466,15 @@ class Agent:
             answer_filter,
             model,
         )
-        reviewed = (
-            events
-            if run_kind.kind_of(toolset).sealed
-            else self._follow_run(session_id, events, trigger, resume_task is None)
-        )
+        if not run_kind.kind_of(toolset).sealed:
+            events = self._follow_run(session_id, events, trigger, resume_task is None)
         offered = capability_names(tools, catalog)
         speaks = SEND_TO_USER in offered and task.parent_id is None
         quiet = speaks or trigger == "compose"
         track = quiet or task.parent_id is not None
         visible = self._task_events(
             task,
-            self.status_lines.observe_stream(task, reviewed) if track else reviewed,
+            self.status_lines.observe_stream(task, events) if track else events,
             control,
             model,
             names_files=self._tool_answers is None
@@ -485,7 +484,8 @@ class Agent:
         )
         browsing = tasks.browser_owner(self._connection, task).session_id
         stream = self.status_lines.settle_stream(task, visible) if track else visible
-        return Run(message_id, self._then_after_run(task, browsing, stream), control, quiet)
+        out = self._then_after_run(task, browsing, stream)
+        return Run(message_id, out, control, quiet, trigger == "compose" and answer_filter is None)
 
     def _turns(
         self,

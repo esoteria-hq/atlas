@@ -38,7 +38,6 @@ from atlas.tools.toolsets import (
     REQUEST_USER_FORM,
     ROLODEX_CHECK,
     ROLODEX_READING,
-    RULE_PROPOSE,
     SEND_TO_USER,
     SIGNING_IN,
     TALKS_IN_CHAT,
@@ -144,17 +143,17 @@ SLIM_BACKGROUND_CORE = frozenset(
         "WebFetch",
     }
 )
+# Compose keeps fast-lookup and voice tools eager, leaving heavy housekeeping tools in the
+# dynamic catalog where GetDynamicTools/CallDynamicTool reach them on demand.
+COMPOSE_ALWAYS_SENT = (CORE - {"UpdateMemory", "TodoWrite"}) | {
+    ASK_USER_QUESTION,
+    "GetUserVoice",
+}
+SLIM_COMPOSE_SENT = (SLIM_BACKGROUND_CORE - {"UpdateMemory"}) | {
+    ASK_USER_QUESTION,
+    "GetUserVoice",
+}
 _ADDED: dict[str, frozenset[str]] = {
-    "compose": frozenset(
-        {
-            ASK_USER_QUESTION,
-            "UpdateOpenItems",
-            "UpdateStandingChecks",
-            "UpdateLessons",
-            "UpdateRoutine",
-            RULE_PROPOSE,
-        }
-    ),
     "routine": frozenset(
         {
             "UpdateRoutine",
@@ -250,15 +249,17 @@ _ADDED: dict[str, frozenset[str]] = {
         }
     ),
 }
-DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT)
+DEFINED_ANYWHERE = CORE.union(*_ADDED.values(), CHAT_ALWAYS_SENT, COMPOSE_ALWAYS_SENT)
 
 
 def defined(toolset: str, size: PromptSize = "full") -> frozenset[str]:
     """The tools a kind of run defines in every request, before narrowing to what it may use: a
-    chat's always-sent tools (its core ones on the slim prompt), or `CORE` (or
+    chat's or Compose press's always-sent tools (its core ones on the slim prompt), or `CORE` (or
     `SLIM_BACKGROUND_CORE` on a local model server) plus the run's own additions."""
     if toolset == "chat":
         return SLIM_CHAT_SENT if size == "slim" else CHAT_ALWAYS_SENT
+    if toolset == "compose":
+        return SLIM_COMPOSE_SENT if size == "slim" else COMPOSE_ALWAYS_SENT
     base = SLIM_BACKGROUND_CORE if size == "slim" else CORE
     return base | _ADDED.get(toolset, frozenset())
 

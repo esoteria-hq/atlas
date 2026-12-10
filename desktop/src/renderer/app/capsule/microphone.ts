@@ -5,7 +5,6 @@ import {
   type AudioPreferences,
 } from "../../../shared/audio-preferences";
 import { openMicrophone } from "./open-microphone";
-import { loudness } from "../../lib/level";
 import { Pcm16Chunker } from "../../lib/pcm16";
 import { type Cancel, after } from "../../lib/timers";
 
@@ -39,11 +38,18 @@ export class Microphone {
 
   constructor(
     private readonly ports: {
-      onLevel: (level: number) => void;
+      onPcm: (pcm: Float32Array) => void;
+      onRelease?: () => void;
       onLive?: () => void;
       preferences?: () => Promise<AudioPreferences>;
     },
   ) {}
+
+  /** Preloads the capture worklet without opening a microphone. */
+  warm(): void {
+    if (typeof AudioContext !== "function") return;
+    void this.captureNode().catch(() => undefined);
+  }
 
   async open(takeId: string): Promise<void> {
     this.stop("drop");
@@ -61,17 +67,17 @@ export class Microphone {
     };
     this.current = audio;
     try {
-      const capture = await this.captureNode();
+      const [capture, preferences] = await Promise.all([
+        this.captureNode(),
+        this.ports.preferences?.() ?? window.atlas.audio?.read() ?? Promise.resolve(DEFAULT_AUDIO),
+      ]);
       if (this.current !== audio || audio.state.kind !== "open") return;
-      const preferences = await (this.ports.preferences?.() ??
-        window.atlas.audio?.read() ??
-        Promise.resolve(DEFAULT_AUDIO));
       const stream = await openMicrophone({
         order: recordingMicrophones({ preferences }),
         active: () => this.current === audio && audio.state.kind === "open",
       });
       audio.stream = stream;
-      if (audio.state.kind !== "open") {
+      if (this.current !== audio || audio.state.kind !== "open") {
         this.release(audio);
         return;
       }
@@ -83,6 +89,11 @@ export class Microphone {
           this.fail({ audio, reason: "track_ended" });
           return;
         }
+      }
+      if (this.context?.state === "suspended") await this.context.resume?.();
+      if (this.current !== audio || audio.state.kind !== "open") {
+        this.release(audio);
+        return;
       }
       const source = this.context?.createMediaStreamSource(stream);
       if (source) audio.source = source;
@@ -134,7 +145,7 @@ export class Microphone {
         this.capture.port.postMessage({ kind: "drain", takeId: audio.takeId });
       } else this.finishClose({ audio, drained: true });
     }
-    this.ports.onLevel(0);
+    this.ports.onRelease?.();
   }
 
   private finishClose({ audio, drained }: { audio: TakeAudio; drained: boolean }): void {
@@ -181,7 +192,7 @@ export class Microphone {
           );
         }
         audio.chunker.push(data.pcm);
-        if (audio.state.kind === "open") this.ports.onLevel(loudness(data.pcm));
+        if (audio.state.kind === "open" && data.pcm.length > 0) this.ports.onPcm(data.pcm);
       }
     };
     this.context = context;

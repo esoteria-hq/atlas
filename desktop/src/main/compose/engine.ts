@@ -150,7 +150,10 @@ async function restore(
   if (!task) return;
   const blocked = task.status === "waiting" && WAIT_MEANINGS[task.wait_reason ?? ""] !== "working";
   if (!["completed", "failed", "stopped"].includes(task.status) && !blocked) return;
-  const asks = task.wait_reason === "answer" || task.wait_reason === "check-in";
+  const waitingOnApproval =
+    task.status === "waiting" && WAIT_MEANINGS[task.wait_reason ?? ""] === "approval";
+  const asks =
+    task.wait_reason === "answer" || task.wait_reason === "check-in" || waitingOnApproval;
   if (task.wait_reason === "answer") {
     const { questions } = await client.request("task.questions", { task_id: task.id });
     listener({
@@ -162,6 +165,18 @@ async function restore(
         tool_call_id: task.steps?.filter((step) => ASKS.has(step.name)).at(-1)?.call_id ?? task.id,
       },
     });
+  }
+  if (waitingOnApproval) {
+    const { cards } = await client.request("approval.list", {});
+    for (const card of cards) {
+      if (card.session_id === sessionId && card.status === "pending")
+        listener({
+          type: "approval.request",
+          session_id: sessionId,
+          seq: resumed.latest_seq,
+          payload: { card },
+        });
+    }
   }
   listener({
     type: "message.complete",
@@ -179,6 +194,8 @@ async function restore(
         task.status === "failed" || (blocked && !asks)
           ? task.result || "Atlas needs your help to continue."
           : null,
+      acted: false,
+      to_type: false,
       checked_in: task.wait_reason === "check-in",
       usage: {
         input_tokens: 0,

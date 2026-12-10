@@ -769,4 +769,13 @@ describe("the answer's paint timing, verify runs only", () => {
     capsule.painted("answer");
     expect(capsule.inspect().answer?.paintedAfterSentMs).toBeGreaterThanOrEqual(0);
   });
+
+  it("exposes soundsOn reflecting the Sounds switch", async () => {
+    const { capsule } = await openWindow();
+    expect(capsule.soundsOn).toBe(true);
+    capsule.setSounds(false);
+    expect(capsule.soundsOn).toBe(false);
+    capsule.setSounds(true);
+    expect(capsule.soundsOn).toBe(true);
+  });
 });

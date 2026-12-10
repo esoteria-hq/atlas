@@ -72,6 +72,15 @@ def _addressed(stored: StoredMessage) -> Message:
     return replace(message, api_content=reactions.addressed(stored.id, sent))
 
 
+def will_write_note(run: "RunContext", *, grace: bool) -> bool:
+    """Whether `write(run, grace)` will write a fresh Task note (and thus read `run.skill_note`)."""
+    stored = active_history(run.connection, run.session_id)
+    if not stored:
+        return False
+    asks = _asks(run, _closing(run, grace), stored[-1].message)
+    return not run.noted or not asks <= run.asked
+
+
 def write(run: "RunContext", grace: bool) -> None:
     """Before a call: the Task note after the newest message at the run's start, after the user's
     words it took in and with a request Atlas makes, each once; otherwise news on the newest

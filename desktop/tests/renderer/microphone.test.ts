@@ -31,7 +31,7 @@ function microphone() {
       port = port;
     },
   );
-  return { mic: new Microphone({ onLevel: () => {} }), events, port, track, settings };
+  return { mic: new Microphone({ onPcm: () => {} }), events, port, track, settings };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -326,7 +326,7 @@ it("tries the configured microphone backups instead of silently taking another i
     },
   });
   const mic = new Microphone({
-    onLevel: () => {},
+    onPcm: () => {},
     onLive: () => {},
     preferences: async () => ({
       microphones: [
@@ -373,7 +373,7 @@ it("does not open an unlisted input when preferred devices are absent or ambiguo
     },
   });
   const mic = new Microphone({
-    onLevel: () => {},
+    onPcm: () => {},
     onLive: () => {},
     preferences: async () => ({ microphones: [{ kind: "device", name: "Twin" }], meetings: null }),
   });
@@ -394,7 +394,7 @@ it("can use an explicitly ranked system default when a named-device scan fails",
     },
   });
   const mic = new Microphone({
-    onLevel: () => {},
+    onPcm: () => {},
     onLive: () => {},
     preferences: async () => ({
       microphones: [{ kind: "device", name: "USB" }, { kind: "system" }],
@@ -422,7 +422,7 @@ it("permission denial stops the chain and a later take reads fresh preferences",
   });
   let preferred = true;
   const mic = new Microphone({
-    onLevel: () => {},
+    onPcm: () => {},
     onLive: () => {},
     preferences: async () => ({
       microphones: preferred
@@ -438,5 +438,147 @@ it("permission denial stops the chain and a later take reads fresh preferences",
   expect(getUserMedia).toHaveBeenLastCalledWith({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
+  mic.stop("drop");
+});
+
+it("forwards non-empty open PCM blocks to onPcm and calls onRelease when released", async () => {
+  const { port } = microphone();
+  const blocks: Float32Array[] = [];
+  let released = 0;
+  const mic = new Microphone({
+    onPcm: (pcm) => blocks.push(pcm),
+    onRelease: () => {
+      released += 1;
+    },
+  });
+
+  await mic.open("press");
+  const sample = new Float32Array([0.1, -0.2]);
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array(0) } });
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: sample } });
+  expect(blocks).toEqual([sample]);
+  expect(released).toBe(0);
+
+  mic.stop("close", "press");
+  expect(released).toBe(1);
+
+  port.onmessage({ data: { kind: "audio", takeId: "press", pcm: new Float32Array([0.3]) } });
+  expect(blocks).toEqual([sample]);
+});
+
+it("preloads the worklet on warm without opening a mic and resumes a suspended context on open", async () => {
+  const events: MicEvent[] = [];
+  const port = { onmessage: vi.fn<(event: { data: unknown }) => void>(), postMessage: vi.fn() };
+  const track = Object.assign(new EventTarget(), {
+    stop: vi.fn(),
+    getSettings: () => ({ echoCancellation: true }),
+  });
+  const source = { connect: vi.fn(), disconnect: vi.fn() };
+  const addModule = vi.fn(async () => {});
+  const resume = vi.fn(async () => {
+    contextState = "running";
+  });
+  let contextState: AudioContextState = "suspended";
+  const getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }));
+  vi.stubGlobal("window", {
+    atlas: { capsule: { sendMic: (event: MicEvent) => events.push(event) } },
+  });
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      get state() {
+        return contextState;
+      }
+      audioWorklet = { addModule };
+      resume = resume;
+      createMediaStreamSource() {
+        return source;
+      }
+    },
+  );
+  vi.stubGlobal(
+    "AudioWorkletNode",
+    class {
+      port = port;
+    },
+  );
+
+  const mic = new Microphone({ onPcm: () => {} });
+  mic.warm();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(addModule).toHaveBeenCalledOnce();
+  expect(getUserMedia).not.toHaveBeenCalled();
+
+  await mic.open("press");
+  expect(addModule).toHaveBeenCalledOnce();
+  expect(resume).toHaveBeenCalledOnce();
+  expect(source.connect).toHaveBeenCalledOnce();
+  mic.stop("drop");
+});
+
+it("reads audio preferences in parallel with loading the capture worklet", async () => {
+  const { track } = microphone();
+  let finishModule: () => void = () => {};
+  const pendingModule = new Promise<void>((resolve) => {
+    finishModule = resolve;
+  });
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      audioWorklet = { addModule: () => pendingModule };
+      createMediaStreamSource() {
+        return { connect: vi.fn(), disconnect: vi.fn() };
+      }
+    },
+  );
+  vi.stubGlobal("navigator", {
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+  });
+  const preferences = vi.fn(async () => ({
+    microphones: [{ kind: "system" as const }],
+    meetings: null,
+  }));
+  const mic = new Microphone({ onPcm: () => {}, preferences });
+
+  const opening = mic.open("parallel");
+  expect(preferences).toHaveBeenCalledOnce();
+
+  finishModule();
+  await opening;
+  mic.stop("drop");
+});
+
+it("enumerates devices at most once per take across multiple named microphone fallbacks", async () => {
+  const { track } = microphone();
+  const enumerateDevices = vi.fn(async () => [
+    { kind: "audioinput", label: "USB mic", deviceId: "usb" },
+    { kind: "audioinput", label: "Laptop mic", deviceId: "laptop" },
+  ]);
+  let attempts = 0;
+  vi.stubGlobal("navigator", {
+    mediaDevices: {
+      enumerateDevices,
+      getUserMedia: async () => {
+        attempts += 1;
+        if (attempts === 1) throw Object.assign(new Error("busy"), { name: "NotReadableError" });
+        return { getTracks: () => [track] };
+      },
+    },
+  });
+  const mic = new Microphone({
+    onPcm: () => {},
+    preferences: async () => ({
+      microphones: [
+        { kind: "device", name: "Missing mic" },
+        { kind: "device", name: "USB mic" },
+        { kind: "device", name: "Laptop mic" },
+      ],
+      meetings: null,
+    }),
+  });
+
+  await mic.open("multi-named");
+  expect(enumerateDevices).toHaveBeenCalledOnce();
   mic.stop("drop");
 });

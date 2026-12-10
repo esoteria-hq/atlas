@@ -109,8 +109,11 @@ def test_a_press_shows_the_status_line_while_it_works_then_the_result_and_no_ste
     events = _press(rpc, "when does Acme renew?")
 
     assert [(event["type"], event["payload"].get("text")) for event in events] == [
+        ("message.delta", "Checking now."),
+        ("message.retract", "Checking now."),
         ("status_line.set", "is digging around"),
         ("status_line.set", "is thinking back"),
+        ("message.delta", "Acme renews on 1 March."),
         ("status_line.cleared", None),
         ("message.complete", "Acme renews on 1 March."),
     ]

@@ -33,6 +33,32 @@ def test_a_picture_over_the_whole_budget_is_not_kept(monkeypatch: pytest.MonkeyP
     assert sent_pictures.of("compose") == {}
 
 
+def test_past_the_budget_in_one_session_evicts_oldest_messages_and_keeps_the_newest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sent_pictures, "BUDGET", 250)
+    sent_pictures.remember("compose", 1, [_picture(100)])
+    sent_pictures.remember("compose", 2, [_picture(100)])
+
+    sent_pictures.remember("compose", 3, [_picture(100)])
+
+    assert sent_pictures.of("compose") == {
+        2: (_picture(100),),
+        3: (_picture(100),),
+    }
+
+
+def test_an_oversized_new_message_is_dropped_without_wiping_prior_messages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sent_pictures, "BUDGET", 150)
+    sent_pictures.remember("compose", 1, [_picture(100)])
+
+    sent_pictures.remember("compose", 2, [_picture(200)])
+
+    assert sent_pictures.of("compose") == {1: (_picture(100),)}
+
+
 def test_a_deleted_session_forgets_its_pictures() -> None:
     sent_pictures.remember("chat", 3, [_picture(10)])
 

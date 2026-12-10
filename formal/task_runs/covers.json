@@ -60,9 +60,9 @@
       "stop": "e308e727e186328d"
     },
     "atlas/api/live_sessions.py": {
-      "LiveSession.start_run": "ae3381ec0e3adc7e",
+      "LiveSession.start_run": "8630d7952221f5d8",
       "LiveSession.interrupt": "34180cf913ddda5e",
-      "LiveSession._forward": "5abcfeeee25b2ede"
+      "LiveSession._forward": "4f467f90387f5480"
     },
     "atlas/api/app.py": {
       "_profile_database": "3f14760c78c87e75"
