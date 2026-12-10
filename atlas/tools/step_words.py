@@ -84,12 +84,13 @@ def shown_summary(summary: str) -> str:
     kept = [
         _to_the_rep(each)
         for each in _SENTENCE_END.split(summary)
-        if not _MODELS_WORD.search(each) and not _names_a_tool(each)
+        if not _MODELS_WORD.search(each) and not names_a_tool(each)
     ]
     return " ".join(each for each in kept if each)
 
 
-def _names_a_tool(sentence: str) -> bool:
+def names_a_tool(sentence: str) -> bool:
+    """Whether `sentence` contains the PascalCase name of a registered tool."""
     names = declarations.registered_names()
     return any(word in names for word in _CAPITALISED.findall(sentence))
 

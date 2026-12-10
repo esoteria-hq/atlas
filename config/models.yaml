@@ -53,6 +53,7 @@ llm:
     compression_summary: high
     memory_upkeep: low # the hourly memory upkeep, and learning the user's voice
     title: none
+    status_line: none
     rolodex: low # side calls outside a run: offer replies, page suggestions, write-up parts
     vision: medium # browser_vision looking at a picture of a page
     reading: low # reading a routine sentence, a Compose app act, a draft revision, a request's scope

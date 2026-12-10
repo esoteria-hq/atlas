@@ -13,9 +13,13 @@ if TYPE_CHECKING:
 
 MOST_CHARS = 80
 
+type StatusPace = Literal["immediate", "thinking", "generic"]
+
 type StatusKind = Literal[
     "speaking",
+    "thinking",
     "working",
+    "subagents",
     "searching_web",
     "reading",
     "mail",
@@ -35,11 +39,22 @@ type StatusKind = Literal[
     "on_your_computers",
     "slack",
     "obsidian",
+    "notion",
+    "linear",
+    "figma",
+    "github",
+    "google",
+    "microsoft",
+    "outreach",
+    "finance",
+    "apps",
 ]
 
 STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
     "speaking": (),
+    "thinking": ("is thinking it through", "is mulling it over", "is putting it together"),
     "working": ("is getting it done", "is working on it", "is chipping away"),
+    "subagents": ("is coordinating background work",),
     "searching_web": ("is digging around",),
     "reading": ("is doing some reading",),
     "mail": ("is looking through your mail",),
@@ -59,7 +74,26 @@ STATUS_PHRASES: dict[StatusKind, tuple[str, ...]] = {
     "on_your_computers": ("is working on your computers",),
     "slack": ("is checking Slack",),
     "obsidian": ("is working in Obsidian",),
+    "notion": ("is checking Notion",),
+    "linear": ("is checking Linear",),
+    "figma": ("is looking through Figma",),
+    "github": ("is checking GitHub",),
+    "google": ("is looking through your Google files",),
+    "microsoft": ("is looking through your Microsoft files",),
+    "outreach": ("is checking your outreach",),
+    "finance": ("is looking over the numbers",),
+    "apps": ("is checking your connected apps",),
 }
+
+
+def pace_of(kind: StatusKind) -> StatusPace:
+    """Quiet-window tier for a fallback status kind: thinking waits for the thinking window,
+    generic working waits for the generic window, and every specific kind shows immediately."""
+    if kind == "thinking":
+        return "thinking"
+    if kind == "working":
+        return "generic"
+    return "immediate"
 
 
 def on_your(computer: str) -> StatusKind:
@@ -97,18 +131,25 @@ def kind_of_namespace(namespace: Namespace) -> StatusKind:
             return "reading"
         case "atlas-data":
             return "prospecting"
-        case (
-            "atlas"
-            | "google"
-            | "microsoft"
-            | "notion"
-            | "linear"
-            | "figma"
-            | "github"
-            | "instantly"
-            | "finance"
-            | "apps"
-        ):
+        case "notion":
+            return "notion"
+        case "linear":
+            return "linear"
+        case "figma":
+            return "figma"
+        case "github":
+            return "github"
+        case "google":
+            return "google"
+        case "microsoft":
+            return "microsoft"
+        case "instantly":
+            return "outreach"
+        case "finance":
+            return "finance"
+        case "apps":
+            return "apps"
+        case "atlas":
             return "working"
         case _:
             assert_never(namespace)

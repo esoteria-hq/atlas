@@ -110,7 +110,13 @@ from atlas.tools.services import WebSearch as WebSearch
 from atlas.tools.skill_guides import connected_connectors as connected_connectors
 from atlas.tools.status_line import STATUS_PHRASES as STATUS_PHRASES
 from atlas.tools.status_line import StatusKind as StatusKind
+from atlas.tools.status_line import StatusPace as StatusPace
+from atlas.tools.status_line import pace_of as pace_of
 from atlas.tools.status_line import read_status as read_status
+from atlas.tools.step_words import names_a_tool as names_a_tool
+from atlas.tools.step_words import shown_summary as shown_summary
+from atlas.tools.step_words import step_words as step_words
+from atlas.tools.step_words import thought_line as thought_line
 
 # What a tool call may use of its run, for the tools and the harness.
 from atlas.tools.subagent_types import BACKGROUND_TYPES as BACKGROUND_TYPES

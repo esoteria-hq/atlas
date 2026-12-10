@@ -1,21 +1,27 @@
 """Every tool step fills the Status line with a phrase for its kind of work, never a tool's name
 (`status_line`)."""
 
-import re
+from typing import cast, get_args
 
 import pytest
 
 from atlas import files_computer
-from atlas.tools.registry import STATUS_PHRASES, status_kind
+from atlas.tools.registry import (
+    STATUS_PHRASES,
+    Namespace,
+    StatusKind,
+    names_a_tool,
+    pace_of,
+    status_kind,
+)
+from atlas.tools.status_line import kind_of_namespace
 from atlas.tools.step_words import step_words
-
-TOOL_NAME = re.compile(r"[A-Z][a-z]+[A-Z]")
 
 
 def test_the_phrases_are_third_person_and_never_a_tool_name() -> None:
     for phrases in STATUS_PHRASES.values():
         for phrase in phrases:
-            assert phrase.startswith("is ") and not TOOL_NAME.search(phrase), phrase
+            assert phrase.startswith("is ") and not names_a_tool(phrase), phrase
 
 
 def test_kinds_of_work_read_as_the_user_would_say_them() -> None:
@@ -131,3 +137,38 @@ def test_a_step_in_an_app_on_a_windows_pc_names_the_pc(
         assert STATUS_PHRASES[kind] == (f"is working on your {computer}",)
     finally:
         files_computer.engine_reads_on(None)
+
+
+def test_pace_of_separates_thinking_generic_and_specific_kinds() -> None:
+    assert pace_of("thinking") == "thinking"
+    assert pace_of("working") == "generic"
+    for kind in STATUS_PHRASES:
+        if kind not in {"thinking", "working"}:
+            assert pace_of(kind) == "immediate", kind
+
+
+def test_only_atlas_namespace_falls_back_to_generic_working() -> None:
+    assert kind_of_namespace("atlas") == "working"
+    expected: dict[Namespace, StatusKind] = {
+        "notion": "notion",
+        "linear": "linear",
+        "figma": "figma",
+        "github": "github",
+        "google": "google",
+        "microsoft": "microsoft",
+        "instantly": "outreach",
+        "finance": "finance",
+        "apps": "apps",
+    }
+    for namespace, kind in expected.items():
+        assert kind_of_namespace(namespace) == kind
+        assert STATUS_PHRASES[kind]
+    all_namespaces = cast(tuple[Namespace, ...], get_args(Namespace.__value__))
+    for namespace in all_namespaces:
+        if namespace != "atlas":
+            assert kind_of_namespace(namespace) != "working", namespace
+
+
+def test_names_a_tool_spots_registered_tool_names_and_ignores_plain_words() -> None:
+    assert names_a_tool("is running WebSearch now")
+    assert not names_a_tool("is checking Acme's renewal thread")

@@ -11625,6 +11625,13 @@ export interface SessionResumeResult {
   inflight: InflightRun | null;
   epoch: string;
   latest_seq: number;
+  /**
+   * What the Status line says now for this session, including while waiting on background work;
+   * null when it says nothing.
+   */
+  status_line?: string | null;
+  /** Whether a step on the cloud computer runs now for this session. */
+  on_cloud_computer?: boolean;
 }
 
 /**
@@ -12479,6 +12486,11 @@ export interface TaskView {
    * holds it (docs/adr/2026-11-09-forget-everything-holds-new-work.md).
    */
   held_line?: string | null;
+  /**
+   * What the Status line says for this task while it waits on background work; null when it says
+   * nothing.
+   */
+  status_line?: string | null;
   result: string;
   stop_requested: boolean;
   iterations: number;

@@ -24,6 +24,7 @@ from atlas.harness.compression_text import SUMMARIZER_INSTRUCTIONS
 from atlas.harness.coordinator_prompt import OPENING as COORDINATOR_OPENING
 from atlas.harness.draft_revising import INSTRUCTIONS as REVISE_INSTRUCTIONS
 from atlas.harness.memory_upkeep import INSTRUCTIONS as MEMORY_UPKEEP_INSTRUCTIONS
+from atlas.harness.titles import TITLE_PROMPT
 from atlas.harness.vision import REP_PICTURE_INSTRUCTIONS, VISION_INSTRUCTIONS
 from atlas.your_voice.learn import INSTRUCTIONS as YOUR_VOICE_INSTRUCTIONS
 
@@ -50,8 +51,8 @@ def routine_reading_reply(**fields: Any) -> str:
 
 
 def is_title_call(body: dict[str, Any]) -> bool:
-    """A session-title call: the only call the engine makes at effort none."""
-    return body.get("reasoning", {}).get("effort") == "none"
+    """A session-title call: the only call sent its instructions."""
+    return body.get("instructions") == TITLE_PROMPT
 
 
 def is_memory_upkeep_call(body: dict[str, Any]) -> bool:

@@ -32,6 +32,7 @@ type Task = Literal[
     "write_up",
     "lessons_review",
     "ambient_decision",
+    "status_line",
 ]
 
 
