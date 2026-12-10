@@ -265,13 +265,15 @@ text}`, from a user row marked `out_of_band`, never its sent copy) where the run
   sent for it), its cards and its `message.complete` (whose `text` is its last message), never its
   `message.delta`, `message.retract`, `reasoning.thought` or `tool.*` (a `tool.waiting` for a Mac
   permission excepted: it is a card). In their place, the Status line:
-  `status_line.set {text, on_cloud_computer}` (third person, "is checking your calendar", from
-  SetStatus or the phrase for a kind of step; `on_cloud_computer` true while a step on the cloud
+  `status_line.set {text, on_cloud_computer}` (third person, "is checking your calendar", written
+  automatically by `StatusLineDirector` for the request and active work, including background
+  helpers, or else the phrase for a kind of step; `on_cloud_computer` true while a step on the cloud
   computer runs, Atlas's own screen step or a hand-off to a computerUse helper
   (`declarations.on_the_cloud_computer`), whatever the words, sent again with the same words when
-  only it changes) and `status_line.cleared` (plain work, and always just before
-  `message.complete`); `inflight.status_line` and `inflight.on_cloud_computer` are what they say
-  now. A reaction is
+  only it changes) and `status_line.cleared` (sent just before `message.complete` when a turn ends
+  with no active background helpers, or when stopped); `inflight.status_line`,
+  `inflight.on_cloud_computer`, `SessionResumeResult.status_line`, and `TaskView.status_line` carry
+  what they say now. A reaction is
   `message.reaction {message_id, emoji}` (null emoji: taken off), kept as the user message's
   `reaction` in `session.history`. Its stored words are
   `DisplayMetadata.private`, so

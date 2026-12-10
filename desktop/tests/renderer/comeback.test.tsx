@@ -152,7 +152,10 @@ describe("a Comeback in its chat", () => {
     const run = engine.continueElsewhere("lisbon");
     const at = seconds(new Date(2026, 9, 9, 11, 2));
     run.comeback = { reply_id: 90, at, item_id: "item-1", item: ITEM, next_check_at: null };
-    await engineDoes(() => run.status("is checking the Harbour's rate"));
+    await engineDoes(() => {
+      run.thought("Checking whether the Harbour dropped its rate.");
+      run.status("is checking the Harbour's rate");
+    });
     await log.findByText(/Checking the Harbour's rate/);
 
     expect(log.queryByText(/Atlas came back/)).not.toBeInTheDocument();

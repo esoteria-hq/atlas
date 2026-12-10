@@ -18,4 +18,10 @@ describe("Atlas at work", () => {
     expect(status).toHaveTextContent(/^Checking your calendar$/);
     expect(dots(status)).toHaveLength(3);
   });
+
+  it("formats lines without a leading 'is ' cleanly for assistive technology", () => {
+    render(<StatusLine line="Checking Gmail…" note={null} />);
+    const status = screen.getByRole("status", { name: "Atlas is checking Gmail" });
+    expect(status).toHaveTextContent(/^Checking Gmail$/);
+  });
 });

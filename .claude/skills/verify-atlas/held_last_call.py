@@ -4,11 +4,13 @@ email to Sam, then holds the model call that ends its turn until `release-draft-
 user can press Send while that turn still goes. The decision then wakes Atlas, which says it
 went. `SCENARIOS` joins the engine fixture's scenarios by name; each takes its `Fixture`."""
 
+import json
 from typing import Protocol
 
 import card_tour  # beside this file, on the path as the script's own folder
 
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall
+from tests.fakes.side_calls import is_status_line_call, status_line_reply
 
 DRAFT_ASK = "Email Sam that the Globex pilot starts Monday"
 
@@ -26,6 +28,13 @@ def _hold_draft_turn(fixture: LastCall) -> dict[str, object]:
     """The chat asking `DRAFT_ASK`: a draft to Sam, then its last call held, then the wake's
     reply once the Send went."""
     asking = card_tour.holding(DRAFT_ASK)
+    fixture.model.fallback_reply(
+        status_line_reply("is drafting the email to Sam"),
+        when=lambda body: (
+            is_status_line_call(body)
+            and DRAFT_ASK in json.dumps(body.get("input"), ensure_ascii=False)
+        ),
+    )
     fixture.last_call_hold = Hold()
     fixture.model.reply(
         card_tour.say("Here's the email to Sam."),

@@ -28,7 +28,6 @@ from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 NEEDS_THE_USER = {
     "SendToUser",
     "ReactToMessage",
-    "SetStatus",
     "AskToConnect",
     "RequestUserForm",
     "RequestSecret",

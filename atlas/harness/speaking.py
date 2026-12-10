@@ -17,10 +17,7 @@ these is sent while an approval or money card the turn raised waits on the user
 after its task's run before it was cut off (`_CUT_OFF`: it yielded, or its model call failed, or
 its checkpoint couldn't be saved) starts from what the turn said, every message read back from the
 stored ones since the turn's first, so it never says it again (`_Turn.so_far`); any other run
-starts afresh. While it works, its Status line says what it is doing: what its last SetStatus
-set, else a phrase for the kind of step it runs (a message or reaction leaves it as it is); the
-run's end clears it. A Compose press shows only its result, with the
-Status line from its steps while it works (`status_lined`)."""
+starts afresh."""
 
 import sqlite3
 from collections.abc import AsyncGenerator, Callable, Mapping
@@ -28,7 +25,6 @@ from contextlib import aclosing
 from dataclasses import replace
 from typing import Any, Literal
 
-from atlas.browsing_place import where_atlas_browses
 from atlas.harness.events import (
     CorrectionTaken,
     MessageComplete,
@@ -39,7 +35,6 @@ from atlas.harness.events import (
     MessageSentRetract,
     Reacted,
     RunEvent,
-    StatusLine,
     Thinking,
     ToolComplete,
     ToolStart,
@@ -52,21 +47,15 @@ from atlas.store.tasks import Task
 from atlas.tools.registry import (
     REACT_TO_MESSAGE,
     SEND_TO_USER,
-    SET_STATUS,
-    STATUS_PHRASES,
     SentMessage,
-    StatusKind,
     as_sent,
     concrete_call,
     holds_the_turn,
     in_a_run,
     jobs_worked_on,
     keeps_records,
-    on_the_cloud_computer,
     parse_arguments,
     read_sent,
-    read_status,
-    status_kind,
     waits_on_its_card,
     with_cards,
 )
@@ -94,8 +83,8 @@ async def spoken(
     task: Task | None,
 ) -> AsyncGenerator[RunEvent]:
     """The run's `events` as a run that talks through SendToUser reports them: no words or reasoning
-    as they stream, a MessageSent after each send that worked, a StatusLine each time the line
-    changes (cleared just before the ending), and an ending whose text is its last message."""
+    as they stream, a MessageSent after each send that worked, and an ending whose text is its last
+    message."""
     async with aclosing(events) as source:
         async for event in _spoken(source, connection, ended_on, keep_sent, now, session_id, task):
             yield event
@@ -124,12 +113,9 @@ def _finish_spoken_complete(
     event: MessageComplete,
     turn: "_Turn",
     streaming: set[str],
-    status_line: "_Status",
 ) -> list[RunEvent]:
     out: list[RunEvent] = [MessageSentRetract(call_id) for call_id in streaming]
     streaming.clear()
-    if cleared := status_line.ended():
-        out.append(cleared)
     if event.status != "yielded":
         event = replace(
             event,
@@ -154,7 +140,6 @@ async def _spoken(
     streaming: set[str] = set()
     turn = _Turn.so_far(connection, session_id)
     steps = turn.steps
-    status_line = _Status()
     async for event in events:
         match event:
             case MessageDelta() | MessageRetract() | Thinking():
@@ -172,8 +157,6 @@ async def _spoken(
                 started[call_id] = event
                 steps.call(ended_on(), _kind_of(name, event.arguments), call_id)
                 yield event
-                if changed := status_line.step(call_id, name, event.arguments):
-                    yield changed
                 continue
             case ToolComplete(call_id=call_id, name=name, ok=ok) if name == REACT_TO_MESSAGE:
                 yield event
@@ -183,12 +166,6 @@ async def _spoken(
                 )
                 if ok and message_id is not None:
                     yield Reacted(message_id, turn.reacted(connection, message_id))
-                continue
-            case ToolComplete(call_id=call_id, name=name, ok=ok) if name == SET_STATUS:
-                yield event
-                begun = started.get(call_id)
-                if ok and begun and (changed := status_line.chosen(read_status(begun.arguments))):
-                    yield changed
                 continue
             case ToolComplete(call_id=call_id, name=name, ok=ok) if name == SEND_TO_USER:
                 yield event
@@ -201,8 +178,6 @@ async def _spoken(
                 if waits_on_its_card(connection, session_id, call_id):
                     steps.carded(call_id)
                 yield event
-                if changed := status_line.finished(call_id):
-                    yield changed
                 continue
             case CorrectionTaken():
                 steps.heard()
@@ -229,27 +204,10 @@ async def _spoken(
             case _:
                 pass
         if isinstance(event, MessageComplete):
-            for finished in _finish_spoken_complete(event, turn, streaming, status_line):
+            for finished in _finish_spoken_complete(event, turn, streaming):
                 yield finished
         else:
             yield event
-
-
-async def status_lined(events: AsyncGenerator[RunEvent]) -> AsyncGenerator[RunEvent]:
-    """A run that shows only its result, a Compose press: its `events` with a StatusLine each time
-    the line changes, a phrase for the kind of step it runs, cleared just before its ending."""
-    status_line = _Status()
-    async with aclosing(events) as source:
-        async for event in source:
-            if isinstance(event, MessageComplete) and (cleared := status_line.ended()):
-                yield cleared
-            yield event
-            if isinstance(event, ToolStart) and (
-                changed := status_line.step(event.call_id, event.name, event.arguments)
-            ):
-                yield changed
-            if isinstance(event, ToolComplete) and (changed := status_line.finished(event.call_id)):
-                yield changed
 
 
 class _Turn:
@@ -423,59 +381,6 @@ class _Steps:
             self._quiet = self._answered_nothing()
         self._open, self.replied, self._counts = False, False, False
         self._reporting = set()
-
-
-class _Status:
-    """The run's Status line: what its last SetStatus set, which stands until the next one, else a
-    phrase for the kind of work its last step is (`status_line`), kept while the steps stay that
-    kind and drawn in turn from the kind's phrases when they change to it; a message or reaction
-    leaves it as it is, so a step never clears it."""
-
-    def __init__(self) -> None:
-        self.line: str | None = None
-        self.set_by_atlas = False
-        self.kind: StatusKind | None = None
-        self.drawn: dict[StatusKind, int] = {}
-        self.on_computer: set[str] = set()
-        self.said_on_computer = False
-
-    def chosen(self, line: str | None) -> StatusLine | None:
-        if line is None:
-            return None
-        self.set_by_atlas = True
-        return self._to(line)
-
-    def step(self, call_id: str, name: str, arguments: dict[str, Any]) -> StatusLine | None:
-        """A step began: a phrase for its kind of work, unless Atlas set its own; and on the cloud
-        computer while it runs, when it is a step there."""
-        if on_the_cloud_computer(name, arguments):
-            self.on_computer.add(call_id)
-        kind = status_kind(name, arguments) or "working"
-        if kind == "on_its_cloud_computer" and where_atlas_browses() == "atlas_chrome":
-            kind = "in_its_browser"
-        phrases = STATUS_PHRASES[kind]
-        if self.set_by_atlas or not phrases or kind == self.kind:
-            return self._to(self.line)
-        self.kind, drawn = kind, self.drawn.get(kind, 0)
-        self.drawn[kind] = drawn + 1
-        return self._to(phrases[drawn % len(phrases)])
-
-    def finished(self, call_id: str) -> StatusLine | None:
-        """A step ended: off the cloud computer once no step there runs."""
-        self.on_computer.discard(call_id)
-        return self._to(self.line)
-
-    def ended(self) -> StatusLine | None:
-        self.set_by_atlas, self.kind = False, None
-        self.on_computer.clear()
-        return self._to(None)
-
-    def _to(self, line: str | None) -> StatusLine | None:
-        on = bool(self.on_computer) and line is not None
-        if line == self.line and on == self.said_on_computer:
-            return None
-        self.line, self.said_on_computer = line, on
-        return StatusLine(line, on_cloud_computer=on)
 
 
 def _ended_unsent(now: float) -> None:

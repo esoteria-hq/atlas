@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from openai import AsyncOpenAI
 
-from atlas.config import LanguageModelConfig, rep_timezone, secret, subagent_models
+from atlas.config import LanguageModelConfig, rep_timezone
 from atlas.harness import (
     app_act_reading,
     auto_review,
@@ -17,6 +17,7 @@ from atlas.harness import (
     frozen_prompt,
     mcp_effects,
     memory_said,
+    model_transports,
     request_scope,
     routine_reading,
     run_admission,
@@ -25,7 +26,6 @@ from atlas.harness import (
     task_authority,
     task_endings,
 )
-from atlas.harness.audio_transport import audio_model_for, audio_transport_for
 from atlas.harness.auto_review_runs import RunReviews
 from atlas.harness.compression import Compressor
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver, RunControl
@@ -37,19 +37,21 @@ from atlas.harness.events import (
     ToolComplete,
     ToolStart,
 )
-from atlas.harness.gemini_transport import GeminiTransport
 from atlas.harness.loop import RunContext, ToolAnswers, run_turns
-from atlas.harness.model_apis import GEMINI, api_of
 from atlas.harness.named_files import publish_named
-from atlas.harness.openai_transport import OpenAITransport, client_from_config
+from atlas.harness.openai_transport import OpenAITransport
 from atlas.harness.own_model import TransportContext
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
-from atlas.harness.speaking import status_lined
+from atlas.harness.status_lines import (
+    StatusLineDirector,
+    StatusLineRuntime,
+    StatusListener,
+    no_status_listener,
+)
 from atlas.harness.subagent_routing import TurnRouter
 from atlas.harness.titles import TitleListener, Titler
-from atlas.harness.video_composite import video_model_for, video_transport_for
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
 from atlas.memory.context import MEMORY_CHANGED
@@ -127,6 +129,7 @@ class Agent:
         profile: str,
         clock: Clock = utc_now,
         on_title: TitleListener = _no_listener,
+        on_status: StatusListener = no_status_listener,
         providers: ProviderAccess | None = None,
         devices: DeviceLine | None = None,
         cloud_computer: CloudComputerAccess | None = None,
@@ -181,6 +184,10 @@ class Agent:
             on_title=on_title,
             one_offs=self.one_offs,
         )
+        status_runtime = StatusLineRuntime(
+            language_model.effort.status_line, clock, self.one_offs, on_status
+        )
+        self.status_lines = StatusLineDirector(connection, self._transport, status_runtime)
         self._looker = Looker(
             connection, self._transport, effort=language_model.effort.vision, clock=clock
         )
@@ -256,6 +263,12 @@ class Agent:
             found = tasks.find(self._connection, current)
             if found is None or found.stop_requested or tasks.terminal(found):
                 self._first_pictures.pop(current, None)
+            if (
+                found
+                and found.parent_id is None
+                and (found.stop_requested or tasks.terminal(found))
+            ):
+                self.status_lines.clear(found.session_id)
             pending.extend(child.id for child in tasks.children(self._connection, current))
 
     def rebuild_prompts(self) -> None:
@@ -296,8 +309,9 @@ class Agent:
         self._titler.name_waiting()
 
     async def aclose(self) -> None:
-        """Stop the title calls left going, when its one-off tasks are its own; the engine's
-        close before it (`api.own_work`)."""
+        """Stop the title and status-line calls left going, when its one-off tasks are its own;
+        the engine's close before it (`api.own_work`)."""
+        self.status_lines.close()
         if self._own_one_offs:
             await self.one_offs.aclose()
 
@@ -437,8 +451,6 @@ class Agent:
             answer_filter,
             model,
         )
-        if trigger == "compose":
-            events = status_lined(events)
         reviewed = (
             events
             if run_kind.kind_of(toolset).sealed
@@ -446,9 +458,11 @@ class Agent:
         )
         offered = capability_names(tools, catalog)
         speaks = SEND_TO_USER in offered
+        quiet = speaks or trigger == "compose"
+        track = quiet or task.parent_id is not None
         visible = self._task_events(
             task,
-            reviewed,
+            self.status_lines.observe_stream(task, reviewed) if track else reviewed,
             control,
             model,
             names_files=self._tool_answers is None
@@ -457,8 +471,8 @@ class Agent:
             and "PublishFile" in offered,
         )
         browsing = tasks.browser_owner(self._connection, task).session_id
-        quiet = speaks or trigger == "compose"
-        return Run(message_id, self._then_after_run(task, browsing, visible), control, quiet)
+        stream = self.status_lines.settle_stream(task, visible) if track else visible
+        return Run(message_id, self._then_after_run(task, browsing, stream), control, quiet)
 
     def _turns(
         self,
@@ -476,25 +490,11 @@ class Agent:
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
         effort = self._routing.effort_for(task, model=model)
-
-        def fallback() -> OpenAITransport:
-            return self._routing.route(task, model=model, transport_for=self._transport_for)[1]
-
-        transport = (
-            video_transport_for(
-                task.subagent_type,
-                profile=self._profile,
-                database=self._connection,
-                clock=self._clock,
-                transcriber=self._transcriber,
-            )
-            or audio_transport_for(
-                task.subagent_type,
-                fallback,
-                transcriber=self._transcriber,
-                context=TransportContext(self._profile, self._connection, self._clock),
-            )
-            or fallback()
+        transport = model_transports.resolve_turn_transport(
+            task.subagent_type,
+            lambda: self._routing.route(task, model=model, transport_for=self._transport_for)[1],
+            context=TransportContext(self._profile, self._connection, self._clock),
+            transcriber=self._transcriber,
         )
         return run_turns(
             RunContext(
@@ -768,23 +768,15 @@ class Agent:
         )
 
     def _model_of(self, subagent_type: str | None) -> str:
-        default = self._language_model.model
-        if (media := video_model_for(subagent_type) or audio_model_for(subagent_type)) is not None:
-            return media
-        model = subagent_models().get(subagent_type, default) if subagent_type else default
-        api = api_of(model)
-        return model if api is GEMINI or api == api_of(default) or secret(api.key_name) else default
+        return model_transports.model_of(self._language_model.model, subagent_type)
 
     def _transport_for(self, model: str) -> OpenAITransport:
         if model not in self._transports:
-            p, db, clk = self._profile, self._connection, self._clock
-            if api_of(model) is GEMINI:
-                self._transports[model] = GeminiTransport(
-                    secret(GEMINI.key_name), model=model, profile=p, database=db, clock=clk
-                )
-            else:
-                client = client_from_config(model) or self._openai
-                self._transports[model] = OpenAITransport(
-                    client, model=model, profile=p, database=db, clock=clk
-                )
+            self._transports[model] = model_transports.build_transport(
+                model,
+                openai=self._openai,
+                profile=self._profile,
+                database=self._connection,
+                clock=self._clock,
+            )
         return self._transports[model]

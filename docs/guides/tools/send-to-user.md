@@ -1,6 +1,6 @@
 # SendToUser, the Status line and info cards
 
-How a chat speaks: SendToUser and what it carries, ReadTrail, SetStatus, ReactToMessage, info cards shown by id, ShowInfoCards and the guidance for a chat's questions. Moved from `atlas/tools/AGENTS.md`.
+How a chat speaks: SendToUser and what it carries, ReadTrail, ReactToMessage, fallback status-line kinds, info cards shown by id, ShowInfoCards and the guidance for a chat's questions. Moved from `atlas/tools/AGENTS.md`.
 
 `SendToUser` (`send_to_user.py`, read by `sent_message.read_sent`, which the harness and the
 history share through the registry) is a chat's only way to speak: `type` text or attachment,
@@ -54,14 +54,12 @@ went twice in one deck run.
 chat's catalog) reads What Atlas did for a period of days (`store.trail_kept`, the records the
 page lists): what went out, to whom, on whose say-so, with no card or not. It is in the chat toolset alone (never a
 routine's: `NEEDS_THE_USER_THERE`) and no Subagent gets it
-(`docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md`). `SetStatus` (`set_status.py`,
-read by `status_line.read_status`) sets the Status line beside the orb, one third-person phrase;
-when Atlas set none, a step fills it with a phrase for its kind of work (`status_line`: every
-tool is its namespace's kind, `status_line.kind_of_namespace`, unless it declares its own where it
-registers, `register(status="searching_web")`, read by `registry.status_kind`; SendToUser,
-SetStatus and ReactToMessage declare `"speaking"`, which leaves the line as it is). Both go
-with SendToUser wherever it goes (`toolsets.TALKS_IN_CHAT`), as does `ReactToMessage`
-(`react_to_message.py`): one emoji on the user's message at a
+(`docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md`). Fallback Status line phrases
+come from `status_line` (`STATUS_PHRASES`, `pace_of`): every tool is its namespace's kind,
+`status_line.kind_of_namespace`, unless it declares its own where it registers,
+`register(status="searching_web")`, read by `registry.status_kind`; SendToUser and ReactToMessage
+declare `"speaking"`, which leaves the line as it is. `ReactToMessage` (`react_to_message.py`) goes
+with SendToUser wherever it goes (`toolsets.TALKS_IN_CHAT`): one emoji on the user's message at a
 `[t<id>u]` address (`store.reactions`), the same emoji again takes it off, Atlas's own message is
 refused, and `end_turn` makes a reaction added the whole reply (one taken off ends nothing,
 and its result says so).

@@ -180,10 +180,10 @@ export function useSessionsWaitingOnUser(sessionIds: readonly string[]): Readonl
   return new Set(sessionIds.filter((_, i) => jobWaitsOnUser(reads[i]?.data?.tasks ?? [])));
 }
 
-const HELPERS_LINE = "is running background tasks";
-
 function lineBetweenRuns(job: TaskView | null): string | null {
-  return job?.status === "waiting" && job.wait_reason === "children" ? HELPERS_LINE : null;
+  return job?.status === "waiting" && job.wait_reason === "children"
+    ? (job.status_line ?? null)
+    : null;
 }
 
 export interface ChatJob {

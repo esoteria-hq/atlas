@@ -83,18 +83,11 @@ import { healthHandlers } from "./fake-health";
 import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
 import { documentHandlers } from "./fake-document-methods";
+import { createSessionRecord, type FakeSessionRecord, FakeStatusLines } from "./fake-status-lines";
 
 export { FakeRun };
 
-interface LiveSession {
-  seq: number;
-  run: FakeRun | null;
-  sockets: Set<FakeSocket>;
-  /** The latest events, kept for `session.events.since`. */
-  recent: SessionEvent[];
-  /** Every event numbered up to here may be gone from `recent`. */
-  droppedThrough: number;
-}
+type LiveSession = FakeSessionRecord<FakeSocket, SessionEvent>;
 
 export interface FakeEngineOptions {
   /** How many of a session's latest events it keeps for replay. */
@@ -103,6 +96,9 @@ export interface FakeEngineOptions {
 
 export class FakeEngine extends FakeWorkEngine {
   readonly documents = new Map<string, Document>();
+  private readonly statusLines = new FakeStatusLines((sid, ev, payload) =>
+    this.publish(sid, ev, payload),
+  );
   morningBrief = true;
   morningTime = "06:00";
   readonly teaching = new FakeTeaching((sessionId, words) => this.repReplied(sessionId, words));
@@ -577,6 +573,7 @@ export class FakeEngine extends FakeWorkEngine {
         inflight: run && run.snapshot(),
         epoch: this.epoch,
         latest_seq: session.seq,
+        ...this.statusLines.resumeFields(session_id, run),
       });
     },
     "session.events.since": ({ session_id, epoch, last_seen }, { socket, answer, refuse }) => {
@@ -761,6 +758,7 @@ export class FakeEngine extends FakeWorkEngine {
 
   restart(): void {
     this.sessions.clear();
+    this.statusLines.clear();
     this.requestKeys.restarted();
     this.restarts += 1;
     for (const socket of [...this.sockets]) socket.lose();
@@ -774,16 +772,15 @@ export class FakeEngine extends FakeWorkEngine {
 
   private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
 
+  setStatusLine(sessionId: string, text: string | null, onCloudComputer = false): void {
+    this.liveSession(sessionId);
+    this.statusLines.set(sessionId, text, onCloudComputer);
+  }
+
   private liveSession(sessionId: string): LiveSession {
     const existing = this.sessions.get(sessionId);
     if (existing) return existing;
-    const created: LiveSession = {
-      seq: 0,
-      run: null,
-      sockets: new Set(),
-      recent: [],
-      droppedThrough: 0,
-    };
+    const created: LiveSession = createSessionRecord();
     this.sessions.set(sessionId, created);
     return created;
   }

@@ -4,7 +4,7 @@
 // (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 import type { RunStatus, SessionEvent } from "../../contract/generated";
 import { askedCardOf } from "../api/asked-cards";
-import { ERRORS, isStreaming, type Transcript } from "./chat-transcript";
+import { aReplyStreams, ERRORS, isStreaming, type Transcript } from "./chat-transcript";
 import { endedParts, withRunEvent } from "./reply";
 
 /**
@@ -14,7 +14,7 @@ import { endedParts, withRunEvent } from "./reply";
  * reply end.
  */
 export function runEventListener(
-  { $chat, updateReply, endReply, markCompacted, updateCard, react }: Transcript,
+  { $chat, updateReply, endReply, markCompacted, updateCard, react, setStatusLine }: Transcript,
   { showsRun, readAgain }: { showsRun: () => boolean; readAgain: () => void },
   /** Told of a reply's end with how it ended, so the window can read the model's health again. */
   onActivity?: (ended?: RunStatus) => void,
@@ -33,8 +33,6 @@ export function runEventListener(
       case "message.delta":
       case "message.retract":
       case "tool.start":
-      case "status_line.set":
-      case "status_line.cleared":
       case "reasoning.thought":
       case "tool.waiting":
       case "screen.requested":
@@ -43,6 +41,14 @@ export function runEventListener(
       case "approval.request":
       case "message.correction":
         changeReply(event);
+        break;
+      case "status_line.set":
+        setStatusLine(event.payload.text, event.payload.on_cloud_computer ?? false);
+        if (aReplyStreams($chat.get().messages)) updateReply((reply) => withRunEvent(reply, event));
+        break;
+      case "status_line.cleared":
+        setStatusLine(null, false);
+        if (aReplyStreams($chat.get().messages)) updateReply((reply) => withRunEvent(reply, event));
         break;
       case "status.update":
         if (!showsRun()) break;

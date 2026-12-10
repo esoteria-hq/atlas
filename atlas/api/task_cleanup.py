@@ -90,6 +90,7 @@ async def forget_session(
     stored.delete_session(database, session_id, now=now)
     message_files.delete_session(database, session_id)
     comebacks.hand_back(database, held, now=now)
+    agent.status_lines.clear(session_id)
     sessions.forget(session_id)
     sent_pictures.forget(session_id)
 
@@ -142,6 +143,7 @@ async def delete_task(
             [(t.id, t.session_id, t.trigger, t.epoch) for t in family],
         )
     for task in family:
+        agent.status_lines.clear(task.session_id)
         if session := sessions.get(task.session_id):
             session.interrupt()
             await session.aclose()

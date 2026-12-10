@@ -105,6 +105,13 @@ class TaskView(BaseModel):
             "(docs/adr/2026-11-09-forget-everything-holds-new-work.md)."
         ),
     )
+    status_line: str | None = Field(
+        default=None,
+        description=(
+            "What the Status line says for this task while it waits on background work; "
+            "null when it says nothing."
+        ),
+    )
     result: str
     stop_requested: bool
     iterations: int

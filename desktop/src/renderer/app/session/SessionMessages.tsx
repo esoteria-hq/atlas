@@ -48,7 +48,8 @@ export function SessionMessages({
   settledIn,
   working = false,
   stopping = false,
-  jobLine = null,
+  statusLine = null,
+  statusNote = null,
   hasAttachedCard = false,
   children,
 }: {
@@ -66,7 +67,8 @@ export function SessionMessages({
   settledIn?: (replyId: string | null) => ReactNode;
   working?: boolean;
   stopping?: boolean;
-  jobLine?: string | null;
+  statusLine?: string | null;
+  statusNote?: string | null;
   hasAttachedCard?: boolean;
   children?: ReactNode;
 }) {
@@ -75,7 +77,7 @@ export function SessionMessages({
   const questions = messages.filter((message) => message.role === "rep");
   const long = isLong(messages.length);
   const lastQuestion = questions.at(-1)?.id;
-  const scroller = useFollowNewest(messages, lastQuestion, { long, working, jobLine });
+  const scroller = useFollowNewest(messages, lastQuestion, { long, working, statusLine });
   const reading = useReadingPlace(scroller, { messages, long });
   const longList = useRef<LegendListRef | null>(null);
   const { away, jumpToEnd: jumpToLatest } = useScrollAway(scroller, {
@@ -149,7 +151,8 @@ export function SessionMessages({
         onGroup={onGroup}
         working={message === last && working}
         stopping={message === last && stopping}
-        jobLine={jobLine}
+        statusLine={statusLine}
+        statusNote={statusNote}
         rating={ratingOf(messages, index, onRate)}
         askAgain={message === last && canAskAgain ? { run: onAskAgain, disabled: !canAct } : null}
         plan={message === last ? plan : undefined}
@@ -262,7 +265,7 @@ export function SessionMessages({
 function useFollowNewest(
   messages: TranscriptMessage[],
   lastQuestion: string | undefined,
-  { long, working, jobLine }: { long: boolean; working: boolean; jobLine: string | null },
+  { long, working, statusLine }: { long: boolean; working: boolean; statusLine: string | null },
 ) {
   const scroller = useRef<HTMLElement | null>(null);
   const asked = useRef<string | undefined>(undefined);
@@ -280,7 +283,7 @@ function useFollowNewest(
       return;
     }
     if (newQuestion || showsEnd(element)) element.scrollTop = element.scrollHeight;
-  }, [messages, lastQuestion, long, working, jobLine]);
+  }, [messages, lastQuestion, long, working, statusLine]);
   return scroller;
 }
 

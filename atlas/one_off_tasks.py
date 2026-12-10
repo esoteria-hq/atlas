@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 type OneOffKind = Literal[
     # A chat's title, from its first words (`harness.titles`).
     "title",
+    # A chat's live status line, written by the side model (`harness.status_lines`).
+    "status_line",
     # An app set up to tell Atlas of its changes once the user connects it, or Slack's
     # conversations listed again (`connections.instant_sources`).
     "app_setup",

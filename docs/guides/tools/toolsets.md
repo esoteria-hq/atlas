@@ -27,9 +27,9 @@ Namespaces, GetDynamicTools and CallDynamicTool, the tools sent with every reque
   `tool_call`'s `name` and `arguments` still name a tool.
 
 - Defined tools (sent in full with every request) are `discovery.defined(toolset)`. A chat sends
-  its 21 always-sent tools, the web tools and the news tools, at most 28 in all, and nothing
+  its 20 always-sent tools, the web tools and the news tools, at most 27 in all, and nothing
   else (`discovery.CHAT_ALWAYS_SENT` with the two dynamic tools: SendToUser, ReactToMessage,
-  SetStatus, UpdateMemory, RecallMemory, UpdateRoutine, Shell, Read, Skill, Screenshot, Task,
+  UpdateMemory, RecallMemory, UpdateRoutine, Shell, Read, Skill, Screenshot, Task,
   SearchRolodex, ReadRolodexFile, UpdateRolodex, UpdateOpenItems, SearchEmailThreads,
   ReadEmailThread, ListCalendarEvents, DraftExternalMessage, WebSearch, WebFetch;
   and `discovery.NEWS_TOOLS`, whose stories show as
