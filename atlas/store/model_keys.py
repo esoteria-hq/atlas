@@ -18,6 +18,7 @@ from atlas import config
 from atlas.bearer import RunsOn
 from atlas.credential_values import SHORTEST_MASKED, remember
 from atlas.model_providers import (
+    PROVIDERS,
     AddressRefused,
     PromptSize,
     Provider,
@@ -33,8 +34,11 @@ from atlas.store.vault import sealing_key
 type PlanKey = RunsOn
 type ModelUse = Literal["atlas-key", "own-key", "needs-key", "key-refused"]
 type SubscriptionName = Literal["claude", "chatgpt"]
+type SubagentModelMode = Literal["subscription", "provider"]
 type ReasoningEffort = Literal["low", "medium", "high", "max"]
 EFFORTS: tuple[ReasoningEffort, ...] = ("low", "medium", "high", "max")
+_CLAUDE_ALIASES = frozenset({"haiku", "sonnet", "opus"})
+_OPENAI_PREFIXES = ("gpt-", "o1", "o3", "o4", "codex")
 # Where the chosen plan's program signs in from: its own folder, the login the user's terminal
 # uses too, or Atlas's own folder for it (`paths.plan_sign_in_dir`), an account for Atlas alone.
 type SignInFolder = Literal["program", "atlas"]
@@ -79,6 +83,23 @@ class Subscription:
 class OpenedKey:
     own: OwnKey
     key: SecretStr
+
+
+@dataclass(frozen=True)
+class SubagentModel:
+    """Dedicated model configured for interactive subagents: either a faster model on the active
+    Claude or ChatGPT subscription (`mode == 'subscription'`) or any API provider / local server
+    (`mode == 'provider'`). Never the key."""
+
+    mode: SubagentModelMode
+    model: str
+    saved_at: float
+    subscription: SubscriptionName | None = None
+    provider: ProviderName | None = None
+    refused_at: float | None = None
+    refused_said: str | None = None
+    server: ServerModel | None = None
+    effort: ReasoningEffort | None = None
 
 
 def atlas_stands_in(plan: PlanKey | None, *, atlas_key: bool) -> bool:
@@ -160,6 +181,7 @@ def save(
     with transaction(database):
         if not keep_subscription:
             database.execute("DELETE FROM model_subscription")
+            database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
         _upsert_key_row(database, "own_model_key", chosen.name, model, sealed, now, server)
     remember(plain)
     return OwnKey(chosen.name, model, now, server=server)
@@ -251,9 +273,16 @@ def has_working_background(database: sqlite3.Connection) -> bool:
     return bg is not None and bg.refused_at is None
 
 
-def prompt_size(database: sqlite3.Connection, *, background: bool = False) -> PromptSize:
-    """The active key's provider prompt size: for background runs, prefers a working background
-    model if configured, otherwise follows the primary model/subscription."""
+def prompt_size(
+    database: sqlite3.Connection, *, background: bool = False, subagent: bool = False
+) -> PromptSize:
+    """The active key's provider prompt size: for subagents or background runs, prefers their
+    dedicated working provider if configured, otherwise follows the primary model/subscription."""
+    if subagent:
+        sub = saved_subagent(database)
+        if sub is not None and sub.mode == "provider" and sub.refused_at is None and sub.provider:
+            chosen = provider(sub.provider)
+            return chosen.prompt if chosen else "full"
     if background:
         bg = saved_background(database)
         if bg is not None and bg.refused_at is None:
@@ -303,16 +332,31 @@ def kept(
     address: str | None,
     *,
     background: bool = False,
+    subagent: bool = False,
 ) -> SecretStr:
     """The same provider's key saved before, and for the user's own model server only at the
-    address it was saved for. Raises KeyRefused, in the user's words, for a provider this Atlas
-    doesn't take or when there is none to keep, and VaultUnavailable."""
+    address it was saved for. For background and subagent slots, also falls back to the primary
+    saved key when the provider matches so users can pick a cheaper model on the same key without
+    re-pasting it. Raises KeyRefused, in the user's words, for a provider this Atlas doesn't take
+    or when there is none to keep, and VaultUnavailable."""
     chosen = provider(provider_name)
     if chosen is not None and not takes(chosen):
         raise KeyRefused(RUN_IT_YOURSELF)
     shown = chosen.shown if chosen else provider_name
-    saved_key = opened_background(database) if background else opened(database)
-    if saved_key is None or saved_key.own.provider != provider_name:
+    candidates: list[OpenedKey | None] = []
+    if subagent:
+        candidates.append(opened_subagent(database))
+        candidates.append(opened(database))
+    elif background:
+        candidates.append(opened_background(database))
+        candidates.append(opened(database))
+    else:
+        candidates.append(opened(database))
+    saved_key = next(
+        (each for each in candidates if each is not None and each.own.provider == provider_name),
+        None,
+    )
+    if saved_key is None:
         raise KeyRefused(f"Paste your {shown} key.")
     server = saved_key.own.server
     if server is not None and not _same_server(server.address, address or ""):
@@ -361,6 +405,223 @@ def remove_background(database: sqlite3.Connection) -> bool:
     """Whether there was a dedicated background model key."""
     with transaction(database):
         return database.execute("DELETE FROM background_model_key").rowcount > 0
+
+
+def checked_effort(value: str | None) -> ReasoningEffort | None:
+    """Validate an optional reasoning effort."""
+    if value is None:
+        return None
+    cleaned = value.strip().lower()
+    if cleaned not in EFFORTS:
+        raise KeyRefused("Choose Low, Medium, High, or Max effort.")
+    return cast(ReasoningEffort, cleaned)
+
+
+def checked_subscription_model(subscription_name: SubscriptionName, model: str) -> str:
+    """Validate a model chosen to run on a Claude or ChatGPT subscription: Claude subscriptions
+    only run Claude models and ChatGPT subscriptions only run OpenAI/Codex models."""
+    clean = checked_model(model)
+    if clean is None:
+        raise KeyRefused("Choose a model.")
+    lowered = clean.lower()
+    if subscription_name == "claude":
+        if (
+            lowered.startswith("claude-")
+            or lowered in _CLAUDE_ALIASES
+            or clean in PROVIDERS["anthropic"].models
+        ):
+            return clean
+        raise KeyRefused(
+            "Your Claude subscription only runs Claude models (such as claude-haiku-5-5 or"
+            " claude-sonnet-5-5). Choose an API provider or local server to run another model."
+        )
+    if lowered.startswith(_OPENAI_PREFIXES) or clean in PROVIDERS["openai"].models:
+        return clean
+    raise KeyRefused(
+        "Your ChatGPT subscription only runs OpenAI and Codex models (such as gpt-6.2-sol or"
+        " gpt-5.6-luna). Choose an API provider or local server to run another model."
+    )
+
+
+def save_subagent_subscription(
+    database: sqlite3.Connection,
+    subscription_name: SubscriptionName,
+    model: str,
+    *,
+    effort: str | None = None,
+    now: float,
+) -> SubagentModel:
+    """Save a dedicated model on the user's Claude or ChatGPT subscription for subagents."""
+    clean_model = checked_subscription_model(subscription_name, model)
+    clean_effort = checked_effort(effort)
+    with transaction(database):
+        database.execute(
+            "INSERT INTO subagent_model"
+            " (id, mode, subscription, provider, model, sealed, saved_at, refused_at,"
+            " refused_said, address, window_tokens, acts, sees, effort)"
+            " VALUES (1, 'subscription', ?, NULL, ?, NULL, ?, NULL, NULL, NULL, NULL, NULL, NULL,"
+            " ?)"
+            " ON CONFLICT (id) DO UPDATE SET mode = excluded.mode,"
+            " subscription = excluded.subscription, provider = NULL, model = excluded.model,"
+            " sealed = NULL, saved_at = excluded.saved_at, refused_at = NULL,"
+            " refused_said = NULL, address = NULL, window_tokens = NULL, acts = NULL,"
+            " sees = NULL, effort = excluded.effort",
+            (subscription_name, clean_model, now, clean_effort),
+        )
+    return SubagentModel(
+        mode="subscription",
+        subscription=subscription_name,
+        model=clean_model,
+        saved_at=now,
+        effort=clean_effort,
+    )
+
+
+def save_subagent_provider(
+    database: sqlite3.Connection,
+    provider_name: str,
+    model: str,
+    key: SecretStr,
+    *,
+    effort: str | None = None,
+    now: float,
+    server: ServerModel | None = None,
+) -> SubagentModel:
+    """Save a dedicated API provider or local model server for interactive subagents."""
+    chosen, clean_model, clean_key = checked(provider_name, model, key)
+    clean_effort = checked_effort(effort)
+    if chosen.base_url is None and server is None:
+        raise KeyRefused(
+            "Type the address of your model server, such as http://localhost:11434 for Ollama."
+        )
+    if chosen.base_url is not None and server is not None:
+        raise KeyRefused(f"{chosen.shown} takes no address: Atlas knows where it is.")
+    plain = clean_key.get_secret_value()
+    sealed = _seal(sealing_key(database), chosen.name, plain)
+    with transaction(database):
+        database.execute(
+            "INSERT INTO subagent_model"
+            " (id, mode, subscription, provider, model, sealed, saved_at, refused_at,"
+            " refused_said, address, window_tokens, acts, sees, effort)"
+            " VALUES (1, 'provider', NULL, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)"
+            " ON CONFLICT (id) DO UPDATE SET mode = excluded.mode, subscription = NULL,"
+            " provider = excluded.provider, model = excluded.model, sealed = excluded.sealed,"
+            " saved_at = excluded.saved_at, refused_at = NULL, refused_said = NULL,"
+            " address = excluded.address, window_tokens = excluded.window_tokens,"
+            " acts = excluded.acts, sees = excluded.sees, effort = excluded.effort",
+            (
+                chosen.name,
+                clean_model,
+                sealed,
+                now,
+                server.address if server else None,
+                server.window if server else None,
+                server.acts if server else None,
+                server.sees if server else None,
+                clean_effort,
+            ),
+        )
+    remember(plain)
+    return SubagentModel(
+        mode="provider",
+        provider=chosen.name,
+        model=clean_model,
+        saved_at=now,
+        server=server,
+        effort=clean_effort,
+    )
+
+
+def saved_subagent(database: sqlite3.Connection) -> SubagentModel | None:
+    """The dedicated subagent model configured in Settings, or None."""
+    row = database.execute(
+        "SELECT mode, subscription, provider, model, saved_at, refused_at, refused_said,"
+        " address, window_tokens, acts, sees, effort FROM subagent_model"
+    ).fetchone()
+    if row is None:
+        return None
+    mode = row[0]
+    effort_val = cast(ReasoningEffort, row[11]) if row[11] in EFFORTS else None
+    if mode == "subscription":
+        if row[1] not in ("claude", "chatgpt"):
+            return None
+        return SubagentModel(
+            mode="subscription",
+            subscription=cast(SubscriptionName, row[1]),
+            model=str(row[3]),
+            saved_at=float(row[4]),
+            effort=effort_val,
+        )
+    if mode != "provider" or row[2] is None:
+        return None
+    chosen = provider(str(row[2]))
+    if chosen is None or not takes(chosen):
+        return None
+    if chosen.base_url is None and row[7] is None:
+        return None
+    server = None if row[7] is None else ServerModel(row[7], row[8], bool(row[9]), bool(row[10]))
+    return SubagentModel(
+        mode="provider",
+        provider=chosen.name,
+        model=str(row[3]),
+        saved_at=float(row[4]),
+        refused_at=row[5],
+        refused_said=row[6],
+        server=server,
+        effort=effort_val,
+    )
+
+
+def has_working_subagent_provider(database: sqlite3.Connection) -> bool:
+    sub = saved_subagent(database)
+    return sub is not None and sub.mode == "provider" and sub.refused_at is None
+
+
+def opened_subagent(database: sqlite3.Connection) -> OpenedKey | None:
+    """Open the sealed API key for a provider-mode subagent model, or None."""
+    sub = saved_subagent(database)
+    if sub is None or sub.mode != "provider" or sub.provider is None:
+        return None
+    row = database.execute("SELECT sealed FROM subagent_model").fetchone()
+    if row is None or row[0] is None:
+        return None
+    try:
+        blob = bytes(row[0])
+        plain = (
+            AESGCM(sealing_key(database))
+            .decrypt(blob[:_NONCE], blob[_NONCE:], _bound(sub.provider))
+            .decode()
+        )
+    except (InvalidTag, ValueError, TypeError):
+        return None
+    remember(plain)
+    own = OwnKey(
+        sub.provider,
+        sub.model,
+        sub.saved_at,
+        refused_at=sub.refused_at,
+        refused_said=sub.refused_said,
+        server=sub.server,
+    )
+    return OpenedKey(own, SecretStr(plain))
+
+
+def refused_subagent(
+    database: sqlite3.Connection, said: str, *, now: float, saved_at: float
+) -> None:
+    """Mark a refused subagent provider key unless a newer one was saved."""
+    with transaction(database):
+        database.execute(
+            "UPDATE subagent_model SET refused_at = ?, refused_said = ?"
+            " WHERE mode = 'provider' AND saved_at = ?",
+            (now, said, saved_at),
+        )
+
+
+def remove_subagent(database: sqlite3.Connection) -> bool:
+    """Whether there was a dedicated subagent model."""
+    with transaction(database):
+        return database.execute("DELETE FROM subagent_model").rowcount > 0
 
 
 def remember_plan(database: sqlite3.Connection, plan: PlanKey) -> None:
@@ -426,6 +687,10 @@ def choose_subscription(
     keep = token is None and sign_in is None
     atlas = 1 if sign_in == "atlas" else 0
     with transaction(database):
+        database.execute(
+            "DELETE FROM subagent_model WHERE mode = 'subscription' AND subscription != ?",
+            (name,),
+        )
         database.execute(
             "INSERT INTO model_subscription"
             " (id, name, chosen_at, token, version, atlas_sign_in, model)"
@@ -520,6 +785,7 @@ def subscription_token(database: sqlite3.Connection) -> SecretStr | None:
 def leave_subscription(database: sqlite3.Connection) -> bool:
     """Forgets any token; whether the user was on a subscription."""
     with transaction(database):
+        database.execute("DELETE FROM subagent_model WHERE mode = 'subscription'")
         return database.execute("DELETE FROM model_subscription").rowcount > 0
 
 

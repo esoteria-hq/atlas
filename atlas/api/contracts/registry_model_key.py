@@ -12,6 +12,7 @@ from atlas.api.contracts.model_key import (
     ModelKeyProgramsView,
     ModelKeyRemoveParams,
     ModelKeySaveParams,
+    ModelKeySaveSubagentParams,
     ModelKeySetEffortParams,
     ModelKeyTestParams,
     ModelKeyTestView,
@@ -116,6 +117,19 @@ MODEL_KEY_REMOVE_BACKGROUND = MethodContract(
     ModelKeyView,
     "Forget the dedicated background model so background runs use the primary model again.",
 )
+MODEL_KEY_SAVE_SUBAGENT = MethodContract(
+    "model_key.save_subagent",
+    ModelKeySaveSubagentParams,
+    ModelKeyView,
+    "Check and save a dedicated model for interactive subagents, either a faster model on the"
+    " active Claude or ChatGPT subscription or any API provider or local model server.",
+)
+MODEL_KEY_REMOVE_SUBAGENT = MethodContract(
+    "model_key.remove_subagent",
+    ModelKeyRemoveParams,
+    ModelKeyView,
+    "Forget the dedicated subagent model so subagents use the primary model again.",
+)
 MODEL_KEY_SET_EFFORT = MethodContract(
     "model_key.set_effort",
     ModelKeySetEffortParams,
@@ -132,6 +146,8 @@ MODEL_KEY_METHODS = (
     MODEL_KEY_REMOVE,
     MODEL_KEY_SAVE_BACKGROUND,
     MODEL_KEY_REMOVE_BACKGROUND,
+    MODEL_KEY_SAVE_SUBAGENT,
+    MODEL_KEY_REMOVE_SUBAGENT,
     MODEL_KEY_USE_SUBSCRIPTION,
     MODEL_KEY_LEAVE_SUBSCRIPTION,
     MODEL_KEY_SET_EFFORT,
