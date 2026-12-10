@@ -31,6 +31,7 @@ from cloud_computer.browser_events import RequestEventBus
 from cloud_computer.held_fills import HeldFills
 
 _ATTACH_SECONDS = 30.0
+_IFRAME_ATTACH_SECONDS = 2.0
 
 _interactive = ClickableElementDetector.is_interactive
 
@@ -185,8 +186,10 @@ class ReadySession(BrowserSession):
         self, target_id: TargetID | None = None, focus: bool = True
     ) -> CDPSession:
         if target_id is not None and self.session_manager is not None:
+            non_focus = not focus and target_id != self.agent_focus_target_id
+            wait = _IFRAME_ATTACH_SECONDS if non_focus else _ATTACH_SECONDS
             try:
-                async with asyncio.timeout(_ATTACH_SECONDS):
+                async with asyncio.timeout(wait):
                     while not await self.session_manager.validate_session(target_id):
                         # Readiness: docs/adr/2026-10-18-wait-for-browser-attachment.md.
                         try:
@@ -201,6 +204,10 @@ class ReadySession(BrowserSession):
                             raise
                         await asyncio.sleep(0.05)
             except TimeoutError:
+                if non_focus:
+                    raise ValueError(
+                        f"Target {target_id} did not finish attaching within {wait:g} seconds."
+                    ) from None
                 raise PageStuck(
                     "Chrome did not finish attaching the page within "
                     f"{_ATTACH_SECONDS:g} seconds. Observe it again before acting."
