@@ -344,7 +344,7 @@ def cards_seen(listed: dict[str, Any], approvals: dict[str, Any]) -> list[dict[s
 
 
 def _draft_words(card: dict[str, Any]) -> str:
-    body = card.get("body") or {}
+    body: dict[str, Any] = dict(card.get("body") or {})
     email = dict(body.get("email") or {}).get("body")
     slack = dict(body.get("slack") or {}).get("text")
     text = dict(body.get("text_message") or {}).get("text")
