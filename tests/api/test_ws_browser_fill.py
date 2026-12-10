@@ -480,3 +480,40 @@ def test_a_fill_a_restart_cut_off_is_failed_at_start_up_and_a_second_start_leave
     [row] = rows_after_a_start()
     assert (row["state"], row["reason"]) == ("failed", "Atlas restarted before it finished")
     assert rows_after_a_start() == [row]
+
+
+def test_writing_in_chat_ends_a_waiting_saved_login_ask_without_a_question_note(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    fake_openai.reply("Okay, I'll skip signing in.")
+
+    events = rpc.submit(asked["session_id"], "Never mind, skip signing in.")
+
+    ended = [e["payload"]["row"] for e in events if e["type"] == "saved_login.card"]
+    assert [(r["id"], r["state"]) for r in ended] == [(asked["id"], "ended")]
+    [listed] = rpc.call("saved_login.list", {"session_id": asked["session_id"]})["rows"]
+    assert listed["state"] == "ended"
+    assert "they replied in chat instead of answering on the card" not in _told_after_answer(
+        fake_openai
+    )
+
+
+@pytest.mark.parametrize("how", ["session.interrupt", "task.stop"])
+def test_stopping_ends_a_waiting_saved_login_ask(
+    how: str, fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    rpc.received()
+
+    if how == "session.interrupt":
+        assert rpc.call("session.interrupt", {"session_id": session}) == {"status": "interrupted"}
+    else:
+        assert rpc.call("task.stop", {"task_id": task["id"]}) == {"accepted": True}
+
+    ended = [e["payload"]["row"] for e in rpc.received() if e["type"] == "saved_login.card"]
+    assert [(r["id"], r["state"]) for r in ended] == [(asked["id"], "ended")]
+    [listed] = rpc.call("saved_login.list", {"session_id": session})["rows"]
+    assert listed["state"] == "ended"
