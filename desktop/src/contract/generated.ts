@@ -9725,10 +9725,17 @@ export interface NotificationAckResult {
 
 export type ObsidianOperation = "create" | "append" | "edit";
 
+export interface ObsidianDiscoveredVault {
+  name: string;
+  path: string;
+  open?: boolean;
+}
+
 export interface ObsidianConnectionState {
   connected: boolean;
   vault: string | null;
   problem: string | null;
+  discovered?: ObsidianDiscoveredVault[];
 }
 
 export interface ObsidianSearchParams {
