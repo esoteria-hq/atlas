@@ -278,21 +278,23 @@ def test_a_message_sent_during_a_claude_tool_call_reuses_the_warm_session(
     ]
 
 
-def test_a_picture_asked_for_on_the_plan_with_no_image_key_says_where_to_pick_one(
+def test_a_picture_asked_for_on_the_plan_with_no_image_key_shows_a_model_setup_card(
     rpc: Rpc, fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     fox = {"description": "A red fox in snow."}
     make = {"namespace": "atlas", "toolName": "image_generate", "arguments": fox}
-    fake_claude.turn(
-        Step(_atlas("CallDynamicTool", make, "toolu_fox")),
-        Step(_said("I can't make pictures until you pick who makes them in Settings › Image.")),
-    )
+    fake_claude.turn(Step(_atlas("CallDynamicTool", make, "toolu_fox")))
 
-    rpc.submit(rpc.call("session.create")["session_id"], "Make me a picture of a red fox")
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Make me a picture of a red fox")
 
-    [claude] = fake_claude.sessions
-    assert "Pick who makes them in Settings › Image." in claude.answers["toolu_fox"]
+    cards = rpc.call("model_setup_card.list", {"session_id": session})["cards"]
+    assert len(cards) == 1
+    assert cards[0]["capability"] == "image"
+    assert cards[0]["tool_call_id"] == "toolu_fox"
+    assert cards[0]["state"] == "waiting"
+    assert any(event.get("type") == "model_setup.card" for event in events)
 
 
 def test_a_picture_asked_for_on_the_plan_is_made_by_the_provider_picked_in_settings_image(
