@@ -300,4 +300,55 @@ RESEARCH_APPS: tuple[App, ...] = (
         balance=BalanceRead("get_balance", credits_left="balance.value"),
         only_listed=True,
     ),
+    App(
+        id="treg",
+        name="Treg",
+        what="4,300+ live data, SEO, social and AI generation tools",
+        shelf="research",
+        route=McpRoute(
+            "https://treg.to/mcp/",
+            scopes=("treg:catalog", "treg:call", "treg:read"),
+        ),
+        connects_by="sign_in",
+        reads="live tool catalog, pricing, reliability stats, your Treg team balance,"
+        " your team's registered tools, and saved call results",
+        may_change="Pay-per-call read-only data, enrichment, SEO, social and generation"
+        " calls from your Treg balance, only on your yes",
+        who_signed_in=WhoSignedIn(
+            "balance",
+            account=("team", "identity"),
+            address="identity",
+            name=("team_name",),
+        ),
+        free=(
+            "catalog_search",
+            "catalog_get",
+            "balance",
+            "my_tools",
+            "resources_list",
+            "call_result",
+        ),
+        credits=(
+            CreditAction(
+                "call",
+                None,
+                person_lookup=False,
+                in_words=(
+                    "Charges your Treg balance up to max_cost_usd USD"
+                    " (0% markup; misses on per-success tools and your own keys cost $0)"
+                ),
+            ),
+            CreditAction(
+                "call_media",
+                None,
+                person_lookup=False,
+                in_words=(
+                    "Charges your Treg balance up to max_cost_usd USD"
+                    " (0% markup; misses on per-success tools and your own keys cost $0)"
+                ),
+            ),
+        ),
+        balance=BalanceRead("balance", credits_left="balance_usd"),
+        only_listed=True,
+    ),
 )
