@@ -112,8 +112,9 @@ def test_each_connector_guide_is_listed_with_a_connector_atlas_knows() -> None:
 # using-google says Contacts, Tasks, Meet and Forms are there only on an account that granted
 # them before,
 # docs/adr/2026-12-08-connect-google-asks-for-gmail-calendar-and-drive-alone.md).
-# using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference).
-GUIDE_VERSIONS = "a3436d27a2b3e2bfbad3d1ace06a1d28528bafcd33c3d28f9e39451b70a9cb98"
+# using-monid guides Monid's first-class REST API connector and supersedes hosted MCP reference;
+# using-treg guides Treg's first-class Research MCP connector and supersedes hosted MCP reference).
+GUIDE_VERSIONS = "5b8ec52d336af8782ba30f657987b05acebaf12442c4979fd4d6a9665a283a51"
 
 
 def test_no_connector_guide_package_changed() -> None:

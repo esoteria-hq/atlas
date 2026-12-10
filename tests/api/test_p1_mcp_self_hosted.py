@@ -68,7 +68,7 @@ def test_self_hosted_offers_all_catalog_presets_by_default_and_honors_disabled(
     custom_rpc: Rpc,
 ) -> None:
     catalog = custom_rpc.call("mcp.catalog")["presets"]
-    assert len(catalog) == 215
+    assert len(catalog) == 214
     assert all(p["offered"] is True and p["problem"] is None for p in catalog)
 
     paths.config_file().write_text("hosted_mcp:\n  disabled: [sentry]\n")

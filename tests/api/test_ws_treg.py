@@ -321,6 +321,7 @@ def test_treg_connects_over_mcp_oauth_and_lists_only_allowed_actions(
     assert "credits" in actions["call_media"]
     assert "feedback" not in actions
     assert "review" not in actions
+    assert found["usage_guides"]["treg"] == "using-treg"
 
 
 def test_treg_free_discovery_runs_and_blocked_or_unbounded_calls_refuse_before_card(
