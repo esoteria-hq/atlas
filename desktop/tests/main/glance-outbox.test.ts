@@ -10,6 +10,28 @@ import { GlanceOutbox, type GlanceLine, SEND_EVERY_MS } from "../../src/main/gla
 import { GlanceTally } from "../../src/main/glances/tally";
 import { type SocketConnectionState, EngineError } from "../../src/shared/engine-client";
 
+const fsOps = vi.hoisted(() => ({ mkdir: 0, chmod: 0, readdir: 0, tracked: "" }));
+
+vi.mock("node:fs/promises", async (load) => {
+  const fs = await load<typeof import("node:fs/promises")>();
+  const matches = (target: unknown) => fsOps.tracked !== "" && String(target) === fsOps.tracked;
+  return {
+    ...fs,
+    mkdir: (async (...args: Parameters<typeof fs.mkdir>) => {
+      if (matches(args[0])) fsOps.mkdir += 1;
+      return fs.mkdir(...args);
+    }) as typeof fs.mkdir,
+    chmod: (async (...args: Parameters<typeof fs.chmod>) => {
+      if (matches(args[0])) fsOps.chmod += 1;
+      return fs.chmod(...args);
+    }) as typeof fs.chmod,
+    readdir: (async (...args: Parameters<typeof fs.readdir>) => {
+      if (matches(args[0])) fsOps.readdir += 1;
+      return fs.readdir(...args);
+    }) as typeof fs.readdir,
+  };
+});
+
 class FakeLine implements GlanceLine {
   state: SocketConnectionState = "open";
   sent: DesktopGlancesParams[] = [];
@@ -84,6 +106,7 @@ describe("the Glance outbox", () => {
   });
 
   afterEach(async () => {
+    fsOps.tracked = "";
     for (const box of boxes.splice(0)) box.stop();
     vi.useRealTimers();
     vi.unstubAllEnvs();
@@ -356,5 +379,63 @@ describe("the Glance outbox", () => {
 
     expect(line.ids()).toEqual([["a"]]);
     expect(await readdir(directory)).toEqual([]);
+  });
+
+  it("prepares the folder once, skips re-scanning disk under maxHeld, and recovers if the folder is deleted", async () => {
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(directory, "000000001000000-pre1.json"),
+      JSON.stringify({ ...glance("pre1", 1_000), signed_in: "dana" }),
+    );
+    await writeFile(
+      join(directory, "000000002000000-pre2.json"),
+      JSON.stringify({ ...glance("pre2", 2_000), signed_in: "dana" }),
+    );
+
+    const box = new GlanceOutbox({
+      directory,
+      line,
+      deviceId: () => "mac-1",
+      switchedOn: () => on,
+      signedIn: () => signedIn,
+      tally: new GlanceTally((text) => logged.push(text)),
+      maxHeld: 4,
+    });
+    boxes.push(box);
+
+    fsOps.tracked = directory;
+    fsOps.mkdir = 0;
+    fsOps.chmod = 0;
+    fsOps.readdir = 0;
+
+    await box.put(glance("g3", 3_000));
+    await box.put(glance("g4", 4_000));
+
+    expect(fsOps.mkdir).toBe(1);
+    expect(fsOps.readdir).toBe(1);
+
+    await box.put(glance("g5", 5_000));
+    fsOps.tracked = "";
+    const afterTrim = (await readdir(directory)).sort();
+    expect(afterTrim.map((name) => name.split("-")[1])).toEqual([
+      "pre2.json",
+      "g3.json",
+      "g4.json",
+      "g5.json",
+    ]);
+
+    await rm(directory, { recursive: true, force: true });
+    fsOps.tracked = directory;
+    fsOps.mkdir = 0;
+    fsOps.readdir = 0;
+
+    await box.put(glance("g6", 6_000));
+    await box.put(glance("g7", 7_000));
+
+    expect(fsOps.mkdir).toBe(1);
+    expect(fsOps.readdir).toBe(1);
+    fsOps.tracked = "";
+    const afterRecreate = (await readdir(directory)).sort();
+    expect(afterRecreate.map((name) => name.split("-")[1])).toEqual(["g6.json", "g7.json"]);
   });
 });
