@@ -40,6 +40,8 @@ export class GlanceOutbox {
   private sending: Promise<void> | null = null;
   private sendingNext: Promise<void> | null = null;
   private held = false;
+  private directoryReady = false;
+  private knownCount: number | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
   private stopListening: (() => void) | undefined;
 
@@ -77,19 +79,36 @@ export class GlanceOutbox {
     await this.folder();
     const path = join(this.options.directory, name);
     const kept: KeptGlance = { ...glance, signed_in: signedIn };
-    await writeFile(`${path}.partial`, JSON.stringify(kept), { mode: 0o600 });
+    const body = JSON.stringify(kept);
+    try {
+      await writeFile(`${path}.partial`, body, { mode: 0o600 });
+    } catch (error) {
+      if (!isErrno(error, "ENOENT")) throw error;
+      this.directoryReady = false;
+      this.knownCount = null;
+      await this.folder();
+      await writeFile(`${path}.partial`, body, { mode: 0o600 });
+    }
     await rename(`${path}.partial`, path);
     if (this.held) {
       await rm(path, { force: true });
+      this.knownCount = null;
       return;
     }
     const limit = this.options.maxHeld ?? MAX_HELD;
     if (limit > 0) {
-      const queued = await this.names();
-      if (queued.length > limit) {
-        for (const stale of queued.slice(0, queued.length - limit)) {
-          await rm(join(this.options.directory, stale), { force: true });
+      if (this.knownCount === null || this.knownCount + 1 > limit) {
+        const queued = await this.names();
+        if (queued.length > limit) {
+          await Promise.all(
+            queued
+              .slice(0, queued.length - limit)
+              .map((stale) => rm(join(this.options.directory, stale), { force: true })),
+          );
         }
+        this.knownCount = Math.min(queued.length, limit);
+      } else {
+        this.knownCount += 1;
       }
     }
   }
@@ -117,8 +136,9 @@ export class GlanceOutbox {
   async hold(): Promise<void> {
     this.held = true;
     await this.sending;
-    for (const name of await this.names(true))
-      await rm(join(this.options.directory, name), { force: true });
+    const files = await this.names(true);
+    await Promise.all(files.map((name) => rm(join(this.options.directory, name), { force: true })));
+    this.knownCount = null;
   }
 
   /** Once the engine has forgotten, or failed to: keeps and sends Glances again. */
@@ -147,7 +167,10 @@ export class GlanceOutbox {
       if (batch.length === 0) continue;
       const answer = await this.deliver(batch.map(({ glance }) => glance));
       if (answer === "kept") {
-        for (const { name } of batch) await rm(join(this.options.directory, name), { force: true });
+        await Promise.all(
+          batch.map(({ name }) => rm(join(this.options.directory, name), { force: true })),
+        );
+        this.knownCount = null;
         tally.sent += batch.length;
         continue;
       }
@@ -178,6 +201,7 @@ export class GlanceOutbox {
       if (answer === "kept") this.options.tally.sent += 1;
       else console.warn(`[glances] the engine refused Glance ${glance.id}; it was dropped`);
       await rm(join(this.options.directory, name), { force: true });
+      this.knownCount = null;
     }
     return true;
   }
@@ -188,16 +212,20 @@ export class GlanceOutbox {
     names: string[],
     signedIn: string,
   ): Promise<{ name: string; glance: Glance }[]> {
-    const batch: { name: string; glance: Glance }[] = [];
-    for (const name of names.slice(0, MOST_IN_A_BATCH)) {
-      const path = join(this.options.directory, name);
-      const kept = readJson(await readFile(path, "utf8").catch(() => ""));
-      if (isKeptGlance(kept) && kept.signed_in === signedIn) {
-        const { signed_in: _whose, ...glance } = kept;
-        batch.push({ name, glance });
-      } else await rm(path, { force: true });
-    }
-    return batch;
+    const entries = await Promise.all(
+      names.slice(0, MOST_IN_A_BATCH).map(async (name) => {
+        const path = join(this.options.directory, name);
+        const kept = readJson(await readFile(path, "utf8").catch(() => ""));
+        if (isKeptGlance(kept) && kept.signed_in === signedIn) {
+          const { signed_in: _whose, ...glance } = kept;
+          return { name, glance };
+        }
+        await rm(path, { force: true });
+        this.knownCount = null;
+        return null;
+      }),
+    );
+    return entries.filter((entry): entry is { name: string; glance: Glance } => entry !== null);
   }
 
   private async names(partial = false): Promise<string[]> {
@@ -208,9 +236,15 @@ export class GlanceOutbox {
   }
 
   private async folder(): Promise<void> {
+    if (this.directoryReady) return;
     await mkdir(this.options.directory, { recursive: true, mode: 0o700 });
-    await chmod(this.options.directory, 0o700);
+    if (process.platform !== "win32") await chmod(this.options.directory, 0o700);
+    this.directoryReady = true;
   }
+}
+
+function isErrno(error: unknown, code: string): boolean {
+  return error instanceof Error && "code" in error && error.code === code;
 }
 
 /** A Glance as this outbox keeps it: with whose sign-in it was taken under. */

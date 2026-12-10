@@ -45,23 +45,40 @@ export const hiddenAttributes = async (paths: readonly string[]) => hiddenForAsk
 
 async function folderAttributes(folder: string): Promise<FolderAttributes> {
   const payload = Buffer.from(folder, "utf8").toString("base64");
-  const script = `$ErrorActionPreference = 'Stop';
+  const script = String.raw`$ErrorActionPreference = 'Stop';
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new();
 $path = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}'));
 if (-not [IO.Directory]::Exists($path)) {
-  Write-Output '{"hidden":false,"children":[]}'; exit 0
+  [Console]::WriteLine('{"hidden":false,"children":[]}'); exit 0
 }
 $hidden = (([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::Hidden) -ne 0);
-$children = @();
+$sb = [Text.StringBuilder]::new();
+[void]$sb.Append('{"hidden":');
+if ($hidden) { [void]$sb.Append('true') } else { [void]$sb.Append('false') }
+[void]$sb.Append(',"children":[');
 if (-not $hidden) {
-  $children = @([IO.DirectoryInfo]::new($path).EnumerateFileSystemInfos() | Where-Object {
-    ($_.Attributes -band [IO.FileAttributes]::Hidden) -ne 0
-  } | ForEach-Object { $_.Name });
+  $first = $true;
+  foreach ($entry in [IO.DirectoryInfo]::new($path).EnumerateFileSystemInfos()) {
+    if (($entry.Attributes -band [IO.FileAttributes]::Hidden) -ne 0) {
+      if (-not $first) { [void]$sb.Append(',') }
+      $first = $false;
+      [void]$sb.Append('"');
+      foreach ($ch in $entry.Name.ToCharArray()) {
+        $code = [int]$ch;
+        if ($code -eq 92) { [void]$sb.Append('\\') }
+        elseif ($code -eq 34) { [void]$sb.Append('\"') }
+        elseif ($code -lt 32) { [void]$sb.Append('\u' + $code.ToString('x4')) }
+        else { [void]$sb.Append($ch) }
+      }
+      [void]$sb.Append('"');
+    }
+  }
 }
-ConvertTo-Json -InputObject @{hidden=$hidden; children=$children} -Compress`;
+[void]$sb.Append(']}');
+[Console]::WriteLine($sb.ToString())`;
   try {
-    // PowerShell can take over 5 s to start on a busy PC: on CI's 4-core Windows runners a 5 s
-    // limit refused 2 of 4 test runs (6 Dec 2026), as it would a user's note on a loaded machine.
+    // Cold PowerShell 5.1 on a loaded 4-core Windows runner can exceed 15 s before running the
+    // script; avoiding utility cmdlets skips module autoloading and 45 s absorbs cold starts.
     const { stdout } = await run(
       "powershell.exe",
       [
@@ -70,7 +87,7 @@ ConvertTo-Json -InputObject @{hidden=$hidden; children=$children} -Compress`;
         "-EncodedCommand",
         Buffer.from(script, "utf16le").toString("base64"),
       ],
-      { windowsHide: true, timeout: 15_000, maxBuffer: 1024 * 1024 },
+      { windowsHide: true, timeout: 45_000, maxBuffer: 1024 * 1024 },
     );
     const result: unknown = JSON.parse(stdout.trim());
     if (!isRecord(result) || typeof result.hidden !== "boolean" || !isStringList(result.children))
