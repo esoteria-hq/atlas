@@ -108,7 +108,8 @@ def test_stop_on_a_card_stops_its_item_until_the_user_resumes_it(
 
 
 def _tracking(rpc: Rpc, card: str) -> str | None:
-    return rpc.call("execution.get", {"task_id": card})["card"]["tracking"]
+    open_item = rpc.call("execution.get", {"task_id": card})["card"]["open_item"]
+    return open_item["tracking"] if open_item else None
 
 
 def test_a_card_says_its_items_tracking_and_resume_follows_a_paused_item_again(

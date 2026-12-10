@@ -135,7 +135,7 @@ def _asks(run: "RunContext", closing: str | None, newest: Message) -> set[str]:
         asks.add(closing)
     if run.reminding:
         asks.add(TODO_REMINDER)
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     if (
         task
         and newest.role in ("assistant", "user")
@@ -150,7 +150,7 @@ def _asks(run: "RunContext", closing: str | None, newest: Message) -> set[str]:
 def _note(run: "RunContext", closing: str | None) -> ContextNote:
     return task_note(
         run.connection,
-        run.tool_context.task,
+        run.tool_context.run_state.task,
         frozen_prompt=run.instructions,
         history=history(run),
         skill_note=run.skill_note,
@@ -186,7 +186,7 @@ def _write_note(run: "RunContext", after: StoredMessage, closing: str | None) ->
             note = ContextNote(
                 note.trusted, note.task_state, f"{note.context}\n\n{decided}".strip()
             )
-        task = run.tool_context.task
+        task = run.tool_context.run_state.task
         for news, woken in _woken_news(run):
             note = ContextNote(
                 f"{note.trusted}\n\n{woken}".strip(),
@@ -212,7 +212,7 @@ def _write_note(run: "RunContext", after: StoredMessage, closing: str | None) ->
 
 
 def _woken_news(run: "RunContext") -> list[tuple[list[str], str]]:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     if task is None:
         return []
     told = [
@@ -232,7 +232,7 @@ def _tell_news(run: "RunContext", result_id: int) -> None:
         settled = take_outcomes(run.connection, run.session_id, now=run.now())
         news = [decided_line(outcome_lines(run.connection, settled))] if settled else []
         news += _subagent_news(run)
-        if task := run.tool_context.task:
+        if task := run.tool_context.run_state.task:
             news += command_news.take(run.connection, task.id)
             news += coding_job_news.take(run.connection, task.id)
             news += github_event_news.take(run.connection, task.id)
@@ -244,7 +244,7 @@ def _tell_news(run: "RunContext", result_id: int) -> None:
 
 
 def _delegate_note(run: "RunContext") -> str:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     if (
         run.delegate_note == HANDED_OFF
         and task
@@ -255,7 +255,7 @@ def _delegate_note(run: "RunContext") -> str:
 
 
 def _subagent_news(run: "RunContext") -> list[str]:
-    parent = run.tool_context.task
+    parent = run.tool_context.run_state.task
     if parent is None:
         return []
     changed = [

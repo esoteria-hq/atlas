@@ -80,7 +80,7 @@ def test_a_drive_file_and_the_words_arrive_as_one_message(
         if post.channel_id == "C0DEALS"
     ] == [("U0ROWAN", "The deck, <@U0SAM>.", (("F0UP1", "Acme proposal.pdf"),))]
 
-    assert (updates[-1]["status"], updates[-1]["link"]) == (
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["link"]) == (
         "sent",
         "https://esoteria.slack.com/archives/C0DEALS/p1791558000000001",
     )
@@ -118,7 +118,7 @@ def test_a_slack_file_shared_in_a_reply_lands_in_the_thread_with_the_words(
     )
 
     assert (
-        updates[-1]["link"]
+        updates[-1]["lifecycle"]["link"]
         == "https://esoteria.slack.com/archives/C0ACME/p1791558000000001?thread_ts=1791554400.000100&cid=C0ACME"
     )
 

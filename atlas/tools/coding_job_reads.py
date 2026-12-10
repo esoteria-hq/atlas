@@ -149,7 +149,7 @@ def places(_args: JsonObject, context: ToolContext) -> str:
     listed: list[JsonObject] = []
     if cloud_computer_configured():
         listed.append({"where": "cloud_computer", "name": "the cloud computer", "ready": True})
-    devices = context.devices
+    devices = context.services.devices
     on_line = (
         {each.device_id for each in devices.switched_on(COMMANDS)}
         if devices is not None

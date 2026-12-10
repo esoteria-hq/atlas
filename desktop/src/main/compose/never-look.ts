@@ -27,11 +27,12 @@ export function composeBlocked(): { apps: string[]; hosts: string[] } {
 
 /** A native privacy refusal is authoritative even when a malformed reply carries context. */
 export function isNeverLookCapture(capture: Capture): boolean {
+  const reason = capture.picture?.kind === "none" ? capture.picture.reason : undefined;
   return (
-    capture.noImage === "private_window" ||
-    capture.noImage === "unchecked_browser" ||
-    capture.noImage === "blocked_app" ||
-    capture.noImage === "secure_input"
+    reason === "private_window" ||
+    reason === "unchecked_browser" ||
+    reason === "blocked_app" ||
+    reason === "secure_input"
   );
 }
 
@@ -45,7 +46,7 @@ export type NeverLook =
 /** Why a press never looks at this window, from the desktop's own lists (the helper's match rule),
  * and what matched; null when it may look. */
 export function neverLookMatch(
-  capture: Pick<Capture, "app" | "bundleId" | "url">,
+  capture: Pick<Capture, "app" | "bundleId" | "page">,
 ): NeverLook | null {
   const name = capture.app?.toLowerCase() ?? "";
   const bundleId = capture.bundleId?.toLowerCase();
@@ -54,14 +55,14 @@ export function neverLookMatch(
   if (UNCHECKED_BROWSERS.some(matches)) return { why: "unchecked_browser", by: "app" };
   const blocked = composeBlocked();
   if (blocked.apps.some(matches)) return { why: "blocked_app", by: "app" };
-  const host = hostOf(capture.url);
+  const host = hostOf(capture.page?.url);
   if (host && blocked.hosts.some((entry) => host === entry || host.endsWith(`.${entry}`)))
     return { why: "blocked_app", by: "host", host: host.replace(/^www\./, "") };
   return null;
 }
 
 export function neverLookOf(
-  capture: Pick<Capture, "app" | "bundleId" | "url">,
+  capture: Pick<Capture, "app" | "bundleId" | "page">,
 ): "unchecked_browser" | "blocked_app" | null {
   return neverLookMatch(capture)?.why ?? null;
 }
@@ -71,23 +72,23 @@ export function neverLookOf(
 export function onlyTheName(capture: Capture): Capture {
   const match = neverLookMatch(capture);
   if (!match && !isNeverLookCapture(capture)) return capture;
+  const noImage = capture.picture?.kind === "none" ? capture.picture.reason : undefined;
   let host = match?.by === "host" ? match.host : undefined;
-  if (!match && capture.noImage === "blocked_app" && capture.host) {
-    const previous = neverLookMatch({ url: `https://${capture.host}` });
-    if (previous?.by === "host" && previous.host === capture.host) host = previous.host;
+  if (!match && noImage === "blocked_app" && capture.page?.host) {
+    const previous = neverLookMatch({ page: { url: `https://${capture.page.host}` } });
+    if (previous?.by === "host" && previous.host === capture.page.host) host = previous.host;
   }
-  const noImage =
-    capture.noImage === "private_window" || capture.noImage === "secure_input"
-      ? capture.noImage
-      : (match?.why ?? capture.noImage);
+  const reason =
+    noImage === "private_window" || noImage === "secure_input" ? noImage : (match?.why ?? noImage);
+  const keepHost =
+    noImage !== "private_window" && noImage !== "unchecked_browser" && noImage !== "secure_input"
+      ? host
+      : undefined;
   return {
     ...(capture.app && { app: capture.app }),
     ...(capture.bundleId && { bundleId: capture.bundleId }),
-    ...(capture.noImage !== "private_window" &&
-      capture.noImage !== "unchecked_browser" &&
-      capture.noImage !== "secure_input" &&
-      host && { host }),
-    ...(noImage !== undefined && { noImage }),
+    ...(keepHost !== undefined && { page: { host: keepHost } }),
+    ...(reason !== undefined && { picture: { kind: "none", reason } }),
   };
 }
 

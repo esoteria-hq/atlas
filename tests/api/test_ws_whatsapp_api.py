@@ -271,8 +271,8 @@ def test_whatsapp_template_send_rechecks_snapshot_and_records_acceptance(
     decide(rpc, card, "approve")
     finished = updates_until_settled(rpc)[-1]
     assert finished["status"] == "sent"
-    assert finished["provider_accepted"] == "WhatsApp Business"
-    assert finished["result_id"] == "wamid.out1"
+    assert finished["lifecycle"]["provider_accepted"] == "WhatsApp Business"
+    assert finished["lifecycle"]["result_id"] == "wamid.out1"
     [sent] = [r for r in vendor.requests if r.method == "POST"]
     body = json.loads(sent.content)
     assert body == {
@@ -402,7 +402,7 @@ def test_whatsapp_send_on_a_card_made_before_they_were_left_out_sends_nothing(
 
     finished = updates_until_settled(rpc)[-1]
     assert finished["status"] == "failed"
-    assert finished["problem"] == (
+    assert finished["lifecycle"]["problem"] == (
         "Atlas leaves Priya Rao (14155550200) out of every draft: you asked it to (you said to"
         " stop). You can lift it by telling Atlas to write to them again."
     )

@@ -8,7 +8,9 @@ import json
 import re
 from difflib import SequenceMatcher
 from pathlib import PurePosixPath
-from typing import cast
+from typing import Annotated, Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.document_models import Verification
 from atlas.home_paths import in_home_folder
@@ -42,6 +44,7 @@ from atlas.tools.registry import (
     dispatch,
     parse_arguments,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.sent_message import (
@@ -55,14 +58,11 @@ from atlas.tools.sent_message import (
 )
 from atlas.tools.toolsets import CODING_AGENT
 
-_FILE = {
-    "type": "string",
-    "description": (
-        "A file:// URL, such as file:///data/home/chats/Acme renewal/chart.png; the id of a "
-        "file Atlas made (WriteDocument's file.id, yours or one a Subagent reported); or a file "
-        "on the user's computer by its path exactly as the tool that found it gave it (~/…)."
-    ),
-}
+_FILE_DESC = (
+    "A file:// URL, such as file:///data/home/chats/Acme renewal/chart.png; the id of a "
+    "file Atlas made (WriteDocument's file.id, yours or one a Subagent reported); or a file "
+    "on the user's computer by its path exactly as the tool that found it gave it (~/…)."
+)
 
 AUDIO_AFTER_VOICE_MEMO = (
     "A voice memo already carries this answer; don't also send an audio file. Nothing was sent."
@@ -82,184 +82,153 @@ _NOT_THIS_WORK = (
     "chat made."
 )
 
-SCHEMA: JsonObject = {
-    "description": (
-        'Send a message to the user. Follow "How a turn works" in your instructions for when to '
-        'reply, update, and finish, and "Autonomy" and "Asking for decisions" before asking the '
-        'user anything. Say "done" only once the end state is verified; otherwise name the '
-        "actual state (drafted, sent, waiting, blocked). The final send delivers everything "
-        "asked for, in the form asked: the result itself or a plain statement that it is "
-        "unavailable, never a pointer to an earlier message or process notes. For an OS "
-        "permission (a protected folder, screen recording, microphone, camera), just attempt "
-        "the action and let the OS show its own dialog; don't announce it or invent a "
-        "permission card. A cloud computer desktop step only the user can do (SSO, a passkey, "
-        "2FA, a captcha the subagent could not get past, a payment confirmation, a login you "
-        "can't fill) goes to the user through Take over (RequestTakeOver). "
-        "Attach a file you made on the cloud computer by its file:// URL in the home folder "
-        "(file:///data/home/…; it is published as it is sent), a file Atlas made (WriteDocument "
-        "and the like, yours or one a Subagent reported) by its id, or a file on the user's "
-        "computer by the path a tool there returned, which the user opens on that computer. A "
-        "path a tool gave (a tool on the user's computer, or a coding job's end or "
-        "list_artifacts) goes exactly as given, ~/… "
-        "included: never write ~ out as a folder or make it a file:// URL. Not for what you are "
-        "doing now (SetStatus) or a message to anyone else (DraftExternalMessage). Returns that "
-        "the message was sent, or why it wasn't (a file that couldn't be attached)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "type": {
-                "type": "string",
-                "enum": ["text", "attachment", "widget"],
-                "description": (
-                    "text (default); attachment: a file or standalone media; widget: a question "
-                    "with options."
-                ),
-            },
-            "content": {
-                "type": "string",
-                "description": (
-                    "Required for type:text. Markdown with real newlines, not literal \\n."
-                ),
-            },
-            "url": {
-                **_FILE,
-                "description": (
-                    "Required for type:attachment. A file:// file, video, or image sent alone, "
-                    "such as file:///data/home/chats/Acme renewal/report.pdf; the id of a file "
-                    "Atlas made; or a file on the user's computer by its path exactly as the tool "
-                    "that found it gave it (~/…)."
-                ),
-            },
-            "images": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "url": {**_FILE, "minLength": 1},
-                        "alt": {
-                            "type": "string",
-                            "description": "Shown on hover and as the fullscreen caption.",
-                        },
-                    },
-                    "required": ["url"],
-                },
-                "description": (
-                    "type:text. Images shown in the same bubble, below the text; use "
-                    "type:attachment only when an image is the whole message. Never embed "
-                    "![](…) in content."
-                ),
-            },
-            "alt": {
-                "type": "string",
-                "description": "type:attachment. Image description, shown on hover and fullscreen.",
-            },
-            "widget": {
-                "type": "object",
-                "properties": {
-                    "prompt": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "The one question, in a natural sentence.",
-                    },
-                    "helpText": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "A short line under the question; usually left out.",
-                    },
-                    "options": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "label": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "The option as the user taps it, one line.",
-                                },
-                                "value": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": (
-                                        "Reply text returned when picked; defaults to label."
-                                    ),
-                                },
-                                "description": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "A line under the label; usually left out.",
-                                },
-                                "style": {
-                                    "type": "string",
-                                    "enum": ["default", "primary", "danger"],
-                                    "description": "primary for the likely pick; danger for one "
-                                    "that destroys something.",
-                                },
-                            },
-                            "required": ["label"],
-                        },
-                        "minItems": 1,
-                        "maxItems": 6,
-                        "description": "1 to 6 options, each real and something Atlas can do.",
-                    },
-                    "multiSelect": {
-                        "type": "boolean",
-                        "description": "Allow several picks, returned one per line.",
-                    },
-                    "allowCustom": {"type": "boolean", "description": "Allow a typed answer."},
-                    "dismissOnMoveOn": {
-                        "type": "boolean",
-                        "description": (
-                            "Auto-dismiss once the user sends a newer message without answering."
-                        ),
-                    },
-                },
-                "required": ["prompt", "options"],
-                "description": (
-                    "Required for type:widget. A question with options; the picked value returns "
-                    "as the user's reply."
-                ),
-            },
-            "cards": {
-                "type": "array",
-                "items": {"type": "string", "minLength": 1, "maxLength": 32},
-                "maxItems": 5,
-                "description": (
-                    "Optional, type:text. Card ids from this chat's tool results (an item's "
-                    '"card"), at most 5; each shows as a card under your reply, in list order. '
-                    "Keep content to a sentence or two on what matters: a send whose content "
-                    "restates a card it lists (its line, its link, or three or more of the items' "
-                    "names) is refused."
-                ),
-            },
-            "coding_jobs": {
-                "type": "array",
-                "items": {"type": "string", "minLength": 1, "maxLength": 80},
-                "maxItems": 10,
-                "description": (
-                    "Optional, type:text or attachment. Coding job ids (job_id from CodingAgent) "
-                    "whose cards "
-                    "show under your words: each card shows the job's state, branch, changes, "
-                    "pull request and the files it saved, live, with Open for its work; several "
-                    "group into one card of rows. List every job the message mentions, hands off "
-                    "to or reports on, every time; the card never replaces your words, and you "
-                    "call it the job, never a card."
-                ),
-            },
-            "voice_memo": {
-                "type": "boolean",
-                "description": (
-                    "type:text without images. Speaks content as a voice memo; follow the voice "
-                    "memo rules in your instructions."
-                ),
-            },
-            "end_turn": {
-                "type": "boolean",
-                "description": "True ends the turn once this send succeeds.",
-            },
-        },
-    },
-}
+
+class SendImageItem(BaseModel):
+    url: str = Field(min_length=1, description=_FILE_DESC)
+    alt: str | None = Field(
+        default=None, description="Shown on hover and as the fullscreen caption."
+    )
+
+
+class WidgetOptionItem(BaseModel):
+    label: str = Field(min_length=1, description="The option as the user taps it, one line.")
+    value: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Reply text returned when picked; defaults to label.",
+    )
+    description: str | None = Field(
+        default=None,
+        min_length=1,
+        description="A line under the label; usually left out.",
+    )
+    style: Literal["default", "primary", "danger"] | None = Field(
+        default=None,
+        description="primary for the likely pick; danger for one that destroys something.",
+    )
+
+
+class WidgetParams(BaseModel):
+    prompt: str = Field(min_length=1, description="The one question, in a natural sentence.")
+    helpText: str | None = Field(
+        default=None,
+        min_length=1,
+        description="A short line under the question; usually left out.",
+    )
+    options: list[WidgetOptionItem] = Field(
+        min_length=1,
+        max_length=6,
+        description="1 to 6 options, each real and something Atlas can do.",
+    )
+    multiSelect: bool | None = Field(
+        default=None, description="Allow several picks, returned one per line."
+    )
+    allowCustom: bool | None = Field(default=None, description="Allow a typed answer.")
+    dismissOnMoveOn: bool | None = Field(
+        default=None,
+        description="Auto-dismiss once the user sends a newer message without answering.",
+    )
+
+
+class SendToUserParams(BaseModel):
+    type: Literal["text", "attachment", "widget"] | None = Field(
+        default=None,
+        description=(
+            "text (default); attachment: a file or standalone media; widget: a question "
+            "with options."
+        ),
+    )
+    content: str | None = Field(
+        default=None,
+        description="Required for type:text. Markdown with real newlines, not literal \\n.",
+    )
+    url: str | None = Field(
+        default=None,
+        description=(
+            "Required for type:attachment. A file:// file, video, or image sent alone, "
+            "such as file:///data/home/chats/Acme renewal/report.pdf; the id of a file "
+            "Atlas made; or a file on the user's computer by its path exactly as the tool "
+            "that found it gave it (~/…)."
+        ),
+    )
+    images: list[SendImageItem] | None = Field(
+        default=None,
+        description=(
+            "type:text. Images shown in the same bubble, below the text; use "
+            "type:attachment only when an image is the whole message. Never embed "
+            "![](…) in content."
+        ),
+    )
+    alt: str | None = Field(
+        default=None,
+        description="type:attachment. Image description, shown on hover and fullscreen.",
+    )
+    widget: WidgetParams | None = Field(
+        default=None,
+        description=(
+            "Required for type:widget. A question with options; the picked value returns "
+            "as the user's reply."
+        ),
+    )
+    cards: list[Annotated[str, Field(min_length=1, max_length=32)]] | None = Field(
+        default=None,
+        max_length=5,
+        description=(
+            "Optional, type:text. Card ids from this chat's tool results (an item's "
+            '"card"), at most 5; each shows as a card under your reply, in list order. '
+            "Keep content to a sentence or two on what matters: a send whose content "
+            "restates a card it lists (its line, its link, or three or more of the items' "
+            "names) is refused."
+        ),
+    )
+    coding_jobs: list[Annotated[str, Field(min_length=1, max_length=80)]] | None = Field(
+        default=None,
+        max_length=10,
+        description=(
+            "Optional, type:text or attachment. Coding job ids (job_id from CodingAgent) "
+            "whose cards "
+            "show under your words: each card shows the job's state, branch, changes, "
+            "pull request and the files it saved, live, with Open for its work; several "
+            "group into one card of rows. List every job the message mentions, hands off "
+            "to or reports on, every time; the card never replaces your words, and you "
+            "call it the job, never a card."
+        ),
+    )
+    voice_memo: bool | None = Field(
+        default=None,
+        description=(
+            "type:text without images. Speaks content as a voice memo; follow the voice "
+            "memo rules in your instructions."
+        ),
+    )
+    end_turn: bool | None = Field(
+        default=None, description="True ends the turn once this send succeeds."
+    )
+
+
+SCHEMA: JsonObject = schema_from_model(
+    'Send a message to the user. Follow "How a turn works" in your instructions for when to '
+    'reply, update, and finish, and "Autonomy" and "Asking for decisions" before asking the '
+    'user anything. Say "done" only once the end state is verified; otherwise name the '
+    "actual state (drafted, sent, waiting, blocked). The final send delivers everything "
+    "asked for, in the form asked: the result itself or a plain statement that it is "
+    "unavailable, never a pointer to an earlier message or process notes. For an OS "
+    "permission (a protected folder, screen recording, microphone, camera), just attempt "
+    "the action and let the OS show its own dialog; don't announce it or invent a "
+    "permission card. A cloud computer desktop step only the user can do (SSO, a passkey, "
+    "2FA, a captcha the subagent could not get past, a payment confirmation, a login you "
+    "can't fill) goes to the user through Take over (RequestTakeOver). "
+    "Attach a file you made on the cloud computer by its file:// URL in the home folder "
+    "(file:///data/home/…; it is published as it is sent), a file Atlas made (WriteDocument "
+    "and the like, yours or one a Subagent reported) by its id, or a file on the user's "
+    "computer by the path a tool there returned, which the user opens on that computer. A "
+    "path a tool gave (a tool on the user's computer, or a coding job's end or "
+    "list_artifacts) goes exactly as given, ~/… "
+    "included: never write ~ out as a folder or make it a file:// URL. Not for what you are "
+    "doing now (SetStatus) or a message to anyone else (DraftExternalMessage). Returns that "
+    "the message was sent, or why it wasn't (a file that couldn't be attached).",
+    SendToUserParams,
+)
 
 
 async def send_to_user(args: JsonObject, context: ToolContext) -> str:
@@ -275,9 +244,9 @@ async def send_to_user(args: JsonObject, context: ToolContext) -> str:
     if message.type == "text" and _repeats_this_turn(context, message.content):
         return tool_error(REPEATED)
     if (
-        context.task is not None
+        context.run_state.task is not None
         and card_claims.points_at_a_card(message.content)
-        and card_claims.holds_the_turn(context.database, context.task)
+        and card_claims.holds_the_turn(context.database, context.run_state.task)
     ):
         return tool_error(card_claims.CARD_SPEAKS_FOR_ITSELF)
     if message.cards:
@@ -457,7 +426,7 @@ def _named_beside(context: ToolContext) -> list[str]:
         (
             message
             for message in reversed(active_messages(context.database, context.session_id))
-            if any(call.call_id == context.tool_call_id for call in message.tool_calls)
+            if any(call.call_id == context.run_state.tool_call_id for call in message.tool_calls)
         ),
         None,
     )
@@ -488,7 +457,7 @@ def _on_the_mac(path: str, moved: frozenset[str]) -> bool:
 
 
 def _handed_over(file: published_files.PublishedFile, context: ToolContext) -> str | None:
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return "there is no task here to attach it for."
     if file.session_id == task.session_id:
@@ -504,7 +473,7 @@ def _handed_over(file: published_files.PublishedFile, context: ToolContext) -> s
 
 
 async def _published(path: str, context: ToolContext) -> published_files.PublishedFile | str:
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return "there is no task here to publish it for."
     if computer_client(context) is None or not cloud_computer_configured():
@@ -527,7 +496,7 @@ async def _published(path: str, context: ToolContext) -> published_files.Publish
 async def _still_the_file(
     earlier: published_files.PublishedFile, path: str, context: ToolContext
 ) -> bool:
-    task, computer = context.task, computer_client(context)
+    task, computer = context.run_state.task, computer_client(context)
     if task is None or computer is None:
         return False
     try:
@@ -544,7 +513,7 @@ async def _still_the_file(
 
 
 def _published_here(path: str, context: ToolContext) -> published_files.PublishedFile | None:
-    task = context.task
+    task = context.run_state.task
     if task is None:
         return None
     return next(

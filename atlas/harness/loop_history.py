@@ -19,7 +19,7 @@ def model_history(run: "RunContext") -> list[Message]:
         history = for_request(
             run.session_id, history, now=run.now(), recorded=run.recorded_tool_outputs
         )
-    pinned_catalog = [*run.tool_context.tool_catalog, *run.tool_context.left_out]
+    pinned_catalog = [*run.tool_context.catalog.tool_catalog, *run.tool_context.catalog.left_out]
     if pinned_catalog:
         history = apply_disclosures(
             history,

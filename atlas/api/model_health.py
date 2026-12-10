@@ -8,8 +8,7 @@ from atlas.api.contracts.model_health import (
     ModelHealthResult,
     ModelProblemKind,
 )
-from atlas.api.contracts.registry_connections import MODEL_HEALTH
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.harness import own_model, responses_errors, subscription_choice
 from atlas.model_providers import provider
 from atlas.store import model_holds, model_keys
@@ -107,4 +106,16 @@ def _kind(
     return "model_error"
 
 
-MODEL_HEALTH_ANSWERS = (answered_by(MODEL_HEALTH, health),)
+MODEL_HEALTH_ANSWERS = (
+    rpc(
+        "model.health",
+        health,
+        (
+            "Why Atlas's AI model can't be called for anyone right now (its key missing or"
+            " refused, its account out of credit), and since when; null while it works. Only a"
+            " raised problem is reported: at once when a run the user started met it, else once"
+            " a model call failed a minute or more after it was first met. Work waits for it"
+            " meanwhile and goes on by itself once it works."
+        ),
+    ),
+)

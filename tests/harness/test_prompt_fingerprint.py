@@ -21,6 +21,8 @@ STATE_ONLY: dict[str, str] = {
     "atlas.config": "config.yaml's settings and the key file",
     "atlas.config_coding_agents": "config.yaml's switches for the user's own coding agents",
     "atlas.config_embeddings": "config.yaml's chosen embedding model and local download state",
+    "atlas.audio_models": "config.yaml's chosen audio understanding model and key state",
+    "atlas.video_models": "config.yaml's chosen video understanding model and key state",
     "atlas.model_providers": "which prompt the user's chat reads on their own model's provider",
     "atlas.paths": "where the profile's files are",
     "atlas.browsing_place": "where config.yaml says Atlas browses",

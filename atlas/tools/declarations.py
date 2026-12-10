@@ -302,36 +302,68 @@ class Undeclared(Enum):
 
 
 @dataclass(frozen=True)
-class Declaration:
-    """Everything a tool declares where it registers (`register`); readers ask `declaration`."""
+class ToolPresentation:
+    """How a tool appears in step lines, status lines, and on the cloud computer screen."""
 
     step: Step
-    schema: JsonObject
-    handler: Handler
-    check_fn: CheckFn | None
-    ends_run: EndsRun
-    needs: Needs | None | Literal[Undeclared.NEEDS]
-    """What it can't work without (`register`): None when it works with nothing connected, though
-    its code reaches an account or a Mac when there is one; `Undeclared.NEEDS` when it didn't
-    say."""
-    card: Declared | None
-    device: Literal["cloud computer"] | None
-    namespace: Namespace
-    in_toolset: Callable[[str], JsonObject] | None = None
-    spends_credits: bool = False
-    makes_file: bool = False
     status: StatusFor | None = None
-    effects: Effects = ONLY_READS
-    waits_on: WaitsOnFor | None = None
-    in_a_run: InARun = COUNTED_AS_A_REPORT
+    screen: OnTheScreen | None = None
+
+
+@dataclass(frozen=True)
+class ToolConnector:
+    """Which account or Mac connector a tool needs, its Connectors row, drafts, and targeting."""
+
+    needs: Needs | None | Literal[Undeclared.NEEDS] = Undeclared.NEEDS
     row: Row | None = None
     drafts: Drafts | None = None
-    screen: OnTheScreen | None = None
     target: AccountTarget | None = None
+
+
+@dataclass(frozen=True)
+class ToolExposure:
+    """How a tool is exposed across namespaces, toolsets, delegated work, and content sources."""
+
+    namespace: Namespace
+    in_toolset: Callable[[str], JsonObject] | None = None
     for_others: JsonObject | None = None
     hands_on: tuple[str, ...] = ()
     # Whether its results hold words others wrote; None leaves it to its namespace (`from_others`).
     from_others: bool | None = None
+
+
+@dataclass(frozen=True)
+class ToolLifecycle:
+    """How a tool ends a run, what it waits on, and how the enclosing run counts its calls."""
+
+    ends_run: EndsRun = False
+    waits_on: WaitsOnFor | None = None
+    in_a_run: InARun = COUNTED_AS_A_REPORT
+
+
+@dataclass(frozen=True)
+class ToolGovernance:
+    """Safety gates, review card, execution device, cost, and file-publishing declarations."""
+
+    effects: Effects = ONLY_READS
+    card: Declared | None = None
+    device: Literal["cloud computer"] | None = None
+    spends_credits: bool = False
+    makes_file: bool = False
+
+
+@dataclass(frozen=True)
+class Declaration:
+    """Everything a tool declares where it registers (`register`); readers ask `declaration`."""
+
+    schema: JsonObject
+    handler: Handler
+    check_fn: CheckFn | None
+    presentation: ToolPresentation
+    connector: ToolConnector
+    exposure: ToolExposure
+    lifecycle: ToolLifecycle
+    governance: ToolGovernance
 
 
 # The sends on a card of their own that declare no `drafts`, as no Drafts off may skip their card.
@@ -449,63 +481,52 @@ def register(
     (`call_targets.NAMED_ACCOUNT`, read only for a tool with a row). The permission gate finds it
     once; a `call_targets.Target`'s handler takes what it found."""
     declared = Declaration(
-        step if isinstance(step, Step) else Step(step),
-        schema,
-        handler,
-        check_fn,
-        ends_run,
-        needs,
-        card,
-        device,
-        namespace,
-        in_toolset,
-        spends_credits,
-        makes_file,
-        status,
-        effects,
-        waits_on,
-        in_a_run,
-        None if row is Undeclared.ROW else row,
-        drafts,
-        screen,
-        target,
-        for_others,
-        hands_on,
-        from_others,
+        schema=schema,
+        handler=handler,
+        check_fn=check_fn,
+        presentation=ToolPresentation(
+            step if isinstance(step, Step) else Step(step), status, screen
+        ),
+        connector=ToolConnector(needs, None if row is Undeclared.ROW else row, drafts, target),
+        exposure=ToolExposure(namespace, in_toolset, for_others, hands_on, from_others),
+        lifecycle=ToolLifecycle(ends_run, waits_on, in_a_run),
+        governance=ToolGovernance(effects, card, device, spends_credits, makes_file),
     )
     _check(name, declared, row_declared=row is not Undeclared.ROW)
     _keep(name, declared, inspect.currentframe())
 
 
 def _check(name: str, tool: Declaration, *, row_declared: bool) -> None:
-    if tool.effects.review == "card" and tool.card is None:
+    gov = tool.governance
+    conn = tool.connector
+    if gov.effects.review == "card" and gov.card is None:
         raise DeclarationRefused(f"{name} is reviewed on a tool.action card but declares no card=")
-    if tool.waits_on is not None and tool.ends_run is False:
+    if tool.lifecycle.waits_on is not None and tool.lifecycle.ends_run is False:
         raise DeclarationRefused(f"{name} says what a run it ended waits on but never ends the run")
-    if isinstance(tool.needs, Account) and not row_declared:
+    if isinstance(conn.needs, Account) and not row_declared:
         raise DeclarationRefused(
             f"{name} works through one of the user's accounts but declares no row= on its"
             " Connectors page (None for no action of its own)"
         )
-    if not isinstance(tool.needs, Account) and row_declared:
+    if not isinstance(conn.needs, Account) and row_declared:
         raise DeclarationRefused(f"{name} declares a Connectors row but works through no account")
-    if tool.drafts is not None and (tool.row is None or tool.row[1] != "sends"):
+    if conn.drafts is not None and (conn.row is None or conn.row[1] != "sends"):
         raise DeclarationRefused(f"{name} makes a draft card first but its row is no send")
-    sends = tool.row is not None and tool.row[1] == "sends"
-    own_card = tool.effects.makes_card and tool.card is None
-    if sends and own_card and tool.drafts is None and name not in _SENDS_NO_DRAFTS_SKIP:
+    sends = conn.row is not None and conn.row[1] == "sends"
+    own_card = gov.effects.makes_card and gov.card is None
+    if sends and own_card and conn.drafts is None and name not in _SENDS_NO_DRAFTS_SKIP:
         raise DeclarationRefused(
             f"{name} sends on a card of its own: declare drafts=Drafts(card=, called=) with its"
             " card's kind, so the account's Drafts off skips it, or add it to"
             " declarations._SENDS_NO_DRAFTS_SKIP saying why its card always stays"
         )
-    acts = tool.row is not None and tool.row[1] not in ("reads", "drafts")
-    if tool.effects.always_asks and not (acts and tool.effects.makes_card):
+    acts = conn.row is not None and conn.row[1] not in ("reads", "drafts")
+    if gov.effects.always_asks and not (acts and gov.effects.makes_card):
         raise DeclarationRefused(f"{name} always asks but makes no card on a row that acts")
     parameters = cast(JsonObject, tool.schema.get("parameters") or {})
     properties = cast(JsonObject, parameters.get("properties") or {})
     taken = [slot for slot in _ATTACHMENT_SLOTS if slot in properties]
-    if unsaid := [slot for slot in taken if slot not in tool.hands_on]:
+    if unsaid := [slot for slot in taken if slot not in tool.exposure.hands_on]:
         raise DeclarationRefused(f"{name} takes {unsaid[0]} but doesn't declare it in hands_on=")
 
 
@@ -524,20 +545,20 @@ def declaration(name: str) -> Declaration | None:
 def effects(name: str) -> Effects:
     """The gates a call of the tool named `name` goes through, as it declared them; a tool that
     only reads (`ONLY_READS`) for any other name (`declared_now`)."""
-    return tool.effects if (tool := declared_now(name)) else ONLY_READS
+    return tool.governance.effects if (tool := declared_now(name)) else ONLY_READS
 
 
 def in_a_run(name: str) -> InARun:
     """How a run counts a call of the tool named `name`, as it declared it; a read whose results
     the run reports (`COUNTED_AS_A_REPORT`) for any other name (`declared_now`)."""
-    return tool.in_a_run if (tool := declared_now(name)) else COUNTED_AS_A_REPORT
+    return tool.lifecycle.in_a_run if (tool := declared_now(name)) else COUNTED_AS_A_REPORT
 
 
 def waits_on(name: str, args: JsonObject) -> WaitsOn | None:
     """What the task waits on once a call of the tool named `name` with `args` ended the run, as
     its tool declares (`register(waits_on=...)`); None for what it waited on before, and for any
     other name (`declared_now`)."""
-    rule = tool.waits_on if (tool := declared_now(name)) else None
+    rule = tool.lifecycle.waits_on if (tool := declared_now(name)) else None
     return rule(args) if callable(rule) else rule
 
 
@@ -545,11 +566,15 @@ def row_of(name: str) -> Row | None:
     """The row of the tool named `name` on its account's Connectors page, as it declared it; None
     for a tool that is no action of its own there or works through no account, and for any other
     name (`declared_now`)."""
-    return tool.row if (tool := declared_now(name)) else None
+    return tool.connector.row if (tool := declared_now(name)) else None
 
 
 def _on_the_screen() -> dict[str, OnTheScreen]:
-    return {name: tool.screen for name, tool in _TOOLS.items() if tool.screen is not None}
+    return {
+        name: tool.presentation.screen
+        for name, tool in _TOOLS.items()
+        if tool.presentation.screen is not None
+    }
 
 
 browser_state.screens_from(_on_the_screen)
@@ -558,13 +583,13 @@ browser_state.screens_from(_on_the_screen)
 def target_of(name: str) -> AccountTarget | None:
     """How a call of the tool named `name` finds the account it acts through, as it declared it;
     None for one that declared none, and for any other name (`declared_now`)."""
-    return tool.target if (tool := declared_now(name)) else None
+    return tool.connector.target if (tool := declared_now(name)) else None
 
 
 def drafts_of(name: str) -> Drafts | None:
     """The draft card a call of the send named `name` makes first, as it declared it; None for
     any other name (`declared_now`)."""
-    return tool.drafts if (tool := declared_now(name)) else None
+    return tool.connector.drafts if (tool := declared_now(name)) else None
 
 
 def tools_where(predicate: Callable[[Declaration], bool]) -> frozenset[str]:
@@ -575,7 +600,7 @@ def tools_where(predicate: Callable[[Declaration], bool]) -> frozenset[str]:
 
 def action_card(name: str) -> Declared | None:
     """How the write of the tool named `name` reads on its card; None when it declares none."""
-    return tool.card if (tool := declaration(name)) else None
+    return tool.governance.card if (tool := declaration(name)) else None
 
 
 def unregister(name: str) -> None:
@@ -599,17 +624,19 @@ def needs_of(name: str) -> Needs | None:
     """What the tool named `name` can't work without, as it was registered; None for neither, or
     when it didn't say."""
     tool = declaration(name)
-    return None if tool is None or tool.needs is Undeclared.NEEDS else tool.needs
+    return (
+        None if tool is None or tool.connector.needs is Undeclared.NEEDS else tool.connector.needs
+    )
 
 
 def spends_credits(name: str) -> bool:
     """Whether a call of this tool can cost money or credits."""
-    return tool.spends_credits if (tool := declaration(name)) else False
+    return tool.governance.spends_credits if (tool := declaration(name)) else False
 
 
 def hands_on(name: str) -> tuple[str, ...]:
     """The arguments of the tool named `name` that are files a call hands on as they are."""
-    return tool.hands_on if (tool := declaration(name)) else ()
+    return tool.exposure.hands_on if (tool := declaration(name)) else ()
 
 
 def from_others(name: str | None) -> bool:
@@ -620,17 +647,18 @@ def from_others(name: str | None) -> bool:
     tool = declaration(name) if name else None
     if tool is None:
         return True
-    return tool.from_others if tool.from_others is not None else tool.namespace != "atlas"
+    explicit = tool.exposure.from_others
+    return explicit if explicit is not None else tool.exposure.namespace != "atlas"
 
 
 def makes_file(name: str) -> bool:
     """Whether a call of this tool publishes a file."""
-    return tool.makes_file if (tool := declaration(name)) else False
+    return tool.governance.makes_file if (tool := declaration(name)) else False
 
 
 def namespace_of(name: str) -> Namespace | None:
     """The namespace the tool named `name` was registered in; None for no such tool."""
-    return tool.namespace if (tool := declaration(name)) else None
+    return tool.exposure.namespace if (tool := declaration(name)) else None
 
 
 connector_action_words.rows_from(row_of, namespace_of)
@@ -642,10 +670,10 @@ def status_kind(name: str, args: JsonObject | None = None) -> StatusKind | None:
     for a tool nothing places (a connector's own, which the caller shows as plain working)."""
     if (tool := declaration(name)) is None:
         return None
-    rule = tool.status
+    rule = tool.presentation.status
     if callable(rule):
         return rule(args or {})
-    return rule or kind_of_namespace(tool.namespace)
+    return rule or kind_of_namespace(tool.exposure.namespace)
 
 
 def on_the_cloud_computer(name: str, args: JsonObject | None = None) -> bool:
@@ -667,7 +695,7 @@ def description_of(name: str) -> str | None:
 
 def device_of(name: str) -> str | None:
     """The tool's registered execution device; model arguments cannot change it."""
-    return tool.device if (tool := declaration(name)) else None
+    return tool.governance.device if (tool := declaration(name)) else None
 
 
 def tool_configured(name: str) -> bool:

@@ -11,6 +11,7 @@ from atlas.store.reviewed_calls import LetGo
 from atlas.store.sessions import Message
 from atlas.tools.cloud_computer import browser_ask_user
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext, ServiceContext
 from tests.fakes.fake_cloud_computer import Unasked
 
 NOW = 1_800_000_000.0
@@ -53,10 +54,8 @@ def _taken_over_after(page: str) -> dict[str, object]:
             "chat",
             MemoryStore(),
             database,
-            trigger="chat",
-            task=task,
-            cloud_computer=Unasked(),
-            providers=_Connectable(),
+            services=ServiceContext(cloud_computer=Unasked(), providers=_Connectable()),
+            run_state=RunContext(trigger="chat", task=task),
         )
         return json.loads(browser_ask_user(TAKE_OVER, context))
 

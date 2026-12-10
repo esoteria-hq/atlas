@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-query";
 import type { CanListResult, CanStart } from "../../../contract/generated";
 import { kept } from "../../api/page-copy";
-import { type AtlasSources, useSources } from "../../api/sources";
+import { type StartsApi, useStartsApi } from "../../api/engine-starts";
 import { isIconName } from "../../components/icon";
 import type { Area, AreaId, Starter } from "./areas";
 
@@ -75,16 +75,16 @@ export function isNewStart(starts: AreaStarts, id: string, now: number): boolean
   return added !== undefined && !starts.lastUsedAt.has(id) && now - added < NEW_FOR_MS;
 }
 
-export const startsQuery = (sources: Pick<AtlasSources, "starts">, area: AreaId) =>
+export const startsQuery = (api: Pick<StartsApi, "starts">, area: AreaId) =>
   queryOptions({
     queryKey: [...AREA_STARTS_KEY, area],
-    queryFn: () => sources.starts(area),
+    queryFn: () => api.starts(area),
     ...kept,
   });
 
 /** `area`'s starts: the engine's once it answers, else the table's. */
 export function useAreaStarts(area: Pick<Area, "id" | "starters">): AreaStarts {
-  const read = useQuery({ ...startsQuery(useSources(), area.id), select: startsFrom });
+  const read = useQuery({ ...startsQuery(useStartsApi(), area.id), select: startsFrom });
   return read.data ?? tableStarts(area);
 }
 
@@ -93,9 +93,9 @@ export function useAreaStarts(area: Pick<Area, "id" | "starters">): AreaStarts {
 export function useEveryAreaStarts(
   areas: readonly Pick<Area, "id">[],
 ): (area: Pick<Area, "id" | "starters">) => AreaStarts {
-  const sources = useSources();
+  const starts = useStartsApi();
   const reads = useQueries({
-    queries: areas.map((area) => ({ ...startsQuery(sources, area.id), select: startsFrom })),
+    queries: areas.map((area) => ({ ...startsQuery(starts, area.id), select: startsFrom })),
   });
   return (area) => reads[areas.findIndex((one) => one.id === area.id)]?.data ?? tableStarts(area);
 }
@@ -108,7 +108,7 @@ const pinned = (queries: QueryClient, area: AreaId): readonly string[] =>
  * is never sent, and one the engine refuses changes nothing. */
 export function usePinStart(area: AreaId): (id: string) => void {
   const queries = useQueryClient();
-  const { pinStart } = useSources();
+  const { pinStart } = useStartsApi();
   return (id) => {
     const mine = pinned(queries, area);
     const pin = !mine.includes(id);

@@ -134,8 +134,11 @@ def test_sending_a_campaign_waits_on_a_launch_card_sending_nothing(
 
     assert card["kind"] == "app.launch"
     assert card["account"] == "acme.activehosted.com"
-    assert {key: card["app_launch"][key] for key in launch} == launch
-    assert (card["app_launch"]["app"], card["app_launch"]["action"]) == ("ActiveCampaign", action)
+    assert {key: card["body"]["app_launch"][key] for key in launch} == launch
+    assert (card["body"]["app_launch"]["app"], card["body"]["app_launch"]["action"]) == (
+        "ActiveCampaign",
+        action,
+    )
     assert activecampaign.tool_calls == []
 
 

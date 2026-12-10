@@ -215,29 +215,31 @@ def test_catalog_invariant_every_parallel_safe_tool_is_pure_read() -> None:
         declared = declarations.declared_now(name)
         assert declared is not None, f"{name} must be registered"
         assert not changes_something(name), f"{name} changes something"
-        assert declared.ends_run is False, f"{name} can end the run"
-        assert declared.waits_on is None, f"{name} can wait on the user"
-        assert declared.screen is None, f"{name} touches a screen ({declared.screen})"
-        assert declared.device != "cloud computer", f"{name} runs on cloud computer"
-        assert declared.effects.in_thread is None, f"{name} acts in a thread"
-        assert not holds(declared.effects.acts, {}), f"{name} acts"
-        assert not holds(declared.in_a_run.progress, {}), f"{name} marks progress"
-        assert not declared.in_a_run.speaks, f"{name} speaks"
-        assert not declared.in_a_run.honest_waiting, f"{name} honestly waits"
-        assert not holds(declared.in_a_run.keeps_records, {}), f"{name} keeps records"
+        assert declared.lifecycle.ends_run is False, f"{name} can end the run"
+        assert declared.lifecycle.waits_on is None, f"{name} can wait on the user"
+        assert declared.presentation.screen is None, (
+            f"{name} touches a screen ({declared.presentation.screen})"
+        )
+        assert declared.governance.device != "cloud computer", f"{name} runs on cloud computer"
+        assert declared.governance.effects.in_thread is None, f"{name} acts in a thread"
+        assert not holds(declared.governance.effects.acts, {}), f"{name} acts"
+        assert not holds(declared.lifecycle.in_a_run.progress, {}), f"{name} marks progress"
+        assert not declared.lifecycle.in_a_run.speaks, f"{name} speaks"
+        assert not declared.lifecycle.in_a_run.honest_waiting, f"{name} honestly waits"
+        assert not holds(declared.lifecycle.in_a_run.keeps_records, {}), f"{name} keeps records"
         assert name not in DRIVES_THE_USERS_COMPUTER, f"{name} drives user's computer apps"
-        if isinstance(declared.needs, OnTheMac):
-            assert declared.needs.connector not in {"mac_apps", "mac_commands"}, (
-                f"{name} uses sequential Mac connector {declared.needs.connector}"
+        if isinstance(declared.connector.needs, OnTheMac):
+            assert declared.connector.needs.connector not in {"mac_apps", "mac_commands"}, (
+                f"{name} uses sequential Mac connector {declared.connector.needs.connector}"
             )
-        assert not (name in ATLAS_LOOKUPS and declared.spends_credits), (
+        assert not (name in ATLAS_LOOKUPS and declared.governance.spends_credits), (
             f"{name} spends quote-billed credits"
         )
-        assert not declared.makes_file or name == "WebFetch", f"{name} makes a file"
-        if declared.effects.auto_review is not None:
+        assert not declared.governance.makes_file or name == "WebFetch", f"{name} makes a file"
+        if declared.governance.effects.auto_review is not None:
             assert (
-                isinstance(declared.effects.auto_review, AsItRuns)
-                and declared.effects.auto_review.could_carry_out is not None
+                isinstance(declared.governance.effects.auto_review, AsItRuns)
+                and declared.governance.effects.auto_review.could_carry_out is not None
             ), f"{name} has non-lookup auto_review"
 
 

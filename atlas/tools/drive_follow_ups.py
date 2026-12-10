@@ -261,6 +261,6 @@ def _published(context: ToolContext, source: object) -> PublishedFile | None:
 
 
 def _in_place(context: ToolContext, file: PublishedFile, placed: DriveFile) -> bool:
-    task = context.task
+    task = context.run_state.task
     in_place = placed.provider == "google" or placed.kind == "excel"
     return in_place and (task is None or file.task_id != task.id)

@@ -17,7 +17,7 @@ from atlas.store.requested_actions import Allowed
 from atlas.tools.action_decision.decision import Review
 from atlas.tools.action_decision.when_a_card_is_made import at_once
 from atlas.tools.registry import JsonObject, ToolContext
-from atlas.tools.tool_context import DispatchedCall
+from atlas.tools.tool_context import ActionContext, DecisionContext, DispatchedCall, RunContext
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow
 
 NOW = 1791532800.0
@@ -97,19 +97,19 @@ def _draft(
         session_id=session,
         memory=MemoryStore(),
         database=database,
-        trigger=trigger,
         clock=lambda: datetime.fromtimestamp(NOW, UTC),
-        tool_call_id="call-1",
-        task=task,
-        authorize=authorize,
-        authority_guard=lambda: None,
-        permission_level="auto_review",
-        auto_review=reviewer,
-        dispatched=DispatchedCall(
-            "DraftExternalMessage",
-            payload if called_with is None else called_with,
-            asks_approval=False,
+        run_state=RunContext(trigger=trigger, tool_call_id="call-1", task=task),
+        decision=DecisionContext(
+            authorize=authorize,
+            authority_guard=lambda: None,
+            auto_review=reviewer,
+            dispatched=DispatchedCall(
+                "DraftExternalMessage",
+                payload if called_with is None else called_with,
+                asks_approval=False,
+            ),
         ),
+        action=ActionContext(permission_level="auto_review"),
     )
     card: Card = create_card(
         database,

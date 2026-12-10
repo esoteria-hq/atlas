@@ -4,8 +4,7 @@
 from typing import TYPE_CHECKING
 
 from atlas.api.contracts.browser_health import BrowserHealthParams, BrowserHealthResult
-from atlas.api.contracts.registry_connections import BROWSER_HEALTH
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.browsing_place import INSTALL_LINE, chrome_cant_start, where_atlas_browses
 
 if TYPE_CHECKING:
@@ -26,4 +25,15 @@ def reported() -> BrowserHealthResult:
     )
 
 
-BROWSER_HEALTH_ANSWERS = (answered_by(BROWSER_HEALTH, health),)
+BROWSER_HEALTH_ANSWERS = (
+    rpc(
+        "browser.health",
+        health,
+        (
+            "Why a Self-hosted Atlas can't browse on this computer: its own Chrome couldn't"
+            " start at install, or refused a page because Chrome couldn't start, with what"
+            " fixes it; null while nothing says so, once it opens a page again or its install"
+            " sets it up again, and wherever a cloud computer browses."
+        ),
+    ),
+)

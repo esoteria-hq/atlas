@@ -194,3 +194,35 @@ def test_a_turn_that_works_on_the_plan_lets_work_held_for_the_model_go_on(
 
         assert went_on(rpc, held["id"]) == "completed", "held work waits on a plan that works"
         assert rpc.call("model.health")["problem"] is None
+
+
+def test_codex_chat_receives_delegation_nudges_after_two_rounds_and_on_handoff(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    from atlas.harness.delegating_prompt import DELEGATE_NOW, HANDED_OFF
+
+    fake_codex.turn(
+        Step(Call("SearchRolodex", {"words": "Acme"}, "call_one")),
+        Step(Call("SearchRolodex", {"words": "Globex"}, "call_two")),
+        Step(Call("SearchRolodex", {"words": "Contoso"}, "call_three")),
+        Step(_said("Checked all three.")),
+    )
+    rpc.submit(rpc.call("session.create")["session_id"], "Review Acme, Globex and Contoso")
+
+    chat = fake_codex.runs[-1]
+    assert DELEGATE_NOW not in chat.answers["call_one"]["contentItems"][0]["text"]
+    assert DELEGATE_NOW in chat.answers["call_two"]["contentItems"][0]["text"]
+    assert DELEGATE_NOW not in chat.answers["call_three"]["contentItems"][0]["text"]
+
+    fake_codex.turn(
+        Step(Call("Task", RESEARCH, "call_task")),
+        Step(_said("Researching Acme.", "call_on_it")),
+    )
+    fake_codex.turn(Step(REPORT), when=_child)
+    fake_codex.turn(Step(_said("Acme renews in March.")), when=_reported)
+    session = rpc.call("session.create")["session_id"]
+    rpc.submit(session, "Research Acme")
+    rpc.events_until_complete(session_id=session)
+
+    parent = next(s for s in fake_codex.runs if "call_task" in s.answers)
+    assert HANDED_OFF in parent.answers["call_task"]["contentItems"][0]["text"]

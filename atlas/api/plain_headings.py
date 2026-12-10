@@ -4,6 +4,23 @@ from collections.abc import Callable
 from email.utils import parseaddr
 
 from atlas import files_computer
+from atlas.api.contracts.approval_bodies import (
+    AppActionCardBody,
+    AppLaunchCardBody,
+    CalendarCardBody,
+    CampaignCardBody,
+    CreditSpendCardBody,
+    CrmCardBody,
+    EmailCardBody,
+    NoteCardBody,
+    PurchaseCardBody,
+    RequestCardBody,
+    RuleCardBody,
+    SlackCardBody,
+    TextCardBody,
+    ToolActionCardBody,
+    ToolRequestCardBody,
+)
 from atlas.api.contracts.approval_money import AppLaunch
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.approvals.rule_changes import HEADINGS
@@ -39,11 +56,12 @@ def permission_title(card: ApprovalCard, does: str) -> str:
     Atlas to update Acme pilot in HubSpot?". `does` is what it does from its own fields (a tool's
     declared heading, else `plain_heading`), empty when the tool declares none; a raw request,
     whose words are the model's, asks to make changes in its app."""
-    if card.request is not None:
-        return f"Allow Atlas to make changes in {card.request.app}?"
+    body = card.body
+    if isinstance(body, RequestCardBody | ToolRequestCardBody):
+        return f"Allow Atlas to make changes in {body.request.app}?"
     app = _app_of(card)
-    if card.app_launch is not None:
-        does = _launching(card.app_launch)
+    if isinstance(body, AppLaunchCardBody):
+        does = _launching(body.app_launch)
     elif not does:
         does = "make changes"
     first, _, rest = does.partition(" ")
@@ -57,17 +75,19 @@ def permission_title(card: ApprovalCard, does: str) -> str:
 
 
 def _app_of(card: ApprovalCard) -> str:
-    if card.tool_action is not None:
-        return card.tool_action.app
-    if card.crm is not None:
-        return card.crm.crm
-    if card.app_launch is not None:
-        return card.app_launch.app
-    if card.note is not None:
-        return "Notes"
-    if card.campaign is not None and not card.campaign.atlas_mailboxes:
-        return "Instantly"
-    return ""
+    match card.body:
+        case ToolActionCardBody(tool_action=action):
+            return action.app
+        case CrmCardBody(crm=change):
+            return change.crm
+        case AppLaunchCardBody(app_launch=launch):
+            return launch.app
+        case NoteCardBody():
+            return "Notes"
+        case CampaignCardBody(campaign=campaign) if not campaign.atlas_mailboxes:
+            return "Instantly"
+        case _:
+            return ""
 
 
 def _launching(launch: AppLaunch) -> str:
@@ -79,17 +99,18 @@ def _launching(launch: AppLaunch) -> str:
 
 
 def request_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    if not card.request:
+    if not isinstance(card.body, RequestCardBody | ToolRequestCardBody):
         return None
-    sent = f"{card.request.url}\n{card.request.body}"
+    sent = f"{card.body.request.url}\n{card.body.request.body}"
     return card_headings.checked(card.summary, sent) or f"Make a change in {card.account}"
 
 
 def email_heading(card: ApprovalCard, name_of: NameOf) -> str | None:
-    if not card.email:
+    if not isinstance(card.body, EmailCardBody):
         return None
-    reached = people_words([name_in(to, name_of) for to in card.email.to])
-    answered = card.email.replying_to
+    draft = card.body.email
+    reached = people_words([name_in(to, name_of) for to in draft.to])
+    answered = draft.replying_to
     if answered is None:
         return f"Email {reached}"
     if answered.mine:
@@ -98,9 +119,9 @@ def email_heading(card: ApprovalCard, name_of: NameOf) -> str | None:
 
 
 def calendar_heading(card: ApprovalCard, name_of: NameOf) -> str | None:
-    change = card.calendar
-    if not change:
+    if not isinstance(card.body, CalendarCardBody):
         return None
+    change = card.body.calendar
     title = change.title or "the meeting"
     if change.declines:
         return f"Decline {title}"
@@ -113,10 +134,11 @@ def calendar_heading(card: ApprovalCard, name_of: NameOf) -> str | None:
 
 
 def slack_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    if not card.slack:
+    if not isinstance(card.body, SlackCardBody):
         return None
-    where = card.slack.destination
-    if card.slack.thread:
+    slack = card.body.slack
+    where = slack.destination
+    if slack.thread:
         return f"Reply in {where.label}"
     if where.kind in ("dm", "group_dm"):
         return f"Message {where.label.removeprefix('DM with ')}"
@@ -124,13 +146,15 @@ def slack_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
 
 
 def note_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    return f"Add to the note {card.note.title}" if card.note else None
+    return (
+        f"Add to the note {card.body.note.title}" if isinstance(card.body, NoteCardBody) else None
+    )
 
 
 def text_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    draft = card.text_message
-    if not draft:
+    if not isinstance(card.body, TextCardBody):
         return None
+    draft = card.body.text_message
     if not draft.group:
         return f"Text {draft.to}"
     unnamed = draft.to == ", ".join(draft.people)
@@ -142,34 +166,39 @@ def text_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
 
 
 def crm_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    return f"Update {card.crm.name} in {card.crm.crm}" if card.crm else None
+    if not isinstance(card.body, CrmCardBody):
+        return None
+    return f"Update {card.body.crm.name} in {card.body.crm.crm}"
 
 
 def spend_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
     """A cost card's: what it spends on a prospect list, or the app action it runs."""
-    if card.spend:
-        spend = card.spend
-        return f"{spend.action} for {people(spend.count, spend.unit)} in {spend.app}"
-    if card.app_action:
-        return f"Run {card_headings.action_words(card.app_action.action)} in {card.app_action.app}"
-    return None
+    match card.body:
+        case CreditSpendCardBody(spend=spend):
+            return f"{spend.action} for {people(spend.count, spend.unit)} in {spend.app}"
+        case AppActionCardBody(app_action=action):
+            return f"Run {card_headings.action_words(action.action)} in {action.app}"
+        case _:
+            return None
 
 
 def campaign_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    campaign = card.campaign
-    if not campaign:
+    if not isinstance(card.body, CampaignCardBody):
         return None
+    campaign = card.body.campaign
     if campaign.action == "add_people":
         return f"Add {people(len(campaign.adding))} to “{campaign.campaign}”"
     return f"Launch “{campaign.campaign}” to {people(campaign.people)}"
 
 
 def purchase_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    return f"Buy {card.purchase.item} from {card.purchase.merchant}" if card.purchase else None
+    if not isinstance(card.body, PurchaseCardBody):
+        return None
+    return f"Buy {card.body.purchase.item} from {card.body.purchase.merchant}"
 
 
 def rule_heading(card: ApprovalCard, _name_of: NameOf) -> str | None:
-    return HEADINGS[card.rule.action] if card.rule else None
+    return HEADINGS[card.body.rule.action] if isinstance(card.body, RuleCardBody) else None
 
 
 def name_in(sender: str, name_of: NameOf) -> str:

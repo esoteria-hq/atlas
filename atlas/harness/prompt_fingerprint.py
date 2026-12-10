@@ -95,7 +95,7 @@ def declarations() -> str:
     """Every registered tool's description and parameters as declared, and the action words a
     card shows for it, in name order: the tools a session pins are built from them."""
     declared = {
-        name: [tool.schema, tool.effects.requested_action]
+        name: [tool.schema, tool.governance.effects.requested_action]
         for name in sorted(registered_names())
         if (tool := declared_now(name)) is not None
     }

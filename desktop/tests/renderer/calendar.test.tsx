@@ -2,7 +2,7 @@
 // keyboard.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import { FakeDocuments } from "./fake-documents";
 import { FakeMeetings } from "./fake-meetings";
 import { openMainWindow, railTo, statuses } from "./open-main-window";
@@ -21,16 +21,16 @@ const NOW = new Date(2026, 9, 9, 9, 30);
 const at = (day: number, hour: number, minute = 0) =>
   new Date(2026, 9, day, hour, minute).toISOString();
 
-const STANDUP: Meeting = {
+const STANDUP: CalendarMeeting = {
   id: "standup",
   title: "Team standup",
   start: at(9, 8, 30),
   end: at(9, 9),
   attendees: ["Sam Okafor"],
-  internal: true,
+  flags: { internal: true },
   brief: { state: "absent" },
 };
-const GLOBEX: Meeting = {
+const GLOBEX: CalendarMeeting = {
   id: "globex",
   title: "Globex renewal call",
   start: at(9, 14, 30),
@@ -39,24 +39,26 @@ const GLOBEX: Meeting = {
   joinUrl: "https://meet.example/globex",
   brief: { state: "ready", documentId: "pre-globex" },
 };
-const KEEL: Meeting = {
+const KEEL: CalendarMeeting = {
   id: "keel",
   title: "Keel Marine: trial review",
   start: at(6, 11),
   end: at(6, 11, 30),
   attendees: ["Dana Kim"],
   brief: { state: "ready", documentId: "pre-keel" },
-  writeUp: { state: "ready", documentId: "post-keel" },
-  transcript: { state: "ready" },
+  recording: {
+    writeUp: { state: "ready", documentId: "post-keel" },
+    transcript: { state: "ready" },
+  },
 };
-const OFFSITE: Meeting = {
+const OFFSITE: CalendarMeeting = {
   id: "offsite",
   title: "Sales offsite",
   start: at(14, 0),
   end: at(16, 0),
   allDay: { from: "2026-10-14", to: "2026-10-16" },
   attendees: [],
-  internal: true,
+  flags: { internal: true },
   brief: { state: "absent" },
 };
 
@@ -337,7 +339,7 @@ describe("the Calendar", () => {
   });
 
   it("prints only stats above zero, and none when all are zero", async () => {
-    const ahead: Meeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
+    const ahead: CalendarMeeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
     await openCalendar(new FakeMeetings([ahead]));
     await screen.findByRole("heading", { level: 1, name: "Calendar, October 2026" });
     await screen.findByRole("textbox", { name: "Ask about your calendar" });
@@ -346,7 +348,7 @@ describe("the Calendar", () => {
   });
 
   it("with nothing left today, offers the next brief's prompt in the bottom Say row with no redundant top line", async () => {
-    const ahead: Meeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
+    const ahead: CalendarMeeting = { ...GLOBEX, id: "later", start: at(12, 10), end: at(12, 11) };
     await openCalendar(new FakeMeetings([STANDUP, ahead]));
     const say = await screen.findByRole("group", { name: "Things to say" });
     expect(within(say).getByRole("button", { name: "“What should I push for?”" })).toBeVisible();

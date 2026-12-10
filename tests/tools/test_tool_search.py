@@ -13,6 +13,7 @@ from atlas.store.db import connect
 from atlas.tools.discovery import validate_call
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import JsonObject, ToolContext, definitions, subagent_manifest
+from atlas.tools.tool_context import CatalogContext, RunContext
 from atlas.tools.toolsets import drives_the_screen
 from tests.api.cloud_computers import name_cloud_computer
 
@@ -27,9 +28,10 @@ def _context(toolset: str, keep: Callable[[str], bool] = lambda _: True) -> Iter
             "search",
             MemoryStore(),
             database,
-            trigger="chat",
-            tool_catalog=catalog,
-            offered=frozenset(tool["name"] for tool in catalog),
+            run_state=RunContext(trigger="chat"),
+            catalog=CatalogContext(
+                tool_catalog=catalog, offered=frozenset(tool["name"] for tool in catalog)
+            ),
         )
 
 

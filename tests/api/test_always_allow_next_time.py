@@ -112,7 +112,7 @@ def test_an_expired_chat_card_with_a_rule_offers_always_allow_next_time(
 ) -> None:
     card_id = _expired(rpc, clock)
 
-    assert _card_now(rpc, card_id)["allow_next_time"] == "offered"
+    assert _card_now(rpc, card_id)["lifecycle"]["allow_next_time"] == "offered"
 
 
 def test_always_allow_next_time_saves_the_rule_and_runs_nothing_and_wakes_nobody(
@@ -123,12 +123,12 @@ def test_always_allow_next_time_saves_the_rule_and_runs_nothing_and_wakes_nobody
 
     saved = _next_time(rpc, card_id)
 
-    assert (saved["status"], saved["allow_next_time"]) == ("dismissed", "saved")
+    assert (saved["status"], saved["lifecycle"]["allow_next_time"]) == ("dismissed", "saved")
     assert _allow_rules(rpc) == [(RULE, "card")]
     time.sleep(0.3)
     assert fake_hubspot.writes == []
     assert len(fake_openai.requests) == asked
-    assert _card_now(rpc, card_id)["allow_next_time"] == "saved"
+    assert _card_now(rpc, card_id)["lifecycle"]["allow_next_time"] == "saved"
 
 
 @pytest.mark.parametrize(
@@ -162,7 +162,7 @@ def test_a_denied_card_has_no_always_allow_next_time(rpc: Rpc, clock: MovableClo
     card_id = _raised(clock)
     rpc.call("approval.decide", {"approval_id": card_id, "decision": "dismiss"})
 
-    assert _card_now(rpc, card_id)["allow_next_time"] is None
+    assert _card_now(rpc, card_id)["lifecycle"]["allow_next_time"] is None
     with pytest.raises(RpcError):
         _next_time(rpc, card_id)
     assert _allow_rules(rpc) == []
@@ -173,7 +173,7 @@ def test_an_expired_card_with_no_rule_has_no_always_allow_next_time(
 ) -> None:
     card_id = _expired(rpc, clock, rule=None)
 
-    assert _card_now(rpc, card_id)["allow_next_time"] is None
+    assert _card_now(rpc, card_id)["lifecycle"]["allow_next_time"] is None
     with pytest.raises(RpcError):
         _next_time(rpc, card_id)
     assert _allow_rules(rpc) == []
@@ -189,7 +189,7 @@ def test_a_card_outside_a_chat_has_no_always_allow_next_time(rpc: Rpc, clock: Mo
         )
         card_expiries.record(database, card_id, now=clock.now.timestamp(), waited=1800)
 
-    assert _card_now(rpc, card_id)["allow_next_time"] is None
+    assert _card_now(rpc, card_id)["lifecycle"]["allow_next_time"] is None
     with pytest.raises(RpcError):
         _next_time(rpc, card_id)
     assert _allow_rules(rpc) == []
@@ -207,7 +207,7 @@ def test_a_chat_card_atlas_withdrew_has_no_always_allow_next_time_though_worded_
         )
 
     shown = _card_now(rpc, card_id)
-    assert shown["allow_next_time"] is None
+    assert shown["lifecycle"]["allow_next_time"] is None
     assert shown["outcome"]["state"] == "withdrawn"
     with pytest.raises(RpcError):
         _next_time(rpc, card_id)
@@ -226,7 +226,7 @@ def test_an_expired_card_brought_back_and_then_denied_has_no_always_allow_next_t
 
     shown = _card_now(rpc, card_id)
     assert shown["outcome"]["state"] == "denied"
-    assert shown["allow_next_time"] is None
+    assert shown["lifecycle"]["allow_next_time"] is None
     with pytest.raises(RpcError):
         _next_time(rpc, card_id)
     assert _allow_rules(rpc) == []

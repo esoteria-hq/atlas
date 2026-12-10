@@ -85,7 +85,15 @@ const assumed = (assumptions: readonly string[]): string =>
     .map((each, at, all) => (at < all.length - 1 && !/[.!?]$/.test(each) ? `${each};` : each))
     .join(" ");
 
-function Row({ label, words, children }: { label: string; words?: string; children?: ReactNode }) {
+function Row({
+  label,
+  words,
+  children,
+}: {
+  label: string;
+  words?: string | undefined;
+  children?: ReactNode;
+}) {
   if (!children && !words?.trim()) return null;
   return (
     <>

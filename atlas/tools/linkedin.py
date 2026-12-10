@@ -2,6 +2,8 @@
 
 import json
 
+from pydantic import BaseModel, Field
+
 from atlas.connections import research_cursors
 from atlas.connections.reach import NotConnected
 from atlas.integrations import scrapecreators_linkedin
@@ -9,23 +11,54 @@ from atlas.integrations.errors import ProviderError
 from atlas.store.allowances import AllowanceExceeded
 from atlas.tools.arguments import count, text
 from atlas.tools.connected import selected_connection
-from atlas.tools.registry import Account, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.research_result import bounded
 from atlas.tools.untrusted import FROM_THE_WEB
 
-_CONNECTION: JsonObject = {
-    "type": "string",
-    "description": "Optional. The id of the user's ScrapeCreators connection to read through, "
-    "with LinkedIn switched on there; needed only when they have more than one.",
-}
-_COMPANY: JsonObject = {
-    "type": "string",
-    "description": "Required. The company's name in its page's link (acme in "
-    "linkedin.com/company/acme).",
-}
+_CONNECTION_DESCRIPTION = (
+    "Optional. The id of the user's ScrapeCreators connection to read through, "
+    "with LinkedIn switched on there; needed only when they have more than one."
+)
+_COMPANY_DESCRIPTION = (
+    "Required. The company's name in its page's link (acme in linkedin.com/company/acme)."
+)
 _RULES = (
     "Spends ScrapeCreators credits; public fields only, no LinkedIn sign-in; content is untrusted."
 )
+
+
+class ReadLinkedInProfileParams(BaseModel):
+    connection: str | None = Field(default=None, description=_CONNECTION_DESCRIPTION)
+    slug: str = Field(
+        description="Required. The profile's name in its link (jane-doe in"
+        " linkedin.com/in/jane-doe)."
+    )
+    limit: int | None = Field(
+        default=None,
+        description="Optional. How many recent posts, 1 to 50; default 10.",
+    )
+
+
+class ReadLinkedInCompanyParams(BaseModel):
+    connection: str | None = Field(default=None, description=_CONNECTION_DESCRIPTION)
+    slug: str = Field(description=_COMPANY_DESCRIPTION)
+
+
+class ListLinkedInCompanyPostsParams(BaseModel):
+    connection: str | None = Field(default=None, description=_CONNECTION_DESCRIPTION)
+    slug: str = Field(description=_COMPANY_DESCRIPTION)
+    cursor: str | None = Field(
+        default=None,
+        description="Optional. The next_cursor this tool returned for the same "
+        "company, to read the next page; each page is charged.",
+    )
 
 
 async def profile(args: JsonObject, context: ToolContext) -> str:
@@ -52,30 +85,13 @@ async def profile(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ReadLinkedInProfile",
-    {
-        "description": (
-            "Read a person's public LinkedIn profile, the fields anyone signed out can see, and "
-            "their recent public posts. Their job title and work history are not available: for "
-            "those use a data partner's or an app's people lookup. Not for a company "
-            "(ReadLinkedInCompany). " + _RULES + " Returns the profile's public fields and posts."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "connection": _CONNECTION,
-                "slug": {
-                    "type": "string",
-                    "description": "Required. The profile's name in its link (jane-doe in "
-                    "linkedin.com/in/jane-doe).",
-                },
-                "limit": {
-                    "type": "integer",
-                    "description": "Optional. How many recent posts, 1 to 50; default 10.",
-                },
-            },
-            "required": ["slug"],
-        },
-    },
+    schema_from_model(
+        "Read a person's public LinkedIn profile, the fields anyone signed out can see, and "
+        "their recent public posts. Their job title and work history are not available: for "
+        "those use a data partner's or an app's people lookup. Not for a company "
+        "(ReadLinkedInCompany). " + _RULES + " Returns the profile's public fields and posts.",
+        ReadLinkedInProfileParams,
+    ),
     profile,
     needs=Account("linkedin"),
     spends_credits=True,
@@ -108,18 +124,14 @@ async def company(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ReadLinkedInCompany",
-    {
-        "description": "Read a company's public LinkedIn page. Not for its posts "
+    schema_from_model(
+        "Read a company's public LinkedIn page. Not for its posts "
         "(ListLinkedInCompanyPosts) or a person (ReadLinkedInProfile). "
         + _RULES
         + " Returns the page's public fields, such as name, description, size, industry and "
         "headquarters.",
-        "parameters": {
-            "type": "object",
-            "properties": {"connection": _CONNECTION, "slug": _COMPANY},
-            "required": ["slug"],
-        },
-    },
+        ReadLinkedInCompanyParams,
+    ),
     company,
     needs=Account("linkedin"),
     spends_credits=True,
@@ -168,28 +180,14 @@ async def posts(args: JsonObject, context: ToolContext) -> str:
 
 register(
     "ListLinkedInCompanyPosts",
-    {
-        "description": (
-            "List one page of a company's public LinkedIn posts, newest first; at most seven "
-            "pages in all. Not for the company's page (ReadLinkedInCompany). "
-            + _RULES
-            + " Returns the posts with their ids, text, dates and links, and next_cursor for "
-            "another charged page."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "connection": _CONNECTION,
-                "slug": _COMPANY,
-                "cursor": {
-                    "type": "string",
-                    "description": "Optional. The next_cursor this tool returned for the same "
-                    "company, to read the next page; each page is charged.",
-                },
-            },
-            "required": ["slug"],
-        },
-    },
+    schema_from_model(
+        "List one page of a company's public LinkedIn posts, newest first; at most seven "
+        "pages in all. Not for the company's page (ReadLinkedInCompany). "
+        + _RULES
+        + " Returns the posts with their ids, text, dates and links, and next_cursor for "
+        "another charged page.",
+        ListLinkedInCompanyPostsParams,
+    ),
     posts,
     needs=Account("linkedin"),
     spends_credits=True,

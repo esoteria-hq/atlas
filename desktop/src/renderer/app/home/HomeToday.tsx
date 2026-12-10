@@ -1,5 +1,5 @@
 // Home's Today: the user's meetings still to come today, a line each, opening the meeting.
-import { type Meeting, useMeetings } from "../../api/meetings";
+import { type CalendarMeeting, useMeetings } from "../../api/meetings";
 import { useRepZone } from "../../api/settings";
 import { clockIn, dayStartIn } from "../../lib/time";
 import { useNow } from "../../lib/use-now";
@@ -7,7 +7,7 @@ import { useNavigator } from "../../store/nav";
 import { HomeRow, HomeRows, HomeSection, HomeMore } from "./home-parts";
 
 export interface Today {
-  left: Meeting[];
+  left: CalendarMeeting[];
   next: { title: string; time: string } | null;
 }
 

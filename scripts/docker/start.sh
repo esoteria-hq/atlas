@@ -38,6 +38,23 @@ if [ -e "$atlas_home" ] && ! { [ -O "$atlas_home" ] && [ -w "$atlas_home" ]; }; 
   exit 1
 fi
 
+# Headless virtual audio sink for unmuted Chromium playback and capture; non-fatal if absent.
+start_virtual_audio_sink() {
+  local sink="atlas_sink"
+  local pa pactl_bin
+  pa=$(command -v pulseaudio 2>/dev/null) || return 0
+  pactl_bin=$(command -v pactl 2>/dev/null) || return 0
+  if ! "$pa" --check >/dev/null 2>&1; then
+    "$pa" --start --exit-idle-time=-1 --disable-shm=yes >/dev/null 2>&1 || return 0
+  fi
+  if ! "$pactl_bin" list short sinks 2>/dev/null | grep -qw "$sink"; then
+    "$pactl_bin" load-module module-null-sink "sink_name=$sink" >/dev/null 2>&1 || return 0
+  fi
+  "$pactl_bin" set-default-sink "$sink" >/dev/null 2>&1 || true
+  export PULSE_SINK="$sink"
+  export ATLAS_AUDIO_SINK="$sink"
+}
+
 # Atlas's Chrome: started once to check its sandbox, then restarted two seconds after it stops.
 run_atlas_chrome() {
   chrome=$(command -v chromium) || chrome=""
@@ -86,6 +103,7 @@ elif grep -q '^ATLAS_VAULT_KEY=.' "$atlas_home/keys.env" 2>/dev/null || ! holds_
 else
   (umask 077 && : >>"$atlas_home/keys.env") || fail 1 "couldn't make $atlas_home/keys.env."
 fi
+start_virtual_audio_sink
 run_atlas_chrome
 
 cd "$atlas_home" || exit 1

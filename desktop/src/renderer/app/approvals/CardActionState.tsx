@@ -29,17 +29,20 @@ export function cardState(card: ApprovalCard, now: number): CardState | null {
     };
   }
   if (outcome.word === null) return null;
-  const failedWith = outcome.state === "failed" && card.problem !== why ? card.problem : null;
+  const problem = card.lifecycle.problem ?? null;
+  const failedWith = outcome.state === "failed" && problem !== why ? problem : null;
   return { tone: look.pill, word: outcome.word, why, reason: failedWith };
 }
 
 /** "Open in Gmail" (or wherever its link goes), once it went there; nothing otherwise. */
 export function OpenIn({ card }: { card: ApprovalCard }) {
-  const app = card.link_app || (card.slack ? "Slack" : null);
-  if (card.status !== "sent" || !app || !card.link?.startsWith("https://")) return null;
+  if (card.lifecycle.status !== "sent") return null;
+  const app = card.lifecycle.link_app || (card.body.kind === "slack.send" ? "Slack" : null);
+  const link = card.lifecycle.link;
+  if (!app || !link?.startsWith("https://")) return null;
   return (
     <a
-      href={card.link}
+      href={link}
       target="_blank"
       rel="noreferrer"
       className="w-fit text-ink underline underline-offset-[3px]"
@@ -55,6 +58,11 @@ export function OpenIn({ card }: { card: ApprovalCard }) {
 export function settledOutcome(card: ApprovalCard): Omit<SettledLine, "icon" | "source"> | null {
   const outcome = outcomeOf(card);
   const tone = LOOK[outcome.state]?.settled;
-  if (!tone || outcome.word === null || (outcome.state === "failed" && card.stuck)) return null;
-  return { outcome: outcome.word, tone, detail: outcome.detail ?? undefined };
+  const stuck = card.lifecycle.status === "failed" && !!card.lifecycle.stuck;
+  if (!tone || outcome.word === null || (outcome.state === "failed" && stuck)) return null;
+  return {
+    outcome: outcome.word,
+    tone,
+    ...(outcome.detail != null ? { detail: outcome.detail } : {}),
+  };
 }

@@ -5,7 +5,9 @@ import hashlib
 import json
 import re
 import sqlite3
-from typing import cast
+from typing import Annotated, Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.source_refs import read_sources
 from atlas.store import (
@@ -20,7 +22,15 @@ from atlas.store import open_items as document
 from atlas.tool_names import current_name
 from atlas.tools import chat_items
 from atlas.tools.open_item_words import DESCRIPTION
-from atlas.tools.registry import Effects, InARun, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Effects,
+    InARun,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.second_items import (
     apply_progress,
     found_first,
@@ -34,9 +44,9 @@ from atlas.tools.untrusted import carries_a_secret
 
 
 async def open_items(args: JsonObject, context: ToolContext) -> str:
-    if context.routine_control is None:
+    if context.decision.routine_control is None:
         return tool_error("Open items continuation is unavailable on this surface.")
-    return await context.routine_control("UpdateOpenItems", args, context)
+    return await context.decision.routine_control("UpdateOpenItems", args, context)
 
 
 _CLOSING = {"done": "fulfilled", "not needed": "not_applicable", "dropped": "dropped"}
@@ -101,7 +111,7 @@ def as_store_operation(args: JsonObject, context: ToolContext) -> JsonObject | s
 
 
 def _reader(context: ToolContext) -> str | None:
-    return context.task.id if context.task else None
+    return context.run_state.task.id if context.run_state.task else None
 
 
 def _read_items(
@@ -176,7 +186,7 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
     if (
         values.get("check_at") == open_items_file.DUE_NOW
         and not _due(item, now)
-        and rounds.of_run(database, context.task) is not None
+        and rounds.of_run(database, context.run_state.task) is not None
     ):
         return tool_error(_START_A_WAKE_UP)
     sources = _sources_written(context, item, values, args, snippet=snippet)
@@ -189,7 +199,7 @@ def _written(args: JsonObject, context: ToolContext, now: float) -> JsonObject |
     }
     if item is None:
         slug = re.sub(r"[^a-z0-9]+", "-", values["text"].lower()).strip("-")[:60]
-        task = context.task
+        task = context.run_state.task
         observed = open_item_sources.observed(database, task.id) if task else []
         separate = _separate_from(args.get("separate_from"))
         return {
@@ -366,12 +376,12 @@ def maintain(
     """Apply one document operation. Work the user isn't directing never adds work beside an
     outcome they paused or stopped, nor an item beside an open one citing its sources unless
     `separate_from` names it."""
-    task = context.task
+    task = context.run_state.task
     now = context.clock().timestamp()
     if task is None or not tasks.owned(context.database, task, now=now):
         return tool_error("Only the active owning task can maintain Open items.")
-    if context.authority_guard:
-        context.authority_guard()
+    if context.decision.authority_guard:
+        context.decision.authority_guard()
     try:
         action = args.get("action")
         if action in {"read", "search"}:
@@ -595,157 +605,108 @@ def _told(
     return "\n\n".join(told)
 
 
+class UpdateOpenItemsParams(BaseModel):
+    action: Literal["read", "write", "close", "search_closed", "withdraw_card"] = Field(
+        description="Required. read, write, close, search_closed or withdraw_card."
+    )
+    block: str | None = Field(
+        default=None,
+        max_length=6000,
+        description=(
+            "For write: the item's whole block, its lines in the order above, then its notes."
+        ),
+    )
+    old_string: str | None = Field(
+        default=None,
+        max_length=6000,
+        description=(
+            "For write instead of block: text that appears exactly once in the "
+            "item's block as read gives it."
+        ),
+    )
+    new_string: str | None = Field(
+        default=None,
+        max_length=6000,
+        description="For write with old_string: the text to put in its place.",
+    )
+    version: int | None = Field(
+        default=None,
+        description=(
+            "For write of an item that exists: the version its read or your last write of it gave."
+        ),
+    )
+    separate_from: list[Annotated[str, Field(max_length=100)]] | None = Field(
+        default=None,
+        max_length=10,
+        description=(
+            "For write of a new item: the open items a refused write gave back that "
+            "it is really another thing than, by id."
+        ),
+    )
+    remove_sources: list[Annotated[str, Field(max_length=900)]] | None = Field(
+        default=None,
+        max_length=30,
+        description=(
+            "For write: sources to take off the item, each as its block shows it "
+            "(kind · account · id). With the item's id and version and no block, "
+            "the write takes them off and changes nothing else."
+        ),
+    )
+    id: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "For read of one item, write of an item that exists, close and "
+            "withdraw_card: the item's id."
+        ),
+    )
+    why: str | None = Field(
+        default=None,
+        max_length=120,
+        description="For close: done, not needed, dropped, or merged into <id>.",
+    )
+    query: str | None = Field(
+        default=None,
+        max_length=200,
+        description="For search_closed: words to find a closed item by.",
+    )
+    evidence: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="Required for write and close: what shows the change, in a sentence.",
+    )
+    card: str | None = Field(
+        default=None,
+        max_length=100,
+        description="For withdraw_card: the live card's id, or a waiting draft's approval_id.",
+    )
+    reason: str | None = Field(
+        default=None,
+        max_length=500,
+        description=(
+            "For withdraw_card: why its ask is done or no longer applies, in the user's terms."
+        ),
+    )
+    steps: list[dict[str, object]] | None = Field(
+        default=None,
+        max_length=30,
+        description=(
+            "For write: structured multi-step checklist, preserved across edits when omitted."
+        ),
+    )
+    attempt: dict[str, object] | None = Field(
+        default=None,
+        description="For write: record one check or progress attempt on this item.",
+    )
+    user_confirmed: bool | None = Field(
+        default=None,
+        description="For close as done: true when the user explicitly confirmed completion.",
+    )
+
+
 register(
     "UpdateOpenItems",
-    {
-        "description": DESCRIPTION,
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": [
-                        "read",
-                        "write",
-                        "close",
-                        "search_closed",
-                        "withdraw_card",
-                    ],
-                    "description": (
-                        "Required. read, write, close, search_closed or withdraw_card."
-                    ),
-                },
-                "block": {
-                    "type": "string",
-                    "maxLength": 6000,
-                    "description": (
-                        "For write: the item's whole block, its lines in the order above, then "
-                        "its notes."
-                    ),
-                },
-                "old_string": {
-                    "type": "string",
-                    "maxLength": 6000,
-                    "description": (
-                        "For write instead of block: text that appears exactly once in the "
-                        "item's block as read gives it."
-                    ),
-                },
-                "new_string": {
-                    "type": "string",
-                    "maxLength": 6000,
-                    "description": "For write with old_string: the text to put in its place.",
-                },
-                "version": {
-                    "type": "integer",
-                    "description": (
-                        "For write of an item that exists: the version its read or your last "
-                        "write of it gave."
-                    ),
-                },
-                "separate_from": {
-                    "type": "array",
-                    "maxItems": 10,
-                    "items": {"type": "string", "maxLength": 100},
-                    "description": (
-                        "For write of a new item: the open items a refused write gave back that "
-                        "it is really another thing than, by id."
-                    ),
-                },
-                "remove_sources": {
-                    "type": "array",
-                    "maxItems": 30,
-                    "items": {"type": "string", "maxLength": 900},
-                    "description": (
-                        "For write: sources to take off the item, each as its block shows it "
-                        "(kind · account · id). With the item's id and version and no block, "
-                        "the write takes them off and changes nothing else."
-                    ),
-                },
-                "id": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "description": (
-                        "For read of one item, write of an item that exists, close and "
-                        "withdraw_card: the item's id."
-                    ),
-                },
-                "why": {
-                    "type": "string",
-                    "maxLength": 120,
-                    "description": ("For close: done, not needed, dropped, or merged into <id>."),
-                },
-                "query": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": (
-                        "For read (hybrid lookup without id) or search_closed: words to find an "
-                        "item by."
-                    ),
-                },
-                "steps": {
-                    "type": "array",
-                    "maxItems": 30,
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "title": {"type": "string", "maxLength": 300},
-                            "status": {"type": "string", "enum": ["open", "done", "blocked"]},
-                            "note": {"type": "string", "maxLength": 500},
-                            "step_id": {"type": "string", "maxLength": 80},
-                        },
-                        "required": ["title"],
-                    },
-                    "description": (
-                        "For write: structured multi-step checklist, preserved across edits when "
-                        "omitted."
-                    ),
-                },
-                "attempt": {
-                    "type": "object",
-                    "properties": {
-                        "summary": {"type": "string", "maxLength": 500},
-                        "outcome": {
-                            "type": "string",
-                            "enum": ["progressed", "no_progress", "blocked", "failed"],
-                        },
-                        "evidence": {"type": "string", "maxLength": 2000},
-                    },
-                    "required": ["summary", "outcome"],
-                    "description": "For write: record one check or progress attempt on this item.",
-                },
-                "user_confirmed": {
-                    "type": "boolean",
-                    "description": (
-                        "For close as done: true when the user explicitly confirmed completion."
-                    ),
-                },
-                "evidence": {
-                    "type": "string",
-                    "maxLength": 2000,
-                    "description": (
-                        "Required for write and close: what shows the change, in a sentence."
-                    ),
-                },
-                "card": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "description": (
-                        "For withdraw_card: the live card's id, or a waiting draft's approval_id."
-                    ),
-                },
-                "reason": {
-                    "type": "string",
-                    "maxLength": 500,
-                    "description": (
-                        "For withdraw_card: why its ask is done or no "
-                        "longer applies, in the user's terms."
-                    ),
-                },
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(DESCRIPTION, UpdateOpenItemsParams),
     open_items,
     namespace="atlas",
     step=("check", "pending work"),

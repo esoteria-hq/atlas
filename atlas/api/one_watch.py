@@ -88,11 +88,11 @@ def refused_routine(args: JsonObject, context: ToolContext) -> str | None:
     ends = bool(args.get("ends_at") or finished_when(str(args.get("instruction") or "")))
     if not is_a_watch(kind, watches, cast(str | None, args.get("schedule")), ends):
         return None
-    assert context.task is not None
+    assert context.run_state.task is not None
     named = args.get("open_item_id")
     try:
         tied = open_item_routines.tied_item(
-            context.database, context.task, str(named) if named else None
+            context.database, context.run_state.task, str(named) if named else None
         )
     except ValueError:
         return None
@@ -108,10 +108,10 @@ def refused_routine(args: JsonObject, context: ToolContext) -> str | None:
 def refused_item(operation: JsonObject, context: ToolContext) -> str | None:
     """Why `UpdateOpenItems` opens no item, or None: this run opened no other item, and a watch
     it saved, still on, names the one it would open."""
-    if operation.get("action") != "add" or context.task is None:
+    if operation.get("action") != "add" or context.run_state.task is None:
         return None
     database = context.database
-    root = tasks.root(database, context.task)
+    root = tasks.root(database, context.run_state.task)
     if open_items.touched_by(database, root.id):
         return None
     for (routine_id,) in database.execute(

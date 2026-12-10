@@ -31,6 +31,7 @@ from atlas.credential_values import remember
 from atlas.harness import (
     claude_subscription,
     codex_subscription,
+    image_fallback,
     responses_errors,
     session_context,
     subscription_choice,
@@ -164,6 +165,7 @@ class OpenAITransport:
         own: OwnKeyRoute | None = None,
         clock: Callable[[], datetime] = utc_now,
         background: bool = False,
+        subagent: bool = False,
     ) -> None:
         """Without a client (no key on the server) every call fails with a ModelError saying so.
         Raises ValueError for a model with no list price in `pricing.PRICES` or no API in
@@ -179,10 +181,17 @@ class OpenAITransport:
         self._budget = own.budget if own else None
         self._server = own.server if own else None
         self._background = background
+        self._subagent = subagent
         self._own = (
             None
             if own or database is None
-            else OwnModel(database, profile, clock, atlas_key=self.atlas_key, background=background)
+            else OwnModel(
+                database,
+                profile,
+                clock,
+                atlas_key=self.atlas_key,
+                slot="subagent" if subagent else ("background" if background else "primary"),
+            )
         )
         self._profile = profile
         self._summaries_refused = False
@@ -194,6 +203,14 @@ class OpenAITransport:
             self._background
             and self._database is not None
             and model_keys.has_working_background(self._database)
+        )
+
+    def uses_subagent_model(self) -> bool:
+        """Whether this transport routes calls to a dedicated working subagent provider."""
+        return (
+            self._subagent
+            and self._database is not None
+            and model_keys.has_working_subagent_provider(self._database)
         )
 
     @property
@@ -258,6 +275,40 @@ class OpenAITransport:
         relayed = self.relayed()
         return NoModel(relayed) if isinstance(relayed, str) else "responses"
 
+    async def _stream_vision_picture(
+        self, request: ModelRequest, heard: Heard
+    ) -> AsyncGenerator[StreamPart]:
+        helper = image_fallback.vision_transport(
+            profile=self._profile, database=self._database, clock=self._clock
+        )
+        if helper is None:
+            raise CantSee()
+        async for part in image_fallback.stream_picture(helper, request, heard=heard):
+            yield part
+
+    async def _adapt_for_text_only(self, request: ModelRequest) -> ModelRequest:
+        if not image_fallback.has_pictures(request):
+            return request
+        return await image_fallback.adapt_request(
+            request,
+            profile=self._profile,
+            database=self._database,
+            clock=self._clock,
+        )
+
+    async def _subscription_reply(self, request: ModelRequest) -> ModelReply | None:
+        if self.uses_background_model() or self.uses_subagent_model():
+            return None
+        if claude_subscription.serves(request, self._database):
+            return await claude_subscription.once(
+                request, self.responses_body(request), self._database
+            )
+        if codex_subscription.serves(request, self._database):
+            return await codex_subscription.once(
+                request, self.responses_body(request), self._database
+            )
+        return None
+
     async def stream(
         self, request: ModelRequest, *, heard: Heard = None
     ) -> AsyncGenerator[StreamPart]:
@@ -273,22 +324,19 @@ class OpenAITransport:
             stopped := emergency_stop.refusal_message(self._database)
         ):
             raise ModelError(stopped)
-        if not self.uses_background_model():
-            if claude_subscription.serves(request, self._database):
-                body = self.responses_body(request)
-                yield await claude_subscription.once(request, body, self._database)
-                return
-            if codex_subscription.serves(request, self._database):
-                yield await codex_subscription.once(
-                    request, self.responses_body(request), self._database
-                )
-                return
+        if (reply := await self._subscription_reply(request)) is not None:
+            yield reply
+            return
         if self._own is not None and (own := self._own.transport()) is not None:
             async for part in self._own.stream(own, request, heard):
                 yield part
             return
-        if request.picture is not None and not self._sees:
-            raise CantSee()
+        if not self._sees and request.picture is not None:
+            async for part in self._stream_vision_picture(request, heard):
+                yield part
+            return
+        if not self._sees:
+            request = await self._adapt_for_text_only(request)
         if config.model_allowance_used_up():
             raise AllowanceUsedUp()
         while True:

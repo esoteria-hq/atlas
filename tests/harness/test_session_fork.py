@@ -42,13 +42,14 @@ from atlas.tools.registry import (
     capability_names,
     dispatch,
 )
+from atlas.tools.tool_context import CatalogContext, RunContext
 
 
 @pytest.mark.no_database
 def test_clone_migration_preserves_columns_indexes_trigger_and_accepts_clone(
     tmp_path: Path,
 ) -> None:
-    clone_migration = "202612100802_clone_subagent_type.sql"
+    clone_migration = "202612101202_clone_subagent_type.sql"
     prior = tmp_path / "prior-migrations"
     prior.mkdir()
     for source in MIGRATIONS.iterdir():
@@ -380,12 +381,9 @@ async def _run_call_time_enforcement_assertions(database: sqlite3.Connection) ->
             session_id=sid,
             memory=MemoryStore(session_id=sid, clock=lambda: now_dt),
             database=database,
-            trigger="job",
             clock=lambda: now_dt,
-            tool_call_id="tc-1",
-            offered=offered,
-            task=clone_task,
-            tool_catalog=catalog,
+            run_state=RunContext(trigger="job", tool_call_id="tc-1", task=clone_task),
+            catalog=CatalogContext(offered=offered, tool_catalog=catalog),
         )
 
     rw_ctx = make_clone_context(readonly=False)

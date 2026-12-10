@@ -1,6 +1,6 @@
 // Money prints to the cent and is never rounded: whole amounts bare, anything else with two decimals.
 import { describe, expect, it } from "vitest";
-import { inPlayWords, type Worth } from "../../src/renderer/api/worth";
+import { inPlayWords, type CardWorth } from "../../src/renderer/api/worth";
 import { financialWords } from "../../src/renderer/api/financial";
 import { byCurrency, figureList, money, preciseMoney } from "../../src/shared/money";
 
@@ -39,7 +39,7 @@ describe("each figure in its own currency", () => {
   });
 
   it("a total that would mix currencies says each side by side", () => {
-    const worth = (amount: number, currency: string): Worth => ({
+    const worth = (amount: number, currency: string): CardWorth => ({
       book: "grow",
       basis: "",
       usd: currency === "USD" ? amount : 0,

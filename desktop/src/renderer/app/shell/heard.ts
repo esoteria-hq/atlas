@@ -201,7 +201,11 @@ function onLitCard(
     dropAsking();
     const second = verb === "confirm" || verb === "approve";
     const card = second && saidTo === asking.target ? actableCard(asking.target) : undefined;
-    if (card && litForVerbs(onPage) === saidTo && (card.revision ?? 1) === asking.revision) {
+    if (
+      card &&
+      litForVerbs(onPage) === saidTo &&
+      (card.approval?.revision ?? 1) === asking.revision
+    ) {
       if (card.waitsOn) return refused(waitsOnWords(card.waitsOn));
       if (card.clickOnly) return refused(NEEDS_A_CLICK, asking.target);
       hear({
@@ -210,8 +214,10 @@ function onLitCard(
         words,
         at: Date.now(),
         lit: asking.lit,
-        confirming: true,
-        ...(asking.confirmId ? { confirmId: asking.confirmId } : {}),
+        confirm: {
+          confirming: true,
+          ...(asking.confirmId ? { id: asking.confirmId } : {}),
+        },
       });
       show(asking.target);
       return acted(`${card.yes}.`, capsuleShort(card.yes));
@@ -235,13 +241,13 @@ function onLitCard(
   const arrived = $arrived.get();
   if (arrived && read.verb !== "next") {
     const mine = litForVerbs(onPage) === arrived ? actableCard(arrived) : undefined;
-    const counted = !!mine?.rule && mine.rule !== "absent";
+    const counted = !!mine?.approval?.rule && mine.approval.rule !== "absent";
     const safe =
       mine &&
       (read.verb === "revise" ||
         read.verb === "value" ||
         read.verb === "forget_figure" ||
-        (read.verb === "not_now" && mine.putsAside && !mine.notNowDismisses) ||
+        (read.verb === "not_now" && mine.putsAside && !mine.approval?.notNowDismisses) ||
         (counted && (read.verb === "approve" || read.verb === "dismiss")));
     if (!safe) return refused(NEEDS_A_CLICK, arrived);
   }
@@ -253,7 +259,7 @@ function onLitCard(
     const answers = kind === "chat" || kind === "question";
     return answers ? sendOrRefuse(cardSaid, words, onPage) : refused(NO_CARD_HERE);
   }
-  const rule = card.rule ?? "absent";
+  const rule = card.approval?.rule ?? "absent";
   const litAs = rule === "absent" ? undefined : litBy(target);
   const lit = litAs ? { lit: litAs } : {};
   // A card the user never asked for (lit only as the newest): a spoken yes or dismiss needs a
@@ -281,7 +287,7 @@ function onLitCard(
           target,
           question: rule.question,
           waitMs: rule.waitMs,
-          revision: card.revision ?? 1,
+          revision: card.approval?.revision ?? 1,
           lit: litAs,
         });
         return asked();
@@ -290,7 +296,7 @@ function onLitCard(
       return card.clickOnly ? refused(NEEDS_A_CLICK, target) : going(card.yes);
     case "not_now":
       if (!card.putsAside) return refused(CANT_PUT_ASIDE_HERE);
-      if (card.notNowDismisses) {
+      if (card.approval?.notNowDismisses) {
         if (unasked) return needsClick();
         land({ verb: "dismiss", words });
         return going("Dismissing it");
@@ -304,7 +310,7 @@ function onLitCard(
       return going("Dismissing it");
     case "revise": {
       if (card.draft) {
-        land({ verb: "revise", words, change: read.words ?? words });
+        land({ verb: "revise", words, detail: { change: read.words ?? words } });
         return acted("Changing it.", "Changing it.");
       }
       if (!card.change) return refused(CANT_CHANGE_HERE);
@@ -315,14 +321,18 @@ function onLitCard(
     case "value": {
       if (!card.draft) return refused(NO_DRAFT_HERE);
       const amount = read.amount ?? 0;
-      land({ verb: "value", words, figure: { amount, currency: read.currency, book: read.book } });
+      land({
+        verb: "value",
+        words,
+        detail: { figure: { amount, currency: read.currency, book: read.book } },
+      });
       return going(`Setting it to ${spokenFigure(amount, read.currency)}`);
     }
     case "forget_figure": {
-      const reviewed = card.draft ? card.reviewedCard : undefined;
+      const reviewed = card.draft ? card.approval?.card : undefined;
       const cant = reviewed ? cantForgetFigure(reviewed) : NO_FIGURE_HERE;
       if (cant) return refused(cant);
-      land({ verb: "value", words, figure: null });
+      land({ verb: "value", words, detail: { figure: null } });
       return going("Forgetting your figure");
     }
   }

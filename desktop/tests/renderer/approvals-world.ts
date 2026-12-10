@@ -14,37 +14,35 @@ export const INVITE: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Invite priya@acme.com: Intro call",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: {
-    action: "create",
-    title: "Intro call",
-    start: "2026-10-15T15:00:00+00:00",
-    end: "2026-10-15T15:30:00+00:00",
-    attendees: ["priya@acme.com"],
-    location: "",
-    description: "",
-    response: null,
+  body: {
+    kind: "calendar.change",
+    calendar: {
+      action: "create",
+      title: "Intro call",
+      start: "2026-10-15T15:00:00+00:00",
+      end: "2026-10-15T15:30:00+00:00",
+      attendees: ["priya@acme.com"],
+      location: "",
+      description: "",
+      response: null,
+    },
   },
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: NOW,
   click_only: false,
   yes_word: "Book",
   place: "approvals",
   category: "answer",
+};
+
+const EMAIL_DRAFT = {
+  to: ["sam@globex.com"],
+  cc: [],
+  bcc: [],
+  subject: "Re: Pricing for Q4",
+  body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
+  thread_id: "t-pricing",
 };
 
 export const EMAIL: ApprovalCard = {
@@ -54,15 +52,7 @@ export const EMAIL: ApprovalCard = {
   kind: "email.send",
   summary: "Email to sam@globex.com: Pricing for Q4",
   yes_word: "Send",
-  calendar: null,
-  email: {
-    to: ["sam@globex.com"],
-    cc: [],
-    bcc: [],
-    subject: "Re: Pricing for Q4",
-    body: "Hi Sam,\n\nThursday at 2 works.\n\nRowan",
-    thread_id: "t-pricing",
-  },
+  body: { kind: "email.send", email: EMAIL_DRAFT },
   proposed_at: NOW - 600,
 };
 
@@ -71,9 +61,12 @@ export const TO_THE_LIST: ApprovalCard = {
   ...EMAIL,
   id: "card-list",
   summary: "Email to 14 people at Acme: Webinar",
-  email: {
-    ...(EMAIL.email as NonNullable<ApprovalCard["email"]>),
-    to: Array.from({ length: 14 }, (_, n) => `p${n}@acme.com`),
+  body: {
+    kind: "email.send",
+    email: {
+      ...EMAIL_DRAFT,
+      to: Array.from({ length: 14 }, (_, n) => `p${n}@acme.com`),
+    },
   },
   click_only: true,
   proposed_at: NOW - 1200,

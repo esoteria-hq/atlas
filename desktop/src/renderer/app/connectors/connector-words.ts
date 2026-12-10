@@ -3,7 +3,7 @@
 // Ported from old Atlas apps/desktop/src/renderer/views/atlas/ConnectorsData.ts.
 import type { McpConnectionView } from "../../../contract/generated";
 import type { MacConnectorState } from "../../../preload/bridge";
-import { type Connector, type ConnectorShelf, needsYou } from "../../api/connectors";
+import { type Connector, type ShelfMeta, needsYou } from "../../api/connectors";
 import { customLost } from "../../api/custom-mcp";
 import { macAppState, type MacAppState } from "../../api/local-connectors";
 import { categoryName, connectorCategory } from "./connector-categories";
@@ -27,7 +27,7 @@ export const canConnect = (c: Connector) => c.status === "off";
 
 export const shelfName = (c: Connector) => categoryName(connectorCategory(c));
 
-export function matches(c: Connector, shelves: readonly ConnectorShelf[], words: string): boolean {
+export function matches(c: Connector, shelves: readonly ShelfMeta[], words: string): boolean {
   const find = words.trim().toLowerCase();
   if (!find) return true;
   return [
@@ -83,7 +83,7 @@ export function cardStatus(
       ? { words: vaultName(vault), health: "ok", title: vault }
       : { words: CONNECTED, health: "ok" };
   }
-  return { words: c.account || CONNECTED, health: "ok" };
+  return { words: c.identity?.account || CONNECTED, health: "ok" };
 }
 
 export function customStatus(c: McpConnectionView): ConnectionStatus {
@@ -132,7 +132,7 @@ const lostWords = (c: Connector) => (c.local ? "Needs you" : "Needs reconnecting
 export function lostLine(c: Connector, settingsOpen: boolean): string {
   const after = settingsOpen ? AFTER_SETTINGS[c.id] : undefined;
   if (after) return `needs you. ${after}`;
-  const what = c.local ? (c.note ?? "stopped reading") : "stopped working";
+  const what = c.local ? (c.issue?.note ?? "stopped reading") : "stopped working";
   return `${what}. Atlas can't read ${c.reads} until ${untilYou(c)}.`;
 }
 
@@ -156,7 +156,7 @@ export function readWhen(at: string, now: Date): string {
 
 const sentence = (text: string) => (/[.!?]$/.test(text) ? cap(text) : `${cap(text)}.`);
 
-const stopped = (c: Connector) => cap(c.note ?? "it stopped reading");
+const stopped = (c: Connector) => cap(c.issue?.note ?? "it stopped reading");
 
 export const worksOffline = (c: Connector) =>
   c.local?.kind === "mac" || c.local?.kind === "vault" || c.local?.kind === "route";
@@ -196,17 +196,17 @@ export function connectedLine(
     return what.toLowerCase() === lostWords(c).toLowerCase() ? cant : `${what}; ${cant}`;
   }
   if (offline && !worksOffline(c)) return "Atlas reads it again once it's back.";
-  const by = c.connectedBy ? `Connected by ${c.connectedBy}.` : null;
-  return c.note ?? by ?? c.found ?? allowed(c) ?? sentence(c.what);
+  const by = c.identity?.connectedBy ? `Connected by ${c.identity.connectedBy}.` : null;
+  return c.issue?.note ?? by ?? c.access?.found ?? allowed(c) ?? sentence(c.what);
 }
 
 export function allowed(c: Connector): string | null {
-  if (!c.products) return null;
-  return c.products.join(" · ") || "No products allowed.";
+  if (!c.access?.products) return null;
+  return c.access.products.join(" · ") || "No products allowed.";
 }
 
 export function statusOf(c: Connector, offline: boolean, now: Date): string {
   if (offline && !worksOffline(c)) return "Held until Atlas is back online";
   if (needsYou(c)) return stopped(c);
-  return c.readAt ? cap(readWhen(c.readAt, now)) : "Working";
+  return c.access?.readAt ? cap(readWhen(c.access.readAt, now)) : "Working";
 }

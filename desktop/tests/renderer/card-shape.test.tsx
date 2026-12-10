@@ -46,10 +46,12 @@ it("a stuck card says what its fix lets Atlas finish under its heading, then wha
       title: "Check the Acme deal before Priya's follow-up goes",
       communication: "I drafted the follow-up to Priya.",
       needs_you: true,
-      stuck_reason: "Connect HubSpot and I'll check the deal before you send.",
-      stuck_fix: "connect",
-      stuck_connector: "hubspot",
-      stuck_by_atlas: true,
+      stuck: {
+        fix: "connect",
+        reason: "Connect HubSpot and I'll check the deal before you send.",
+        connector: "hubspot",
+        by_atlas: true,
+      },
     },
     { status: "waiting", wait_reason: "blocked" },
   );
@@ -167,8 +169,7 @@ it("a stuck card the engine raised doesn't show an earlier result as what happen
       title: "Atlas can't keep reading your inbox",
       communication: "Last week's summary of your inbox.",
       needs_you: true,
-      stuck_reason: "Atlas has failed at reading your inbox for a day.",
-      stuck_fix: "try_again",
+      stuck: { fix: "try_again", reason: "Atlas has failed at reading your inbox for a day." },
     },
     { status: "waiting", wait_reason: "try-again" },
   );

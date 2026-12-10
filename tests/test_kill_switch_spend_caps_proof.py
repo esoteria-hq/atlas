@@ -21,7 +21,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import allowances, db, emergency_stop, model_holds, sessions, tasks, usage
 from atlas.tools.action_decision import before_a_call, levels
 from atlas.tools.action_decision.decision import Refused, RunsNow
-from atlas.tools.tool_context import ToolContext
+from atlas.tools.tool_context import RunContext, ToolContext
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold
 
@@ -206,7 +206,7 @@ async def test_proof_before_vs_after_emergency_stop_halts_work_across_restart(
             MemoryStore(session_id=live_1.session_id, clock=clock),
             database,
             clock=clock,
-            task=live_1,
+            run_state=RunContext(task=live_1),
         )
         scope = allowances.ExecutionAllowance(database, None, clock)
 
@@ -286,7 +286,7 @@ async def _assert_halt_persists_after_restart(
             MemoryStore(session_id=sample_task.session_id, clock=clock),
             restarted_db,
             clock=clock,
-            task=sample_task,
+            run_state=RunContext(task=sample_task),
         )
         restarted_decision = await before_a_call.decide_call(
             "ReadFile", {"path": "README.md"}, restarted_context

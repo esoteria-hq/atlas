@@ -43,7 +43,7 @@ export async function colourLines(text: string, language: string): Promise<Colou
   return tokens.map((line) =>
     line.map((token) => ({
       text: token.content,
-      color: token.color,
+      ...(token.color !== undefined ? { color: token.color } : {}),
       italic: ((token.fontStyle ?? 0) & ITALIC) !== 0,
       bold: ((token.fontStyle ?? 0) & BOLD) !== 0,
     })),

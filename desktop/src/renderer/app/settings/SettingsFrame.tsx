@@ -12,7 +12,12 @@ export function SettingsFrame({
   children: ReactNode;
 }) {
   const normalized =
-    tab === "speech" || tab === "image" || tab === "decision" || tab === "embeddings"
+    tab === "speech" ||
+    tab === "audio" ||
+    tab === "image" ||
+    tab === "video" ||
+    tab === "decision" ||
+    tab === "embeddings"
       ? "model"
       : tab;
   const label = TABS.find(([key]) => key === normalized)?.[1] ?? "";

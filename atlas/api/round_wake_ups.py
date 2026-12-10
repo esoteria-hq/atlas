@@ -31,7 +31,7 @@ def start(agent: Agent, args: JsonObject, context: ToolContext) -> str:
     (saying it waits when other work runs on its Open item or record, which it starts after) or
     refused."""
     database = context.database
-    by = round_wake_ups.starter(database, context.task)
+    by = round_wake_ups.starter(database, context.run_state.task)
     if by is None:
         return tool_error("Only the hourly round or the hourly tidy-up starts a Wake-up this way.")
     if not config.proactivity_settings().enabled:

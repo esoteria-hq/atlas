@@ -163,7 +163,7 @@ def test_a_contact_reveal_waits_on_a_cost_card_and_only_its_approval_confirms_th
     decide(rpc, card, "approve")
     settled = updates_until_settled(rpc)[-1]
 
-    shown = card["app_action"]
+    shown = card["body"]["app_action"]
     assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (2.0, True, 2380.0)
     assert shown["runs_on"] == [{"name": "Items", "value": '["u-1", "u-2"]'}]
     assert [tool for tool, _ in proposed] == ["check_balance"]
@@ -171,7 +171,7 @@ def test_a_contact_reveal_waits_on_a_cost_card_and_only_its_approval_confirms_th
         {"items": ["u-1", "u-2"], CONFIRMED: True}
     ]
     assert settled["status"] == "sent"
-    assert settled["app_action"]["outcome"]["credits_spent"] == 1.0
+    assert settled["body"]["app_action"]["outcome"]["credits_spent"] == 1.0
 
 
 def test_a_company_read_waits_on_a_card_with_no_balance_since_none_says_company_credits(
@@ -193,7 +193,7 @@ def test_a_company_read_waits_on_a_card_with_no_balance_since_none_says_company_
 
     card = card_of(rpc.submit(session_id, "What's Acme's headcount on SignalHire?"))
 
-    shown = card["app_action"]
+    shown = card["body"]["app_action"]
     assert (shown["estimated_credits"], shown["up_to"], shown["balance"]) == (1.0, False, None)
     assert connected.tool_calls == []
 

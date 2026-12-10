@@ -48,13 +48,19 @@ def for_connection(name: str, found: CallAction, context: ToolContext) -> ToolCo
         return switched_off(found, context)
     if not found.action.leveled:
         return context
-    bound = replace(context, action_connection_id=found.connection_id, target=found.kept)
+    bound = replace(
+        context,
+        action=replace(context.action, action_connection_id=found.connection_id, target=found.kept),
+    )
     if context.run.decided_card:
         return bound
     return replace(
         bound,
-        permission_level=kept.level,
-        review_required=context.review_required or kept.level == "needs_approval",
+        action=replace(
+            bound.action,
+            permission_level=kept.level,
+            review_required=context.action.review_required or kept.level == "needs_approval",
+        ),
     )
 
 
@@ -81,7 +87,9 @@ def _reading(actions: list[CallAction], context: ToolContext) -> ToolContext | s
     if len(disabled) == len(actions):
         return switched_off(actions[0], context)
     allowed = {reach.connection.id for reach in reachable_from(context, None)} - disabled
-    return replace(context, provider_connection_ids=frozenset(allowed))
+    return replace(
+        context, action=replace(context.action, provider_connection_ids=frozenset(allowed))
+    )
 
 
 def switched_off(found: CallAction, context: ToolContext) -> str:

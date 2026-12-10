@@ -36,7 +36,9 @@ import { FakeAutoReview } from "./fake-auto-review";
 import { FakeCodingHarnesses } from "./fake-coding-harnesses";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
+import { FakeAudio } from "./fake-audio";
 import { FakeImage } from "./fake-image";
+import { FakeVideo } from "./fake-video";
 import { marksOf } from "./fake-task-reads";
 import { FakeLinkedIn } from "./fake-linkedin";
 import { FakeCardValues } from "./fake-card-value";
@@ -48,7 +50,6 @@ import { FakeOpenItems } from "./fake-open-items";
 import { playbookHandlers } from "./fake-playbooks";
 import { FakeSafety } from "./fake-safety";
 import { FakeDecision } from "./fake-decision";
-import { DEFAULT_COST_READ } from "./fake-cost";
 import { salesListHandlers } from "./fake-sales-lists";
 import { FakeSourceSetups } from "./fake-source-setups";
 import { FakeRun } from "./fake-run";
@@ -77,7 +78,7 @@ import { FakeStoredSessions, nextLooks, notFound } from "./fake-stored-sessions"
 import { FakeTextSends } from "./fake-text-sends";
 import { FakeBringing } from "./fake-bringing";
 import { NO_STARTERS } from "./fake-home-reads";
-import { FakeMoneyReads } from "./fake-money-reads";
+import { FakeMoneyReads, ZERO_COST } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
 import { briefHandlers } from "./fake-brief";
 import { type ScreenControl, screenHandlers } from "./fake-screen-handlers";
@@ -211,8 +212,9 @@ export class FakeEngine extends FakeWorkEngine {
   readonly autoReviewNumbers = new FakeAutoReviewNumbers();
   /** Each connected account's actions and their levels, as its Manage page reads and saves them. */
   readonly permissionLevels = new FakePermissionLevels();
-  /** Settings › Image's providers, their keys and the one making pictures. */
   readonly image = new FakeImage();
+  readonly video = new FakeVideo();
+  readonly audio = new FakeAudio();
   /** Set to refuse every rating of a reply with this reason. */
   ratingRefusal: string | null = null;
   /** The tickets `screen.open` gave out, in order. */
@@ -482,6 +484,8 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.passkeys.handlers,
     ...this.permissionLevels.handlers,
     ...this.image.handlers,
+    ...this.video.handlers,
+    ...this.audio.handlers,
     ...this.calendar.handlers,
     ...this.pageAsks.handlers,
     ...this.revisions.handlers,
@@ -515,7 +519,11 @@ export class FakeEngine extends FakeWorkEngine {
       }
       task.status = "ready";
       this.submit(
-        { session_id: task.session_id, text: params.text, file_ids: params.file_ids },
+        {
+          session_id: task.session_id,
+          text: params.text,
+          ...(params.file_ids !== undefined ? { file_ids: params.file_ids } : {}),
+        },
         {
           socket: exchange.socket,
           refuse: exchange.refuse,
@@ -526,7 +534,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.sourceSetups.handlers,
     ...this.ownHandlers,
     "event.ingest": (_params, { answer }) => answer({ status: "started", task_id: null }),
-    "cost.read": (_params, { answer }) => answer(DEFAULT_COST_READ),
+    "cost.read": (_params, { answer }) => answer(ZERO_COST),
     "notification.claim": ({ viewing_session_id }, { answer }) =>
       answer({
         notifications: this.notices

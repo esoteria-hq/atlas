@@ -49,7 +49,7 @@ def join(agent: Agent, args: JsonObject, context: ToolContext) -> str:
     `one_card.where` takes instead
     (docs/adr/2026-11-16-news-never-waits-behind-the-users-decision.md,
     docs/adr/2026-11-15-one-run-per-open-item.md)."""
-    database, task = context.database, context.task
+    database, task = context.database, context.run_state.task
     assert task is not None
     own = execution_cards.owning_card(database, task.id)
     assert own is not None
@@ -129,12 +129,12 @@ async def withdraw(
     carries on as if the user had dismissed it; the card leaves the user's view for What Atlas
     did, saying why, with Bring back. Refused while any of its work is running, and whatever the
     card can't be withdrawn for comes back as the tool's error, stopping nothing."""
-    database, task = context.database, context.task
+    database, task = context.database, context.run_state.task
     now = context.clock().timestamp()
     if task is None or not tasks.owned(database, task, now=now):
         return tool_error("Only the active owning task can withdraw a card.")
-    if context.authority_guard:
-        context.authority_guard()
+    if context.decision.authority_guard:
+        context.decision.authority_guard()
     reason = args.get("reason")
     if not isinstance(reason, str) or not reason.strip() or len(reason) > _REASON_CHARS:
         return tool_error(
@@ -196,7 +196,7 @@ async def let_go_replaced(
 ) -> str:
     """Let go of what the stopped work of the card `card_id` held, once the calling work's card
     replaced it (`card_redos.replace`); refused for any other card."""
-    database, task = context.database, context.task
+    database, task = context.database, context.run_state.task
     own = execution_cards.owning_card(database, task.id) if task else None
     redo = card_redos.of(database, own) if own else None
     if (

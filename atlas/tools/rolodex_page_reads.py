@@ -5,6 +5,8 @@ History; `rolodex_pages` changes the folder."""
 import json
 from typing import Any, get_args
 
+from pydantic import BaseModel, Field
+
 from atlas.store import rolodex_history, rolodex_log, worth
 from atlas.store import rolodex_pages as pages
 from atlas.store.rolodex_page_index import Found, Hit
@@ -14,7 +16,15 @@ from atlas.store.rolodex_top_block import Kind, is_handle, is_page_path
 from atlas.tools import step_words
 from atlas.tools.arguments import count, text
 from atlas.tools.hybrid_search import hybrid_search_rolodex
-from atlas.tools.registry import JsonObject, Step, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    EmptyParams,
+    JsonObject,
+    Step,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.rolodex_deletes import page_path
 from atlas.tools.rolodex_routes import MOST_ROUTES, MOST_STEPS, as_steps, routes
 from atlas.tools.saved import kept
@@ -197,17 +207,50 @@ PATH: JsonObject = {
 }
 
 
+class SearchRolodexParams(BaseModel):
+    words: str = Field(description="Names, an email address, a phone or words a page says.")
+    max_results: int | None = Field(
+        default=None,
+        description=f"How many pages at most (20 by default, {_MOST_FOUND} at most).",
+    )
+
+
+class ReadRolodexFileParams(BaseModel):
+    path: str = Field(
+        description=str(PATH["description"]) + " An email address finds its person's page."
+    )
+
+
+class ListRolodexLinksParams(BaseModel):
+    path: str = Field(description="The page's path.")
+
+
+class FindRolodexRoutesParams(BaseModel):
+    to: str = Field(description="The page of the person or company to reach.")
+
+
+class ListRolodexHistoryParams(BaseModel):
+    path: str | None = Field(
+        default=None,
+        description="Only this file's changes: "
+        + str(PATH["description"])
+        + " Leave it out for every change.",
+    )
+    max_results: int | None = Field(
+        default=None,
+        description="How many changes at most (20 by default, 100 at most).",
+    )
+
+
 register(
     "ReadRolodexIndex",
-    {
-        "description": (
-            "Read the Rolodex's index.md: every person, company, group (a team, a buying"
-            " committee), deal and topic page with a line on who or what they are, the table of"
-            " contents of the user's Rolodex. To find one person or company, use SearchRolodex"
-            " instead. Returns the index's text and how many pages of each kind there are."
-        ),
-        "parameters": {"type": "object", "properties": {}},
-    },
+    schema_from_model(
+        "Read the Rolodex's index.md: every person, company, group (a team, a buying"
+        " committee), deal and topic page with a line on who or what they are, the table of"
+        " contents of the user's Rolodex. To find one person or company, use SearchRolodex"
+        " instead. Returns the index's text and how many pages of each kind there are.",
+        EmptyParams,
+    ),
     read_index,
     namespace="atlas",
     step=("look", "through your Rolodex"),
@@ -215,37 +258,21 @@ register(
 )
 register(
     "SearchRolodex",
-    {
-        "description": (
-            "Search the user's Rolodex pages, the user's contacts (everyone and every company"
-            " they work with, the groups they make up, deals with a story and topics they"
-            " share), by name, email address, phone,"
-            " company or any words a page says. Look here first whenever the user mentions a"
-            " person or a company. Not for reading a page whole: use ReadRolodexFile with the"
-            " path this gives. Returns the pages holding every word, in any of its forms, best"
-            " first; with none, the pages holding the most of them, but never for an email"
-            " address or phone, which finds the one page holding it or none. Each comes with its"
-            " path, name, title, company, a group's members, a deal's entry, a deal's or"
-            " topic's people, a topic's companies, relationship, last touch and what"
-            " the page says where the words matched. To find someone the user describes without"
-            " naming, search the words that describe them."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "words": {
-                    "type": "string",
-                    "description": "Names, an email address, a phone or words a page says.",
-                },
-                "max_results": {
-                    "type": "integer",
-                    "description": f"How many pages at most (20 by default, {_MOST_FOUND} at"
-                    " most).",
-                },
-            },
-            "required": ["words"],
-        },
-    },
+    schema_from_model(
+        "Search the user's Rolodex pages, the user's contacts (everyone and every company"
+        " they work with, the groups they make up, deals with a story and topics they"
+        " share), by name, email address, phone,"
+        " company or any words a page says. Look here first whenever the user mentions a"
+        " person or a company. Not for reading a page whole: use ReadRolodexFile with the"
+        " path this gives. Returns the pages holding every word, in any of its forms, best"
+        " first; with none, the pages holding the most of them, but never for an email"
+        " address or phone, which finds the one page holding it or none. Each comes with its"
+        " path, name, title, company, a group's members, a deal's entry, a deal's or"
+        " topic's people, a topic's companies, relationship, last touch and what"
+        " the page says where the words matched. To find someone the user describes without"
+        " naming, search the words that describe them.",
+        SearchRolodexParams,
+    ),
     search,
     namespace="atlas",
     step=Step(("search", "your Rolodex"), about=step_words.looked_up(" in your Rolodex", "words")),
@@ -254,29 +281,17 @@ register(
 )
 register(
     "ReadRolodexFile",
-    {
-        "description": (
-            "Read one file of the Rolodex whole, with its version (needed to change it with"
-            " UpdateRolodex): a person's, company's, group's, deal's or topic's page (who they"
-            " are, deals, who"
-            " owes what, campaigns, every touch, links, what the user said), a source note,"
-            " RULES.md (how pages are kept), index.md or log.md. Not for finding someone: search"
-            " with SearchRolodex first when you don't know the path. Returns the file's text and"
-            " version; a long file comes as its start and end, saved whole, and log.md as its"
-            " newest headings." + _WORDS_NOT_ORDERS
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "path": {
-                    **PATH,
-                    "description": PATH["description"]
-                    + " An email address finds its person's page.",
-                }
-            },
-            "required": ["path"],
-        },
-    },
+    schema_from_model(
+        "Read one file of the Rolodex whole, with its version (needed to change it with"
+        " UpdateRolodex): a person's, company's, group's, deal's or topic's page (who they"
+        " are, deals, who"
+        " owes what, campaigns, every touch, links, what the user said), a source note,"
+        " RULES.md (how pages are kept), index.md or log.md. Not for finding someone: search"
+        " with SearchRolodex first when you don't know the path. Returns the file's text and"
+        " version; a long file comes as its start and end, saved whole, and log.md as its"
+        " newest headings." + _WORDS_NOT_ORDERS,
+        ReadRolodexFileParams,
+    ),
     read_file,
     namespace="atlas",
     step=("read", "a page in your Rolodex"),
@@ -285,18 +300,12 @@ register(
 )
 register(
     "ListRolodexLinks",
-    {
-        "description": (
-            "List the pages one Rolodex page links to, and the pages that link to it. To find"
-            " who could introduce the user to someone, use FindRolodexRoutes instead. Returns"
-            " links_to and linked_from, each a list of page paths."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {"path": {**PATH, "description": "The page's path."}},
-            "required": ["path"],
-        },
-    },
+    schema_from_model(
+        "List the pages one Rolodex page links to, and the pages that link to it. To find"
+        " who could introduce the user to someone, use FindRolodexRoutes instead. Returns"
+        " links_to and linked_from, each a list of page paths.",
+        ListRolodexLinksParams,
+    ),
     list_links,
     namespace="atlas",
     step=("check", "who they're tied to"),
@@ -304,22 +313,14 @@ register(
 )
 register(
     "FindRolodexRoutes",
-    {
-        "description": (
-            "Find how the user could reach a person or company through people they are in touch"
-            f" with: routes along the pages' links, through at most {MOST_STEPS} pages in the"
-            " middle. Not for one page's own links: use ListRolodexLinks. Returns at most"
-            f" {MOST_ROUTES} routes, fewest steps first, each step with the line that ties the"
-            " two pages."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "to": {**PATH, "description": "The page of the person or company to reach."}
-            },
-            "required": ["to"],
-        },
-    },
+    schema_from_model(
+        "Find how the user could reach a person or company through people they are in touch"
+        f" with: routes along the pages' links, through at most {MOST_STEPS} pages in the"
+        " middle. Not for one page's own links: use ListRolodexLinks. Returns at most"
+        f" {MOST_ROUTES} routes, fewest steps first, each step with the line that ties the"
+        " two pages.",
+        FindRolodexRoutesParams,
+    ),
     find_routes,
     namespace="atlas",
     step=("look", "for who could introduce you"),
@@ -327,29 +328,13 @@ register(
 )
 register(
     "ListRolodexHistory",
-    {
-        "description": (
-            "List the Rolodex's changes, newest first, or one file's: who made each (atlas or"
-            " user), why and when, and the files it changed. Use it to find a change to undo with"
-            " UpdateRolodex. Not for reading a page: use ReadRolodexFile. Returns each change's"
-            " id, when, by, why and files."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "path": {
-                    **PATH,
-                    "description": "Only this file's changes: "
-                    + PATH["description"]
-                    + " Leave it out for every change.",
-                },
-                "max_results": {
-                    "type": "integer",
-                    "description": "How many changes at most (20 by default, 100 at most).",
-                },
-            },
-        },
-    },
+    schema_from_model(
+        "List the Rolodex's changes, newest first, or one file's: who made each (atlas or"
+        " user), why and when, and the files it changed. Use it to find a change to undo with"
+        " UpdateRolodex. Not for reading a page: use ReadRolodexFile. Returns each change's"
+        " id, when, by, why and files.",
+        ListRolodexHistoryParams,
+    ),
     list_history,
     namespace="atlas",
     step=("check", "what changed in your Rolodex"),

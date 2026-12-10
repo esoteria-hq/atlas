@@ -36,11 +36,11 @@ function newVersion(
   change: Partial<EmailDraft> = { body: ATLAS_VERSION },
 ): ApprovalCard {
   const now = engine.cards.get(PRICING_DRAFT.id);
-  if (!now?.email) throw new Error("This fixture must contain an email.");
+  if (now?.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
   const next = structuredClone(now);
   next.content_revision = (now.content_revision ?? 1) + 1;
   next.state_revision = (now.state_revision ?? 1) + 1;
-  next.email = { ...now.email, ...change };
+  next.body = { kind: "email.send", email: { ...now.body.email, ...change } };
   engine.cards.set(next.id, next);
   return next;
 }
@@ -118,7 +118,12 @@ it("make it shorter on unsent edits rewrites them, and shows the new version wai
   const page = await openWith(engine);
   await typeMine(page);
   engine.revisions.rewrite = (card) =>
-    card.email ? { ...card, email: { ...card.email, body: "My own words." } } : null;
+    card.body.kind === "email.send"
+      ? {
+          ...card,
+          body: { kind: "email.send", email: { ...card.body.email, body: "My own words." } },
+        }
+      : null;
 
   engine.reader.reads("make it shorter", { verb: "revise", words: "make it shorter" });
   await page.say("make it shorter");
@@ -135,8 +140,8 @@ it("make it shorter on unsent edits rewrites them, and shows the new version wai
 it("a file the user took off stays off where a newer version moves it; Atlas's new one goes", async () => {
   const engine = new FakeEngine();
   const draft = structuredClone(PRICING_DRAFT);
-  if (!draft.email) throw new Error("This fixture must contain an email.");
-  draft.email.attached = [
+  if (draft.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  draft.body.email.attached = [
     { name: "prices.csv", size: 12, source: "file" },
     { name: "terms.pdf", size: 40, source: "file" },
   ];
@@ -147,7 +152,7 @@ it("a file the user took off stays off where a newer version moves it; Atlas's n
   await page.user.click(card.getByRole("button", { name: "Take terms.pdf off this send" }));
 
   const next = newVersion(engine, {
-    attached: [{ name: "chart.png", size: 9, source: "file" }, ...draft.email.attached],
+    attached: [{ name: "chart.png", size: 9, source: "file" }, ...draft.body.email.attached],
   });
   engine.publish(draft.session_id, "approval.update", { card: next });
 
@@ -176,20 +181,22 @@ it("typing goes on while a newer version arrives: every word and the focus stay"
 
   const body = page.card.getByRole("textbox", { name: "Body" });
   expect(body).toHaveFocus();
-  expect(body).toHaveValue(`${PRICING_DRAFT.email?.body ?? ""} abc def`);
+  expect(body).toHaveValue(
+    `${PRICING_DRAFT.body.kind === "email.send" ? PRICING_DRAFT.body.email.body : ""} abc def`,
+  );
   expect(page.card.getByText("Atlas's subject")).toBeInTheDocument();
   await page.user.click(page.card.getByRole("button", { name: /^Send/ }));
   expect(engine.decisions[0]).toMatchObject({ expected_revision: next.content_revision });
   expect(engine.decisions[0]?.edits).toEqual({
-    body: `${PRICING_DRAFT.email?.body ?? ""} abc def`,
+    body: `${PRICING_DRAFT.body.kind === "email.send" ? PRICING_DRAFT.body.email.body : ""} abc def`,
   });
 });
 
 it("after a restart, a file taken off before a newer version moved it is still the one off", async () => {
   const engine = new FakeEngine();
   const draft = structuredClone(PRICING_DRAFT);
-  if (!draft.email) throw new Error("This fixture must contain an email.");
-  draft.email.attached = [
+  if (draft.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  draft.body.email.attached = [
     { name: "prices.csv", size: 12, source: "file" },
     { name: "terms.pdf", size: 40, source: "file" },
   ];
@@ -199,7 +206,7 @@ it("after a restart, a file taken off before a newer version moved it is still t
   let card = within(await screen.findByRole("region", { name: draft.summary }));
   await page.user.click(card.getByRole("button", { name: "Take terms.pdf off this send" }));
   const next = newVersion(engine, {
-    attached: [{ name: "chart.png", size: 9, source: "file" }, ...draft.email.attached],
+    attached: [{ name: "chart.png", size: 9, source: "file" }, ...draft.body.email.attached],
   });
   engine.publish(draft.session_id, "approval.update", { card: next });
   await card.findByText(/^Atlas updated this draft/);
@@ -296,8 +303,8 @@ const A3: CardFile = { name: "a.pdf", size: 3, source: "file" };
 
 async function twoAlike(engine: FakeEngine) {
   const draft = structuredClone(PRICING_DRAFT);
-  if (!draft.email) throw new Error("This fixture must contain an email.");
-  draft.email.attached = [A1, A2];
+  if (draft.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  draft.body.email.attached = [A1, A2];
   engine.cards.set(draft.id, draft);
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
@@ -338,11 +345,11 @@ it("a file taken off stays off when a newer version adds another of the same nam
 
 function moved(engine: FakeEngine, change: Partial<CalendarChange>): ApprovalCard {
   const now = engine.cards.get(INVITE.id);
-  if (!now?.calendar) throw new Error("This fixture must contain a meeting.");
+  if (now?.body.kind !== "calendar.change") throw new Error("This fixture must contain a meeting.");
   const next = structuredClone(now);
   next.content_revision = (now.content_revision ?? 1) + 1;
   next.state_revision = (now.state_revision ?? 1) + 1;
-  next.calendar = { ...now.calendar, ...change };
+  next.body = { kind: "calendar.change", calendar: { ...now.body.calendar, ...change } };
   engine.cards.set(next.id, next);
   return next;
 }
@@ -369,18 +376,20 @@ const DEAL: ApprovalCard = {
   id: "deal-1",
   kind: "crm.change",
   summary: "Change Acme pilot in HubSpot: stage to Contract sent, close date to 2026-11-30",
-  email: null,
-  crm: {
-    crm: "HubSpot",
-    kind: "deal",
-    record: "deal 18273645",
-    name: "Acme pilot",
-    changes: [
-      { field: "stage", label: "Stage", old: "Qualified", new: "Contract sent" },
-      { field: "close_date", label: "Close date", old: "", new: "2026-11-30" },
-    ],
-    note: null,
-    stages: ["Qualified", "Contract sent", "Closed won"],
+  body: {
+    kind: "crm.change",
+    crm: {
+      crm: "HubSpot",
+      kind: "deal",
+      record: "deal 18273645",
+      name: "Acme pilot",
+      changes: [
+        { field: "stage", label: "Stage", old: "Qualified", new: "Contract sent" },
+        { field: "close_date", label: "Close date", old: "", new: "2026-11-30" },
+      ],
+      note: null,
+      stages: ["Qualified", "Contract sent", "Closed won"],
+    },
   },
   yes_word: "Update",
 };
@@ -391,11 +400,17 @@ it("a CRM card updates cleanly in place when a newer version drops a field", asy
   expect(card.getByText("Close date")).toBeInTheDocument();
 
   const now = page.engine.cards.get(DEAL.id);
-  if (!now?.crm) throw new Error("This fixture must contain a CRM change.");
+  if (now?.body.kind !== "crm.change") throw new Error("This fixture must contain a CRM change.");
   const next = structuredClone(now);
   next.content_revision = 2;
   next.state_revision = 2;
-  next.crm = { ...now.crm, changes: now.crm.changes.filter(({ field }) => field === "stage") };
+  next.body = {
+    kind: "crm.change",
+    crm: {
+      ...now.body.crm,
+      changes: now.body.crm.changes.filter(({ field }) => field === "stage"),
+    },
+  };
   page.engine.cards.set(next.id, next);
   page.engine.publish(DEAL.session_id, "approval.update", { card: next });
 

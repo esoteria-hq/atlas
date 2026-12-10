@@ -109,7 +109,7 @@ def test_a_general_ask_for_more_is_offered_once_as_eager_and_only_the_yes_change
         assert (page["level"], page["preferences"]) == ("balanced", [MORE, PODCASTS])
         assert offer["heading"] == f'You asked me: "{MORE}" Bring you more, on Eager?'
         assert (offer["yes_word"], offer["no_word"]) == ("Set to Eager", "Not now")
-        assert offer["offer"] == {
+        assert offer["body"]["offer"] == {
             "offer": "set_eager",
             "said": offer["heading"],
             "changes": "level",

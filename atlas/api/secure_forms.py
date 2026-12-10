@@ -11,12 +11,6 @@ import sqlite3
 from collections.abc import Callable, Generator
 from typing import TYPE_CHECKING
 
-from atlas.api.contracts.registry_chat import (
-    SECURE_FORM_DISMISS,
-    SECURE_FORM_LIST,
-    SECURE_FORM_ON_SCREEN,
-    SECURE_FORM_SUBMIT,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.secure_forms import (
     SecureForm,
@@ -29,7 +23,7 @@ from atlas.api.contracts.secure_forms import (
     SecureFormResult,
     SecureFormSubmitParams,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.api.sign_in_answers import carry_on, waiting_on
 from atlas.approvals import secure_form_fills, secure_form_saves
@@ -326,8 +320,41 @@ def _computer(connection: RpcConnection) -> CloudComputer:
 
 
 SECURE_FORM_ANSWERS = (
-    answered_by(SECURE_FORM_LIST, list_forms),
-    answered_by(SECURE_FORM_SUBMIT, submit),
-    answered_by(SECURE_FORM_DISMISS, dismiss),
-    answered_by(SECURE_FORM_ON_SCREEN, on_screen),
+    rpc(
+        "secure_form.list",
+        list_forms,
+        (
+            "The chat's Secure Forms, oldest first, each under the reply whose RequestUserForm"
+            " step asked: waiting, filled, declined, done on the screen or ended. Never a"
+            " value."
+        ),
+    ),
+    rpc(
+        "secure_form.submit",
+        submit,
+        (
+            "The user's values for a waiting Secure Form, one per field: the engine holds them"
+            " in memory only, has the cloud computer type them into the page, and carries the"
+            " work on with a receipt per field. Never stored, logged or answered back. Refused"
+            " (invalid params) for a form no longer waiting or a value missing; unavailable,"
+            " the form still waiting, when the cloud computer couldn't fill it."
+        ),
+    ),
+    rpc(
+        "secure_form.dismiss",
+        dismiss,
+        (
+            "The user's Dismiss on a waiting Secure Form: declined, and the work carries on"
+            " without it. Refused (invalid params) for a form no longer waiting."
+        ),
+    ),
+    rpc(
+        "secure_form.on_screen",
+        on_screen,
+        (
+            "The user's Do it on the screen on a waiting Secure Form: the engine hands them the"
+            " cloud computer (as screen.take_over), and their Hand back with continue_session"
+            " carries the work on. Refused (invalid params) for a form no longer waiting."
+        ),
+    ),
 )

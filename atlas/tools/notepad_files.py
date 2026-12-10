@@ -29,8 +29,8 @@ _BAD_NAME = (
 
 def read_whole(context: ToolContext, page: notepad.Page) -> None:
     """Record that the task read all of `page` as it is now, so it may write over it."""
-    if context.task is not None:
-        notepad.record_read(context.database, context.task.id, page.name, page.revision)
+    if context.run_state.task is not None:
+        notepad.record_read(context.database, context.run_state.task.id, page.name, page.revision)
 
 
 def pages(context: ToolContext) -> dict[str, tuple[str, ...]]:
@@ -52,7 +52,7 @@ def write(context: ToolContext, path: str, content: str) -> str:
     shown = page_path(name)
     current = notepad.page(context.database, _owner(context), name)
     read = _last_read(context, name)
-    if current is not None and context.task is not None and read != current.revision:
+    if current is not None and context.run_state.task is not None and read != current.revision:
         why = (
             "this task hasn't read it"
             if read is None
@@ -120,7 +120,7 @@ def patch(context: ToolContext, path: str, old: str, new: str, *, every: bool) -
 def _written(
     context: ToolContext, name: str, text: str, before: notepad.Page | None, *, knew: bool
 ) -> notepad.Page | str:
-    task = context.task
+    task = context.run_state.task
     try:
         written = notepad.write(
             context.database,
@@ -133,7 +133,7 @@ def _written(
             source_refs=merged_sources(
                 [
                     before.source_refs if before else (),
-                    context.evidence_sources,
+                    context.run_state.evidence_sources,
                 ]
             ),
         )
@@ -148,7 +148,7 @@ def _written(
 
 
 def _last_read(context: ToolContext, name: str) -> int | None:
-    task = context.task
+    task = context.run_state.task
     return notepad.last_read(context.database, task.id, name) if task else None
 
 
@@ -168,9 +168,9 @@ def opened(context: ToolContext, path: str) -> notepad.Page | str:
 
 
 def _owner(context: ToolContext) -> str:
-    if context.task is None:
+    if context.run_state.task is None:
         return context.session_id
-    return tasks.root(context.database, context.task).session_id
+    return tasks.root(context.database, context.run_state.task).session_id
 
 
 def _name(path: str) -> str | None:

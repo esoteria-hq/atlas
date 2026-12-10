@@ -17,7 +17,7 @@ def keep(run: "RunContext", sent: SentMessage) -> None:
     reply's words, else (the answer a to-do reminder held, a stall notice) a private message of
     their own, with the coding jobs whose cards they show, so a reopened chat shows what the user
     saw."""
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     text = sent.content
     with transaction(run.connection):
         if task and not tasks.same_execution(run.connection, task):

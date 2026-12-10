@@ -26,6 +26,7 @@ from atlas.harness import (
     task_authority,
     task_endings,
 )
+from atlas.harness.audio_transport import audio_model_for, audio_transport_for
 from atlas.harness.auto_review_runs import RunReviews
 from atlas.harness.compression import Compressor
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver, RunControl
@@ -42,11 +43,14 @@ from atlas.harness.loop import RunContext, ToolAnswers, run_turns
 from atlas.harness.model_apis import GEMINI, api_of
 from atlas.harness.named_files import publish_named
 from atlas.harness.openai_transport import OpenAITransport, client_from_config
+from atlas.harness.own_model import TransportContext
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
 from atlas.harness.speaking import status_lined
+from atlas.harness.subagent_routing import TurnRouter
 from atlas.harness.titles import TitleListener, Titler
+from atlas.harness.video_composite import video_model_for, video_transport_for
 from atlas.harness.vision import Looker
 from atlas.harness.wall_clock import utc_now
 from atlas.memory.context import MEMORY_CHANGED
@@ -55,7 +59,6 @@ from atlas.one_off_tasks import OneOffTasks
 from atlas.pictures import Picture
 from atlas.store import (
     connect_cards,
-    model_keys,
     review_sources,
     run_kind,
     runs,
@@ -78,16 +81,19 @@ from atlas.tools.registry import (
     ActionReviewer,
     CardDesk,
     CloudComputerAccess,
+    DecisionContext,
     Delegator,
     DeviceLine,
     Lookups,
     ProviderAccess,
+    ServiceContext,
     ToolContext,
     Transcriber,
     WebSearch,
     capability_names,
     within_scope,
 )
+from atlas.tools.registry import RunContext as ToolRunContext
 
 type Clock = Callable[[], datetime]
 
@@ -138,48 +144,31 @@ class Agent:
         reviewer_openai: AsyncOpenAI | None = None,
         one_offs: OneOffTasks | None = None,
     ) -> None:
-        self.owner = uuid.uuid4().hex
-        self.one_offs = one_offs or OneOffTasks()
-        self._own_one_offs = one_offs is None
+        self.owner, self.one_offs = uuid.uuid4().hex, one_offs or OneOffTasks()
+        self._own_one_offs, self._restarting = one_offs is None, False
         self._messages = RunMessages(connection, self.owner)
         self._reviews = RunReviews(
             connection, auto_review.reviewer(reviewer_openai, connection, clock=clock)
         )
         self._controls: dict[str, RunControl] = {}
-        self._restarting = False
         self._delegations = Delegations(
-            connection,
-            self.run,
-            lambda: clock().timestamp(),
-            self.stop_descendants,
-            self.steer,
+            connection, self.run, lambda: clock().timestamp(), self.stop_descendants, self.steer
         )
-        self._connection = connection
-        self._providers = providers
-        self._devices = devices
-        self._cloud_computer = cloud_computer
-        self._web = web
-        self._transcriber = transcriber
-        self._blitz = blitz
-        self._after_run = after_run
-        self._turn_ended = turn_ended
-        self._routine_control = routine_control
-        self._inspect_action = inspect_action
-        self._card_desk = card_desk
-        self._prepare_review = prepare_review
-        self._language_model = language_model
-        self._clock = clock
-        self._tool_answers = tool_answers
+        self._connection, self._providers, self._devices = connection, providers, devices
+        self._cloud_computer, self._web, self._transcriber = cloud_computer, web, transcriber
+        self._blitz, self._after_run, self._turn_ended = blitz, after_run, turn_ended
+        self._routine_control, self._inspect_action = routine_control, inspect_action
+        self._card_desk, self._prepare_review = card_desk, prepare_review
+        self._language_model, self._clock, self._tool_answers = language_model, clock, tool_answers
         self._transport = OpenAITransport(
             openai, model=language_model.model, profile=profile, database=connection, clock=clock
         )
-        self._bg_transport = OpenAITransport(
+        self._routing = TurnRouter(
             openai,
-            model=language_model.model,
+            language_model=language_model,
             profile=profile,
             database=connection,
             clock=clock,
-            background=True,
         )
         self.atlas_key = self._transport.atlas_key
         self._openai, self._profile = openai, profile
@@ -233,8 +222,8 @@ class Agent:
         checked = await within_scope(name, arguments, self._tool_context(task, RunControl()))
         if isinstance(checked, str):
             return checked
-        assert checked.authority_guard is not None
-        return checked.authority_guard
+        assert checked.decision.authority_guard is not None
+        return checked.decision.authority_guard
 
     async def read_app_act(
         self, words: str, shown: app_act_reading.Shown = app_act_reading.A_LIT_CARD
@@ -495,16 +484,27 @@ class Agent:
         tools, run = frozen_prompt.on_the_line(tools, catalog, self._tool_context(task, control))
         message_id, sent = pictures
         sent_pictures.remember(task.session_id, message_id, sent)
-        is_background = task.trigger not in {"chat", "compose"}
-        effort = (
-            (model_keys.effort(self._connection) or self._language_model.effort.run)
-            if not is_background
-            else self._language_model.effort.background_run
+        effort = self._routing.effort_for(task, model=model)
+
+        def fallback() -> OpenAITransport:
+            return self._routing.route(task, model=model, transport_for=self._transport_for)[1]
+
+        transport = (
+            video_transport_for(
+                task.subagent_type,
+                profile=self._profile,
+                database=self._connection,
+                clock=self._clock,
+                transcriber=self._transcriber,
+            )
+            or audio_transport_for(
+                task.subagent_type,
+                fallback,
+                transcriber=self._transcriber,
+                context=TransportContext(self._profile, self._connection, self._clock),
+            )
+            or fallback()
         )
-        use_bg = session_fork.uses_bg_transport(
-            self._connection, task, model, self._language_model.model
-        )
-        transport = self._bg_transport if use_bg else self._transport_for(model)
         return run_turns(
             RunContext(
                 self._connection,
@@ -548,28 +548,30 @@ class Agent:
                 clock=self._clock,
             ),
             self._connection,
-            providers=self._providers,
-            cloud_computer=self._cloud_computer,
-            web=self._web,
-            transcriber=self._transcriber,
-            blitz=self._blitz,
-            trigger=task.trigger,
             memory_writes="full"
             if run_kind.started_by_the_user(self._connection, task)
             else "heard",
-            look_at=self._looker.for_session(task.session_id),
             clock=self._clock,
-            stopped=control.stopped,
-            devices=self._devices,
-            coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
-            task=task,
-            delegate=self._delegations.invoke,
-            authorize=request_scope.check,
-            card_desk=self._card_desk,
-            prepare_review=self._prepare_review,
-            inspect_action=self._inspect,
-            routine_control=self._routine_control,
-            auto_review=self._reviews,
+            services=ServiceContext(
+                providers=self._providers,
+                cloud_computer=self._cloud_computer,
+                web=self._web,
+                transcriber=self._transcriber,
+                blitz=self._blitz,
+                look_at=self._looker.for_session(task.session_id),
+                devices=self._devices,
+                coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
+            ),
+            run_state=ToolRunContext(trigger=task.trigger, stopped=control.stopped, task=task),
+            decision=DecisionContext(
+                delegate=self._delegations.invoke,
+                authorize=request_scope.check,
+                card_desk=self._card_desk,
+                prepare_review=self._prepare_review,
+                inspect_action=self._inspect,
+                routine_control=self._routine_control,
+                auto_review=self._reviews,
+            ),
         )
 
     def _not_started(
@@ -775,26 +777,25 @@ class Agent:
 
     def _model_of(self, subagent_type: str | None) -> str:
         default = self._language_model.model
+        if (media := video_model_for(subagent_type) or audio_model_for(subagent_type)) is not None:
+            return media
         model = subagent_models().get(subagent_type, default) if subagent_type else default
         api = api_of(model)
         return model if api is GEMINI or api == api_of(default) or secret(api.key_name) else default
 
     def _transport_for(self, model: str) -> OpenAITransport:
         if model not in self._transports:
+            p, db, clk = self._profile, self._connection, self._clock
             if api_of(model) is GEMINI:
                 self._transports[model] = GeminiTransport(
-                    secret(GEMINI.key_name),
-                    model=model,
-                    profile=self._profile,
-                    database=self._connection,
-                    clock=self._clock,
+                    secret(GEMINI.key_name), model=model, profile=p, database=db, clock=clk
                 )
             else:
                 self._transports[model] = OpenAITransport(
                     client_from_config(model) or self._openai,
                     model=model,
-                    profile=self._profile,
-                    database=self._connection,
-                    clock=self._clock,
+                    profile=p,
+                    database=db,
+                    clock=clk,
                 )
         return self._transports[model]

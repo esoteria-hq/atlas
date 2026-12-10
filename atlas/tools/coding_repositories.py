@@ -96,7 +96,7 @@ async def repository(
             f"{{ git remote remove origin 2>/dev/null || true; }} && rm -f -- {bundle}",
             "check it out",
         )
-    task = context.task
+    task = context.run_state.task
     assert task is not None
     kept = JobRepository(
         job_id,

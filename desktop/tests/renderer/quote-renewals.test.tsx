@@ -16,7 +16,7 @@ const RENEWAL_CARD: ApprovalCard = {
   ...QUOTE_CARD,
   id: "quote-renewal",
   summary: "Renew Atlas mailboxes, 6 for 1 month",
-  quote: RENEWAL_QUOTE,
+  body: { kind: "sales.quote", quote: RENEWAL_QUOTE },
   yes_word: "Pay and renew",
 };
 
@@ -105,10 +105,13 @@ describe("a renewal Quote card", () => {
     await engineDoes(() => {
       const shown = engine.cards.get(RENEWAL_CARD.id);
       if (!shown) throw new Error("no renewal quote");
-      const withdrawn = {
+      const withdrawn: ApprovalCard = {
         ...shown,
-        status: "dismissed" as const,
-        problem: "Your Atlas mailboxes ended before this was paid.",
+        status: "dismissed",
+        lifecycle: {
+          status: "dismissed",
+          problem: "Your Atlas mailboxes ended before this was paid.",
+        },
       };
       engine.cards.set(shown.id, withdrawn);
       engine.publish(shown.session_id, "approval.update", { card: structuredClone(withdrawn) });
@@ -124,7 +127,7 @@ describe("a campaign Atlas runs from the Atlas mailboxes the rep already has", (
       ...QUOTE_CARD,
       id: "quote-owned",
       summary: "Find work emails, up to 200",
-      quote: OWNED_CAMPAIGN_QUOTE,
+      body: { kind: "sales.quote", quote: OWNED_CAMPAIGN_QUOTE },
     };
     await posted(new FakeEngine(), owned);
 

@@ -46,13 +46,13 @@ def _holds(frame: object, arguments: JsonObject) -> bool:
 def answered(context: ToolContext) -> list[tuple[str, JsonObject]]:
     """The task's app calls that answered, oldest first: each tool's name, as the step stored it,
     and what it said."""
-    if context.task is None:
+    if context.run_state.task is None:
         return []
     steps: list[tuple[str, JsonObject]] = []
     for name, output in context.database.execute(
         "SELECT name, output FROM task_steps WHERE task_id=? AND name IN"
         f" ({','.join('?' * len(_APP_STEPS))}) AND status='completed' ORDER BY rowid",
-        (context.task.id, *_APP_STEPS),
+        (context.run_state.task.id, *_APP_STEPS),
     ):
         try:
             said: object = json.loads(output or "")

@@ -6,7 +6,7 @@ import { type DocSummary, useDocuments } from "../../api/documents";
 import { isUrgentAlert, resultsOf, useExecutionCards } from "../../api/executions";
 import { useHomeResults, useResultsShown, useTodayRecords } from "../../api/home-results";
 import { needCounts, useNeeds } from "../../api/needs";
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import { useNavigator } from "../../store/nav";
 import { $target, dropRow, pickRow } from "../../store/voice";
 import { findingRead, foundToday, readFinding } from "../../store/found-today";
@@ -34,7 +34,7 @@ import { byWords, iconOf, isNoCardResult } from "../trail";
 type OutputLine =
   | { kind: "wrote"; at: number; doc: DocSummary }
   | { kind: "found"; at: number; work: ExecutionCard }
-  | { kind: "did"; at: number; record: TrailRecord };
+  | { kind: "did"; at: number; record: TrailEntry };
 
 const keyOf = (line: OutputLine) =>
   line.kind === "wrote"
@@ -72,12 +72,12 @@ export function HomeOutput() {
   const asking = findings.some((work) => work.id === leaving?.id) ? 1 : 0;
   const [opened, setOpened] = useState<string | null>(null);
   useEffect(() => (opened ? () => dropRow(opened) : undefined), [opened]);
-  const [reading, setReading] = useState<TrailRecord | null>(null);
+  const [reading, setReading] = useState<TrailEntry | null>(null);
   const noCard = (unseen.data ?? []).filter(
-    (record) => isNoCardResult(record) && record.link?.to !== "session" && !!record.at,
+    (record) => isNoCardResult(record) && record.display?.link?.to !== "session" && !!record.at,
   );
-  const isToday = (record: TrailRecord) => !!record.at && today(Date.parse(record.at));
-  const keepReading = (records: TrailRecord[]) =>
+  const isToday = (record: TrailEntry) => !!record.at && today(Date.parse(record.at));
+  const keepReading = (records: TrailEntry[]) =>
     reading && opened === `did:${reading.id}` && !records.some((r) => r.id === reading.id)
       ? [...records, reading]
       : records;
@@ -87,8 +87,8 @@ export function HomeOutput() {
     ...(todays.data ?? []).filter(
       (record) =>
         !unseenIds.has(record.id) &&
-        !!record.wentWithoutCard &&
-        record.link?.to !== "session" &&
+        !!record.flags?.wentWithoutCard &&
+        record.display?.link?.to !== "session" &&
         isToday(record),
     ),
   ];
@@ -99,7 +99,7 @@ export function HomeOutput() {
     (doc) =>
       doc.kind !== "document" &&
       today(Date.parse(doc.at)) &&
-      !(doc.taskId && carded.has(doc.taskId)),
+      !(doc.origin?.taskId && carded.has(doc.origin.taskId)),
   );
   const brief = wrote.find((doc) => doc.kind === "morning" && !doc.readAt);
   const lines: OutputLine[] = [
@@ -256,7 +256,7 @@ function Wrote({ doc, onOpen }: { doc: DocSummary; onOpen: () => void }) {
   );
 }
 
-function resultSeen(record: TrailRecord): readonly SeenCard[] {
+function resultSeen(record: TrailEntry): readonly SeenCard[] {
   const id = record.id.startsWith(CARD_RECORD) ? record.id.slice(CARD_RECORD.length) : "";
   return id ? [{ card_id: id, card: "approval" }] : [];
 }
@@ -270,7 +270,7 @@ function Did({
   onToggle,
 }: {
   rowKey: string;
-  record: TrailRecord;
+  record: TrailEntry;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -281,22 +281,28 @@ function Did({
     <HomeRow
       icon={iconOf(record)}
       title={
-        record.unseen ? record.text : <span className="font-normal text-ink-2">{record.text}</span>
+        record.flags?.unseen ? (
+          record.text
+        ) : (
+          <span className="font-normal text-ink-2">{record.text}</span>
+        )
       }
-      line={ownWordsMarked(byWords(record.by)) || undefined}
+      line={ownWordsMarked(byWords(record.attribution?.by)) || undefined}
       end={
         <>
           {at && <RowTime at={at} shown={open} />}
           <CategoryTag
             figureOnly={!open}
-            financial={record.financial}
-            worth={typeof record.worth === "object" ? record.worth : undefined}
+            {...(record.value?.financial !== undefined
+              ? { financial: record.value.financial }
+              : {})}
+            {...(typeof record.value?.worth === "object" ? { worth: record.value.worth } : {})}
           />
         </>
       }
-      label={newName(record.text, !!record.unseen)}
+      label={newName(record.text, !!record.flags?.unseen)}
       expanded={open}
-      description={["Did", byWords(record.by), at].filter(Boolean).join(", ")}
+      description={["Did", byWords(record.attribution?.by), at].filter(Boolean).join(", ")}
       onOpen={onToggle}
       listKey={rowKey}
       card={rowKey}

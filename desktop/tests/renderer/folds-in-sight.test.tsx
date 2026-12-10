@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { ApprovalCard, CalendarChange, SlackMessage } from "../../src/contract/generated";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CONNECTORS_KEY, type Connector } from "../../src/renderer/api/connectors";
-import { type AtlasSources, SourcesContext } from "../../src/renderer/api/sources";
+import { EngineContext } from "../../src/renderer/api/engine-context";
+import type { EngineClient } from "../../src/shared/engine-client";
+import { installNullSources } from "./test-sources";
 import { CalendarShown } from "../../src/renderer/app/approvals/CalendarCard";
 import { FinanceShown, PurchaseShown } from "../../src/renderer/app/approvals/FinanceCard";
 import { AppActionShown, CostInPlace } from "../../src/renderer/app/approvals/CostCard";
@@ -22,13 +24,14 @@ const folded = (label: string) => {
   return !!field && !!field.closest("[hidden]");
 };
 
-const NO_READS = new Proxy({}, { get: () => async () => null }) as AtlasSources;
+const NO_READS = {} as EngineClient;
+installNullSources(NO_READS);
 const draw = (face: ReactElement) => {
   const client = new QueryClient();
   if (connectors.now) client.setQueryData(CONNECTORS_KEY, { connectors: connectors.now });
   return render(
     <QueryClientProvider client={client}>
-      <SourcesContext value={NO_READS}>{face}</SourcesContext>
+      <EngineContext value={NO_READS}>{face}</EngineContext>
     </QueryClientProvider>,
   );
 };
@@ -149,11 +152,20 @@ const SLACK = {
   kind: "slack.send",
   account: "dana@northwind.io",
   heading: "Reply in #deals",
-  slack: MESSAGE,
+  body: { kind: "slack.send", slack: MESSAGE },
 } as ApprovalCard;
 
-const slack = (id: string, status: Connector["status"]): Connector =>
-  ({ id, connector: "slack", name: "Slack", status, account: `${id}@x in W` }) as Connector;
+const slack = (id: string, status: Connector["status"]): Connector => ({
+  id,
+  name: "Slack",
+  monogram: "SL",
+  shelf: "chat",
+  what: "",
+  reads: "",
+  status,
+  connect: null,
+  identity: { connector: "slack", account: `${id}@x in W` },
+});
 
 const drawSlack = () =>
   draw(<SlackShown card={SLACK} slack={MESSAGE} off={{ takenOff: [], takeOff: null }} />);

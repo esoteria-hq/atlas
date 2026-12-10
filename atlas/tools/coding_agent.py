@@ -19,10 +19,12 @@ asked for the work."""
 import inspect
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import cast
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas import files_computer
-from atlas.coding_agent_kinds import KINDS, MAC, PI, PLACES, USERS, AcpHarness, UsersAgent
+from atlas.coding_agent_kinds import KINDS, MAC, PI, PLACES, USERS, AcpHarness, Place, UsersAgent
 from atlas.config_coding_agents import (
     agent_display_name,
     configured_acp_harnesses,
@@ -41,7 +43,15 @@ from atlas.tools.arguments import text
 from atlas.tools.coding_agent_choice import choose
 from atlas.tools.coding_agent_sign_in import sign_in
 from atlas.tools.computer_cards import APP
-from atlas.tools.registry import AsItRuns, Effects, InARun, JsonObject, ToolContext, register
+from atlas.tools.registry import (
+    AsItRuns,
+    Effects,
+    InARun,
+    JsonObject,
+    ToolContext,
+    parameters_from_model,
+    register,
+)
 from atlas.tools.tool_outcome import tool_error
 
 
@@ -53,19 +63,26 @@ async def coding_agent(args: JsonObject, context: ToolContext) -> str:
     return await answered if inspect.isawaitable(answered) else answered
 
 
-_ATTACHMENT: JsonObject = {
-    "anyOf": [
-        {"type": "string"},
-        {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
-        {
-            "type": "object",
-            "properties": {
-                key: file_sources.SHAPE["properties"][key]
-                for key in ("message_file_id", "published_id", "path")
-            },
-        },
-    ]
-}
+class CodingAttachmentUrlItem(BaseModel):
+    url: str
+
+
+class CodingAttachmentFileParams(BaseModel):
+    message_file_id: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["message_file_id"]["description"]),
+    )
+    published_id: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["published_id"]["description"]),
+    )
+    path: str | None = Field(
+        default=None,
+        description=str(file_sources.SHAPE["properties"]["path"]["description"]),
+    )
+
+
+type CodingAttachment = str | CodingAttachmentUrlItem | CodingAttachmentFileParams
 
 
 type Own = tuple[UsersAgent, ...]
@@ -338,121 +355,157 @@ _HOW_IT_WORKS: dict[UsersAgent, str] = {
         " sign-in first."
     ),
 }
-_PROPERTIES: JsonObject = {
-    "prompt": {
-        "type": "string",
-        "description": "The task for the coding agent. Required for launch and reply.",
-    },
-    "mode": {
-        "type": "string",
-        "enum": ["queue", "steer", "interrupt"],
-        "description": "For reply: queue (default) after its current turn, steer into"
+
+
+class CodingAgentParams(BaseModel):
+    action: Literal[
+        "launch",
+        "list",
+        "find_by_pr",
+        "models",
+        "repositories",
+        "projects",
+        "places",
+        "get",
+        "dump",
+        "watch",
+        "unwatch",
+        "reply",
+        "rename",
+        "cancel",
+        "archive",
+        "unarchive",
+        "delete",
+        "list_artifacts",
+        "publish_repository",
+        "choose",
+        "sign_in",
+    ] = Field(description="What to do.")
+    prompt: str | None = Field(
+        default=None,
+        description="The task for the coding agent. Required for launch and reply.",
+    )
+    mode: Literal["queue", "steer", "interrupt"] | None = Field(
+        default=None,
+        description="For reply: queue (default) after its current turn, steer into"
         " its running turn at its next step, or interrupt its running turn now (only"
         " when the user asks to stop, cancel, or restart its current work).",
-    },
-    "interrupt": {
-        "type": "boolean",
-        "description": "Legacy for reply: true is mode interrupt.",
-    },
-    "images": {
-        "type": "array",
-        "items": _ATTACHMENT,
-        "description": "Optional for launch and reply: images the coding agent needs to"
+    )
+    interrupt: bool | None = Field(
+        default=None,
+        description="Legacy for reply: true is mode interrupt.",
+    )
+    images: list[CodingAttachment] | None = Field(
+        default=None,
+        description="Optional for launch and reply: images the coding agent needs to"
         " see (a screenshot, mock, or chart), as files on the cloud computer (absolute"
         " paths or file:// URLs under /data/home, or ~/…), or {{message_file_id}} for one"
         " the user sent in this chat, copied over for it. It sees them as images, so"
         " never paste one as markdown in the prompt. A non-image file goes in files.",
-    },
-    "files": {
-        "type": "array",
-        "items": _ATTACHMENT,
-        "description": "Optional for launch and reply: files the coding agent should work"
+    )
+    files: list[CodingAttachment] | None = Field(
+        default=None,
+        description="Optional for launch and reply: files the coding agent should work"
         " from (a spec, dataset, log, config, archive, or recording), as files on the"
         " cloud computer or files the user sent in this chat, like images. Each is saved"
         " under uploads/ in its repository and its path listed in its prompt. Documents"
         " and text files up to 25 MB each, videos up to 15 MB, 46 MB per call with"
         " images; .env-style files are refused.",
-    },
-    "repo": {
-        "type": "string",
-        "description": "For launch, unless folder or new_repo: a GitHub Repository the user"
+    )
+    repo: str | None = Field(
+        default=None,
+        description="For launch, unless folder or new_repo: a GitHub Repository the user"
         " picked for Atlas, as owner/name (acme/site); on a {computer}, also one a Project folder's"
         " origin names. Any other is refused.",
-    },
-    "folder": {
-        "type": "string",
-        "description": "For launch on a {computer} (where: mac), unless repo or new_repo: a Project"
+    )
+    folder: str | None = Field(
+        default=None,
+        description="For launch on a {computer} (where: mac), unless repo or new_repo: a Project"
         " folder's path as projects gives it (~/code/billing). The job works in a side copy of"
         " it.",
-    },
-    "new_repo": {
-        "type": "boolean",
-        "description": "Start a new project from scratch, in a repository of its own"
+    )
+    new_repo: bool | None = Field(
+        default=None,
+        description="Start a new project from scratch, in a repository of its own"
         " that isn't on GitHub until the user asks to publish it (publish_repository)."
         + _STAYS_ON_A_MAC
         + " Prefer this for greenfield requests when the user has not named an existing"
         ' repo. Pass true as a JSON boolean, not the string "true".',
-    },
-    "starting_ref": {
-        "type": "string",
-        "description": "Optional for launch: the Repository's or Project folder's branch the"
+    )
+    starting_ref: str | None = Field(
+        default=None,
+        description="Optional for launch: the Repository's or Project folder's branch the"
         " job starts from and its pull request goes back to; when omitted, the Repository's"
         " default branch, or the Project folder's current commit.",
-    },
-    "draft": {
-        "type": "boolean",
-        "description": "Open the job's pull request as a draft: when the user asks for"
+    )
+    draft: bool | None = Field(
+        default=None,
+        description="Open the job's pull request as a draft: when the user asks for"
         " one, or the skill guiding the work says so (a prototype, or the user's saved"
         " review norms).",
-    },
-    "title": {
-        "type": "string",
-        "description": "Title for the coding job, used verbatim: optional for launch,"
+    )
+    title: str | None = Field(
+        default=None,
+        description="Title for the coding job, used verbatim: optional for launch,"
         " required for rename.",
-    },
-    "secret_names": {
-        "type": "array",
-        "items": {"type": "string"},
-        "description": "Optional for launch: names of the user's saved secrets to set on"
+    )
+    secret_names: list[str] | None = Field(
+        default=None,
+        description="Optional for launch: names of the user's saved secrets to set on"
         " the job as environment variables for all its runs. Names only, never values.",
-    },
-    "job_id": {
-        "type": "string",
-        "description": "The coding job's id, from launch or list. Required for every"
+    )
+    job_id: str | None = Field(
+        default=None,
+        description="The coding job's id, from launch or list. Required for every"
         " action on one job.",
-    },
-    "scope": {
-        "type": "string",
-        "enum": ["launched", "all"],
-        "description": "For list: launched (this chat's, the default) or all.",
-    },
-    "include_archived": {
-        "type": "boolean",
-        "description": "For list: include archived jobs.",
-    },
-    "limit": {"type": "integer", "description": "For list: at most this many (20)."},
-    "pr_url": {"type": "string", "description": "For find_by_pr: the pull request."},
-    "search": {"type": "string", "description": "For repositories: a name filter."},
-    "cursor": {
-        "type": "string",
-        "description": "For repositories: the next page, from the last result.",
-    },
-    "confirm": {
-        "type": "boolean",
-        "description": "true only after the user's explicit yes: delete and"
+    )
+    scope: Literal["launched", "all"] | None = Field(
+        default=None,
+        description="For list: launched (this chat's, the default) or all.",
+    )
+    include_archived: bool | None = Field(
+        default=None,
+        description="For list: include archived jobs.",
+    )
+    limit: int | None = Field(default=None, description="For list: at most this many (20).")
+    pr_url: str | None = Field(default=None, description="For find_by_pr: the pull request.")
+    search: str | None = Field(default=None, description="For repositories: a name filter.")
+    cursor: str | None = Field(
+        default=None,
+        description="For repositories: the next page, from the last result.",
+    )
+    confirm: bool | None = Field(
+        default=None,
+        description="true only after the user's explicit yes: delete and"
         " publish_repository after their answer in a question card, watch to adopt a"
         " job, and acting on a job this chat didn't launch.",
-    },
-    "repo_name": {
-        "type": "string",
-        "description": "For publish_repository: the name the user picked.",
-    },
-    "visibility": {
-        "type": "string",
-        "enum": ["private"],
-        "description": "For publish_repository: private, as every new project is made.",
-    },
-}
+    )
+    repo_name: str | None = Field(
+        default=None,
+        description="For publish_repository: the name the user picked.",
+    )
+    visibility: Literal["private"] | None = Field(
+        default=None,
+        description="For publish_repository: private, as every new project is made.",
+    )
+    model: str | None = Field(
+        default=None,
+        description="Optional for launch, only when the user explicitly asked for a"
+        " model: one models lists for the coding agent.",
+    )
+    default: bool | None = Field(
+        default=None,
+        description="For choose: make agent the coding agent of every job that names none.",
+    )
+    # No enum: a call naming one switched off gets the tool's own words, not a schema error.
+    agent: str | None = Field(default=None, description="Which coding agent does the job.")
+    where: Place | None = Field(
+        default=None,
+        description="Where the job runs: the cloud computer (the default when there is"
+        " one), or a {computer} of the user's only when the user asks for it, for any coding"
+        " agent. For non-Atlas coding agents, only when the user says where it runs (their answer"
+        " when asked, or a change): it is remembered for later jobs.",
+    )
 
 
 def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
@@ -471,41 +524,22 @@ def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
         f", or the user's own {' or '.join(own)}, only when the user names it" if own else ""
     )
     sample = KINDS[own[0]].name if own else (acp[0].name if acp else KINDS[PI].name)
-    for_their_own: JsonObject = {
-        "model": {
-            "type": "string",
-            "description": "Optional for launch, only when the user explicitly asked for a"
-            " model: one models lists for the coding agent.",
-        },
-        "default": {
-            "type": "boolean",
-            "description": "For choose: make agent the coding agent of every job that names"
-            f' none, only when the user says so ("always use {sample}").',
-        },
-    }
     agent = (
         f"Which coding agent does the job: atlas (Atlas's coding agent), {open_desc}"
         f"{closed_desc}. Omitted: the user's default (Atlas's coding agent unless they chose"
         " another in Settings or with choose). For choose and models, the coding agent it is about."
     )
-    where = (
-        " For non-Atlas coding agents, only when the user says where it runs (their answer"
-        " when asked, or a change): it is remembered for later jobs."
+    parameters = parameters_from_model(CodingAgentParams)
+    props = cast(dict[str, JsonObject], parameters["properties"])
+    props["action"]["enum"] = list(actions)
+    props["default"]["description"] = (
+        "For choose: make agent the coding agent of every job that names"
+        f' none, only when the user says so ("always use {sample}").'
     )
-    properties: dict[str, JsonObject] = {
-        "action": {"type": "string", "enum": list(actions), "description": "What to do."},
-        **cast(dict[str, JsonObject], _PROPERTIES),
-        **cast(dict[str, JsonObject], for_their_own),
-        # No enum: a call naming one switched off gets the tool's own words, not a schema error.
-        "agent": {"type": "string", "description": agent},
-        "where": {
-            "type": "string",
-            "enum": list(PLACES),
-            "description": "Where the job runs: the cloud computer (the default when there is"
-            " one), or a {computer} of the user's only when the user asks for it, for any coding"
-            " agent." + where,
-        },
-    }
+    props["agent"]["description"] = agent
+    props["where"]["enum"] = list(PLACES)
+    for shape in props.values():
+        shape["description"] = str(shape["description"]).format(computer=computer)
     description = (
         _ABOUT.format(computer=computer)
         + listed
@@ -513,17 +547,7 @@ def _schema(own: Own, acp: tuple[AcpHarness, ...] = ()) -> JsonObject:
         + _WHERE_JOBS_RUN.format(computer=computer)
         + "".join(_HOW_IT_WORKS[each].format(computer=computer) for each in own)
     )
-    return {
-        "description": description,
-        "parameters": {
-            "type": "object",
-            "properties": {
-                name: {**shape, "description": str(shape["description"]).format(computer=computer)}
-                for name, shape in properties.items()
-            },
-            "required": ["action"],
-        },
-    }
+    return {"description": description, "parameters": parameters}
 
 
 def _said(action: Action, own: Own, acp: tuple[AcpHarness, ...], computer: str) -> str:

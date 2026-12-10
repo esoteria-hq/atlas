@@ -142,8 +142,8 @@ def parallel_safe(name: str, args: JsonObject) -> bool:
     tool = declarations.declared_now(name)
     if tool is None or changes_something(name):
         return False
-    effects = tool.effects
-    counts = tool.in_a_run
+    effects = tool.governance.effects
+    counts = tool.lifecycle.in_a_run
     if effects.only_reads is not None and not effects.only_reads(args):
         return False
     if effects.open_items is not None and effects.open_items(args, None):
@@ -157,11 +157,11 @@ def parallel_safe(name: str, args: JsonObject) -> bool:
         or holds(counts.keeps_records, args)
     ):
         return False
-    if tool.ends_run is not False or tool.waits_on is not None:
+    if tool.lifecycle.ends_run is not False or tool.lifecycle.waits_on is not None:
         return False
-    if tool.screen is not None or tool.device == "cloud computer":
+    if tool.presentation.screen is not None or tool.governance.device == "cloud computer":
         return False
-    if tool.makes_file and name != "WebFetch":
+    if tool.governance.makes_file and name != "WebFetch":
         return False
     if effects.auto_review is not None and not (
         isinstance(effects.auto_review, AsItRuns)
@@ -177,11 +177,12 @@ def parallel_safe(name: str, args: JsonObject) -> bool:
     ):
         return False
     if name in DRIVES_THE_USERS_COMPUTER or (
-        isinstance(tool.needs, OnTheMac) and tool.needs.connector in _SEQUENTIAL_MAC_CONNECTORS
+        isinstance(tool.connector.needs, OnTheMac)
+        and tool.connector.needs.connector in _SEQUENTIAL_MAC_CONNECTORS
     ):
         return False
-    if name in ATLAS_LOOKUPS and tool.spends_credits:
+    if name in ATLAS_LOOKUPS and tool.governance.spends_credits:
         return False
-    if tool.step.words[0] not in _READ_STEP_VERBS:
+    if tool.presentation.step.words[0] not in _READ_STEP_VERBS:
         return False
     return name not in _SEQUENTIAL_READS

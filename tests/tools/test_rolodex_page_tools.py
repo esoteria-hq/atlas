@@ -50,7 +50,7 @@ def allowed(fake_openai: FakeOpenAI, rpc: Rpc, held: Json) -> Json:
     rpc.call("approval.decide", {"approval_id": held["approval_id"], "decision": "approve"})
     card = updates_until_settled(rpc)[-1]
     rpc.settle_review_turns()
-    return json.loads(card["action_result"])
+    return json.loads(card["body"]["action_result"])
 
 
 def test_a_page_written_in_chat_reads_back_with_its_version(

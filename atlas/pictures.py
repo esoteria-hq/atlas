@@ -61,6 +61,17 @@ YOUTUBE_LINK = "video/x-youtube-link"
 
 
 @dataclass(frozen=True)
+class VideoSegment:
+    """Optional time-bounded slice and resolution hint carried alongside a video attachment."""
+
+    start_seconds: float | None = None
+    end_seconds: float | None = None
+    fps: float | None = None
+    duration_seconds: float | None = None
+    low_resolution: bool = False
+
+
+@dataclass(frozen=True)
 class Picture:
     """A picture for the model, sent with a user message on one run only or shown in a look;
     never stored."""
@@ -68,6 +79,8 @@ class Picture:
     media_type: str
     # Base64 of the picture's bytes, as a request carries them.
     data: str
+    # Optional timing and resolution controls for long-video playback (Gemini).
+    video: VideoSegment | None = None
 
 
 def for_model(content: bytes | str) -> Picture:

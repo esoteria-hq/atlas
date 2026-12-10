@@ -50,7 +50,7 @@ async def carry_out(decision: CardDecision, proposed: str, context: ToolContext)
             approvals_store.move_to_session(context.database, decision.card.id, decision.session_id)
             return decision.output
         case Repeats(of=Card() as repeated, withdraws=Withdraws(card=card, unseen=True)):
-            task = context.task
+            task = context.run_state.task
             with transaction(context.database):
                 _forget_unseen(card, context)
                 sends_not_made_again.keep(
@@ -121,7 +121,7 @@ async def _stacked(answer: GoesNow | Refused, context: ToolContext) -> str:
 
 
 async def _goes(decision: GoesNow, context: ToolContext) -> Card:
-    task = context.task
+    task = context.run_state.task
     assert task is not None
     card = decision.card
     with transaction(context.database):
@@ -147,12 +147,12 @@ async def _withdraw(withdrawn: Withdraws, context: ToolContext) -> None:
         approvals_store.forget_unseen(context.database, current.id)
         return
     dismissed = approvals.dismiss(context.database, withdrawn.card.id, now=now, by=None)
-    if isinstance(context.providers, Providers):
+    if isinstance(context.services.providers, Providers):
         await approvals.release(
             dismissed,
             Using(
                 context.database,
-                context.providers,
+                context.services.providers,
                 context.clock,
                 cloud_computer=computer_client(context),
             ),

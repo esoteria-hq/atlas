@@ -4,8 +4,10 @@ The Round's work never runs these tools
 (docs/adr/2026-11-18-the-round-never-reads-money-apps.md)."""
 
 import json
+from typing import Any
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.approvals import approvals, finance_cards
 from atlas.config import FINANCE_SWITCHES, finance_switched_on
@@ -20,7 +22,15 @@ from atlas.tools.arguments import text
 from atlas.tools.call_targets import NAMED_ACCOUNT, CallAction, Found, Target
 from atlas.tools.connected import acting, using
 from atlas.tools.proposed_cards import ProposedCard, proposes
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.saved import answered
 from atlas.tools.skill_guides import usage_guides
 
@@ -101,7 +111,7 @@ async def _actions(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(refused))
     if not reaches:
         return tool_error(NO_FINANCE)
-    kinds = {"read", "change"} if _CHANGE_TOOL in context.offered else {"read"}
+    kinds = {"read", "change"} if _CHANGE_TOOL in context.catalog.offered else {"read"}
     providers = list(dict.fromkeys(reach.connection.provider for reach in reaches))
     apps: list[JsonObject] = []
     actions: list[JsonObject] = []
@@ -167,7 +177,7 @@ async def _read(args: JsonObject, context: ToolContext) -> str:
         except httpx.HTTPError:
             problems.append({"account": account, "problem": f"{name} didn't answer."})
             continue
-        if context.task and context.task.toolset == "financial":
+        if context.run_state.task and context.run_state.task.toolset == "financial":
             record_source(
                 connection_id=reach.connection.id,
                 provider=reach.connection.provider,
@@ -215,7 +225,7 @@ async def _change(args: JsonObject, context: ToolContext) -> str:
     card = approvals.propose(
         context.database,
         session_id=context.session_id,
-        tool_call_id=context.tool_call_id,
+        tool_call_id=context.run_state.tool_call_id,
         reach=reach,
         account=account_name(reach),
         kind="finance.write",
@@ -285,28 +295,45 @@ def described_accounts(reaches: list[Reach]) -> str:
     )
 
 
-_APP = {
-    "type": "string",
-    "description": "The finance app, as ListFinanceActions names it, such as brex or mercury.",
-}
+_APP_DESCRIPTION = "The finance app, as ListFinanceActions names it, such as brex or mercury."
+
+
+class ListFinanceActionsParams(BaseModel):
+    app: str | None = Field(default=None, description="Only this app's actions.")
+    query: str | None = Field(default=None, description="What the user wants, in a few words.")
+
+
+class RunFinanceReadParams(BaseModel):
+    app: str = Field(description=_APP_DESCRIPTION)
+    account: str | None = Field(
+        default=None,
+        description="One account's address. Default: every account in the app.",
+    )
+    action_name: str = Field(alias="action", description="The action's name.")
+    arguments: dict[str, Any] | None = Field(
+        default=None, description="As the action's schema says."
+    )
+
+
+class ProposeFinanceChangeParams(BaseModel):
+    app: str = Field(description=_APP_DESCRIPTION)
+    account: str | None = Field(
+        default=None,
+        description="The account's address, when the user connected several.",
+    )
+    action_name: str = Field(alias="action", description="The change's name.")
+    arguments: dict[str, Any] = Field(description="As the action's schema says.")
+
 
 register(
     "ListFinanceActions",
-    {
-        "description": (
-            "List what Atlas can do in the user's connected finance apps (invoices and payments,"
-            " card spend, expenses, trips, accounts). Returns each app with its accounts, and"
-            " each action with its arguments' JSON schema. Then run a read with RunFinanceRead."
-            " Not for buying something with a card (RequestCardPurchase)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "app": {**_APP, "description": "Only this app's actions."},
-                "query": {"type": "string", "description": "What the user wants, in a few words."},
-            },
-        },
-    },
+    schema_from_model(
+        "List what Atlas can do in the user's connected finance apps (invoices and payments,"
+        " card spend, expenses, trips, accounts). Returns each app with its accounts, and"
+        " each action with its arguments' JSON schema. Then run a read with RunFinanceRead."
+        " Not for buying something with a card (RequestCardPurchase).",
+        ListFinanceActionsParams,
+    ),
     _actions,
     needs=Account("finance"),
     namespace="finance",
@@ -316,28 +343,14 @@ register(
 )
 register(
     "RunFinanceRead",
-    {
-        "description": (
-            "Run a read from ListFinanceActions in one of the user's finance apps, at once, on"
-            " every account the user connected there unless one is named. Returns each account's"
-            " answer, named; amounts come as amount_minor (the currency's minor units), currency"
-            " and a display string to quote. An account that failed is listed under problems: say"
-            " so. Not for a change (ProposeFinanceChange)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "app": _APP,
-                "account": {
-                    "type": "string",
-                    "description": "One account's address. Default: every account in the app.",
-                },
-                "action": {"type": "string", "description": "The action's name."},
-                "arguments": {"type": "object", "description": "As the action's schema says."},
-            },
-            "required": ["app", "action"],
-        },
-    },
+    schema_from_model(
+        "Run a read from ListFinanceActions in one of the user's finance apps, at once, on"
+        " every account the user connected there unless one is named. Returns each account's"
+        " answer, named; amounts come as amount_minor (the currency's minor units), currency"
+        " and a display string to quote. An account that failed is listed under problems: say"
+        " so. Not for a change (ProposeFinanceChange).",
+        RunFinanceReadParams,
+    ),
     _read,
     needs=Account("finance"),
     namespace="finance",
@@ -348,31 +361,17 @@ register(
 )
 register(
     "ProposeFinanceChange",
-    {
-        "description": (
-            "Propose one change from ListFinanceActions in one of the user's finance apps (an"
-            " invoice sent, a refund, a memo on a card expense). Every finance change waits for the"
-            " user: this only puts a Finance card in front of them, showing the account, the record"
-            " as it stands and the change, and nothing changes until they press its yes. Tell the"
-            " user the card is waiting; never say it was done. To change the card, propose a new"
-            " one. Atlas never moves money between bank accounts, and changes nothing in an app"
-            " whose actions are all reads. Returns the card's approval_id and any warnings. Not"
-            " for a read (RunFinanceRead) or a purchase with a card (RequestCardPurchase)."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "app": _APP,
-                "account": {
-                    "type": "string",
-                    "description": "The account's address, when the user connected several.",
-                },
-                "action": {"type": "string", "description": "The change's name."},
-                "arguments": {"type": "object", "description": "As the action's schema says."},
-            },
-            "required": ["app", "action", "arguments"],
-        },
-    },
+    schema_from_model(
+        "Propose one change from ListFinanceActions in one of the user's finance apps (an"
+        " invoice sent, a refund, a memo on a card expense). Every finance change waits for the"
+        " user: this only puts a Finance card in front of them, showing the account, the record"
+        " as it stands and the change, and nothing changes until they press its yes. Tell the"
+        " user the card is waiting; never say it was done. To change the card, propose a new"
+        " one. Atlas never moves money between bank accounts, and changes nothing in an app"
+        " whose actions are all reads. Returns the card's approval_id and any warnings. Not"
+        " for a read (RunFinanceRead) or a purchase with a card (RequestCardPurchase).",
+        ProposeFinanceChangeParams,
+    ),
     _change,
     needs=Account("finance"),
     namespace="finance",

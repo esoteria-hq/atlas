@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, cast
 from pydantic import BaseModel, SecretStr
 
 from atlas import paths
-from atlas.api.contracts.registry_sessions import REQUEST_STATUS
 from atlas.api.contracts.request_keys import (
     RUN_AGAIN_WHEN_UNKNOWN,
     Keyed,
@@ -27,7 +26,7 @@ from atlas.api.contracts.request_keys import (
     RequestStatusResult,
 )
 from atlas.api.contracts.rpc import RpcErrorBody, RpcErrorCode, RpcFailure, RpcSuccess
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.local_secrets import secret
 from atlas.store import answered_requests
 
@@ -309,4 +308,16 @@ async def status(connection: RpcConnection, params: RequestStatusParams) -> Requ
     return RequestStatusResult(outcome=accepted.outcome or "unknown")
 
 
-REQUEST_KEY_ANSWERS = (answered_by(REQUEST_STATUS, status),)
+REQUEST_KEY_ANSWERS = (
+    rpc(
+        "request.status",
+        status,
+        (
+            "After a dropped connection: did the request sent under this request key land?"
+            " Answered once it has its answer or never will (one still running is waited for):"
+            " done, it ran and answered with a result; refused, it was answered with a refusal;"
+            " unknown, accepted but cut off by a restart, so it may have happened and is never"
+            " run again; or not_received, and nothing of it will run."
+        ),
+    ),
+)

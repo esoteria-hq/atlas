@@ -34,23 +34,9 @@ const REPLY: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Slack reply to #acme-deal in Esoteria",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  browser: null,
-  finance: null,
-  purchase: null,
-  slack: MESSAGE,
-  crm: null,
-  note: null,
-  text_message: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
+  body: { kind: "slack.send", slack: MESSAGE },
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
@@ -62,19 +48,22 @@ const GROUP_DM: ApprovalCard = {
   ...REPLY,
   id: "card-2",
   summary: "Slack message to Priya Rao, Sam Lee in Esoteria",
-  slack: {
-    ...MESSAGE,
-    destination: {
-      channel_id: "G0MP2",
-      label: "Priya Rao, Sam Lee",
-      kind: "group_dm",
-      shared: false,
-      members: 3,
+  body: {
+    kind: "slack.send",
+    slack: {
+      ...MESSAGE,
+      destination: {
+        channel_id: "G0MP2",
+        label: "Priya Rao, Sam Lee",
+        kind: "group_dm",
+        shared: false,
+        members: 3,
+      },
+      thread: null,
+      text: "Thursday?",
+      markup: "Thursday?",
+      warnings: [],
     },
-    thread: null,
-    text: "Thursday?",
-    markup: "Thursday?",
-    warnings: [],
   },
 };
 
@@ -144,12 +133,15 @@ describe("the Slack card", () => {
   it("lists each file shared with the message beside its words edited in place", async () => {
     const withFiles: ApprovalCard = {
       ...REPLY,
-      slack: {
-        ...MESSAGE,
-        attached: [
-          { name: "Acme proposal.pdf", size: 248 * 1024, source: "published" },
-          { name: "Pricing, Q3.xlsx", size: null, source: "file" },
-        ],
+      body: {
+        kind: "slack.send",
+        slack: {
+          ...MESSAGE,
+          attached: [
+            { name: "Acme proposal.pdf", size: 248 * 1024, source: "published" },
+            { name: "Pricing, Q3.xlsx", size: null, source: "file" },
+          ],
+        },
       },
     };
     await proposed(new FakeEngine(), withFiles);
@@ -193,12 +185,15 @@ describe("the Slack card", () => {
   it("while editing, @here the message already had notifies everyone active", async () => {
     const here: ApprovalCard = {
       ...REPLY,
-      slack: {
-        ...MESSAGE,
-        destination: { ...MESSAGE.destination, shared: false },
-        text: "@here @channel Thursday works.",
-        markup: "<!here> <!channel> Thursday works.",
-        warnings: ["Notifies everyone in #acme-deal (42 people)"],
+      body: {
+        kind: "slack.send",
+        slack: {
+          ...MESSAGE,
+          destination: { ...MESSAGE.destination, shared: false },
+          text: "@here @channel Thursday works.",
+          markup: "<!here> <!channel> Thursday works.",
+          warnings: ["Notifies everyone in #acme-deal (42 people)"],
+        },
       },
     };
     const { user } = await proposed(new FakeEngine(), here);
@@ -321,7 +316,13 @@ describe("the Slack card", () => {
           },
           {
             kind: "approval",
-            card: { ...REPLY, session_id: "acme", status: "sent", edited: true, link: LINK },
+            card: {
+              ...REPLY,
+              session_id: "acme",
+              status: "sent",
+              lifecycle: { status: "sent", link: LINK },
+              edited: true,
+            },
           },
           { kind: "text", text: "It's waiting for your approval." },
         ],

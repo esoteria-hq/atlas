@@ -21,6 +21,7 @@ from atlas.store.db import connect
 from atlas.store.tasks import Task
 from atlas.tools.browser_fill import browser_fill
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext, ServiceContext
 from tests.api.cloud_computers import name_cloud_computer
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc, RpcError
@@ -408,7 +409,11 @@ def test_a_run_outside_the_users_chat_is_refused_a_vault_fill(
     )
     with closing(connect()) as database:
         context = ToolContext(
-            "s-1", MemoryStore(), database, trigger=trigger, task=task, cloud_computer=Unasked()
+            "s-1",
+            MemoryStore(),
+            database,
+            services=ServiceContext(cloud_computer=Unasked()),
+            run_state=RunContext(trigger=trigger, task=task),
         )
         refused = json.loads(asyncio.run(browser_fill({"fields": fields}, context)))
 

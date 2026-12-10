@@ -50,7 +50,7 @@ def test_a_rolodex_change_acts_but_a_heading_in_its_log_does_not() -> None:
 
 
 def test_what_keeps_a_promise_acts_and_makes_no_card_of_its_own() -> None:
-    keeping = registry.tools_where(lambda tool: tool.effects.made_or_sent)
+    keeping = registry.tools_where(lambda tool: tool.governance.effects.made_or_sent)
     assert keeping
     assert all(acts(name, {}) for name in keeping)
     assert not [name for name in keeping if makes_cards(name)]

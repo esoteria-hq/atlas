@@ -29,6 +29,7 @@ type ModelUse = Literal[
 ]
 # The user's own subscriptions a chat can run on: Claude through Claude Code, ChatGPT through Codex.
 type SubscriptionName = Literal["claude", "chatgpt"]
+type SubagentModelMode = Literal["subscription", "provider"]
 type ReasoningEffort = Literal["low", "medium", "high", "max"]
 type ModelPlan = Literal["atlas-key", "own-key"]
 # The program a subscription runs through on the engine's computer: not installed, installed but
@@ -109,6 +110,48 @@ class BackgroundModelView(BaseModel):
     notes: list[str]
 
 
+class SubagentInheritView(BaseModel):
+    """Interactive subagents inherit the active primary model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["inherit"] = "inherit"
+
+
+class SubagentSubscriptionView(BaseModel):
+    """Interactive subagents run a dedicated model on the active Claude or ChatGPT subscription."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["subscription"] = "subscription"
+    subscription: SubscriptionName
+    model: str
+    saved_at: float
+    effort: ReasoningEffort = "low"
+
+
+class SubagentProviderView(BaseModel):
+    """Interactive subagents run on a dedicated API provider or local model server. Never the
+    key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["provider"] = "provider"
+    provider: ModelProviderName
+    model: str
+    saved_at: float
+    refused: str | None = None
+    address: str | None = None
+    notes: list[str] = Field(default_factory=list)
+    effort: ReasoningEffort = "low"
+
+
+type SubagentModelView = Annotated[
+    SubagentInheritView | SubagentSubscriptionView | SubagentProviderView,
+    Field(discriminator="mode"),
+]
+
+
 # Each company that can get some of what Atlas reads: a model provider, or a service the engine
 # holds a key for.
 type RecipientName = Literal[
@@ -163,6 +206,7 @@ class ModelKeyView(BaseModel):
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
     background: BackgroundModelView | None = None
+    subagent: SubagentModelView = Field(default_factory=SubagentInheritView)
     effort: ReasoningEffort = "high"
     recipients: list[DataRecipient] = Field(
         description="Every company that can get what Atlas reads, the AI it runs on first; none"
@@ -205,6 +249,23 @@ class ModelKeySaveParams(Keyed):
     key: Annotated[SecretStr, Field(max_length=8192)] | None = SecretStr("")
     address: Annotated[str, Field(max_length=2048)] | None = None
     keep_subscription: bool = False
+
+
+class ModelKeySaveSubagentParams(Keyed):
+    """Save a dedicated model for interactive subagents: on the active Claude or ChatGPT
+    subscription (restricted to that subscription's own models) or on any API provider or local
+    model server (reusing the saved primary or subagent key when `key` is null and the provider
+    matches)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: SubagentModelMode
+    subscription: SubscriptionName | None = None
+    provider: ModelProviderName | None = None
+    model: Annotated[str, Field(min_length=1, max_length=4096)]
+    key: Annotated[SecretStr, Field(max_length=8192)] | None = None
+    address: Annotated[str, Field(max_length=2048)] | None = None
+    effort: ReasoningEffort | None = None
 
 
 class ModelKeyTestParams(BaseModel):

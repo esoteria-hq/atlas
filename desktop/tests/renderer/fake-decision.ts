@@ -193,7 +193,7 @@ export class FakeDecision {
         active_provider: target.id,
         active_model: chosenModel,
         active_label: `${target.name} · ${chosenModel}`,
-        base_url: target.is_local ? target.base_url : null,
+        base_url: target.is_local ? (target.base_url ?? null) : null,
       };
       answer(structuredClone(this.view));
     },
@@ -202,7 +202,7 @@ export class FakeDecision {
       const target = this.view.providers.find((p) => p.id === provider);
       if (!target) return refuse({ code: -32602, message: "Unknown provider." });
       target.key_from = null;
-      target.connected = target.reuses_language_key;
+      target.connected = target.reuses_language_key ?? false;
       if (this.view.active_provider === provider && !target.connected) {
         this.view = {
           ...this.view,

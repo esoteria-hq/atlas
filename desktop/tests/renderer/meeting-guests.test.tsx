@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard } from "../../src/contract/generated";
-import type { Meeting } from "../../src/renderer/api/meetings";
+import type { CalendarMeeting } from "../../src/renderer/api/meetings";
 import type { Person } from "../../src/renderer/api/people";
 import { FakeEngine } from "./fake-engine";
 import { FakeMeetings } from "./fake-meetings";
@@ -30,7 +30,7 @@ const MARCUS: Person = {
 const JORDAN = { name: "Jordan Avery", addresses: ["jordan@keel.com"] };
 const STRANGERS = Array.from({ length: 10 }, (_, i) => `guest${i + 1}@example.org`);
 
-const TOWN_HALL: Meeting = {
+const TOWN_HALL: CalendarMeeting = {
   id: "town-hall",
   title: "Partner town hall",
   start: at(14, 30).toISOString(),
@@ -45,7 +45,7 @@ const TOWN_HALL: Meeting = {
   organizer: "marcus@globex.com",
   brief: { state: "absent" },
 };
-const SMALL: Meeting = {
+const SMALL: CalendarMeeting = {
   ...TOWN_HALL,
   id: "pricing",
   title: "Pricing call",
@@ -77,13 +77,13 @@ function rolodex() {
   return engine;
 }
 
-const sources = (meetings: Meeting[]) => ({
+const sources = (meetings: CalendarMeeting[]) => ({
   ...new FakePeople([PRIYA, MARCUS]).sources,
   ...new FakeMeetings(meetings).sources,
   rep: async () => JORDAN,
 });
 
-async function openMeeting(meeting: Meeting) {
+async function openMeeting(meeting: CalendarMeeting) {
   const page = await openMainWindow({ engine: rolodex(), sources: sources([TOWN_HALL, SMALL]) });
   await railTo(page.user, "Calendar");
   const day = await screen.findByRole("complementary", { name: "The day" });
@@ -214,23 +214,9 @@ describe("an invite's card with many guests", () => {
     account: "jordan@keel.com",
     summary: "Invite the partners",
     status: "pending",
+    lifecycle: { status: "pending" },
     edited: false,
-    problem: null,
-    link: null,
-    email: null,
-    calendar: INVITE,
-    request: null,
-    slack: null,
-    crm: null,
-    note: null,
-    text_message: null,
-    spend: null,
-    app_action: null,
-    app_launch: null,
-    campaign: null,
-    browser: null,
-    finance: null,
-    purchase: null,
+    body: { kind: "calendar.change", calendar: INVITE },
     proposed_at: 1_791_558_000,
     click_only: false,
     yes_word: "Send",
@@ -265,7 +251,10 @@ describe("an invite's card with many guests", () => {
   it("a small invite still lists each guest's address", async () => {
     const { card } = await shown({
       ...CARD,
-      calendar: { ...INVITE, attendees: ["priya@acme.com", "guest1@example.org"] },
+      body: {
+        kind: "calendar.change",
+        calendar: { ...INVITE, attendees: ["priya@acme.com", "guest1@example.org"] },
+      },
     });
     expect(card).toHaveTextContent("Guests priya@acme.com, guest1@example.org");
     expect(within(card).queryByRole("button", { name: "See all" })).not.toBeInTheDocument();

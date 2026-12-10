@@ -30,7 +30,7 @@ async def run(
     historical: bool = False,
 ) -> dict[str, Any]:
     """Once reserved, a receipt survives failure or ownership loss; replay never repeats it."""
-    task = context.task
+    task = context.run_state.task
     if task is None:
         raise ValueError("An active task owns campaign work.")
     if not historical:
@@ -39,7 +39,7 @@ async def run(
         context.database,
         campaign,
         task,
-        context.instruction_revision,
+        context.run_state.instruction_revision,
         tool,
         arguments,
         needs,
@@ -53,7 +53,7 @@ async def run(
         )
     if reserved:
         reserved(receipt["operation_id"])
-    prior_guard = context.authority_guard
+    prior_guard = context.decision.authority_guard
 
     def guard() -> None:
         if prior_guard:
@@ -65,7 +65,7 @@ async def run(
                 context.database,
                 campaign,
                 task,
-                context.instruction_revision,
+                context.run_state.instruction_revision,
                 context.clock().timestamp(),
                 historical=historical,
             )
@@ -79,11 +79,11 @@ async def run(
 
     nested = replace(
         context,
-        tool_call_id=receipt["call_id"],
-        authority_guard=guard,
-        provider_connection_ids=frozenset({connection_id}),
+        run_state=replace(context.run_state, tool_call_id=receipt["call_id"]),
+        decision=replace(context.decision, authority_guard=guard),
+        action=replace(context.action, provider_connection_ids=frozenset({connection_id})),
     )
-    outcome = await dispatch(tool, json.dumps(arguments), nested, offered=context.offered)
+    outcome = await dispatch(tool, json.dumps(arguments), nested, offered=context.catalog.offered)
     output = outcome.output
     selected = find_connection(context.database, connection_id)
     if selected is not None and selected.atlas_supplied:

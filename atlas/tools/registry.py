@@ -27,6 +27,8 @@ from atlas.tools.action_decision.scope import within_scope as within_scope
 from atlas.tools.acts import acts as acts
 from atlas.tools.added_fields import card_words_of, offered_parameters, retry_of
 from atlas.tools.added_fields import without_quiet as without_quiet
+from atlas.tools.audio_parts import compact_if_large as compact_if_large
+from atlas.tools.audio_parts import transcribe_audio as transcribe_audio
 from atlas.tools.auto_review_calls import works_a_screen as works_a_screen
 from atlas.tools.card_arrival import arrived
 from atlas.tools.card_arrival import of_call as arrival_of
@@ -114,6 +116,7 @@ from atlas.tools.status_line import StatusKind as StatusKind
 from atlas.tools.status_line import read_status as read_status
 
 # What a tool call may use of its run, for the tools and the harness.
+from atlas.tools.subagent_types import AUDIO_TYPES as AUDIO_TYPES
 from atlas.tools.subagent_types import BACKGROUND_TYPES as BACKGROUND_TYPES
 from atlas.tools.subagent_types import MEDIA as MEDIA
 from atlas.tools.subagent_types import OFFERED_TYPES as OFFERED_TYPES
@@ -125,11 +128,14 @@ from atlas.tools.subagent_types import Manifest, manifests, readonly_manifest
 from atlas.tools.subagent_types import SubagentType as SubagentType
 from atlas.tools.subagent_types import offered_in as offered_in
 from atlas.tools.tool_context import REVIEW_FAILED as REVIEW_FAILED
+from atlas.tools.tool_context import ActionContext as ActionContext
 from atlas.tools.tool_context import ActionInspector as ActionInspector
 from atlas.tools.tool_context import ActionReviewer as ActionReviewer
 from atlas.tools.tool_context import Authorizer as Authorizer
 from atlas.tools.tool_context import AutoReviewer as AutoReviewer
 from atlas.tools.tool_context import CardDesk as CardDesk
+from atlas.tools.tool_context import CatalogContext as CatalogContext
+from atlas.tools.tool_context import DecisionContext as DecisionContext
 from atlas.tools.tool_context import Delegator as Delegator
 from atlas.tools.tool_context import DispatchedCall as DispatchedCall
 from atlas.tools.tool_context import Look as Look
@@ -139,6 +145,8 @@ from atlas.tools.tool_context import MemoryWrites as MemoryWrites
 from atlas.tools.tool_context import ReviewAnswer as ReviewAnswer
 from atlas.tools.tool_context import ReviewedCall as ReviewedCall
 from atlas.tools.tool_context import ReviewFailure as ReviewFailure
+from atlas.tools.tool_context import RunContext as RunContext
+from atlas.tools.tool_context import ServiceContext as ServiceContext
 from atlas.tools.tool_context import StepWaiting as StepWaiting
 from atlas.tools.tool_context import Targeted as Targeted
 from atlas.tools.tool_context import ToolContext as ToolContext
@@ -168,6 +176,10 @@ from atlas.tools.toolsets import SUBAGENT_TOOLS as SUBAGENT_TOOLS
 from atlas.tools.toolsets import USERS_APPS as USERS_APPS
 from atlas.tools.toolsets import drives_the_screen as drives_the_screen
 from atlas.tools.toolsets import tools_in as tools_in
+from atlas.tools.typed_tools import EmptyParams as EmptyParams
+from atlas.tools.typed_tools import parameters_from_model as parameters_from_model
+from atlas.tools.typed_tools import schema_from_model as schema_from_model
+from atlas.tools.typed_tools import typed_handler as typed_handler
 
 logger = logging.getLogger(__name__)
 
@@ -192,14 +204,16 @@ def serve_working_tools_by(served: ServedTools) -> None:
 def connectable(context: ToolContext | None, connector: str) -> bool | None:
     """Whether the user can connect `connector` from the Connectors page on this server
     (`ProviderAccess.connectable`); None when the run has no providers to ask."""
-    providers = context.providers if context else None
+    providers = context.services.providers if context else None
     return providers.connectable(connector) if providers is not None else None
 
 
 def switched_on_somewhere(context: ToolContext, connector: str) -> bool:
     """Whether a Device on the device line now has `connector` switched on
     (`DeviceLine.switched_on`); False when the run reaches no Devices."""
-    return context.devices is not None and bool(context.devices.switched_on(connector))
+    return context.services.devices is not None and bool(
+        context.services.devices.switched_on(connector)
+    )
 
 
 FILES_FOLDER_READS = frozenset(
@@ -236,25 +250,30 @@ def files_locked(devices: DeviceLine | None) -> list[str]:
 
 
 def _mac_away(name: str, context: ToolContext) -> str:
-    devices = context.devices
+    devices = context.services.devices
     if not isinstance(needs := needs_of(name), OnTheMac) or devices is None:
         return ""
     if not (why := devices.unreachable(needs.connector)):
         return ""
-    away = name in off_the_line((name,), context.devices, asked=True)
+    away = name in off_the_line((name,), context.services.devices, asked=True)
     return tool_error(why, **({"next": without_the_users_computer()} if away else {}))
 
 
 def _back_on_the_line(
     context: ToolContext, offered: frozenset[str]
 ) -> tuple[ToolContext, frozenset[str]]:
-    names = frozenset(tool["name"] for tool in context.left_out)
-    back = names - off_the_line(names, context.devices, asked=context.asked_by_the_user)
+    names = frozenset(tool["name"] for tool in context.catalog.left_out)
+    back = names - off_the_line(names, context.services.devices, asked=context.asked_by_the_user)
     if not back:
         return context, offered
-    tools = [tool for tool in context.left_out if tool["name"] in back]
-    catalog = [*context.tool_catalog, *tools]
-    return replace(context, tool_catalog=catalog, offered=context.offered | back), offered | back
+    tools = [tool for tool in context.catalog.left_out if tool["name"] in back]
+    catalog = [*context.catalog.tool_catalog, *tools]
+    return replace(
+        context,
+        catalog=replace(
+            context.catalog, tool_catalog=catalog, offered=context.catalog.offered | back
+        ),
+    ), offered | back
 
 
 def definitions(toolset: str, *, users_own: bool = False) -> list[JsonObject]:
@@ -264,7 +283,7 @@ def definitions(toolset: str, *, users_own: bool = False) -> list[JsonObject]:
         {
             "type": "function",
             "name": name,
-            "description": tool.effects.requested_action or schema["description"],
+            "description": tool.governance.effects.requested_action or schema["description"],
             "parameters": offered_parameters(name, schema, users_own=users_own),
             # Hermes's schemas leave parameters optional, which OpenAI's strict mode refuses.
             "strict": False,
@@ -276,9 +295,10 @@ def definitions(toolset: str, *, users_own: bool = False) -> list[JsonObject]:
 
 
 def _offered_schema(tool: Declaration, toolset: str, *, users_own: bool) -> JsonObject:
-    if tool.for_others is not None and not users_own:
-        return tool.for_others
-    return tool.in_toolset(toolset) if tool.in_toolset else tool.schema
+    exposure = tool.exposure
+    if exposure.for_others is not None and not users_own:
+        return exposure.for_others
+    return exposure.in_toolset(toolset) if exposure.in_toolset else tool.schema
 
 
 async def dispatch(
@@ -298,7 +318,7 @@ async def dispatch(
         if away := _mac_away(name, context):
             return outcome_of(away)
         visible = offered
-        if context.tool_catalog:
+        if context.catalog.tool_catalog:
             toolset = context.run.toolset
             visible = set(offered) & (BRIDGES | (defined(toolset) if toolset else DEFINED_ANYWHERE))
         available = ", ".join(sorted(visible))
@@ -328,9 +348,9 @@ async def dispatch(
         return outcome_of(tool_error(refused))
     if (refused := call_refusal(context, name)) is not None:
         return outcome_of(tool_error(refused, category="not_permitted"))
-    held = rolodex_held.of_run(context.database, context.task)
+    held = rolodex_held.of_run(context.database, context.run_state.task)
     try:
-        with held, capture_sources(name, context.tool_call_id):
+        with held, capture_sources(name, context.run_state.tool_call_id):
             outcome = await _dispatch_concrete(name, parsed, context, via_bridge=via_bridge)
             if outcome.parks:
                 return outcome
@@ -372,9 +392,9 @@ def _waits_on_other_work(
     name: str, parsed: JsonObject, result: JsonObject | None, context: ToolContext
 ) -> ToolOutcome | None:
     tool = declared_now(name)
-    if tool is None or context.task is None:
+    if tool is None or context.run_state.task is None:
         return None
-    effects = tool.effects
+    effects = tool.governance.effects
     named = (
         [item for item in effects.open_items(parsed, result) if item] if effects.open_items else []
     )
@@ -384,11 +404,11 @@ def _waits_on_other_work(
     now = context.clock().timestamp()
     reads = result is not None or bool(effects.only_reads and effects.only_reads(parsed))
     holder = open_item_runs.touch(
-        context.database, context.task, named, now=now, threads=threads, reads=reads
+        context.database, context.run_state.task, named, now=now, threads=threads, reads=reads
     )
     if holder is None:
         beside = open_item_runs.beside_a_waiting_card(
-            context.database, context.task, threads, now=now
+            context.database, context.run_state.task, threads, now=now
         )
         return (
             None
@@ -407,8 +427,8 @@ def _waits_on_other_work(
 def _threads_of(
     effects: Effects, parsed: JsonObject, context: ToolContext
 ) -> list[tuple[str, str]]:
-    connection = context.action_connection_id
-    found = context.target.found if context.target is not None else None
+    connection = context.action.action_connection_id
+    found = context.action.target.found if context.action.target is not None else None
     thread = effects.in_thread(parsed, found) if effects.in_thread and connection else None
     return [(connection, thread)] if connection and thread else []
 
@@ -461,7 +481,10 @@ async def _dispatch_concrete(
     if isinstance(arrival, str):
         return outcome_of(tool_error(arrival))
     asks_approval, parsed = retry_of(name, parsed)
-    context = replace(context, dispatched=DispatchedCall(name, parsed, asks_approval))
+    context = replace(
+        context,
+        decision=replace(context.decision, dispatched=DispatchedCall(name, parsed, asks_approval)),
+    )
     try:
         from atlas.tools.action_decision.before_a_call import decide_call
 
@@ -481,9 +504,9 @@ async def _dispatch_concrete(
                     return ran
                 output = ran
             case Held(context=held):
-                assert held.prepare_review is not None
+                assert held.decision.prepare_review is not None
                 with capture_proposal() as review:
-                    output = await held.prepare_review(name, parsed, held)
+                    output = await held.decision.prepare_review(name, parsed, held)
                 give_heading(held, heading)
                 applied = arrived(
                     context, arrival, await _with_its_card(review.proposal, output, held)
@@ -512,7 +535,7 @@ async def _run_now(
     context = decision.context
     preflight(name, parsed, context)
     read_guard = dispatch_guard(name, parsed, context)
-    context = replace(context, authority_guard=read_guard)
+    context = replace(context, decision=replace(context.decision, authority_guard=read_guard))
     with guarded(read_guard), capture_problems() as problems, capture_proposal() as said:
         output = _registered(name).handler(parsed, context)
         if inspect.isawaitable(output):
@@ -534,11 +557,11 @@ NO_CARD_DESK = "No requested-action executor is connected."
 async def _with_its_card(
     proposal: Proposal | None, output: str, context: ToolContext
 ) -> str | ToolOutcome:
-    if proposal is None or context.task is None:
+    if proposal is None or context.run_state.task is None:
         return output
-    if context.card_desk is None:
+    if context.decision.card_desk is None:
         return outcome_of(tool_error(NO_CARD_DESK))
-    return await context.card_desk.apply(proposal, output, context)
+    return await context.decision.card_desk.apply(proposal, output, context)
 
 
 def _registered(name: str) -> Declaration:
@@ -548,7 +571,7 @@ def _registered(name: str) -> Declaration:
 
 
 def _ends_run(name: str, parsed: JsonObject, ok: bool, output: str) -> bool:
-    ending = _registered(name).ends_run
+    ending = _registered(name).lifecycle.ends_run
     result = parse_arguments(output) or {}
     ends = ending(FinishedCall(parsed, result, ok)) if callable(ending) else ok and ending
     return ends or result.get("uncertain") is True
@@ -679,7 +702,7 @@ def call_guides(name: str, arguments: str, context: ToolContext) -> dict[str, st
 def _clone_refusal(context: ToolContext, name: str) -> str | None:
     """Enforce a clone Subagent's manifest at call time so its frozen tools stay byte-identical to
     the parent's for prompt-cache sharing while withholding forbidden tools deterministically."""
-    task = context.task
+    task = context.run_state.task
     if task is None or task.subagent_type != "clone":
         return None
     if name in (GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL):
@@ -700,7 +723,7 @@ def _clone_refusal(context: ToolContext, name: str) -> str | None:
 
 def _readonly_refusal(context: ToolContext, name: str) -> str | None:
     """Enforce a readonly run's manifest at call time, even for direct concrete calls."""
-    task = context.task
+    task = context.run_state.task
     if task is None or not task.readonly or task.subagent_type == "clone":
         return None
     if name in (GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL):
@@ -780,7 +803,7 @@ async def invoke_reviewed(name: str, arguments: JsonObject, context: ToolContext
     """Server-only execution of the exact stored sending card; model arguments grant no bypass."""
     from atlas.store.approvals import find_card
 
-    card = find_card(context.database, context.reviewed_card_id or "")
+    card = find_card(context.database, context.action.reviewed_card_id or "")
     if (
         card is None
         or card.status != "sending"

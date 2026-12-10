@@ -23,21 +23,23 @@ const POST: ApprovalCard = {
   yes_word: "Post",
   no_word: "Discard",
   proposed_at: Date.now() / 1000,
-  email: null,
-  slack: {
-    workspace: "Northwind",
-    workspace_address: "northwind.slack.com",
-    destination: {
-      channel_id: "C0DEALS",
-      label: "#deals",
-      kind: "channel",
-      shared: false,
-      members: 6,
+  body: {
+    kind: "slack.send",
+    slack: {
+      workspace: "Northwind",
+      workspace_address: "northwind.slack.com",
+      destination: {
+        channel_id: "C0DEALS",
+        label: "#deals",
+        kind: "channel",
+        shared: false,
+        members: 6,
+      },
+      thread: null,
+      text: "Acme pilot update: kickoff held.",
+      markup: "Acme pilot update: kickoff held.",
+      warnings: [],
     },
-    thread: null,
-    text: "Acme pilot update: kickoff held.",
-    markup: "Acme pilot update: kickoff held.",
-    warnings: [],
   },
 };
 

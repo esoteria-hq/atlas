@@ -60,7 +60,7 @@ def _shown_already(card_id: str) -> str:
 def offered(context: ToolContext) -> bool:
     """Whether this call's run can show info cards: a run that talks to the user through
     SendToUser, where its cards reach the user."""
-    return SEND_TO_USER in context.offered and not context.run.subagent
+    return SEND_TO_USER in context.catalog.offered and not context.run.subagent
 
 
 def headline(
@@ -80,7 +80,7 @@ def headline(
     return info_card_ids.register(
         context.database,
         session_id=context.session_id,
-        call_id=context.tool_call_id,
+        call_id=context.run_state.tool_call_id,
         card=shown,
         now=context.clock().timestamp(),
     )
@@ -148,7 +148,7 @@ def chosen(context: ToolContext, ids: Sequence[str]) -> list[Registered] | str:
 
 def show(context: ToolContext, ids: Sequence[str]) -> None:
     """Record that this SendToUser call showed the cards `ids`, in order."""
-    info_card_ids.show(context.database, context.session_id, ids, context.tool_call_id)
+    info_card_ids.show(context.database, context.session_id, ids, context.run_state.tool_call_id)
 
 
 def _lasts(context: ToolContext, call_id: str) -> bool:

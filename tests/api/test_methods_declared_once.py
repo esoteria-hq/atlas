@@ -7,10 +7,16 @@ from typing import Any
 import pytest
 
 from atlas.api.contracts.connection import PingParams, PingResult
-from atlas.api.contracts.registry import METHODS
 from atlas.api.contracts.registry_types import MethodContract, by_name
-from atlas.api.method_answers import MethodAnswer, answered_by, answered_by_name
-from atlas.api.ws import HANDLERS, RpcConnection
+from atlas.api.method_answers import (
+    MethodAnswer,
+    answered_by,
+    answered_by_name,
+    rpc,
+    rpc_handler,
+    rpc_of,
+)
+from atlas.api.ws import HANDLERS, METHODS, RpcConnection
 
 PING = MethodContract("ping", PingParams, PingResult, "Check the socket.")
 PONG = MethodContract("pong", PingParams, PingResult, "Check the socket back.")
@@ -29,7 +35,21 @@ def test_a_name_declared_twice_is_refused_naming_it() -> None:
     again = MethodContract("ping", PingParams, PingResult, "Check the socket again.")
     with pytest.raises(ValueError, match="'ping' is declared twice") as refused:
         by_name(PING, again)
-    assert "registry_<area>.py" in str(refused.value)  # it says where to look
+    assert "rpc(...)" in str(refused.value)  # it says where to look
+
+
+def test_rpc_and_rpc_handler_derive_contract_from_annotations() -> None:
+    answer = rpc("ping.derived", ping, "Derived ping.")
+    assert answer.method == MethodContract("ping.derived", PingParams, PingResult, "Derived ping.")
+
+    @rpc_handler("ping.decorated", "Decorated ping.")
+    async def decorated(_connection: RpcConnection, _params: PingParams) -> PingResult:
+        return PingResult()
+
+    attached = rpc_of(decorated)
+    assert attached.method == MethodContract(
+        "ping.decorated", PingParams, PingResult, "Decorated ping."
+    )
 
 
 def test_every_method_in_the_contract_has_its_handler_by_name() -> None:
@@ -44,7 +64,7 @@ def test_every_method_in_the_contract_has_its_handler_by_name() -> None:
             {"ping": PING},
             [answered_by(PING, ping), answered_by(PING, ping)],
             "answered twice: ping",
-            "Keep one answered_by",
+            "Keep one rpc(...)",
         ),
         (
             {"ping": PING, "pong": PONG},
@@ -56,13 +76,13 @@ def test_every_method_in_the_contract_has_its_handler_by_name() -> None:
             {"ping": PING},
             [answered_by(PING, ping), answered_by(PONG, ping)],
             "not in the contract: pong",
-            "registry_<area>.py",
+            "rpc(...)",
         ),
         (
             {"ping": PING},
             [answered_by(MethodContract("ping", PingParams, PingResult, "Stale."), ping)],
             "not in the contract: ping",
-            "registry_<area>.py",
+            "rpc(...)",
         ),
     ],
 )

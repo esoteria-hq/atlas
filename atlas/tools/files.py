@@ -4,10 +4,12 @@ scanned pages read by looking at them, `file_words`)."""
 import asyncio
 import hashlib
 import json
+from collections.abc import AsyncIterator
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, Literal
 
 import httpx
+from pydantic import BaseModel, Field
 
 from atlas.connections import file_sources, slack_files
 from atlas.connections.drive_placing import NotPlaced, place_noted, unplaced
@@ -21,12 +23,12 @@ from atlas.connections.files import (
     words_or_bytes,
 )
 from atlas.connections.reach import NO_SLACK, NotConnected, Reach, not_allowed
-from atlas.integrations import file_text, google, google_drive
+from atlas.integrations import deepgram, file_text, google, google_drive
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.integrations.file_types import FileItem
 from atlas.integrations.slack_files import FileLink, SlackFile, slack_file
 from atlas.source_refs import record_source
-from atlas.store import published_files
+from atlas.store import message_files, published_files
 from atlas.store.connections import PROVIDER_NAMES
 from atlas.store.published_files import PublishedFile
 from atlas.tools.action_cards import ActionCard, Line
@@ -38,7 +40,15 @@ from atlas.tools.drive_follow_ups import REMOVED, described, edited_in_place, re
 from atlas.tools.file_shape import file_bytes, named, said
 from atlas.tools.file_words import PAGES, FileWords, file_words
 from atlas.tools.mac_files import worded
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 from atlas.tools.saved import kept
 
 _NO_FILES = (
@@ -132,11 +142,36 @@ async def connected_file_read(args: JsonObject, context: ToolContext) -> str:
     return json.dumps({**where, **result, **shown.saved, "message": message}, ensure_ascii=False)
 
 
+async def _audio_chunks(data: bytes) -> AsyncIterator[bytes]:
+    for offset in range(0, len(data), message_files.CHUNK_BYTES):
+        yield data[offset : offset + message_files.CHUNK_BYTES]
+
+
+def _audio_clock(seconds: float) -> str:
+    whole = int(seconds)
+    return f"{whole // 3600}:{(whole % 3600) // 60:02}:{whole % 60:02}"
+
+
 async def _words(
     name: str, mime_type: str, read: str | bytes, args: JsonObject, context: ToolContext
 ) -> FileWords:
     if isinstance(read, str):
         return FileWords(read)
+    file_kind = message_files.kind_of(name, mime_type)
+    if mime_type.startswith("audio/") or (file_kind is not None and file_kind.word == "Audio"):
+        if context.services.transcriber is None:
+            raise Unreadable(f"Atlas can't listen to audio here, so it can't read {name}.")
+        audio_type = mime_type if mime_type.startswith("audio/") else "audio/mpeg"
+        try:
+            heard = await context.services.transcriber.transcribe(
+                _audio_chunks(read), audio_type, about=name
+            )
+        except (deepgram.TranscriberUnavailable, deepgram.ListenFailed) as failed:
+            raise Unreadable(str(failed)) from failed
+        lines = [
+            f"{turn.speaker} ({_audio_clock(turn.at_sec)}): {turn.text}" for turn in heard.turns
+        ]
+        return FileWords("\n".join(lines) or "No words were heard on this recording.")
     kind = file_text.readable(mime_type, name)
     if kind is None:
         raise Unreadable(f"Atlas can't read {name} ({mime_type}) as text.")
@@ -266,7 +301,7 @@ async def connected_file_save(args: JsonObject, context: ToolContext) -> str:
     try:
         reach = (
             selected_connection(context, "files", text(args, "connection"))
-            if context.reviewed_card_id
+            if context.action.reviewed_card_id
             else _drives(context, text(args, "account"))[0]
         )
     except (_Refused, NotConnected) as refused:
@@ -274,9 +309,9 @@ async def connected_file_save(args: JsonObject, context: ToolContext) -> str:
     uploading = False
     try:
         found = await file_bytes(given, context)
-        if context.reviewed_card_id and hashlib.sha256(found.content).hexdigest() != args.get(
-            "source_digest"
-        ):
+        if context.action.reviewed_card_id and hashlib.sha256(
+            found.content
+        ).hexdigest() != args.get("source_digest"):
             return tool_error("The file changed after review. Prepare a fresh upload card.")
         name = text(args, "name") or found.name
         uploading = True
@@ -384,113 +419,104 @@ def _found(count: int) -> str:
     return "Found 1 file." if count == 1 else f"Found {count} files."
 
 
-_SEARCH_SCHEMA: JsonObject = {
-    "description": (
-        "Find files in the user's OneDrive, SharePoint and Google Drive, every connected account,"
-        " newest first: by words in them, words in their name, and type. In Google Drive, Atlas"
-        " may see only the files it made (the results say when); for a Google Doc, Sheet or"
-        " Slides file the user means that isn't found, ask for its link and read that. Returns"
-        " each file's account, file_id, name, type, when it changed, owner and link. To read one,"
-        " call ReadConnectedFile with its account and file_id. Not for files on the user's Mac"
-        " (SearchComputerFiles) or on the cloud computer (SearchFiles)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "words": {"type": "string", "description": "Words anywhere in the file."},
-            "name": {
-                "type": "string",
-                "description": (
-                    "Words in the file's name. Drive matches them only from the start of a word"
-                    " of the name: 'Pipeline' finds 'Q4 Pipeline' but not 'Q4Pipeline'; for a"
-                    " part inside a word, also try it as words."
-                ),
-            },
-            "type": {
-                "type": "string",
-                "enum": sorted(google_drive.KINDS),
-                "description": "Documents, spreadsheets and presentations include Office files.",
-            },
-            "account": {"type": "string", "description": "Only this account's files."},
-            "max_results": {"type": "integer", "description": f"1-{_MAX_RESULTS}, default 10."},
-        },
-    },
-}
+class SearchConnectedFilesParams(BaseModel):
+    words: str | None = Field(default=None, description="Words anywhere in the file.")
+    name: str | None = Field(
+        default=None,
+        description=(
+            "Words in the file's name. Drive matches them only from the start of a word"
+            " of the name: 'Pipeline' finds 'Q4 Pipeline' but not 'Q4Pipeline'; for a"
+            " part inside a word, also try it as words."
+        ),
+    )
+    type: Literal["document", "folder", "pdf", "presentation", "spreadsheet"] | None = Field(
+        default=None,
+        description="Documents, spreadsheets and presentations include Office files.",
+    )
+    account: str | None = Field(default=None, description="Only this account's files.")
+    max_results: int | None = Field(default=None, description=f"1-{_MAX_RESULTS}, default 10.")
 
-_READ_SCHEMA: JsonObject = {
-    "description": (
-        "Read a file as plain text: a Drive or OneDrive file (Docs, Slides, PDF, Word,"
-        " PowerPoint, text, data, web pages, code; Sheets and Excel as CSV per sheet; a notebook"
-        " as its cells; an email file as its header, words and attachments' names; a PDF's"
-        " scanned pages read by looking at them) by file_id; any Google Doc, Sheet or Slides file"
-        " by its link or id (in Google Drive, Atlas may see only the files it made);"
-        " an email attachment by message_id and"
-        " attachment_id from ReadEmailThread. For a long or failed attachment id, use the "
-        "exact attachment_name and thread_id from that thread, with message_id to disambiguate; "
-        "the engine resolves its current id. Never retry unchanged metadata failures. Or read "
-        "a file posted in Slack by the file_id (F…)"
-        " or link SearchSlack or ReadSlackConversation gave. Returns the file's name, type and"
-        " text; long files are cut to their start and end, saved whole for Read. Not for a file"
-        " the user sent in this chat (ReadMessageFile) or one on the cloud computer (Read)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "account": {"type": "string", "description": "The account the file is in."},
-            "file_id": {
-                "type": "string",
-                "description": (
-                    "A Drive or OneDrive file's id, a Google Docs, Sheets or Slides link, or a"
-                    " Slack file's id or link."
-                ),
-            },
-            "message_id": {
-                "type": "string",
-                "description": "The email's id from ReadEmailThread, to read one of its"
-                " attachments.",
-            },
-            "attachment_id": {
-                "type": "string",
-                "description": "An email attachment's id from ReadEmailThread; with message_id.",
-            },
-            "attachment_name": {
-                "type": "string",
-                "description": (
-                    "Exact attachment filename from ReadEmailThread; requires thread_id."
-                ),
-            },
-            "thread_id": {
-                "type": "string",
-                "description": "Known thread holding the exact named attachment.",
-            },
-            "sheet": {"type": "string", "description": "Read only this sheet of a Google Sheet."},
-            "pages": PAGES,
-            "workspace": {
-                "type": "string",
-                "description": "For a Slack file: the workspace it was posted in, when several"
-                " are connected.",
-            },
-        },
-    },
-}
 
-_SAVE_SCHEMA: JsonObject = {
-    "description": (
-        "Put a file into the user's Google Drive or OneDrive when they ask, as a new file, and give"
-        f" its link: {file_sources.REACHABLE}, a file brought over from the user's Mac included."
-        " The first connected drive unless account names one. Returns the new file's name,"
-        " account and link. Not for sharing a file Atlas made with people (ShareFile) or saving"
-        " to the user's Mac (CopyFromCloudComputer)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "from": {**file_sources.SHAPE, "description": f"The file. {file_sources.ONE_FILE}"},
-            "name": {"type": "string", "description": "Its name in the drive; default its own."},
-            "account": {"type": "string", "description": "The drive's account."},
-        },
-        "required": ["from"],
-    },
+class ReadConnectedFileParams(BaseModel):
+    account: str | None = Field(default=None, description="The account the file is in.")
+    file_id: str | None = Field(
+        default=None,
+        description=(
+            "A Drive or OneDrive file's id, a Google Docs, Sheets or Slides link, or a"
+            " Slack file's id or link."
+        ),
+    )
+    message_id: str | None = Field(
+        default=None,
+        description="The email's id from ReadEmailThread, to read one of its attachments.",
+    )
+    attachment_id: str | None = Field(
+        default=None,
+        description="An email attachment's id from ReadEmailThread; with message_id.",
+    )
+    attachment_name: str | None = Field(
+        default=None,
+        description="Exact attachment filename from ReadEmailThread; requires thread_id.",
+    )
+    thread_id: str | None = Field(
+        default=None,
+        description="Known thread holding the exact named attachment.",
+    )
+    sheet: str | None = Field(default=None, description="Read only this sheet of a Google Sheet.")
+    pages: str | None = Field(default=None, description=str(PAGES["description"]))
+    workspace: str | None = Field(
+        default=None,
+        description=(
+            "For a Slack file: the workspace it was posted in, when several are connected."
+        ),
+    )
+
+
+class UploadFileParams(BaseModel):
+    source: dict[str, Any] = Field(alias="from", description=f"The file. {file_sources.ONE_FILE}")
+    name: str | None = Field(default=None, description="Its name in the drive; default its own.")
+    account: str | None = Field(default=None, description="The drive's account.")
+
+
+_SEARCH_SCHEMA: JsonObject = schema_from_model(
+    "Find files in the user's OneDrive, SharePoint and Google Drive, every connected account,"
+    " newest first: by words in them, words in their name, and type. In Google Drive, Atlas"
+    " may see only the files it made (the results say when); for a Google Doc, Sheet or"
+    " Slides file the user means that isn't found, ask for its link and read that. Returns"
+    " each file's account, file_id, name, type, when it changed, owner and link. To read one,"
+    " call ReadConnectedFile with its account and file_id. Not for files on the user's Mac"
+    " (SearchComputerFiles) or on the cloud computer (SearchFiles).",
+    SearchConnectedFilesParams,
+)
+
+_READ_SCHEMA: JsonObject = schema_from_model(
+    "Read a file as plain text: a Drive or OneDrive file (Docs, Slides, PDF, Word,"
+    " PowerPoint, text, data, web pages, code; Sheets and Excel as CSV per sheet; a notebook"
+    " as its cells; an email file as its header, words and attachments' names; a PDF's"
+    " scanned pages read by looking at them) by file_id; any Google Doc, Sheet or Slides file"
+    " by its link or id (in Google Drive, Atlas may see only the files it made);"
+    " an email attachment by message_id and"
+    " attachment_id from ReadEmailThread. For a long or failed attachment id, use the "
+    "exact attachment_name and thread_id from that thread, with message_id to disambiguate; "
+    "the engine resolves its current id. Never retry unchanged metadata failures. Or read "
+    "a file posted in Slack by the file_id (F…)"
+    " or link SearchSlack or ReadSlackConversation gave. Returns the file's name, type and"
+    " text; long files are cut to their start and end, saved whole for Read. Not for a file"
+    " the user sent in this chat (ReadMessageFile) or one on the cloud computer (Read).",
+    ReadConnectedFileParams,
+)
+
+_SAVE_SCHEMA: JsonObject = schema_from_model(
+    "Put a file into the user's Google Drive or OneDrive when they ask, as a new file, and give"
+    f" its link: {file_sources.REACHABLE}, a file brought over from the user's Mac included."
+    " The first connected drive unless account names one. Returns the new file's name,"
+    " account and link. Not for sharing a file Atlas made with people (ShareFile) or saving"
+    " to the user's Mac (CopyFromCloudComputer).",
+    UploadFileParams,
+)
+_SAVE_SCHEMA["parameters"]["properties"]["from"] = {
+    **file_sources.SHAPE,
+    "description": f"The file. {file_sources.ONE_FILE}",
 }
 
 register(

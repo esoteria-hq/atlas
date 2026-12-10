@@ -3,6 +3,8 @@
 import json
 from datetime import datetime
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.business_address import business_address
 from atlas.campaign_types import Campaign
 from atlas.connections import campaign_threads
@@ -22,13 +24,31 @@ from atlas.tools.action_words import REACHES_PEOPLE
 from atlas.tools.campaign_execution import displayed, leaves_work_waiting, run
 from atlas.tools.connected import selected_connection, using
 from atlas.tools.email_send import NO_ADDRESS
-from atlas.tools.registry import Account, Effects, JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    Account,
+    Effects,
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
+
+
+class SendCampaignMessageParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    expected_revision: int = Field(
+        ge=1, description="Required. The campaign's revision as ReadCampaign gave it."
+    )
+    person_id: str = Field(description="Required. The person it goes to, from ReadCampaign.")
+    sequence_step_id: str = Field(description="Required. The sequence step whose draft it sends.")
 
 
 async def send(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
-        if campaign is None or context.task is None:
+        if campaign is None or context.run_state.task is None:
             raise ValueError("Choose an existing campaign in an active task.")
         if (
             type(args.get("expected_revision")) is not int
@@ -157,7 +177,7 @@ def _ready(campaign: Campaign, row: ProspectRow, step_id: str, context: ToolCont
     if (
         plan.mode != "send"
         or "sending" not in plan.requirements
-        or DRAFT_EXTERNAL_MESSAGE not in current_names(context.offered)
+        or DRAFT_EXTERNAL_MESSAGE not in current_names(context.catalog.offered)
     ):
         raise ValueError("This plan/task does not cover sending.")
     if business_address() is None and stackless_campaigns.funding(context.database, campaign):
@@ -239,8 +259,8 @@ def _previous(
 
 register(
     "SendCampaignMessage",
-    {
-        "description": "Send one current campaign message through its selected connected "
+    schema_from_model(
+        "Send one current campaign message through its selected connected "
         "mailbox. "
         + REACHES_PEOPLE
         + " Actual authenticated sending scope is checked by the existing dispatcher. "
@@ -250,31 +270,8 @@ register(
         "instead). Returns the send's operation id and status (waiting on its card, completed, "
         "failed or uncertain) with the mailbox's result, or the earlier receipt when that step "
         "was already sent.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "expected_revision": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "description": "Required. The campaign's revision as ReadCampaign gave it.",
-                },
-                "person_id": {
-                    "type": "string",
-                    "description": "Required. The person it goes to, from ReadCampaign.",
-                },
-                "sequence_step_id": {
-                    "type": "string",
-                    "description": "Required. The sequence step whose draft it sends.",
-                },
-            },
-            "required": ["campaign_id", "expected_revision", "person_id", "sequence_step_id"],
-            "additionalProperties": False,
-        },
-    },
+        SendCampaignMessageParams,
+    ),
     send,
     needs=Account("mail"),
     ends_run=leaves_work_waiting,

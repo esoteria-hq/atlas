@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocSummary, DocumentsList } from "../../src/renderer/api/documents";
-import type { PageAnswer, PageRef, AnsweredAsk } from "../../src/renderer/api/page-ask";
+import type { PageAnswer, PageRef, PageAnsweredAsk } from "../../src/renderer/api/page-ask";
 import { calendarAsk, documentsListAsk, trailAsk } from "../../src/renderer/app/page-ask/page-asks";
 import { phrasesSaid } from "../../src/renderer/store/say";
 import { atlasSuggests } from "./atlas-suggests";
@@ -39,8 +39,12 @@ const SUGGESTS = {
 };
 
 function answering(...answers: (string | Error)[]) {
-  const asks: { page: PageRef; question: string; before: readonly AnsweredAsk[] }[] = [];
-  const askAboutPage = async (page: PageRef, question: string, before: readonly AnsweredAsk[]) => {
+  const asks: { page: PageRef; question: string; before: readonly PageAnsweredAsk[] }[] = [];
+  const askAboutPage = async (
+    page: PageRef,
+    question: string,
+    before: readonly PageAnsweredAsk[],
+  ) => {
     asks.push({ page, question, before });
     const next = answers.shift() ?? "No answer.";
     if (next instanceof Error) throw next;

@@ -90,7 +90,7 @@ function SuggestionRow({
     if (event.key !== "Enter" || event.target !== event.currentTarget) return;
     event.preventDefault();
     if (event.repeat) return;
-    if (s.instruction) moves.change(s);
+    if (s.draft?.instruction) moves.change(s);
     else addKey.current?.focus();
   };
   return (
@@ -137,7 +137,7 @@ function SuggestionRow({
                 <Icon name="plus" size="s" />
                 {PAGE_WORDS.add}
               </Button>
-              {s.instruction && (
+              {s.draft?.instruction && (
                 <Button type="button" variant="soft" size="sm" onClick={() => moves.change(s)}>
                   {PAGE_WORDS.change}
                 </Button>

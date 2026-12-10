@@ -44,6 +44,7 @@ from claude_agent_sdk.types import (
 from atlas import paths
 from atlas.config import Effort, execution_policy
 from atlas.harness import (
+    after_step,
     claude_subscription,
     conversation_notes,
     early_wake,
@@ -154,10 +155,12 @@ async def claude_turns(
     while True:
         async for compacted in compress_due(run):
             yield compacted
-        run.skill_note = await skill_context_prompt(replace(run.tool_context, offered=offered))
+        run.skill_note = await skill_context_prompt(
+            replace(run.tool_context, catalog=replace(run.tool_context.catalog, offered=offered))
+        )
         for taken in await take_corrections(run, cut=None):
             yield taken
-        conversation_notes.write(run, False)
+        conversation_notes.write(run, grace=False)
         spent = (left := _steps_left(run)) <= 0
         if not spent:
             turn = _Turn(run, offered, total, claude, left)
@@ -175,7 +178,7 @@ async def claude_turns(
 
 
 def _steps_left(run: "RunContext") -> int:
-    task = run.tool_context.task
+    task = run.tool_context.run_state.task
     spent = tasks.find(run.connection, task.id) if task else None
     return execution_policy().iterations - (spent.iterations if spent else 0)
 
@@ -216,6 +219,8 @@ class _Turn:
         self._asked: list[_Asked] = []
         self._words = ""
         self._model = "claude"
+        self._message_id: str | None = None
+        self._nudged_message_id: str | None = None
         self._usage: dict[str, Usage] = {}
         self._recorded: set[str] = set()
         self._error: str | None = None
@@ -223,10 +228,14 @@ class _Turn:
         self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
             run.connection
         )
-        chosen_sub = model_keys.subscription(run.connection)
-        self._chosen_model: str | None = (
-            chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
-        )
+        sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
+        if sub is not None and sub.mode == "subscription" and sub.subscription == "claude":
+            self._chosen_model: str | None = sub.model
+        else:
+            chosen_sub = model_keys.subscription(run.connection)
+            self._chosen_model = (
+                chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
+            )
         self._resets_at: float | None = None
         self._ended = False
         self._redirected = False
@@ -296,7 +305,10 @@ class _Turn:
                         self.spent = True
                         break
                     self._run.skill_note = await skill_context_prompt(
-                        replace(self._run.tool_context, offered=self._offered)
+                        replace(
+                            self._run.tool_context,
+                            catalog=replace(self._run.tool_context.catalog, offered=self._offered),
+                        )
                     )
                     taken, prompt = await self._next_follow_up(request)
                     for event in taken:
@@ -334,7 +346,7 @@ class _Turn:
         taken = await take_corrections(self._run, cut=None)
         if not taken:
             return [], None
-        conversation_notes.write(self._run, False)
+        conversation_notes.write(self._run, grace=False)
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return taken, follow_up(after[before:])
 
@@ -466,6 +478,7 @@ class _Turn:
         # The plan answered: held work goes on, as after a call on a key (`model_holds.works`).
         model_holds.works(self._run.connection, now=self._run.now())
         self._model = message.model or self._model
+        self._message_id = message.message_id
         if message.message_id and message.usage:
             self._usage[message.message_id] = usage_of(message.usage)
         for block in message.content:
@@ -476,7 +489,7 @@ class _Turn:
 
     async def _step(self, asked: _Asked) -> AsyncGenerator[RunEvent]:
         run, call = self._run, asked.call
-        task = run.tool_context.task
+        task = run.tool_context.run_state.task
         if not self._save(stored.Message("assistant", self._words, tool_calls=[call])):
             yield self._end(MessageComplete("interrupted", "", usage=self.total))
             return
@@ -516,7 +529,7 @@ class _Turn:
             yield event
 
     def _after(self, asked: _Asked, done: ToolComplete | None, before: str) -> list[RunEvent]:
-        run, task = self._run, self._run.tool_context.task
+        run, task = self._run, self._run.tool_context.run_state.task
         current = tasks.find(run.connection, task.id) if task else None
         if run.control.stop_requested:
             self._ended = True
@@ -540,6 +553,13 @@ class _Turn:
                 "complete", before, usage=self.total, before_steps=bool(before.strip())
             )
             return [self._end(ended)]
+        started = done is not None and done.ok and done.name == "Task"
+        if started or self._message_id is None or self._message_id != self._nudged_message_id:
+            run.delegate_note = ""
+            after_step.nudge(run, [asked.call.name], started=started)
+            self._nudged_message_id = self._message_id
+        conversation_notes.write(run, grace=False)
+        run.delegate_note = ""
         asked.answer.set_result(self._result(asked.call))
         return []
 
@@ -600,7 +620,7 @@ class _Turn:
         return (filtered(words) if filtered else words), to_type
 
     def _save(self, message: stored.Message) -> bool:
-        run, task = self._run, self._run.tool_context.task
+        run, task = self._run, self._run.tool_context.run_state.task
         message = replace(
             stopped_calls.kept(run, message),
             tool_calls=[safe_call(call) for call in message.tool_calls],
@@ -651,6 +671,7 @@ class _Turn:
                     from_others=from_others(message.tool_name),
                     call_id=message.tool_call_id,
                     references=message.source_refs,
+                    news=tuple(note.news for note in message.notes if note.news),
                 )
         return _NOT_ANSWERED
 

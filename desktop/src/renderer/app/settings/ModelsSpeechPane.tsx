@@ -17,6 +17,7 @@ import { attempt } from "../../lib/attempt";
 import { cn } from "../../lib/utils";
 import { useOffline } from "../../store/reach";
 import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
+import { AudioUnderstandingSection } from "./ModelsAudioUnderstandingSection";
 import { BOX, Group, NotReady, notSaved, StatusDot } from "./settings-parts";
 
 function formatBytes(bytes: number): string {
@@ -39,11 +40,14 @@ export function SpeechPane() {
     id: string,
     call: Promise<SpeechView | AlreadyDone>,
     done?: (next: SpeechView) => void,
-  ) => {
+  ): Promise<void> => {
     setBusy(id);
     const res = await attempt(call);
     setBusy(null);
-    if (!res.ok) return toast(reason(res.error));
+    if (!res.ok) {
+      toast(reason(res.error));
+      return;
+    }
     if (res.value instanceof AlreadyDone) return;
     settle(res.value);
     done?.(res.value);
@@ -113,6 +117,8 @@ export function SpeechPane() {
           ))}
         </div>
       </Group>
+
+      <AudioUnderstandingSection />
     </>
   );
 }

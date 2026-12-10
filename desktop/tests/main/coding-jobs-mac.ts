@@ -399,12 +399,13 @@ export function testComputer(
     },
     ...(builtBox ? { box: builtBox } : {}),
     openCode: () => Promise.resolve(openCode),
-    cloneUrl: (repo) => join(github, `${repo.split("/")[1]}.git`),
     offLimits: offLimitsOn(home, [join(home, ".atlas"), join(home, CODING_JOBS_FOLDER)], home),
-    temps,
-    skills: SKILLS,
-    engine: () => engine,
-    sweep: { leftMs: 300, watchMs: 100, againMs: 100, atMostMs: 1_000 },
+    paths: { temps, skills: SKILLS },
+    host: {
+      cloneUrl: (repo) => join(github, `${repo.split("/")[1]}.git`),
+      engine: () => engine,
+      sweep: { leftMs: 300, watchMs: 100, againMs: 100, atMostMs: 1_000 },
+    },
     ended: (job) => ended.push(job),
   };
   const runner = localCodingJobs(ports);

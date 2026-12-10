@@ -20,13 +20,16 @@ const followUp = (n: number): ApprovalCard => ({
   id: `card-${n}`,
   session_id: `event-${n}`,
   summary: summary(n),
-  email: {
-    to: [`buyer${n}@acme.com`],
-    cc: [],
-    bcc: [],
-    subject: `Follow-up ${n}`,
-    body: "Hi,\n\nFollowing up.",
-    thread_id: null,
+  body: {
+    kind: "email.send",
+    email: {
+      to: [`buyer${n}@acme.com`],
+      cc: [],
+      bcc: [],
+      subject: `Follow-up ${n}`,
+      body: "Hi,\n\nFollowing up.",
+      thread_id: null,
+    },
   },
   proposed_at: PRICING_DRAFT.proposed_at - n * 60,
 });

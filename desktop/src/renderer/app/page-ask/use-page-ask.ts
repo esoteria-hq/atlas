@@ -2,8 +2,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { OnScreen } from "../../../contract/generated";
+import { useChatApi } from "../../api/chat-engine";
 import { type KeptConversation, keptAsksQuery, type PageRef, type Place } from "../../api/page-ask";
-import { useSources } from "../../api/sources";
 import { useReach } from "../../store/reach";
 import { useModelOff } from "../../api/health";
 import { useChatStores } from "../session";
@@ -26,15 +26,14 @@ export interface Ask {
 
 /** Atlas's answer about a page of this kind; null where this Atlas answers none. */
 export function useAnswerAbout(kind: string) {
-  const { pageAsks, askAboutPage } = useSources();
+  const { pageAsks, askAboutPage } = useChatApi();
   return pageAsks && !pageAsks.includes(kind) ? null : askAboutPage;
 }
 
 /** `keep`: the key the box's unsent words are kept under while the user is away; without it they
  * go with the page. */
 export function usePageAsk(page: PageRef, conversation?: string, keep?: string) {
-  const sources = useSources();
-  const { keptConversation } = sources;
+  const { keptConversation } = useChatApi();
   const answerAbout = useAnswerAbout(page.kind);
   const reach = useReach();
   const modelOff = useModelOff();

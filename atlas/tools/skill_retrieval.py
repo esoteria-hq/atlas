@@ -151,11 +151,11 @@ async def relevant_skills_note(
     tool_names: Collection[str] | None = None,
 ) -> str:
     """Per-turn `<relevant_skills>` note for `query` from the run's live skill catalog."""
-    offered = frozenset(tool_names if tool_names is not None else context.offered)
+    offered = frozenset(tool_names if tool_names is not None else context.catalog.offered)
     if "Skill" not in offered:
         return ""
     connected = connected_connectors(context.database)
-    available = listed(catalog(offered, extra_roots=context.skill_roots), connected)
+    available = listed(catalog(offered, extra_roots=context.catalog.skill_roots), connected)
     skills: list[dict[str, Any]] = json.loads(metadata(available))
     return await relevant_skills_for_skills(context.database, query, skills)
 

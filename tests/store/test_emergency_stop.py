@@ -24,7 +24,7 @@ from atlas.proactive.worker import Worker
 from atlas.store import allowances, db, emergency_stop, sessions, tasks
 from atlas.tools.action_decision import before_a_call
 from atlas.tools.action_decision.decision import Refused
-from atlas.tools.tool_context import ToolContext
+from atlas.tools.tool_context import RunContext, ToolContext
 from tests.fakes.clock import MovableClock
 from tests.fakes.fake_openai import FakeOpenAI, Hold
 
@@ -138,7 +138,7 @@ async def test_emergency_stop_blocks_tools_allowances_transport_and_admission(
             MemoryStore(session_id=task.session_id, clock=clock),
             database,
             clock=clock,
-            task=task,
+            run_state=RunContext(task=task),
         )
         decision = await before_a_call.decide_call("WebSearch", {"query": "atlas"}, context)
         assert isinstance(decision, Refused)

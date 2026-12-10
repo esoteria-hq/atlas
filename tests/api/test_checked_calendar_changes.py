@@ -116,7 +116,7 @@ def test_a_google_move_whose_answer_was_lost_reads_back_moved_and_shows_done(
     decide(rpc, card, "approve")
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["result_id"]) == ("sent", "e1")
+    assert (settled["status"], settled["lifecycle"]["result_id"]) == ("sent", "e1")
     assert _stored(card).outcome == {"said": CHANGE_FOUND}
     assert [c.method for c in fake_google.calendar(GMAIL).changes] == ["PATCH"]
     tasks = rpc.call("task.list", {"session_id": session})["tasks"]
@@ -192,7 +192,7 @@ def test_a_move_google_never_made_shows_not_done_once_it_could_no_longer_land(
     clock.now += timedelta(minutes=3)
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == ("failed", CHANGE_NOT_THERE)
+    assert (settled["status"], settled["lifecycle"]["problem"]) == ("failed", CHANGE_NOT_THERE)
     assert fake_google.calendar(GMAIL).changes == []
 
     fake_google.drop_event_changes = False
@@ -213,7 +213,7 @@ def test_a_lost_google_answer_the_calendar_then_cant_say_about_still_asks_the_us
     decide(rpc, card, "approve")
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == ("unknown", UNKNOWN_CHANGE)
+    assert (settled["status"], settled["lifecycle"]["problem"]) == ("unknown", UNKNOWN_CHANGE)
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert (task["status"], task["wait_reason"]) == ("waiting", "reconciliation")
 
@@ -283,7 +283,7 @@ def test_a_move_someone_else_changed_meanwhile_asks_the_user(
     clock.now += timedelta(minutes=3)
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == ("unknown", UNKNOWN_CHANGE)
+    assert (settled["status"], settled["lifecycle"]["problem"]) == ("unknown", UNKNOWN_CHANGE)
     [task] = rpc.call("task.list", {"session_id": session})["tasks"]
     assert (task["status"], task["wait_reason"]) == ("waiting", "reconciliation")
 
@@ -306,7 +306,7 @@ def test_a_meeting_gone_after_an_update_asks_the_user(
     clock.now += timedelta(minutes=3)
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == ("unknown", UNKNOWN_CHANGE)
+    assert (settled["status"], settled["lifecycle"]["problem"]) == ("unknown", UNKNOWN_CHANGE)
 
 
 def test_try_again_never_overwrites_a_change_someone_else_made_since(
@@ -330,7 +330,7 @@ def test_try_again_never_overwrites_a_change_someone_else_made_since(
     decide(rpc, card, "try_again")
 
     settled = updates_until_settled(rpc)[-1]
-    assert (settled["status"], settled["problem"]) == ("failed", CHANGED_SINCE)
+    assert (settled["status"], settled["lifecycle"]["problem"]) == ("failed", CHANGED_SINCE)
     assert fake_google.calendar(GMAIL).changes == []
 
 

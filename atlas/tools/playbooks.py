@@ -40,14 +40,16 @@ async def manage_playbook(args: JsonObject, context: ToolContext) -> str:
     if action == "configure":
         return _configure(args, context)
     if action == "adopt":
-        if context.routine_control is None:
+        if context.decision.routine_control is None:
             return tool_error("Playbook adoption is unavailable on this surface.")
-        return await context.routine_control(MANAGE_PLAYBOOK, args, context)
+        return await context.decision.routine_control(MANAGE_PLAYBOOK, args, context)
     return tool_error("Choose list, inspect, adopt, configure, or status.")
 
 
 def _list(context: ToolContext) -> str:
-    entries = playbook_store.list_playbooks(context.database, extra_roots=context.skill_roots)
+    entries = playbook_store.list_playbooks(
+        context.database, extra_roots=context.catalog.skill_roots
+    )
     return json.dumps(
         {
             "playbooks": [
@@ -80,7 +82,7 @@ def _inspect(args: JsonObject, context: ToolContext) -> str:
     if not playbook_id:
         return tool_error("Give playbook_id to inspect a Playbook.")
     try:
-        skill = playbook_store.find_playbook(playbook_id, extra_roots=context.skill_roots)
+        skill = playbook_store.find_playbook(playbook_id, extra_roots=context.catalog.skill_roots)
         raw = catalog.read_member(skill.directory, "SKILL.md").decode("utf-8")
         spec = catalog.playbook_spec(catalog.parse(raw).get("playbook"))
         if spec is None:
@@ -127,7 +129,7 @@ def _configure(args: JsonObject, context: ToolContext) -> str:
             preferences=cast(dict[str, object], prefs) if prefs is not None else None,
             state=cast(dict[str, object], state) if state is not None else None,
             now=context.clock().timestamp(),
-            extra_roots=context.skill_roots,
+            extra_roots=context.catalog.skill_roots,
         )
     except (ValueError, OSError, UnicodeError) as error:
         return tool_error(str(error))
@@ -154,7 +156,9 @@ def _status(context: ToolContext) -> str:
         live_version = ""
         playbook_name = item.playbook_id.rpartition(":")[2] or item.playbook_id
         try:
-            skill = playbook_store.find_playbook(item.playbook_id, extra_roots=context.skill_roots)
+            skill = playbook_store.find_playbook(
+                item.playbook_id, extra_roots=context.catalog.skill_roots
+            )
             live_version = catalog.package_version(skill.directory)
             playbook_name = skill.name
         except (ValueError, OSError):

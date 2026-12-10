@@ -12,6 +12,7 @@ from atlas.store import approvals, sessions
 from atlas.store.approvals import Card
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 
 _GMAIL = "google-1"
 
@@ -51,7 +52,9 @@ def test_a_step_decides_every_reply_card_before_withdrawing_any() -> None:
         on_theirs = _reply(database, "call-3", "t1", "Wednesday at 3.", now=3)
         on_older = _reply(database, "call-3", "t2", "Monday works.", now=4)
         context = SimpleNamespace(
-            database=database, session_id="chat", tool_call_id="call-3", task=None
+            database=database,
+            session_id="chat",
+            run_state=RunContext(tool_call_id="call-3"),
         )
 
         said = json.loads(

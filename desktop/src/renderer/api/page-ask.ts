@@ -53,7 +53,7 @@ export const placeOf = (page: PageRef): SuggestionPlace =>
     : { kind: page.kind, id: page.title };
 
 /** A question asked on the page before, and its answer. */
-export interface AnsweredAsk {
+export interface PageAnsweredAsk {
   question: string;
   answer: string;
   /** The engine session holding this page's asks, when the page keeps one. */
@@ -75,7 +75,7 @@ export interface PageAnswer {
 }
 
 /** What was asked in a page's kept conversation before, oldest first. */
-export type KeptConversation = (conversation: string) => Promise<readonly AnsweredAsk[]>;
+export type KeptConversation = (conversation: string) => Promise<readonly PageAnsweredAsk[]>;
 
 /** What was asked in `conversation` before, kept (the page copy), so the page opens with it at
  * once; what the user asks there is added to it as each answer lands (`usePageAsk`). Read again as
@@ -93,6 +93,6 @@ export const keptAsksQuery = (read: KeptConversation, conversation: string) =>
 export type AnswerAboutPage = (
   page: PageRef,
   question: string,
-  before: readonly AnsweredAsk[],
+  before: readonly PageAnsweredAsk[],
   onScreen?: OnScreen,
 ) => Promise<PageAnswer>;

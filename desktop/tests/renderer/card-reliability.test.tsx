@@ -77,8 +77,8 @@ it("sends the version the user saw, and a newer one is refused instead of sent",
   const region = await screen.findByRole("region", { name: original.summary });
   const next = structuredClone(original);
   next.content_revision = 8;
-  if (!next.email) throw new Error("This fixture must contain an email.");
-  next.email.body = "An unreviewed new commitment.";
+  if (next.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  next.body.email.body = "An unreviewed new commitment.";
   engine.cards.set(next.id, next);
 
   await page.user.click(within(region).getByRole("button", { name: /^Send/ }));
@@ -202,14 +202,16 @@ function draftKeys(id: string): string[] {
 
 it("keeps Sending and the confirmed receipt visible on Approvals after the action", async () => {
   const engine = new FakeEngine();
-  engine.cards.set(PRICING_DRAFT.id, { ...structuredClone(PRICING_DRAFT), link_app: "Gmail" });
+  engine.cards.set(PRICING_DRAFT.id, structuredClone(PRICING_DRAFT));
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
   const shown = within(await screen.findByRole("region", { name: PRICING_DRAFT.summary }));
   await page.user.click(shown.getByRole("button", { name: /^Send/ }));
   await waitFor(() => expect(engine.cards.get(PRICING_DRAFT.id)?.status).toBe("sending"));
   expect(await screen.findByText("Sending…")).toBeInTheDocument();
-  await act(async () => engine.settleCard(PRICING_DRAFT.id, "sent"));
+  await act(async () =>
+    engine.settleCard(PRICING_DRAFT.id, "sent", null, null, undefined, "Gmail"),
+  );
   const updates = within(await screen.findByRole("region", { name: "Action updates" }));
   expect(await updates.findByText(/^Sent/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Send/ })).not.toBeInTheDocument();
@@ -224,6 +226,7 @@ it("keeps an older sending action visible even with fifty newer receipts", async
     heading: "Older send still running",
     proposed_at: 1,
     status: "sending" as const,
+    lifecycle: { status: "sending" as const },
   };
   engine.cards.set(old.id, old);
   for (let index = 0; index < 50; index++) {
@@ -232,6 +235,7 @@ it("keeps an older sending action visible even with fifty newer receipts", async
       id: `receipt-${index}`,
       proposed_at: index + 2,
       status: "sent" as const,
+      lifecycle: { status: "sent" as const },
     };
     engine.cards.set(receipt.id, receipt);
   }
@@ -251,6 +255,7 @@ it("200 decided cards draw as three rows and one fold, a sending one above them"
     heading: "Send still running",
     proposed_at: 1,
     status: "sending" as const,
+    lifecycle: { status: "sending" as const },
   });
   for (let index = 0; index < 200; index++)
     engine.cards.set(`receipt-${index}`, {
@@ -258,8 +263,11 @@ it("200 decided cards draw as three rows and one fold, a sending one above them"
       id: `receipt-${index}`,
       heading: `Receipt ${index}`,
       proposed_at: index + 2,
-      decided_at: Date.now() / 1000 - (200 - index),
       status: "dismissed" as const,
+      lifecycle: {
+        status: "dismissed" as const,
+        decided_at: Date.now() / 1000 - (200 - index),
+      },
     });
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
@@ -415,8 +423,8 @@ it("takes a newer recipient under this editor's words, never another editor's", 
   const next = structuredClone(original);
   next.content_revision = 2;
   next.state_revision = 2;
-  if (!next.email) throw new Error("This fixture must contain an email.");
-  next.email.to = ["newer@example.com"];
+  if (next.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  next.body.email.to = ["newer@example.com"];
   await act(async () => engine.waiting(next));
   render(
     <CardDraftContext
@@ -437,15 +445,15 @@ it("takes a newer recipient under this editor's words, never another editor's", 
   await waitFor(() => expect(engine.decisions).toHaveLength(1));
   expect(engine.decisions[0]).toMatchObject({ expected_revision: 2 });
   expect(engine.decisions[0]?.edits).toEqual({
-    body: `${original.email?.body ?? ""} My reviewed addition.`,
+    body: `${original.body.kind === "email.send" ? original.body.email.body : ""} My reviewed addition.`,
   });
 });
 
 it("does not absorb another editor's words into an attachment-only Send", async () => {
   const engine = new FakeEngine();
   const original = structuredClone(PRICING_DRAFT);
-  if (!original.email) throw new Error("This fixture must contain an email.");
-  original.email.attached = [{ name: "prices.csv", size: 12, source: "file" }];
+  if (original.body.kind !== "email.send") throw new Error("This fixture must contain an email.");
+  original.body.email.attached = [{ name: "prices.csv", size: 12, source: "file" }];
   engine.cards.set(original.id, original);
   const page = await openMainWindow({ engine });
   await railTo(page.user, /^Needs you/);
@@ -492,11 +500,16 @@ it.each([
     const card = {
       ...structuredClone(PRICING_DRAFT),
       kind: "tool.action" as const,
-      email: null,
+      body: {
+        kind: "tool.action" as const,
+        tool_action: { app: provider, lines: [{ label: "To", value: "+14155550123" }] },
+      },
       status: "sent" as const,
-      provider_accepted: provider,
-      result_id: receipt,
-      tool_action: { app: provider, lines: [{ label: "To", value: "+14155550123" }] },
+      lifecycle: {
+        status: "sent" as const,
+        provider_accepted: provider,
+        result_id: receipt,
+      },
     };
     engine.cards.set(card.id, card);
     const page = await openMainWindow({ engine });

@@ -13,8 +13,7 @@ from atlas.api.contracts.open_items import (
     OpenItemSearchResult,
     OpenItemView,
 )
-from atlas.api.contracts.registry_open_items import OPEN_ITEM_LIST, OPEN_ITEM_SEARCH
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import open_item_list, open_item_search
 from atlas.store.open_items import Owner
 
@@ -77,6 +76,22 @@ def _view(one: open_item_list.Listed) -> OpenItemView:
 
 
 OPEN_ITEM_ANSWERS = (
-    answered_by(OPEN_ITEM_LIST, list_open_items),
-    answered_by(OPEN_ITEM_SEARCH, _search_open_items),
+    rpc(
+        "open_item.list",
+        list_open_items,
+        (
+            "The open items, read-only: each one's heading, whose move it is, since when, its"
+            " deadline, its next check, its people, the work area of the task that started it"
+            " and the chat that task is for. The user's moves first, then the nearest deadline,"
+            " then the oldest; paged, and with an area, only that area's."
+        ),
+    ),
+    rpc(
+        "open_item.search",
+        _search_open_items,
+        (
+            "Search open items by hybrid semantic and lexical relevance so paraphrased lookups "
+            "find them."
+        ),
+    ),
 )

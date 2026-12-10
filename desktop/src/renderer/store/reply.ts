@@ -145,7 +145,7 @@ export function joinedReply(stored: Reply, live: Reply): Reply {
       ]
     : overlapOfWords(stored.parts, live.parts);
   const callIds = [...new Set([...stored.callIds, ...live.callIds])];
-  return { ...live, rating: stored.rating, parts, callIds, comeback: stored.comeback };
+  return { ...live, rating: stored.rating, parts, callIds, comeback: stored.comeback ?? null };
 }
 
 function overlapOfWords(before: ReplyPart[], after: ReplyPart[]): ReplyPart[] {

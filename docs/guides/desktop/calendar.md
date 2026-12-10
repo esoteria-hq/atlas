@@ -66,8 +66,8 @@ The Calendar, a meeting's page, the main process's meeting recorder and a meetin
   the write-up calls `write_up.rewrite` and waits until the rewrite is the meeting's write-up
   (`live-meetings.ts` reads `meeting.get` again), and its Undo and Put the earlier write-up back
   call `write_up.undo_rewrite`. A brief or write-up Atlas couldn't write (`brief_state` or
-  `write_up_state` `failed`) says so on its tab with Try again (`sources.retryBrief`:
-  `brief.generate` for the meeting; `sources.retryWriteUp`: `write_up.rewrite`).
+  `write_up_state` `failed`) says so on its tab with Try again (`MeetingsApi.retryBrief`:
+  `brief.generate` for the meeting; `MeetingsApi.retryWriteUp`: `write_up.rewrite`).
   Unscheduled meetings carry offCalendar, a microphone marker and an honest missing-invite line;
   Rename changes their retained name without changing upload metadata or Page ask identity.
   Calendar and the tray can start Record a meeting without an invite.

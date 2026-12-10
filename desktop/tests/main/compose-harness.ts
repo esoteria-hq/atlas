@@ -6,6 +6,7 @@ import type {
   ApprovalCard,
   ApprovalDecision,
   ApprovalValueParams,
+  CardLifecycle,
   ComposeScreen,
   DecisionBy,
   EventPayloads,
@@ -35,10 +36,10 @@ export class FakeComposeHelper {
   /** Answered in order; the last one repeats. */
   apps: (string | null)[] = ["Google Chrome"];
   capture: Capture = {
-    target: "compose-target",
     app: "Google Chrome",
-    title: "Pricing for Q4 - rowan@example.com - Gmail",
-    image: { media_type: "image/jpeg", data: "/9j/picture" },
+    page: { title: "Pricing for Q4 - rowan@example.com - Gmail" },
+    targets: { insert: "compose-target" },
+    picture: { kind: "image", image: { media_type: "image/jpeg", data: "/9j/picture" } },
   };
   insertResult: InsertResult = "typed";
   readonly inserted: string[] = [];
@@ -172,8 +173,16 @@ export class FakeComposeEngine implements ComposeEngine {
     const refusal = this.decideRefusal;
     this.decideRefusal = undefined;
     if (refusal) throw refusal;
-    if (decision === "not_now") return { ...this.known(card), set_aside_until: SET_ASIDE_UNTIL };
-    return { ...this.known(card), status: decision === "approve" ? "sending" : "dismissed" };
+    const known = this.known(card);
+    if (decision === "not_now") {
+      const lifecycle: CardLifecycle =
+        known.lifecycle.status === "pending" || known.lifecycle.status === "failed"
+          ? { ...known.lifecycle, set_aside_until: SET_ASIDE_UNTIL }
+          : known.lifecycle;
+      return { ...known, lifecycle };
+    }
+    const status = decision === "approve" ? "sending" : "dismissed";
+    return { ...known, status, lifecycle: { status } };
   };
   readonly revisions: { card: string; words: string }[] = [];
   /** How the engine rewrites the next card changed in words (always `edited`). */
@@ -428,30 +437,17 @@ export function composeHarness({
 
 /** A card a Compose run drafted, waiting for the user: an invite unless `changes` say otherwise. */
 export function draftedCard(changes: Partial<ApprovalCard> = {}): ApprovalCard {
+  const status = changes.status ?? "pending";
   return {
     id: "card-1",
     session_id: "compose-1",
     kind: "calendar.change",
     account: "rowan@example.com",
     summary: "Invite priya@acme.com: Thursday 3pm",
-    status: "pending",
+    status,
+    lifecycle: changes.lifecycle ?? ({ status } as CardLifecycle),
     edited: false,
-    problem: null,
-    link: null,
-    email: null,
-    calendar: null,
-    request: null,
-    slack: null,
-    crm: null,
-    note: null,
-    text_message: null,
-    browser: null,
-    finance: null,
-    purchase: null,
-    spend: null,
-    app_action: null,
-    app_launch: null,
-    campaign: null,
+    body: { kind: "tool.action", tool_action: { app: "Atlas", lines: [] } },
     proposed_at: 1_791_558_000,
     click_only: false,
     yes_word: "Book",

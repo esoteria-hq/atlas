@@ -74,7 +74,7 @@ def test_pay_and_start_carries_the_scripted_campaign_on_to_its_finds_and_launch(
 
     decide(rpc, card, "approve")
 
-    receipt = receipt_update(rpc, card["id"])["quote"]["receipt"]
+    receipt = receipt_update(rpc, card["id"])["body"]["quote"]["receipt"]
     found = {line["step"]: (line["found"], line["quoted"]) for line in receipt["lines"]}
     assert found["companies"] == (3, 10)
     assert found["people"] == (4, 50)

@@ -11,15 +11,15 @@ from atlas.tools.registry import JsonObject, ToolContext, tool_error
 
 async def manage(args: JsonObject, context: ToolContext) -> str:
     try:
-        if context.task is None or type(args.get("expected_revision")) is not int:
+        if context.run_state.task is None or type(args.get("expected_revision")) is not int:
             raise ValueError("Read the current campaign revision in an active task.")
         saved = campaigns.control(
             context.database,
-            context.task,
+            context.run_state.task,
             str(args.get("campaign_id", "")),
             args["expected_revision"],
             str(args.get("action", "")),
-            context.instruction_revision,
+            context.run_state.instruction_revision,
             now=context.clock().timestamp(),
         )
         result = await pause(saved.id, context) if args.get("action") in {"pause", "stop"} else None

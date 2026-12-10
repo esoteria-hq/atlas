@@ -15,6 +15,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import tasks
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 from tests.store.work_origins import NOW, asked, run_of, saved_routine, woken
 
 pytestmark = pytest.mark.anyio
@@ -31,9 +32,8 @@ def _context(database: sqlite3.Connection, task: tasks.Task) -> ToolContext:
         task.session_id,
         MemoryStore(),
         database,
-        task=task,
-        tool_call_id="c1",
         clock=lambda: datetime.fromtimestamp(NOW, UTC),
+        run_state=RunContext(task=task, tool_call_id="c1"),
     )
 
 
@@ -113,7 +113,10 @@ async def test_only_a_launching_campaigns_paused_draft_runs_without_a_click(
     request = asked(database, "Launch the Q4 campaign")
     context = _context(database, request)
     if launching:
-        context = replace(context, campaign_leads={"priya@acme.com": {"name": "Priya"}})
+        context = replace(
+            context,
+            action=replace(context.action, campaign_leads={"priya@acme.com": {"name": "Priya"}}),
+        )
 
     made = {"kind": "tool.action", "effect": {"tool": "CreateInstantlyCampaign"}}
 

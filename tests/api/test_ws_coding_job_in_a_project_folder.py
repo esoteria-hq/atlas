@@ -355,7 +355,7 @@ def test_ask_every_time_names_the_folder_on_its_one_card(
         projects_asked(mac, BILLING)
         rpc.events_until_complete()
         [card] = [c for c in rpc.call("approval.list")["cards"] if c["status"] == "pending"]
-        lines = [(line["label"], line["value"]) for line in card["tool_action"]["lines"]]
+        lines = [(line["label"], line["value"]) for line in card["body"]["tool_action"]["lines"]]
         assert ("Folder", "~/code/billing") in lines
         assert mac.asks_nothing_for(0.3), mac.strays
 

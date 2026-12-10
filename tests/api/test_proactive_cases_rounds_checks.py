@@ -168,7 +168,14 @@ def users_change(fake: FakeOpenAI, rpc: Rpc, item: str, how: str) -> None:
 
 
 def card_on(rpc: Rpc, item: str) -> Json | None:
-    return next((c for c in rpc.call("execution.list")["cards"] if c["open_item_id"] == item), None)
+    return next(
+        (
+            c
+            for c in rpc.call("execution.list")["cards"]
+            if c["open_item"] and c["open_item"]["id"] == item
+        ),
+        None,
+    )
 
 
 @pytest.fixture
@@ -213,8 +220,16 @@ def test_an_items_next_check_runs_at_its_time(
         assert found.check_at is not None
         wanted = last + case.next_check_in * 60
         assert abs(found.check_at - wanted) < 61, found.check_at - last
-    on_it = [c for c in rpc.call("execution.list")["cards"] if c["open_item_id"] == item]
-    stuck = [c for c in on_it if c["origin"]["kind"] == "follow" and c["stuck_fix"] == "try_again"]
+    on_it = [
+        c
+        for c in rpc.call("execution.list")["cards"]
+        if c["open_item"] and c["open_item"]["id"] == item
+    ]
+    stuck = [
+        c
+        for c in on_it
+        if c["origin"]["kind"] == "follow" and c["stuck"] and c["stuck"]["fix"] == "try_again"
+    ]
     assert len(stuck) == case.stuck, on_it
     assert [c["origin"]["kind"] for c in on_it if c not in stuck] == ["check"] * case.cards, on_it
     assert not any(is_coordinator_call(each) for each in fake_openai.side_requests)

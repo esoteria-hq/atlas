@@ -70,7 +70,7 @@ export function leftLocks(ports: LeftLockPorts): LeftLocks {
     later.delete(kept.job_id);
     const now = ports.current(kept.job_id);
     if (now && JSON.stringify(now.turn_locks) === JSON.stringify(before)) {
-      delete now.turn_locks;
+      now.turn_locks = null;
       ports.keep(now);
     }
   };

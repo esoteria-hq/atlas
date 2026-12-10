@@ -2,7 +2,7 @@
 // apps of the area's kinds that a listed starter needs, unless the board's own app shelf already
 // shows them. Each is a quiet chalk card that opens Connectors on that app.
 import { useRef } from "react";
-import type { Connector } from "../../api/connectors";
+import { type Connector, connectorId } from "../../api/connectors";
 import { SectionLabel } from "../../components/page";
 import { ROVING_ROW } from "../../components/use-roving-list";
 import { connectorCategory } from "../connectors";
@@ -19,13 +19,11 @@ const APP_KEY_SEAT = "flex flex-none [&>span]:size-[34px] [&>span]:rounded-[10px
 /** The most connect tiles that end the grid. */
 export const MOST_CONNECT_TILES = 3;
 
-const idOf = (c: Pick<Connector, "id" | "connector">) => c.connector ?? c.id;
-
 /** How many of `starters` wait on `app`: those naming it, or needing its kind with none connected. */
 export function unlocks(app: Connector, starters: readonly ListedStarter[]): number {
   const category = connectorCategory(app);
   return starters.filter(
-    (one) => !one.canRun && (one.app === idOf(app) || (!one.app && one.needs === category)),
+    (one) => !one.canRun && (one.app === connectorId(app) || (!one.app && one.needs === category)),
   ).length;
 }
 
@@ -39,16 +37,17 @@ export function connectTilesFor(
   const seen = new Set<string>();
   const offered: { app: Connector; unlocks: number }[] = [];
   for (const app of connectors) {
-    if (app.status !== "off" || seen.has(idOf(app)) || onBoard.has(idOf(app))) continue;
-    seen.add(idOf(app));
-    const needed = starters.filter((one) => !one.canRun && one.app === idOf(app)).length;
+    const id = connectorId(app);
+    if (app.status !== "off" || seen.has(id) || onBoard.has(id)) continue;
+    seen.add(id);
+    const needed = starters.filter((one) => !one.canRun && one.app === id).length;
     const ofKind = area.apps.includes(connectorCategory(app));
     const n = unlocks(app, starters);
     if (n === 0 || (!ofKind && needed === 0)) continue;
     offered.push({ app, unlocks: n });
   }
   return offered
-    .sort((a, b) => Number(!!b.app.why) - Number(!!a.app.why) || b.unlocks - a.unlocks)
+    .sort((a, b) => Number(!!b.app.copy?.why) - Number(!!a.app.copy?.why) || b.unlocks - a.unlocks)
     .slice(0, MOST_CONNECT_TILES);
 }
 
@@ -56,7 +55,7 @@ export function ConnectTile({ app, onOpen }: { app: Connector; onOpen: () => voi
   const { lit: raised, on } = useTileLit();
   const key = useRef<HTMLButtonElement>(null);
   const lineRef = useRef<HTMLSpanElement>(null);
-  const said = app.why || app.what;
+  const said = app.copy?.why || app.what;
   const line = useFittedLine({ say: said, whole: true }, key, lineRef, false);
   return (
     <li className="min-w-0">

@@ -250,11 +250,13 @@ def test_an_icypeas_people_or_company_search_is_held_to_a_hundred_rows_before_it
     card = proposed(fake_openai, rpc, "icypeas", action, arguments)
 
     assert card["summary"] == f"Run {action} in Icypeas"
-    assert {"name": "Pagination", "value": json.dumps(held)} in card["app_action"]["runs_on"]
-    assert card["app_action"]["estimated_credits"] == pytest.approx(0.02 * held["size"])
-    assert card["app_action"]["up_to"] is True
+    assert {"name": "Pagination", "value": json.dumps(held)} in card["body"]["app_action"][
+        "runs_on"
+    ]
+    assert card["body"]["app_action"]["estimated_credits"] == pytest.approx(0.02 * held["size"])
+    assert card["body"]["app_action"]["up_to"] is True
     # Icypeas's credits are read with the user's login email, which a key doesn't tell Atlas.
-    assert card["app_action"]["balance"] is None
+    assert card["body"]["app_action"]["balance"] is None
     assert icypeas.called(action) == []
 
 
@@ -308,14 +310,20 @@ def test_a_coresignal_company_read_waits_on_a_cost_card_and_its_answer_says_the_
         "credits.spend",
         "Run read_multi_source_company in Coresignal",
     )
-    assert (card["app_action"]["estimated_credits"], card["app_action"]["up_to"]) == (20.0, True)
-    assert card["app_action"]["balance"] is None
-    assert "Coresignal didn't say how many credits you have left." in card["app_action"]["warnings"]
+    assert (
+        card["body"]["app_action"]["estimated_credits"],
+        card["body"]["app_action"]["up_to"],
+    ) == (20.0, True)
+    assert card["body"]["app_action"]["balance"] is None
+    assert (
+        "Coresignal didn't say how many credits you have left."
+        in card["body"]["app_action"]["warnings"]
+    )
     assert nothing_yet == []
     [read] = coresignal.called("read_multi_source_company")
     assert read.path == {"company_id": "42"}
-    assert updates[-1]["app_action"]["outcome"]["credits_spent"] is None
-    assert updates[-1]["app_action"]["outcome"]["balance"] == CORESIGNAL_CREDITS - 320
+    assert updates[-1]["body"]["app_action"]["outcome"]["credits_spent"] is None
+    assert updates[-1]["body"]["app_action"]["outcome"]["balance"] == CORESIGNAL_CREDITS - 320
     # Coresignal has no free read of the balance: a search for it may spend credits itself.
     assert coresignal.called("search_base_job_query") == []
 
@@ -335,12 +343,12 @@ def test_coresignals_next_card_shows_the_credits_the_last_approved_answer_said_a
     decide(rpc, card, "approve")
     updates = updates_until_settled(rpc)
 
-    assert card["app_action"]["balance"] == CORESIGNAL_CREDITS - 320
-    assert card["app_action"]["warnings"] == [
+    assert card["body"]["app_action"]["balance"] == CORESIGNAL_CREDITS - 320
+    assert card["body"]["app_action"]["warnings"] == [
         "That's your Coresignal balance as its answer gave it after the last action you approved"
         " there: it may have changed since."
     ]
-    assert updates[-1]["app_action"]["outcome"]["balance"] == CORESIGNAL_CREDITS - 340
+    assert updates[-1]["body"]["app_action"]["outcome"]["balance"] == CORESIGNAL_CREDITS - 340
     assert coresignal.called("search_base_job_query") == []
 
 
@@ -365,7 +373,7 @@ def test_a_search_the_rep_ran_since_isnt_counted_as_the_next_approved_actions_sp
     decide(rpc, card, "approve")
     updates = updates_until_settled(rpc)
 
-    outcome = updates[-1]["app_action"]["outcome"]
+    outcome = updates[-1]["body"]["app_action"]["outcome"]
     assert outcome["credits_spent"] is None
     assert "Coresignal didn't say how many credits were spent" in outcome["said"]
     assert outcome["balance"] == CORESIGNAL_CREDITS - 360
@@ -390,8 +398,8 @@ def test_after_an_approved_action_that_said_no_balance_coresignals_balance_is_un
 
     card = proposed(fake_openai, rpc, "coresignal", "read_multi_source_company", {"company_id": 9})
 
-    assert card["app_action"]["balance"] is None
-    assert card["app_action"]["warnings"] == [
+    assert card["body"]["app_action"]["balance"] is None
+    assert card["body"]["app_action"]["warnings"] == [
         "Coresignal didn't say how many credits you have left."
     ]
 

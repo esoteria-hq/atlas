@@ -43,7 +43,7 @@ def test_requested_text_sends_the_exact_words_after_send_click(
     with mac_on_the_line(client, "imessage") as mac:
         prepare_read(fake_openai, rpc, mac)
         card = card_of(rpc.events_until_complete())
-        assert card["text_message"]["text"] == "Thursday 3pm works"
+        assert card["body"]["text_message"]["text"] == "Thursday 3pm works"
         decide(rpc, card, "approve")
         ask = mac.next_ask()
         assert (ask["method"], ask["params"]) == (
@@ -67,7 +67,7 @@ def test_a_text_after_the_users_own_answer_shows_no_message_it_replies_to(
         assert ask["method"] == "imessage.read"
         mac.answer(ask, {"conversation": WITH_PRIYA, "messages": [answered, ASKED], "more": True})
         card = card_of(rpc.events_until_complete())
-    assert card["text_message"]["replying_to"] is None
+    assert card["body"]["text_message"]["replying_to"] is None
 
 
 def test_a_requested_text_starts_a_new_conversation(

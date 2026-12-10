@@ -30,6 +30,7 @@ from atlas.store import (
 from atlas.store.connections import save_connection
 from atlas.store.db import connect, transaction
 from atlas.tools.registry import ToolContext, capability_names
+from atlas.tools.tool_context import RunContext
 from atlas.tools.toolsets import ASK_USER_QUESTION
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.store.work_origins import NOW, asked, saved_routine, scheduled_from, woken
@@ -376,8 +377,8 @@ def _context(database: sqlite3.Connection, task: tasks.Task, at: float) -> ToolC
         task.session_id,
         MemoryStore(),
         database,
-        task=task,
         clock=lambda: datetime.fromtimestamp(at, UTC),
+        run_state=RunContext(task=task),
     )
 
 

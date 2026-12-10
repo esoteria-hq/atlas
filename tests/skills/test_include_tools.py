@@ -24,6 +24,7 @@ from atlas.tools.registry import (
     dispatch,
     namespace_of,
 )
+from atlas.tools.tool_context import CatalogContext, RunContext
 
 pytestmark = pytest.mark.anyio
 
@@ -127,8 +128,7 @@ def test_resolve_included_tools_expands_namespaces_and_respects_connections(
             "s-res",
             MemoryStore(),
             db,
-            tool_catalog=chat_catalog,
-            offered=offered,
+            catalog=CatalogContext(tool_catalog=chat_catalog, offered=offered),
         )
         disconnected = resolve_included_tools(
             ("linear", "CreateLinearIssue", "ListRolodexHistory", "NoSuchTool"),
@@ -172,8 +172,10 @@ def test_resolve_included_tools_never_discloses_unoffered_or_bridges(isolated_ho
             "s-unoffered",
             MemoryStore(),
             db,
-            tool_catalog=chat_catalog,
-            offered=frozenset({"Skill", GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL}),
+            catalog=CatalogContext(
+                tool_catalog=chat_catalog,
+                offered=frozenset({"Skill", GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL}),
+            ),
         )
         resolved = resolve_included_tools(
             ("ListRolodexHistory", GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL, "atlas"),
@@ -195,9 +197,8 @@ def test_resolve_included_tools_blocks_sealed_readonly_and_clone_forbidden_tools
             "s-sealed",
             MemoryStore(),
             db,
-            task=_persisted_task(db, "s-sealed", toolset="financial"),
-            tool_catalog=chat_catalog,
-            offered=offered,
+            run_state=RunContext(task=_persisted_task(db, "s-sealed", toolset="financial")),
+            catalog=CatalogContext(tool_catalog=chat_catalog, offered=offered),
         )
         assert (
             resolve_included_tools(("ListRolodexHistory", "WriteCanvas", "EditFile"), sealed_ctx)
@@ -208,16 +209,17 @@ def test_resolve_included_tools_blocks_sealed_readonly_and_clone_forbidden_tools
             "s-ro",
             MemoryStore(),
             db,
-            task=_persisted_task(
-                db,
-                "s-ro",
-                toolset="child",
-                subagent_type="executor",
-                readonly=True,
-                parent_id=parent.id,
+            run_state=RunContext(
+                task=_persisted_task(
+                    db,
+                    "s-ro",
+                    toolset="child",
+                    subagent_type="executor",
+                    readonly=True,
+                    parent_id=parent.id,
+                )
             ),
-            tool_catalog=chat_catalog,
-            offered=offered,
+            catalog=CatalogContext(tool_catalog=chat_catalog, offered=offered),
         )
         ro_resolved = resolve_included_tools(
             ("WriteCanvas", "EditFile", "ListRolodexHistory"), ro_ctx
@@ -229,16 +231,17 @@ def test_resolve_included_tools_blocks_sealed_readonly_and_clone_forbidden_tools
             "s-clone",
             MemoryStore(),
             db,
-            task=_persisted_task(
-                db,
-                "s-clone",
-                toolset="chat",
-                subagent_type="clone",
-                readonly=True,
-                parent_id=parent.id,
+            run_state=RunContext(
+                task=_persisted_task(
+                    db,
+                    "s-clone",
+                    toolset="chat",
+                    subagent_type="clone",
+                    readonly=True,
+                    parent_id=parent.id,
+                )
             ),
-            tool_catalog=chat_catalog,
-            offered=offered,
+            catalog=CatalogContext(tool_catalog=chat_catalog, offered=offered),
         )
         clone_resolved = resolve_included_tools(
             ("Task", "WriteCanvas", "UpdateMemory", "ListRolodexHistory"),
@@ -267,8 +270,7 @@ async def test_skill_view_emits_disclosed_tools_only_for_permitted_entries(
             "s-skill-view",
             MemoryStore(),
             db,
-            tool_catalog=chat_catalog,
-            offered=offered,
+            catalog=CatalogContext(tool_catalog=chat_catalog, offered=offered),
         )
         result = json.loads(await skill_tools.view({"name": "rolodex-audit"}, ctx))
 
@@ -288,16 +290,17 @@ async def test_clone_and_readonly_subagents_refuse_direct_calls_to_forbidden_too
             "s-clone-refuse",
             MemoryStore(),
             db,
-            task=_persisted_task(
-                db,
-                "s-clone-refuse",
-                toolset="chat",
-                subagent_type="clone",
-                readonly=True,
-                parent_id=parent.id,
+            run_state=RunContext(
+                task=_persisted_task(
+                    db,
+                    "s-clone-refuse",
+                    toolset="chat",
+                    subagent_type="clone",
+                    readonly=True,
+                    parent_id=parent.id,
+                )
             ),
-            tool_catalog=chat_catalog,
-            offered=offered,
+            catalog=CatalogContext(tool_catalog=chat_catalog, offered=offered),
         )
         clone_out = await dispatch(
             "WriteCanvas", json.dumps({"title": "x"}), clone_ctx, offered=offered
@@ -309,16 +312,17 @@ async def test_clone_and_readonly_subagents_refuse_direct_calls_to_forbidden_too
             "s-ro-refuse",
             MemoryStore(),
             db,
-            task=_persisted_task(
-                db,
-                "s-ro-refuse",
-                toolset="child",
-                subagent_type="executor",
-                readonly=True,
-                parent_id=parent.id,
+            run_state=RunContext(
+                task=_persisted_task(
+                    db,
+                    "s-ro-refuse",
+                    toolset="child",
+                    subagent_type="executor",
+                    readonly=True,
+                    parent_id=parent.id,
+                )
             ),
-            tool_catalog=chat_catalog,
-            offered=offered,
+            catalog=CatalogContext(tool_catalog=chat_catalog, offered=offered),
         )
         ro_out = await dispatch("WriteCanvas", json.dumps({"title": "x"}), ro_ctx, offered=offered)
         assert not ro_out.ok

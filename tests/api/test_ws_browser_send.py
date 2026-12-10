@@ -133,7 +133,7 @@ def test_a_floor_website_card_waits_for_the_user_in_their_chat(
         "pending",
         session,
     )
-    assert card["browser"]["button"] == "Remove connection"
+    assert card["body"]["browser"]["button"] == "Remove connection"
     shown = [e["payload"]["card"] for e in heard if e["type"] == "approval.request"]
     assert [c["id"] for c in shown] == [card["id"]]
     told = tool_output(fake_openai, "propose")
@@ -172,7 +172,7 @@ def test_a_website_card_is_named_by_its_site_and_says_what_it_sends(
 
     card = rosas_card(fake_openai, rpc, fake_cloud_computer, proposal)
 
-    assert card["browser"]["site"] == "LinkedIn"
+    assert card["body"]["browser"]["site"] == "LinkedIn"
     assert card["heading"] == REMOVAL
     assert card["click_only"] is False
 
@@ -184,7 +184,7 @@ def test_a_site_name_the_page_is_not_on_gives_way_to_its_address(
 
     card = rosas_card(fake_openai, rpc, fake_cloud_computer, proposal)
 
-    assert card["browser"]["site"] == "linkedin.com"
+    assert card["body"]["browser"]["site"] == "linkedin.com"
 
 
 def test_a_confirmed_spoken_approve_sends_on_a_website(
@@ -212,7 +212,7 @@ def test_the_rep_can_send_a_website_page_themselves_and_atlas_never_sends_it(
     done = updates_until_settled(rpc)[-1]
 
     assert done["status"] == "dismissed"
-    assert "send it yourself" in done["problem"]
+    assert "send it yourself" in done["lifecycle"]["problem"]
     assert not any(r.path == "/parked/send" for r in fake_cloud_computer.requests)
     (shown,) = [r for r in fake_cloud_computer.requests if r.path == "/parked/show"]
     assert shown.body == {"parked_id": "parked-1", "task_id": parked_by}

@@ -24,16 +24,9 @@ from atlas.api.contracts.playbooks import (
     PlaybookStatusResult,
     PlaybookView,
 )
-from atlas.api.contracts.registry_playbooks import (
-    PLAYBOOK_ADOPT,
-    PLAYBOOK_CONFIGURE,
-    PLAYBOOK_INSPECT,
-    PLAYBOOK_LIST,
-    PLAYBOOK_STATUS,
-)
 from atlas.api.contracts.routines import RoutineSaveParams, ScheduleTrigger
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.routine_chat import ToolConnection
 from atlas.api.routines import Connection, RunAccounts
 from atlas.api.rpc_errors import RpcError
@@ -207,7 +200,7 @@ async def control(
     activate = args.get("activate")
     if activate is not None and not isinstance(activate, bool):
         return tool_error("activate must be true or false.")
-    connection = ToolConnection(context.database, agent, accounts, context.devices)
+    connection = ToolConnection(context.database, agent, accounts, context.services.devices)
     try:
         result = _adopt_core(
             connection,
@@ -222,7 +215,7 @@ async def control(
             preferences=cast(Mapping[str, object], prefs) if prefs is not None else {},
             state=cast(Mapping[str, object], state) if state is not None else {},
             activate=activate,
-            extra_roots=context.skill_roots,
+            extra_roots=context.catalog.skill_roots,
         )
     except (RpcError, ValueError, OSError, UnicodeError) as error:
         message = error.message if isinstance(error, RpcError) else str(error)
@@ -304,9 +297,32 @@ def _adopt_core(
 
 
 PLAYBOOK_ANSWERS = (
-    answered_by(PLAYBOOK_LIST, _listing),
-    answered_by(PLAYBOOK_INSPECT, _inspect_playbook),
-    answered_by(PLAYBOOK_ADOPT, _adopt_playbook),
-    answered_by(PLAYBOOK_CONFIGURE, _configure_playbook),
-    answered_by(PLAYBOOK_STATUS, _status),
+    rpc(
+        "playbook.list",
+        _listing,
+        "List available adoptable Playbooks and whether each is adopted.",
+    ),
+    rpc(
+        "playbook.inspect",
+        _inspect_playbook,
+        "Inspect one adoptable Playbook's metadata, guardrails, and live instructions.",
+    ),
+    rpc(
+        "playbook.adopt",
+        _adopt_playbook,
+        "Adopt a Playbook by creating a linked routine (paused by default) and saving preferences.",
+    ),
+    rpc(
+        "playbook.configure",
+        _configure_playbook,
+        "Update personal preferences or working state for an adopted Playbook.",
+    ),
+    rpc(
+        "playbook.status",
+        _status,
+        (
+            "Show adopted Playbooks, their live versions, routine state, and hourly routine rate "
+            "usage."
+        ),
+    ),
 )

@@ -15,7 +15,7 @@ async function openSpeech(engine = new FakeEngine()) {
     }),
   );
   const section = within(await screen.findByRole("region", { name: "Models" }));
-  await page.user.click(section.getByRole("radio", { name: "Speech" }));
+  await page.user.click(section.getByRole("radio", { name: "Audio" }));
   return { ...page, engine, section };
 }
 
@@ -30,6 +30,10 @@ describe("Settings › Models › Speech", () => {
     const cloud = section.getByRole("region", { name: "Cloud providers" });
     expect(within(cloud).getByText("Deepgram")).toBeVisible();
     expect(within(cloud).getByText("Groq")).toBeVisible();
+
+    const audioUnderstanding = await section.findByRole("region", { name: /Audio understanding/ });
+    expect(within(audioUnderstanding).getByText("Google Gemini")).toBeVisible();
+    expect(within(audioUnderstanding).getByText("Local server")).toBeVisible();
   });
 
   it("downloads a local model with progress and switches to it", async () => {

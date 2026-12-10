@@ -285,6 +285,7 @@ _CHAT = (
     "Screenshot",
     "SavePageAsPdf",
     "RecordScreen",
+    "CaptureComputerAudio",
     "PublishScreenRecording",
     "Shell",
     "AwaitShell",
@@ -311,6 +312,7 @@ _INSTANTLY_API = ("SearchInstantlyMethods", "RunInstantlyMethod")
 _READS_CAMPAIGNS = (
     *(name for name in _CHAT if name not in _INSTANTLY_API),
     *_PROSPECT_READS,
+    "ListenToAudio",
     "ReadMessageFile",
 )
 _READS_WITHOUT_FORM = tuple(name for name in _READS_CAMPAIGNS if name not in _SECURE_FORM)
@@ -374,6 +376,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "UpdateLessons",
         WRITING_FIRST,
         "AskToConnect",
+        "ListenToAudio",
         "ReadMessageFile",
         "DownloadFile",
         SHOW_INFO_CARDS,

@@ -17,7 +17,7 @@ import {
   RPC_ERROR_CODES,
 } from "../../contract/generated";
 import type { CapsuleCard, CapsuleDecision, CueKind } from "../../preload/bridge";
-import { setAside, setAsideWords } from "../../shared/card-outcome";
+import { setAside, setAsideUntilOf, setAsideWords } from "../../shared/card-outcome";
 import { CARD_CHANGED, cantForgetFigure, NEEDS_A_CLICK } from "../../shared/heard-words";
 import { NOT_SENT, OUT_OF_REACH, SAY_OUT_OF_REACH_MS } from "../../shared/reach";
 import { EngineError, NotSentError, reason } from "../../shared/engine-client";
@@ -416,7 +416,8 @@ export class DraftedCard {
   private setAside(card: ApprovalCard): void {
     if (this.over) return;
     this.card = card;
-    const words = card.set_aside_until ? setAsideWords(card.set_aside_until) : "Set aside.";
+    const until = setAsideUntilOf(card);
+    const words = until ? setAsideWords(until) : "Set aside.";
     this.update({ outcome: words, waiting: false });
     this.stop();
     this.ports.cue("success");

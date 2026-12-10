@@ -95,6 +95,7 @@ from atlas.tools.action_evidence import inspect_action
 from atlas.tools.action_review import execute as execute_reviewed
 from atlas.tools.action_review import prepare as prepare_review
 from atlas.tools.registry import Delegator, JsonObject, ToolContext
+from atlas.tools.tool_context import DecisionContext, ServiceContext
 from atlas.voice.chosen_speech import ChosenFiles, ChosenMeetings
 from atlas.voice.meeting_stt import MeetingTranscriber
 from atlas.voice.stt import SpeechToText
@@ -505,12 +506,14 @@ def _desk(
         session_id="",
         memory=MemoryStore(clock=using.clock),
         database=using.database,
-        providers=using.providers,
-        devices=devices,
-        coding_wire=lambda messages: transport.coding_wire(messages=messages),
-        cloud_computer=using.cloud_computer,
         clock=using.clock,
-        routine_control=routine_control,
+        services=ServiceContext(
+            providers=using.providers,
+            devices=devices,
+            coding_wire=lambda messages: transport.coding_wire(messages=messages),
+            cloud_computer=using.cloud_computer,
+        ),
+        decision=DecisionContext(routine_control=routine_control),
     )
     return ApprovalDesk(
         using,
@@ -518,7 +521,8 @@ def _desk(
         devices,
         rolodex_written=followers.check,
         execute_action=lambda card, stopped: execute_reviewed(
-            card, replace(review_context, stopped=stopped)
+            card,
+            replace(review_context, run_state=replace(review_context.run_state, stopped=stopped)),
         ),
         wake=wake,
         one_offs=one_offs,

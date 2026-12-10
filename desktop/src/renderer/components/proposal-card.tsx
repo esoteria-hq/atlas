@@ -32,9 +32,9 @@ export function SpokenBar({
   heard: Heard;
   doing: string;
   /** A wait kept by the caller, not the voice store: its Undo. */
-  onUndo?: () => void;
+  onUndo?: (() => void) | undefined;
   /** What ⌘Z's menu calls that Undo ("Send invite"); the voice store names its own. */
-  undoLabel?: string;
+  undoLabel?: string | undefined;
 }) {
   useUndoWhileShown(heard, onUndo && undoLabel ? { label: undoLabel, run: onUndo } : null);
   const what =
@@ -115,7 +115,7 @@ function useOnScreen({
   aimOnShow: boolean;
   actable: Pick<Actable, "yes" | "yesWord" | "putsAside" | "kind" | "summary">;
   onVerb: (verb: SpokenVerb) => void;
-  onChangeSaid?: (words: string, onScreen: OnScreen) => ChangeTakenIn | null;
+  onChangeSaid?: ((words: string, onScreen: OnScreen) => ChangeTakenIn | null) | undefined;
 }) {
   const litCard = useLitCard();
   const lit = waiting && litCard === id;
@@ -179,14 +179,14 @@ export function ProposalCard({
   id: string;
   icon: IconName;
   kind: string;
-  meta?: ReactNode;
+  meta?: ReactNode | undefined;
   title: ReactNode;
   /** What Atlas saw that made it offer this, in one line. */
-  why?: ReactNode;
+  why?: ReactNode | undefined;
   /** Still for the user to rule on; once ruled, the card just says what happened (`status`). */
   waiting: boolean;
   /** Lit as it appears (a card Atlas just made in the chat). */
-  aimOnShow?: boolean;
+  aimOnShow?: boolean | undefined;
   /** The words that work while it's lit, each also a click. */
   say: readonly Sayable[];
   keys: ReactNode;
@@ -194,24 +194,30 @@ export function ProposalCard({
   doing: string;
   onVerb: (verb: SpokenVerb) => void;
   /** Whether "not now" puts it aside (Actable.putsAside); false refuses a spoken one. */
-  putsAside?: boolean;
+  putsAside?: boolean | undefined;
   /** Its yes word ("Save routine"): said, it is the card's yes (Actable.yesWord). */
-  yesWord?: string;
+  yesWord?: string | undefined;
   /** A change said to it (Actable.change); without one, a spoken change is refused. */
-  onChangeSaid?: (words: string, onScreen: OnScreen) => ChangeTakenIn | null;
-  status?: ReactNode;
+  onChangeSaid?: ((words: string, onScreen: OnScreen) => ChangeTakenIn | null) | undefined;
+  status?: ReactNode | undefined;
   /** Where the work that proposed it came from, outside a chat. */
-  from?: CardFrom | null;
+  from?: CardFrom | null | undefined;
   /** Its Grow/Save/Answer tag (`app/approvals/CategoryTag.tsx`), when it carries one. */
-  tag?: ReactNode;
-  children?: ReactNode;
+  tag?: ReactNode | undefined;
+  children?: ReactNode | undefined;
 }) {
   const summary = typeof title === "string" ? title : kind;
   const { lit, heard } = useOnScreen({
     id,
     waiting,
     aimOnShow,
-    actable: { yes: doing, yesWord, putsAside, kind, summary },
+    actable: {
+      yes: doing,
+      ...(yesWord !== undefined ? { yesWord } : {}),
+      putsAside,
+      kind,
+      summary,
+    },
     onVerb,
     onChangeSaid,
   });

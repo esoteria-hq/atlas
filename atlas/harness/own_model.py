@@ -19,7 +19,8 @@ from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import ModelError, ModelNotSetUp, ModelTooSlow, YourKeyNeeded
 from atlas.harness.pricing import Price
-from atlas.model_providers import Provider, ServerModel, provider
+from atlas.harness.wall_clock import utc_now
+from atlas.model_providers import Provider, ProviderName, ServerModel, provider
 from atlas.store import model_keys
 from atlas.store.model_keys import OpenedKey
 
@@ -59,8 +60,9 @@ def http() -> httpx2.AsyncBaseTransport | None:
 # The OpenAI client always sends a key; a server that asks for none ignores it.
 NO_KEY = "no-key"
 CANT_SEE = (
-    "The model Atlas runs on can't take pictures, so Atlas can't see this. To let Atlas look at"
-    " pictures and web pages, choose a model that takes them in Settings › Language."
+    "The active local model is text-only and can't take pictures, so Atlas can't see this."
+    " To unlock vision, enable a vision model in Settings › Models › Language or"
+    " Settings › Models › Video."
 )
 
 
@@ -83,6 +85,7 @@ class OwnKeyRoute:
 
 
 type Checked = Literal["works", "refused", "unreached"]
+type _Slot = Literal["primary", "background", "subagent"]
 
 
 async def check_key(chosen: Provider, key: SecretStr) -> Checked:
@@ -127,18 +130,18 @@ class OwnModel:
         clock: Callable[[], datetime],
         *,
         atlas_key: bool,
-        background: bool = False,
+        slot: _Slot = "primary",
     ) -> None:
         """`clock` dates the provider's refusal of the key; `atlas_key` says the key file holds
-        Atlas's key for this transport's model (`model_keys.atlas_stands_in`). When `background`
-        is true, prefers a working dedicated background model key if saved, falling back to the
-        primary model key."""
+        Atlas's key for this transport's model (`model_keys.atlas_stands_in`). `slot` selects
+        whether to prefer a dedicated background or subagent model key before falling back to
+        primary."""
         self._database = database
         self._profile = profile
         self._clock = clock
         self._atlas_key = atlas_key
-        self._background = background
-        self._made: tuple[tuple[bool, str, str, float], OwnTransport] | None
+        self._slot = slot
+        self._made: tuple[tuple[_Slot, str, str, float], OwnTransport] | None
         self._made = None
 
     def transport(self) -> "OwnTransport | None":
@@ -146,10 +149,28 @@ class OwnModel:
         YourKeyNeeded on the own-key Plan when the user's key is missing or refused. With no
         gateway naming a Plan it never raises: sizing a call (`usable_tokens`) goes on with no key
         anywhere, and the call itself says what is missing (`responses_errors.no_key`)."""
-        if self._background:
+        if self._slot == "subagent":
+            sub = model_keys.saved_subagent(self._database)
+            if sub is not None and sub.mode == "provider" and sub.refused_at is None:
+                made: tuple[_Slot, str, str, float] = (
+                    "subagent",
+                    sub.provider,
+                    sub.model,
+                    sub.saved_at,
+                )
+                if self._made is None or self._made[0] != made:
+                    opened = model_keys.opened_subagent(self._database)
+                    if opened is not None:
+                        self._made = (
+                            made,
+                            _transport(opened, self._profile, self._database, self._clock),
+                        )
+                if self._made is not None and self._made[0] == made:
+                    return self._made[1]
+        if self._slot == "background":
             bg = model_keys.saved_background(self._database)
             if bg is not None and bg.refused_at is None:
-                made = (True, bg.provider, bg.model, bg.saved_at)
+                made = ("background", bg.provider, bg.model, bg.saved_at)
                 if self._made is None or self._made[0] != made:
                     opened = model_keys.opened_background(self._database)
                     if opened is not None:
@@ -174,7 +195,7 @@ class OwnModel:
                 raise YourKeyNeeded(refused_words(chosen), cause="the profile's own key is refused")
             case "own-key":
                 assert own is not None
-        made = (False, own.provider, own.model, own.saved_at)
+        made = ("primary", own.provider, own.model, own.saved_at)
         if self._made is None or self._made[0] != made:
             opened = model_keys.opened(self._database)
             if opened is None:
@@ -189,10 +210,13 @@ class OwnModel:
     ) -> AsyncGenerator["StreamPart"]:
         """`own`'s stream of `request`. A key the provider refuses is kept as refused, so later
         calls wait for a new one, and the user is told in plain words whose key it was."""
-        using_bg = bool(self._made and self._made[0][0])
-        saved = (
-            model_keys.saved_background(self._database)
-            if using_bg
+        slot: _Slot = self._made[0][0] if self._made else "primary"
+        sub = model_keys.saved_subagent(self._database) if slot == "subagent" else None
+        saved: model_keys.OwnKey | model_keys.SubagentProvider | None = (
+            (sub if sub is not None and sub.mode == "provider" else None)
+            if slot == "subagent"
+            else model_keys.saved_background(self._database)
+            if slot == "background"
             else model_keys.saved(self._database)
         )
         try:
@@ -202,7 +226,13 @@ class OwnModel:
             if saved is None or (chosen := provider(saved.provider)) is None:
                 raise
             if error.status in REFUSED:
-                mark_refused = model_keys.refused_background if using_bg else model_keys.refused
+                mark_refused = (
+                    model_keys.refused_subagent
+                    if slot == "subagent"
+                    else model_keys.refused_background
+                    if slot == "background"
+                    else model_keys.refused
+                )
                 mark_refused(
                     self._database,
                     str(error.cause),
@@ -228,24 +258,43 @@ class OwnModel:
             held = ModelNotSetUp if stands_in else YourKeyNeeded
             raise held(said, cause=error.cause, status=error.status) from error
         except ModelError as error:
+            from atlas.harness import image_fallback
+
+            if image_fallback.is_fallback_error(error):
+                raise
             server = saved.server if saved else None
             if server is None or (said := _server_says(error, server)) is None:
                 raise
             raise said from error
 
 
-def _transport(
-    opened: OpenedKey, profile: str, database: sqlite3.Connection, clock: Callable[[], datetime]
+@dataclass(frozen=True)
+class TransportContext:
+    """Profile, database, and clock shared when building a direct provider transport."""
+
+    profile: str
+    database: sqlite3.Connection | None = None
+    clock: Callable[[], datetime] = utc_now
+
+
+def transport_for(
+    provider_name: ProviderName,
+    model: str,
+    key: str,
+    *,
+    context: TransportContext,
+    server: ServerModel | None = None,
 ) -> "OwnTransport":
+    """Build a direct provider transport (Responses, Messages, or generateContent) for a BYO
+    provider key or local model server, reusing the same client setup as Language."""
     from atlas.harness.generate_content_transport import GenerateContentTransport
     from atlas.harness.messages_transport import MessagesTransport
     from atlas.harness.openai_transport import OpenAITransport
 
-    chosen = provider(opened.own.provider)
+    chosen = provider(provider_name)
     assert chosen is not None
-    key, model, server = opened.key.get_secret_value(), opened.own.model, opened.own.server
     base_url = server.address if server else chosen.base_url
-    assert base_url is not None, "a model server is saved with its address (`model_keys.saved`)"
+    assert base_url is not None
     budget = server.window if server and server.window else chosen.request_budget
     policy = config.execution_policy()
     idle = policy.model_server_idle_seconds if server else policy.model_idle_seconds
@@ -260,10 +309,10 @@ def _transport(
             http_client=http,
         ),
         model=model,
-        profile=profile,
-        database=database,
+        profile=context.profile,
+        database=context.database,
         own=_route(chosen, base_url, budget, server),
-        clock=clock,
+        clock=context.clock,
     )
     if chosen.wire == "responses":
         return shape
@@ -276,9 +325,9 @@ def _transport(
             model=model,
             price=NOTHING,
             budget=chosen.request_budget,
-            database=database,
+            database=context.database,
             name=chosen.shown,
-            clock=clock,
+            clock=context.clock,
             busy_tries=chosen.busy_tries,
         )
     keyed: dict[str, Any] = (
@@ -293,9 +342,21 @@ def _transport(
         model=model,
         price=NOTHING,
         budget=chosen.request_budget,
-        database=database,
+        database=context.database,
         name=chosen.shown,
-        clock=clock,
+        clock=context.clock,
+    )
+
+
+def _transport(
+    opened: OpenedKey, profile: str, database: sqlite3.Connection, clock: Callable[[], datetime]
+) -> "OwnTransport":
+    return transport_for(
+        opened.own.provider,
+        opened.own.model,
+        opened.key.get_secret_value(),
+        context=TransportContext(profile=profile, database=database, clock=clock),
+        server=opened.own.server,
     )
 
 

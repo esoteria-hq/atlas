@@ -2,6 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { MeetingController } from "../../src/main/meetings/controller";
 import { createTray } from "../../src/main/tray";
+import { withoutUpdater } from "../../src/main/updater";
 const native = vi.hoisted(() => ({ menu: [] as { label?: string; enabled?: boolean }[] }));
 vi.mock("electron", () => ({
   app: { on: () => undefined, quit: () => undefined },
@@ -52,15 +53,7 @@ it("enables Record a meeting as soon as onboarding finishes", () => {
       dictate: "idle",
       compose: "idle",
       meeting: controller.state,
-      update: {
-        current: "0.1.0",
-        latest: null,
-        available: false,
-        tooOld: false,
-        checks: false,
-        canUpdate: false,
-        phase: "idle",
-      },
+      update: withoutUpdater("0.1.0"),
     }),
     onChange: (listener) => controller.subscribe(listener),
     open: () => undefined,

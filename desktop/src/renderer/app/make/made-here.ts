@@ -38,7 +38,11 @@ const change = (queries: QueryClient, edit: (all: MadeHere[]) => MadeHere[]) =>
 export const recordOrResume = (queries: QueryClient, made: MadeHere) =>
   change(queries, (all) =>
     all.some((one) => one.id === made.id)
-      ? all.map((one) => (one.id === made.id ? { ...one, failed: undefined } : one))
+      ? all.map((one) => {
+          if (one.id !== made.id) return one;
+          const { failed: _failed, ...rest } = one;
+          return rest;
+        })
       : [made, ...all],
   );
 

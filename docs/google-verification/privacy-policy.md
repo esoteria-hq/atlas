@@ -181,10 +181,6 @@ Atlas transfers Google data for no other purpose. What a company already receive
 under its own terms, even after you delete your data from Atlas; its privacy policy says how to ask
 it to delete it.
 
-`CHECK:` the notice's line for OpenAI's pictures says "Descriptions of pictures you ask it to make",
-but a picture call also sends the reference pictures given to it (`openai_images.make`). Add them
-to that line in `atlas/api/data_recipients.py`, so the notice and this list say the same.
-
 ### AI training
 
 `TODO(developer decision):` Google forbids using Google user data to train or improve general AI

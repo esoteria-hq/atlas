@@ -44,8 +44,13 @@ function inLayout(
   expect(within(card).getByRole("heading")).toHaveTextContent(title);
   expect(text.indexOf(title)).toBeGreaterThan(text.indexOf(top));
   expect(keysOf(card).slice(-keys.length)).toEqual(keys);
-  if (main)
-    expect(MAIN).toContain(within(card).getByRole("button", { name: keys.at(-1) }).dataset.variant);
+  if (main) {
+    const mainKey = keys.at(-1);
+    expect(MAIN).toContain(
+      within(card).getByRole("button", mainKey !== undefined ? { name: mainKey } : undefined)
+        .dataset.variant,
+    );
+  }
 }
 
 type Run = Awaited<ReturnType<FakeEngine["nextRun"]>>;
@@ -100,24 +105,9 @@ const BASE: ApprovalCard = {
   summary: "Atlas can see Numbers and click and type in it",
   heading: "Let Atlas use Numbers on your Mac?",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  browser: null,
-  finance: null,
-  purchase: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  mac_app: { app: "Numbers" },
+  body: { kind: "mac_app.use", mac_app: { app: "Numbers" } },
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Allow",
@@ -281,21 +271,23 @@ describe("in a chat", () => {
         account: "priya@acme.com",
         summary: "Buy SaaStr Annual 2027 ticket from SaaStr for $399.00",
         heading: "Allow Atlas to buy a SaaStr Annual 2027 ticket?",
-        mac_app: null,
-        purchase: {
-          provider: "ramp",
-          app: "Ramp",
-          item: "SaaStr Annual 2027 ticket",
-          merchant: "SaaStr",
-          site: "https://saastr.example",
-          amount: { amount_minor: 39900, currency: "USD", display: "$399.00" },
-          lines: [],
-          card: "Ramp Agent Card (Software)",
-          pay_with: ["Ramp Agent Card (Software)"],
-          status: null,
-          test: false,
-          outcome: null,
-          confirmation: null,
+        body: {
+          kind: "finance.buy",
+          purchase: {
+            provider: "ramp",
+            app: "Ramp",
+            item: "SaaStr Annual 2027 ticket",
+            merchant: "SaaStr",
+            site: "https://saastr.example",
+            amount: { amount_minor: 39900, currency: "USD", display: "$399.00" },
+            lines: [],
+            card: "Ramp Agent Card (Software)",
+            pay_with: ["Ramp Agent Card (Software)"],
+            status: null,
+            test: false,
+            outcome: null,
+            confirmation: null,
+          },
         },
         click_only: true,
         yes_word: "Buy",
@@ -383,8 +375,7 @@ describe("on Home", () => {
       {
         title: "Atlas can't read the pilot thread",
         needs_you: true,
-        stuck_reason: "Gmail stopped letting Atlas read the thread.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "Gmail stopped letting Atlas read the thread." },
       },
       { status: "failed", updated_at: AT },
     );

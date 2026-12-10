@@ -13,6 +13,7 @@ from atlas.store import action_reviews, approvals, notifications, sessions, task
 from atlas.store.approvals import create_card
 from atlas.tools import card_arrival
 from atlas.tools.registry import JsonObject, ToolContext, definitions
+from atlas.tools.tool_context import RunContext
 
 NOW = 1791532800.0
 QUIET = card_arrival.Arrival("quiet", "The user left the last five like it alone.")
@@ -69,10 +70,8 @@ def _call(
         session_id=session,
         memory=MemoryStore(),
         database=database,
-        trigger="event",
         clock=lambda: datetime.fromtimestamp(NOW, UTC),
-        tool_call_id=call,
-        task=task,
+        run_state=RunContext(trigger="event", tool_call_id=call, task=task),
     )
 
 
@@ -191,10 +190,10 @@ def _waits_in(
 ) -> ToolContext:
     helper_session, task = helper
     context = _call(database, helper_session, task, kind, payload)
-    [card] = approvals.cards_of_call(database, helper_session, context.tool_call_id)
+    [card] = approvals.cards_of_call(database, helper_session, context.run_state.tool_call_id)
     action_reviews.bind(database, card.id, task)
     approvals.move_to_session(database, card.id, session)
-    return replace(context, task=task)
+    return replace(context, run_state=replace(context.run_state, task=task))
 
 
 @pytest.mark.parametrize(

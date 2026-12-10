@@ -5,7 +5,9 @@ Ports Hermes's `tools/session_search_tool.py` (commit 517b5e1); see THIRD_PARTY_
 import json
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, tzinfo
-from typing import Any, cast
+from typing import Any, Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.config import rep_timezone
 from atlas.store.session_search import (
@@ -20,7 +22,13 @@ from atlas.store.session_search import (
 from atlas.store.sessions import Role, Session, Source, find_session
 from atlas.text_security import redact
 from atlas.tools.hybrid_search import hybrid_search_past_chats
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _DEFAULT_LIMIT, _MAX_LIMIT = 3, 10
 _DEFAULT_WINDOW, _MAX_WINDOW = 5, 20
@@ -50,96 +58,72 @@ _NOT_HISTORY = (
     " Searches conversation history ONLY: when the user gave a direct source (an email, a CRM"
     " record, a live system), inspect that first; never conclude 'not found' from history alone."
 )
-SEARCH: JsonObject = {
-    "description": (
-        "Recall past conversations: search your earlier sessions (chats with the user, Compose"
-        " drafts, jobs and events) by words, or browse the recent ones with no query. Returns"
-        " the top-N matching sessions, the top one with the messages around its match and its"
-        " first and last words, the rest with their matching message; each names its session_id"
-        " and match_message_id for ReadTranscript. Results are actual stored messages, no LLM."
-        + _NOT_HISTORY
-        + " Use for questions about past conversations: 'what did we decide about Acme's"
-        " pricing', 'what did you draft for Priya', 'where did we leave the Globex renewal'."
-        " Not for facts kept in memory (RecallMemory)."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "query": {
-                "type": "string",
-                "description": (
-                    "Keywords, phrases, or boolean expressions to find in past sessions. Omit"
-                    " to browse recent sessions."
-                ),
-            },
-            "since": {
-                "type": "string",
-                "description": (
-                    "Optional start date or timestamp (YYYY-MM-DD or ISO datetime in the user's "
-                    "timezone) to narrow matches or browse results."
-                ),
-            },
-            "until": {
-                "type": "string",
-                "description": (
-                    "Optional end date or timestamp (YYYY-MM-DD, inclusive of the whole day, or "
-                    "ISO datetime in the user's timezone)."
-                ),
-            },
-            "source": {
-                "type": "string",
-                "enum": ["chat", "compose", "job", "event", "round"],
-                "description": (
-                    "Optional session kind filter: 'chat' (user chats), 'compose' (drafts), "
-                    "'job' (routines), 'event' (wake-ups), or 'round'."
-                ),
-            },
-            "limit": {
-                "type": "integer",
-                "description": (
-                    "Max sessions to return (default 3, max 10). Bump to 5–10 when the topic"
-                    " likely spans several sessions and you want to pick the right one to read."
-                ),
-                "default": _DEFAULT_LIMIT,
-            },
-        },
-        "required": [],
-    },
-}
-READ: JsonObject = {
-    "description": (
-        "Read one of your earlier sessions in full (a chat with the user, a Compose draft, a job"
-        " or an event). Returns its messages, or its first and last when it is long; with"
-        " around_message_id, the window of messages either side of one message, whole, to scroll"
-        " through it. Not for finding the session: SearchPastChats does that first. Results are"
-        " actual stored messages, no LLM." + _NOT_HISTORY
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "session_id": {
-                "type": "string",
-                "description": "Required. The session to read: a session_id from SearchPastChats.",
-            },
-            "around_message_id": {
-                "type": "integer",
-                "description": (
-                    "Message id to center a window on: match_message_id from SearchPastChats,"
-                    " or any id from a prior window. Leave out to read the session."
-                ),
-            },
-            "window": {
-                "type": "integer",
-                "description": (
-                    "With around_message_id: messages to return on each side of it (it is always"
-                    " included). Clamped to [1, 20]. Default 5."
-                ),
-                "default": _DEFAULT_WINDOW,
-            },
-        },
-        "required": ["session_id"],
-    },
-}
+
+
+class SearchPastChatsParams(BaseModel):
+    query: str | None = Field(
+        default=None,
+        description="Keywords, phrases, or boolean expressions to find in past sessions. Omit"
+        " to browse recent sessions.",
+    )
+    since: str | None = Field(
+        default=None,
+        description="Optional start date or timestamp (YYYY-MM-DD or ISO datetime in the user's "
+        "timezone) to narrow matches or browse results.",
+    )
+    until: str | None = Field(
+        default=None,
+        description="Optional end date or timestamp (YYYY-MM-DD, inclusive of the whole day, or "
+        "ISO datetime in the user's timezone).",
+    )
+    source: Literal["chat", "compose", "job", "event", "round"] | None = Field(
+        default=None,
+        description="Optional session kind filter: 'chat' (user chats), 'compose' (drafts), "
+        "'job' (routines), 'event' (wake-ups), or 'round'.",
+    )
+    limit: int = Field(
+        default=_DEFAULT_LIMIT,
+        description="Max sessions to return (default 3, max 10). Bump to 5–10 when the topic"
+        " likely spans several sessions and you want to pick the right one to read.",
+    )
+
+
+class ReadTranscriptParams(BaseModel):
+    session_id: str = Field(
+        description="Required. The session to read: a session_id from SearchPastChats."
+    )
+    around_message_id: int | None = Field(
+        default=None,
+        description="Message id to center a window on: match_message_id from SearchPastChats,"
+        " or any id from a prior window. Leave out to read the session.",
+    )
+    window: int = Field(
+        default=_DEFAULT_WINDOW,
+        description="With around_message_id: messages to return on each side of it (it is always"
+        " included). Clamped to [1, 20]. Default 5.",
+    )
+
+
+SEARCH: JsonObject = schema_from_model(
+    "Recall past conversations: search your earlier sessions (chats with the user, Compose"
+    " drafts, jobs and events) by words, or browse the recent ones with no query. Returns"
+    " the top-N matching sessions, the top one with the messages around its match and its"
+    " first and last words, the rest with their matching message; each names its session_id"
+    " and match_message_id for ReadTranscript. Results are actual stored messages, no LLM."
+    + _NOT_HISTORY
+    + " Use for questions about past conversations: 'what did we decide about Acme's"
+    " pricing', 'what did you draft for Priya', 'where did we leave the Globex renewal'."
+    " Not for facts kept in memory (RecallMemory).",
+    SearchPastChatsParams,
+)
+READ: JsonObject = schema_from_model(
+    "Read one of your earlier sessions in full (a chat with the user, a Compose draft, a job"
+    " or an event). Returns its messages, or its first and last when it is long; with"
+    " around_message_id, the window of messages either side of one message, whole, to scroll"
+    " through it. Not for finding the session: SearchPastChats does that first. Results are"
+    " actual stored messages, no LLM." + _NOT_HISTORY,
+    ReadTranscriptParams,
+)
 
 
 def read_transcript(args: JsonObject, context: ToolContext) -> str:

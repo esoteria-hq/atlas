@@ -83,8 +83,9 @@ def test_finding_an_email_proposes_a_cost_card_and_spends_nothing(
     assert card["account"] == "rowan@example.com"
     assert card["summary"] == "Run Email-Finder in Hunter"
     assert card["status"] == "pending"
-    assert card["spend"] is None
-    assert card["app_action"] == {
+    assert card["body"]["kind"] == "credits.app_action"
+    assert "spend" not in card["body"]
+    assert card["body"]["app_action"] == {
         "app": "Hunter",
         "action": "Email-Finder",
         "runs_on": [
@@ -121,13 +122,13 @@ def test_approve_runs_the_exact_call_once_and_records_what_came_back_and_the_cre
     assert answered["status"] == "sending"
     assert [update["status"] for update in updates] == ["sending", "sent"]
     assert called(hunter, "Email-Finder") == [{"domain": "acme.com", "full_name": "Priya Shah"}]
-    assert updates[-1]["app_action"]["outcome"] == {
+    assert updates[-1]["body"]["app_action"]["outcome"] == {
         "said": "Ran Email-Finder in Hunter: about 1 credit spent.",
         "answer": '{"data": {"email": "priya@acme.com", "score": 97}}',
         "credits_spent": 1.0,
         "balance": 2379.0,
     }
-    assert updates[-1]["problem"] is None
+    assert updates[-1]["lifecycle"].get("problem") is None
     assert fake_openai.asked_nothing_new_since(requests_before)
 
 
@@ -184,7 +185,7 @@ def test_the_estimate_follows_hunters_sheet_and_is_unknown_without_a_figure(
         fake_openai, rpc, {"app": "hunter", "action": action, "arguments": arguments}
     )
 
-    shown = card_of(events)["app_action"]
+    shown = card_of(events)["body"]["app_action"]
     assert (shown["estimated_credits"], shown["up_to"]) == (estimate, up_to)
     assert costs in tool_output(fake_openai)["message"]
     if estimate is None:
@@ -203,16 +204,16 @@ def test_a_balance_hunter_wont_say_is_unknown_and_so_are_the_credits_spent(
     decide(rpc, card_of(events), "approve")
     updates = updates_until_settled(rpc)
 
-    shown = card_of(events)["app_action"]
+    shown = card_of(events)["body"]["app_action"]
     assert shown["balance"] is None
     assert shown["warnings"] == ["Hunter didn't say how many credits you have left."]
     assert "Hunter didn't say how many the user has" in tool_output(fake_openai)["message"]
     assert updates[-1]["status"] == "sent"
-    assert updates[-1]["app_action"]["outcome"]["said"] == (
+    assert updates[-1]["body"]["app_action"]["outcome"]["said"] == (
         "Ran Email-Finder in Hunter: Hunter didn't say how many credits were spent."
     )
-    assert updates[-1]["app_action"]["outcome"]["credits_spent"] is None
-    assert updates[-1]["app_action"]["outcome"]["balance"] is None
+    assert updates[-1]["body"]["app_action"]["outcome"]["credits_spent"] is None
+    assert updates[-1]["body"]["app_action"]["outcome"]["balance"] is None
 
 
 def test_an_exact_cost_over_the_credits_left_is_answered_in_words_with_no_card(
@@ -250,7 +251,7 @@ def test_an_up_to_cost_over_the_credits_left_proposes_the_card_with_a_warning(
 
     _, events = propose(fake_openai, rpc, FIND_PRIYA)
 
-    shown = card_of(events)["app_action"]
+    shown = card_of(events)["body"]["app_action"]
     warning = (
         "That's up to 1 credit, more than the 0.5 credits you have left: Hunter charges only"
         " when it finds something, so it may cost less."
@@ -271,11 +272,11 @@ def test_hunter_refusing_fails_the_card_in_its_words_with_nothing_spent(
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Hunter said: You don't have enough credits for this request. No credits were spent."
     )
-    assert updates[-1]["app_action"]["outcome"]["answer"] is None
-    assert updates[-1]["app_action"]["outcome"]["balance"] == 2380.0
+    assert updates[-1]["body"]["app_action"]["outcome"]["answer"] is None
+    assert updates[-1]["body"]["app_action"]["outcome"]["balance"] == 2380.0
 
 
 @pytest.mark.parametrize("breaks", ["cut_off", "fail_on_its_side"])
@@ -289,11 +290,11 @@ def test_a_call_cut_off_or_failing_on_hunters_side_ends_unknown_and_is_never_tri
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "unknown"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "Atlas can't tell whether Hunter ran Email-Finder: check your credit usage in Hunter"
         " before asking again."
     )
-    assert updates[-1]["app_action"]["outcome"]["credits_spent"] == 1.0
+    assert updates[-1]["body"]["app_action"]["outcome"]["credits_spent"] == 1.0
     assert len(called(hunter, "Email-Finder")) == 1
 
 
@@ -315,7 +316,7 @@ def test_a_call_cut_off_by_a_restart_is_unknown_and_never_run_again(
 
     reply = history["messages"][-1]
     card = next(part["card"] for part in reply["parts"] if part["kind"] == "approval")
-    assert (card["kind"], card["status"], card["problem"]) == (
+    assert (card["kind"], card["status"], card["lifecycle"]["problem"]) == (
         "credits.spend",
         "unknown",
         "Atlas can't tell how many credits were spent: check your credit usage in the app"
@@ -368,7 +369,7 @@ def test_a_routine_leaves_the_card_waiting_on_the_approvals_page(
 
     [card] = until(lambda: rpc.call("approval.list")["cards"])
     assert (card["kind"], card["status"]) == ("credits.spend", "pending")
-    assert card["app_action"]["action"] == "Email-Finder"
+    assert card["body"]["app_action"]["action"] == "Email-Finder"
     assert called(hunter, "Email-Finder") == []
 
 
@@ -401,7 +402,7 @@ def test_a_long_answer_is_kept_as_its_start_and_saved_whole_for_atlas_to_read(
 
     from tests.api.action_decisions import commit
 
-    outcome = commit(fake_openai, rpc, events)["app_action"]["outcome"]
+    outcome = commit(fake_openai, rpc, events)["body"]["app_action"]["outcome"]
     saved = outcome["said"].split("saved as ")[1].split(" ")[0]
     fake_openai.reply(ToolCall("Read", {"path": saved, "offset": 1190}, call_id="call-2"))
     fake_openai.reply("They're all there.")

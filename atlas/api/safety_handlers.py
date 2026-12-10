@@ -6,12 +6,6 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from atlas.api.contracts.registry_safety import (
-    SAFETY_EMERGENCY_RESUME,
-    SAFETY_EMERGENCY_STOP,
-    SAFETY_READ,
-    SAFETY_SET_SPEND_CAPS,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.safety import (
     SafetyEmergencyResumeParams,
@@ -21,7 +15,7 @@ from atlas.api.contracts.safety import (
     SafetySetSpendCapsParams,
     SafetyState,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import emergency_stop, spend_limits
 
@@ -96,8 +90,24 @@ async def _set_spend_caps(
 
 
 SAFETY_ANSWERS = (
-    answered_by(SAFETY_READ, _read),
-    answered_by(SAFETY_EMERGENCY_STOP, _engage),
-    answered_by(SAFETY_EMERGENCY_RESUME, _resume),
-    answered_by(SAFETY_SET_SPEND_CAPS, _set_spend_caps),
+    rpc(
+        "safety.read",
+        _read,
+        "Read emergency stop state and rolling hourly and daily USD spend against configured caps.",
+    ),
+    rpc(
+        "safety.emergency_stop",
+        _engage,
+        "Engage the global emergency stop and cancel active tasks and live runs.",
+    ),
+    rpc(
+        "safety.emergency_resume",
+        _resume,
+        "Release the global emergency stop so Atlas can run again.",
+    ),
+    rpc(
+        "safety.set_spend_caps",
+        _set_spend_caps,
+        "Save rolling hourly and daily USD spend caps in the profile configuration.",
+    ),
 )

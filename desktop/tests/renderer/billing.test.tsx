@@ -53,7 +53,7 @@ async function billingOf(account: FakeAccount, platform?: string, section = "Bil
   const opened = await openMainWindow({
     engine: new FakeEngine(),
     bridge: { account: account.bridge },
-    platform,
+    ...(platform !== undefined ? { platform } : {}),
   });
   return settingsTo(opened.user, section);
 }

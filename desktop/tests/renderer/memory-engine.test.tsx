@@ -138,7 +138,7 @@ function engineThatKnows(): FakeEngine {
 }
 
 async function openKnows(engine: FakeEngine, platform?: string) {
-  const page = await openMainWindow({ engine, platform });
+  const page = await openMainWindow({ engine, ...(platform !== undefined ? { platform } : {}) });
   await searchTo(page.user, "What Atlas knows");
   await screen.findByRole("heading", { level: 1, name: "What Atlas knows" });
   return page;

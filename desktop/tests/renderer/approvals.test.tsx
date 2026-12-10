@@ -17,32 +17,21 @@ const EMAIL: ApprovalCard = {
   summary: "Email to priya@acme.com: Contract",
   heading: "Send Priya the contract",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: {
-    to: ["priya@acme.com"],
-    cc: ["raj@acme.com"],
-    bcc: [],
-    subject: "Contract",
-    body: "Hi Priya,\n\nThursday works.",
-    thread_id: null,
-    attached: [{ name: "Acme proposal.pdf", size: 248_000, source: "file" }],
-    replying_to: null,
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["priya@acme.com"],
+      cc: ["raj@acme.com"],
+      bcc: [],
+      subject: "Contract",
+      body: "Hi Priya,\n\nThursday works.",
+      thread_id: null,
+      attached: [{ name: "Acme proposal.pdf", size: 248_000, source: "file" }],
+      replying_to: null,
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  crm: null,
-  note: null,
-  text_message: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: 1_791_558_000,
   click_only: false,
   yes_word: "Send",
@@ -57,16 +46,18 @@ const INVITE: ApprovalCard = {
   summary: "Invite priya@acme.com: Acme pricing, Tue Oct 13, 3:00 PM",
   heading: "",
   yes_word: "Book",
-  email: null,
-  calendar: {
-    action: "create",
-    title: "Acme pricing",
-    start: "2026-10-13T15:00:00-04:00",
-    end: "2026-10-13T15:30:00-04:00",
-    attendees: ["priya@acme.com"],
-    location: "",
-    description: "",
-    response: null,
+  body: {
+    kind: "calendar.change",
+    calendar: {
+      action: "create",
+      title: "Acme pricing",
+      start: "2026-10-13T15:00:00-04:00",
+      end: "2026-10-13T15:30:00-04:00",
+      attendees: ["priya@acme.com"],
+      location: "",
+      description: "",
+      response: null,
+    },
   },
 };
 
@@ -77,13 +68,15 @@ const TASK: ApprovalCard = {
   summary: "Add a task: Call Priya",
   heading: "",
   yes_word: "Run",
-  email: null,
-  request: {
-    app: "Google",
-    method_id: "tasks.tasks.insert",
-    http_method: "POST",
-    url: "https://tasks.googleapis.com/tasks/v1/lists/@default/tasks",
-    body: '{\n  "title": "Call Priya"\n}',
+  body: {
+    kind: "google.request",
+    request: {
+      app: "Google",
+      method_id: "tasks.tasks.insert",
+      http_method: "POST",
+      url: "https://tasks.googleapis.com/tasks/v1/lists/@default/tasks",
+      body: '{\n  "title": "Call Priya"\n}',
+    },
   },
 };
 
@@ -94,16 +87,18 @@ const INMAIL: ApprovalCard = {
   account: "www.linkedin.com",
   summary: "LinkedIn message to Priya Rao",
   heading: "LinkedIn message to Priya Rao",
-  email: null,
-  browser: {
-    url: "https://www.linkedin.com/sales/inbox/compose",
-    site: "LinkedIn",
-    title: "Message Priya Rao",
-    button: "Send",
-    fields: [
-      { label: "Subject", value: "Q3 numbers" },
-      { label: "Message", value: "Hi Priya,\nthe numbers are in." },
-    ],
+  body: {
+    kind: "browser.send",
+    browser: {
+      url: "https://www.linkedin.com/sales/inbox/compose",
+      site: "LinkedIn",
+      title: "Message Priya Rao",
+      button: "Send",
+      fields: [
+        { label: "Subject", value: "Q3 numbers" },
+        { label: "Message", value: "Hi Priya,\nthe numbers are in." },
+      ],
+    },
   },
 };
 
@@ -208,7 +203,12 @@ describe("approval cards", () => {
 
     await waitFor(() =>
       expect(engine.decisions).toMatchObject([
-        { decision: "approve", edits: { body: `${EMAIL.email?.body} Signed.` } },
+        {
+          decision: "approve",
+          edits: {
+            body: `${EMAIL.body.kind === "email.send" ? EMAIL.body.email.body : ""} Signed.`,
+          },
+        },
       ]),
     );
   });
@@ -388,7 +388,13 @@ describe("approval cards", () => {
           },
           {
             kind: "approval",
-            card: { ...EMAIL, session_id: "acme", status: "sent", edited: true },
+            card: {
+              ...EMAIL,
+              session_id: "acme",
+              status: "sent",
+              lifecycle: { status: "sent" },
+              edited: true,
+            },
           },
           { kind: "text", text: "It's waiting for your approval." },
         ],

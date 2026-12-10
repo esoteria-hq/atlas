@@ -389,6 +389,7 @@ const config = {
   ],
   jsPlugins: [
     "./lint/page-effects.mjs",
+    "./lint/data-modeling.mjs",
     "./lint/ui-looks.mjs",
     "./lint/you-might-not-need-an-effect.mjs",
     "./lint/hidden-consoles.mjs",
@@ -446,6 +447,21 @@ const config = {
       rules: { "set-aside/no-restricted-syntax": "off" },
     },
     { files: ["src/renderer/app/**/*.{ts,tsx}"], rules: { "page-effects/no-new-effect": "error" } },
+    {
+      files: ["src/**/*.{ts,tsx}"],
+      rules: { "data-modeling/no-optional-bag": "error" },
+    },
+    {
+      files: ["src/renderer/api/**/*.{ts,tsx}", "src/shared/**/*.{ts,tsx}"],
+      rules: { "data-modeling/no-shadow-wire-types": "error" },
+    },
+    {
+      files: ["**/*.test.{ts,tsx}", "src/contract/generated.ts"],
+      rules: {
+        "data-modeling/no-optional-bag": "off",
+        "data-modeling/no-shadow-wire-types": "off",
+      },
+    },
     {
       files: ["src/renderer/**/*.tsx", "web/**/*.tsx", "preview/**/*.tsx"],
       rules: { "ui-looks/layout-only": "error", "ui-looks/raw-control": "error" },

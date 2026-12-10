@@ -236,7 +236,7 @@ def test_a_publish_card_shows_which_files_change_never_their_content(
         fake_openai.reply("Ready.")
         card = card_of(rpc.submit(session, "Publish it: " + json.dumps(args)))
 
-    lines = {line["label"]: line["value"] for line in card["tool_action"]["lines"]}
+    lines = {line["label"]: line["value"] for line in card["body"]["tool_action"]["lines"]}
     assert lines["Files"] == "README.md (changed)\nsrc/new.py (added)"
     assert lines["Repository"] == "acme/private"
     assert card["yes_word"] == "Allow"

@@ -253,11 +253,11 @@ layers = [
     "integrations | store",
     # The configuration, the apps table, and the settings and tables built on them; these may
     # import each other.
-    """apps : bringing : browsing_place : business_address : config : connector_lines : \
+    """apps : audio_models : bringing : browsing_place : business_address : config : connector_lines : \
     hosted_mcp_catalog : image_models : langfuse_config : \
     decision_models : \
-    phone_numbers : provider_keys : rolodex_sources : sales_apps : skills : web_providers : \
-    work_area_pins""",
+    phone_numbers : provider_keys : rolodex_sources : sales_apps : skills : video_models : \
+    web_providers : work_area_pins""",
     # The rules and tables those read; these may import each other: the apps table's parts, the
     # native connector entries, the memory store, credential, instruction and text checks, sales
     # rules, source evidence.

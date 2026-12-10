@@ -9,7 +9,8 @@ from datetime import UTC, datetime, tzinfo
 from zoneinfo import ZoneInfo
 
 from atlas import files_computer
-from atlas.config import rep_name, self_hosted, token_trials, watches_videos
+from atlas.audio_models import listens_to_audio
+from atlas.config import rep_name, self_hosted, token_trials
 from atlas.config_coding_agents import configured_acp_harnesses, users_coding_agents_on
 from atlas.harness import chat_sections as text
 from atlas.harness import nobody_asked_sections as nobody_asked
@@ -60,6 +61,7 @@ from atlas.tools.registry import (
     registered_names,
     tools_connected,
 )
+from atlas.video_models import watches_videos
 
 _CONNECTOR_CALL = "RunAppAction"
 
@@ -136,7 +138,7 @@ def build(
         text.NEVER_FABRICATE,
         text.WHERE_YOU_WORK.replace(
             "{videos}", text.WATCHING_VIDEOS if watches_videos() else NO_VIDEOS
-        ),
+        ).replace("{audio}", text.LISTENING_AUDIO if listens_to_audio() else ""),
         text.NEVER_SEND,
         nobody_asked.autonomy(kind),
         text.WHEN_YOUR_ACTION_NEEDS_APPROVAL,

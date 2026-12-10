@@ -1,7 +1,7 @@
 // Always allow next time on an expired chat card: the click saves the rule and runs nothing.
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { ApprovalCard } from "../../src/contract/generated";
+import type { ApprovalCard, DismissedLifecycle } from "../../src/contract/generated";
 import { FakeEngine } from "./fake-engine";
 import { engineDoes, openSessionPage } from "./open-session";
 import { cardOf } from "./open-main-window";
@@ -16,41 +16,32 @@ const REVIEWED: ApprovalCard = {
   summary: "Move Acme to Negotiation",
   heading: "Allow Atlas to make changes in Salesforce?",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
+  body: {
+    kind: "auto_review.action",
+    auto_review: {
+      reason: "Nobody asked to move Acme.",
+      rule: RULE,
+      review_failed: false,
+      why_failed: null,
+      app: "Salesforce",
+      lines: [{ label: "Stage", value: "Negotiation" }],
+    },
+  },
   proposed_at: Date.UTC(2026, 10, 2, 14, 14) / 1000,
   click_only: false,
   yes_word: "Allow once",
   no_word: "Deny",
   always_allow: true,
-  auto_review: {
-    reason: "Nobody asked to move Acme.",
-    rule: RULE,
-    review_failed: false,
-    why_failed: null,
-    app: "Salesforce",
-    lines: [{ label: "Stage", value: "Negotiation" }],
-  },
   place: "approvals",
   category: "answer",
 };
 
-async function expiredInChat(settled: Partial<ApprovalCard>, engine = new FakeEngine()) {
+async function expiredInChat(
+  settled: Partial<Omit<DismissedLifecycle, "status">>,
+  engine = new FakeEngine(),
+) {
   const opened = await openSessionPage(engine);
   await opened.user.type(opened.messageBox(), "Move Acme along{Enter}");
   const run = await engine.nextRun();
@@ -64,7 +55,7 @@ async function expiredInChat(settled: Partial<ApprovalCard>, engine = new FakeEn
       ...structuredClone(REVIEWED),
       session_id: run.sessionId,
       status: "dismissed",
-      ...settled,
+      lifecycle: { status: "dismissed", ...settled },
     };
     engine.cards.set(REVIEWED.id, now);
     engine.kept.set(REVIEWED.id, { drafts: null, ending: { kind: "expired", waited: 1800 } });

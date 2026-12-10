@@ -28,8 +28,9 @@ import { VaultTab } from "./VaultTab";
 import { WhereAtlasRunsTab } from "./WhereAtlasRunsTab";
 
 function modelSubOf(tab: string | null | undefined): ModelSubTab {
-  if (tab === "speech") return "speech";
+  if (tab === "speech" || tab === "audio") return "audio";
   if (tab === "image") return "image";
+  if (tab === "video") return "video";
   if (tab === "decision") return "decision";
   if (tab === "embeddings") return "embeddings";
   return "language";
@@ -38,7 +39,12 @@ function modelSubOf(tab: string | null | undefined): ModelSubTab {
 /** The section a link names, when this window shows it; model sub-tab links open Models. */
 export function sectionOf(tab: string | null | undefined, selfHosted: boolean): SettingsTab {
   const normalized =
-    tab === "speech" || tab === "image" || tab === "decision" || tab === "embeddings"
+    tab === "speech" ||
+    tab === "audio" ||
+    tab === "image" ||
+    tab === "video" ||
+    tab === "decision" ||
+    tab === "embeddings"
       ? "model"
       : tab;
   const shown = shownTabs(selfHosted);
@@ -61,7 +67,9 @@ function renderSection(here: SettingsTab, rawTab: string | null | undefined): Re
       return <InviteTab />;
     case "model":
     case "speech":
+    case "audio":
     case "image":
+    case "video":
     case "decision":
     case "embeddings":
       return <ModelsTab key={modelSubOf(rawTab)} initialSub={modelSubOf(rawTab)} />;

@@ -7,36 +7,45 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from atlas.api.contracts.approval_actions import (
-    ActionLine,
-    ApiRequest,
-    AppItem,
-    BrowserSend,
-    CalendarChange,
-    CrmChange,
-    NoteAddition,
-    SlackMessage,
-    TextDraft,
-    ToolAction,
+from atlas.api.contracts.approval_actions import AppItem
+from atlas.api.contracts.approval_bodies import (
+    AutoReviewBlock as AutoReviewBlock,
+)
+from atlas.api.contracts.approval_bodies import (
+    CardBody as CardBody,
+)
+from atlas.api.contracts.approval_bodies import (
+    MacAppUse as MacAppUse,
+)
+from atlas.api.contracts.approval_bodies import (
+    RuleBefore as RuleBefore,
+)
+from atlas.api.contracts.approval_bodies import (
+    RuleChange as RuleChange,
+)
+from atlas.api.contracts.approval_bodies import (
+    RuleChangeAction as RuleChangeAction,
 )
 from atlas.api.contracts.approval_edits import ApprovalEdits
-from atlas.api.contracts.approval_email import EmailDraft
-from atlas.api.contracts.approval_money import (
-    AppActionSpend,
-    AppLaunch,
-    CampaignSend,
-    CardCharge,
-    CreditSpend,
-    FinanceChange,
-    FinancePurchase,
-    PasskeyAssertion,
+from atlas.api.contracts.approval_lifecycle import (
+    AllowNextTimeState as AllowNextTimeState,
 )
-from atlas.api.contracts.approval_quotes import SalesQuote
-from atlas.api.contracts.auto_review import AutoReviewRuleKind
+from atlas.api.contracts.approval_lifecycle import (
+    CardDecidedBy as CardDecidedBy,
+)
+from atlas.api.contracts.approval_lifecycle import (
+    CardLifecycle as CardLifecycle,
+)
+from atlas.api.contracts.approval_lifecycle import (
+    CardRateLimited as CardRateLimited,
+)
+from atlas.api.contracts.approval_lifecycle import (
+    FailedBefore as FailedBefore,
+)
+from atlas.api.contracts.approval_money import CardCharge, PasskeyAssertion
 from atlas.api.contracts.card_outcome import CardOutcome
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.request_keys import Keyed
-from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.contracts.worth import Book, ProductivityCategory, Worth
 from atlas.card_kinds import CardKind
 from atlas.work_areas import WorkArea
@@ -80,9 +89,6 @@ type ApprovalDecision = Literal[
 # How the user decided: a click, or a word through Compose in Atlas's own window.
 type DecisionBy = Literal["pressed", "spoken"]
 type LitBy = Literal["arrival", "opened", "drafted"]
-# How a card was decided: as `DecisionBy`, or by the user's typed "send it" in the chat while its
-# draft card showed (it counts as pressing Send), which only the engine records.
-type CardDecidedBy = Literal["pressed", "spoken", "typed"]
 
 
 class CardAbout(BaseModel):
@@ -101,99 +107,6 @@ class CardAbout(BaseModel):
         default=None,
         description="The app item the work came from; null for work no app item started.",
     )
-
-
-class RuleBefore(BaseModel):
-    """A kept Auto Review rule as it stands, before an update changes it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    text: str
-    kind: AutoReviewRuleKind
-
-
-type RuleChangeAction = Literal["add", "update", "remove"]
-
-
-class RuleChange(BaseModel):
-    """One Auto Review rule the user said in chat, exactly as its yes saves it: added, updated
-    (from `before`) or removed, with its sentence and its list."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    action: RuleChangeAction
-    text: str = Field(description="The sentence as it is saved; a remove's, the kept rule's.")
-    kind: AutoReviewRuleKind
-    before: RuleBefore | None = Field(
-        description="The kept rule as it stood, on an update; null otherwise."
-    )
-
-
-class AutoReviewBlock(BaseModel):
-    """An action Auto Review blocked (or couldn't review) and Atlas asked the user to approve:
-    the reviewer's reason, and the action exactly as Allow once carries it out."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    reason: str
-    rule: str | None = Field(
-        description=(
-            "The sentence Always allow adds to Allow automatically; null when there is "
-            "none (the user's own Ask first rule blocked it, or the review failed), and "
-            "the card has no Always allow."
-        )
-    )
-    review_failed: bool = Field(
-        description=(
-            "The reviewer gave no verdict (its model failed or took too long, its answer wasn't "
-            "a verdict, or the run had no reviewer): the user reviews it themselves."
-        )
-    )
-    why_failed: str | None = Field(
-        description=(
-            "Why the reviewer gave no verdict, in the user's words (“Its model was busy.”); null "
-            "when it gave one, when the run had no reviewer, or for a card kept before Atlas "
-            "recorded why."
-        )
-    )
-    app: str = Field(
-        min_length=1,
-        description=(
-            "Where the action acts, as the card's kind line names it: HubSpot, Linear, "
-            "the cloud computer; the engine always names it."
-        ),
-    )
-    lines: list[ActionLine] = Field(description="Each argument of the call, labelled in words.")
-
-
-class MacAppUse(BaseModel):
-    """An app on the user's Mac Atlas asks to use, on a mac_app.use card ("Let Atlas use Numbers
-    on your Mac?"): Allow lets this request use it, Always allow every request until the user
-    removes it in Settings."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    app: str = Field(min_length=1, description="The app's name, as the Mac named it.")
-
-
-class CardRateLimited(BaseModel):
-    """A send the provider is rate limiting: who ("Gmail", "Slack") and when Atlas tries again, in
-    Unix seconds ("{connector} is rate limiting, retrying in {n} s")."""
-
-    model_config = ConfigDict(extra="forbid")
-    provider: str
-    retry_at: float
-
-
-class FailedBefore(BaseModel):
-    """When (Unix seconds) and through which connection a returned card was turned back.
-
-    The connection needed reconnecting; the card's old yes is spent, so it
-    goes only on a new one."""
-
-    model_config = ConfigDict(extra="forbid")
-    at: float
-    connection_id: str
 
 
 class SpokenConfirm(BaseModel):
@@ -223,7 +136,6 @@ class CardEnd(BaseModel):
 type DraftMode = Literal["draft", "send"]
 type DraftRuleOutcome = Literal["on_send", "added", "not_sent", "not_saved"]
 type AllowedRecipientOutcome = Literal["on_send", "added", "not_sent"]
-type AllowNextTimeState = Literal["offered", "saved"]
 
 
 class ApprovalCard(BaseModel):
@@ -297,11 +209,6 @@ class ApprovalCard(BaseModel):
     )
     row_title: str = ""
     row_detail: str | None = None
-    stopped_on: str | None = None
-    failed_before: FailedBefore | None = Field(
-        default=None,
-        description="Set on a waiting card whose send its connection turned back; null otherwise.",
-    )
     acts_from: str | None = Field(
         default=None,
         description=(
@@ -312,77 +219,15 @@ class ApprovalCard(BaseModel):
         ),
     )
     status: ApprovalStatus
+    lifecycle: CardLifecycle = Field(
+        description="Status-specific lifecycle state for this card, discriminated by `status`."
+    )
     edited: bool = Field(
         description=(
             "The user changed it before approving; never a Quote card, which takes no edits."
         ),
     )
-    problem: str | None = Field(
-        description="Why it failed, or why Atlas can't tell whether it went; null otherwise."
-    )
-    link: str | None = Field(
-        description=(
-            "Where the user sees what it did in its own app once it went, wherever the provider "
-            "gives a way there: the sent email in its thread, the calendar event, the Slack "
-            "message, the CRM record, the item a tool's write made (a Linear issue, a Notion "
-            "page, a GitHub pull request); null before it goes and when the provider gives none."
-        )
-    )
-    link_app: str | None = Field(
-        default=None,
-        description=(
-            'The app `link` opens in, for its "Open in …" key: Gmail, Outlook, Google Calendar, '
-            "Slack, HubSpot, Linear; null with no link."
-        ),
-    )
-    email: EmailDraft | None = Field(description="The email, on an email.send card.")
-    calendar: CalendarChange | None = Field(description="The change, on a calendar.change card.")
-    request: ApiRequest | None = Field(
-        description=(
-            "The exact request, on a google.request or microsoft.request card, or a tool.action "
-            "card running a raw Google or Microsoft request."
-        )
-    )
-    slack: SlackMessage | None = Field(description="The message, on a slack.send card.")
-    crm: CrmChange | None = Field(description="The change, on a crm.change card.")
-    note: NoteAddition | None = Field(description="The words added, on a notes.append card.")
-    text_message: TextDraft | None = Field(description="The text, on an imessage.send card.")
-    spend: CreditSpend | None = Field(
-        description="The spend, on a credits.spend card that spends on a prospect list."
-    )
-    app_action: AppActionSpend | None = Field(
-        description="The app action, on a credits.spend card that runs one."
-    )
-    campaign: CampaignSend | None = Field(description="The campaign, on an instantly.send card.")
-    app_launch: AppLaunch | None = Field(description="The launch, on an app.launch card.")
-    browser: BrowserSend | None = Field(
-        description="The page and its words, on a browser.send card."
-    )
-    finance: FinanceChange | None = Field(description="The change, on a finance.write card.")
-    purchase: FinancePurchase | None = Field(description="The purchase, on a finance.buy card.")
-    quote: SalesQuote | None = Field(
-        default=None, description="The Sales quote, on a sales.quote card (a Quote card)."
-    )
-    rule: RuleChange | None = Field(
-        default=None, description='The rule change, on a rule.change card (an "Add rule?" card).'
-    )
-    skill: SkillSuggestion | None = Field(
-        default=None, description='The skill a "Save as a skill?" card offers (a skill.save card).'
-    )
-    offer: LessonsOffer | None = Field(
-        default=None,
-        description="The change a Lessons offer puts to the user (a lessons.offer card).",
-    )
-    auto_review: AutoReviewBlock | None = Field(
-        default=None,
-        description=(
-            "The blocked action and why, on an auto_review.action card (an Auto Review card)."
-        ),
-    )
-    mac_app: MacAppUse | None = Field(
-        default=None,
-        description="The app Atlas asks to use, on a mac_app.use card (an app permission card).",
-    )
+    body: CardBody = Field(description="The per-kind body of this card, discriminated by `kind`.")
     auto_review_reason: str | None = Field(
         default=None,
         description=(
@@ -465,43 +310,6 @@ class ApprovalCard(BaseModel):
         ),
     )
     proposed_at: float = Field(description="When Atlas proposed it, in seconds since the epoch.")
-    decided_at: float | None = Field(
-        default=None,
-        description=(
-            "When it was decided, in seconds since the epoch: for a send, when the user's yes "
-            "sent it on its way. This is approval time, never provider-confirmation time. Null "
-            "while it waits."
-        ),
-    )
-    decided_by: CardDecidedBy | None = Field(
-        default=None,
-        description=(
-            "Null means Atlas withdrew it; otherwise the user clicked, spoke or typed the decision."
-        ),
-    )
-    set_aside_until: float | None = Field(
-        default=None,
-        description=(
-            "Set aside by the user's Not now until this moment, when it is back on Approvals and "
-            "Home and told again; null while it isn't. It still waits for the user's yes."
-        ),
-    )
-    stuck: bool = Field(
-        default=False,
-        description=(
-            "Its yes failed with nothing gone and the user hasn't dismissed it: it stays in "
-            "front of them as a stuck card, with Try again and Dismiss."
-        ),
-    )
-    checking: bool = Field(
-        default=False,
-        description=(
-            "Atlas is checking whether it went, in Sent or on the calendar, by its card stamp: "
-            "one whose outcome is unknown (its `problem` is null meanwhile), or one tried again "
-            "(`sending`) that waits until its last try could no longer land. Nobody is asked "
-            "about it while this holds."
-        ),
-    )
     changed_in_revision: list[str] = Field(
         default_factory=list[str],
         description=(
@@ -509,13 +317,6 @@ class ApprovalCard(BaseModel):
             "revision\": after a change in words, or Atlas's newer draft in place of one still "
             'waiting. Its kind\'s field names ("subject", "body", "start"); empty for a first '
             "version."
-        ),
-    )
-    rate_limited: CardRateLimited | None = Field(
-        default=None,
-        description=(
-            "Its send is waiting out the provider's rate limit before Atlas tries again; null "
-            "otherwise."
         ),
     )
     click_only: bool = Field(
@@ -574,21 +375,6 @@ class ApprovalCard(BaseModel):
             "that computer's Execution setting to Never allow and runs nothing."
         ),
     )
-    always_allowed: bool = Field(
-        default=False,
-        description=(
-            'A held action the user decided with Always allow (its card reads "Always allowed"), '
-            "not once."
-        ),
-    )
-    allow_next_time: AllowNextTimeState | None = Field(
-        default=None,
-        description=(
-            'On a chat\'s Auto Review card that expired with a rule to save: "offered" while its '
-            'Always allow next time can save that rule (`always_allow_next_time`), "saved" once '
-            "the rule is in Allow automatically. Null on every other card."
-        ),
-    )
     risk: str | None = Field(
         default=None,
         description=(
@@ -598,35 +384,6 @@ class ApprovalCard(BaseModel):
         ),
     )
     no_word: str = "Dismiss"
-    action_result: str | None = Field(
-        default=None,
-        description=(
-            "The recorded result of an immutable tool-action card; never another instruction."
-        ),
-    )
-    action_said: str | None = Field(
-        default=None,
-        description="What that write said it did, in the user's words, as the card shows it.",
-    )
-    tool_action: ToolAction | None = Field(
-        default=None,
-        description=(
-            "The write, on a tool.action card (a raw Google or Microsoft request's shows "
-            "`request`)."
-        ),
-    )
-    result_id: str | None = None
-    provider_accepted: str | None = Field(
-        default=None,
-        description="This provider accepted a messaging request; delivery has not been verified.",
-    )
-    email_before: EmailDraft | None = Field(
-        default=None,
-        description=(
-            "An email card the user edited before it went: the email as Atlas wrote it, "
-            "to see what changed."
-        ),
-    )
     outcome: CardOutcome | None = Field(
         default=None,
         description=(

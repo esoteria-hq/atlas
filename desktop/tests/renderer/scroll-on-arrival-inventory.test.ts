@@ -20,7 +20,7 @@ const code = (text: string) =>
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 const SETS_SCROLL =
-  /scrollTop\s*[-+]?=(?!=)|scrollTo\??\.?\(|scrollBy\??\.?\(|scrollIntoView\??\.?\(|scrollToEnd\(|scrollToIndex\(|initialScroll\w*=|bringIntoView\(|bringLitOnArrival\(|arrowIntoView\(|bringOpenedIntoView\(|revealRow\(/g;
+  /scrollTop\s*[-+]?=(?!=)|scrollTo\??\.?\(|scrollBy\??\.?\(|scrollIntoView\??\.?\(|scrollToEnd\(|scrollToIndex\(|initialScroll\w*[:=]|bringIntoView\(|bringLitOnArrival\(|arrowIntoView\(|bringOpenedIntoView\(|revealRow\(/g;
 
 function calls(): string[] {
   return sources(ROOT)
@@ -77,7 +77,11 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     WITHIN,
   ],
   ["app/session/LongChat.tsx", "initialScrollAtEnd={start === null}", ARRIVAL],
-  ["app/session/LongChat.tsx", "initialScrollIndex={start ?? undefined}", ARRIVAL],
+  [
+    "app/session/LongChat.tsx",
+    "{...(start !== null ? { initialScrollIndex: start } : {})}",
+    ARRIVAL,
+  ],
   ["app/session/LongChat.tsx", "void list.current?.scrollToEnd({ animated: false });", WITHIN],
   ["app/session/ReplyWords.tsx", "if (place.anchor) revealRow(place.anchor);", ARRIVAL],
   [
@@ -146,7 +150,11 @@ const NAMED: readonly (readonly [string, string, string])[] = [
     WITHIN,
   ],
   ["components/card-details.tsx", "bringOpenedIntoView(() =>", WITHIN],
-  ["components/long-list.tsx", "initialScrollIndex={start ?? undefined}", ARRIVAL],
+  [
+    "components/long-list.tsx",
+    "{...(start !== null ? { initialScrollIndex: start } : {})}",
+    ARRIVAL,
+  ],
   ["components/long-list.tsx", "list.current?.scrollToIndex({", WITHIN],
   ["components/long-list.tsx", 'row?.scrollIntoView({ block: "nearest" });', WITHIN],
   ["components/use-roving-list.ts", "arrowIntoView(row, aheads);", WITHIN],

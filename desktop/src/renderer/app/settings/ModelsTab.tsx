@@ -1,4 +1,4 @@
-// Settings › Models: unified Language, Speech, Image, and (self-hosted) Embeddings configuration.
+// Settings › Models: Language, Audio, Image, Video, and (self-hosted) Embeddings configuration.
 import { useState } from "react";
 import { useSelfHosted } from "../../api/self-hosted";
 import { DecisionPane } from "./ModelsDecisionPane";
@@ -6,15 +6,17 @@ import { EmbeddingsPane } from "./ModelsEmbeddingsPane";
 import { ImagePane } from "./ModelsImagePane";
 import { LanguagePane } from "./ModelsLanguagePane";
 import { SpeechPane } from "./ModelsSpeechPane";
+import { VideoPane } from "./ModelsVideoPane";
 import { SettingsFrame } from "./SettingsFrame";
 import { Segmented } from "./settings-parts";
 
-export type ModelSubTab = "language" | "speech" | "image" | "decision" | "embeddings";
+export type ModelSubTab = "language" | "audio" | "image" | "video" | "decision" | "embeddings";
 
 const BASE_TABS: readonly { value: ModelSubTab; label: string }[] = [
   { value: "language", label: "Language" },
-  { value: "speech", label: "Speech" },
+  { value: "audio", label: "Audio" },
   { value: "image", label: "Image" },
+  { value: "video", label: "Video" },
   { value: "decision", label: "Decision" },
 ];
 
@@ -44,8 +46,9 @@ export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTa
       }
     >
       {current === "language" && <LanguagePane />}
-      {current === "speech" && <SpeechPane />}
+      {current === "audio" && <SpeechPane />}
       {current === "image" && <ImagePane />}
+      {current === "video" && <VideoPane />}
       {current === "decision" && <DecisionPane />}
       {current === "embeddings" && <EmbeddingsPane />}
     </SettingsFrame>

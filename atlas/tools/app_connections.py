@@ -116,9 +116,9 @@ def asked_for(context: ToolContext, said: re.Pattern[str]) -> bool:
     """Whether the user asked for this run's work: work they asked for (or Atlas finishing it),
     or a run of a routine they saved whose instruction `said` finds; never a Round, a Wake-up, a
     built-in brief or other work Atlas started itself."""
-    if context.task is None:
-        return context.trigger in {"chat", "compose"}
-    root = tasks.root(context.database, context.task)
+    if context.run_state.task is None:
+        return context.run_state.trigger in {"chat", "compose"}
+    root = tasks.root(context.database, context.run_state.task)
     started = execution_cards.origin(context.database, root.id).origin
     if started in {"user_request", "task_continuation"}:
         return True

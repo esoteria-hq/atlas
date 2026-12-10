@@ -65,10 +65,9 @@ function world() {
           at: new Date((at + 60 + k) * 1000).toISOString(),
           forDate: "2026-11-13",
           readAt: null,
-          session,
-          area: chat.area,
-          file: id,
-        } as DocSummary);
+          origin: { area: chat.area },
+          attachment: { session, file: id },
+        });
     });
     return { id: session, area: chat.area, starter: chat.starter };
   });
@@ -96,10 +95,10 @@ describe("a used start's made thing", () => {
       // The document it shows: the newest written in a chat started with it.
       const its = new Set(here.filter((one) => one.starter === starterId).map((chat) => chat.id));
       const newest = documents
-        .filter((doc) => its.has(doc.session ?? ""))
+        .filter((doc) => its.has(doc.attachment?.session ?? ""))
         .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
       expect(newest).toBeDefined();
-      expect(reads.has(newest?.id ?? "") || pieces.has(newest?.file ?? "")).toBe(true);
+      expect(reads.has(newest?.id ?? "") || pieces.has(newest?.attachment?.file ?? "")).toBe(true);
     },
   );
 });

@@ -1,8 +1,8 @@
 """Every /ws method that changes something carries a request key, so a repeat never runs twice
 (docs/adr/2026-11-09-one-request-key-per-user-intent.md)."""
 
-from atlas.api.contracts.registry import METHODS
 from atlas.api.contracts.request_keys import Keyed
+from atlas.api.ws import METHODS
 
 READS = frozenset(
     {
@@ -23,6 +23,8 @@ READS = frozenset(
         "artifact.sheets",
         "artifact.text",
         "atlas_mailbox.list",
+        "audio.get",
+        "audio.test_key",
         "auto_review.numbers",
         "auto_review.read",
         "balance.read",
@@ -59,6 +61,8 @@ READS = frozenset(
         "github.repositories",
         "image.get",
         "image.test_key",
+        "video.get",
+        "video.test_key",
         "mac_app_grants.list",
         "mac_execution.list",
         "mac_file.read",

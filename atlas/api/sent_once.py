@@ -8,7 +8,6 @@ from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
-from atlas.api.contracts.registry_sessions import PROMPT_STATUS
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.sessions import (
     PromptStatusParams,
@@ -16,7 +15,7 @@ from atlas.api.contracts.sessions import (
     PromptSubmitParams,
     PromptSubmitResult,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import sent_messages
 from atlas.store import sessions as stored
@@ -95,4 +94,14 @@ async def status(connection: RpcConnection, params: PromptStatusParams) -> Promp
     )
 
 
-SENT_ONCE_ANSWERS = (answered_by(PROMPT_STATUS, status),)
+SENT_ONCE_ANSWERS = (
+    rpc(
+        "prompt.status",
+        status,
+        (
+            "After a dropped connection: did the message sent under this client_message_id"
+            " land? Answered once it has landed or never will (a correction still waiting for"
+            " its run is waited for); a session the engine never stored has received nothing."
+        ),
+    ),
+)

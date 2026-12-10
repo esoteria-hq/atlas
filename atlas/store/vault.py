@@ -476,6 +476,7 @@ _SEALED_IN = (
     ("cloud_secrets", "1"),
     ("own_model_key", "1"),
     ("background_model_key", "1"),
+    ("subagent_model", "sealed IS NOT NULL"),
     ("model_subscription", "token IS NOT NULL"),
 )
 

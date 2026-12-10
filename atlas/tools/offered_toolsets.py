@@ -12,7 +12,7 @@ from atlas.tools import declarations, toolsets
 def waits_on_the_user() -> frozenset[str]:
     """The tools a call of which may end the run waiting on the user, for an answer or a sign-in
     (they declare `waits_on`), asked once the tools have registered."""
-    return declarations.tools_where(lambda tool: tool.waits_on is not None)
+    return declarations.tools_where(lambda tool: tool.lifecycle.waits_on is not None)
 
 
 def never_asks() -> frozenset[str]:
@@ -24,7 +24,13 @@ def never_asks() -> frozenset[str]:
 # The main agent can't drive the cloud computer's desktop
 # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md).
 LOOKS_AT_THE_SCREEN = frozenset(
-    {"ReadPageElements", "Screenshot", "RecordScreen", "PublishScreenRecording"}
+    {
+        "ReadPageElements",
+        "Screenshot",
+        "RecordScreen",
+        "CaptureComputerAudio",
+        "PublishScreenRecording",
+    }
 )
 
 

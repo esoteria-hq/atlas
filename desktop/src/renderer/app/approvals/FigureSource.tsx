@@ -27,7 +27,7 @@ export function hasSource(of: CategoryOf): boolean {
   const value = shownValue(of);
   if (!value) return unknownAmountFinancial(of) !== null;
   if ("financial" in value) return !!value.financial.assessment;
-  return !!(value.worth.how || value.worth.source);
+  return !!(value.worth.note?.how || value.worth.note?.source);
 }
 
 /** Draws nothing when the tag shows no figure (unless a researched Grow/Save card explains why its

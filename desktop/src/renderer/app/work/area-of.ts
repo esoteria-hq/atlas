@@ -1,22 +1,25 @@
 // Which area a thing belongs to: the `area` the engine puts on it, decided once for the chat the
 // work is in (atlas/store/work_area_rules.py). An area the desktop does not know reads as none. An
 // area's apps are the connectors whose business category it holds.
-import type { TrailRecord } from "../../api/trail";
+import type { TrailEntry } from "../../api/trail";
 import type { Need } from "../../api/needs";
 import type { RoutineSuggestion } from "../../api/routines";
 import { type Category, connectorCategory } from "../connectors";
 import type { Connector } from "../../api/connectors";
 import { AREAS, type AreaId, isAreaId } from "./areas";
 
-/** The engine's own area on a thing, read defensively: absent is null; one the desktop does not
+/** The engine's own area value, read defensively: absent is null; one the desktop does not
  * know is null too, so the thing shows where it shows today. */
-function engineArea(thing: object): AreaId | null {
-  const area = (thing as { area?: unknown }).area;
+function engineAreaValue(area: unknown): AreaId | null {
   if (area === undefined || area === null) return null;
   if (isAreaId(area)) return area;
   if (import.meta.env.DEV)
     console.info(`Atlas sent an area the desktop does not know: ${String(area)}`);
   return null;
+}
+
+function engineArea(thing: object): AreaId | null {
+  return engineAreaValue((thing as { area?: unknown }).area);
 }
 
 /** The area whose apps hold `category`, in table order; null when none does. */
@@ -35,7 +38,8 @@ export function areaOfNeed(need: Need): AreaId | null {
 }
 
 /** The area of a Trail record. */
-export const areaOfAct = (record: TrailRecord): AreaId | null => engineArea(record);
+export const areaOfAct = (record: TrailEntry): AreaId | null =>
+  engineAreaValue(record.attribution?.area);
 
 /** The area a routine suggestion belongs to. */
 export const areaOfSuggestion = (suggestion: RoutineSuggestion): AreaId | null =>

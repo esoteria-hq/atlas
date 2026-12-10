@@ -4,7 +4,7 @@
 import { type FormEvent, useState } from "react";
 import { reason } from "../../api";
 import type { Connector, KeyField, OwnTokenApp } from "../../api/connectors";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { Icon } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -21,7 +21,7 @@ export function OwnAppTokenSetup({
   app: OwnTokenApp;
   onDone: (said: string) => void;
 }) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export function OwnAppTokenSetup({
     if (!token.trim() || busy) return;
     setBusy(true);
     setRefusal(null);
-    const connected = await attempt(sources.connectOwnApp(c.id, token.trim()));
+    const connected = await attempt(connectorsApi.connectOwnApp(c.id, token.trim()));
     setBusy(false);
     if (!connected.ok) {
       setRefusal(reason(connected.error));

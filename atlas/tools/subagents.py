@@ -11,14 +11,16 @@ from pathlib import PurePosixPath
 from typing import cast
 
 import httpx
+from pydantic import BaseModel, Field, JsonValue
 
-from atlas.connections.file_sources import SHAPE, Refused
-from atlas.integrations import video_links
+from atlas import video_models
+from atlas.connections.file_sources import Refused
+from atlas.integrations import audio_providers, media_fetch, video_links
 from atlas.pictures import Unreadable, prepared
 from atlas.store import message_files, task_inputs, tasks, video_answers
 from atlas.store.db import transaction
 from atlas.store.message_files import MessageFile
-from atlas.tools import video_parts
+from atlas.tools import audio_parts, video_parts
 from atlas.tools.file_shape import file_bytes, named
 from atlas.tools.mac_file_bytes import mac_file_bytes
 from atlas.tools.message_files import transcript
@@ -30,9 +32,11 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.subagent_types import (
+    AUDIO_TYPES,
     MEDIA,
     MOST_ATTACHED_BYTES,
     OFFERED_TYPES,
@@ -43,62 +47,88 @@ from atlas.tools.subagent_types import (
 )
 
 
-async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
-    if context.delegate is None:
-        return tool_error("Delegation is unavailable outside a task execution.")
+async def _resolve_task_links(
+    args: JsonObject, context: ToolContext
+) -> tuple[list[JsonObject], list[MessageFile]] | str:
+    media: list[JsonObject] = []
     videos: list[MessageFile] = []
-    linked: tuple[list[JsonObject], list[MessageFile]] = ([], [])
-    question = str(args.get("prompt") or "")
-    if name == "Task" and isinstance(args.get("video_url"), str):
+    if isinstance(args.get("video_url"), str):
         found = await _from_link(str(args["video_url"]), context)
         if isinstance(found, str):
-            return tool_error(found)
-        linked = found
-    attached = args.get("file_attachments")
-    if name == "Task" and (attached or linked[0]):
-        media = await _attached(attached, context) if attached else []
-        if isinstance(media, str):
-            return tool_error(media)
-        media = [*media, *linked[0]]
-        args = {
-            **{key: value for key, value in args.items() if key != "video_url"},
-            MEDIA: media,
-        }
-        videos = [
-            *_sent_videos(attached, context),
-            *linked[1],
-            *_kept_videos(media, context),
-        ]
-        args = {**args, MEDIA: [_without_kept(each) for each in media]}
-        if args.get("subagent_type") in VIDEO_TYPES and len(media) == 1 and video_parts.cuts():
-            media_type = str(media[0]["media_type"])
-            if _is_video_file(media_type):
-                content = base64.b64decode(str(media[0]["data"]))
-                try:
-                    cut = await asyncio.to_thread(
-                        video_parts.parts,
-                        content,
-                        _ending(media_type),
-                        most_bytes=MOST_ATTACHED_BYTES,
-                    )
-                except ValueError as error:
-                    return tool_error(str(error))
-                if len(cut) > 1 or len(content) > MOST_ATTACHED_BYTES:
-                    return await _watched_in_parts(args, cut, media_type, videos, context)
-        if any(
-            len(base64.b64decode(str(each["data"]))) > MOST_ATTACHED_BYTES
-            for each in media
-            if _is_video_file(str(each["media_type"]))
-        ):
-            return tool_error(
-                "This video exceeds the model's inline limit. Watch one video at a time with"
-                " ffmpeg available to split it."
+            return found
+        media.extend(found[0])
+        videos.extend(found[1])
+    if isinstance(args.get("audio_url"), str):
+        audio_found = await _from_audio_link(str(args["audio_url"]))
+        if isinstance(audio_found, str):
+            return audio_found
+        media.extend(audio_found)
+    return media, videos
+
+
+async def _maybe_watch_in_parts(
+    args: JsonObject,
+    media: list[JsonObject],
+    videos: list[MessageFile],
+    context: ToolContext,
+) -> str | None:
+    if args.get("subagent_type") in VIDEO_TYPES and len(media) == 1 and video_parts.cuts():
+        media_type = str(media[0]["media_type"])
+        if _is_video_file(media_type):
+            content = base64.b64decode(str(media[0]["data"]))
+            try:
+                cut = await asyncio.to_thread(
+                    video_parts.parts,
+                    content,
+                    _ending(media_type),
+                    most_bytes=MOST_ATTACHED_BYTES,
+                )
+            except ValueError as error:
+                return tool_error(str(error))
+            if len(cut) > 1 or len(content) > MOST_ATTACHED_BYTES:
+                return await _watched_in_parts(args, cut, media_type, videos, context)
+    if video_models.in_use() is None and any(
+        len(base64.b64decode(str(each["data"]))) > MOST_ATTACHED_BYTES
+        for each in media
+        if _is_video_file(str(each["media_type"]))
+    ):
+        return tool_error(
+            "This video exceeds the model's inline limit. Watch one video at a time with"
+            " ffmpeg available to split it."
+        )
+    return None
+
+
+async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
+    if context.decision.delegate is None:
+        return tool_error("Delegation is unavailable outside a task execution.")
+    videos: list[MessageFile] = []
+    question = str(args.get("prompt") or "")
+    if name == "Task":
+        linked = await _resolve_task_links(args, context)
+        if isinstance(linked, str):
+            return tool_error(linked)
+        attached = args.get("file_attachments")
+        if attached or linked[0]:
+            media = (
+                await _attached(attached, context, subagent_type=args.get("subagent_type"))
+                if attached
+                else []
             )
-        heard = await _heard(videos, context)
-        if heard:
-            args = {**args, "prompt": f"{question}\n\n{heard}"}
+            if isinstance(media, str):
+                return tool_error(media)
+            media = [*media, *linked[0]]
+            videos = [*_sent_videos(attached, context), *linked[1], *_kept_videos(media, context)]
+            args = {
+                **{k: v for k, v in args.items() if k not in {"video_url", "audio_url"}},
+                MEDIA: [_without_kept(each) for each in media],
+            }
+            if (parted := await _maybe_watch_in_parts(args, media, videos, context)) is not None:
+                return parted
+            if heard := await _heard(videos, context):
+                args = {**args, "prompt": f"{question}\n\n{heard}"}
     args = {key: value for key, value in args.items() if key != "at"}
-    started = await context.delegate(name, args, context)
+    started = await context.decision.delegate(name, args, context)
     _keep_asked(started, videos, question, context)
     return started
 
@@ -113,24 +143,18 @@ def _ending(media_type: str) -> str:
     return endings[0] if endings else mimetypes.guess_extension(media_type) or ".mp4"
 
 
-async def _from_link(
-    url: str, context: ToolContext
-) -> tuple[list[JsonObject], list[MessageFile]] | str:
-    kind = video_links.kind_of(url)
-    if kind == "youtube":
-        return [{"media_type": video_links.YOUTUBE, "data": url}], []
-    if kind == "page":
-        return (
-            "That link is a page, not a video file or a YouTube link. Start a computerUse "
-            "Subagent to open it on the cloud computer and download the video if the page offers "
-            "a download, then attach its path. With no download, read the page's transcript "
-            "instead and say the answer comes from it. A page that needs a sign-in hands the user "
-            "Take over."
-        )
-    try:
-        name, media_type, content = await video_links.download(url, message_files.MAX_VIDEO_BYTES)
-    except (ValueError, httpx.HTTPError) as error:
-        return f"Atlas couldn't download the video at {url}: {error}"
+_PAGE_FALLBACK = (
+    "That link is a page, not a video file or a YouTube link. Start a computerUse "
+    "Subagent to open it on the cloud computer and download the video if the page offers "
+    "a download, then attach its path. With no download, read the page's transcript "
+    "instead and say the answer comes from it. A page that needs a sign-in hands the user "
+    "Take over."
+)
+
+
+def _keep_video_download(
+    context: ToolContext, name: str, media_type: str, content: bytes
+) -> tuple[list[JsonObject], list[MessageFile]]:
     with transaction(context.database):
         file = message_files.kept_download(
             context.database,
@@ -143,6 +167,64 @@ async def _from_link(
     return [{"media_type": media_type, "data": base64.b64encode(content).decode()}], [file]
 
 
+async def _fetch_audio_attachment(url: str) -> list[JsonObject] | str:
+    try:
+        fetched = await media_fetch.fetch_media(
+            url, mode="audio", max_bytes=message_files.MAX_AUDIO_BYTES
+        )
+    except media_fetch.MediaFetchError as error:
+        return str(error)
+    return [
+        {
+            "media_type": fetched.media_type,
+            "data": base64.b64encode(fetched.content).decode(),
+        }
+    ]
+
+
+async def _from_audio_link(url: str) -> list[JsonObject] | str:
+    if media_fetch.is_web_media_host(url):
+        return await _fetch_audio_attachment(url)
+    try:
+        _, media_type, content = await audio_providers.download_url(
+            url, message_files.MAX_AUDIO_BYTES
+        )
+    except ValueError as error:
+        if "does not point to an audio file" in str(error):
+            return await _fetch_audio_attachment(url)
+        return f"Atlas couldn't download the audio at {url}: {error}"
+    except httpx.HTTPError as error:
+        return f"Atlas couldn't download the audio at {url}: {error}"
+    return [{"media_type": media_type, "data": base64.b64encode(content).decode()}]
+
+
+async def _from_link(
+    url: str, context: ToolContext
+) -> tuple[list[JsonObject], list[MessageFile]] | str:
+    kind = video_links.kind_of(url)
+    if kind == "youtube":
+        active_video = video_models.in_use()
+        if active_video is None or active_video.provider.id == "gemini":
+            return [{"media_type": video_links.YOUTUBE, "data": url}], []
+    if kind in {"youtube", "page"}:
+        try:
+            fetched = await media_fetch.fetch_media(
+                url, mode="video", max_bytes=message_files.MAX_VIDEO_BYTES
+            )
+        except media_fetch.MediaFetchError as error:
+            return (
+                _PAGE_FALLBACK
+                if kind == "page"
+                else f"Atlas couldn't fetch the YouTube video at {url}: {error}"
+            )
+        return _keep_video_download(context, fetched.name, fetched.media_type, fetched.content)
+    try:
+        name, media_type, content = await video_links.download(url, message_files.MAX_VIDEO_BYTES)
+    except (ValueError, httpx.HTTPError) as error:
+        return f"Atlas couldn't download the video at {url}: {error}"
+    return _keep_video_download(context, name, media_type, content)
+
+
 async def _watched_in_parts(
     args: JsonObject,
     cut: list[video_parts.Part],
@@ -150,7 +232,7 @@ async def _watched_in_parts(
     videos: list[MessageFile],
     context: ToolContext,
 ) -> str:
-    assert context.delegate is not None
+    assert context.decision.delegate is not None
     heard = [
         each
         for each in [await transcript(video, context) for video in videos[:1]]
@@ -178,8 +260,13 @@ async def _watched_in_parts(
             "description": f"{args.get('description') or 'The video'} (part {number})",
             "run_in_background": False,
         }
-        own = replace(context, tool_call_id=f"{context.tool_call_id}:part{number}")
-        started = await context.delegate("Task", part_args, own)
+        own = replace(
+            context,
+            run_state=replace(
+                context.run_state, tool_call_id=f"{context.run_state.tool_call_id}:part{number}"
+            ),
+        )
+        started = await context.decision.delegate("Task", part_args, own)
         _keep_asked(started, videos, str(args.get("prompt") or ""), context)
         try:
             view = cast(JsonObject, json.loads(started))
@@ -238,8 +325,8 @@ def _sent_videos(given: object, context: ToolContext) -> list[MessageFile]:
         if not isinstance(file_id, str):
             continue
         file = message_files.in_session(context.database, context.session_id, file_id)
-        if file is None and context.task is not None:
-            file = task_inputs.readable_for_task(context.database, context.task, file_id)
+        if file is None and context.run_state.task is not None:
+            file = task_inputs.readable_for_task(context.database, context.run_state.task, file_id)
         if file is not None and file.is_video:
             found.append(file)
     return found
@@ -281,7 +368,89 @@ def _keep_asked(
             video_answers.answered(context.database, task_id, child.result)
 
 
-async def _attached(given: object, context: ToolContext) -> list[JsonObject] | str:
+async def _load_attachment_bytes(
+    shape: JsonObject, context: ToolContext
+) -> tuple[str, bytes] | str:
+    if "mac_path" in shape:
+        got = await mac_file_bytes(
+            context,
+            str(shape["mac_path"]),
+            device_id=None,
+            most_bytes=message_files.MAX_VIDEO_BYTES,
+        )
+        if isinstance(got, str):
+            return got
+        return PurePosixPath(got.path).name, got.content
+    try:
+        found = await file_bytes(shape, context, most_bytes=message_files.MAX_VIDEO_BYTES)
+    except Refused as refused:
+        return str(refused)
+    return found.name, found.content
+
+
+async def _attached_video_entry(
+    shape: JsonObject,
+    found_name: str,
+    resolved_type: str,
+    content: bytes,
+    context: ToolContext,
+) -> JsonObject:
+    entry: JsonObject = {
+        "media_type": resolved_type,
+        "data": base64.b64encode(content).decode(),
+    }
+    if "message_file_id" not in shape and not _teach_recording(shape):
+        with transaction(context.database):
+            kept = message_files.kept_download(
+                context.database,
+                context.session_id,
+                found_name,
+                resolved_type,
+                content,
+                now=context.clock().timestamp(),
+            )
+        entry[_KEPT] = kept.id
+    return entry
+
+
+async def _attached_entry(
+    shape: JsonObject, context: ToolContext, *, subagent_type: object
+) -> JsonObject | str:
+    loaded = await _load_attachment_bytes(shape, context)
+    if isinstance(loaded, str):
+        return loaded
+    found_name, content = loaded
+    guessed = mimetypes.guess_type(found_name)[0] or ""
+    kind = message_files.kind_of(found_name, guessed)
+    resolved_type = (
+        message_files.media_type_of(found_name, guessed)
+        if kind and kind.word in {"Video", "Audio"}
+        else guessed
+    )
+    if resolved_type.startswith("audio/"):
+        return {"media_type": resolved_type, "data": base64.b64encode(content).decode()}
+    if resolved_type.startswith("video/"):
+        if subagent_type in AUDIO_TYPES:
+            try:
+                audio_type, audio_bytes = await asyncio.to_thread(
+                    audio_parts.compact_if_large, content, resolved_type
+                )
+            except ValueError as error:
+                return str(error)
+            return {"media_type": audio_type, "data": base64.b64encode(audio_bytes).decode()}
+        return await _attached_video_entry(shape, found_name, resolved_type, content, context)
+    if len(content) > MOST_ATTACHED_BYTES:
+        return f"{found_name} exceeds the picture attachment limit."
+    try:
+        picture = await prepared(content)
+    except Unreadable as error:
+        return f"{found_name} is neither audio, a video, nor a picture Atlas can read: {error}."
+    return {"media_type": picture.media_type, "data": picture.data}
+
+
+async def _attached(
+    given: object, context: ToolContext, *, subagent_type: object = None
+) -> list[JsonObject] | str:
     listed = cast(list[object], given) if isinstance(given, list) else []
     shapes = [_mac(each) or named(each) for each in listed]
     if not shapes or any(shape is None for shape in shapes):
@@ -290,66 +459,96 @@ async def _attached(given: object, context: ToolContext) -> list[JsonObject] | s
         )
     media: list[JsonObject] = []
     for shape in cast(list[JsonObject], shapes):
-        if "mac_path" in shape:
-            got = await mac_file_bytes(
-                context,
-                str(shape["mac_path"]),
-                device_id=None,
-                most_bytes=message_files.MAX_VIDEO_BYTES,
-            )
-            if isinstance(got, str):
-                return got
-            found_name, content = PurePosixPath(got.path).name, got.content
-        else:
-            try:
-                found = await file_bytes(shape, context, most_bytes=message_files.MAX_VIDEO_BYTES)
-            except Refused as refused:
-                return str(refused)
-            found_name, content = found.name, found.content
-        guessed = mimetypes.guess_type(found_name)[0] or ""
-        kind = message_files.kind_of(found_name, guessed)
-        video = (
-            message_files.media_type_of(found_name, guessed)
-            if kind and kind.word == "Video"
-            else guessed
-        )
-        if video.startswith("video/"):
-            entry: JsonObject = {"media_type": video, "data": base64.b64encode(content).decode()}
-            if "message_file_id" not in shape and not _teach_recording(shape):
-                with transaction(context.database):
-                    kept = message_files.kept_download(
-                        context.database,
-                        context.session_id,
-                        found_name,
-                        video,
-                        content,
-                        now=context.clock().timestamp(),
-                    )
-                entry[_KEPT] = kept.id
-            media.append(entry)
-            continue
-        if len(content) > MOST_ATTACHED_BYTES:
-            return f"{found_name} exceeds the picture attachment limit."
-        try:
-            picture = await prepared(content)
-        except Unreadable as error:
-            return f"{found_name} is neither a video nor a picture Atlas can read: {error}."
-        media.append({"media_type": picture.media_type, "data": picture.data})
+        entry = await _attached_entry(shape, context, subagent_type=subagent_type)
+        if isinstance(entry, str):
+            return entry
+        media.append(entry)
     return media
 
 
-def _schema(description: str, properties: JsonObject, required: list[str]) -> JsonObject:
-    return {
-        "description": description,
-        "parameters": {"type": "object", "properties": properties, "required": required},
-    }
+class SubagentAttachmentParams(BaseModel):
+    message_file_id: str | None = Field(
+        default=None,
+        description="A file the user sent in this chat, or with an answer to this card's"
+        " question: the id its message names.",
+    )
+    published_id: str | None = Field(
+        default=None,
+        description="A file Atlas made: its id, as WriteDocument or PublishFile gave it.",
+    )
+    path: str | None = Field(
+        default=None,
+        description="A file on your cloud computer: a path in the task folder, or ~/…"
+        " anywhere in its home folder.",
+    )
+    file_id: str | None = Field(
+        default=None,
+        description="A Drive or OneDrive file's id from SearchConnectedFiles, or a Slack"
+        " file's id (F…) or link from SearchSlack or ReadSlackConversation.",
+    )
+    message_id: str | None = Field(
+        default=None,
+        description="With attachment_id: an email's attachment, from ReadEmailThread.",
+    )
+    attachment_id: str | None = Field(default=None)
+    inside: str | None = Field(
+        default=None,
+        description="With a saved email file (.eml or .msg) named any other way: the name"
+        " of a file attached in it, to take that file instead.",
+    )
+    account: str | None = Field(
+        default=None,
+        description="With file_id or message_id: the account or Slack workspace the file"
+        " is in, when more than one could hold it.",
+    )
+    mac_path: str | None = Field(
+        default=None,
+        description="A file on the user's computer, by the path SearchComputerFiles gave.",
+    )
+
+
+class CheckSubagentParams(BaseModel):
+    subagent_id: str | None = Field(
+        default=None,
+        description="The Subagent's id, from the subagent_id of the Task result that "
+        "started it. Omit to list every Subagent this task started.",
+    )
+
+
+class MessageSubagentParams(BaseModel):
+    message: str = Field(
+        min_length=1,
+        description="The instruction to inject. The Subagent reads this before its next "
+        "step and continues from where it was with its context intact.",
+    )
+    subagent_id: str = Field(
+        min_length=1,
+        description="The running Subagent's id, from the subagent_id of the Task result "
+        "that started it.",
+    )
+
+
+class StopSubagentParams(BaseModel):
+    all: bool | None = Field(
+        default=None,
+        description="Set true to abort every background Subagent this conversation "
+        "started, in one call, instead of naming one. Use this whenever the user asks you to "
+        "stop, halt, cancel, or quit the current work: it stops each running child "
+        "independently (computerUse, executor, and any other Task children), and the result "
+        "lists exactly which ids were stopped, which had already finished, and which could "
+        "not be stopped. Do not combine with subagent_id.",
+    )
+    subagent_id: str | None = Field(
+        default=None,
+        description="One running Subagent's id, from the subagent_id of the Task result "
+        "that started it. Omit it when all is true.",
+    )
 
 
 def _register(
     name: str,
     description: str,
-    properties: JsonObject,
-    required: list[str],
+    params: type[BaseModel],
     *,
     step: Words,
     status: StatusKind | None = None,
@@ -361,7 +560,7 @@ def _register(
 
     register(
         name,
-        _schema(description, properties, required),
+        schema_from_model(description, params),
         invoke,
         namespace="atlas",
         step=step,
@@ -371,8 +570,80 @@ def _register(
     )
 
 
+def _start_params(types: Mapping[SubagentType, str]) -> type[BaseModel]:
+    allowed = list(types)
+    enum_values: list[JsonValue] = list(allowed)
+
+    class TaskParams(BaseModel):
+        description: str = Field(
+            description="A short, user-friendly title for the Subagent. This appears in "
+            "the UI as the Subagent's name. Make it concrete and distinct, consider recent "
+            "titles to avoid reuse. For resumed Subagents which you are prompting to work on "
+            "a separate task, give an updated description based on the latest work the "
+            "Subagent is performing. (Do not rename if the Subagent is continuing work on the "
+            "same high-level task.)"
+        )
+        file_attachments: list[SubagentAttachmentParams] | None = Field(
+            default=None,
+            description="Optional array of images, audio, or videos to attach to the Subagent: a "
+            "file the user sent in this chat (message_file_id), one Atlas made, a path on the "
+            "cloud computer or a file on the user's computer (mac_path). Files are read and "
+            "attached to the Subagent's context. Use to forward relevant media to any "
+            "Subagent (e.g. pass a user-attached image's message_file_id so the Subagent sees "
+            "the actual image rather than a prose description). A video goes only to "
+            "watchVideo or videoReview; an audio file goes only to listenAudio.",
+        )
+        prompt: str = Field(description="The task for the Subagent to perform")
+        resume: str | None = Field(
+            default=None,
+            description="Optional Subagent ID to resume from. If provided, sends a "
+            "follow-up message to the Subagent after it has completed. Requests to a "
+            "currently running Subagent fail; wait for completion before resuming, or steer "
+            "it with MessageSubagent.",
+        )
+        run_in_background: bool | None = Field(
+            default=None,
+            description="Run the Subagent in the background (the default; returns its "
+            "subagent_id). If this is false, you will be blocked until the Subagent "
+            "completes, and one that runs past the wait still reports as a message. When "
+            "true, the background Subagent will send a notification when it completes.",
+        )
+        subagent_type: str = Field(
+            description="Subagent type to use for this task. Must be one of: "
+            + ", ".join(allowed)
+            + ".",
+            json_schema_extra={"enum": enum_values},
+        )
+        readonly: bool | None = Field(
+            default=None,
+            description="Optional, executor only: true starts an executor that must "
+            "change nothing, given only tools that change nothing. A resumed Subagent keeps "
+            "its setting.",
+        )
+        video_url: str | None = Field(
+            default=None,
+            description="Optional, for watchVideo: a video link the user pasted. A public "
+            "YouTube link is watched as it is on Gemini (or extracted for other video models); "
+            "a link to a video file or web media page is downloaded and kept with the chat.",
+        )
+        audio_url: str | None = Field(
+            default=None,
+            description="Optional, for listenAudio: a public HTTPS audio file, podcast enclosure "
+            "URL, or web media link (YouTube, SoundCloud, Vimeo, Loom, X, podcast page) to "
+            "extract audio from and listen to.",
+        )
+        at: str | None = Field(
+            default=None,
+            description="Optional, for watchVideo on a long video: the moment the question "
+            "is about (m:ss in the whole video), as its transcript places it; only the part "
+            "that holds it is watched.",
+        )
+
+    return TaskParams
+
+
 def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> JsonObject:
-    return _schema(
+    return schema_from_model(
         "Start a Subagent: a separate agent that works on one task and reports back to you.\n"
         "- It cannot see this conversation or the user. Its prompt must be self-contained: the "
         "goal, the context and exact values it needs, and what to report back.\n"
@@ -390,80 +661,7 @@ def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> 
         + "\n\nWhen a Subagent runs in the background, you will be automatically notified when it "
         "completes after you end your own turn - do NOT poll it. Continue with other work or end "
         "your turn instead. Don't mention this to the user.",
-        {
-            "description": {
-                "type": "string",
-                "description": "A short, user-friendly title for the Subagent. This appears in "
-                "the UI as the Subagent's name. Make it concrete and distinct, consider recent "
-                "titles to avoid reuse. For resumed Subagents which you are prompting to work on "
-                "a separate task, give an updated description based on the latest work the "
-                "Subagent is performing. (Do not rename if the Subagent is continuing work on the "
-                "same high-level task.)",
-            },
-            "file_attachments": {
-                "type": "array",
-                "items": {
-                    **SHAPE,
-                    "properties": {
-                        **cast(JsonObject, SHAPE["properties"]),
-                        "mac_path": {
-                            "type": "string",
-                            "description": "A file on the user's computer, by the path"
-                            " SearchComputerFiles "
-                            "gave.",
-                        },
-                    },
-                },
-                "description": "Optional array of images or videos to attach to the Subagent: a "
-                "file the user sent in this chat (message_file_id), one Atlas made, a path on the "
-                "cloud computer or a file on the user's computer (mac_path). Files are read and "
-                "attached to the Subagent's context. Use to forward relevant media to any "
-                "Subagent (e.g. pass a user-attached image's message_file_id so the Subagent sees "
-                "the actual image rather than a prose description). A video goes only to "
-                "watchVideo or videoReview, up to 20 MB.",
-            },
-            "prompt": {"type": "string", "description": "The task for the Subagent to perform"},
-            "resume": {
-                "type": "string",
-                "description": "Optional Subagent ID to resume from. If provided, sends a "
-                "follow-up message to the Subagent after it has completed. Requests to a "
-                "currently running Subagent fail; wait for completion before resuming, or steer "
-                "it with MessageSubagent.",
-            },
-            "run_in_background": {
-                "type": "boolean",
-                "description": "Run the Subagent in the background (the default; returns its "
-                "subagent_id). If this is false, you will be blocked until the Subagent "
-                "completes, and one that runs past the wait still reports as a message. When "
-                "true, the background Subagent will send a notification when it completes.",
-            },
-            "subagent_type": {
-                "type": "string",
-                "enum": list(types),
-                "description": "Subagent type to use for this task. Must be one of: "
-                + ", ".join(types)
-                + ".",
-            },
-            "readonly": {
-                "type": "boolean",
-                "description": "Optional, executor and clone only: true starts a Subagent that "
-                "must change nothing, given only tools that change nothing. A resumed Subagent "
-                "keeps its setting.",
-            },
-            "video_url": {
-                "type": "string",
-                "description": "Optional, for watchVideo: a video link the user pasted. A public "
-                "YouTube link is watched as it is; a link to a video file is downloaded and kept "
-                "with the chat; any other page needs the cloud computer.",
-            },
-            "at": {
-                "type": "string",
-                "description": "Optional, for watchVideo on a long video: the moment the question "
-                "is about (m:ss in the whole video), as its transcript places it; only the part "
-                "that holds it is watched.",
-            },
-        },
-        ["description", "prompt", "subagent_type"],
+        _start_params(types),
     )
 
 
@@ -498,14 +696,7 @@ _register(
     "stuck or looping, so you can decide whether to MessageSubagent it or StopSubagent it. This "
     "is read-only; it's not polling for completion (you're revived automatically when a "
     "Subagent finishes). Not for waiting on its result: carry on or end your turn instead.",
-    {
-        "subagent_id": {
-            "type": "string",
-            "description": "The Subagent's id, from the subagent_id of the Task result that "
-            "started it. Omit to list every Subagent this task started.",
-        }
-    },
-    [],
+    CheckSubagentParams,
     step=("check", "on part of this work"),
     status="waiting",
     in_a_run=InARun(honest_waiting=True),
@@ -523,21 +714,7 @@ _register(
     "shows it, without its steps. You're still revived with its result when it finishes; to "
     "follow up AFTER a Subagent has already finished, use Task with the resume parameter "
     "instead.",
-    {
-        "message": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The instruction to inject. The Subagent reads this before its next "
-            "step and continues from where it was with its context intact.",
-        },
-        "subagent_id": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The running Subagent's id, from the subagent_id of the Task result "
-            "that started it.",
-        },
-    },
-    ["subagent_id", "message"],
+    MessageSubagentParams,
     step=("update", "the instructions for part of this"),
     status="waiting",
     in_a_run=InARun(progress=True),
@@ -556,23 +733,7 @@ _register(
     "not separately revived for it (this tool's result is the confirmation, and it lists exactly "
     "which ids were stopped, which had already finished, and which could not be stopped). If "
     "you instead want a Subagent to change course and keep going, use MessageSubagent.",
-    {
-        "all": {
-            "type": "boolean",
-            "description": "Set true to abort every background Subagent this conversation "
-            "started, in one call, instead of naming one. Use this whenever the user asks you to "
-            "stop, halt, cancel, or quit the current work: it stops each running child "
-            "independently (computerUse, executor, and any other Task children), and the result "
-            "lists exactly which ids were stopped, which had already finished, and which could "
-            "not be stopped. Do not combine with subagent_id.",
-        },
-        "subagent_id": {
-            "type": "string",
-            "description": "One running Subagent's id, from the subagent_id of the Task result "
-            "that started it. Omit it when all is true.",
-        },
-    },
-    [],
+    StopSubagentParams,
     step=("stop", "part of this work"),
     in_a_run=InARun(progress=True),
 )

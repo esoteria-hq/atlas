@@ -56,8 +56,16 @@ export function useSaid(phrases: readonly Sayable[], card?: string): readonly Sa
           owner,
           {
             ...declared(phrase),
-            run: () => now(phrase.words)?.run?.(),
-            spoken: phrase.spoken && (() => now(phrase.words)?.spoken?.()),
+            run: () => {
+              now(phrase.words)?.run?.();
+            },
+            ...(phrase.spoken
+              ? {
+                  spoken: () => {
+                    now(phrase.words)?.spoken?.();
+                  },
+                }
+              : {}),
           },
           card,
         ),
@@ -72,10 +80,10 @@ const isSaid = (phrase: Sayable) => !!phrase.run && !phrase.example;
 
 const declared = ({ words, effect, doing, clickOnly, whole }: Sayable) => ({
   words,
-  effect,
-  doing,
-  clickOnly,
-  whole,
+  ...(effect !== undefined ? { effect } : {}),
+  ...(doing !== undefined ? { doing } : {}),
+  ...(clickOnly !== undefined ? { clickOnly } : {}),
+  ...(whole !== undefined ? { whole } : {}),
 });
 
 /** The undo bar's look, a spoken change's and a card's: "Heard “do it”. Handing it to Atlas in
@@ -131,7 +139,7 @@ export function SayingBars({
   className,
 }: {
   waiting: readonly Saying[];
-  className?: string;
+  className?: string | undefined;
 }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
@@ -161,11 +169,11 @@ export function SayHint({
   card,
 }: {
   say: readonly Sayable[];
-  lead?: string;
-  tail?: ReactNode;
-  className?: string;
-  unseen?: boolean;
-  card?: string;
+  lead?: string | undefined;
+  tail?: ReactNode | undefined;
+  className?: string | undefined;
+  unseen?: boolean | undefined;
+  card?: string | undefined;
 }) {
   const key = useComposeKey();
   const waiting = useSaid(unseen ? [] : say, card);

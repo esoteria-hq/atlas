@@ -15,7 +15,7 @@ The Trail: the calls Auto Review let go, `trail.list` and its records, seen rows
   acting in the user's name). Only the website and app line is a Result on Home. A card the user's typed "send it" decided (`decided_by` `typed`, `typed_yes.py`,
   `ApprovalDesk.typed_yes`) is `by` `typed`.
 
-- What Atlas did reads through `trail_handlers.py` (`registry_trail.py`): `trail.list {before?,
+- What Atlas did reads through `trail_handlers.py`: `trail.list {before?,
   kind?, words?, limit, unseen_results?}` merges the store's records (`store.trail`, `store.trail_cards`, `store.trail_rolodex`) with the
   memory log's adds and replaces, live briefs first and then newest first, and pages them behind an
   opaque `at|id` cursor. Home sets `unseen_results` to filter unseen work that ran without a card

@@ -40,6 +40,7 @@ type KindName = Literal[
     "watchVideo",
     "videoReview",
     "clone",
+    "listenAudio",
     "unknown",
 ]
 
@@ -108,6 +109,7 @@ KINDS: tuple[RunKind, ...] = (
             "watchVideo",
             "videoReview",
             "clone",
+            "listenAudio",
         )
     ),
 )

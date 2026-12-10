@@ -11,18 +11,6 @@ from typing import TYPE_CHECKING
 from pydantic import ValidationError
 
 from atlas import config, key_file
-from atlas.api.contracts.registry_vault import (
-    VAULT_DELETE,
-    VAULT_EXPORT_BACKUP,
-    VAULT_IMPORT_BACKUP,
-    VAULT_LIST,
-    VAULT_SAVE,
-    VAULT_SAVE_LOGIN,
-    VAULT_STATUS,
-    VAULT_TOTP_CODE,
-    VAULT_UPDATE,
-    VAULT_UPDATE_LOGIN,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.vault import (
     ContactDetails,
@@ -46,7 +34,7 @@ from atlas.api.contracts.vault import (
     VaultUpdateLoginParams,
     VaultUpdateParams,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.integrations import tokens
 from atlas.store import vault
@@ -322,14 +310,34 @@ async def import_backup(
 
 
 VAULT_ANSWERS = (
-    answered_by(VAULT_LIST, listing),
-    answered_by(VAULT_SAVE, save),
-    answered_by(VAULT_UPDATE, update),
-    answered_by(VAULT_SAVE_LOGIN, save_login),
-    answered_by(VAULT_UPDATE_LOGIN, update_login),
-    answered_by(VAULT_DELETE, delete),
-    answered_by(VAULT_STATUS, status),
-    answered_by(VAULT_TOTP_CODE, current_totp),
-    answered_by(VAULT_EXPORT_BACKUP, export_backup),
-    answered_by(VAULT_IMPORT_BACKUP, import_backup),
+    rpc("vault.list", listing, "Every entry in the user's Vault, oldest first."),
+    rpc("vault.save", save, "Add a contact entry to the Vault."),
+    rpc("vault.update", update, "Replace a contact entry with the user's edit of it."),
+    rpc("vault.save_login", save_login, "Add a login the user typed to the Vault."),
+    rpc(
+        "vault.update_login",
+        update_login,
+        ("Replace a login with the user's edit of it; no password keeps the saved one."),
+    ),
+    rpc("vault.delete", delete, "Remove an entry from the Vault."),
+    rpc(
+        "vault.status",
+        status,
+        "Health, source, and non-secret fingerprint of this profile's Vault key.",
+    ),
+    rpc(
+        "vault.totp_code",
+        current_totp,
+        ("Current one-time 2FA code for a saved login; never reveals the TOTP secret."),
+    ),
+    rpc(
+        "vault.export_backup",
+        export_backup,
+        "Create a passphrase-encrypted portable backup of readable Vault entries.",
+    ),
+    rpc(
+        "vault.import_backup",
+        import_backup,
+        "Restore Vault entries from a passphrase-encrypted portable backup.",
+    ),
 )

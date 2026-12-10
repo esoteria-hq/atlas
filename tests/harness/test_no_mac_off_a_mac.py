@@ -18,6 +18,7 @@ from atlas.store.frozen_prompts import frozen_tool_catalog, frozen_tools
 from atlas.tools.capabilities import capability_line
 from atlas.tools.discovery_tools import get_dynamic_tools
 from atlas.tools.registry import OnTheMac, ToolContext, definitions, needs_of
+from atlas.tools.tool_context import CatalogContext, ServiceContext
 from atlas.tools.toolsets import TOOLSETS, tools_in
 from tests.api.own_coding_agents import switch_on
 from tests.harness.run_kinds import prompt_of
@@ -78,9 +79,10 @@ def test_off_a_mac_each_namespace_the_chat_lists_says_no_mac() -> None:
             "no-mac",
             MemoryStore(),
             database,
-            devices=Devices(database),
-            tool_catalog=catalog,
-            offered=frozenset(tool["name"] for tool in catalog),
+            services=ServiceContext(devices=Devices(database)),
+            catalog=CatalogContext(
+                tool_catalog=catalog, offered=frozenset(tool["name"] for tool in catalog)
+            ),
         )
         listed = {
             namespace: get_dynamic_tools({"namespace": namespace}, context)
@@ -108,7 +110,9 @@ def test_off_a_mac_the_capability_line_each_turn_says_no_mac(toolset: str) -> No
             connectors=["mac_files"],
             line=_OwnFiles(),
         )
-        context = ToolContext("no-mac", MemoryStore(), database, devices=devices_on_the_line)
+        context = ToolContext(
+            "no-mac", MemoryStore(), database, services=ServiceContext(devices=devices_on_the_line)
+        )
         lines = [capability_line(tools_in(toolset)), capability_line(tools_in(toolset), context)]
 
     assert [hit for line in lines for hit in _said(line)] == []

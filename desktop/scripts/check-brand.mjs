@@ -427,32 +427,28 @@ async function checkLive(urls) {
         };
         await check(url);
         // --walk: every page the rail opens, in the same window.
-        if (args.includes("--walk")) {
-          const rows = page.locator(
-            'nav[aria-label="Atlas"] [role="group"] button[aria-label], nav[aria-label="Atlas"] [data-rail-foot] button[aria-label]',
-          );
-          const names = await rows.evaluateAll((all) =>
-            all.map((b) => b.getAttribute("aria-label")),
-          );
-          for (const label of names) {
-            const row = page
-              .locator(`nav[aria-label="Atlas"] button[aria-label="${label}"]`)
-              .first();
-            if (!(await row.isVisible().catch(() => false))) {
-              const expand = page.getByRole("button", { name: /Expand sidebar|Menu/ }).first();
-              if (await expand.isVisible().catch(() => false)) await expand.click();
-            }
-            await row
-              .click({ timeout: 5000 })
-              .catch(() => fail("walk", url, `could not open ${label}`));
-            await page.waitForTimeout(1200);
-            await check(`${url} > ${label}`);
-          }
-        }
+        if (args.includes("--walk")) await walkRail(page, url, check);
         await page.close();
       }
   } finally {
     await browser.close();
+  }
+}
+
+async function walkRail(page, url, check) {
+  const rows = page.locator(
+    'nav[aria-label="Atlas"] [role="group"] button[aria-label], nav[aria-label="Atlas"] [data-rail-foot] button[aria-label]',
+  );
+  const names = await rows.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+  for (const label of names) {
+    const row = page.locator(`nav[aria-label="Atlas"] button[aria-label="${label}"]`).first();
+    if (!(await row.isVisible().catch(() => false))) {
+      const expand = page.getByRole("button", { name: /Expand sidebar|Menu/ }).first();
+      if (await expand.isVisible().catch(() => false)) await expand.click();
+    }
+    await row.click({ timeout: 5000 }).catch(() => fail("walk", url, `could not open ${label}`));
+    await page.waitForTimeout(1200);
+    await check(`${url} > ${label}`);
   }
 }
 

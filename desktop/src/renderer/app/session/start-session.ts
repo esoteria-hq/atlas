@@ -26,7 +26,7 @@ export function startSession(
     return false;
   }
   chat.startNew(from);
-  if (!chat.send(text, { onScreen })) return false;
+  if (!chat.send(text, onScreen !== undefined ? { onScreen } : {})) return false;
   navigator.go("session");
   return true;
 }

@@ -43,19 +43,19 @@ async def ask_mac(
     it is a read (`changes=False`); when the Mac went quiet after it was asked, its error is
     `uncertain`: it may or may not have happened, so no other Mac is asked. A read goes on to the
     next awake one."""
-    devices = context.devices
+    devices = context.services.devices
     if devices is None:
         return tool_error("This Atlas can't reach the user's computers.")
     try:
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
         return await devices.ask(
             connector,
             method,
             params,
             within_s=within_s,
-            stopped=context.stopped,
-            device_id=context.reviewed_device_id or device_id,
+            stopped=context.run_state.stopped,
+            device_id=context.action.reviewed_device_id or device_id,
             changes=changes,
         )
     except Refused as refused:
@@ -92,7 +92,7 @@ def without_the_mac(error: NotAnswered) -> dict[str, str]:
 def _waits_in_chat(context: ToolContext, connector: str) -> bool:
     return (
         connector in _PERMISSIONS
-        and context.waiting is not None
+        and context.run_state.waiting is not None
         and sessions.sources(context.database, [context.session_id]).get(context.session_id)
         == "chat"
     )
@@ -116,25 +116,27 @@ async def _until_allowed(
         "connector": connector,
         "permission": permission,
     }
-    assert context.waiting is not None
+    assert context.run_state.waiting is not None
     deadline = context.clock().timestamp() + PERMISSION_WAIT_S
     reason = f"it needs {named} for Atlas"
-    with context.waiting(refused.device_name, reason, PERMISSION_WAIT_S, permission=shown):
+    with context.run_state.waiting(
+        refused.device_name, reason, PERMISSION_WAIT_S, permission=shown
+    ):
         while True:
             await _wait(context, LOOK_AGAIN_S)
-            if context.stopped is not None and context.stopped.is_set():
+            if context.run_state.stopped is not None and context.run_state.stopped.is_set():
                 return tool_error("Atlas stopped waiting: the user pressed Stop.")
             if context.clock().timestamp() >= deadline:
                 return tool_error(NOT_GRANTED.format(named), code="no_permission")
             try:
-                if context.authority_guard:
-                    context.authority_guard()
+                if context.decision.authority_guard:
+                    context.decision.authority_guard()
                 return await devices.ask(
                     connector,
                     method,
                     params,
                     within_s=within_s,
-                    stopped=context.stopped,
+                    stopped=context.run_state.stopped,
                     device_id=refused.device_id,
                     changes=changes,
                 )
@@ -151,12 +153,12 @@ async def _until_allowed(
 
 
 async def _wait(context: ToolContext, seconds: float) -> None:
-    providers = context.providers
+    providers = context.services.providers
     waited = asyncio.ensure_future(
         providers.wait(seconds) if providers is not None else asyncio.sleep(seconds)
     )
     stopping = asyncio.ensure_future(
-        context.stopped.wait() if context.stopped else asyncio.Event().wait()
+        context.run_state.stopped.wait() if context.run_state.stopped else asyncio.Event().wait()
     )
     try:
         await asyncio.wait({waited, stopping}, return_when=asyncio.FIRST_COMPLETED)
@@ -169,7 +171,7 @@ async def wait_a_while(context: ToolContext, seconds: float) -> bool:
     """Wait `seconds` on the providers' clock (a test's moves at once), cut short by Stop:
     whether the user pressed Stop."""
     await _wait(context, seconds)
-    return context.stopped is not None and context.stopped.is_set()
+    return context.run_state.stopped is not None and context.run_state.stopped.is_set()
 
 
 def on_mac(answered: DeviceAnswer) -> dict[str, str]:
@@ -182,7 +184,7 @@ def on_mac(answered: DeviceAnswer) -> dict[str, str]:
 def used_last(context: ToolContext, connector: str) -> str | None:
     """The Mac with `connector` switched on that the user used last: a change goes to it alone,
     never on to another when it goes quiet."""
-    devices = context.devices
+    devices = context.services.devices
     if devices is None:
         return None
     on = [d for d in devices.switched_on(connector) if d.device_id != ENGINE_DEVICE_ID]

@@ -30,5 +30,12 @@ export function RailIcon({
   size?: IconSize;
   className?: string;
 }) {
-  return drawIcon({ name, size, drawing: RAIL_PATHS[name], stroke: 1.7, className });
+  const drawing = RAIL_PATHS[name];
+  return drawIcon({
+    name,
+    size,
+    ...(drawing !== undefined ? { drawing } : {}),
+    stroke: 1.7,
+    ...(className !== undefined ? { className } : {}),
+  });
 }

@@ -21,6 +21,7 @@ from atlas.store.sessions import Message, add_message, create_session, find_sess
 from atlas.tools.ask_to_connect import SCHEMA
 from atlas.tools.registry import ToolContext, ToolOutcome, dispatch
 from atlas.tools.step_words import shown_summary
+from atlas.tools.tool_context import CatalogContext, RunContext, ServiceContext
 from atlas.workspace import Workspace
 
 
@@ -30,10 +31,9 @@ def test_an_app_this_atlas_cant_connect_is_a_finding_not_a_card_or_a_failed_step
             "chat-1",
             MemoryStore(),
             database,
-            providers=Providers(),
-            trigger="chat",
-            tool_call_id="ask-1",
-            offered=frozenset({"AskToConnect"}),
+            services=ServiceContext(providers=Providers()),
+            run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+            catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
         )
         outcome = asyncio.run(
             dispatch(
@@ -58,10 +58,9 @@ def _ask(database: Connection, connector: str) -> ToolOutcome:
         "chat-1",
         MemoryStore(),
         database,
-        providers=Providers(),
-        trigger="chat",
-        tool_call_id="ask-1",
-        offered=frozenset({"AskToConnect"}),
+        services=ServiceContext(providers=Providers()),
+        run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+        catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
     )
     return asyncio.run(
         dispatch(
@@ -103,11 +102,10 @@ def _add_server(database: Connection, url: str) -> ToolOutcome:
         "chat-1",
         MemoryStore(),
         database,
-        providers=Providers(),
-        trigger="chat",
-        tool_call_id="ask-1",
-        offered=frozenset({"ask_to_connect"}),
         clock=lambda: datetime.fromtimestamp(1000, UTC),
+        services=ServiceContext(providers=Providers()),
+        run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+        catalog=CatalogContext(offered=frozenset({"ask_to_connect"})),
     )
     return asyncio.run(
         dispatch(
@@ -230,10 +228,9 @@ def _with_linear(database: Connection) -> ToolContext:
         "chat-1",
         MemoryStore(),
         database,
-        providers=Providers(Provider(app, httpx.AsyncClient())),
-        trigger="chat",
-        tool_call_id="ask-1",
-        offered=frozenset({"AskToConnect"}),
+        services=ServiceContext(providers=Providers(Provider(app, httpx.AsyncClient()))),
+        run_state=RunContext(trigger="chat", tool_call_id="ask-1"),
+        catalog=CatalogContext(offered=frozenset({"AskToConnect"})),
     )
 
 
@@ -281,7 +278,9 @@ def _asked_at(context: ToolContext, at: float, call: str, **target: str) -> Tool
         dispatch(
             "ask_to_connect",
             json.dumps({"connector": "linear", "why": "to read ESO-103", **target}),
-            replace(context, tool_call_id=call, clock=lambda: when),
+            replace(
+                context, clock=lambda: when, run_state=replace(context.run_state, tool_call_id=call)
+            ),
             offered=frozenset({"ask_to_connect"}),
         )
     )

@@ -2,7 +2,7 @@
 // file.
 import type { EngineClient } from "../../shared/engine-client";
 import { type EngineRoutes, withEngineFiles } from "./engine-reads";
-import type { AtlasSources } from "./sources";
+import type { FilesApi } from "./files";
 
 const PREFIX = "card-file:";
 
@@ -53,7 +53,7 @@ async function cardFileBytes(engine: EngineClient, place: CardFilePlace): Promis
 export function withCardFiles<S extends EngineRoutes>(
   engine: EngineClient,
   sources: S,
-): S & Pick<AtlasSources, "filePicture"> {
+): S & Pick<FilesApi, "filePicture"> {
   return withEngineFiles(
     {
       of: cardFileOf,

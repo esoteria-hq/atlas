@@ -31,50 +31,49 @@ export interface Kept {
   relay_url: string | null;
   /** The API its relay takes its calls on; a job kept before this was recorded took the
    * Responses API. */
-  relay_wire?: CodingWire;
+  relay_wire: CodingWire;
   session: string | null;
   /** Whether its session was taken, so a later process takes it up again; a job kept before this
    * was recorded has taken it once it took a second turn. */
-  resumable?: boolean;
+  resumable: boolean;
   /** The model the user named for their own coding agent; none leaves it the agent's own. */
-  model?: string | null;
+  model: string | null;
   /** Custom ACP harness specification when `agent === "acp"`. */
-  harness?: CodingHarnessSpec | null;
+  harness: CodingHarnessSpec | null;
   /** The commit it started from; none in a new repository. */
   start: string | null;
   /** The branch, tag or commit its start named to start from; none for where its repository or
    * project is. */
-  starting_ref?: string | null;
+  starting_ref: string | null;
   /** The branch a clone's pull request goes into, read once it was cloned: the starting ref's
    * branch; none for the default branch. */
-  into?: string | null;
+  into: string | null;
   /** The user's Project folder it works a side copy of; none for a clone or a new repository. */
-  project?: SideCopy;
-  /** Who its commits are by, read once its repository was made; a job kept before this was
-   * recorded keeps them in its repository's own settings. */
+  project: SideCopy | null;
+  /** Who its commits are by, read once its repository was made; absent until read, or null when
+   * git has none (when absent, git reads identity from the repository settings). */
   identity?: Identity | null;
   /** Turns taken, each with its prompt in `turn-<n>.txt`. */
   turns: number;
   /** The ref locks in its project's git folder as its running turn started, kept here, where its
    * box can't write, so the ones the turn left are removed as it ends, or as Atlas starts again
    * when Atlas quit while it ran; none while no turn runs. */
-  turn_locks?: TurnLocks;
+  turn_locks: TurnLocks | null;
   /** The branch its copy was on as its last turn ended (`ended-on.ts`), which Atlas pushes and a
-   * cleared-away side copy is made on again; the Work branch until a turn ended. */
-  branch?: string;
-  /** The branch Atlas last pushed (`pushed`, `pushed_commit` and `pr_url` are its); a job kept
-   * before this was recorded pushed only its Work branch. */
-  pushed_branch?: string;
+   * cleared-away side copy is made on again; null until a turn ended (then the Work branch). */
+  branch: string | null;
+  /** The branch Atlas last pushed (`pushed`, `pushed_commit` and `pr_url` are its); null until a
+   * push (falls back to the Work branch when null). */
+  pushed_branch: string | null;
   pr_url: string | null;
-  /** Whether that branch reached its origin; a job kept before this was recorded pushed it when it
-   * opened a pull request. */
-  pushed?: boolean;
-  /** The commit Atlas last pushed that branch at, which its next push leases on; a job kept before
-   * this was recorded pushes it as a branch new to Atlas. */
-  pushed_commit?: string | null;
+  /** Whether that branch reached its origin (or a pull request is already recorded). */
+  pushed: boolean;
+  /** The commit Atlas last pushed that branch at, which its next push leases on; null pushes it as
+   * a branch new to Atlas. */
+  pushed_commit: string | null;
   /** The files in its repository's `atlas-artifacts/` its turns' summaries named, in the order
-   * they first did; none until its first turn ends. */
-  named?: string[];
+   * they first did; empty until its first turn ends. */
+  named: string[];
   end: CodingJobOnTheMac | null;
   told: boolean;
 }
@@ -94,25 +93,68 @@ export function initialKept(
     draft: params.draft ?? false,
     brief: params.brief,
     relay_url: relayUrl,
-    ...(params.relay?.wire && { relay_wire: params.relay.wire }),
+    relay_wire: params.relay?.wire ?? "responses",
     session: null,
+    resumable: false,
     model: params.model ?? null,
-    ...(params.harness && { harness: params.harness }),
+    harness: params.harness ?? null,
     start: side?.base ?? null,
     starting_ref: params.starting_ref ?? null,
-    ...(side && { project: side }),
+    into: null,
+    project: side,
     turns: 1,
+    turn_locks: null,
+    branch: null,
+    pushed_branch: null,
     pr_url: null,
+    pushed: false,
+    pushed_commit: null,
+    named: [],
     end: null,
     told: false,
   };
 }
 
-/** The job record a `job.json` holds, given its text; null when it holds none. */
+/** The job record a `job.json` holds, given its text; null when it holds none. Normalizes fields
+ * added after older `job.json` records were written. */
 export function keptFrom(text: string): Kept | null {
-  const kept = readJson(text);
+  const raw = readJson(text);
+  if (!isRecord(raw)) return null;
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- written only by the jobs' `keep`
-  return isRecord(kept) ? (kept as unknown as Kept) : null;
+  const stored = raw as unknown as Partial<Kept> &
+    Pick<
+      Kept,
+      | "job_id"
+      | "agent"
+      | "repo"
+      | "work_branch"
+      | "title"
+      | "draft"
+      | "brief"
+      | "relay_url"
+      | "session"
+      | "start"
+      | "turns"
+      | "pr_url"
+      | "end"
+      | "told"
+    >;
+  return {
+    ...stored,
+    relay_wire: stored.relay_wire ?? "responses",
+    resumable: stored.resumable ?? stored.turns > 1,
+    model: stored.model ?? null,
+    harness: stored.harness ?? null,
+    starting_ref: stored.starting_ref ?? null,
+    into: stored.into ?? null,
+    project: stored.project ?? null,
+    turn_locks: stored.turn_locks ?? null,
+    branch: stored.branch ?? null,
+    pushed_branch: stored.pushed_branch ?? null,
+    pushed: stored.pushed === true,
+    pushed_commit: stored.pushed_commit ?? null,
+    named: Array.isArray(stored.named) ? stored.named : [],
+  };
 }
 
 /** What Atlas last pushed of `branch` for the job: whether it did, the commit its next push
@@ -124,8 +166,8 @@ export function pushedOf(
 ): { pushed: boolean; commit: string | null; prUrl: string | null } | null {
   if ((kept.pushed_branch ?? kept.work_branch) !== branch) return null;
   return {
-    pushed: kept.pushed === true,
-    commit: kept.pushed_commit ?? null,
+    pushed: kept.pushed,
+    commit: kept.pushed_commit,
     prUrl: kept.pr_url,
   };
 }

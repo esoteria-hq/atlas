@@ -15,13 +15,8 @@ from atlas.api.contracts.decision import (
     DecisionView,
     DedicatedDecisionProviderId,
 )
-from atlas.api.contracts.registry_decision import (
-    DECISION_CHOOSE,
-    DECISION_GET,
-    DECISION_REMOVE_KEY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import model_keys
 
@@ -196,7 +191,22 @@ async def _remove_key(connection: RpcConnection, params: DecisionRemoveKeyParams
 
 
 DECISION_ANSWERS = (
-    answered_by(DECISION_GET, _get),
-    answered_by(DECISION_CHOOSE, _choose),
-    answered_by(DECISION_REMOVE_KEY, _remove_key),
+    rpc(
+        "decision.get",
+        _get,
+        "Read the active ambient Decision model and all supported dedicated decision providers.",
+    ),
+    rpc(
+        "decision.choose",
+        _choose,
+        (
+            "Choose None (direct to language model), same as Language, or any dedicated "
+            "decision provider."
+        ),
+    ),
+    rpc(
+        "decision.remove_key",
+        _remove_key,
+        "Remove a saved API key for a dedicated decision provider.",
+    ),
 )
