@@ -4,13 +4,17 @@ and non-Gemini `watchVideo` YouTube extraction."""
 
 import base64
 import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
 from atlas import audio_models, video_models
-from atlas.harness import gemini_transport, own_model, video_composite
+from atlas.harness import gemini_transport, own_model
 from atlas.integrations import media_fetch
 from atlas.integrations.deepgram import Transcript, Turn
 from tests.api.message_uploads import upload
@@ -22,7 +26,32 @@ from tests.fakes.side_calls import is_side_call
 from tests.waits import until
 
 AUDIO = b"ID3sample-podcast-audio-bytes"
-VIDEO = b"\x00\x00\x00\x18ftypmp42sample-video"
+
+
+def _sample_mp4() -> bytes:
+    ffmpeg = shutil.which("ffmpeg")
+    assert ffmpeg is not None
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "demo.mp4"
+        subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=blue:s=64x64:d=1",
+                "-pix_fmt",
+                "yuv420p",
+                str(out),
+            ],
+            check=True,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+        )
+        return out.read_bytes()
 
 
 def _offered(body: Json) -> list[str]:
@@ -286,6 +315,8 @@ def test_watchvideo_uses_media_fetch_for_youtube_when_non_gemini_video_model_act
 
     fetched: list[tuple[str, str]] = []
 
+    clip = _sample_mp4()
+
     async def fake_fetch(
         url: str, *, mode: str = "audio", max_bytes: int | None = None
     ) -> media_fetch.FetchedMedia:
@@ -293,28 +324,11 @@ def test_watchvideo_uses_media_fetch_for_youtube_when_non_gemini_video_model_act
         return media_fetch.FetchedMedia(
             name="demo.mp4",
             media_type="video/mp4",
-            content=VIDEO,
+            content=clip,
             source_url=url,
         )
 
-    def fake_extract_frames(
-        content: bytes,
-        suffix: str = ".mp4",
-        *,
-        max_frames: int = 12,
-        max_width: int = 1024,
-    ) -> tuple[float | None, list[video_composite.VideoFrame]]:
-        return (
-            3.0,
-            [
-                video_composite.VideoFrame(
-                    0.0, "image/jpeg", base64.b64encode(b"\xff\xd8\xff").decode()
-                )
-            ],
-        )
-
     monkeypatch.setattr(media_fetch, "fetch_media", fake_fetch)
-    monkeypatch.setattr(video_composite, "extract_frames", fake_extract_frames)
 
     byo_openai = FakeOpenAI()
     byo_openai.reply("Shows a live product walkthrough.")
