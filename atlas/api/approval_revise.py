@@ -77,6 +77,7 @@ def _edit_model(kind: CardKind) -> type[BaseModel] | None:
             | "rule.change"
             | "auto_review.action"
             | "mac_app.use"
+            | "screen_control.lease"
             | "skill.save"
             | "lessons.offer"
         ):

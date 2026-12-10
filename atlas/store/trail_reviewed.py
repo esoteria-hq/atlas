@@ -40,6 +40,10 @@ _IN_AN_APP = {
     "PressKeyInComputerApp": "Pressed a key in an app",
     "SetComputerAppValue": "Filled in a field in an app",
     "TypeInComputerApp": "Typed in an app",
+    "ClickComputerScreen": "Clicked on your screen",
+    "DragComputerScreen": "Dragged on your screen",
+    "PressKeyOnComputerScreen": "Pressed a key on your screen",
+    "TypeOnComputerScreen": "Typed on your screen",
 }
 _DID: dict[str, tuple[str, str]] = {
     "RunComputerCommand": ("Ran a command on your computer", _ON_YOUR_COMPUTER),

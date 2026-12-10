@@ -33,6 +33,7 @@ const CONNECTORS: readonly DeviceConnector[] = [
   "mac_files",
   "mac_commands",
   "mac_apps",
+  "mac_screen_control",
   "obsidian",
   "mac_glances",
 ];

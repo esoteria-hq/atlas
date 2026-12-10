@@ -32,6 +32,7 @@ HELD = {
     "tool.action",
     "auto_review.action",
     "mac_app.use",
+    "screen_control.lease",
 }
 
 

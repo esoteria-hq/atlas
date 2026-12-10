@@ -382,7 +382,7 @@ def test_a_github_publish_shows_what_changes_never_the_snapshot() -> None:
 def test_a_mac_file_rename_shows_the_name_before_and_after() -> None:
     view = card_view(
         _card(
-            "EditMacFiles",
+            "EditComputerFiles",
             {"action": "rename", "path": "~/Downloads/q3.pdf", "name": "Q3 plan.pdf"},
         )
     )

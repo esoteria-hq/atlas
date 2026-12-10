@@ -334,28 +334,56 @@ def test_on_a_windows_pc_the_card_asks_about_the_pc_and_the_run_hears_its_comput
     assert card["account"] == "Your PC", card
 
 
+def test_on_a_linux_computer_the_card_asks_about_the_computer(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    calc = {**NOTES, "name": "LibreOffice Calc", "pid": 5210, "bundle_id": "libreoffice-calc"}
+    fake_openai.reply(_start("In LibreOffice Calc, check the Q4 sheet."), when=_parent)
+    fake_openai.reply("On it.", when=_parent)
+    fake_openai.reply(ToolCall("ListComputerApps", {}, call_id="list"), when=_child)
+    fake_openai.reply(ToolCall("ReadComputerAppState", {"pid": 5210}, call_id="state"), when=_child)
+    fake_openai.reply("Status: blocked\nWaiting for the user.", when=_child)
+    fake_openai.fallback_reply("Waiting for you.", when=_parent)
+    session = rpc.call("session.create")["session_id"]
+
+    with mac_on_the_line(client, "mac_apps", device_id="linux-1", platform="linux") as linux_box:
+        rpc.submit(session, "Check the Q4 sheet in LibreOffice Calc")
+        listed = linux_box.next_ask()
+        linux_box.answer(listed, {"apps": [{**calc, "hidden": False}]})
+        card = _card(rpc)
+        _settled(rpc)
+
+    assert card["heading"] == "Let Atlas use LibreOffice Calc on your computer?"
+    assert card["account"] == "Your computer", card
+
+
 @pytest.mark.parametrize(
-    ("platform", "beside_a_mac", "beside_a_windows_app", "computer"),
+    ("platform", "beside_a_mac", "beside_a_windows_app", "beside_a_linux_app", "computer"),
     [
-        (None, True, False, "Mac"),
-        ("windows", False, True, "PC"),
-        ("windows", True, True, "computer"),
-        ("linux", False, False, None),
+        (None, True, False, False, "Mac"),
+        ("windows", False, True, False, "PC"),
+        ("windows", True, True, False, "computer"),
+        ("linux", False, False, True, "computer"),
+        ("linux", False, False, False, None),
     ],
-    ids=["a Mac app", "a Windows app", "both", "neither (Linux)"],
+    ids=["a Mac app", "a Windows app", "Mac and Windows", "a Linux app", "no desktop app"],
 )
 def test_settings_names_the_computer_whose_apps_are_always_allowed_and_none_off_both(
     rpc: Rpc,
     platform: str | None,
     beside_a_mac: bool,
     beside_a_windows_app: bool,
+    beside_a_linux_app: bool,
     computer: str | None,
 ) -> None:
-    files_computer.engine_reads_on(
-        platform,
-        beside_a_mac=beside_a_mac,
-        mac_commands=beside_a_mac,
-        beside_a_windows_app=beside_a_windows_app,
+    files_computer.set_computers(
+        files_computer.FilesComputers(
+            engine=platform,
+            mac=beside_a_mac,
+            commands=beside_a_mac,
+            windows_app=beside_a_windows_app,
+            linux_app=beside_a_linux_app,
+        )
     )
 
     assert rpc.call("mac_app_grants.list")["computer"] == computer

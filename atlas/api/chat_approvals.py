@@ -18,6 +18,7 @@ from atlas.store import (
 from atlas.store.approvals import Card, waiting_in
 from atlas.store.card_outcomes import Cancelled, Expired
 from atlas.store.mac_app_grants import MAC_APP_CARD
+from atlas.tools.screen_lease import SCREEN_CONTROL_CARD
 
 # How long a card raised with nobody waiting waits; one about the user's Mac, always.
 EXPIRES_AFTER = 30 * 60
@@ -65,7 +66,7 @@ def expire(desk: ApprovalDesk, database: sqlite3.Connection, *, now: float) -> N
 
 
 def _about_the_mac(card: Card) -> bool:
-    return card.kind == MAC_APP_CARD or on_the_mac(card)
+    return card.kind in (MAC_APP_CARD, SCREEN_CONTROL_CARD) or on_the_mac(card)
 
 
 def _waits(card: Card) -> float:

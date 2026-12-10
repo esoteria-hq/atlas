@@ -193,6 +193,14 @@ def switched_on(folders: tuple[Folder, ...]) -> tuple[Folder, ...]:
     return tuple(folder for folder in folders if said.get(folder.key) is not False)
 
 
+def whole_disk_enabled() -> bool:
+    """Whether config.yaml opts in to user-initiated chat reaching files anywhere on disk
+    (`files.whole_disk: true`), off by default; background runs stay confined to switched-on
+    folders."""
+    said = _setting()
+    return said is not None and said.get("whole_disk") is True
+
+
 def _setting() -> dict[str, object] | None:
     switches = load(paths.config_file()).get("files")
     if switches is False:
@@ -213,6 +221,7 @@ class OffLimits:
     mounted: str | None
     atlas_home: str
     fold: Callable[[str], str]
+    confined_to: str | None = None
 
     @classmethod
     def of(cls, platform: str, home: Path, *, account_home: Path) -> "OffLimits":
@@ -242,21 +251,23 @@ class OffLimits:
         real_mount = os.path.realpath(mount)
         mounted = (
             fold(real_mount)
-            if mount.is_dir() and not mount.is_symlink() and _within(real_mount, atlas_home)
+            if mount.is_dir() and not mount.is_symlink() and real_mount != atlas_home
             else None
         )
-        if mounted is not None:
+        if mounted is not None and _within(real_mount, atlas_home):
             roots = tuple(root for root in roots if not _within(mounted, root))
         by_first: dict[str, list[tuple[str, ...]]] = {}
         for secret in secrets:
             first, *rest = fold(secret).split("/")
             by_first.setdefault(first, []).append(tuple(rest))
+        confined_to = None if _same_folder(home, account_home) else fold(os.path.realpath(home))
         return cls(
             roots,
             {first: tuple(rests) for first, rests in by_first.items()},
             mounted,
             fold(atlas_home),
             fold,
+            confined_to,
         )
 
     def __call__(self, real: str) -> bool:
@@ -268,7 +279,9 @@ class OffLimits:
             return True
         if self.mounted is not None and _within(path, self.mounted):
             return False
-        return _within(path, self.atlas_home)
+        if _within(path, self.atlas_home):
+            return True
+        return self.confined_to is not None and not _within(path, self.confined_to)
 
     def _below_a_secret(self, path: str) -> bool:
         names = path.split(os.sep)

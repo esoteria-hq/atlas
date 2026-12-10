@@ -39,6 +39,7 @@ describe("one fresh-press guard per page", () => {
       "main/canvas-pdf.ts", // offscreen, printed to PDF, never shown or keyed
       "main/capsule.ts", // renderer/index.html#capsule: guarded
       "main/compose/ring-window.ts", // a data: page with no keys
+      "main/screen-control/border.ts", // click-through active-border data: page with no keys
       "main/startup-window.ts", // the could-not-start page: Copy details and Quit links, no act
       "main/windows.ts", // renderer/index.html: guarded
     ]);

@@ -1,7 +1,8 @@
 """Asking first to use an app on the user's computer:
 a request's
 first `mac_app_*` call that sees into an app or acts in it, for an app the user doesn't always
-allow, raises "Let Atlas use Notes on your Mac?" ("on your PC" on Windows) in the request's chat
+allow, raises "Let Atlas use Notes on your Mac?" ("on your PC" on Windows, "on your computer" on
+Linux) in the request's chat
 and waits on it, the run
 ending there. Allow lets the request use that app, Always allow every request
 (`store.mac_app_grants`); the run then makes the exact call again, and Auto Review still checks
@@ -15,7 +16,7 @@ from atlas.store import action_reviews, mac_app_grants, tasks
 from atlas.store.approvals import create_card
 from atlas.store.mac_app_grants import MAC_APP_CARD
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
-from atlas.tools.mac_app_steps import answered, on_a_pc
+from atlas.tools.mac_app_steps import answered, device_platform
 from atlas.tools.registry import JsonObject, ToolContext
 
 USES_AN_APP = frozenset(
@@ -32,7 +33,7 @@ USES_AN_APP = frozenset(
         "PerformComputerAppAction",
     }
 )
-_COMPUTER = {"macos": "Mac", "windows": "PC"}
+_COMPUTER = {"macos": "Mac", "windows": "PC", "linux": "computer"}
 ASKED = "app_permission"
 
 FIND_IT_FIRST = (
@@ -91,7 +92,7 @@ def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | 
     if said == "waiting":
         waiting = json.dumps({ASKED: "waiting", "message": _STILL_WAITING.format(app=app)})
         return WaitsOnCard(waiting, None, ends_run=True, takes_heading=False)
-    platform = "windows" if on_a_pc(context) else "macos"
+    platform = device_platform(context)
     card = create_card(
         database,
         session_id=turn.session_id,

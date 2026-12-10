@@ -34,9 +34,11 @@ inductive CalAction where
 /-- The tool a `tool.action` card runs, as the floor and the edit policy tell them apart.
 `cardWrite`: a write reviewed on its card (`Effects.review` "card"); `editSlack`:
 EditSlackMessage; `runApp`: RunAppAction on an app's own API; `customMcp`: RunAppAction on a
-custom MCP server; `raw`: RunGoogleMethod or RunMicrosoftMethod; `other`: any other tool. -/
+custom MCP server; `raw`: RunGoogleMethod or RunMicrosoftMethod; `screenInput`: foreground
+full-desktop screen input (`ClickComputerScreen`, `DragComputerScreen`,
+`PressKeyOnComputerScreen`, `TypeOnComputerScreen`); `other`: any other tool. -/
 inductive Tool where
-  | cardWrite | editSlack | runApp | customMcp | raw | other
+  | cardWrite | editSlack | runApp | customMcp | raw | screenInput | other
   deriving DecidableEq, Repr
 
 /-- What a card shows, as the policies read it. -/
@@ -79,6 +81,15 @@ structure Card where
   mcpChange : Bool := false
   /-- A raw method the catalogue lets edit: not refused, and the user's own, making or editing. -/
   rawEdits : Bool := false
+  /-- A foreground screen drag (`DragComputerScreen`). -/
+  screenDrag : Bool := false
+  /-- A foreground screen destructive shortcut (`_DELETES_FOR_GOOD`). -/
+  screenDestructiveKey : Bool := false
+  /-- Whether the foreground screen hit-test resolved a named non-Atlas UI target. -/
+  screenTargetKnown : Bool := true
+  /-- Whether the hit-tested foreground screen control reads as send, pay, delete, grant, revoke,
+  or transfer (`_APP_FLOOR`). -/
+  screenTargetSensitive : Bool := false
   deriving Repr
 
 inductive Level where
@@ -117,6 +128,10 @@ structure Settings where
   readOutside : Bool
   deriving Repr
 
+/-- `floor.screen_input_clear`: a foreground full-desktop screen input clear of the floor. -/
+def screenInputClear (c : Card) : Bool :=
+  !c.screenDrag && !c.screenDestructiveKey && c.screenTargetKnown && !c.screenTargetSensitive
+
 /-- `floor.clear_of_floor`: Always allow may carry it out with no card. -/
 def clearOfFloor (c : Card) : Bool :=
   match c.kind with
@@ -129,6 +144,7 @@ def clearOfFloor (c : Card) : Bool :=
     | .cardWrite => !c.replaceOrTrash
     | .runApp => !c.exactReview
     | .customMcp => c.mcpChange
+    | .screenInput => screenInputClear c
     | .raw | .other => false
   | _ => false
 
@@ -220,6 +236,7 @@ def kept (c : Card) : Bool :=
     | .runApp => c.exactReview
     | .customMcp => !c.mcpChange
     | .raw => !c.rawEdits
+    | .screenInput => !screenInputClear c
     | .other => true
   | .other => true
 
@@ -227,23 +244,29 @@ def kept (c : Card) : Bool :=
 theorem keptIsNotClear (c : Card) (h : kept c = true) : clearOfFloor c = false := by
   obtain ⟨kind, many, file, privateLink, footer, everyone, oneToOne, buttonKept, calAction,
     notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList, replaceOrTrash,
-    exactReview, mcpChange, rawEdits⟩ := c
-  cases kind <;> cases tool <;> cases calAction <;> simp_all [kept, clearOfFloor] <;> bv_decide
+    exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey, screenTargetKnown,
+    screenTargetSensitive⟩ := c
+  cases kind <;> cases tool <;> cases calAction <;>
+    simp_all [kept, clearOfFloor, screenInputClear] <;> bv_decide
 
 /-- An email, Slack message or text the floor keeps is never a clear send. -/
 theorem keptIsNotASendClear (c : Card) (h : kept c = true) : sendClear c = false := by
   obtain ⟨kind, many, file, privateLink, footer, everyone, oneToOne, buttonKept, calAction,
     notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList, replaceOrTrash,
-    exactReview, mcpChange, rawEdits⟩ := c
-  cases kind <;> cases tool <;> cases calAction <;> simp_all [kept, sendClear] <;> bv_decide
+    exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey, screenTargetKnown,
+    screenTargetSensitive⟩ := c
+  cases kind <;> cases tool <;> cases calAction <;>
+    simp_all [kept, sendClear, screenInputClear] <;> bv_decide
 
 /-- A card the floor keeps that reaches nobody is never an ordinary edit. -/
 theorem keptIsNotOrdinary (c : Card) (h : kept c = true) (quiet : reachesPeople c = false) :
     ordinary c = false := by
   obtain ⟨kind, many, file, privateLink, footer, everyone, oneToOne, buttonKept, calAction,
     notify, shared, tool, tellsPeople, deletes, accessChange, emailsAList, replaceOrTrash,
-    exactReview, mcpChange, rawEdits⟩ := c
-  cases kind <;> cases tool <;> cases calAction <;> simp_all [kept, ordinary, reachesPeople] <;> bv_decide
+    exactReview, mcpChange, rawEdits, screenDrag, screenDestructiveKey, screenTargetKnown,
+    screenTargetSensitive⟩ := c
+  cases kind <;> cases tool <;> cases calAction <;>
+    simp_all [kept, ordinary, reachesPeople, screenInputClear] <;> bv_decide
 
 /-- No card the floor keeps is passed on, whatever the settings. -/
 theorem floorHolds (c : Card) (s : Settings) (h : kept c = true) : passedOn c s = false := by
@@ -296,6 +319,12 @@ def representatives : List (String × Card) := [
   ("app change for exact review", { kind := .toolAction, tool := .runApp, exactReview := true }),
   ("raw sheet edit", { kind := .toolAction, tool := .raw, rawEdits := true }),
   ("raw sheet delete", { kind := .toolAction, tool := .raw, rawEdits := true, deletes := true }),
+  ("screen click on ordinary button", { kind := .toolAction, tool := .screenInput }),
+  ("screen click on send button", { kind := .toolAction, tool := .screenInput, screenTargetSensitive := true }),
+  ("screen click on unnamed target", { kind := .toolAction, tool := .screenInput, screenTargetKnown := false }),
+  ("screen drag", { kind := .toolAction, tool := .screenInput, screenDrag := true }),
+  ("screen destructive shortcut", { kind := .toolAction, tool := .screenInput, screenDestructiveKey := true }),
+  ("screen control lease", { kind := .other }),
   ("credits spend", { kind := .other })
 ]
 

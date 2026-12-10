@@ -37,6 +37,13 @@ export type CapsuleView =
       stopsAt: number;
       waitMs: number;
     }
+  /** Active foreground full-screen control resting Stop pill: shown while an approved lease is
+   * live so the user can abort at once with Stop or the global abort chord. */
+  | {
+      kind: "screen-control";
+      shortcut: string;
+      suspended?: boolean;
+    }
   /** `closing`: a press ended, so the capsule plays its exit before main parks it; false: a press
    * spoiled before it began, so the bead only fades; "fast": Esc or a click away, a quick fade. */
   | { kind: "hidden"; closing?: boolean | "fast" }
@@ -260,6 +267,8 @@ export type CapsuleAction =
   | { kind: "meeting-keep" }
   /** Open brief: the main window on the offered meeting's brief; the offer stays up. */
   | { kind: "meeting-brief" }
+  /** Stop button clicked on the foreground screen-control resting pill. */
+  | { kind: "screen-control-stop" }
   | { kind: "close" }
   | { kind: "retry-dictation" }
   /** The user's yes (or Not now) to the card the answer drafted, clicked in the sheet. */

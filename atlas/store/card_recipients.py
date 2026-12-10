@@ -83,6 +83,7 @@ def reach(kind: CardKind, payload: JsonObject, account: str = "") -> Reach:
             | "rule.change"
             | "auto_review.action"
             | "mac_app.use"
+            | "screen_control.lease"
             | "skill.save"
             | "lessons.offer"
         ):

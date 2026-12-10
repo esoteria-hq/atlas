@@ -40,7 +40,7 @@ from atlas.tools.action_decision.decision import (
     WaitsOnCard,
     Withheld,
 )
-from atlas.tools.action_decision.floor import app_input_clear
+from atlas.tools.action_decision.floor import app_input_clear, screen_input_clear
 from atlas.tools.action_decision.run_rules import brings_no_card, left_to_check
 from atlas.tools.action_decision.sends import direct_sends, reaches_people, skips_review
 from atlas.tools.auto_review_calls import (
@@ -68,6 +68,7 @@ from atlas.tools.registry import (
 from atlas.tools.step_words import asked
 from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, no_reviewer
 from atlas.tools.tool_effects import private_work
+from atlas.tools.toolsets import DRIVES_THE_USERS_SCREEN, USERS_SCREEN_CONTROL
 
 # The calls that open or read a page by the address they name, whose Allow once covers that
 # site alone.
@@ -193,56 +194,21 @@ def denied(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
     return DENIED
 
 
-async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Review | LetGo | None:
-    """For a tool whose own run changes something, called right before it runs: what the check
-    says in the call's place (the block, a command the floor refuses, its card, or a Round's call
-    left to its item's check); else it runs, let go by what `LetGo` names (the reviewer's ALLOW on
-    a rule of the user's or on its own, the user's Allow on this exact call's card, or their Allow
-    once earlier in the turn), or None when nothing checked it."""
-    check = effects(name).auto_review
-    if not isinstance(check, AsItRuns) or only_looks(name, parsed):
-        return None
-    if check.could_carry_out is not None and not check.could_carry_out(parsed, context):
-        return None
-    effect = check.effect
+def _command_refusal(name: str, parsed: JsonObject) -> Refused | None:
     command = parsed.get("command")
-    if name == "Shell" and isinstance(command, str) and not floor.command_clear(command):
+    if not isinstance(command, str):
+        return None
+    if name == "Shell" and not floor.command_clear(command):
         return Refused.because(floor.COMMAND_REFUSED)
-    refusal = floor.computer_command_refusal(command) if isinstance(command, str) else None
+    refusal = floor.computer_command_refusal(command)
     if name == RUN_COMPUTER_COMMAND and refusal is not None:
         return Refused.because(floor.COMPUTER_COMMAND_REFUSED[refusal])
-    if name == RUN_COMPUTER_COMMAND and not through_auto_review(parsed, context):
-        return None
-    if name == RUN_COMPUTER_COMMAND:
-        parsed = {**parsed, "device_id": chosen_computer(parsed, context)}
-    on_the_mac = name == CODING_AGENT and goes_to_the_mac(parsed, context)
-    if on_the_mac and parsed.get("action") == "launch":
-        # A coding job on the Mac is approved once at launch by that computer's Execution
-        # setting: only Always allow leaves it to Auto Review; Ask every time puts the whole job
-        # on its card and Never allow refuses it (`coding_on_the_mac`).
-        device = chosen_computer(parsed, context, preferring=TAKES_CODING_JOBS)
-        parsed = {**parsed, "where": "mac", "device_id": device}
-        if not through_auto_review(parsed, context):
-            return None
-    if on_the_mac:
-        effect = _CODING_ON_THE_MAC
-    account = (
-        "the user's computer"
-        if works_the_users_computer(name) or name == RUN_COMPUTER_COMMAND or on_the_mac
-        else "the cloud computer"
-        if on_the_cloud_computer(name)
-        else None
-    )
-    checked = await _checked(
-        name,
-        parsed,
-        context,
-        effect=effect,
-        account=account,
-        holds=None,
-        command=_command(name, parsed, context),
-        kept=_app_floor(name, parsed, context),
-    )
+    return None
+
+
+def _checked_outcome(
+    checked: Review | Allowance | ReviewAnswer | None, context: ToolContext
+) -> Review | LetGo | None:
     if isinstance(checked, ReviewAnswer):
         rule = _rule_applied(checked, context)
         return LetGo("rule", rule) if rule else LetGo("auto_review")
@@ -253,10 +219,126 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     return checked
 
 
-def _app_floor(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
+def _bind_computer_review(
+    name: str, parsed: JsonObject, effect: str, context: ToolContext
+) -> tuple[JsonObject, str, bool] | None:
+    if name == RUN_COMPUTER_COMMAND:
+        if not through_auto_review(parsed, context):
+            return None
+        return {**parsed, "device_id": chosen_computer(parsed, context)}, effect, False
+    on_the_mac = name == CODING_AGENT and goes_to_the_mac(parsed, context)
+    if on_the_mac:
+        effect = _CODING_ON_THE_MAC
+        if parsed.get("action") == "launch":
+            # A coding job on the Mac is approved once at launch by that computer's Execution
+            # setting: only Always allow leaves it to Auto Review; Ask every time puts the whole
+            # job on its card and Never allow refuses it (`coding_on_the_mac`).
+            device = chosen_computer(parsed, context, preferring=TAKES_CODING_JOBS)
+            parsed = {**parsed, "where": "mac", "device_id": device}
+            if not through_auto_review(parsed, context):
+                return None
+    return parsed, effect, on_the_mac
+
+
+async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Review | LetGo | None:
+    """For a tool whose own run changes something, called right before it runs: what the check
+    says in the call's place (the block, a command the floor refuses, its card, or a Round's call
+    left to its item's check); else it runs, let go by what `LetGo` names (the reviewer's ALLOW on
+    a rule of the user's or on its own, the user's Allow on this exact call's card, or their Allow
+    once earlier in the turn), or None when nothing checked it."""
+    check = effects(name).auto_review
+    if (
+        not isinstance(check, AsItRuns)
+        or only_looks(name, parsed)
+        or (check.could_carry_out is not None and not check.could_carry_out(parsed, context))
+    ):
+        return None
+    if refused := _command_refusal(name, parsed):
+        return refused
+    bound = _bind_computer_review(name, parsed, check.effect, context)
+    if bound is None:
+        return None
+    parsed, effect, on_the_mac = bound
+    account = (
+        "the user's computer"
+        if works_the_users_computer(name) or name == RUN_COMPUTER_COMMAND or on_the_mac
+        else "the cloud computer"
+        if on_the_cloud_computer(name)
+        else None
+    )
+    floor_check = await _app_floor(name, parsed, context)
+    if isinstance(floor_check, Refused):
+        return floor_check
+    checked = await _checked(
+        name,
+        parsed,
+        context,
+        effect=effect,
+        account=account,
+        holds=None,
+        command=_command(name, parsed, context),
+        kept=floor_check,
+    )
+    return _checked_outcome(checked, context)
+
+
+async def _app_floor(name: str, parsed: JsonObject, context: ToolContext) -> str | Refused | None:
     if not works_the_users_computer(name):
         return None
+    if name in DRIVES_THE_USERS_SCREEN:
+        return await _screen_floor(name, parsed, context)
     return None if app_input_clear(name, parsed, aimed_element(parsed, context)) else APP_FLOOR
+
+
+async def _screen_floor(
+    name: str, parsed: JsonObject, context: ToolContext
+) -> str | Refused | None:
+    target: JsonObject | None = None
+    if name == "ClickComputerScreen":
+        hit = await _hit_test_screen(parsed, context)
+        if isinstance(hit, Refused):
+            return hit
+        target = hit
+    return None if screen_input_clear(name, parsed, target) else APP_FLOOR
+
+
+async def _hit_test_screen(parsed: JsonObject, context: ToolContext) -> JsonObject | Refused | None:
+    if context.run_state.task is None or context.services.devices is None:
+        return None
+    x, y = parsed.get("x"), parsed.get("y")
+    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+        return None
+    root = tasks.root(context.database, context.run_state.task)
+    lease = context.services.devices.screen_leases.active_for_task(root.id)
+    if lease is None:
+        return None
+    try:
+        answer = await context.services.devices.ask(
+            USERS_SCREEN_CONTROL,
+            "screen.hit_test",
+            {"lease_id": lease.lease_id, "x": x, "y": y},
+            within_s=10,
+            stopped=context.run_state.stopped,
+            device_id=lease.device_id,
+            changes=False,
+        )
+    except Exception as error:  # noqa: BLE001 - DeviceLine port stays decoupled from atlas.devices
+        code = getattr(error, "code", None)
+        if code in {"atlas_window_blocked", "user_aborted", "lease_expired"}:
+            if code == "user_aborted":
+                context.services.devices.screen_leases.mark_aborted(
+                    lease.device_id, lease.lease_id, "user_aborted"
+                )
+            return Refused(tool_error(getattr(error, "message", str(error)), code=str(code)))
+        return None
+    if answer.result.get("is_atlas") is True:
+        return Refused(
+            tool_error(
+                "That target belongs to Atlas itself: Atlas never clicks its own windows.",
+                code="atlas_window_blocked",
+            )
+        )
+    return answer.result
 
 
 async def as_its_card_runs(card: Card, context: ToolContext) -> Review | Allowed:

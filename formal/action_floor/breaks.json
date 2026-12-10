@@ -97,5 +97,16 @@
       ]
     ],
     "fails": "outsideSendsMeetTheReviewer"
+  },
+  {
+    "name": "a sensitive foreground screen input is clear",
+    "code": "floor._tool_clear without `screen_input_clear`: a foreground drag, destructive shortcut, unnamed target, or sensitive button goes on Always allow",
+    "edits": [
+      [
+        "    | .screenInput => screenInputClear c\n",
+        "    | .screenInput => true\n"
+      ]
+    ],
+    "fails": "keptIsNotClear"
   }
 ]
