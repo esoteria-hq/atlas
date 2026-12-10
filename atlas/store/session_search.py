@@ -12,6 +12,7 @@ from atlas.store.search import match_expression
 from atlas.store.sessions import Role, Source, ToolCall, model_task_context, preview, shown
 
 _SHOWN = shown("m")
+_NOT_HIDDEN = "coalesce(json_extract(m.display_metadata, '$.hidden'), 0) = 0"
 _MESSAGE = "m.id, m.role, m.content, m.created_at, m.tool_calls, m.tool_name"
 
 _COLUMNS = {"content": 1.0, "tool_name": 1.0, "tool_calls": 1.0, "title": 0.2}
@@ -49,6 +50,19 @@ class MessageMatch:
     message_id: int
     role: Role
     snippet: str
+    session_id: str
+    source: Source
+    title: str | None
+    started_at: float
+
+
+@dataclass(frozen=True)
+class MessageCandidate:
+    """An eligible past-chat message considered for semantic retrieval."""
+
+    message_id: int
+    role: Role
+    content: str
     session_id: str
     source: Source
     title: str | None
@@ -174,6 +188,46 @@ def matching_messages(
         ),
     ).fetchall()
     return [MessageMatch(*row) for row in rows]
+
+
+def candidate_messages(
+    connection: sqlite3.Connection,
+    *,
+    roles: Sequence[Role],
+    leave_out: str,
+    limit: int = 500,
+    since: float | None = None,
+    until: float | None = None,
+    source: Source | None = None,
+) -> list[MessageCandidate]:
+    """Most recent visible messages eligible for semantic search under the same filters as
+    `matching_messages`, bounded to `limit` rows."""
+    if not roles or limit <= 0:
+        return []
+    marks = ", ".join("?" for _ in roles)
+    filters = ""
+    params: list[object] = [*roles, leave_out]
+    if since is not None:
+        filters += " AND m.created_at >= ?"
+        params.append(since)
+    if until is not None:
+        filters += " AND m.created_at <= ?"
+        params.append(until)
+    if source is not None:
+        filters += " AND s.source = ?"
+        params.append(source)
+    params.append(limit)
+    rows = _visible(
+        connection,
+        "SELECT m.id, m.role, m.content, s.id, s.source, s.title, s.started_at"
+        " FROM messages m JOIN sessions s ON s.id = m.session_id"
+        f" WHERE {_SHOWN} AND {_NOT_HIDDEN} AND m.role IN ({marks})"
+        " AND length(trim(m.content)) > 0"
+        f" AND (m.session_id != ? OR m.compacted = 1){filters}"
+        " ORDER BY m.created_at DESC, m.id DESC LIMIT ?",
+        tuple(params),
+    ).fetchall()
+    return [MessageCandidate(*row) for row in rows]
 
 
 def is_compacted(connection: sqlite3.Connection, session_id: str, message_id: int) -> bool:

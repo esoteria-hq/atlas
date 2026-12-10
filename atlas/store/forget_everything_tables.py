@@ -564,4 +564,6 @@ TABLES: dict[str, Fate] = {
     ),
     "rejected_notices": NoWords("a refused notice's provider, route and reason, never its content"),
     "skill_embeddings": Kept("cached skill description vectors, rebuilt on demand"),
+    "message_embeddings": Forgotten("search embeddings"),
+    "rolodex_embeddings": Forgotten("search embeddings"),
 }

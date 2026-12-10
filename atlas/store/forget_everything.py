@@ -38,6 +38,7 @@ from atlas.store import (
     routine_memory,
     routine_proposals,
     routines,
+    search_embeddings,
     secret_requests,
     sessions,
     suggestion_events,
@@ -85,6 +86,7 @@ DECLARED: tuple[Declaration, ...] = (
     *answered_requests.FORGETTING,
     *attention_budget.FORGETTING,
     *model_keys.FORGETTING,
+    *search_embeddings.FORGETTING,
 )
 
 
