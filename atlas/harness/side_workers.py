@@ -46,9 +46,11 @@ from atlas.store.usage import Usage
 
 if TYPE_CHECKING:
     from claude_agent_sdk import ClaudeAgentOptions
+    from openai import AsyncOpenAI
 
     from atlas.harness.claude_subscription import ClaudeSignIn
     from atlas.harness.claude_turns import ClaudeClient
+    from atlas.harness.openai_transport import OpenAITransport
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +146,25 @@ class SideCallPool:
         self._claude_warming: dict[ClaudeSlotKey, asyncio.Future[_WarmClaude | None]] = {}
         self._codex: _WarmCodex | None = None
         self._codex_lock = asyncio.Lock()
+
+    def transport(
+        self,
+        openai: AsyncOpenAI | None,
+        *,
+        model: str,
+        profile: str,
+        database: sqlite3.Connection,
+    ) -> OpenAITransport:
+        from atlas.harness.openai_transport import OpenAITransport
+
+        return OpenAITransport(
+            openai,
+            model=model,
+            profile=profile,
+            database=database,
+            clock=self._clock,
+            side_pool=self,
+        )
 
     async def acquire_claude(
         self,

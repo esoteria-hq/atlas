@@ -37,7 +37,11 @@ from atlas.harness import (
     subscription_choice,
 )
 from atlas.harness.compressed_http import llm_http_client
-from atlas.harness.fast_side_calls import is_fast_side_call, reasoning_headroom
+from atlas.harness.fast_side_calls import (
+    own_slot,
+    reasoning_headroom,
+    uses_background_for_side_call,
+)
 from atlas.harness.function_tools import sendable
 from atlas.harness.model_apis import ModelApi, api_of
 from atlas.harness.model_call_limits import FIRST_TOKEN, Heard, Limits, Stalled, watched
@@ -202,11 +206,7 @@ class OpenAITransport:
                 profile,
                 clock,
                 atlas_key=self.atlas_key,
-                slot=(
-                    "subagent"
-                    if subagent
-                    else ("background" if background else ("side" if side_pool else "primary"))
-                ),
+                slot=own_slot(subagent=subagent, background=background, side_pool=side_pool),
             )
         )
         self._profile = profile
@@ -316,12 +316,7 @@ class OpenAITransport:
         if (
             self.uses_background_model()
             or self.uses_subagent_model()
-            or (
-                self._side_pool is not None
-                and self._database is not None
-                and is_fast_side_call(request)
-                and model_keys.has_working_background(self._database)
-            )
+            or uses_background_for_side_call(request, self._database, self._side_pool)
         ):
             return None
         if claude_subscription.serves(request, self._database):

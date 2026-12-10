@@ -179,17 +179,12 @@ class Agent:
         self._first_pictures: dict[str, tuple[int, Sequence[Picture]]] = {}
         self._transports = {language_model.model: self._transport}
         self._side_pool = SideCallPool(one_offs=self.one_offs, clock=clock)
-        self._side_transport = OpenAITransport(
-            openai,
-            model=language_model.model,
-            profile=profile,
-            database=connection,
-            clock=clock,
-            side_pool=self._side_pool,
+        side = self._side_pool.transport(
+            openai, model=language_model.model, profile=profile, database=connection
         )
         self._titler = Titler(
             connection,
-            self._side_transport,
+            side,
             effort=language_model.effort.title,
             clock=clock,
             on_title=on_title,
@@ -198,7 +193,7 @@ class Agent:
         status_runtime = StatusLineRuntime(
             language_model.effort.status_line, clock, self.one_offs, on_status
         )
-        self.status_lines = StatusLineDirector(connection, self._side_transport, status_runtime)
+        self.status_lines = StatusLineDirector(connection, side, status_runtime)
         self._looker = Looker(
             connection, self._transport, effort=language_model.effort.vision, clock=clock
         )
