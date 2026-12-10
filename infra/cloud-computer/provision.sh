@@ -320,6 +320,7 @@ service() {
 
 proxy() {
   install -m 0644 "$HERE/tinyproxy.conf" /etc/tinyproxy/tinyproxy.conf
+  install -m 0644 "$HERE/allowed-domains" /etc/tinyproxy/allowed-domains
   install -m 0644 "$HERE/package-sources" /etc/tinyproxy/package-sources
   systemctl enable tinyproxy >/dev/null
   systemctl restart tinyproxy
