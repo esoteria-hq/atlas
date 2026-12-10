@@ -36,6 +36,7 @@ export function orbStateFor(view: Shown): CapsuleOrbState {
     case "working":
       return view.going ? "working" : "thinking";
     case "answer":
+      return view.streaming ? "working" : "idle";
     case "questions":
     case "notice":
     case "done":
@@ -83,6 +84,7 @@ export function spokenFor(view: Shown): string {
     case "notice":
       return noticeWords(view);
     case "answer": {
+      if (view.streaming) return "";
       const card = view.card;
       if (card?.waiting && card.unreached) return `${card.summary}. ${OUT_OF_REACH}`;
       if (card?.waiting && !card.asked) return `${card.summary}. Needs a click.`;

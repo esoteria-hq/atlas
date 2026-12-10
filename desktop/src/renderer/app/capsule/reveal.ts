@@ -25,10 +25,11 @@ export function revealedAt(text: string, elapsedMs: number): string {
   return tokens.slice(0, end).join("").trimEnd();
 }
 
-/** `text` as written out so far, whole under reduced motion. Key the caller by `text`. */
-export function useReveal(text: string): string {
+/** `text` as written out so far, whole under reduced motion or `instant`. Key by `text` unless
+ * `instant`. */
+export function useReveal(text: string, instant = false): string {
   const [elapsed, setElapsed] = useState(0);
-  const whole = useReducedMotion();
+  const whole = useReducedMotion() || instant;
   const total = revealMs(text);
   useEffect(() => {
     if (whole || total <= 0) return;

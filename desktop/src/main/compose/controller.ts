@@ -156,6 +156,12 @@ export class ComposeController extends ComposeBase {
     else this.close();
   }
 
+  /** Closing a streaming answer cancels the in-flight run cleanly. */
+  override closePressed(): void {
+    if (this.phase.kind === "working") this.stop(this.phase);
+    else super.closePressed();
+  }
+
   micEvent(event: MicEvent): void {
     this.listening.micEvent(event);
   }
@@ -321,6 +327,7 @@ export class ComposeController extends ComposeBase {
       held: new HeldLine(null, (line) => {
         if (this.phase !== working) return;
         working.line = line === null ? null : shownLine(line);
+        if (working.streamed.length > 0) return;
         const wait = working.heard.until - Date.now();
         clearTimeout(working.timers.heard);
         if (working.line !== null && working.heard.text && wait > 0)
@@ -343,6 +350,8 @@ export class ComposeController extends ComposeBase {
       follow: false,
       hasTarget: false,
       seen: { state: "none" },
+      streamed: "",
+      streamedAny: false,
     };
     this.phase = working;
     this.syncKeys();
@@ -539,8 +548,9 @@ export class ComposeController extends ComposeBase {
       return;
     }
     if (event.session_id !== working.sessionId) return;
-    const done = takeEvent(working, event);
-    if (done) this.finish(working, done);
+    const outcome = takeEvent(working, event);
+    if (outcome?.kind === "complete") this.finish(working, outcome.payload);
+    else if (outcome?.kind === "show") this.showWorking(working);
   }
 
   private finish(working: Working, done: MessageCompletePayload): void {
@@ -601,6 +611,7 @@ export class ComposeController extends ComposeBase {
     const timer = this.clock(first ? CARD_MS : readingMs(text || (line ?? "")));
     const connect = working.connect && { name: working.connect.name, why: working.connect.why };
     const visual = visualOf(done);
+    const instant = working.streamedAny && text.length > 0;
     const answer: Answer = {
       kind: "answer",
       sessionId: working.sessionId,
@@ -613,6 +624,7 @@ export class ComposeController extends ComposeBase {
       settled: false,
       askMore: false,
       openable: openableOf(done) && working.sessionId !== null,
+      instant,
       sheet: {
         ...(visual && { visual: { content: visual, bigger: biggerOf(done) } }),
         ...(!first && connect && { connect }),
@@ -655,6 +667,7 @@ export class ComposeController extends ComposeBase {
       settled: false,
       askMore: false,
       openable: false,
+      instant: false,
       sheet: {},
       ...(card && { card: this.draftedCard(card, false) }),
     };
@@ -700,6 +713,8 @@ export class ComposeController extends ComposeBase {
       clearTimeout(working.timers.heard);
       clearTimeout(working.timers.still);
       delete working.timers.still;
+      working.streamed = "";
+      working.streamedAny = false;
       working.line = RECONNECTING;
       this.showWorking(working);
       return;

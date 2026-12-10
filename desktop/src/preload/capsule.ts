@@ -109,6 +109,10 @@ export type CapsuleView =
       bigger?: true;
       /** The foot says how to ask more ("Hold ⌥ Space to ask more"), the first three times. */
       askMore?: true;
+      /** Live tokens are still arriving from the model. */
+      streaming?: true;
+      /** Final answer was already streamed live into the sheet: show whole without re-revealing. */
+      instant?: true;
     } & SheetRoom)
   /** Compose asked the user back: `lead` is Atlas's line before its questions; `line` as an
    * answer's. */

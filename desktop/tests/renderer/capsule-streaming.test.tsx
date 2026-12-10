@@ -3,10 +3,11 @@ import { act, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CapsuleView } from "../../src/preload/bridge";
 import { orbStateFor, spokenFor } from "../../src/renderer/app/capsule/Capsule";
-import type { Shown } from "../../src/renderer/app/capsule/stage";
 import { article, openCapsule } from "./capsule-harness";
 
-function streamingView(text: string, extra: Record<string, unknown> = {}): CapsuleView {
+type AnswerViewShape = Extract<CapsuleView, { kind: "answer" }>;
+
+function streamingView(text: string, extra: Partial<AnswerViewShape> = {}): AnswerViewShape {
   return {
     kind: "answer",
     text,
@@ -16,10 +17,10 @@ function streamingView(text: string, extra: Record<string, unknown> = {}): Capsu
     sheetWidest: 480,
     sheetTallest: 560,
     ...extra,
-  } as unknown as CapsuleView;
+  };
 }
 
-function instantView(text: string, extra: Record<string, unknown> = {}): CapsuleView {
+function instantView(text: string, extra: Partial<AnswerViewShape> = {}): AnswerViewShape {
   return {
     kind: "answer",
     text,
@@ -30,7 +31,7 @@ function instantView(text: string, extra: Record<string, unknown> = {}): Capsule
     sheetWidest: 480,
     sheetTallest: 560,
     ...extra,
-  } as unknown as CapsuleView;
+  };
 }
 
 afterEach(() => {
@@ -65,9 +66,9 @@ describe("streaming answer in the capsule renderer", () => {
     });
 
     expect(article()).toHaveTextContent("One two three four");
-    expect(orbStateFor(first as Shown)).toBe("working");
+    expect(orbStateFor(first)).toBe("working");
     expect(document.querySelector(".capsule-orb")).toHaveAttribute("data-state", "working");
-    expect(spokenFor(first as Shown)).toBe("");
+    expect(spokenFor(first)).toBe("");
     expect(screen.getByRole("status").textContent).toBe("");
     expect(document.querySelector(".sheet")).toHaveAttribute("data-writing");
     expect(document.querySelector(".sheet-dismiss")).toHaveTextContent(/^Escto dismiss$/);
@@ -105,7 +106,7 @@ describe("streaming answer in the capsule renderer", () => {
 
     expect(document.querySelector(".sheet")).toBe(sheetEl);
     expect(article()).toHaveTextContent("Thursday works for me.");
-    expect(orbStateFor(final as Shown)).toBe("idle");
+    expect(orbStateFor(final)).toBe("idle");
     expect(document.querySelector(".capsule-orb")).toHaveAttribute("data-state", "idle");
     expect(screen.getByRole("status").textContent).toBe("Answer ready");
     expect(document.querySelector(".sheet")).not.toHaveAttribute("data-writing");

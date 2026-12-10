@@ -331,7 +331,12 @@ export class CapsuleWindow implements ComposeCapsule {
     if (view.kind === "notice") this.announce(noticeWords(view));
     if (view.kind === "listening" && view.bead && this.marks && this.marks.sent === null)
       this.marks.sent = performance.now();
-    if (view.kind === "answer" && this.options.marks && (!wasShown || was.kind !== "answer"))
+    if (
+      view.kind === "answer" &&
+      !view.streaming &&
+      this.options.marks &&
+      (!wasShown || was.kind !== "answer" || was.streaming)
+    )
       this.answerMarks = { sent: performance.now(), painted: null };
     this.place(wasShown);
     // A view out of nothing waits, transparent, to be drawn at its size: macOS stretches what a

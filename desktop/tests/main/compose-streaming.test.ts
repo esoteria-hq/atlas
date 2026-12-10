@@ -223,7 +223,7 @@ describe("parked CaptureRing window reuse", () => {
     expect(windows).toHaveLength(2);
     expect(windows[1]?.destroyed).toBe(false);
 
-    (captureRing as unknown as { dispose(): void }).dispose();
+    captureRing.dispose();
     expect(windows[1]?.destroyed).toBe(true);
   });
 

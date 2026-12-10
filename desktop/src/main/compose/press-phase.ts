@@ -159,6 +159,10 @@ export interface Working {
   /** What the press looked at, once its capture is back; `{ state: "none" }` before or for Atlas's
    * window. */
   seen: Seen | { state: "none" };
+  /** Answer tokens streamed so far during this run. */
+  streamed: string;
+  /** Whether any live tokens streamed during this run, so finish skips word-by-word reveal. */
+  streamedAny: boolean;
 }
 
 export interface Answer {
@@ -181,6 +185,8 @@ export interface Answer {
   askMore: boolean;
   /** The engine can open the press's session at this answer: the sheet has the door. */
   openable: boolean;
+  /** Final answer was already streamed live into the sheet. */
+  instant: boolean;
   sheet: AnswerSheet;
 }
 
@@ -226,9 +232,11 @@ export function refused(error: unknown): string {
   return code === RPC_ERROR_CODES.SESSION_BUSY ? NOTICES.busy : NOTICES.unreachable;
 }
 
-/** Takes one of the working press's session events into it; the ending it brings, once the run
- * ended, for the press to finish with, else null. */
-export function takeEvent(working: Working, event: SessionEvent): MessageCompletePayload | null {
+type EventOutcome = { kind: "complete"; payload: MessageCompletePayload } | { kind: "show" } | null;
+
+/** Takes one of the working press's session events into it; returns the ending once the run
+ * finished, `{ kind: "show" }` when live streaming changed what the capsule shows, else null. */
+export function takeEvent(working: Working, event: SessionEvent): EventOutcome {
   switch (event.type) {
     case "status_line.set":
       working.held.set(event.payload.text);
@@ -247,16 +255,30 @@ export function takeEvent(working: Working, event: SessionEvent): MessageComplet
       working.drafted = working.drafted.map((card) => (card.id === changed.id ? changed : card));
       break;
     }
+    case "message.delta":
+      if (event.payload.text.length > 0) {
+        working.streamed += event.payload.text;
+        working.streamedAny = true;
+        clearTimeout(working.timers.heard);
+        return { kind: "show" };
+      }
+      break;
+    case "message.retract":
+      if (working.streamed.length > 0 || working.streamedAny) {
+        working.streamed = "";
+        working.streamedAny = false;
+        return { kind: "show" };
+      }
+      break;
     case "message.complete":
       if (event.payload.status === "yielded") break;
       working.held.stop();
       working.stopHearing();
-      return event.payload;
-    // The engine sends Compose no steps or streamed words (an older one may): the Status line
-    // says what Atlas does, and the ending carries its answer.
+      return { kind: "complete", payload: event.payload };
     case "connect.card":
       if (event.payload.card.state === "waiting") working.connect = event.payload.card;
       break;
+    // Chat-only events ignored in Compose: the Status line and streamed answer cover the press.
     case "computer.update":
     case "mcp_app.card":
     case "coding_job.card":
@@ -266,8 +288,6 @@ export function takeEvent(working: Working, event: SessionEvent): MessageComplet
     case "info_cards.shown":
     case "secret_request.card":
     case "message.correction":
-    case "message.delta":
-    case "message.retract":
     case "message.posted":
     case "message.sent_delta":
     case "message.sent_retract":
@@ -288,10 +308,20 @@ export function takeEvent(working: Working, event: SessionEvent): MessageComplet
   return null;
 }
 
-/** The capsule while the press works: until a Status line has shown, what Atlas heard holds the
- * line's place. */
+/** The capsule while the press works: live streamed tokens show in the answer sheet, otherwise
+ * what Atlas heard holds the line's place until a Status line has shown. */
 export function workingView(working: Working): CapsuleView {
   const { going, line, timers } = working;
+  if (working.streamed.length > 0 && !timers.still) {
+    working.heard.text = null;
+    return {
+      kind: "answer",
+      text: working.streamed,
+      insertable: false,
+      line: null,
+      streaming: true,
+    };
+  }
   const shown = timers.still ? NOTICES.busy : line;
   if (line !== null) working.heard.text = null;
   const heard = working.heard.text;
@@ -307,7 +337,7 @@ export function workingView(working: Working): CapsuleView {
 }
 
 export function answerView(answer: Answer): CapsuleView {
-  const { text, insertable, line, card, app, settled, askMore, openable, sheet } = answer;
+  const { text, insertable, line, card, app, settled, askMore, openable, instant, sheet } = answer;
   const { seen, connect, visual } = sheet;
   const closesAt = answer.timer.closesAt;
   return {
@@ -322,6 +352,7 @@ export function answerView(answer: Answer): CapsuleView {
     ...(connect && { connect }),
     ...(visual && { visual: visual.content, ...(visual.bigger && { bigger: true as const }) }),
     ...(openable && { openable: true as const }),
+    ...(instant && { instant: true as const }),
     ...(closesAt !== null && { closesAt }),
     ...(card && { card: card.view }),
   };
