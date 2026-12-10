@@ -113,6 +113,14 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "screen.lease_suspend": "mac_screen_control",
   "screen.lease_resume": "mac_screen_control",
   "screen.lease_end": "mac_screen_control",
+  "screen.screenshot": "mac_screen_control",
+  "screen.click": "mac_screen_control",
+  "screen.drag": "mac_screen_control",
+  "screen.move": "mac_screen_control",
+  "screen.scroll": "mac_screen_control",
+  "screen.key": "mac_screen_control",
+  "screen.type": "mac_screen_control",
+  "screen.hit_test": "mac_screen_control",
 };
 
 const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>([

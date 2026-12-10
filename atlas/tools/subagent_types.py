@@ -134,7 +134,11 @@ OFFERED_TYPES: dict[SubagentType, str] = {
     "userComputerUse": (
         "Delegate a self-contained step in one app on the user's own computer to a background "
         "Subagent that drives that app through Atlas there, without taking the user's screen or "
-        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. The user's "
+        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. When the user "
+        "has also enabled Full-screen control and the task needs system UI (Spotlight, menu bar "
+        "extras, OS dialogs, cross-app drags, or full keyboard shortcuts), it can escalate to "
+        "foreground full-screen control after the user approves a per-task session grant card, "
+        "while still preferring background single-app tools whenever one app suffices. The user's "
         "computer is a second computer: computerUse and Screenshot cannot see it. Use it when the "
         "request points at the user's computer, such as their screen, anything they have open, "
         "apps installed there, or sound and video they should see or hear; the user hears sound "

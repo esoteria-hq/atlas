@@ -37,7 +37,7 @@ class ScreenLeaseHooks:
             self._one_offs.spawn("screen_lease", self._suspend(lease))
 
     def card_settled(self, card: Card) -> None:
-        if card.kind == screen_lease.SCREEN_CONTROL_CARD or card.status in ("pending", "sending"):
+        if card.kind == screen_lease.SCREEN_CONTROL_CARD or card.status == "pending":
             return
         task = action_reviews.task_for(self._database, card.id)
         if task is None:

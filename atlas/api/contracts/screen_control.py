@@ -100,3 +100,187 @@ class DeviceScreenAborted(BaseModel):
     type: Literal["screen.aborted"]
     lease_id: str
     reason: ScreenAbortReason
+
+
+class ScreenRect(BaseModel):
+    """A rectangle on the user's display in screen coordinates."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: float
+    y: float
+    width: Annotated[float, Field(ge=0)]
+    height: Annotated[float, Field(ge=0)]
+
+
+class ScreenPoint(BaseModel):
+    """One coordinate on the user's display in screen coordinates."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: float
+    y: float
+
+
+class ScreenImage(BaseModel):
+    """A captured display picture, base64-encoded."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    media_type: Literal["image/jpeg", "image/png"]
+    data: str
+
+
+class ScreenScreenshotParams(BaseModel):
+    """Capture the active full display under an active foreground screen-control lease."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease_id: Annotated[str, Field(min_length=1)]
+    atlas_rects: list[ScreenRect] = Field(
+        default_factory=list[ScreenRect],
+        description=(
+            "Optional extra Atlas window exclusion rects; the desktop also reads live windows."
+        ),
+    )
+
+
+class ScreenScreenshotResult(BaseModel):
+    """A full-display capture with its fresh observation id and Atlas exclusion metadata."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    observation_id: Annotated[str, Field(min_length=1)]
+    image: ScreenImage
+    width: Annotated[int, Field(ge=1)]
+    height: Annotated[int, Field(ge=1)]
+    screen_bounds: ScreenRect
+    scale: Annotated[float, Field(gt=0)]
+    excluded_rects: list[ScreenRect] = Field(default_factory=list[ScreenRect])
+
+
+class ScreenClickParams(BaseModel):
+    """Click a global screen coordinate under an active foreground screen-control lease."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease_id: Annotated[str, Field(min_length=1)]
+    observation_id: Annotated[str, Field(min_length=1)]
+    x: float
+    y: float
+    button: Literal["left", "right", "middle"] = "left"
+    clicks: Annotated[int, Field(ge=1, le=3)] = 1
+
+
+class ScreenDragParams(BaseModel):
+    """Drag between two global screen coordinates under an active foreground lease."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease_id: Annotated[str, Field(min_length=1)]
+    observation_id: Annotated[str, Field(min_length=1)]
+    start: ScreenPoint
+    end: ScreenPoint
+    button: Literal["left", "right", "middle"] = "left"
+
+
+class ScreenMoveParams(BaseModel):
+    """Move the cursor to a global screen coordinate under an active foreground lease."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease_id: Annotated[str, Field(min_length=1)]
+    observation_id: Annotated[str, Field(min_length=1)]
+    x: float
+    y: float
+
+
+class ScreenScrollParams(BaseModel):
+    """Scroll at a global screen coordinate under an active foreground lease."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease_id: Annotated[str, Field(min_length=1)]
+    observation_id: Annotated[str, Field(min_length=1)]
+    x: float
+    y: float
+    direction: Literal["up", "down", "left", "right"]
+    amount: Annotated[int, Field(ge=1, le=50)] = 3
+
+
+class ScreenKeyParams(BaseModel):
+    """Press a key or keyboard shortcut under an active foreground lease."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease_id: Annotated[str, Field(min_length=1)]
+    observation_id: Annotated[str, Field(min_length=1)]
+    key: Annotated[str, Field(min_length=1)]
+
+
+class ScreenTypeParams(BaseModel):
+    """Type text into the focused non-Atlas target under an active foreground lease."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease_id: Annotated[str, Field(min_length=1)]
+    observation_id: Annotated[str, Field(min_length=1)]
+    text: Annotated[str, Field(min_length=1, max_length=20_000)]
+
+
+class ScreenActedResult(BaseModel):
+    """How a foreground screen action was delivered."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    via: Literal["events", "ax"] = "events"
+
+
+class ScreenHitTestParams(BaseModel):
+    """Inspect the UI element and app at a global screen coordinate before acting."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lease_id: Annotated[str, Field(min_length=1)]
+    x: float
+    y: float
+
+
+class ScreenHitTestResult(BaseModel):
+    """The target found at a global screen coordinate for Action Floor inspection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    app: str | None = None
+    pid: int | None = None
+    bundle_id: str | None = None
+    role: str | None = None
+    subrole: str | None = None
+    title: str | None = None
+    description: str | None = None
+    is_atlas: bool = False
+    window_bounds: ScreenRect | None = None
+
+
+type ScreenDeviceParams = (
+    ScreenLeaseStartParams
+    | ScreenLeaseSuspendParams
+    | ScreenLeaseResumeParams
+    | ScreenLeaseEndParams
+    | ScreenScreenshotParams
+    | ScreenClickParams
+    | ScreenDragParams
+    | ScreenMoveParams
+    | ScreenScrollParams
+    | ScreenKeyParams
+    | ScreenTypeParams
+    | ScreenHitTestParams
+)
+
+type ScreenDeviceResult = (
+    ScreenLeaseStateResult
+    | ScreenLeaseEndedResult
+    | ScreenScreenshotResult
+    | ScreenActedResult
+    | ScreenHitTestResult
+)

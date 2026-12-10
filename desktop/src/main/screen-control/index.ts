@@ -5,9 +5,17 @@ import type { ScreenAbortReason } from "../../contract/generated";
 import type { CapsuleView } from "../../preload/bridge";
 import type { DeviceHandlers } from "../device/asks";
 import type { KeyPort } from "../global-key";
+import type { HelperRequest } from "../helper/client";
+import type { HelperReply } from "../helper/protocol";
 import { ABORT_CHORD, ScreenAbortWatcher, type PhysicalInputEvent } from "./abort";
 export { ABORT_CHORD };
 import { createScreenControlBorder, type ScreenControlBorder } from "./border";
+import {
+  createScreenControlHandlers,
+  electronAtlasWindows,
+  type AtlasWindowState,
+  type ScreenActionMethod,
+} from "./handlers";
 import { ScreenLeaseManager, type ScreenLease, type ScreenLeaseMethod } from "./lease";
 
 interface ScreenControlCapsule {
@@ -47,6 +55,18 @@ export class ScreenControlController {
 
   handlers(): Pick<DeviceHandlers, ScreenLeaseMethod> {
     return this.leases.handlers();
+  }
+
+  actionHandlers(
+    helper: { request(request: HelperRequest): Promise<HelperReply> },
+    windows?: AtlasWindowState,
+  ): Pick<DeviceHandlers, ScreenActionMethod> {
+    return createScreenControlHandlers({
+      leases: this.leases,
+      helper,
+      windows: windows ?? electronAtlasWindows(() => this.border.ownedWindowIds()),
+      noteSyntheticPointer: (x, y) => this.noteSyntheticPointer(x, y),
+    });
   }
 
   abort(reason: ScreenAbortReason): boolean {

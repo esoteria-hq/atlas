@@ -24,6 +24,8 @@ class ActiveScreenLease:
     aborted: bool = False
     abort_reason: str | None = None
     ended: bool = False
+    last_observation_id: str | None = None
+    last_observation_at: float | None = None
 
     @property
     def suspended(self) -> bool:
@@ -92,6 +94,25 @@ class ScreenLeases:
         """Why `task_id`'s screen lease was aborted, or None if it was not aborted."""
         self._expire_stale(self._clock().timestamp())
         return self._aborted_tasks.get(task_id)
+
+    def record_observation(self, task_id: str, lease_id: str, observation_id: str) -> None:
+        """Record the latest full-screen screenshot `observation_id` on `task_id`'s active lease."""
+        lease = self.active_for_task(task_id)
+        if lease is None or lease.lease_id != lease_id:
+            return
+        lease.last_observation_id = observation_id
+        lease.last_observation_at = self._clock().timestamp()
+
+    def is_observation_fresh(
+        self, task_id: str, lease_id: str, observation_id: str, *, max_age_s: float = 120.0
+    ) -> bool:
+        """Whether `observation_id` is the latest screenshot observation on this lease and fresh."""
+        lease = self.active_for_task(task_id)
+        if lease is None or lease.lease_id != lease_id:
+            return False
+        if lease.last_observation_id != observation_id or lease.last_observation_at is None:
+            return False
+        return (self._clock().timestamp() - lease.last_observation_at) <= max_age_s
 
     def suspend_for_card(self, task_id: str, card_id: str) -> ActiveScreenLease | None:
         """Suspend `task_id`'s active lease while `card_id` waits for the user.

@@ -126,9 +126,17 @@ The shared base, then "## Your report" (the Status line and each file's check,
 
 - **The user's computer**: "Your app tools drive apps on the user's own computer, a Mac or a
   Windows PC, through Atlas running there, not your cloud computer." (dropping ", not your cloud
-  computer" on a profile with no cloud computer). Its tools: ListComputerApps,
+  computer" on a profile with no cloud computer). Its background app tools: ListComputerApps,
   FindComputerApp, LookAtComputerApp, ReadComputerAppState, WaitForComputerApp, SetComputerAppValue, TypeInComputerApp,
-  PerformComputerAppAction, PressKeyInComputerApp and CheckComputerAppPermissions.
+  PerformComputerAppAction, PressKeyInComputerApp and CheckComputerAppPermissions. Its optional
+  foreground full-desktop tools (offered only when `mac_screen_control` is on): LookAtComputerScreen,
+  ClickComputerScreen, DragComputerScreen, MoveComputerScreen, ScrollComputerScreen,
+  PressKeyOnComputerScreen, and TypeOnComputerScreen.
+- Background-first escalation rule: prefer background `app-*` tools whenever a single app suffices,
+  and escalate to foreground screen tools only when system UI, Spotlight, menu bar extras, OS
+  dialogs, cross-app drags, or full keyboard shortcuts require foreground control after the user
+  approves the per-task session grant card. Always call LookAtComputerScreen first for a fresh
+  `observation_id`, respect Atlas window exclusion masks, and stop immediately on `user_aborted`.
 - "pass its pid on every action"; ReadComputerAppState names the ids, an older snapshot is refused, and
   an action's result says how it was done, so observe again (Atlas's tools return no fresh view).
 - "after they allow it", with "for Atlas on that computer".

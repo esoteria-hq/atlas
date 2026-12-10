@@ -18,13 +18,14 @@ from atlas.store.lifecycles import APPROVALS
 from atlas.tools.action_decision.decision import Refused, WaitsOnCard
 from atlas.tools.registry import ToolContext
 from atlas.tools.services import ScreenLeaseInfo
+from atlas.tools.toolsets import DRIVES_THE_USERS_SCREEN, USERS_SCREEN_CONTROL
 
 SCREEN_CONTROL_CARD: CardKind = "screen_control.lease"
-SCREEN_CONTROL_CONNECTOR = "mac_screen_control"
+SCREEN_CONTROL_CONNECTOR = USERS_SCREEN_CONTROL
 LEASE_TTL_SECONDS = 600
 
-# Populated by foreground screen tools when registered.
-SCREEN_CONTROL_TOOLS: set[str] = set()
+# Foreground screen-control tools gated behind an approved chat-only session lease.
+SCREEN_CONTROL_TOOLS: frozenset[str] = DRIVES_THE_USERS_SCREEN
 
 type InRequest = Literal["allowed", "not_allowed", "waiting"]
 
@@ -168,10 +169,30 @@ def ensure_lease(
 
 def asked(name: str, parsed: JsonObject, context: ToolContext) -> WaitsOnCard | Refused | None:
     """Dispatch gate (`action_decision.before_a_call`): gates foreground screen tools behind a
-    session lease card."""
+    session lease card, and refuses stale observation_ids before Auto Review or cards run."""
     if name not in SCREEN_CONTROL_TOOLS:
         return None
-    return ensure_lease(name, parsed, context)
+    gated = ensure_lease(name, parsed, context)
+    if gated is not None:
+        return gated
+    if name == "LookAtComputerScreen" or context.run.decided_card:
+        return None
+    if context.task is None or context.devices is None:
+        return None
+    root = tasks.root(context.database, context.task)
+    lease = context.devices.screen_leases.active_for_task(root.id)
+    if lease is None:
+        return None
+    obs_id = str(parsed.get("observation_id") or "")
+    if not obs_id or not context.devices.screen_leases.is_observation_fresh(
+        root.id, lease.lease_id, obs_id
+    ):
+        return Refused.because(
+            "That observation_id is missing or stale. Call LookAtComputerScreen first to get a "
+            "fresh observation_id before acting on the screen.",
+            category="stale_observation",
+        )
+    return None
 
 
 def not_allowed(database: sqlite3.Connection, card_id: str) -> str | None:

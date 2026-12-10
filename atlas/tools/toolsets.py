@@ -336,6 +336,17 @@ _MAC_FILE_CHANGES = (
 # A chat's userComputerUse Subagent's alone
 # (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
 USERS_APPS = "mac_apps"
+USERS_SCREEN_CONTROL = "mac_screen_control"
+_DRIVES_THE_USERS_SCREEN = (
+    "LookAtComputerScreen",
+    "ClickComputerScreen",
+    "DragComputerScreen",
+    "MoveComputerScreen",
+    "ScrollComputerScreen",
+    "PressKeyOnComputerScreen",
+    "TypeOnComputerScreen",
+)
+DRIVES_THE_USERS_SCREEN = frozenset(_DRIVES_THE_USERS_SCREEN)
 _DRIVES_THE_USERS_COMPUTER = (
     "ListComputerApps",
     "FindComputerApp",
@@ -351,6 +362,7 @@ _DRIVES_THE_USERS_COMPUTER = (
     "SetComputerAppValue",
     "PerformComputerAppAction",
     "WaitForComputerApp",
+    *_DRIVES_THE_USERS_SCREEN,
 )
 DRIVES_THE_USERS_COMPUTER = frozenset(_DRIVES_THE_USERS_COMPUTER)
 

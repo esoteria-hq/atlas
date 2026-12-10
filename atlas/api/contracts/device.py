@@ -113,12 +113,8 @@ from atlas.api.contracts.obsidian import (
 from atlas.api.contracts.project_folders import CodingProjectsParams, CodingProjectsResult
 from atlas.api.contracts.screen_control import (
     DeviceScreenAborted,
-    ScreenLeaseEndedResult,
-    ScreenLeaseEndParams,
-    ScreenLeaseResumeParams,
-    ScreenLeaseStartParams,
-    ScreenLeaseStateResult,
-    ScreenLeaseSuspendParams,
+    ScreenDeviceParams,
+    ScreenDeviceResult,
 )
 
 # A connector Atlas reaches only on the user's computer, once the user switches it on there.
@@ -557,6 +553,14 @@ type DeviceMethod = Literal[
     "screen.lease_suspend",
     "screen.lease_resume",
     "screen.lease_end",
+    "screen.screenshot",
+    "screen.click",
+    "screen.drag",
+    "screen.move",
+    "screen.scroll",
+    "screen.key",
+    "screen.type",
+    "screen.hit_test",
 ]
 type DeviceParams = (
     ObsidianSearchParams
@@ -620,10 +624,7 @@ type DeviceParams = (
     | AppsSetValueParams
     | AppsActionParams
     | AppsWaitParams
-    | ScreenLeaseStartParams
-    | ScreenLeaseSuspendParams
-    | ScreenLeaseResumeParams
-    | ScreenLeaseEndParams
+    | ScreenDeviceParams
 )
 type DeviceResult = (
     ObsidianSearchResult
@@ -676,8 +677,7 @@ type DeviceResult = (
     | AppsScreenshotResult
     | AppActed
     | AppsWaitResult
-    | ScreenLeaseStateResult
-    | ScreenLeaseEndedResult
+    | ScreenDeviceResult
 )
 
 
@@ -714,6 +714,9 @@ type DeviceRefusalCode = Literal[
     "screen_recording_denied",
     "lease_expired",
     "user_aborted",
+    "atlas_window_blocked",
+    "secure_input",
+    "elevated_window",
 ]
 
 

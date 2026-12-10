@@ -5249,7 +5249,15 @@ export type DeviceMethod =
   | "screen.lease_start"
   | "screen.lease_suspend"
   | "screen.lease_resume"
-  | "screen.lease_end";
+  | "screen.lease_end"
+  | "screen.screenshot"
+  | "screen.click"
+  | "screen.drag"
+  | "screen.move"
+  | "screen.scroll"
+  | "screen.key"
+  | "screen.type"
+  | "screen.hit_test";
 
 export type DeviceParams =
   | ObsidianSearchParams
@@ -5313,10 +5321,7 @@ export type DeviceParams =
   | AppsSetValueParams
   | AppsActionParams
   | AppsWaitParams
-  | ScreenLeaseStartParams
-  | ScreenLeaseSuspendParams
-  | ScreenLeaseResumeParams
-  | ScreenLeaseEndParams;
+  | ScreenDeviceParams;
 
 export type DeviceResult =
   | ObsidianSearchResult
@@ -5369,8 +5374,7 @@ export type DeviceResult =
   | AppsScreenshotResult
   | AppActed
   | AppsWaitResult
-  | ScreenLeaseStateResult
-  | ScreenLeaseEndedResult;
+  | ScreenDeviceResult;
 
 /**
  * What the Device found or did for the ask with this id; the engine checks `result` against
@@ -5396,7 +5400,10 @@ export type DeviceRefusalCode =
   | "accessibility_denied"
   | "screen_recording_denied"
   | "lease_expired"
-  | "user_aborted";
+  | "user_aborted"
+  | "atlas_window_blocked"
+  | "secure_input"
+  | "elevated_window";
 
 /** The Device didn't do the ask with this id; `message` says why in the user's words. */
 export interface DeviceRefusal {
@@ -11468,6 +11475,141 @@ export interface DeviceScreenAborted {
   reason: ScreenAbortReason;
 }
 
+/** A rectangle on the user's display in screen coordinates. */
+export interface ScreenRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** One coordinate on the user's display in screen coordinates. */
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+/** A captured display picture, base64-encoded. */
+export interface ScreenImage {
+  media_type: "image/jpeg" | "image/png";
+  data: string;
+}
+
+/** Capture the active full display under an active foreground screen-control lease. */
+export interface ScreenScreenshotParams {
+  lease_id: string;
+  /** Optional extra Atlas window exclusion rects; the desktop also reads live windows. */
+  atlas_rects?: ScreenRect[];
+}
+
+/** A full-display capture with its fresh observation id and Atlas exclusion metadata. */
+export interface ScreenScreenshotResult {
+  observation_id: string;
+  image: ScreenImage;
+  width: number;
+  height: number;
+  screen_bounds: ScreenRect;
+  scale: number;
+  excluded_rects?: ScreenRect[];
+}
+
+/** Click a global screen coordinate under an active foreground screen-control lease. */
+export interface ScreenClickParams {
+  lease_id: string;
+  observation_id: string;
+  x: number;
+  y: number;
+  button: "left" | "right" | "middle";
+  clicks?: number;
+}
+
+/** Drag between two global screen coordinates under an active foreground lease. */
+export interface ScreenDragParams {
+  lease_id: string;
+  observation_id: string;
+  start: ScreenPoint;
+  end: ScreenPoint;
+  button: "left" | "right" | "middle";
+}
+
+/** Move the cursor to a global screen coordinate under an active foreground lease. */
+export interface ScreenMoveParams {
+  lease_id: string;
+  observation_id: string;
+  x: number;
+  y: number;
+}
+
+/** Scroll at a global screen coordinate under an active foreground lease. */
+export interface ScreenScrollParams {
+  lease_id: string;
+  observation_id: string;
+  x: number;
+  y: number;
+  direction: "up" | "down" | "left" | "right";
+  amount?: number;
+}
+
+/** Press a key or keyboard shortcut under an active foreground lease. */
+export interface ScreenKeyParams {
+  lease_id: string;
+  observation_id: string;
+  key: string;
+}
+
+/** Type text into the focused non-Atlas target under an active foreground lease. */
+export interface ScreenTypeParams {
+  lease_id: string;
+  observation_id: string;
+  text: string;
+}
+
+/** How a foreground screen action was delivered. */
+export interface ScreenActedResult {
+  via?: "events" | "ax";
+}
+
+/** Inspect the UI element and app at a global screen coordinate before acting. */
+export interface ScreenHitTestParams {
+  lease_id: string;
+  x: number;
+  y: number;
+}
+
+/** The target found at a global screen coordinate for Action Floor inspection. */
+export interface ScreenHitTestResult {
+  app?: string | null;
+  pid?: number | null;
+  bundle_id?: string | null;
+  role?: string | null;
+  subrole?: string | null;
+  title?: string | null;
+  description?: string | null;
+  is_atlas?: boolean;
+  window_bounds?: ScreenRect | null;
+}
+
+export type ScreenDeviceParams =
+  | ScreenLeaseStartParams
+  | ScreenLeaseSuspendParams
+  | ScreenLeaseResumeParams
+  | ScreenLeaseEndParams
+  | ScreenScreenshotParams
+  | ScreenClickParams
+  | ScreenDragParams
+  | ScreenMoveParams
+  | ScreenScrollParams
+  | ScreenKeyParams
+  | ScreenTypeParams
+  | ScreenHitTestParams;
+
+export type ScreenDeviceResult =
+  | ScreenLeaseStateResult
+  | ScreenLeaseEndedResult
+  | ScreenScreenshotResult
+  | ScreenActedResult
+  | ScreenHitTestResult;
+
 // atlas.api.contracts.secure_forms: The Secure Form on the wire: a run asks the user to type
 // private values that go straight into fields on its cloud computer's page. The card shows each
 // field (password inputs for secrets), Submit, Dismiss and Do it on the screen. Values travel only
@@ -15645,6 +15787,14 @@ export interface DeviceMethods {
   "obsidian.search": { params: ObsidianSearchParams; result: ObsidianSearchResult };
   /** Create, append or edit in the same vault; edits require the read fingerprint. */
   "obsidian.write": { params: ObsidianWriteParams; result: ObsidianWriteResult };
+  /** Click a global screen coordinate under an approved foreground lease. */
+  "screen.click": { params: ScreenClickParams; result: ScreenActedResult };
+  /** Drag between two global screen coordinates under an approved foreground lease. */
+  "screen.drag": { params: ScreenDragParams; result: ScreenActedResult };
+  /** Inspect the UI element and app at a global screen coordinate for Action Floor review. */
+  "screen.hit_test": { params: ScreenHitTestParams; result: ScreenHitTestResult };
+  /** Press a key or keyboard shortcut under an approved foreground lease. */
+  "screen.key": { params: ScreenKeyParams; result: ScreenActedResult };
   /** End the foreground screen-control lease cleanly once its task finishes or stops. */
   "screen.lease_end": { params: ScreenLeaseEndParams; result: ScreenLeaseEndedResult };
   /** Resume a paused foreground screen-control lease once its approval card settles. */
@@ -15653,6 +15803,14 @@ export interface DeviceMethods {
   "screen.lease_start": { params: ScreenLeaseStartParams; result: ScreenLeaseStateResult };
   /** Pause the active foreground screen-control lease while an approval card waits. */
   "screen.lease_suspend": { params: ScreenLeaseSuspendParams; result: ScreenLeaseStateResult };
+  /** Move the cursor to a global screen coordinate under an approved foreground lease. */
+  "screen.move": { params: ScreenMoveParams; result: ScreenActedResult };
+  /** Capture the active full display under an approved foreground lease, masking Atlas. */
+  "screen.screenshot": { params: ScreenScreenshotParams; result: ScreenScreenshotResult };
+  /** Scroll at a global screen coordinate under an approved foreground lease. */
+  "screen.scroll": { params: ScreenScrollParams; result: ScreenActedResult };
+  /** Type text into the focused non-Atlas target under an approved foreground lease. */
+  "screen.type": { params: ScreenTypeParams; result: ScreenActedResult };
 }
 
 /** Read or do something on the Device; answered by an answer or a refusal with the same id. */

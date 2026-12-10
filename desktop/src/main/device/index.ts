@@ -190,37 +190,41 @@ export async function startDeviceLine({
     process.platform === "darwin" || process.platform === "linux"
       ? savedFiles(home, openOnScreen)
       : undefined;
-  const screenLeaseHandlers: Partial<DeviceHandlers> = {
-    "screen.lease_start": async (params) => {
-      const controller = screenControl?.();
-      if (!controller)
-        throw new DeviceRefused("failed", "Full-screen control isn't ready on this computer.");
-      return controller.leases.start(params);
-    },
-    "screen.lease_suspend": async (params) => {
-      const controller = screenControl?.();
-      if (!controller)
-        throw new DeviceRefused("failed", "Full-screen control isn't ready on this computer.");
-      return controller.leases.suspend(params);
-    },
-    "screen.lease_resume": async (params) => {
-      const controller = screenControl?.();
-      if (!controller)
-        throw new DeviceRefused("failed", "Full-screen control isn't ready on this computer.");
-      return controller.leases.resume(params);
-    },
+  const requireScreen = (): ScreenControlController => {
+    const controller = screenControl?.();
+    if (!controller)
+      throw new DeviceRefused("failed", "Full-screen control isn't ready on this computer.");
+    return controller;
+  };
+  const screenControlHandlers: Partial<DeviceHandlers> = {
+    "screen.lease_start": async (params) => requireScreen().leases.start(params),
+    "screen.lease_suspend": async (params) => requireScreen().leases.suspend(params),
+    "screen.lease_resume": async (params) => requireScreen().leases.resume(params),
     "screen.lease_end": async (params) => {
       const controller = screenControl?.();
-      if (!controller) return { lease_id: params.lease_id, ended: true };
-      return controller.leases.end(params);
+      return controller
+        ? controller.leases.end(params)
+        : { lease_id: params.lease_id, ended: true };
     },
+    "screen.screenshot": async (params) =>
+      requireScreen().actionHandlers(helper)["screen.screenshot"](params),
+    "screen.click": async (params) =>
+      requireScreen().actionHandlers(helper)["screen.click"](params),
+    "screen.drag": async (params) => requireScreen().actionHandlers(helper)["screen.drag"](params),
+    "screen.move": async (params) => requireScreen().actionHandlers(helper)["screen.move"](params),
+    "screen.scroll": async (params) =>
+      requireScreen().actionHandlers(helper)["screen.scroll"](params),
+    "screen.key": async (params) => requireScreen().actionHandlers(helper)["screen.key"](params),
+    "screen.type": async (params) => requireScreen().actionHandlers(helper)["screen.type"](params),
+    "screen.hit_test": async (params) =>
+      requireScreen().actionHandlers(helper)["screen.hit_test"](params),
   };
   const handlers = localApps(() => device, home, anywhere, commands, helper, {
     ...commandsShell.handlers,
     ...codingJobs?.handlers,
     ...projects,
     ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
-    ...screenLeaseHandlers,
+    ...screenControlHandlers,
   });
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
