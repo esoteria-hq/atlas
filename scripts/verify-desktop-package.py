@@ -1,6 +1,5 @@
 """Launch a packaged Atlas in isolation and verify the actual version, commit, helper and coding
-skills, and that it never runs as Node. Linux has no native helper yet (desktop/native/contract.md),
-so its package carries none."""
+skills, and that it never runs as Node."""
 
 import argparse
 import json
@@ -9,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-HELPERLESS = {"linux"}
+HELPERLESS: set[str] = set()
 
 
 def verify(executable: Path, version: str, commit: str) -> None:

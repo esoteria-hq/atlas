@@ -118,9 +118,9 @@ export class FakeRun {
     this.engine.publish(this.sessionId, "message.sent", message);
   }
 
-  /** The Status line now says `text` (Atlas's SetStatus, or the engine's phrase for its step),
-   * with whether a step on the cloud computer runs now (`onCloudComputer`, kept as it was when
-   * left out); null clears both, as the engine does just before the run ends. */
+  /** The Status line now says `text` (side-model line or step fallback), with whether a step on
+   * the cloud computer runs now (`onCloudComputer`, kept as it was when left out); null clears
+   * both, as the engine does just before the run ends. */
   status(text: string | null, onCloudComputer = this.onCloudComputer): void {
     this.statusLine = text;
     this.onCloudComputer = text !== null && onCloudComputer;

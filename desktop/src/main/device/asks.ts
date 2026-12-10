@@ -33,6 +33,7 @@ export const CONNECTOR_NAMES: Record<DeviceConnector, string> = {
   mac_files: "Files",
   mac_commands: "Commands",
   mac_apps: "Apps",
+  mac_screen_control: "Full-screen control",
   mac_contacts: "Contacts",
   apple_mail: "Mail",
   obsidian: "Obsidian",
@@ -69,6 +70,7 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "files.open": "mac_files",
   "files.change": "mac_files",
   "files.write": "mac_files",
+  "files.patch": "mac_files",
   // Read after its card
   // (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
   "coding_tools.read": "mac_files",
@@ -107,15 +109,33 @@ export const CONNECTOR_OF: Record<DeviceMethod, DeviceConnector> = {
   "apps.set_value": "mac_apps",
   "apps.action": "mac_apps",
   "apps.wait": "mac_apps",
+  "screen.lease_start": "mac_screen_control",
+  "screen.lease_suspend": "mac_screen_control",
+  "screen.lease_resume": "mac_screen_control",
+  "screen.lease_end": "mac_screen_control",
+  "screen.screenshot": "mac_screen_control",
+  "screen.click": "mac_screen_control",
+  "screen.drag": "mac_screen_control",
+  "screen.move": "mac_screen_control",
+  "screen.scroll": "mac_screen_control",
+  "screen.key": "mac_screen_control",
+  "screen.type": "mac_screen_control",
+  "screen.hit_test": "mac_screen_control",
 };
 
-const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>(["coding.stop", "commands.stop"]);
+const ALLOWED_WHEN_SWITCHED_OFF = new Set<DeviceMethod>([
+  "coding.stop",
+  "commands.stop",
+  "screen.lease_suspend",
+  "screen.lease_end",
+]);
 
 /** Answers asks with `handlers`, refusing any for an app not in `switchedOn()` at that moment
  * (`ALLOWED_WHEN_SWITCHED_OFF` aside). */
 export function answerer(
   switchedOn: () => readonly DeviceConnector[],
   handlers: Partial<DeviceHandlers>,
+  platform: NodeJS.Platform = process.platform,
 ): (ask: DeviceAsk, signal?: AbortSignal) => Promise<DeviceResult> {
   return async (ask, signal) => {
     const connector = CONNECTOR_OF[ask.method];
@@ -123,7 +143,10 @@ export function answerer(
     if (!connector || !handled) {
       throw new DeviceRefused("bad_request", `This computer can't do ${ask.method}.`);
     }
-    if (!switchedOn().includes(connector) && !ALLOWED_WHEN_SWITCHED_OFF.has(ask.method)) {
+    const allowedOff =
+      ALLOWED_WHEN_SWITCHED_OFF.has(ask.method) ||
+      (ask.method === "files.open" && platform !== "darwin");
+    if (!switchedOn().includes(connector) && !allowedOff) {
       throw new DeviceRefused(
         "switched_off",
         `${CONNECTOR_NAMES[connector]} is switched off on this computer.`,

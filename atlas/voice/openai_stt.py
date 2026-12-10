@@ -2,9 +2,7 @@
 meetings, and audio files when local speech is unavailable (such as Windows)."""
 
 import asyncio
-import io
 import logging
-import wave
 from collections.abc import AsyncIterable, Callable, Sequence
 from pathlib import Path
 from typing import Any, cast
@@ -14,27 +12,16 @@ import httpx
 from atlas import config
 from atlas.integrations.deepgram import ListenFailed, Transcript, Turn
 from atlas.listened import Listening
+from atlas.voice import cloud_speech
 from atlas.voice.meeting_stt import MeetingTranscript
 from atlas.voice.stt import OnChecked, OnPartial, SpeechToTextUnavailable
 
 TRANSCRIPTIONS_URL = "https://api.openai.com/v1/audio/transcriptions"
 MODEL = "gpt-4o-mini-transcribe"
 _SAMPLE_RATE = 16_000
-_CHANNELS = 1
-_SAMPLE_WIDTH = 2
 _MAX_AUDIO_BYTES = 24 * 1024 * 1024
 
 logger = logging.getLogger(__name__)
-
-
-def _pcm16_to_wav(pcm: bytes) -> bytes:
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as wav:
-        wav.setnchannels(_CHANNELS)
-        wav.setsampwidth(_SAMPLE_WIDTH)
-        wav.setframerate(_SAMPLE_RATE)
-        wav.writeframes(pcm)
-    return buf.getvalue()
 
 
 async def _transcribe_bytes(
@@ -91,13 +78,15 @@ class _OpenAIStream:
         self._closed = True
         if not self._chunks:
             return ""
-        wav = _pcm16_to_wav(bytes(self._chunks))
+        encoded = await asyncio.to_thread(
+            cloud_speech.encode_pcm16_mp3, bytes(self._chunks), rate=_SAMPLE_RATE
+        )
         try:
             return await _transcribe_bytes(
                 api_key=self._api_key,
-                filename="speech.wav",
-                content=wav,
-                content_type="audio/wav",
+                filename="speech.mp3",
+                content=encoded,
+                content_type=cloud_speech.MP3,
                 language=self._language,
                 url=self._url,
                 http=self._http,

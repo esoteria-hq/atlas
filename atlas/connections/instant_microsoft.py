@@ -172,7 +172,9 @@ async def _collection(reach: Reach, path: str) -> list[str]:
         if where in seen:
             raise ValueError("Microsoft repeated a conversation page.")
         seen.add(where)
-        page = await _get(reach, where, {"$top": graph_pages.PAGE} if where == path else None)
+        page = await _get(
+            reach, where, {"$select": "id", "$top": graph_pages.PAGE} if where == path else None
+        )
         found.extend(_ids(page))
         where = str(page.get("@odata.nextLink") or "")
     return list(dict.fromkeys(found))

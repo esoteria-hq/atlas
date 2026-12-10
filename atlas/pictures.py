@@ -30,6 +30,8 @@ _HEIF_AVAILABLE = _register_heif()
 
 LONG_SIDE = 2048
 JPEG_QUALITY = 85
+LARGE_PNG_BYTES = 100 * 1024
+LARGE_PNG_JPEG_QUALITY = 80
 # The kinds Atlas reads, by Pillow's format name; Pillow opens many more (EPS through Ghostscript).
 _READ = (
     ("PNG", "JPEG", "GIF", "WEBP", "HEIF", "TIFF", "BMP")
@@ -61,6 +63,17 @@ YOUTUBE_LINK = "video/x-youtube-link"
 
 
 @dataclass(frozen=True)
+class VideoSegment:
+    """Optional time-bounded slice and resolution hint carried alongside a video attachment."""
+
+    start_seconds: float | None = None
+    end_seconds: float | None = None
+    fps: float | None = None
+    duration_seconds: float | None = None
+    low_resolution: bool = False
+
+
+@dataclass(frozen=True)
 class Picture:
     """A picture for the model, sent with a user message on one run only or shown in a look;
     never stored."""
@@ -68,6 +81,8 @@ class Picture:
     media_type: str
     # Base64 of the picture's bytes, as a request carries them.
     data: str
+    # Optional timing and resolution controls for long-video playback (Gemini).
+    video: VideoSegment | None = None
 
 
 def for_model(content: bytes | str) -> Picture:
@@ -82,6 +97,10 @@ def for_model(content: bytes | str) -> Picture:
         raw = content if isinstance(content, bytes) else base64.b64decode(content, validate=True)
         with Image.open(io.BytesIO(raw), formats=_READ) as picture:
             if _as_it_is(picture):
+                if picture.format == "PNG" and len(raw) > LARGE_PNG_BYTES:
+                    smaller = _smaller_opaque_jpeg(picture, len(raw))
+                    if smaller is not None:
+                        return smaller
                 kept = content if isinstance(content, str) else base64.b64encode(raw).decode()
                 return Picture(_TAKEN[str(picture.format)], kept)
             return _redrawn(picture)
@@ -124,6 +143,30 @@ def _as_it_is(picture: Image.Image) -> bool:
     )
 
 
+def _smaller_opaque_jpeg(picture: Image.Image, original_bytes: int) -> Picture | None:
+    if _has_transparency(picture):
+        return None
+    opaque = _opaque(picture)
+    encoded = _encode(opaque, "JPEG", quality=LARGE_PNG_JPEG_QUALITY, optimize=True)
+    if len(encoded) < original_bytes:
+        return Picture("image/jpeg", base64.b64encode(encoded).decode())
+    return None
+
+
+def _has_transparency(picture: Image.Image) -> bool:
+    if not picture.has_transparency_data:
+        return False
+    clear = picture.convert("RGBA")
+    lowest, _ = clear.getchannel("A").getextrema()
+    return isinstance(lowest, int) and lowest < 255
+
+
+def _opaque(picture: Image.Image) -> Image.Image:
+    if picture.mode in _SIXTEEN_BIT:
+        return picture.convert("I").point(lambda value: value / 256).convert("L")
+    return picture if picture.mode in ("RGB", "L") else picture.convert("RGB")
+
+
 def _redrawn(picture: Image.Image) -> Picture:
     if picture.mode in _SIXTEEN_BIT:
         picture = picture.convert("I").point(lambda value: value / 256).convert("L")
@@ -137,12 +180,16 @@ def _redrawn(picture: Image.Image) -> Picture:
         clear = upright.convert("RGBA")
         lowest, _ = clear.getchannel("A").getextrema()
         if isinstance(lowest, int) and lowest < 255:
-            return Picture("image/png", _saved(clear, "PNG"))
+            return Picture("image/png", _saved(clear, "PNG", optimize=True))
     opaque = upright if upright.mode in ("RGB", "L") else upright.convert("RGB")
-    return Picture("image/jpeg", _saved(opaque, "JPEG", quality=JPEG_QUALITY))
+    return Picture("image/jpeg", _saved(opaque, "JPEG", quality=JPEG_QUALITY, optimize=True))
 
 
-def _saved(picture: Image.Image, kind: str, **options: int) -> str:
+def _encode(picture: Image.Image, kind: str, **options: int | bool) -> bytes:
     saved = io.BytesIO()
     picture.save(saved, kind, **options)
-    return base64.b64encode(saved.getvalue()).decode()
+    return saved.getvalue()
+
+
+def _saved(picture: Image.Image, kind: str, **options: int | bool) -> str:
+    return base64.b64encode(_encode(picture, kind, **options)).decode()

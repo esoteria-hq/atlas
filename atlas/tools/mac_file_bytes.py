@@ -8,8 +8,9 @@ import hashlib
 from dataclasses import dataclass
 
 from atlas import files_computer
+from atlas.devices import local_folders
 from atlas.tools.on_the_mac import ask_mac
-from atlas.tools.registry import ToolContext, tool_error
+from atlas.tools.registry import JsonObject, ToolContext, tool_error
 
 # A Mac downloads a file from iCloud first, which takes up to a minute.
 _CHUNK_WITHIN_S = 120
@@ -35,7 +36,9 @@ async def mac_file_bytes(
     content = bytearray()
     fingerprint: str | None = None
     while True:
-        params = {"path": path, "fingerprint": fingerprint, "offset": len(content)}
+        params: JsonObject = {"path": path, "fingerprint": fingerprint, "offset": len(content)}
+        if context.asked_by_the_user and local_folders.whole_disk_enabled():
+            params["whole_disk"] = True
         answered = await ask_mac(
             context,
             "mac_files",

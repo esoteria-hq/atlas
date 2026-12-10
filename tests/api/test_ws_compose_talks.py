@@ -62,7 +62,7 @@ def test_a_press_reads_v2s_shared_rules_and_its_own_surface_never_soul(
     assert "UpdateBriefNotes" not in prompt and "UpdateSkill" not in prompt
     assert "Dana's deal desk" not in prompt
     assert "# Rules that always hold" not in prompt
-    assert "SendToUser" not in prompt and "SetStatus" not in prompt
+    assert "SendToUser" not in prompt
 
 
 def test_a_press_does_its_own_work_and_speaks_of_compose_not_a_chat(

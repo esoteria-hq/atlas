@@ -6,7 +6,12 @@ import { realpathSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { app, net, powerMonitor, shell } from "electron";
-import type { DeviceAsk, DeviceRefusalCode, FilesOpenParams } from "../../contract/generated";
+import type {
+  DeviceAsk,
+  DeviceRefusalCode,
+  FilesOpenParams,
+  ScreenAbortReason,
+} from "../../contract/generated";
 import { isMacConnector } from "../../preload/bridge";
 import { atlasHome } from "../atlas-home";
 import { answer } from "../answer";
@@ -18,10 +23,12 @@ import { foldersOpen } from "../full-disk-access";
 import { folderAccess, folderOpensNow } from "../mac-files/folders";
 import { offLimitsOn } from "../mac-files/off-limits";
 import { projectFolders } from "../project-folders/find";
-import { answerer, CONNECTOR_OF, DeviceRefused } from "./asks";
+import { answerer, CONNECTOR_OF, type DeviceHandlers, DeviceRefused } from "./asks";
+import type { ScreenControlController } from "../screen-control";
 import { anywherePorts, localApps } from "./local-apps";
 import { localConnectors } from "./local-connectors";
-import { type LineSocket, openDeviceLine, type SocketEvents } from "./line";
+import { openDeviceLine } from "./line";
+import { openDeflatedLineSocket } from "../ws-socket";
 import { watchOnline } from "./online";
 import { boxShellOf, macShell, shellOf, stopTree } from "../mac-commands/shell";
 import { macJobBox } from "../coding-jobs/box";
@@ -52,25 +59,32 @@ const WITHHELD = new Set<DeviceRefusalCode>([
 
 export interface StartedDeviceLine {
   active(): void;
+  check(): void;
   stop(): void;
   busy(): boolean;
+  screenAborted(leaseId: string, reason: ScreenAbortReason): void;
 }
 
 /** The line when it couldn't start (a device.json it can't read): Atlas runs on without it. */
 export const NO_DEVICE_LINE: StartedDeviceLine = {
   active: () => undefined,
+  check: () => undefined,
   stop: () => undefined,
   busy: () => false,
+  screenAborted: () => undefined,
 };
 
 /** `helper`: the Helper, which Apps drives this computer's apps through; `glancesSwitched`: told
- * each time the user flips this Mac's Glances switch. */
+ * each time the user flips this Mac's Glances switch; `screenControl`: foreground screen-control
+ * controller once started. */
 export async function startDeviceLine({
   helper,
   glancesSwitched,
+  screenControl,
 }: {
   helper: AppsHelper;
   glancesSwitched: (on: boolean) => void;
+  screenControl?: () => ScreenControlController | undefined;
 }): Promise<StartedDeviceLine> {
   let device = readThisDevice();
   const name = await computerName();
@@ -183,19 +197,68 @@ export async function startDeviceLine({
     process.platform === "darwin" || process.platform === "linux"
       ? savedFiles(home, openOnScreen)
       : undefined;
-  const handlers = localApps(() => device, home, anywhere, commands, helper, {
-    ...commandsShell.handlers,
-    ...codingJobs?.handlers,
-    ...projects,
-    ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
-  });
+  const requireScreen = (): ScreenControlController => {
+    const controller = screenControl?.();
+    if (!controller)
+      throw new DeviceRefused("failed", "Full-screen control isn't ready on this computer.");
+    return controller;
+  };
+  const screenControlHandlers: Partial<DeviceHandlers> = {
+    "screen.lease_start": async (params) => requireScreen().leases.start(params),
+    "screen.lease_suspend": async (params) => requireScreen().leases.suspend(params),
+    "screen.lease_resume": async (params) => requireScreen().leases.resume(params),
+    "screen.lease_end": async (params) => {
+      const controller = screenControl?.();
+      return controller
+        ? controller.leases.end(params)
+        : { lease_id: params.lease_id, ended: true };
+    },
+    "screen.screenshot": async (params) =>
+      requireScreen().actionHandlers(helper)["screen.screenshot"](params),
+    "screen.click": async (params) =>
+      requireScreen().actionHandlers(helper)["screen.click"](params),
+    "screen.drag": async (params) => requireScreen().actionHandlers(helper)["screen.drag"](params),
+    "screen.move": async (params) => requireScreen().actionHandlers(helper)["screen.move"](params),
+    "screen.scroll": async (params) =>
+      requireScreen().actionHandlers(helper)["screen.scroll"](params),
+    "screen.key": async (params) => requireScreen().actionHandlers(helper)["screen.key"](params),
+    "screen.type": async (params) => requireScreen().actionHandlers(helper)["screen.type"](params),
+    "screen.hit_test": async (params) =>
+      requireScreen().actionHandlers(helper)["screen.hit_test"](params),
+  };
+  const handlers = localApps(
+    () => device,
+    home,
+    anywhere,
+    commands,
+    helper,
+    {
+      ...commandsShell.handlers,
+      ...codingJobs?.handlers,
+      ...projects,
+      ...(jobsSaved && { "coding.artifact": jobsSaved.chunk }),
+      ...screenControlHandlers,
+    },
+    process.platform !== "darwin"
+      ? {
+          home,
+          accountHome,
+          atlasFolders: () => [app.getPath("userData"), atlasHome()],
+          open: openOnScreen,
+        }
+      : undefined,
+  );
   const answerAsk = answerer(() => device.connectors, handlers);
   const connectors = localConnectors(
     {
       read: () => device,
       write: (next) => {
+        const hadScreen = device.connectors.includes("mac_screen_control");
         writeThisDevice(next);
         device = next;
+        if (hadScreen && !next.connectors.includes("mac_screen_control")) {
+          screenControl?.()?.onSwitchedOff();
+        }
       },
       switched: () => line.switched(),
     },
@@ -229,13 +292,14 @@ export async function startDeviceLine({
   });
   const line = openDeviceLine({
     connection: readConnection,
-    open: webSocket,
+    open: openDeflatedLineSocket,
     hello: () =>
       helloOf(device, { name, platform, timezone: zone.current() }, (folder) =>
         folderOpensNow({ home, folder, mayOpen: foldersOpen }),
       ),
     ready: () => codingJobs?.tellAgain(),
     codingJobHeard: (jobId) => codingJobs?.heard(jobId),
+    disconnected: () => screenControl?.()?.onDisconnect(),
     answer: async (ask: DeviceAsk, signal?: AbortSignal) => {
       pendingAsks += 1;
       try {
@@ -279,6 +343,7 @@ export async function startDeviceLine({
   const online = watchOnline({ isOnline: () => net.isOnline(), cameBack: () => line.check() });
   return {
     active,
+    check: () => line.check(),
     stop: () => {
       online.stop();
       zone.stop();
@@ -289,6 +354,7 @@ export async function startDeviceLine({
       codingJobs?.stopAll();
     },
     busy: () => pendingAsks > 0 || commandsShell.busy() || (codingJobs?.busy() ?? false),
+    screenAborted: (leaseId, reason) => line.screenAborted(leaseId, reason),
   };
 }
 
@@ -329,15 +395,4 @@ function untar(archive: string, into: string): Promise<void> {
       error ? reject(error) : resolve(),
     );
   });
-}
-
-function webSocket(url: string, protocols: string[], events: SocketEvents): LineSocket {
-  const socket = new WebSocket(url, protocols);
-  socket.onopen = () => events.open();
-  socket.onmessage = (message) => {
-    if (typeof message.data === "string") events.message(message.data);
-  };
-  // No `onerror`: a WebSocket's error is always followed by its close, which redials.
-  socket.onclose = () => events.closed();
-  return { send: (text) => socket.send(text), close: () => socket.close() };
 }

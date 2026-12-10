@@ -124,7 +124,11 @@ def test_a_program_answering_its_key_on_atlas_chromes_port_is_never_taken_for_it
 ) -> None:
     """The program takes the port after the installer chose it, before Atlas's Chrome starts."""
     linux = computer(tmp_path)
-    a_program(linux, "sleep", '[ "$1" = 1 ] || exec "$(dirname "$FAKES")/host-tools/sleep" "$@"\n')
+    a_program(
+        linux,
+        "sleep",
+        '[ "$1" = 1 ] || [ "$1" = 0.15 ] || exec "$(dirname "$FAKES")/host-tools/sleep" "$@"\n',
+    )
     key = linux.atlas_home / "credentials" / "atlas-chrome.key"
     with another_program(kind, listens_once=key) as held:
         linux.install_dir.mkdir(parents=True)

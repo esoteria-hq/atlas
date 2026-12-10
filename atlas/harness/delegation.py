@@ -12,8 +12,8 @@ from collections.abc import Callable, Sequence
 from typing import Protocol, cast
 
 from atlas import config, files_computer
+from atlas.audio_models import listens_to_audio
 from atlas.browsing_place import has_browser
-from atlas.config import watches_videos
 from atlas.connector_tiles import mac_app_tile
 from atlas.harness import assignment, deck_stops
 from atlas.harness.control import Correction, CorrectionRefused, HandedOver
@@ -35,6 +35,7 @@ from atlas.store.lifecycles import TASKS
 from atlas.store.run_kind import kind_of
 from atlas.store.sessions import Message, active_messages, add_message
 from atlas.tools.registry import (
+    AUDIO_TYPES,
     CODING_AGENT,
     MEDIA,
     OFFERED_TYPES,
@@ -50,6 +51,7 @@ from atlas.tools.registry import (
     tool_error,
 )
 from atlas.tools.registry import subagent_tools as kind_subagent_tools
+from atlas.video_models import watches_videos
 
 logger = logging.getLogger(__name__)
 
@@ -241,7 +243,7 @@ class Delegations:
             if "readonly" in args and readonly != bool(resumed.readonly):
                 return tool_error("A resumed Subagent keeps its readonly setting; start a new one.")
             readonly = bool(resumed.readonly)
-        media = _media(args.get(MEDIA), subagent_type)
+        media = _media(args.get(MEDIA), subagent_type, resumed=resumed is not None)
         if isinstance(media, str):
             return tool_error(media)
         if subagent_type == "computerUse" and (driving := self._driving(parent, resumed)):
@@ -331,14 +333,14 @@ class Delegations:
             )
         if files_computer.apps_computer() is None:
             return (
-                "Apps isn't available here: it works only through the Atlas app on a Mac or a"
-                " Windows PC, and the user has neither."
+                "Apps isn't available here: it works only through the Atlas app on a Mac, a"
+                " Windows PC or a Linux computer, and the user has none."
             )
         if not switched_on_somewhere(context, USERS_APPS):
             return (
                 "Apps isn't switched on for any of the user's computers Atlas can reach now. "
-                f"They can switch it on in Atlas on their Mac or PC ({mac_app_tile('Apps')}), "
-                "with Atlas running there."
+                "They can switch it on in Atlas on their Mac, PC or Linux computer "
+                f"({mac_app_tile('Apps')}), with Atlas running there."
             )
         return None
 
@@ -448,12 +450,37 @@ def _runs_commands(database: sqlite3.Connection) -> bool:
     return config.has_cloud_computer() or bool(devices.with_connector(database, _MAC_COMMANDS))
 
 
-def _media(given: object, subagent_type: SubagentType) -> list[Picture] | str:
+def _audio_media(
+    media: list[Picture], videos: list[Picture], audios: list[Picture], *, resumed: bool
+) -> list[Picture] | str:
+    if videos:
+        return "Only watchVideo and videoReview take a video."
+    if not listens_to_audio():
+        return (
+            "Atlas can't listen to audio: configure an Audio model or Speech model in "
+            "Settings › Models."
+        )
+    if not audios and not resumed:
+        return (
+            "Attach the audio in file_attachments or pass audio_url (a direct audio link, "
+            "podcast enclosure, or web media URL)."
+        )
+    return media
+
+
+def _media(
+    given: object, subagent_type: SubagentType, *, resumed: bool = False
+) -> list[Picture] | str:
     media = [
         Picture(str(each["media_type"]), str(each["data"]))
         for each in cast(list[JsonObject], given or [])
     ]
     videos = [each for each in media if each.media_type.startswith("video/")]
+    audios = [each for each in media if each.media_type.startswith("audio/")]
+    if subagent_type in AUDIO_TYPES:
+        return _audio_media(media, videos, audios, resumed=resumed)
+    if audios:
+        return "Only listenAudio takes an audio attachment."
     if subagent_type not in VIDEO_TYPES:
         return "Only watchVideo and videoReview take a video." if videos else media
     if not videos:

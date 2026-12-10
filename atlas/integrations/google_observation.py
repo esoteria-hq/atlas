@@ -88,7 +88,12 @@ async def calendar_page(
     cursor: str | None,
     window: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
-    params: dict[str, Any] = {"maxResults": 100, "showDeleted": "true", "singleEvents": "true"}
+    params: dict[str, Any] = {
+        "maxResults": 100,
+        "showDeleted": "true",
+        "singleEvents": "true",
+        "fields": "nextPageToken,nextSyncToken,items(id)",
+    }
     if marker:
         params["syncToken"] = marker
     elif window:

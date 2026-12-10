@@ -25,6 +25,7 @@ from collections.abc import Callable
 from typing import Any, cast
 
 import activate_cases
+import linux_app_driving
 import mac_announce
 import mac_app_driving
 import mac_app_readiness
@@ -35,6 +36,7 @@ from helper_replies import replies
 
 Check = Callable[[dict[str, Any]], bool]
 ALL = ("macos", "windows")
+APPS_PLATFORMS = ("macos", "windows", "linux")
 MAC = ("macos",)
 ALL_IN_CI = ALL if os.environ.get("CI") else ()
 BAD_REQUEST = {"ok": False, "error": "bad_request"}
@@ -152,21 +154,21 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
         lambda r: r == BAD_REQUEST,
         MAC,
     ),
-    ("ping answers ok", '{"cmd": "ping"}', lambda r: r.get("ok") is True, ALL),
+    ("ping answers ok", '{"cmd": "ping"}', lambda r: r.get("ok") is True, APPS_PLATFORMS),
     (
         "ping names the platform",
         '{"cmd": "ping"}',
-        lambda r: r.get("platform") in ALL,
-        ALL,
+        lambda r: r.get("platform") in APPS_PLATFORMS,
+        APPS_PLATFORMS,
     ),
     (
         "unknown command",
         '{"cmd": "no-such-command"}',
         lambda r: r == {"ok": False, "error": "unknown_command"},
-        ALL,
+        APPS_PLATFORMS,
     ),
-    ("not JSON", "this is not json", lambda r: r == BAD_REQUEST, ALL),
-    ("no cmd", '{"hello": 1}', lambda r: r == BAD_REQUEST, ALL),
+    ("not JSON", "this is not json", lambda r: r == BAD_REQUEST, APPS_PLATFORMS),
+    ("no cmd", '{"hello": 1}', lambda r: r == BAD_REQUEST, APPS_PLATFORMS),
     (
         "keys arms or names the missing grant",
         '{"cmd": "keys"}',
@@ -232,7 +234,7 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
             )
             or r == {"ok": False, "error": "no_frontmost_app"}
         ),
-        ALL,
+        APPS_PLATFORMS,
     ),
     (
         "clock answers the helper's monotonic time",
@@ -243,7 +245,7 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
             and not isinstance(r.get("now_ns"), bool)
             and r["now_ns"] > 0
         ),
-        ALL,
+        APPS_PLATFORMS,
     ),
     (
         "announce needs words",
@@ -302,7 +304,7 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
             and isinstance(r.get("input_monitoring"), bool)
             and isinstance(r.get("screen_recording"), bool)
         ),
-        ALL,
+        APPS_PLATFORMS,
     ),
     (
         "capture refuses a blocklist that isn't an object",
@@ -376,7 +378,7 @@ CASES: list[tuple[str, str, Check, tuple[str, ...]]] = [
         "permissions refuses an unknown request",
         '{"cmd": "permissions", "request": "camera"}',
         lambda r: r == BAD_REQUEST,
-        ALL,
+        APPS_PLATFORMS,
     ),
 ]
 
@@ -540,14 +542,19 @@ for app_cmd, extra in (
     )
 for app_name, app_request, app_expected in APP_REFUSALS:
     CASES.append(
-        (app_name, json.dumps(app_request), lambda r, expected=app_expected: r == expected, ALL)
+        (
+            app_name,
+            json.dumps(app_request),
+            lambda r, expected=app_expected: r == expected,
+            APPS_PLATFORMS,
+        )
     )
 CASES.append(
     (
         "app-list lists the running apps",
         '{"cmd": "app-list"}',
         lambda r: r.get("ok") is True and all(mac_app_driving.is_app(app) for app in r["apps"]),
-        ALL,
+        APPS_PLATFORMS,
     )
 )
 
@@ -675,7 +682,7 @@ def main(binary: str) -> int:
     ping = pinged[0] if pinged else {}
     platform = ping.get("platform", "")
     # Every case is chosen by platform, so a helper that names none would pass on nothing.
-    if platform not in ALL:
+    if platform not in APPS_PLATFORMS:
         print(f"FAIL  ping names the platform: {brief(ping)}")
         return 1
     cases = [case for case in CASES if platform in case[3]]
@@ -713,6 +720,8 @@ def main(binary: str) -> int:
         failures += mac_app_driving.checks(binary)
     if platform == "windows":
         failures += windows_app_driving.checks(binary)
+    if platform == "linux":
+        failures += linux_app_driving.checks(binary)
     return 1 if failures else 0
 
 

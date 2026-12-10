@@ -12,3 +12,11 @@ finish before running the installer again. A successful update retains the
 profile and records the completed version. A commit that can't be fetched leaves the existing
 checkout in place so the user can retry. Hosted connections and manually
 managed engines keep their own update process.
+
+Amended 2026-12-10: once a desktop release is downloaded, verified, and waiting
+to restart (`ready`), the app prewarms its target commit in the background
+(`--prewarm`), fetching the commit and warming package caches without stopping
+the running engine. On the next launch, the app runs a non-blocking two-phase
+`--update` that keeps the existing engine serving until the brief checkout and
+restart swap, showing only a quiet rail card if the update lasts past two
+seconds and an inline banner on failure.

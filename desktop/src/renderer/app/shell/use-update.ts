@@ -2,11 +2,14 @@
 // it.
 import { useStore } from "@nanostores/react";
 import { dayKeyOf } from "../../lib/time";
+import { useDelayedTrue } from "../../lib/timers";
 import { useNow } from "../../lib/use-now";
+import { useEngineUpdate } from "../../store/self-hosting";
 import { useUpdateStore } from "../../store/update";
 import { type UpdateFoot, updateFoot } from "./update-foot";
 
 export const UPDATING = "Updating…";
+export const SHOW_ENGINE_UPDATING_AFTER_MS = 2_000;
 
 export const reinstall = (selfHosted: boolean): string =>
   selfHosted
@@ -33,6 +36,11 @@ export function useUpdateFoot(folded: boolean): UpdateFoot {
   const store = useUpdateStore();
   const state = useStore(store.$state);
   const told = useStore(store.$card);
+  const engine = useEngineUpdate();
+  const showEngineUpdating = useDelayedTrue(
+    engine.phase === "running",
+    SHOW_ENGINE_UPDATING_AFTER_MS,
+  );
   const today = dayKeyOf(useNow(60_000));
-  return updateFoot({ state, told, today, folded });
+  return updateFoot({ state, told, today, folded, engine, showEngineUpdating });
 }

@@ -350,10 +350,24 @@ function ScreenKeys() {
 }
 
 function useBrowsingNow(sessionId: string | null, sessionBrowsing: boolean): boolean {
-  const messages = useStore(useChatStores().chat.$chat).messages;
+  const {
+    messages,
+    sessionId: openSessionId,
+    onCloudComputer,
+  } = useStore(useChatStores().chat.$chat);
   const tasks = useTasks({ sessionId }).data?.tasks ?? [];
+  const active =
+    messages.some((message) => message.role === "atlas" && message.status === "streaming") ||
+    tasks.some(
+      (task) => !task.parent_id && task.status === "waiting" && task.wait_reason === "children",
+    );
   const cantStart = useChromeCantStart();
-  return (sessionBrowsing || cloudComputerUse(messages, tasks).now) && !cantStart;
+  return (
+    (sessionBrowsing ||
+      cloudComputerUse(messages, tasks, openSessionId === sessionId && active && onCloudComputer)
+        .now) &&
+    !cantStart
+  );
 }
 
 function OnScreen({

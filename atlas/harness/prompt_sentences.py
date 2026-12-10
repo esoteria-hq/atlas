@@ -350,6 +350,11 @@ NO_VIDEOS = (
     "- You can't watch videos, and Atlas has no video model yet: say so when a video matters, "
     "and never claim you watched one."
 )
+ROUTE_AUDIO_FIRST = (
+    "- Route podcasts, interviews, lectures, calls, and voice notes (even on YouTube or web "
+    "media links) audio-first to a listenAudio Subagent via Task audio_url or file_attachments; "
+    "reserve visual video review for visual recordings."
+)
 A_STATUS_LINE_FIRST = (
     "End with a concise, self-contained report whose first line is `Status: done`, `Status: "
     "partial` or `Status: blocked`."

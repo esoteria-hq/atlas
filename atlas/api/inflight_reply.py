@@ -1,4 +1,4 @@
-"""The reply currently being built, including its cards and current Status line."""
+"""The reply currently being built, including its cards and tool steps."""
 
 from dataclasses import dataclass, field
 
@@ -25,7 +25,6 @@ from atlas.harness.events import (
     MessageSentRetract,
     Reacted,
     RunEvent,
-    StatusLine,
     Thinking,
     ToolComplete,
     ToolStart,
@@ -50,9 +49,6 @@ class InflightReply:
     waiting: ToolWaitingPayload | None = None
     # The steps of a quiet run, by id (session.history's `call_ids`).
     call_ids: list[str] = field(default_factory=list[str])
-    # What its Status line says now, and whether a step on the cloud computer runs now.
-    status_line: str | None = None
-    on_cloud_computer: bool = False
 
     def add(self, event: RunEvent) -> None:
         match event:
@@ -107,8 +103,6 @@ class InflightReply:
                     self.parts.append(final)
                 if shown := message_cards(call_id, message):
                     self.parts.append(shown)
-            case StatusLine(text=line, on_cloud_computer=on):
-                self.status_line, self.on_cloud_computer = line, on
             case ToolStart(call_id=call_id, name=name) if self.quiet:
                 if name != SEND_TO_USER:
                     self.call_ids.append(call_id)

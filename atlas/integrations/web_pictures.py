@@ -52,12 +52,18 @@ async def download(url: str, most_bytes: int) -> tuple[str, str, bytes]:
         if answer.status_code != 200:
             raise NotAPicture(f"The picture's address answered {answer.status_code}.")
         held = bytearray()
+        media_type: str | None = None
         async for chunk in answer.aiter_bytes():
             held += chunk
+            if media_type is None and len(held) >= 16:
+                media_type = _media_type(bytes(held[:16]))
+                if media_type is None:
+                    raise NotAPicture("The address didn't give a PNG, JPEG, GIF or WebP picture.")
             if len(held) > most_bytes:
                 raise NotAPicture(f"The picture is bigger than {most_bytes // 1_000_000} MB.")
         stem = answer.url.path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
-    media_type = _media_type(bytes(held[:16]))
+    if media_type is None:
+        media_type = _media_type(bytes(held[:16]))
     if media_type is None:
         raise NotAPicture("The address didn't give a PNG, JPEG, GIF or WebP picture.")
     extension = mimetypes.guess_extension(media_type) or ".png"

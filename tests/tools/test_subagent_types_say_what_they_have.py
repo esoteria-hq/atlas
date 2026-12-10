@@ -1,8 +1,11 @@
 """What the main agent is told of each Subagent type says only what that type has on this
 profile, and sends sheets, documents and decks to knowledgeWork."""
 
+from datetime import UTC, datetime
+
 import pytest
 
+from atlas.harness import subagent_prompt
 from atlas.skills import catalog
 from atlas.tools import subagent_types
 from atlas.tools.subagent_types import offered_in
@@ -84,3 +87,27 @@ def test_computeruse_is_said_to_attempt_every_captcha_before_handing_the_screen_
     assert "A captcha is not a human step: it attempts every one itself" in computer
     assert "only after it tried and could not get past it" in computer
     assert "ClickElement mode hold and hold_ms" in computer
+
+
+def test_without_a_cloud_computer_usercomputeruse_never_points_to_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    no_browser = _offered(monkeypatch, cloud_computer=False, atlas_chrome=False)["userComputerUse"]
+    with_chrome = _offered(monkeypatch, cloud_computer=False, atlas_chrome=True)["userComputerUse"]
+
+    for text in (no_browser, with_chrome):
+        assert "cloud computer" not in text
+        assert "Screenshot" not in text
+    assert "computerUse" not in no_browser
+    assert "websites go to computerUse" in with_chrome
+
+    prompt = subagent_prompt.build(
+        "userComputerUse",
+        tool_names={"ListComputerApps"},
+        assignment="Your assignment: check Notes.",
+        started_at=datetime(2026, 12, 9, 12, 0, tzinfo=UTC),
+        zone=None,
+        user_name="Dana",
+        cloud_computer=False,
+    )
+    assert "cloud computer" not in prompt

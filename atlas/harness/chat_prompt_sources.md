@@ -73,6 +73,11 @@ artifact.
   the bullet mentioned only "desktop work", so chats browsing in Atlas's browser rarely attached an
   inline screenshot in chat. `chat_sections.py` stays within its baseline line count by reflowing
   `FILES_AND_VISUALS`.
+- Where you work (`chat_sections.py`, `chat_instructions.py`, `delegating_prompt.py`): added
+  `LISTENING_AUDIO` smart medium routing so podcasts, interviews, lectures, calls, and voice notes
+  (even on YouTube or web media links) go audio-first via the `listenAudio` Subagent (`audio_url`
+  or `file_attachments`), reserving `watchVideo` / `videoReview` for visual videos. Reflowed
+  `WHERE_YOU_WORK` to keep `chat_sections.py` within its baseline line count.
 - Security: no bullet of Atlas's own on password boxes. Its "Name a password or card box by its
   label, never as empty or filled." went once the page view showed a box truthfully: empty with no
   value, filled as `value="<redacted>"`, so "empty" is said only when true.

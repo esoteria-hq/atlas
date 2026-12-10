@@ -4,6 +4,7 @@ import { Icon } from "../../components/icon";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { AutoReviewSection } from "./AutoReview";
+import { FilesReachSection } from "./FilesReachSection";
 import { MacAppGrantsSection } from "./MacAppGrants";
 import { SettingsFrame } from "./SettingsFrame";
 import { TextSendsSection } from "./TextSends";
@@ -25,6 +26,7 @@ export function ReachTab() {
       <AutoReviewSection />
       <TextSendsSection />
       <MacAppGrantsSection />
+      <FilesReachSection />
       <details className={`${CARD} overflow-hidden`}>
         <summary className="flex cursor-pointer list-none items-center justify-between bg-paper px-4 py-3 text-meta font-medium text-ink-2">
           <span>Always asks before ({ALWAYS_ASKS.length} guardrails)</span>

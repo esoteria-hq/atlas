@@ -1,11 +1,13 @@
 """Engine-side routing for dedicated interactive subagent models."""
 
+import gzip
 import json
 from contextlib import closing
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx2
+import zstandard
 from pydantic import SecretStr
 
 from atlas.harness import frozen_prompt, own_model
@@ -82,7 +84,13 @@ class _RecordingTransport(httpx2.AsyncBaseTransport):
         self.calls: list[dict[str, Any]] = []
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
-        body: Json = json.loads(request.content.decode()) if request.content else {}
+        raw = request.content
+        encoding = request.headers.get("content-encoding", "").strip().lower()
+        if raw and encoding == "zstd":
+            raw = zstandard.ZstdDecompressor().decompress(raw)
+        elif raw and encoding == "gzip":
+            raw = gzip.decompress(raw)
+        body: Json = json.loads(raw.decode()) if raw else {}
         if not is_side_call(body):
             self.calls.append(
                 {

@@ -115,7 +115,6 @@ def test_every_tool_v2_names_is_one_atlas_has() -> None:
     named = {
         "SendToUser",
         "ReactToMessage",
-        "SetStatus",
         "Shell",
         "Read",
         "AwaitShell",
@@ -572,9 +571,21 @@ def test_the_catalog_lists_an_apps_tools_only_while_the_user_has_connected_it(
 
 
 def test_user_computer_use_is_described_with_its_own_lines() -> None:
-    line = next(
+    self_hosted_line = next(
         entry
         for entry in _block(chat(), "available_subagent_types").splitlines()
+        if entry.startswith("- userComputerUse: ")
+    )
+    assert "cloud computer" not in self_hosted_line
+    assert "Screenshot" not in self_hosted_line
+    assert "To send an email as the user from Mail, use DraftExternalMessage instead" in (
+        self_hosted_line
+    )
+
+    name_cloud_computer()
+    line = next(
+        entry
+        for entry in _block(chat(cloud_computer=True), "available_subagent_types").splitlines()
         if entry.startswith("- userComputerUse: ")
     )
 

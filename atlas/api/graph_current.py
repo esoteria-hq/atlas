@@ -26,9 +26,20 @@ def atlas_send(database: sqlite3.Connection, connection_id: str, resource: str) 
     )
 
 
-async def get(reach: Reach, path: str, *, prefer: str = "") -> dict[str, Any]:
+_DRIVE_FIELDS = "id,name,driveType,webUrl"
+_EVENT_FIELDS = (
+    "id,subject,body,bodyPreview,start,end,isAllDay,isCancelled,location,"
+    "organizer,attendees,responseStatus,onlineMeeting,recurrence,"
+    "seriesMasterId,type,originalStart,iCalUId,webLink,originalStartTimeZone"
+)
+_TRANSCRIPT_FIELDS = "id,meetingId,createdDateTime,endDateTime,meetingOrganizer"
+
+
+async def get(
+    reach: Reach, path: str, *, params: dict[str, Any] | None = None, prefer: str = ""
+) -> dict[str, Any]:
     return await reach.call(
-        lambda token: graph_pages.get(reach.http, token, "/" + path, prefer=prefer)
+        lambda token: graph_pages.get(reach.http, token, "/" + path, params, prefer=prefer)
     )
 
 
@@ -83,7 +94,9 @@ async def snapshot(reach: Reach, bound: Binding, resource: str) -> dict[str, Any
                 )
         elif bound.product == "drive":
             if resource == bound.resource:
-                context["current_drive"] = await get(reach, bound.resource.removesuffix("/root"))
+                context["current_drive"] = await get(
+                    reach, bound.resource.removesuffix("/root"), params={"$select": _DRIVE_FIELDS}
+                )
                 context["next"] = "Read changed items from this drive before judging Open items."
             else:
                 drive_id = bound.resource.split("/")[1]
@@ -106,12 +119,17 @@ async def snapshot(reach: Reach, bound: Binding, resource: str) -> dict[str, Any
                 )
         elif bound.product == "teams":
             context["current_message"] = await get(reach, resource)
-            context["current_conversation"] = await get(reach, bound.resource)
+            context["current_conversation"] = await get(reach, bound.resource, params={"$top": 20})
             context["coverage"] = "Selected visible chat/channel only; bounded current page."
         elif bound.product == "transcripts":
             context["current_transcript"] = await transcript(reach, resource)
         else:
-            context["current_event"] = await get(reach, resource, prefer='outlook.timezone="UTC"')
+            context["current_event"] = await get(
+                reach,
+                resource,
+                params={"$select": _EVENT_FIELDS},
+                prefer='outlook.timezone="UTC"',
+            )
             context["coverage"] = "Current calendar occurrence; cancellation is not held evidence."
     except ProviderError as error:
         if error.kind != "not_found":
@@ -123,7 +141,7 @@ async def snapshot(reach: Reach, bound: Binding, resource: str) -> dict[str, Any
 
 
 async def transcript(reach: Reach, resource: str) -> dict[str, Any]:
-    metadata = await get(reach, resource)
+    metadata = await get(reach, resource, params={"$select": _TRANSCRIPT_FIELDS})
     response = await reach.call(
         lambda token: graph_pages.fetch(
             reach.http, token, "/" + resource + "/content", {"$format": "text/vtt"}

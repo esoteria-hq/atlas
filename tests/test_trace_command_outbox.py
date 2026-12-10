@@ -25,7 +25,7 @@ def test_trace_size_says_how_much_the_traces_hold(
 
     held = atlas(isolated_home, "trace", "size")
 
-    assert held.startswith("Traces: 1 runs, 2 calls (model, picture and speech), 1 tool calls, ")
+    assert held.startswith("Traces: 1 runs, 3 calls (model, picture and speech), 1 tool calls, ")
     assert ", 0.0 MB;" not in held
     assert held.endswith("; 1 waiting for Langfuse, the oldest since 2026-10-09 15:00:00\n")
 

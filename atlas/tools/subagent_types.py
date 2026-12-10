@@ -5,9 +5,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+from atlas.audio_models import listens_to_audio
 from atlas.browser_state import on_the_screen
 from atlas.browsing_place import has_browser
-from atlas.config import has_cloud_computer, watches_videos
+from atlas.config import has_cloud_computer
 from atlas.store.run_kind import kind_of
 from atlas.tools.toolsets import (
     ASK_USER_QUESTION,
@@ -22,9 +23,16 @@ from atlas.tools.toolsets import (
     USERS_SIGN_INS,
     tools_in,
 )
+from atlas.video_models import watches_videos
 
 type SubagentType = Literal[
-    "executor", "knowledgeWork", "computerUse", "userComputerUse", "watchVideo", "videoReview"
+    "executor",
+    "knowledgeWork",
+    "computerUse",
+    "userComputerUse",
+    "watchVideo",
+    "videoReview",
+    "listenAudio",
 ]
 # Started for the Coordinator, never by a model's `Task`
 # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
@@ -37,6 +45,7 @@ SUBAGENT_TYPES: tuple[SubagentType, ...] = (
     "userComputerUse",
     "watchVideo",
     "videoReview",
+    "listenAudio",
 )
 ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
@@ -104,6 +113,14 @@ _COMPUTER_USE_HOLD = (
 )
 
 # Each type's purpose as `Task` describes it (docs/specs/2026-11-01-subagents.md).
+_USER_COMPUTER_CLOUD_PLACEMENT = (
+    "The user's computer is a second computer: computerUse and Screenshot cannot see it. "
+    "Use it when the request points at the user's computer, such as their screen, anything "
+    "they have open, apps installed there, or sound and video they should see or hear; the "
+    "user hears sound only from the user's computer. When nothing points at the user's "
+    "computer, use your cloud computer; websites go to computerUse."
+)
+
 OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": _executor(cloud_computer=True, browser=True),
     "knowledgeWork": _knowledge_work(cloud_computer=True),
@@ -131,15 +148,25 @@ OFFERED_TYPES: dict[SubagentType, str] = {
         "you describe or show it: pass its path in file_attachments, and say (1) what you believe "
         "is in the video and (2) the questions to verify."
     ),
+    "listenAudio": (
+        "Listen to, transcribe, or analyze audio (podcasts, interviews, lectures, calls, voice "
+        "notes, music, or audio-first YouTube and web media links) in an isolated read-only "
+        "context. Pass audio_url for a public audio file, podcast enclosure, or YouTube/media "
+        "page, or pass an audio file in file_attachments (message_file_id, path, mac_path, or "
+        "file_id). Ask specific or summary questions; resume the same Subagent for follow-up "
+        "questions on the same recording."
+    ),
     "userComputerUse": (
         "Delegate a self-contained step in one app on the user's own computer to a background "
         "Subagent that drives that app through Atlas there, without taking the user's screen or "
-        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. The user's "
-        "computer is a second computer: computerUse and Screenshot cannot see it. Use it when the "
-        "request points at the user's computer, such as their screen, anything they have open, "
-        "apps installed there, or sound and video they should see or hear; the user hears sound "
-        "only from the user's computer. When nothing points at the user's computer, use your cloud "
-        "computer; websites go to computerUse. To send an email as the user from Mail, use "
+        "cursor: Notes, Finder, Calendar, Mail, Keynote, any app with a Dock icon. When the user "
+        "has also enabled Full-screen control and the task needs system UI (system launchers, "
+        "menu bar or panel extras, OS dialogs, cross-app drags, or full keyboard shortcuts), it "
+        "can escalate to foreground full-screen control after the user approves a per-task "
+        "session grant card, "
+        "while still preferring background single-app tools whenever one app suffices. "
+        + _USER_COMPUTER_CLOUD_PLACEMENT
+        + " To send an email as the user from Mail, use "
         "DraftExternalMessage instead; its card is the user's approval. It works one app "
         "at a time and cannot ask follow-ups, so give it the app, the exact values, the outcome "
         "rather than the clicks, a stop point and what to report. It stops right before deleting "
@@ -155,6 +182,7 @@ OFFERED_TYPES: dict[SubagentType, str] = {
     ),
 }
 VIDEO_TYPES = frozenset({"watchVideo", "videoReview"})
+AUDIO_TYPES = frozenset({"listenAudio"})
 MOST_ATTACHED_BYTES = 20_000_000
 MEDIA = "_media"
 # Offered only in the user's own chat (docs/specs/2026-11-01-subagents.md).
@@ -176,22 +204,42 @@ def _computer_use(cloud_computer: bool) -> str:
     )
 
 
+def _user_computer_use(*, cloud_computer: bool, browser: bool) -> str:
+    if cloud_computer:
+        return OFFERED_TYPES["userComputerUse"]
+    placement = (
+        "The user's apps are outside Atlas's browser: computerUse cannot see them. Use it when "
+        "the request points at apps on the user's computer, such as their screen, anything they "
+        "have open, apps installed there, or sound and video they should see or hear; websites "
+        "go to computerUse."
+        if browser
+        else "Use it when the request points at apps on the user's computer, such as their "
+        "screen, anything they have open, apps installed there, or sound and video they should "
+        "see or hear."
+    )
+    return OFFERED_TYPES["userComputerUse"].replace(_USER_COMPUTER_CLOUD_PLACEMENT, placement)
+
+
 def offered_in(toolset: str) -> dict[SubagentType, str]:
     """The types a run of `toolset` may start, with what each is for: those `ONLY_IN_CHAT` in the
-    user's chat alone, the video types only once their model has its key, and computerUse only while
-    the profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome)."""
-    videos, computer, browser = watches_videos(), has_cloud_computer(), has_browser()
+    user's chat alone, the video types only once their model has its key, listenAudio whenever
+    Atlas can transcribe audio or has an active Audio model, and computerUse only while the
+    profile has a browser for it to drive (its cloud computer's, or Atlas's Chrome)."""
+    videos, audio = watches_videos(), listens_to_audio()
+    computer, browser = has_cloud_computer(), has_browser()
     said: dict[SubagentType, str] = {
         **OFFERED_TYPES,
         "executor": _executor(computer, browser),
         "knowledgeWork": _knowledge_work(computer),
         "computerUse": _computer_use(computer),
+        "userComputerUse": _user_computer_use(cloud_computer=computer, browser=browser),
     }
     return {
         name: text
         for name, text in said.items()
         if (kind_of(toolset).users_chat or name not in ONLY_IN_CHAT)
         and (videos or name not in VIDEO_TYPES)
+        and (audio or name not in AUDIO_TYPES)
         and (browser or name != "computerUse")
     }
 
@@ -308,8 +356,8 @@ _PRIVATE_MESSAGES = frozenset(
 )
 _USER_COMPUTER_CHANGES = frozenset(
     {
-        "OpenMacFile",
-        "EditMacFiles",
+        "OpenComputerFile",
+        "EditComputerFiles",
         "CopyFromCloudComputer",
         "RunComputerCommand",
         "CheckComputerCommand",
@@ -358,7 +406,13 @@ _WORK = frozenset(
         *("ListPartnerCompanyJobs", "ListPolymarketEvents", "ListRolodexHistory"),
         *("ListRolodexLinks", "ListSubredditPosts", "ListTikTokComments", "ListTikTokVideos"),
         *("ListXUserPosts", "ListXquikUserPosts", "ListYouTubeComments"),
-        *("ListYouTubePlaylistVideos", "PublishFile", "PublishGitHubBranch", "ReactToSlackMessage"),
+        *(
+            "ListYouTubePlaylistVideos",
+            "ListenToAudio",
+            "PublishFile",
+            "PublishGitHubBranch",
+            "ReactToSlackMessage",
+        ),
         *("Read", "ReadBriefTranscript", "ReadCampaign", "ReadConnectedFile", "ReadEmailThread"),
         *("ReadFeed", "ReadFigmaFile", "ReadGlance", "ReadHackerNewsItem", "ReadLinearIssue"),
         *("ReadLinearProject", "ReadLinkedInCompany", "ReadLinkedInProfile"),
@@ -458,6 +512,10 @@ _VALUES_ONLY = "The financial Subagent researches a card's value and changes not
 _NO_TOOLS = (
     "A video Subagent is a single review pass over the video it is handed and holds no tools."
 )
+_NO_AUDIO_TOOLS = (
+    "An audio Subagent is a read-only listening pass over the audio it is handed and holds no"
+    " tools."
+)
 
 
 def _common() -> tuple[tuple[str, frozenset[str]], ...]:
@@ -530,6 +588,7 @@ def manifests(catalog: frozenset[str]) -> dict[SubagentType | BackgroundType, Ma
         ),
         "watchVideo": _manifest(catalog, frozenset(), (_NO_TOOLS, catalog)),
         "videoReview": _manifest(catalog, frozenset(), (_NO_TOOLS, catalog)),
+        "listenAudio": _manifest(catalog, frozenset(), (_NO_AUDIO_TOOLS, catalog)),
         "routineRun": _manifest(
             catalog,
             frozenset(tools_in("routine")),

@@ -2,134 +2,28 @@
 // --machine` (install.ps1 with `-NoApp -Machine` on Windows), follows its step lines, and ends
 // done or failed with its exit code (main/self-hosting/installer.ts). A stand-in installer prints
 // the real one's lines: a shell script on a Mac or Linux, a PowerShell script on a PC.
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { SetUp } from "../../src/shared/self-hosting";
+import { installerCommand, installerPath } from "../../src/main/self-hosting/installer";
 import {
-  installer as createInstaller,
-  type Installer,
-  installerCommand,
-  installerPath,
-  type InstallerPorts,
-} from "../../src/main/self-hosting/installer";
+  createInstallerHarness,
+  environment,
+  FLAGS,
+  FROM,
+  GIVEN,
+  isAlive,
+  ON_A_PC,
+  PATH_GIVEN,
+  REF,
+  removeFolder,
+  UPDATE,
+  waitForPid,
+} from "./self-hosting-installer-harness";
 
-const ON_A_PC = process.platform === "win32";
-const folders: string[] = [];
-const activeInstallers: Installer[] = [];
-const activeRuns: Promise<SetUp>[] = [];
-
-async function removeFolder(folder: string): Promise<void> {
-  await vi.waitFor(() => rmSync(folder, { recursive: true, force: true }), {
-    timeout: 5_000,
-    interval: 100,
-  });
-}
-
-async function removeFolders(paths: string[]): Promise<void> {
-  let firstError: unknown;
-  for (const folder of paths) {
-    try {
-      await removeFolder(folder);
-    } catch (error) {
-      firstError ??= error;
-    }
-  }
-  if (firstError !== undefined) throw firstError;
-}
-
-async function settleRuns(runs: Promise<unknown>[], timeoutMs: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    Promise.allSettled(runs),
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, timeoutMs);
-    }),
-  ]);
-  clearTimeout(timer);
-}
-
-afterEach(async () => {
-  const installers = activeInstallers.splice(0);
-  const runs = activeRuns.splice(0);
-  if (runs.length > 0) {
-    for (const each of installers) each.stopAll();
-    await new Promise((resolve) => setImmediate(resolve));
-    for (const each of installers) each.stopAll();
-    await settleRuns(runs, ON_A_PC ? 5_000 : 2_000);
-  } else {
-    for (const each of installers) each.stopAll();
-  }
-  await removeFolders(folders.splice(0));
-});
-
-function installer(ports: InstallerPorts): Installer {
-  const created = createInstaller(ports);
-  const tracked: Installer = {
-    ...created,
-    run: () => {
-      const running = created.run();
-      activeRuns.push(running);
-      return running;
-    },
-  };
-  activeInstallers.push(tracked);
-  return tracked;
-}
-
-function tempFolder(prefix: string): string {
-  const folder = mkdtempSync(join(tmpdir(), prefix));
-  folders.push(folder);
-  return folder;
-}
-
-/** A stand-in for this computer's installer (install.sh, or install.ps1 on a PC): it notes its
- * arguments and environment, prints `lines` (each after a beat, as the real one's steps take time),
- * waits `hold` seconds, then exits with `code`. */
-function standIn({ lines, code, hold = 0 }: { lines: string[]; code: number; hold?: number }) {
-  const folder = tempFolder("atlas-installer-");
-  const pidFile = join(folder, "installer.pid");
-  const said = join(folder, "said");
-  const printed = join(folder, "lines");
-  writeFileSync(printed, lines.map((line) => `${line}\n`).join(""));
-  const script = join(folder, ON_A_PC ? "install.ps1" : "install.sh");
-  writeFileSync(
-    script,
-    (ON_A_PC
-      ? [
-          `[IO.File]::WriteAllText('${pidFile}', "$PID\`n")`,
-          `[IO.File]::WriteAllText('${said}', (@("$args", "PATH=$env:PATH", "ATLAS_HOME=$env:ATLAS_HOME", "ATLAS_INSTALL_PARTS=$(if (Test-Path env:ATLAS_INSTALL_PARTS) { $env:ATLAS_INSTALL_PARTS } else { 'unset' })") -join "\`n") + "\`n")`,
-          `foreach ($line in [IO.File]::ReadAllLines('${printed}')) { [Console]::Out.WriteLine($line); Start-Sleep -Milliseconds 20 }`,
-          `Start-Sleep -Milliseconds ${hold * 1000}`,
-          `exit ${code}`,
-        ]
-      : [
-          `printf '%s\\n' "$$" > '${pidFile}'`,
-          `printf '%s\\n' "$*" > '${said}'`,
-          `printf 'PATH=%s\\nATLAS_HOME=%s\\n' "$PATH" "$ATLAS_HOME" >> '${said}'`,
-          `printf 'ATLAS_INSTALL_PARTS=%s\\n' "\${ATLAS_INSTALL_PARTS-unset}" >> '${said}'`,
-          `while IFS= read -r line; do printf '%s\\n' "$line"; sleep 0.02; done < '${printed}'`,
-          `sleep ${hold}`,
-          `exit ${code}`,
-        ]
-    ).join("\n"),
-  );
-  return { folder, pidFile, script, said: () => readFileSync(said, "utf8").split("\n") };
-}
-
-/** What the app gives the installer: on a PC its own whole environment, which Windows PowerShell
- * needs to start; on a Mac or Linux the login shell's, with a full PATH. */
-const GIVEN: Record<string, string | undefined> = ON_A_PC
-  ? { ...process.env, ATLAS_HOME: "C:\\Users\\ada\\.atlas" }
-  : { PATH: "/home/ada/.local/bin:/usr/bin:/bin", HOME: tmpdir(), ATLAS_HOME: "/home/ada/.atlas" };
-const environment = async () => GIVEN;
-const PATH_GIVEN = Object.entries(GIVEN).find(([name]) => name.toUpperCase() === "PATH")?.[1];
-
-/** The app's flags in this computer's installer's spelling (`installerCommand`). */
-const FLAGS = ON_A_PC ? "-NoApp -Machine" : "--no-app --machine";
-const FROM = ON_A_PC ? "-From" : "--from";
-const REF = ON_A_PC ? "-Ref" : "--ref";
+const { installer, tempFolder, standIn, cleanup } = createInstallerHarness();
+afterEach(cleanup);
 
 const MACHINE_LINES = [
   "step\tuv\tGetting uv 0.11.2",
@@ -247,6 +141,21 @@ describe("setting Atlas up on this computer", () => {
     await setUp.run();
 
     expect(fake.said()[0]).toBe(`${FLAGS} ${REF} ${commit}`);
+  });
+
+  it("passes --update when asked to update an existing install", async () => {
+    const fake = standIn({ lines: [], code: 0 });
+    const commit = "0123456789abcdef0123456789abcdef01234567";
+    const setUp = installer({
+      script: () => fake.script,
+      environment,
+      releaseCommit: commit,
+      log: () => undefined,
+    });
+
+    await setUp.run({ update: true });
+
+    expect(fake.said()[0]).toBe(`${FLAGS} ${UPDATE} ${REF} ${commit}`);
   });
 
   it("a packaged app whose build stamp is missing or isn't its version's runs nothing and fails, saying so", async () => {
@@ -425,6 +334,55 @@ describe("setting Atlas up on this computer", () => {
     expect(logged.join("\n")).toContain("EACCES: permission denied");
     expect(setUp.busy()).toBe(false);
   });
+
+  it("stopAll during async environment() ends failed without spawning the installer", async () => {
+    const fake = standIn({ lines: ["done\thttp://127.0.0.1:8700"], code: 0 });
+    let resolveEnv!: (env: Record<string, string | undefined>) => void;
+    const setUp = installer({
+      script: () => fake.script,
+      environment: () =>
+        new Promise((resolve) => {
+          resolveEnv = resolve;
+        }),
+      log: () => undefined,
+    });
+
+    const running = setUp.run();
+    setUp.stopAll();
+    resolveEnv(GIVEN);
+
+    expect(await running).toEqual({ phase: "failed", code: null });
+    expect(setUp.busy()).toBe(false);
+    expect(() => fake.said()).toThrow();
+  });
+
+  it("stopAll while waiting for an active prewarm to exit never spawns the foreground run", async () => {
+    const prewarmFake = standIn({ lines: [], code: 0, hold: 30 });
+    const fgFake = standIn({ lines: ["done\thttp://127.0.0.1:8700"], code: 0 });
+    let current = prewarmFake.script;
+    let fgEnvCalls = 0;
+    const setUp = installer({
+      script: () => current,
+      environment: async () => {
+        if (current === fgFake.script) fgEnvCalls += 1;
+        return environment();
+      },
+      log: () => undefined,
+    });
+
+    const prewarmed = setUp.prewarm("0123456789abcdef0123456789abcdef01234567");
+    const prewarmPid = await waitForPid(prewarmFake.pidFile);
+
+    current = fgFake.script;
+    const running = setUp.run({ update: true });
+    setUp.stopAll();
+
+    expect(await running).toEqual({ phase: "failed", code: null });
+    await prewarmed;
+    expect(isAlive(prewarmPid)).toBe(false);
+    expect(fgEnvCalls).toBe(0);
+    expect(() => fgFake.said()).toThrow();
+  });
 });
 
 describe("the installer's command line on each computer", () => {
@@ -443,20 +401,43 @@ describe("the installer's command line on each computer", () => {
         "refs/tags/desktop-v0.1.10",
       ],
     });
+    expect(
+      installerCommand("darwin", "/Applications/Atlas.app/Contents/Resources/install.sh", {
+        update: true,
+        ref: "0123456789abcdef0123456789abcdef01234567",
+      }),
+    ).toEqual({
+      program: "/bin/bash",
+      args: [
+        "/Applications/Atlas.app/Contents/Resources/install.sh",
+        "--no-app",
+        "--machine",
+        "--update",
+        "--ref",
+        "0123456789abcdef0123456789abcdef01234567",
+      ],
+    });
+    expect(
+      installerCommand("linux", "/opt/atlas/install.sh", {
+        prewarm: true,
+        ref: "0123456789abcdef0123456789abcdef01234567",
+      }),
+    ).toEqual({
+      program: "/bin/bash",
+      args: [
+        "/opt/atlas/install.sh",
+        "--prewarm",
+        "--machine",
+        "--ref",
+        "0123456789abcdef0123456789abcdef01234567",
+      ],
+    });
   });
 
   it("on Windows, Windows PowerShell runs install.ps1 with -NoApp -Machine, whatever the PC's policy for scripts", () => {
     const script = "C:\\Users\\ada\\AppData\\Roaming\\Atlas\\install.ps1";
-    const start = [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      script,
-      "-NoApp",
-      "-Machine",
-    ];
+    const base = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
+    const start = [...base, "-NoApp", "-Machine"];
 
     expect(installerCommand("win32", script, {})).toEqual({
       program: "powershell.exe",
@@ -471,6 +452,24 @@ describe("the installer's command line on each computer", () => {
       ...start,
       "-Ref",
       "refs/tags/desktop-v0.1.10",
+    ]);
+    expect(
+      installerCommand("win32", script, {
+        update: true,
+        ref: "0123456789abcdef0123456789abcdef01234567",
+      }).args,
+    ).toEqual([...start, "-Update", "-Ref", "0123456789abcdef0123456789abcdef01234567"]);
+    expect(
+      installerCommand("win32", script, {
+        prewarm: true,
+        ref: "0123456789abcdef0123456789abcdef01234567",
+      }).args,
+    ).toEqual([
+      ...base,
+      "-Prewarm",
+      "-Machine",
+      "-Ref",
+      "0123456789abcdef0123456789abcdef01234567",
     ]);
   });
 });
@@ -554,15 +553,6 @@ describe.skipIf(ON_A_PC)("the real install.sh in a packaged Mac or Linux app's r
   });
 });
 
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 describe("cleaning up after each test", () => {
   let left: { folder: string; pid: number } | null = null;
 
@@ -571,14 +561,7 @@ describe("cleaning up after each test", () => {
     const setUp = installer({ script: () => fake.script, environment, log: () => undefined });
     void setUp.run();
 
-    const pid = await vi.waitFor(
-      () => {
-        const line = /^(\d+)\n$/.exec(readFileSync(fake.pidFile, "utf8"));
-        if (!line) throw new Error("Installer stand-in has not written its PID yet");
-        return Number(line[1]);
-      },
-      { timeout: ON_A_PC ? 15_000 : 5_000 },
-    );
+    const pid = await waitForPid(fake.pidFile);
     left = { folder: fake.folder, pid };
     expect(isAlive(pid)).toBe(true);
   });

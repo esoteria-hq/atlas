@@ -16,9 +16,14 @@ export interface BeatLine {
   onState(listener: (state: SocketConnectionState) => void): () => void;
 }
 
+/** Default window over which individual beats coalesce into one `desktop.beats` RPC. */
+export const BEAT_BATCH_MS = 2_000;
+
 export interface BeatOptions {
   now: () => number;
   holds: number;
+  /** Coalesce beats for this many ms before sending (0 sends immediately). */
+  batchMs: number;
   /**
    * The speech count on this computer: every beat is counted here first, reached the engine or not.
    */
@@ -48,15 +53,22 @@ export class Beats {
   private readonly waiting: DesktopBeat[] = [];
   private sending = false;
   private unanswered: DesktopBeat[] | null = null;
+  private batchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly options: BeatOptions;
 
   constructor(
     private readonly line: BeatLine,
     options: Partial<BeatOptions> = {},
   ) {
-    this.options = { now: Date.now, holds: 500, tally: tallySpeech, ...options };
+    this.options = {
+      now: Date.now,
+      holds: 500,
+      batchMs: BEAT_BATCH_MS,
+      tally: tallySpeech,
+      ...options,
+    };
     line.onState((state) => {
-      if (state === "open") void this.send();
+      if (state === "open") this.flush();
     });
   }
 
@@ -71,8 +83,22 @@ export class Beats {
       detail: detail.slice(0, kind === "desktop.error" ? MAX_ERROR_DETAIL : MAX_DETAIL),
     });
     this.waiting.splice(0, Math.max(0, this.waiting.length - this.options.holds));
-    void this.send();
+    if (this.options.batchMs <= 0 || this.waiting.length >= this.options.holds) {
+      this.flush();
+    } else if (!this.batchTimer && this.line.state === "open") {
+      this.batchTimer = setTimeout(() => {
+        this.batchTimer = undefined;
+        void this.send();
+      }, this.options.batchMs);
+    }
   };
+
+  /** Sends any queued beats immediately and cancels any pending batch timer. */
+  flush(): void {
+    clearTimeout(this.batchTimer);
+    this.batchTimer = undefined;
+    void this.send();
+  }
 
   private async send(): Promise<void> {
     if (this.sending || this.line.state !== "open" || this.waiting.length === 0) return;

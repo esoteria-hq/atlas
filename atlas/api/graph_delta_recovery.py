@@ -13,11 +13,12 @@ AHEAD = 30 * 86400
 
 def start(bound: Binding, now: float) -> tuple[str, dict[str, object]]:
     if bound.product == "drive":
-        return "/" + bound.resource + "/delta", {"token": "latest", "$top": 20}
+        return "/" + bound.resource + "/delta", {"token": "latest", "$top": 20, "$select": "id"}
     return "/me/calendarView/delta", {
         "startDateTime": datetime.fromtimestamp(now - 7 * 86400, UTC).isoformat(),
         "endDateTime": datetime.fromtimestamp(now + AHEAD, UTC).isoformat(),
         "$top": 20,
+        "$select": "id",
     }
 
 

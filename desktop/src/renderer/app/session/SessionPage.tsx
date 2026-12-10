@@ -18,7 +18,7 @@ import { useScreenMeta } from "../shell/screen-meta";
 import { useConversationTarget } from "../../store/conversation";
 import { useNavigator } from "../../store/nav";
 import { useChatStores } from "./chat-context";
-import { aReplyStreams } from "../../store/chat-transcript";
+import { isStreaming } from "../../store/chat-transcript";
 import { atWork, fallbackTurn, turnOf } from "../../store/turns";
 import { cloudComputerUse } from "../screen";
 import { CloudComputerEntry } from "./CloudComputerEntry";
@@ -89,12 +89,17 @@ export function SessionPage() {
     0,
   );
   const canSend = state.connection === "open" && !state.opening;
-  const streaming = aReplyStreams(state.messages);
+  const streamingReply = state.messages.find(isStreaming) ?? null;
+  const streaming = streamingReply !== null;
   const said = useStore(chat.$turns).get(state.sessionId ?? "");
   const job = useChatJob({
     sessionId: state.sessionId,
     running: streaming || (!!said?.said && atWork(said.said)),
   });
+  const statusLine = streamingReply
+    ? (streamingReply.statusLine ?? state.statusLine)
+    : (state.statusLine ?? job.line);
+  const statusNote = streamingReply?.note ?? null;
   const turn = turnOf(said, fallbackTurn({ streaming, job }));
   const handOvers = useHandOvers({ sessionId: state.sessionId, working: job.working });
   const [boxHandles] = useState(createBoxHandles);
@@ -103,8 +108,12 @@ export function SessionPage() {
     pane: sidePane,
     offer: (card, text) => boxHandles.put(text, fromView(card.server)),
   });
-  const { now: onComputerNow, used: usedComputer } = cloudComputerUse(state.messages, job.helpers);
   const working = atWork(turn);
+  const { now: onComputerNow, used: usedComputer } = cloudComputerUse(
+    state.messages,
+    job.helpers,
+    working && state.onCloudComputer,
+  );
   const canAct = canSend && !streaming && !working;
   useWaitingCardsRead({
     sessionId: state.sessionId,
@@ -223,7 +232,8 @@ export function SessionPage() {
               onRate={(request) => void chat.rate(request)}
               working={working}
               stopping={turn.state === "stopping"}
-              jobLine={job.line}
+              statusLine={statusLine}
+              statusNote={statusNote}
               hasAttachedCard={state.attachedCard !== null}
               plan={
                 <ChatTaskPlan
@@ -285,7 +295,8 @@ export function SessionPage() {
               waiting={waiting}
               working={working}
               stopping={turn.state === "stopping"}
-              jobLine={job.line}
+              statusLine={statusLine}
+              statusNote={statusNote}
               onShow={() => sidePane.toggleExpanded(state.sessionId)}
               onBeside={() => {
                 sidePane.toggleExpanded(state.sessionId);

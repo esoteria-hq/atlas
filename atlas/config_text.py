@@ -1,5 +1,8 @@
 """Replace one top-level YAML setting without rewriting unrelated settings or their comments."""
 
+import tempfile
+from pathlib import Path
+
 import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
@@ -45,3 +48,21 @@ def _end(node: Node) -> int:
     if isinstance(node, SequenceNode) and not node.flow_style and node.value:
         return max(_end(value) for value in node.value)
     return node.end_mark.index
+
+
+def write_setting(path: Path, name: str, value: str) -> None:
+    """Atomically replace `name:` in `path`, keeping other settings and comments untouched."""
+    text = path.read_text() if path.is_file() else ""
+    try:
+        updated = replace_setting(text, name, value)
+    except yaml.YAMLError as error:
+        raise ValueError(f"config.yaml's {name} wasn't saved: it can't be read back.") from error
+    if updated != text:
+        replace_file(path, updated)
+
+
+def replace_file(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as temporary:
+        temporary.write(text)
+    Path(temporary.name).replace(path)

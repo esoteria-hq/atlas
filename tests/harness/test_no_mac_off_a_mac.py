@@ -197,3 +197,42 @@ def test_beside_a_linux_app_nothing_of_coding_jobs_says_a_mac(
 
     assert {where: hits for where, hits in said.items() if hits} == {}
     assert '("do it on my computer":' in coding["description"]
+
+
+def test_beside_a_linux_app_with_apps_on_chat_prompt_and_tools_say_no_mac() -> None:
+    files_computer.set_computers(
+        files_computer.FilesComputers(engine="linux", mac=False, commands=False, linux_app=True)
+    )
+    with closing(connect()) as database:
+        _engine_device(database)
+        devices.seen(
+            database,
+            "linux-1",
+            name="framework",
+            platform="linux",
+            connectors=["mac_apps"],
+            now=0,
+        )
+        prompt, _ = prompt_of(database, "linux-apps", trigger="chat", toolset="chat")
+        session = database.execute("SELECT id FROM sessions").fetchone()[0]
+        tools = frozen_tools(database, session)
+
+    said = {"prompt": _said(prompt)} | {tool["name"]: _said(json.dumps(tool)) for tool in tools}
+    assert {where: hits for where, hits in said.items() if hits} == {}
+
+
+def test_off_a_mac_whole_disk_descriptions_have_no_mac_words() -> None:
+    from atlas import paths
+
+    files_computer.engine_reads_on("linux")
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text("files:\n  whole_disk: true\n")
+
+    tools = {tool["name"]: tool for tool in definitions("chat")}
+    search_desc = tools["SearchComputerFiles"]["description"]
+    list_desc = tools["ListComputerFolder"]["description"]
+
+    assert "anywhere on the user's computer" in search_desc
+    assert "anywhere on the user's computer" in list_desc
+    assert _said(json.dumps(tools["SearchComputerFiles"])) == []
+    assert _said(json.dumps(tools["ListComputerFolder"])) == []

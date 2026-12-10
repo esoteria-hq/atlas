@@ -480,7 +480,12 @@ def _reaching(needs: Needs, context: ToolContext) -> tuple[list[Reach], list[Dev
     match needs:
         case OnTheMac(connector):
             devices = context.services.devices
-            on = devices.switched_on(connector) if devices is not None else ()
+            if devices is None:
+                on = ()
+            elif needs.desktop_app:
+                on = devices.desktop_apps()
+            else:
+                on = devices.switched_on(connector)
             return [], needs.serving(on)
         case Account(kind, provider):
             reaches = [

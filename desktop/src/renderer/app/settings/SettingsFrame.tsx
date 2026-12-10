@@ -11,7 +11,14 @@ export function SettingsFrame({
   action?: ReactNode;
   children: ReactNode;
 }) {
-  const normalized = tab === "speech" || tab === "image" || tab === "embeddings" ? "model" : tab;
+  const normalized =
+    tab === "speech" ||
+    tab === "audio" ||
+    tab === "image" ||
+    tab === "video" ||
+    tab === "embeddings"
+      ? "model"
+      : tab;
   const label = TABS.find(([key]) => key === normalized)?.[1] ?? "";
   const heading = useId();
   return (

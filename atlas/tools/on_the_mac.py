@@ -36,6 +36,7 @@ async def ask_mac(
     within_s: float,
     device_id: str | None = None,
     changes: bool = True,
+    any_switch: bool = False,
 ) -> DeviceAnswer | str:
     """The answer of the Mac with `connector` switched on that the user used last (only the one
     `device_id` names, when given), or a tool error saying why there is none: none reachable, it
@@ -57,6 +58,7 @@ async def ask_mac(
             stopped=context.run_state.stopped,
             device_id=context.action.reviewed_device_id or device_id,
             changes=changes,
+            any_switch=any_switch,
         )
     except Refused as refused:
         if pointer := refused_there(params):

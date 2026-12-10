@@ -230,13 +230,14 @@ const ALL_FOLDERS_ON = [
 ];
 
 describe("the apps on this Mac", () => {
-  it("lists Apple Notes, iMessage, Files, Commands, Apps, Contacts and Mail, switched off until the user switches them on", async () => {
+  it("lists Apple Notes, iMessage, Files, Commands, Apps, Full-screen control, Contacts and Mail, switched off until the user switches them on", async () => {
     expect(await mac().connectors.read()).toEqual([
       { connector: "apple_notes", on: false, needsPermission: false },
       { connector: "imessage", on: false, needsPermission: false },
       { connector: "mac_files", on: false, needsPermission: false, folders: ALL_FOLDERS_ON },
       { connector: "mac_commands", on: false, needsPermission: false },
       { connector: "mac_apps", on: false, needsPermission: false },
+      { connector: "mac_screen_control", on: false, needsPermission: false },
       { connector: "mac_contacts", on: false, needsPermission: false },
       { connector: "apple_mail", on: false, needsPermission: false },
     ]);
@@ -361,27 +362,56 @@ describe("the apps on this Mac", () => {
     expect(ports.switched).toHaveBeenCalledTimes(2);
   });
 
-  it("Linux has Commands, with no permission to grant", async () => {
-    const { ports, opened } = mac();
+  it("Linux has Commands, Apps and Full-screen control, probing helper availability without opening macOS settings", async () => {
+    const { ports, opened } = mac("allowed", "allowed", "allowed");
     const linux = createMacConnectors({ ...ports, platform: "linux" });
 
     expect(await linux.read()).toEqual([
       { connector: "mac_commands", on: false, needsPermission: false },
+      { connector: "mac_apps", on: false, needsPermission: false },
+      { connector: "mac_screen_control", on: false, needsPermission: false },
     ]);
-    expect(await linux.switchOn("mac_commands")).toEqual([
-      { connector: "mac_commands", on: true, needsPermission: false },
-    ]);
+    expect(
+      (await linux.switchOn("mac_commands")).find((s) => s.connector === "mac_commands"),
+    ).toEqual({ connector: "mac_commands", on: true, needsPermission: false });
+    expect((await linux.switchOn("mac_apps")).find((s) => s.connector === "mac_apps")).toEqual({
+      connector: "mac_apps",
+      on: true,
+      needsPermission: false,
+    });
     expect(ports.fullDiskAccess).not.toHaveBeenCalled();
+    expect(ports.appsAccess).toHaveBeenCalled();
     expect(opened).toEqual([]);
   });
 
-  it("Windows has Commands and Apps, with no permission to grant", async () => {
+  it("on Linux, Apps marks needsPermission when X11/AT-SPI2 is unavailable and opens no macOS URL", async () => {
+    const { ports, opened } = mac("allowed", "allowed", "needs_permission");
+    const linux = createMacConnectors({ ...ports, platform: "linux" });
+
+    expect((await linux.switchOn("mac_apps")).find((s) => s.connector === "mac_apps")).toEqual({
+      connector: "mac_apps",
+      on: true,
+      needsPermission: true,
+    });
+    await linux.openSettings("mac_apps");
+    expect(opened).toEqual([]);
+
+    vi.mocked(ports.appsAccess).mockResolvedValue("allowed");
+    expect((await linux.read()).find((s) => s.connector === "mac_apps")).toEqual({
+      connector: "mac_apps",
+      on: true,
+      needsPermission: false,
+    });
+  });
+
+  it("Windows has Commands, Apps and Full-screen control, with no permission to grant", async () => {
     const { ports, opened } = mac();
     const windows = createMacConnectors({ ...ports, platform: "win32" });
 
     expect((await windows.read()).map((state) => state.connector)).toEqual([
       "mac_commands",
       "mac_apps",
+      "mac_screen_control",
     ]);
     expect(
       (await windows.switchOn("mac_commands")).find((s) => s.connector === "mac_commands"),

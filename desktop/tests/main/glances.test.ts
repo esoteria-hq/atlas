@@ -328,5 +328,35 @@ describe("the Glance watcher", () => {
 
       expect(kept).toHaveLength(MOST_PAGES + 2);
     });
+
+    it("normalizes leading and inbox unread badge counts so badge flips still deduplicate", async () => {
+      helper.front = page({ app: "Slack", title: "(3) Slack", url: undefined });
+      await running();
+      expect(kept).toHaveLength(1);
+
+      helper.front = page({ app: "Slack", title: "(12) Slack", url: undefined });
+      await moveAndPause({ event: "focus.title", pid: 41, title: "(12) Slack" });
+      expect(kept).toHaveLength(1);
+
+      helper.front = page({ app: "Dia", title: "[4] Inbox", url: "https://mail.example.com" });
+      await moveAndPause({ event: "click" });
+      helper.front = page({ app: "Dia", title: "[99+] Inbox", url: "https://mail.example.com" });
+      await moveAndPause({ event: "click" });
+      expect(kept).toHaveLength(2);
+
+      helper.front = page({
+        app: "Dia",
+        title: "Inbox (2) - user@acme.com - Mail",
+        url: "https://webmail.example.com",
+      });
+      await moveAndPause({ event: "click" });
+      helper.front = page({
+        app: "Dia",
+        title: "Inbox (8) - user@acme.com - Mail",
+        url: "https://webmail.example.com",
+      });
+      await moveAndPause({ event: "click" });
+      expect(kept).toHaveLength(3);
+    });
   });
 });

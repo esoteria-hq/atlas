@@ -256,6 +256,8 @@ def test_resume_attaches_this_client_and_returns_the_run_going_as_of_the_latest_
         },
         "epoch": while_running["epoch"],
         "latest_seq": 1,
+        "status_line": None,
+        "on_cloud_computer": False,
     }
     assert [(event["seq"], event["type"]) for event in seen_by_other] == [
         (2, "message.delta"),
@@ -267,6 +269,8 @@ def test_resume_attaches_this_client_and_returns_the_run_going_as_of_the_latest_
         "inflight": None,
         "epoch": while_running["epoch"],
         "latest_seq": 3,
+        "status_line": None,
+        "on_cloud_computer": False,
     }
 
 

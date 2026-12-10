@@ -454,3 +454,40 @@ def test_check_key_hears_the_sample_and_says_how_it_went(
     with wave.open(io.BytesIO(sample)) as clip:
         assert (clip.getframerate(), clip.getnchannels(), clip.getsampwidth()) == (16_000, 1, 2)
         assert 4 < clip.getnframes() / 16_000 < 6
+
+
+@pytest.mark.parametrize(
+    ("audio", "expected_mime", "expected_ext"),
+    [
+        (b"ID3\x04\x00\x00\x00\x00\x00\x00mp3", "audio/mpeg", ".mp3"),
+        (b"OggS\x00\x02opus", "audio/ogg", ".ogg"),
+    ],
+    ids=["mp3", "ogg"],
+)
+@pytest.mark.parametrize("provider", PROVIDERS, ids=lambda case: case.model.provider.id)
+def test_hear_sends_compressed_media_type_and_extension(
+    provider: Provider, audio: bytes, expected_mime: str, expected_ext: str
+) -> None:
+    http, seen = _answering(lambda _: httpx.Response(200, json=provider.said))
+
+    heard = asyncio.run(hear(provider.model, KEY, audio, language="en", http=http))
+
+    assert heard == provider.heard
+    (request,) = seen
+    sent = provider.sent(request)
+    assert sent.audio == (expected_mime, audio)
+    if provider.model.provider.id not in ("deepgram", "gemini"):
+        assert f'filename="speech{expected_ext}"'.encode() in request.content
+
+
+def test_hear_does_not_allocate_extra_client_when_http_is_supplied(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    http, _ = _answering(lambda _: httpx.Response(200, json={"text": "ok"}))
+
+    def forbid(*_args: object, **_kwargs: object) -> httpx.AsyncClient:
+        raise AssertionError("httpx.AsyncClient should not be created when http is supplied")
+
+    monkeypatch.setattr(httpx, "AsyncClient", forbid)
+
+    assert asyncio.run(hear(speech_models.OPENAI_TRANSCRIBE, KEY, WAV, http=http)) == "ok"

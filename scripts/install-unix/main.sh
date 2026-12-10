@@ -11,7 +11,8 @@ Installs Atlas's engine on this computer and keeps it running.
 
   install.sh [--from <git address or folder>] [--ref <branch, tag or commit>] [--port <n>]
              [--cloud-computer docker] [--no-browser | --browser] [--listen <address> | --no-listen]
-             [--keep-keychain-key] [--no-app] [--machine]
+             [--keep-keychain-key] [--update] [--no-app] [--machine]
+  install.sh --prewarm --ref <40-hex-commit> [--from <git address or folder>]
   install.sh --uninstall [--remove-data] [--machine]
 
   --from            where to get Atlas's code (default: https://github.com/esoteria-hq/atlas)
@@ -24,6 +25,8 @@ Installs Atlas's engine on this computer and keeps it running.
                     print the connect code they take (remembered; --no-listen undoes it)
   --keep-keychain-key  on a Mac over SSH whose login Keychain is locked during an update, keep
                        the existing Keychain Vault key without reading it now
+  --update          two-phase update that keeps the engine running while fetching and warming caches
+  --prewarm         fetch --ref and warm uv caches in the background without touching the running install
   --no-app          don't download the Atlas app (on a Mac or Linux)
   --machine         tab-separated progress lines, for a program to read
   --uninstall       remove the engine's service and code; your data stays
@@ -177,22 +180,28 @@ install() {
   code="$install_dir/code"
   client="$atlas_home/client.json"
 
-  get_uv
-  get_code
-  get_packages
-  get_canvas_compiler
-  get_browser_script_runtime
-  link_command
-  write_settings
-  set_up_profile
-  make_vault_key
-  keep_esoteria_apps
-  [ "$cloud_computer" = docker ] && run_cloud_computer
-  [ "$supervisor" = systemd ] && leave_processes
-  [ "$supervisor" = processes ] && leave_systemd_units
-  if [ "$browser" = yes ]; then run_atlas_chrome; else stop_atlas_chrome; fi
-  start_service
-  wait_for_engine
+  if [ "$update_mode" = yes ] && [ -d "$code/.git" ] &&
+    in_code rev-parse --verify HEAD >/dev/null 2>&1 &&
+    [ -x "$code/.venv/bin/atlas" ] && [ -x "$code/.venv/bin/python" ]; then
+    update_install
+  else
+    get_uv
+    get_code
+    get_packages
+    get_canvas_compiler
+    get_browser_script_runtime
+    link_command
+    write_settings
+    set_up_profile
+    make_vault_key
+    keep_esoteria_apps
+    [ "$cloud_computer" = docker ] && run_cloud_computer
+    [ "$supervisor" = systemd ] && leave_processes
+    [ "$supervisor" = processes ] && leave_systemd_units
+    if [ "$browser" = yes ]; then run_atlas_chrome; else stop_atlas_chrome; fi
+    start_service
+    wait_for_engine
+  fi
   if [ -n "$listen" ]; then
     say_note "The engine answers on $listen:$port, and on this computer at 127.0.0.1:$port."
   else
@@ -208,7 +217,7 @@ install() {
   elif ! headless_linux; then
     get_linux_app
   fi
-  next_steps
+  [ "$update_mode" = yes ] || next_steps
   show_connect_code
   release_lock
   if [ -n "$cloud_failed" ]; then
@@ -217,6 +226,121 @@ install() {
   fi
   [ -n "$chrome_failed" ] && exit_chrome_failed
   [ -n "$machine" ] && printf 'done\thttp://127.0.0.1:%s\n' "$port"
+  exit 0
+}
+
+update_install() {
+  atlas="$code/.venv/bin/atlas"
+  python="$code/.venv/bin/python"
+  get_uv
+  say_step code "Updating Atlas's code from $source"
+  prev_head=$(in_code rev-parse HEAD)
+  fetch_code
+  if [ "$(cat "$install_dir/.prewarmed" 2>/dev/null || true)" != "$target_commit" ]; then
+    warm_uv_cache "$prev_head" "$target_commit" || true
+  fi
+  if chrome_unchanged; then chrome_changed=no; else chrome_changed=yes; fi
+  canvas_changed=yes
+  if ! in_code cat-file -e "$target_commit:desktop/bun.lock" 2>/dev/null; then
+    canvas_changed=no
+  elif in_code diff --quiet "$prev_head" "$target_commit" -- desktop/bun.lock 2>/dev/null &&
+    [ -f "$code/desktop/node_modules/typescript/package.json" ] &&
+    [ -f "$code/desktop/node_modules/@types/react/package.json" ] &&
+    [ -f "$code/desktop/node_modules/csstype/package.json" ]; then
+    canvas_changed=no
+  fi
+  playwright_changed=yes
+  if ! in_code cat-file -e "$target_commit:cloud_computer/run_code/package-lock.json" 2>/dev/null; then
+    playwright_changed=no
+  elif in_code diff --quiet "$prev_head" "$target_commit" -- cloud_computer/run_code/package-lock.json 2>/dev/null &&
+    [ -f "$code/cloud_computer/run_code/node_modules/playwright-core/package.json" ]; then
+    playwright_changed=no
+  fi
+  set_up_profile
+  make_vault_key
+  keep_esoteria_apps
+  link_command
+  write_settings
+  [ "$supervisor" = systemd ] && leave_processes
+  [ "$supervisor" = processes ] && leave_systemd_units
+
+  stop_engine_service
+  update_rollback_armed=yes
+  checkout_code
+  sync_packages_update
+  [ "$cloud_computer" = docker ] && run_cloud_computer
+  [ "$canvas_changed" = yes ] && get_canvas_compiler
+  [ "$playwright_changed" = yes ] && get_browser_script_runtime
+  if [ "$browser" = yes ]; then
+    [ "$chrome_changed" = yes ] && run_atlas_chrome
+  else
+    stop_atlas_chrome
+  fi
+  start_service
+  wait_for_engine
+  update_rollback_armed=""
+}
+
+rollback_update() {
+  [ -n "${prev_head:-}" ] || return 0
+  quietly in_code checkout -q --force --detach "$prev_head" || true
+  (cd "$code" && quietly uv_env sync --offline --locked --no-dev --extra claude \
+    --no-binary-package claude-agent-sdk --color never) || true
+  atlas="$code/.venv/bin/atlas"
+  python="$code/.venv/bin/python"
+  restart_engine_best_effort || true
+}
+
+cleanup_prewarm() {
+  rm -rf "${prewarm_scratch:-}"
+  rmdir "$install_dir/.prewarm" 2>/dev/null || true
+  release_prewarm_lock
+}
+
+prewarm() {
+  code="$install_dir/code"
+  if [ ! -f "$install_dir/.atlas-install" ] || [ ! -d "$code/.git" ]; then
+    exit 0
+  fi
+  check_programs git curl tar
+  read_settings
+  if [ -n "$from" ]; then
+    source=$from
+    case "$source" in *://* | *@*:*) ;; *) [ -d "$source" ] && source=$(absolute_dir "$source") ;; esac
+  else
+    source=${saved_source:-$DEFAULT_SOURCE}
+  fi
+  ref=$ref_flag
+  browser=${browser_flag:-${saved_browser:-yes}}
+  if [ -f "$install_dir/.prewarmed" ] && [ "$(cat "$install_dir/.prewarmed" 2>/dev/null)" = "$ref" ] &&
+    in_code cat-file -e "$ref^{commit}" 2>/dev/null; then
+    exit 0
+  fi
+  take_prewarm_lock || exit 0
+  prewarm_scratch=""
+  trap 'cleanup_prewarm' EXIT
+  trap 'cleanup_prewarm; exit 143' INT TERM
+  if [ -f "$install_dir/.prewarmed" ] && [ "$(cat "$install_dir/.prewarmed" 2>/dev/null)" = "$ref" ] &&
+    in_code cat-file -e "$ref^{commit}" 2>/dev/null; then
+    exit 0
+  fi
+  log="$install_dir/prewarm.log"
+  : >"$log"
+  get_uv
+  if in_code remote get-url origin >/dev/null 2>&1; then
+    quietly in_code remote set-url origin "$source" || exit 1
+  else
+    quietly in_code remote add origin "$source" || exit 1
+  fi
+  if ! in_code cat-file -e "$ref^{commit}" 2>/dev/null; then
+    quietly in_code fetch --depth 1 origin "$ref" || exit 1
+  fi
+  current_head=$(in_code rev-parse --verify HEAD 2>/dev/null || true)
+  if ! warm_uv_cache "$current_head" "$ref"; then
+    exit 1
+  fi
+  printf '%s\n' "$ref" >"$install_dir/.prewarmed"
+  release_prewarm_lock
   exit 0
 }
 
@@ -287,6 +411,7 @@ main() {
   listen_flag=""
   listen_given=""
   keep_keychain_key=""
+  update_mode=""
   mode=install
   remove_data=""
   while [ $# -gt 0 ]; do
@@ -307,6 +432,8 @@ main() {
       --browser) browser_flag=yes; shift ;;
       --no-listen) listen_given=no; shift ;;
       --keep-keychain-key) keep_keychain_key=yes; shift ;;
+      --update) update_mode=yes; shift ;;
+      --prewarm) mode=prewarm; shift ;;
       --machine) machine=yes; shift ;;
       --uninstall) mode=uninstall; shift ;;
       --remove-data) remove_data=yes; shift ;;
@@ -314,6 +441,10 @@ main() {
       *) printf 'Atlas install: %s is not a flag it knows.\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
   done
+  if [ "$mode" = prewarm ] && ! is_commit_sha "$ref_flag"; then
+    printf 'Atlas install: --prewarm requires --ref with a 40-character commit SHA.\n' >&2
+    exit 2
+  fi
   case "$port_flag" in "" | [1-9] | [1-9][0-9] | [1-9][0-9][0-9] | [1-9][0-9][0-9][0-9] | [1-9][0-9][0-9][0-9][0-9]) ;;
     *) printf 'Atlas install: --port takes a number.\n' >&2; exit 2 ;;
   esac
@@ -352,5 +483,11 @@ main() {
   new_terminal=""
   supervisor=""
   detect_system
-  if [ "$mode" = uninstall ]; then uninstall; else install; fi
+  if [ "$mode" = uninstall ]; then
+    uninstall
+  elif [ "$mode" = prewarm ]; then
+    prewarm
+  else
+    install
+  fi
 }

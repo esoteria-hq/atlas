@@ -133,3 +133,213 @@ def test_windows_installer_supports_at_boot_s4u_admin_helper() -> None:
     assert '"noatboot"' in main
     assert "at_boot" in profile
     assert "if ($script:Machine) { $script:SavedRef }" in profile
+
+
+def test_windows_installer_supports_prewarm_and_update_flags() -> None:
+    main = (PARTS_DIR / "main.ps1").read_text(encoding="ascii")
+
+    assert '"prewarm"' in main
+    assert '"update"' in main
+    assert "$script:Prewarm" in main
+    assert "$script:Update" in main
+    assert "-Prewarm" in main
+    assert "-Update" in main
+    assert "^[0-9a-f]{40}\\z" in main
+    assert "Invoke-Prewarm" in main
+
+
+def test_windows_installer_prewarm_lock_is_separate_and_preempted_by_take_lock() -> None:
+    system = (PARTS_DIR / "system.ps1").read_text(encoding="ascii")
+    main = (PARTS_DIR / "main.ps1").read_text(encoding="ascii")
+
+    assert "function Take-PrewarmLock" in system
+    assert "function Release-PrewarmLock" in system
+    assert "function Stop-Prewarm" in system
+    assert "function Get-LockPid" in system
+    assert "Start-Sleep -Milliseconds 100" in system
+    assert ".prewarm.lock" in system
+    assert ".prewarm" in system
+    assert 'Invoke-Program "taskkill.exe" @("/T", "/F", "/PID"' in system
+    assert r"code\.git\index.lock" in system
+    take_lock_start = system.index("function Take-Lock")
+    take_lock_end = system.index("function Release-Lock")
+    take_lock_body = system[take_lock_start:take_lock_end]
+    assert take_lock_body.index("\\.lock") < take_lock_body.index("Stop-Prewarm")
+    prewarm_lock_start = system.index("function Take-PrewarmLock")
+    prewarm_lock_end = system.index("function Release-PrewarmLock")
+    prewarm_lock_body = system[prewarm_lock_start:prewarm_lock_end]
+    assert prewarm_lock_body.count("Test-InstallLockActive") == 2
+    assert "Release-PrewarmLock" in prewarm_lock_body
+    assert "Release-PrewarmLock" in main
+
+
+def test_windows_installer_decouples_chrome_task_deterministic_xml_and_fast_polling() -> None:
+    tasks = (PARTS_DIR / "tasks.ps1").read_text(encoding="ascii")
+    chrome = (PARTS_DIR / "chrome.ps1").read_text(encoding="ascii")
+
+    assert r"cloud_computer\.venv\Scripts\pythonw.exe" in tasks
+    assert "<StartBoundary>2026-01-01T00:00:00</StartBoundary>" in tasks
+    assert "<Interval>PT1M</Interval>" in tasks
+    assert "Get-Date" not in tasks
+    assert "function Get-TaskXml" in tasks
+    assert "function Test-TaskXmlUnchanged" in tasks
+    assert '"/Change", "/TN", $name, "/ENABLE"' in tasks
+    assert "function Stop-EngineTask" in tasks
+    assert "function Get-EngineProcesses" in tasks
+    assert r'"$($script:Code)\.venv\"' in tasks
+    engine_procs = tasks[
+        tasks.index("function Get-EngineProcesses") : tasks.index("function Stop-EngineTask")
+    ]
+    assert "Get-CimInstance Win32_Process" in engine_procs
+    assert "$_.ProcessId -eq $PID" in engine_procs
+    assert '"cloud_computer"' in engine_procs
+    assert '"atlas-chrome"' in engine_procs
+    wait_engine = tasks[
+        tasks.index("function Wait-EngineStopped") : tasks.index("function Stop-Tasks")
+    ]
+    assert "$process.ProcessId" in wait_engine
+    assert "$process.ExecutablePath" in wait_engine
+    assert "Start-Sleep -Milliseconds 150" in tasks
+    assert "Start-Sleep -Milliseconds 150" in chrome
+    assert "Start-Sleep 1" not in tasks
+    assert "Start-Sleep 1" not in chrome
+
+
+def test_windows_installer_uses_bundled_mingit_for_incremental_updates_and_prewarm() -> None:
+    code = (PARTS_DIR / "code.ps1").read_text(encoding="ascii")
+    main = (PARTS_DIR / "main.ps1").read_text(encoding="ascii")
+
+    assert "function Get-BundledGit" in code
+    assert r"git\$GitVersion\cmd\git.exe" in code
+    assert '"-c", "core.hooksPath=/dev/null"' in code
+    assert "function Initialize-CodeGitHead" in code
+    assert '"reset", "--mixed", "-q"' in code
+    assert '"init", "-q"' in code
+    assert '"cat-file", "-e"' in code
+    assert "^{commit}" in code
+    assert '"fetch", "--depth", "1", "origin"' in code
+    assert '"checkout", "-q", "--force", "--detach"' in code
+    assert '"--offline"' in code
+    assert "function Invoke-Prewarm" in main
+    assert "function Invoke-PrewarmProject" in main
+    prewarm_body = main[
+        main.index("function Invoke-Prewarm {") : main.index("function Restore-PreviousVersion")
+    ]
+    assert "Stop-Install 1" in prewarm_body
+    assert '"cloud_computer"' in prewarm_body
+    assert ".atlas-install" in main
+    assert ".prewarmed" in main
+    assert r".prewarm\$PID" in main
+    assert "--no-install-project" in main
+    assert "UV_PROJECT_ENVIRONMENT" in code
+
+
+def test_windows_installer_smart_skips_and_phase2_rollback() -> None:
+    code = (PARTS_DIR / "code.ps1").read_text(encoding="ascii")
+    chrome = (PARTS_DIR / "chrome.ps1").read_text(encoding="ascii")
+    profile = (PARTS_DIR / "profile.ps1").read_text(encoding="ascii")
+    main = (PARTS_DIR / "main.ps1").read_text(encoding="ascii")
+
+    assert "function Test-CanSkipChrome" in chrome
+    assert '"diff", "--quiet"' in chrome
+    assert '"cloud_computer"' in chrome
+    assert '"scripts/install-windows/chrome.ps1"' in chrome
+    assert "config.yaml" in chrome
+    assert "atlas_chrome:" in chrome
+    assert "Test-TaskXmlUnchanged" in chrome
+    update_fn = code[code.index("function Update-CodeWithGit") :]
+    assert update_fn.index("Test-CanSkipChrome") < update_fn.index("Stop-EngineTask")
+    assert "if (-not $script:SkipChrome) { Start-AtlasChrome }" in main
+    get_chrome = chrome[
+        chrome.index("function Get-Chrome") : chrome.index("function Get-ChromeForTesting")
+    ]
+    assert "Get-ChromeAt" in get_chrome
+    assert '"ours"' in get_chrome
+    assert "Test-SamePath" in get_chrome
+    set_up = profile[
+        profile.index("function Set-UpProfile") : profile.index("function New-VaultKey")
+    ]
+    assert "$script:Update" in set_up
+    assert "Seal-PrivatePath" in set_up
+    assert "if (-not $script:Update) { Show-NextSteps }" in main
+    assert "function Restore-PreviousVersion" in main
+    rollback = main[
+        main.index("function Restore-PreviousVersion") : main.index("function Install-Atlas")
+    ]
+    assert rollback.index("Stop-EngineTask") < rollback.index(
+        '"checkout", "-q", "--force", "--detach", $script:PrevHead'
+    )
+    assert '"--offline"' in rollback
+    assert "Start-Engine" in rollback
+    assert "$script:EndCode = $savedCode" in rollback
+
+
+def test_windows_installer_files_avoid_ps7_only_syntax_and_bad_interpolation() -> None:
+    import re
+
+    ps_scopes = {"env", "script", "global", "local", "private", "using"}
+    bad_scope_re = re.compile(r"(?<!`)\$([A-Za-z_][A-Za-z0-9_]*):(?=[A-Za-z_])")
+
+    for path in [INSTALL_PS1, *sorted(PARTS_DIR.glob("*.ps1"))]:
+        text = path.read_text(encoding="ascii")
+        lines = text.splitlines()
+        in_here_dq = False
+        in_here_sq = False
+        brace_depth = 0
+        for lineno, line in enumerate(lines, 1):
+            stripped = line.strip()
+            if in_here_dq:
+                if line.startswith('"@'):
+                    in_here_dq = False
+                continue
+            if in_here_sq:
+                if line.startswith("'@"):
+                    in_here_sq = False
+                continue
+            if stripped.endswith('@"'):
+                in_here_dq = True
+                continue
+            if stripped.endswith("@'"):
+                in_here_sq = True
+                continue
+            if stripped.startswith("#"):
+                continue
+
+            code_only = re.sub(r"'([^']|'')*'", "''", line)
+            code_only = re.sub(r'"([^"`]|`.)*"', '""', code_only)
+            code_only = code_only.split("#", 1)[0]
+
+            assert "&&" not in code_only, f"{path.name}:{lineno} uses PS7-only &&"
+            assert "||" not in code_only, f"{path.name}:{lineno} uses PS7-only ||"
+            assert "??" not in code_only, f"{path.name}:{lineno} uses PS7-only ??"
+            brace_depth += code_only.count("{") - code_only.count("}")
+            assert brace_depth >= 0, f"{path.name}:{lineno} has unmatched closing brace"
+
+            # Inside double-quoted strings, $var:name fails in PS 5.1 unless var is a valid scope.
+            for dq in re.finditer(r'"((?:[^"`]|`.)*)"', line):
+                for match in bad_scope_re.finditer(dq.group(1)):
+                    scope = match.group(1).lower()
+                    assert scope in ps_scopes, (
+                        f"{path.name}:{lineno} interpolates ${match.group(1)}: without $()"
+                    )
+        assert not in_here_dq and not in_here_sq, f"{path.name} has unclosed here-string"
+        assert brace_depth == 0, f"{path.name} has unclosed braces ({brace_depth})"
+
+
+def test_initialize_code_git_head_refreshes_existing_git_after_mirror() -> None:
+    import re
+
+    src = (PARTS_DIR / "code.ps1").read_text(encoding="utf-8")
+    match = re.search(
+        r"function Initialize-CodeGitHead\b.*?\n\}",
+        src,
+        re.DOTALL,
+    )
+    assert match is not None
+    body = match.group(0)
+    assert "rev-parse" not in body, (
+        "Initialize-CodeGitHead must not skip refreshing an existing .git"
+    )
+    assert "Fetch-CodeCommit" in body
+    assert '"reset", "--mixed"' in body
+    assert 'Remove-Folder "$Code\\.git"' in body

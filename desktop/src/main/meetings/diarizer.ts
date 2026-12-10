@@ -6,11 +6,11 @@
 import { execFile } from "node:child_process";
 import { helperEnvironment } from "../helper/unpacking";
 import { createHash } from "node:crypto";
-import { createWriteStream, existsSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, statSync } from "node:fs";
 import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { Readable, Transform } from "node:stream";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { SpeakerTurn } from "../../contract/generated";
 import { isRecord } from "../../shared/narrow";
@@ -124,48 +124,73 @@ export function ensureDiarizerModel(deps: DiarizerModelDeps = {}): Promise<strin
  *  for the 99 MB weight file on a slow line (~0.5 Mbit/s). */
 export const MODEL_FILE_TIMEOUT_MS = 30 * 60_000;
 
+async function sha256File(path: string): Promise<string> {
+  const hash = createHash("sha256");
+  await pipeline(createReadStream(path), hash);
+  return hash.digest("hex");
+}
+
+async function downloadFile(
+  fetchImpl: typeof fetch,
+  url: string,
+  file: ModelFile,
+  out: string,
+  timeoutMs: number,
+): Promise<void> {
+  await mkdir(dirname(out), { recursive: true });
+  let existing = await stat(out).then(
+    (s) => s.size,
+    () => 0,
+  );
+  if (existing === file.bytes) {
+    if ((await sha256File(out)) === file.sha256) return;
+    await rm(out, { force: true });
+    existing = 0;
+  } else if (existing > file.bytes) {
+    await rm(out, { force: true });
+    existing = 0;
+  }
+  // The signal also cuts the body stream, so a transfer that stalls mid-file fails too.
+  const headers: Record<string, string> = existing > 0 ? { Range: `bytes=${existing}-` } : {};
+  let res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+  if (res.status === 416 && existing > 0) {
+    await rm(out, { force: true });
+    existing = 0;
+    res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
+  }
+  if (!res.ok || !res.body) throw new Error(`${file.path}: HTTP ${res.status}`);
+  const range = res.headers.get("content-range");
+  const resuming =
+    existing > 0 && res.status === 206 && (!range || range.startsWith(`bytes ${existing}-`));
+  const flags = resuming ? "a" : "w";
+  await pipeline(Readable.fromWeb(res.body), createWriteStream(out, { flags }));
+  const finalSize = (await stat(out)).size;
+  if (finalSize !== file.bytes || (await sha256File(out)) !== file.sha256) {
+    await rm(out, { force: true });
+    throw new Error(`${file.path}: checksum mismatch`);
+  }
+}
+
 async function download(deps: DiarizerModelDeps): Promise<string> {
   const model = deps.model ?? DIARIZER_MODEL;
   const fetchImpl = deps.fetchImpl ?? fetch;
   const dir = diarizerModelDir(deps);
   const tmp = `${dir}.partial`;
-  await rm(tmp, { recursive: true, force: true });
-  try {
-    for (const file of model.files) {
-      // The signal also cuts the body stream, so a transfer that stalls mid-file fails too.
-      const res = await fetchImpl(
-        `https://huggingface.co/${model.repo}/resolve/${model.rev}/${file.path}`,
-        { signal: AbortSignal.timeout(deps.fileTimeoutMs ?? MODEL_FILE_TIMEOUT_MS) },
-      );
-      if (!res.ok || !res.body) throw new Error(`${file.path}: HTTP ${res.status}`);
-      const out = join(tmp, file.to);
-      await mkdir(dirname(out), { recursive: true });
-      const hash = createHash("sha256");
-      const tap = new Transform({
-        transform(chunk: Buffer, _enc, cb) {
-          hash.update(chunk);
-          cb(null, chunk);
-        },
-      });
-      await pipeline(Readable.fromWeb(res.body), tap, createWriteStream(out));
-      const got = hash.digest("hex");
-      if (got !== file.sha256 || (await stat(out)).size !== file.bytes)
-        throw new Error(`${file.path}: checksum mismatch`);
-    }
-    await writeFile(join(tmp, COMPLETE), `${model.rev}\n`);
-    await rm(dir, { recursive: true, force: true });
-    await rename(tmp, dir);
-    const models = dirname(dir);
-    for (const name of await readdir(models).catch(() => [] as string[])) {
-      if (name !== model.folder && name.startsWith(MODEL_FAMILY))
-        await rm(join(models, name), { recursive: true, force: true });
-    }
-    deps.log?.(`speaker model ready: ${dir}`);
-    return dir;
-  } catch (err) {
-    await rm(tmp, { recursive: true, force: true });
-    throw err;
+  const timeoutMs = deps.fileTimeoutMs ?? MODEL_FILE_TIMEOUT_MS;
+  for (const file of model.files) {
+    const url = `https://huggingface.co/${model.repo}/resolve/${model.rev}/${file.path}`;
+    await downloadFile(fetchImpl, url, file, join(tmp, file.to), timeoutMs);
   }
+  await writeFile(join(tmp, COMPLETE), `${model.rev}\n`);
+  await rm(dir, { recursive: true, force: true });
+  await rename(tmp, dir);
+  const models = dirname(dir);
+  for (const name of await readdir(models).catch(() => [] as string[])) {
+    if (name !== model.folder && name.startsWith(MODEL_FAMILY))
+      await rm(join(models, name), { recursive: true, force: true });
+  }
+  deps.log?.(`speaker model ready: ${dir}`);
+  return dir;
 }
 
 export type { SpeakerTurn };

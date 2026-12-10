@@ -129,4 +129,4 @@ def test_a_canvas_s_page_carries_its_pictures_inline(
 
     drawn = client.get(f"/canvases/{written['file']['id']}")
 
-    assert f'"chart": "data:image/png;base64,{data}"' in drawn.text
+    assert f'"chart":"data:image/png;base64,{data}"' in drawn.text

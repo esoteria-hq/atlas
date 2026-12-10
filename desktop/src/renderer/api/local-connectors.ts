@@ -105,6 +105,18 @@ export const MAC_APP_WORDS: Record<
     refused: "needs Accessibility and Screen Recording in System Settings",
     reopens: true,
   },
+  mac_screen_control: {
+    glyph: "computer",
+    name: "Full-screen control",
+    shelf: "chat",
+    what: "Your whole screen, when you approve a task in chat",
+    reads: "your active display, only while you approve a full-screen session in chat",
+    does: "Off by default. When you approve a session card in chat, Atlas takes over your cursor and focus on your active display to reach system menus, dialogs or drag across apps. An active border stays visible and you can stop immediately at any time with Cmd+Shift+Escape, by moving your mouse or pressing a key, or clicking Stop.",
+    needs:
+      "In System Settings, under Privacy & Security, turn on Atlas under Accessibility and under Screen Recording, then reopen Atlas.",
+    refused: "needs Accessibility and Screen Recording in System Settings",
+    reopens: true,
+  },
   mac_contacts: {
     glyph: "people",
     name: "Contacts",
@@ -145,11 +157,36 @@ const ON_WINDOWS: Partial<Record<MacConnector, { what: string; does: string }>> 
     what: "Any app on this PC, in the background",
     does: "When you ask in a chat, Atlas works in an app on this PC for you, such as Notepad, File Explorer or Excel, in the background: it doesn't take your screen or move your cursor. It stops and asks you before it deletes anything, messages anyone, pays, installs software or changes a setting, and it never types a password. It can't work in an app running as administrator.",
   },
+  mac_screen_control: {
+    what: "Your whole screen on this PC, when you approve a task in chat",
+    does: "Off by default. When you approve a session card in chat, Atlas takes over your cursor and focus on your active display to reach system menus, dialogs or drag across apps. An active border stays visible and you can stop immediately at any time with Ctrl+Shift+Escape, by moving your mouse or pressing a key, or clicking Stop.",
+  },
 };
 
-/** What a tile says on Linux, where Commands is the one app here. */
-const ON_LINUX: Partial<Record<MacConnector, { what: string; does: string }>> = {
+/** What a tile says on Linux, where Commands and Apps run on this computer. */
+const ON_LINUX: Partial<
+  Record<
+    MacConnector,
+    { what: string; does: string; needs?: string; refused?: string; reopens?: boolean }
+  >
+> = {
   mac_commands: commandsAsYou("this computer"),
+  mac_apps: {
+    what: "Any app on this computer, in the background",
+    does: "When you ask in a chat, Atlas works in an app on this computer for you, such as LibreOffice, Files or a browser, in the background: it doesn't take your screen or move your cursor. It stops and asks you before it deletes anything, messages anyone, pays, installs software or changes a setting, and it never types a password.",
+    needs:
+      "Atlas needs an X11 session with desktop accessibility (AT-SPI2) running to drive apps on this computer.",
+    refused: "needs X11 and desktop accessibility (AT-SPI2)",
+    reopens: false,
+  },
+  mac_screen_control: {
+    what: "Your whole screen on this computer, when you approve a task in chat",
+    does: "Off by default. When you approve a session card in chat, Atlas takes over your cursor and focus on your active display to reach system menus, dialogs or drag across apps. An active border stays visible and you can stop immediately at any time with Ctrl+Shift+Escape or by clicking Stop.",
+    needs:
+      "Atlas needs an X11 session with desktop accessibility (AT-SPI2) running for full-screen control on this computer.",
+    refused: "needs X11 and desktop accessibility (AT-SPI2)",
+    reopens: false,
+  },
 };
 
 /** What a public research source reads, where Atlas has words for it. */

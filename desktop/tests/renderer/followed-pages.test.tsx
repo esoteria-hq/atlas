@@ -224,3 +224,21 @@ it("reads the pages again when money changes, from an engine that doesn't follow
 
   await eventually(() => expect(reads(engine, "trail.list")).toBeGreaterThan(read));
 });
+
+it("does not refetch an unmounted followed page on pages.changed until the user opens it", async () => {
+  const engine = new FakeEngine();
+  engine.pages.follows = ["rolodex"];
+  await openMainWindow({ engine });
+  const user = userOnTheClock();
+  await railTo(user, "Rolodex");
+  await after(1_000);
+  await railTo(user, "Home");
+  const read = reads(engine, "rolodex.pages");
+
+  engine.pages.changed(["rolodex"]);
+  await after(1_000);
+  expect(reads(engine, "rolodex.pages")).toBe(read);
+
+  await railTo(user, "Rolodex");
+  await eventually(() => expect(reads(engine, "rolodex.pages")).toBe(read + 1));
+});

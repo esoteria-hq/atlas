@@ -10,6 +10,7 @@ import {
   type DeviceMethod,
   type DeviceRefusal,
   type DeviceResult,
+  type ScreenAbortReason,
 } from "../../contract/generated";
 import { isRecord, readJson } from "../../shared/narrow";
 import { lineRedials } from "../../shared/redial";
@@ -40,6 +41,8 @@ export interface LinePorts {
   ready?(): void;
   /** The engine kept how the coding job `jobId` ended. */
   codingJobHeard?(jobId: string): void;
+  /** The device line dropped or went to sleep. */
+  disconnected?(): void;
 }
 
 export interface DeviceLine {
@@ -50,6 +53,8 @@ export interface DeviceLine {
   active(): void;
   zoned(timezone: string): void;
   codingJobEnded(job: CodingJobOnTheMac): void;
+  /** Tell the engine that foreground full-screen control was aborted immediately. */
+  screenAborted(leaseId: string, reason: ScreenAbortReason): void;
   /** The computer is going to sleep: close the line now, so the engine lets this Mac go at once
    * rather than when its pings go unanswered, and dial nothing until the wake's `check`. */
   sleep(): void;
@@ -169,6 +174,7 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     clearTimeout(deadline);
     quiet = deadline = undefined;
     mine.close();
+    ports.disconnected?.();
     redials.after("failed");
   };
 
@@ -220,6 +226,7 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
     active: () => send({ type: "active" }),
     zoned: (timezone) => send({ type: "timezone", timezone }),
     codingJobEnded: (job) => send({ type: "coding_job_ended", job }),
+    screenAborted: (leaseId, reason) => send({ type: "screen.aborted", lease_id: leaseId, reason }),
     sleep: () => {
       if (stopped) return;
       asleep = true;
@@ -231,6 +238,7 @@ export function openDeviceLine(ports: LinePorts): DeviceLine {
       clearTimeout(deadline);
       quiet = deadline = undefined;
       mine?.close();
+      ports.disconnected?.();
     },
     check: () => {
       if (stopped) return;

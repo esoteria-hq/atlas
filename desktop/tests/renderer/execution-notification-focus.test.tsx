@@ -55,3 +55,51 @@ it.each(["Home", "Approvals", "Unfocused Home"])(
     });
   },
 );
+
+it("batches all claimed notification IDs into one notification.ack RPC", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const engine = new FakeEngine();
+  let claimed = false;
+  engine.handlers["notification.claim"] = (_params, { answer }) => {
+    if (claimed) return answer({ notifications: [] });
+    claimed = true;
+    answer({
+      notifications: [
+        {
+          id: "n-1",
+          task_id: "t-1",
+          kind: "approval",
+          heading: "First",
+          session_id: "s1",
+          card_id: "c1",
+          created_at: 1,
+        },
+        {
+          id: "n-2",
+          task_id: "t-2",
+          kind: "question",
+          heading: "Second",
+          session_id: "s2",
+          card_id: null,
+          created_at: 2,
+        },
+        {
+          id: "n-3",
+          task_id: "t-3",
+          kind: "message",
+          heading: "Third",
+          session_id: "s3",
+          card_id: null,
+          created_at: 3,
+        },
+      ],
+    });
+  };
+  await openMainWindow({ engine });
+  await act(() => vi.advanceTimersByTimeAsync(CLAIM_EVERY_MS));
+  await eventually(() => {
+    const acks = engine.requests.filter((request) => request.method === "notification.ack");
+    expect(acks).toHaveLength(1);
+    expect((acks[0]?.params as { ids?: string[] } | undefined)?.ids).toEqual(["n-1", "n-2", "n-3"]);
+  });
+});

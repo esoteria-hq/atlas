@@ -23,6 +23,8 @@ from atlas.api.contracts.compose import QuestionsAskedPayload
 from atlas.api.contracts.computer import ScreenRequestedPayload
 from atlas.api.contracts.connect_cards import ConnectCard, ConnectCardPayload
 from atlas.api.contracts.events import (
+    StatusLineClearedPayload,
+    StatusLineSetPayload,
     ToolWaitingPayload,
 )
 from atlas.api.contracts.info_cards import InfoCardsShownPayload
@@ -64,6 +66,7 @@ from atlas.harness.events import (
     ToolStart,
     ToolWaiting,
 )
+from atlas.harness.status_lines import StatusUpdate
 from atlas.pictures import Picture
 from atlas.store import event_numbers
 from atlas.store.event_numbers import Numbering, StoredEventNumbers
@@ -189,6 +192,8 @@ class LiveSession:
         self._control: RunControl | None = None
         self.arrival_order = asyncio.Lock()
         self._inflight: InflightReply | None = None
+        self._status_line: str | None = None
+        self._on_cloud_computer = False
         self._quiet = False
         self._streams_reply = False
         self._permission_waits: set[str] = set()
@@ -243,9 +248,24 @@ class LiveSession:
             parts=[part.model_copy() for part in inflight.parts],
             waiting=inflight.waiting,
             call_ids=list(inflight.call_ids),
-            status_line=inflight.status_line,
-            on_cloud_computer=inflight.on_cloud_computer,
+            status_line=self._status_line,
+            on_cloud_computer=self._on_cloud_computer,
         )
+
+    def seed_status_line(self, update: StatusUpdate | None) -> None:
+        if update is not None and update.text is not None and self._status_line is None:
+            self._status_line, self._on_cloud_computer = update.text, update.on_cloud_computer
+
+    def set_status_line(self, update: StatusUpdate) -> None:
+        if (update.text, update.on_cloud_computer) == (self._status_line, self._on_cloud_computer):
+            return
+        self._status_line, self._on_cloud_computer = update.text, update.on_cloud_computer
+        payload = (
+            StatusLineClearedPayload()
+            if update.text is None
+            else StatusLineSetPayload(text=update.text, on_cloud_computer=update.on_cloud_computer)
+        )
+        self.publish(payload)
 
     def start_run(self, prompt: str, run: Run) -> None:
         """Forward the run the user's `prompt` started to the attached clients. One at a time."""
@@ -728,6 +748,11 @@ class LiveSessions:
         `LiveSession.tell_turn` does; nothing when it isn't live here."""
         if (session := self._sessions.get(session_id)) is not None:
             session.tell_turn(fresh=fresh)
+
+    def set_status_line(self, session_id: str, update: StatusUpdate) -> None:
+        """Forward a `StatusUpdate` to `session_id` if currently live in this process."""
+        if (session := self.get(session_id)) is not None:
+            session.set_status_line(update)
 
     async def aclose(self) -> None:
         await asyncio.gather(*(session.aclose() for session in self._sessions.values()))

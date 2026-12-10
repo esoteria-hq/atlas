@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { WAIT_MEANINGS } from "../../contract/generated";
 import { answerOf, EngineClient, EngineError, NotSentError } from "../../shared/engine-client";
 import { type Connection, socketUrl } from "../connection";
+import { openDeflatedSocket } from "../ws-socket";
 import type { ComposeEngine } from "./controller";
 
 /** Compose's question tool, by its name now or, in a task stored before the rename, its old one. */
@@ -16,6 +17,7 @@ export function composeConnection(connection: () => Connection | null): EngineCl
       const server = connection();
       return server ? { url: socketUrl(server, "/ws"), token: server.token } : null;
     },
+    openSocket: openDeflatedSocket,
   });
   client.start();
   return client;

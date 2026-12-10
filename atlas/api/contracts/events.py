@@ -102,9 +102,10 @@ class MessageReactionPayload(BaseModel):
 
 class StatusLineSetPayload(BaseModel):
     """The Status line beside the orb now says `text`: what Atlas is doing in a few words, in the
-    third person ("is checking your calendar"), as its own SetStatus put it or else a fixed phrase
-    for the kind of step it runs ("is digging around"; never a tool's name). It stands until the
-    next one or status_line.cleared; a message the user sends into the run leaves it as it is.
+    third person ("is checking your calendar"), written automatically for the user's request and
+    current work (including live background helpers) or else a fixed phrase for the kind of step it
+    runs ("is digging around"; never a tool's name). It stands until the next one or
+    status_line.cleared; a message the user sends into the run keeps it until updated or cleared.
     `on_cloud_computer` says whether a step on the cloud computer runs
     now (Atlas's own screen step, or a hand-off to a helper there), whatever the words; sent again
     with the same words when only it changes. It lights the chat's Cloud computer entry."""

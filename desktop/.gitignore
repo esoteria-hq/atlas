@@ -8,3 +8,5 @@ web/.vite/
 native/mac/.build/
 native/windows/bin/
 native/windows/obj/
+native/linux/atlas-helper
+native/linux/build/

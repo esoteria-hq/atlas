@@ -39,6 +39,7 @@ _READ = (
     "id,internetMessageId,conversationId,subject,from,toRecipients,ccRecipients,"
     "receivedDateTime,body,hasAttachments,isDraft,internetMessageHeaders"
 )
+_REPLY = "id,subject,from,toRecipients,replyTo,receivedDateTime,isDraft"
 # Graph takes attachments of up to 3 MB in one request; larger ones go up through an upload
 # session, in pieces of under 4 MB each.
 _SIMPLE_ATTACHMENT = 3 * 1024 * 1024
@@ -157,15 +158,31 @@ async def reply_to(
     """How `account` answers the conversation's newest message sent (never the user's unsent
     draft): to whom as `answering` says; `in_reply_to` is that message's Graph id, which
     createReply answers."""
-    thread = await read_thread(http, access_token, conversation_id)
-    written = thread.sent() or thread.messages
+    params = {"$filter": f"conversationId eq '{conversation_id}'", "$select": _REPLY, "$top": 100}
+    found = await _get(http, access_token, "/me/messages", params)
+    messages: list[Json] = sorted(
+        found.get("value", []), key=lambda m: str(m.get("receivedDateTime", ""))
+    )
+    if not messages:
+        raise ProviderError("not_found", "Microsoft has no such conversation.")
+    written = [m for m in messages if not m.get("isDraft")] or messages
     last = written[-1]
-    to = answering([(each.sender, "", each.to) for each in written], account)
-    subject = thread.subject
+    to = answering(
+        [
+            (
+                _person(each.get("from")),
+                ", ".join(_person(r) for r in each.get("replyTo", [])),
+                ", ".join(_person(r) for r in each.get("toRecipients", [])),
+            )
+            for each in written
+        ],
+        account,
+    )
+    subject = str(messages[0].get("subject", ""))
     return ReplyTo(
         to=to,
         subject=subject if subject.lower().startswith(("re:", "re ")) else f"Re: {subject}",
-        in_reply_to=last.message_id,
+        in_reply_to=str(last["id"]),
         references="",
     )
 
@@ -189,7 +206,7 @@ async def attachment_info(
         http,
         access_token,
         f"/me/messages/{segment(message_id)}/attachments/{segment(attachment_id)}",
-        {},
+        {"$select": "id,name,size,contentType"},
     )
     return Attachment(
         name=str(found.get("name", "")),
@@ -268,12 +285,23 @@ async def create_draft(http: httpx.AsyncClient, access_token: str, email: Outgoi
         content["singleValueExtendedProperties"] = graph_stamps.stamped(email.stamp)
     if email.thread_id and email.in_reply_to:
         reply = await _call(
-            http, access_token, "POST", f"/me/messages/{segment(email.in_reply_to)}/createReply"
+            http,
+            access_token,
+            "POST",
+            f"/me/messages/{segment(email.in_reply_to)}/createReply?$select=id",
         )
         draft_id = str(reply["id"])
-        await _call(http, access_token, "PATCH", f"/me/messages/{segment(draft_id)}", content)
+        await _call(
+            http,
+            access_token,
+            "PATCH",
+            f"/me/messages/{segment(draft_id)}?$select=id",
+            content,
+        )
     else:
-        draft_id = str((await _call(http, access_token, "POST", "/me/messages", content))["id"])
+        draft_id = str(
+            (await _call(http, access_token, "POST", "/me/messages?$select=id", content))["id"]
+        )
     return draft_id
 
 
@@ -439,7 +467,11 @@ async def _get(
 
 
 async def _call(
-    http: httpx.AsyncClient, access_token: str, method: str, path: str, body: Json | None = None
+    http: httpx.AsyncClient,
+    access_token: str,
+    method: str,
+    path: str,
+    body: Json | None = None,
 ) -> Json:
     headers = {"Authorization": f"Bearer {access_token}", "Prefer": 'IdType="ImmutableId"'}
     response = await http.request(method, GRAPH + path, json=body, headers=headers)

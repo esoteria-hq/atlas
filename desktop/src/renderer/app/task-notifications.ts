@@ -36,6 +36,7 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
   const seen = new Set<string>();
   async function poll() {
     try {
+      if (engine.state !== "open") return;
       const device = await window.atlas.alerts.deviceId();
       const nav = navigator.$nav.get();
       const viewing = document.hasFocus() && nav.section === "session" ? nav.id : null;
@@ -49,6 +50,7 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
         viewing_person_id: document.hasFocus() && nav.section === "person" ? nav.id : null,
       });
       if (stopped) return;
+      const acked: string[] = [];
       for (const notice of notifications) {
         if (!seen.has(notice.id)) {
           const displayed = await window.atlas.alerts.show(notice);
@@ -61,8 +63,10 @@ export function taskNotifications(engine: EngineClient, navigator: Navigator): (
             });
           seen.add(notice.id);
         }
-        await engine.once("notification.ack", { device_id: device, ids: [notice.id] });
+        acked.push(notice.id);
       }
+      if (acked.length > 0 && !stopped)
+        await engine.once("notification.ack", { device_id: device, ids: acked });
     } catch {
       // The durable queue waits for the connection to return.
     } finally {

@@ -355,7 +355,7 @@ def test_the_website_frames_a_canvas_version_sealed_behind_the_user_s_sign_in(
     assert drawn.headers["cross-origin-embedder-policy"] == "require-corp"
     nonce = nonce_alone(drawn.text, policy)
     assert nonce is not None, policy
-    assert f'"nonce": "{nonce}"' in drawn.text, "the runtime marks the style it adds"
+    assert f'"nonce":"{nonce}"' in drawn.text, "the runtime marks the style it adds"
     again = client.get(f"/canvases/{file_id}")
     assert nonce_alone(again.text, again.headers["content-security-policy"]) not in (None, nonce)
     assert browser.get(f"/canvases/{file_id}").status_code == 401

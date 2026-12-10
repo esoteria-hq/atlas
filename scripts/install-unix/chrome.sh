@@ -5,6 +5,8 @@ CHROME_LABEL=ai.esoteria.atlas.chrome
 CHROME_UNIT="atlas-chrome.service"
 CHROME_PORT=8791
 CHROME_VERSION=158.0.8127.88
+chrome_unit_changed=""
+running_chrome=""
 
 # Atlas's Chrome
 # (docs/adr/2026-11-30-a-self-hosted-atlas-browses-in-its-own-chrome-on-the-users-computer.md):
@@ -81,7 +83,9 @@ installed_chrome_found() {
   for name in google-chrome-stable google-chrome chromium chromium-browser; do
     place=$(command -v "$name" 2>/dev/null) || continue
     snap_chrome "$place" && continue
-    chrome_starts "$place" || continue
+    if [ "$place" != "${running_chrome:-}" ]; then
+      chrome_starts "$place" || continue
+    fi
     chrome=$place
     return 0
   done
@@ -117,6 +121,13 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
 get_chrome() {
   chrome=""
   chrome_said=""
+  running_chrome=""
+  if [ "$os" != macos ] && [ -n "${chrome_port:-}" ]; then
+    serving=$(service_chrome)
+    if [ -n "$serving" ] && [ -x "$serving" ] && [ "$(chrome_at "$chrome_port")" = ours ]; then
+      running_chrome=$serving
+    fi
+  fi
   installed_chrome_found && return 0
   if in_container && sandbox_stopped_it; then
     chrome_problem=contained
@@ -141,6 +152,7 @@ get_chrome() {
   fi
   [ -x "$chrome" ] || fetch_chrome_for_testing || return 1
   [ "$os" = macos ] && return 0
+  [ "$chrome" = "${running_chrome:-}" ] && return 0
   chrome_starts "$chrome" && return 0
   if sandbox_stopped_it; then
     if in_container; then chrome_problem=contained; else chrome_problem=blocked; fi
@@ -189,8 +201,10 @@ chrome_command() {
 
 write_chrome_mac_service() {
   logs=$(mac_logs)
-  mkdir -p "$(dirname "$(chrome_plist)")" "$logs"
+  plist=$(chrome_plist)
+  mkdir -p "$(dirname "$plist")" "$logs"
   write_log_writer
+  plist_tmp="${plist}.tmp.$$"
   {
     cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -218,13 +232,15 @@ EOF
 </dict>
 </plist>
 EOF
-  } >"$(chrome_plist)"
+  } >"$plist_tmp"
+  commit_if_changed "$plist_tmp" "$plist"
 }
 
 # The display variables go in only when this login has them, so Take over can show a window.
 write_chrome_linux_unit() {
   unit=$(chrome_unit)
   mkdir -p "$(dirname "$unit")"
+  unit_tmp="${unit}.tmp.$$"
   {
     cat <<EOF
 # Atlas's Chrome for this user, written by scripts/install.sh: the cloud computer's own service,
@@ -249,7 +265,9 @@ UMask=0077
 [Install]
 WantedBy=default.target
 EOF
-  } >"$unit"
+  } >"$unit_tmp"
+  commit_if_changed "$unit_tmp" "$unit"
+  chrome_unit_changed=$file_changed
 }
 
 start_chrome_service() {
@@ -264,9 +282,11 @@ start_chrome_service() {
     quietly "$install_dir/atlas-service" start chrome
   else
     write_chrome_linux_unit
-    quietly systemctl --user daemon-reload &&
-      quietly systemctl --user enable "$CHROME_UNIT" &&
-      quietly systemctl --user restart "$CHROME_UNIT"
+    if [ "$chrome_unit_changed" = yes ]; then
+      quietly systemctl --user daemon-reload &&
+        quietly systemctl --user enable "$CHROME_UNIT" || return 1
+    fi
+    quietly systemctl --user restart "$CHROME_UNIT"
   fi
 }
 
@@ -318,11 +338,16 @@ choose_chrome_port() {
 # Up once this profile's own Atlas's Chrome answers on its port (chrome_at), so a program that
 # took the port first never passes for it.
 wait_for_chrome() {
+  wait_step=${ATLAS_INSTALL_WAIT_STEP:-0.15}
+  case "$wait_step" in
+    1) max_tries=30 ;;
+    *) max_tries=200 ;;
+  esac
   tries=0
-  while [ "$tries" -lt 30 ]; do
+  while [ "$tries" -lt "$max_tries" ]; do
     [ "$(chrome_at "$chrome_port")" = ours ] && return 0
     tries=$((tries + 1))
-    sleep 1
+    sleep "$wait_step"
   done
   if [ "$os" = macos ]; then
     tail -n 30 "$(mac_logs)/chrome.log" >>"$log" 2>&1
@@ -334,11 +359,41 @@ wait_for_chrome() {
   return 1
 }
 
+chrome_service_exists() {
+  if [ "$os" = macos ]; then
+    [ -f "$(chrome_plist)" ]
+  elif [ "$supervisor" = processes ]; then
+    [ -f "$install_dir/services/chrome" ]
+  else
+    [ -f "$(chrome_unit)" ]
+  fi
+}
+
+chrome_unchanged() {
+  [ "$browser" = yes ] || return 1
+  [ -n "${prev_head:-}" ] || return 1
+  [ -n "${chrome_port:-}" ] && [ "$chrome_port" != "$port" ] || return 1
+  in_code diff --quiet "$prev_head" "$target_commit" -- cloud_computer/ scripts/install-unix/chrome.sh 2>/dev/null || return 1
+  chrome_service_exists || return 1
+  serving=$(service_chrome)
+  [ -n "$serving" ] && [ -x "$serving" ] || return 1
+  [ "$(chrome_at "$chrome_port")" = ours ] || return 1
+  grep -Eq "^atlas_chrome:[[:space:]]*['\"]?http://127\.0\.0\.1:${chrome_port}['\"]?[[:space:]]*$" \
+    "$atlas_home/config.yaml" 2>/dev/null
+}
+
+sync_chrome_packages() {
+  if [ "${update_mode:-}" = yes ]; then
+    (cd "$code/cloud_computer" && quietly uv_env sync --offline --locked --no-dev) && return 0
+  fi
+  (cd "$code/cloud_computer" && quietly uv_env sync --locked --no-dev)
+}
+
 run_atlas_chrome() {
   say_step chrome "Setting up Atlas's own Chrome on this computer"
   choose_chrome_port
   write_settings
-  if (cd "$code/cloud_computer" && quietly uv_env sync --locked --no-dev) &&
+  if sync_chrome_packages &&
     [ -x "$code/cloud_computer/.venv/bin/cloud-computer" ] &&
     get_chrome &&
     (cd "$atlas_home" && quietly env ATLAS_HOME="$atlas_home" "$atlas" chrome set-up --port "$chrome_port") &&

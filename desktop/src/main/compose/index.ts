@@ -167,6 +167,7 @@ export function startCompose(shared: {
       clearInterval(checks);
       online.stop();
       shortcut.unregister();
+      beats.flush();
       client.close();
     },
   };

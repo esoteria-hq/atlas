@@ -98,6 +98,17 @@ class SessionResumeResult(BaseModel):
     inflight: InflightRun | None
     epoch: str
     latest_seq: int
+    status_line: str | None = Field(
+        default=None,
+        description=(
+            "What the Status line says now for this session, including while waiting on "
+            "background work; null when it says nothing."
+        ),
+    )
+    on_cloud_computer: bool = Field(
+        default=False,
+        description="Whether a step on the cloud computer runs now for this session.",
+    )
 
 
 class CanvasSelection(BaseModel):

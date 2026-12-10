@@ -36,6 +36,7 @@ export function appOf(card: ApprovalCard): string | undefined {
     case "skill.save":
     case "lessons.offer":
     case "mac_app.use":
+    case "screen_control.lease":
     case "tool.request":
       return undefined;
   }

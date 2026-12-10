@@ -31,6 +31,8 @@ class Efforts:
     background_run: Effort = "low"
     # Compose over the user's screen or Atlas window.
     compose: Effort = "low"
+    # Live chat status lines written by the side model.
+    status_line: Effort = "none"
 
 
 @dataclass(frozen=True)

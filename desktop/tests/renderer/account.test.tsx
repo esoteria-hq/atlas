@@ -486,6 +486,14 @@ describe("the rep's name and Account", () => {
       expect.stringContaining("Forget everything couldn't let this Mac's Glances go"),
     );
   });
+  it("coalesces concurrent user, devices, timeZone and mailAccount reads into one 'rep.get' RPC", async () => {
+    const engine = priya();
+    const { user } = await openMainWindow({ engine });
+    await railTo(user, "Settings");
+    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
+    await screen.findByRole("article", { name: "Studio" });
+    expect(engine.requests.filter((r) => r.method === "rep.get")).toHaveLength(1);
+  });
 });
 
 describe("the Atlas balance on Billing (balance.read)", () => {

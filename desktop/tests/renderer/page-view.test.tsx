@@ -139,6 +139,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
 });
@@ -220,15 +221,51 @@ describe("the page view", () => {
     expect(socket.sent).toEqual([example("the pane's size and a Mac's keys").message]);
   });
 
-  it("sends the view again on every resize, with a PC's keys off a Mac", async () => {
+  it("debounces small resizes and sends large jumps at once with a PC's keys off a Mac", async () => {
+    vi.useFakeTimers();
     window.atlas = { ...window.atlas, platform: "win32" };
     vi.stubGlobal("devicePixelRatio", 1.25);
     const { target, socket } = await opened();
+    const before = socket.sent.length;
+
+    target.getBoundingClientRect = () => box(0, 0, 780, 480);
+    for (const changed of resized) changed();
+    target.getBoundingClientRect = () => box(0, 0, 820, 510);
+    for (const changed of resized) changed();
+    expect(socket.sent).toHaveLength(before);
+
+    vi.advanceTimersByTime(120);
+    expect(socket.sent).toHaveLength(before + 1);
 
     target.getBoundingClientRect = () => box(0, 0, 1056, 660);
     for (const changed of resized) changed();
-
+    expect(socket.sent).toHaveLength(before + 2);
     expect(socket.sent.at(-1)).toEqual(example("a PC's pane at a fractional pixel ratio").message);
+  });
+
+  it("caps scale to maxScale when requested for inline previews", () => {
+    const target = document.createElement("div");
+    target.getBoundingClientRect = () => box(0, 0, 704, 440);
+    document.body.append(target);
+    openScreenView(target, "ws://engine/screen", ["atlas.ticket"], { maxScale: 1 });
+    const socket = StandInSocket.opened.at(-1) as StandInSocket;
+    socket.open();
+    expect(socket.sent.at(-1)).toMatchObject({ type: "view", width: 704, height: 440, scale: 1 });
+  });
+
+  it("throttles rapid mousemove bursts and delivers the final resting pointer position", async () => {
+    vi.useFakeTimers();
+    const { canvas, input, show } = await opened();
+    await show(1);
+
+    press(canvas, "mousemove", { clientX: 200, clientY: 300 });
+    press(canvas, "mousemove", { clientX: 220, clientY: 300 });
+    press(canvas, "mousemove", { clientX: 240, clientY: 300 });
+    expect(input()).toHaveLength(1);
+
+    vi.advanceTimersByTime(50);
+    expect(input()).toHaveLength(2);
+    expect(input().at(-1)).toMatchObject({ type: "pointer", action: "move" });
   });
 
   it("paints only the newest frame and aims a press at the frame on screen, letterboxed", async () => {

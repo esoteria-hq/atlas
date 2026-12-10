@@ -3,8 +3,12 @@
 // (docs/adr/2026-11-02-desktop-crash-reports-go-to-the-users-own-server.md).
 import { readdir, readFile, rm, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
+import { gzip as gzipCallback } from "node:zlib";
 import { clientHeaders } from "../shared/client-version";
 import type { Connection } from "./connection";
+
+const gzip = promisify(gzipCallback);
 
 /** The most the server takes (`atlas.api.desktop_crashes.MAX_CRASH_BYTES`). */
 export const MAX_CRASH_BYTES = 10 * 1024 * 1024;
@@ -37,10 +41,15 @@ export async function sendCrashReports({
     }
     let response: Response;
     try {
+      const compressed = await gzip(await readFile(report));
       response = await post(`${server.serverUrl}/client/crashes`, {
         method: "POST",
-        headers: { ...clientHeaders(server.token), "Content-Type": "application/octet-stream" },
-        body: await readFile(report),
+        headers: {
+          ...clientHeaders(server.token),
+          "Content-Type": "application/octet-stream",
+          "Content-Encoding": "gzip",
+        },
+        body: compressed,
         signal: AbortSignal.timeout(30_000),
       });
     } catch {

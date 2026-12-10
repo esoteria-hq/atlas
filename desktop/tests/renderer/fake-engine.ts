@@ -36,7 +36,9 @@ import { FakeAutoReview } from "./fake-auto-review";
 import { FakeCodingHarnesses } from "./fake-coding-harnesses";
 import { FakeAutoReviewNumbers } from "./fake-auto-review-numbers";
 import { FakePermissionLevels } from "./fake-permission-levels";
+import { FakeAudio } from "./fake-audio";
 import { FakeImage } from "./fake-image";
+import { FakeVideo } from "./fake-video";
 import { marksOf } from "./fake-task-reads";
 import { FakeLinkedIn } from "./fake-linkedin";
 import { FakeCardValues } from "./fake-card-value";
@@ -73,7 +75,7 @@ import { FakeStoredSessions, nextLooks, notFound } from "./fake-stored-sessions"
 import { FakeTextSends } from "./fake-text-sends";
 import { FakeBringing } from "./fake-bringing";
 import { NO_STARTERS } from "./fake-home-reads";
-import { FakeMoneyReads } from "./fake-money-reads";
+import { FakeMoneyReads, ZERO_COST } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
 import { briefHandlers } from "./fake-brief";
 import { type ScreenControl, screenHandlers } from "./fake-screen-handlers";
@@ -81,18 +83,11 @@ import { healthHandlers } from "./fake-health";
 import { MCP_HANDLERS } from "./fake-custom-mcp";
 import { pageHandlers } from "./fake-pages";
 import { documentHandlers } from "./fake-document-methods";
+import { createSessionRecord, type FakeSessionRecord, FakeStatusLines } from "./fake-status-lines";
 
 export { FakeRun };
 
-interface LiveSession {
-  seq: number;
-  run: FakeRun | null;
-  sockets: Set<FakeSocket>;
-  /** The latest events, kept for `session.events.since`. */
-  recent: SessionEvent[];
-  /** Every event numbered up to here may be gone from `recent`. */
-  droppedThrough: number;
-}
+type LiveSession = FakeSessionRecord<FakeSocket, SessionEvent>;
 
 export interface FakeEngineOptions {
   /** How many of a session's latest events it keeps for replay. */
@@ -101,6 +96,9 @@ export interface FakeEngineOptions {
 
 export class FakeEngine extends FakeWorkEngine {
   readonly documents = new Map<string, Document>();
+  private readonly statusLines = new FakeStatusLines((sid, ev, payload) =>
+    this.publish(sid, ev, payload),
+  );
   morningBrief = true;
   morningTime = "06:00";
   readonly teaching = new FakeTeaching((sessionId, words) => this.repReplied(sessionId, words));
@@ -205,8 +203,9 @@ export class FakeEngine extends FakeWorkEngine {
   readonly autoReviewNumbers = new FakeAutoReviewNumbers();
   /** Each connected account's actions and their levels, as its Manage page reads and saves them. */
   readonly permissionLevels = new FakePermissionLevels();
-  /** Settings › Image's providers, their keys and the one making pictures. */
   readonly image = new FakeImage();
+  readonly video = new FakeVideo();
+  readonly audio = new FakeAudio();
   /** Set to refuse every rating of a reply with this reason. */
   ratingRefusal: string | null = null;
   /** The tickets `screen.open` gave out, in order. */
@@ -476,6 +475,8 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.passkeys.handlers,
     ...this.permissionLevels.handlers,
     ...this.image.handlers,
+    ...this.video.handlers,
+    ...this.audio.handlers,
     ...this.calendar.handlers,
     ...this.pageAsks.handlers,
     ...this.revisions.handlers,
@@ -521,22 +522,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.sourceSetups.handlers,
     ...this.ownHandlers,
     "event.ingest": (_params, { answer }) => answer({ status: "started", task_id: null }),
-    "cost.read": (_params, { answer }) =>
-      answer({
-        model_billed_usd: 0,
-        paid_tools_estimated_usd: 0,
-        research_usage: [],
-        computer_estimated_usd: 0,
-        reserved_or_uncertain_usd: 0,
-        infrastructure_uncertain: true,
-        pricing_configured: false,
-        storage_month_estimated_usd: null,
-        server_month_estimated_usd: null,
-        input_tokens: 0,
-        cached_tokens: 0,
-        output_tokens: 0,
-        reasoning_tokens: 0,
-      }),
+    "cost.read": (_params, { answer }) => answer(ZERO_COST),
     "notification.claim": ({ viewing_session_id }, { answer }) =>
       answer({
         notifications: this.notices
@@ -587,6 +573,7 @@ export class FakeEngine extends FakeWorkEngine {
         inflight: run && run.snapshot(),
         epoch: this.epoch,
         latest_seq: session.seq,
+        ...this.statusLines.resumeFields(session_id, run),
       });
     },
     "session.events.since": ({ session_id, epoch, last_seen }, { socket, answer, refuse }) => {
@@ -771,6 +758,7 @@ export class FakeEngine extends FakeWorkEngine {
 
   restart(): void {
     this.sessions.clear();
+    this.statusLines.clear();
     this.requestKeys.restarted();
     this.restarts += 1;
     for (const socket of [...this.sockets]) socket.lose();
@@ -784,16 +772,15 @@ export class FakeEngine extends FakeWorkEngine {
 
   private knows = (sessionId: string) => this.sessions.has(sessionId) || this.stored.has(sessionId);
 
+  setStatusLine(sessionId: string, text: string | null, onCloudComputer = false): void {
+    this.liveSession(sessionId);
+    this.statusLines.set(sessionId, text, onCloudComputer);
+  }
+
   private liveSession(sessionId: string): LiveSession {
     const existing = this.sessions.get(sessionId);
     if (existing) return existing;
-    const created: LiveSession = {
-      seq: 0,
-      run: null,
-      sockets: new Set(),
-      recent: [],
-      droppedThrough: 0,
-    };
+    const created: LiveSession = createSessionRecord();
     this.sessions.set(sessionId, created);
     return created;
   }

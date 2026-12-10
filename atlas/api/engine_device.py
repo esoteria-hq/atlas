@@ -44,14 +44,18 @@ class EngineDevice:
         if not local_folders.owns_files_here(self._platform):
             listed = stored.listed(self._devices.database)
             a_mac = not listed or any(device.platform == "macos" for device in listed)
-            files_computer.engine_reads_on(
-                None,
-                beside_a_mac=a_mac,
-                mac_commands=a_mac
-                if config.has_cloud_computer()
-                else _a_mac_with(self._devices.database, "mac_commands"),
-                beside_a_windows_app=_a_windows_app(self._devices.database),
-                linux_commands=_a_linux_app_with_commands(self._devices.database),
+            files_computer.set_computers(
+                files_computer.FilesComputers(
+                    engine=None,
+                    mac=a_mac,
+                    commands=a_mac
+                    if config.has_cloud_computer()
+                    else _a_mac_with(self._devices.database, "mac_commands"),
+                    mac_app=a_mac,
+                    windows_app=_a_windows_app(self._devices.database),
+                    linux_commands=_a_linux_app_with_commands(self._devices.database),
+                    linux_app=_a_linux_app(self._devices.database),
+                )
             )
             return
         home = self._home or local_folders.home()
@@ -82,17 +86,28 @@ class EngineDevice:
             self._devices.switched(device, connectors, opened)
         database = self._devices.database
         kernel = platforms.release() if self._kernel is None else self._kernel
-        files_computer.engine_reads_on(
-            local_folders.computer_platform(self._platform, kernel),
-            beside_a_mac=_a_mac_with(database, "mac_files"),
-            mac_commands=_a_mac_with(database, "mac_commands"),
-            beside_a_windows_app=_a_windows_app(database),
-            linux_commands=_a_linux_app_with_commands(database),
+        files_computer.set_computers(
+            files_computer.FilesComputers(
+                engine=local_folders.computer_platform(self._platform, kernel),
+                mac=_a_mac_with(database, "mac_files"),
+                commands=_a_mac_with(database, "mac_commands"),
+                mac_app=_a_mac_app(database),
+                windows_app=_a_windows_app(database),
+                linux_commands=_a_linux_app_with_commands(database),
+                linux_app=_a_linux_app(database),
+            )
         )
 
 
 def _a_mac_with(database: sqlite3.Connection, connector: str) -> bool:
     return any(mac.platform == "macos" for mac in stored.with_connector(database, connector))
+
+
+def _a_mac_app(database: sqlite3.Connection) -> bool:
+    return any(
+        device.platform == "macos" and device.id != ENGINE_DEVICE_ID
+        for device in stored.listed(database)
+    )
 
 
 def _a_linux_app_with_commands(database: sqlite3.Connection) -> bool:
@@ -101,6 +116,13 @@ def _a_linux_app_with_commands(database: sqlite3.Connection) -> bool:
     return any(
         device.platform == "linux" and device.id != ENGINE_DEVICE_ID
         for device in stored.with_connector(database, "mac_commands")
+    )
+
+
+def _a_linux_app(database: sqlite3.Connection) -> bool:
+    return any(
+        device.platform == "linux" and device.id != ENGINE_DEVICE_ID
+        for device in stored.listed(database)
     )
 
 

@@ -66,14 +66,21 @@ export type SignInHere = "signed-in" | "unreachable" | "failed";
  * Atlas's own, for an account for Atlas alone (`model_key.use_subscription`'s `sign_in`). */
 export type { SignInFolder } from "../contract/generated";
 
+/** Whether a string is a 40-character lowercase git commit SHA. */
+export const isCommitSha = (value: string): boolean => /^[0-9a-f]{40}$/.test(value);
+
 /** Bringing a Self-hosted Atlas up to this app's version after an update
- * (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md). `to` is the
- * app's version, a step is the installer's `--machine` step id, and an exit code is null when it
- * didn't start or was stopped. */
+ * (docs/adr/2026-12-01-an-updated-mac-app-updates-the-self-hosted-atlas-it-runs-on.md).
+ * `"checking"` covers the startup version probe on an installer-managed Atlas before the app knows
+ * whether the engine needs updating. `to` is the app's version, a step is the installer's
+ * `--machine` step id, `"updated"` marks that this session finished updating the engine to `to`,
+ * and an exit code is null when it didn't start or was stopped. */
 export type EngineUpdate =
   | { readonly phase: "none" }
+  | { readonly phase: "checking" }
   | { readonly phase: "waiting"; readonly to: string }
   | { readonly phase: "running"; readonly to: string; readonly step: string | null }
+  | { readonly phase: "updated"; readonly to: string }
   | {
       readonly phase: "failed";
       readonly to: string;

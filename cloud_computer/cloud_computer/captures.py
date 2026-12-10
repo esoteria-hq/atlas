@@ -7,11 +7,19 @@ import json
 import os
 from pathlib import Path
 
+from cloud_computer.audio_capture import (
+    AudioCaptureOptions,
+    active_audio_sink,
+    audio_capture_fd_arguments,
+    stop_audio_process,
+    valid_audio,
+)
 from cloud_computer.browser import BrowserRefusal, NotAllowed
 from cloud_computer.browsers import Browsers
 from cloud_computer.capture_video import encoder_arguments, valid_video
 from cloud_computer.computer import Computer
 from cloud_computer.contracts import (
+    AudioCaptureRequest,
     CaptureResult,
     ControlState,
     RecordingRequest,
@@ -33,7 +41,7 @@ class Captures:
         self._browsers, self._computer, self._workspaces = browsers, computer, workspaces
         self._storage = Storage(data)
         self._active: dict[str, asyncio.Task[None]] = {}
-        self._requests: dict[str, RecordingRequest] = {}
+        self._requests: dict[str, RecordingRequest | AudioCaptureRequest] = {}
 
     @property
     def active(self) -> bool:
@@ -126,6 +134,135 @@ class Captures:
             size=len(printed),
             digest=hashlib.sha256(printed).hexdigest(),
         )
+
+    def start_audio(self, request: AudioCaptureRequest) -> CaptureResult:
+        if request.task_id is None:
+            raise NotAllowed("Audio capture requires a task identity.")
+        sink = active_audio_sink()
+        if sink is None:
+            raise NotAllowed("Audio capture requires an active virtual audio sink.")
+        previous = self._read(request.recording_id)
+        fingerprint = hashlib.sha256(
+            request.model_dump_json(exclude={"epoch"}).encode()
+        ).hexdigest()
+        if previous:
+            if previous["fingerprint"] != fingerprint:
+                raise Conflict("This recording identity belongs to different work.")
+            return self.status(
+                RecordingStatusRequest.model_validate(request.model_dump(), extra="ignore")
+            )
+        if len(self._active) >= 4:
+            raise Conflict("Four recordings are already active. Wait for one to finish.")
+        self._storage.admit()
+        descriptor, path = self._output(
+            request.task_id, request.folder, request.recording_id, request.format, stem="audio"
+        )
+        record: dict[str, object] = {
+            "fingerprint": fingerprint,
+            "kind": "audio",
+            "task_id": request.task_id,
+            "folder": request.folder,
+            "status": "running",
+            "path": path,
+            "size": 0,
+            "digest": None,
+            "partial": False,
+            "detail": None,
+        }
+        try:
+            self._save(request.recording_id, record)
+            job = asyncio.create_task(self._run_audio(request, record, descriptor, sink.monitor))
+        except BaseException:
+            os.close(descriptor)
+            raise
+        self._active[request.recording_id] = job
+        self._requests[request.recording_id] = request
+
+        def finished(completed: asyncio.Task[None]) -> None:
+            self._active.pop(request.recording_id, None)
+            self._requests.pop(request.recording_id, None)
+            if not record.get("_started", False):
+                os.close(descriptor)
+                record.update(
+                    status="failed", path=None, detail="Stopped before audio capture started."
+                )
+                self._save(request.recording_id, record)
+            if not completed.cancelled():
+                completed.exception()
+
+        job.add_done_callback(finished)
+        return self._answer(record)
+
+    async def _run_audio(
+        self,
+        request: AudioCaptureRequest,
+        record: dict[str, object],
+        descriptor: int,
+        monitor: str,
+    ) -> None:
+        record["_started"] = True
+        process: asyncio.subprocess.Process | None = None
+        try:
+            argv = audio_capture_fd_arguments(
+                monitor,
+                request.seconds,
+                descriptor,
+                options=AudioCaptureOptions(
+                    audio_format=request.format,
+                    max_bytes=request.max_bytes,
+                    silence_seconds=request.silence_seconds,
+                ),
+            )
+            launch = asyncio.create_task(
+                asyncio.create_subprocess_exec(
+                    *argv,
+                    stdin=asyncio.subprocess.DEVNULL,
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.DEVNULL,
+                    pass_fds=(descriptor,),
+                )
+            )
+            try:
+                process = await asyncio.shield(launch)
+            except asyncio.CancelledError:
+                process = await launch
+                raise
+            assert process is not None
+            while process.returncode is None:
+                self._storage.admit()
+                try:
+                    await asyncio.wait_for(process.wait(), 0.5)
+                except TimeoutError:
+                    continue
+            record["status"] = "completed"
+        except asyncio.CancelledError:
+            record.update(
+                status="partial",
+                partial=True,
+                detail="Audio capture stopped; captured audio was retained.",
+            )
+        except (BrowserRefusal, FileRefusal, ControlHeld, OSError, ValueError) as error:
+            record.update(status="partial", partial=True, detail=str(error))
+        finally:
+            finishing = asyncio.create_task(
+                self._finish_audio(request, record, descriptor, process)
+            )
+            await asyncio.shield(finishing)
+
+    async def _finish_audio(
+        self,
+        request: AudioCaptureRequest,
+        record: dict[str, object],
+        descriptor: int,
+        process: asyncio.subprocess.Process | None,
+    ) -> None:
+        try:
+            if process is not None and not await stop_audio_process(process):
+                record.update(status="partial", partial=True, detail="Audio encoder interrupted.")
+        finally:
+            os.close(descriptor)
+        self._confirm(record, request.task_id, expected=True)
+        self._save(request.recording_id, record)
 
     def start(self, request: RecordingRequest) -> CaptureResult:
         if request.task_id is None or self._browsers.current.display is None:
@@ -303,8 +440,15 @@ class Captures:
             folder = record.get("folder")
             files = self._workspaces.files(task_id, folder if isinstance(folder, str) else None)
             artifact = files.artifact(str(record["path"]))
-            if not expected or not valid_video(artifact.content):
-                raise ValueError("No playable guarded frames were saved.")
+            is_audio = record.get("kind") == "audio"
+            valid = valid_audio(artifact.content) if is_audio else valid_video(artifact.content)
+            if not expected or not valid:
+                message = (
+                    "No playable audio was saved."
+                    if is_audio
+                    else "No playable guarded frames were saved."
+                )
+                raise ValueError(message)
             record.update(size=len(artifact.content), digest=artifact.digest)
         except (OSError, ValueError, FileRefusal) as error:
             record.update(status="failed", path=None, digest=None, size=0, detail=str(error))
@@ -319,7 +463,7 @@ class Captures:
                 partial=True,
                 detail="The capture service restarted; only confirmed saved frames remain.",
             )
-            self._confirm(record, request.task_id, True)
+            self._confirm(record, request.task_id, expected=True)
             self._save(request.recording_id, record)
         return self._answer(record)
 

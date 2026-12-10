@@ -150,6 +150,13 @@ def _task_view(connection: TaskConnection, task: tasks.Task) -> TaskView:
     generation, checkpoint = checkpoints.latest(database, task.id)
     private = private_card(database, task) is not None
     spent, reserved = allowances.totals(database, task.id)
+    status = (
+        connection.agent.status_lines.snapshot(task.session_id)
+        if task.parent_id is None
+        and task.status == "waiting"
+        and task.wait_reason == waits.CHILDREN
+        else None
+    )
     return task_view(database, task).model_copy(
         update={
             "checkpoint_generation": generation,
@@ -157,6 +164,7 @@ def _task_view(connection: TaskConnection, task: tasks.Task) -> TaskView:
             "spent_usd": spent,
             "reserved_usd": reserved,
             "started_by": started_by(database, task),
+            "status_line": status.text if status else None,
             "steps": []
             if private
             else [
@@ -288,6 +296,7 @@ async def stop(
         connection.accounts.desk.withdraw_task(task_id)
         task = tasks.find(connection.database, task_id)
         if task:
+            connection.agent.status_lines.clear(task.session_id)
             if session := connection.sessions.get(task.session_id):
                 session.interrupt()
                 session.tell_turn()

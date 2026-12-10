@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 type OneOffKind = Literal[
     # A chat's title, from its first words (`harness.titles`).
     "title",
+    # A chat's live status line, written by the side model (`harness.status_lines`).
+    "status_line",
     # An app set up to tell Atlas of its changes once the user connects it, or Slack's
     # conversations listed again (`connections.instant_sources`).
     "app_setup",
@@ -47,6 +49,9 @@ type OneOffKind = Literal[
     # The calendar's coming days listed for Routines, going on after a read stops waiting
     # (`api.calendar_ahead`).
     "calendar_ahead",
+    # Foreground screen-control lease suspend, resume, or end notifications to the device
+    # (`api.screen_lease_hooks`).
+    "screen_lease",
 ]
 
 # The kinds Forget everything leaves going: each carries on what the user decided or asked for, or

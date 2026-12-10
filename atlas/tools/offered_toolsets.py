@@ -24,7 +24,13 @@ def never_asks() -> frozenset[str]:
 # The main agent can't drive the cloud computer's desktop
 # (docs/adr/2026-10-30-atlas-coordinates-and-delegates-past-two-rounds.md).
 LOOKS_AT_THE_SCREEN = frozenset(
-    {"ReadPageElements", "Screenshot", "RecordScreen", "PublishScreenRecording"}
+    {
+        "ReadPageElements",
+        "Screenshot",
+        "RecordScreen",
+        "CaptureComputerAudio",
+        "PublishScreenRecording",
+    }
 )
 
 

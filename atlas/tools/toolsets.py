@@ -22,9 +22,8 @@ WRITING_FIRST = "SetWritingFirst"
 # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
 SEND_TO_USER = "SendToUser"
 SENT_UNFINISHED = "unfinished"
-SET_STATUS = "SetStatus"
 REACT_TO_MESSAGE = "ReactToMessage"
-TALKS_IN_CHAT = (SEND_TO_USER, REACT_TO_MESSAGE, SET_STATUS)
+TALKS_IN_CHAT = (SEND_TO_USER, REACT_TO_MESSAGE)
 SUBAGENT_TOOLS = frozenset({"Task", "CheckSubagent", "MessageSubagent", "StopSubagent"})
 # Only when the user asks in their chat
 # (docs/adr/2026-11-12-atlas-reads-the-users-coding-tool-setup-after-its-card.md).
@@ -285,6 +284,7 @@ _CHAT = (
     "Screenshot",
     "SavePageAsPdf",
     "RecordScreen",
+    "CaptureComputerAudio",
     "PublishScreenRecording",
     "Shell",
     "AwaitShell",
@@ -311,6 +311,7 @@ _INSTANTLY_API = ("SearchInstantlyMethods", "RunInstantlyMethod")
 _READS_CAMPAIGNS = (
     *(name for name in _CHAT if name not in _INSTANTLY_API),
     *_PROSPECT_READS,
+    "ListenToAudio",
     "ReadMessageFile",
 )
 _READS_WITHOUT_FORM = tuple(name for name in _READS_CAMPAIGNS if name not in _SECURE_FORM)
@@ -335,8 +336,8 @@ _ATLAS_LOOKUPS = (*PROSPECT_FINDS, *PARTNER_DATA)
 # At the user's word
 # (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
 _MAC_FILE_CHANGES = (
-    "OpenMacFile",
-    "EditMacFiles",
+    "OpenComputerFile",
+    "EditComputerFiles",
     "CopyFromCloudComputer",
     "CopyToCloudComputer",
 )
@@ -344,6 +345,17 @@ _MAC_FILE_CHANGES = (
 # A chat's userComputerUse Subagent's alone
 # (docs/adr/2026-10-30-atlas-drives-apps-on-the-users-computer-through-the-helper.md).
 USERS_APPS = "mac_apps"
+USERS_SCREEN_CONTROL = "mac_screen_control"
+_DRIVES_THE_USERS_SCREEN = (
+    "LookAtComputerScreen",
+    "ClickComputerScreen",
+    "DragComputerScreen",
+    "MoveComputerScreen",
+    "ScrollComputerScreen",
+    "PressKeyOnComputerScreen",
+    "TypeOnComputerScreen",
+)
+DRIVES_THE_USERS_SCREEN = frozenset(_DRIVES_THE_USERS_SCREEN)
 _DRIVES_THE_USERS_COMPUTER = (
     "ListComputerApps",
     "FindComputerApp",
@@ -359,6 +371,7 @@ _DRIVES_THE_USERS_COMPUTER = (
     "SetComputerAppValue",
     "PerformComputerAppAction",
     "WaitForComputerApp",
+    *_DRIVES_THE_USERS_SCREEN,
 )
 DRIVES_THE_USERS_COMPUTER = frozenset(_DRIVES_THE_USERS_COMPUTER)
 
@@ -374,6 +387,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "UpdateLessons",
         WRITING_FIRST,
         "AskToConnect",
+        "ListenToAudio",
         "ReadMessageFile",
         "DownloadFile",
         SHOW_INFO_CARDS,

@@ -79,7 +79,7 @@ def _retained(
         },
     }
     compacted.pop("browser_state", None)
-    text = json.dumps(compacted, ensure_ascii=False)
+    text = json.dumps(compacted, ensure_ascii=False, separators=(",", ":"))
     sent = message.content if message.api_content is None else message.api_content
     return text if len(text) < len(sent) // 2 else None
 

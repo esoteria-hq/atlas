@@ -132,6 +132,7 @@ class WebSocketScreen:
                 additional_headers={"Authorization": f"Bearer {key}"},
                 max_size=None,
                 open_timeout=10,
+                compression=None,
             )
             return WebSocketScreen(connection)
 

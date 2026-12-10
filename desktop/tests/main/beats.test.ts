@@ -3,11 +3,11 @@ import { EventEmitter } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { WebContents } from "electron";
 import type { DesktopBeat } from "../../src/contract/generated";
 import { type SocketConnectionState, EngineError } from "../../src/shared/engine-client";
-import { Beats, type BeatLine, beatErrors } from "../../src/main/beats";
+import { BEAT_BATCH_MS, Beats, type BeatLine, beatErrors } from "../../src/main/beats";
 import { LogFile, logWindow } from "../../src/main/log-file";
 
 class FakeLine implements BeatLine {
@@ -45,10 +45,12 @@ afterAll(() => {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+afterEach(() => vi.useRealTimers());
+
 describe("the desktop's timings", () => {
   it("goes to the engine as it happens", async () => {
     const line = new FakeLine();
-    const beats = new Beats(line, { now: () => 1_000_000 });
+    const beats = new Beats(line, { now: () => 1_000_000, batchMs: 0 });
 
     beats.beat("compose.sent", "s1");
     await settle();
@@ -58,10 +60,33 @@ describe("the desktop's timings", () => {
     ]);
   });
 
+  it("batches multiple beats within the default window into one RPC and flushes on demand", async () => {
+    vi.useFakeTimers();
+    const line = new FakeLine();
+    const beats = new Beats(line, { now: () => 1_500_000 });
+
+    beats.beat("compose.pressed", null);
+    beats.beat("compose.working", null);
+    beats.beat("compose.sent", "s1");
+    await vi.advanceTimersByTimeAsync(BEAT_BATCH_MS - 1);
+    expect(line.sent).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(line.sent.map((batch) => batch.map((beat) => beat.kind))).toEqual([
+      ["compose.pressed", "compose.working", "compose.sent"],
+    ]);
+
+    beats.beat("compose.typed", "s1", "Mail");
+    expect(line.sent).toHaveLength(1);
+    beats.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(line.sent).toHaveLength(2);
+  });
+
   it("holds what happens while the engine is out of reach and sends it once it is back", async () => {
     const line = new FakeLine();
     line.state = "reconnecting";
-    const beats = new Beats(line, { now: () => 2_000_000 });
+    const beats = new Beats(line, { now: () => 2_000_000, batchMs: 0 });
 
     beats.beat("compose.failed", null, "Atlas can't be reached");
     beats.beat("desktop.error", null, "helper exited");
@@ -76,7 +101,7 @@ describe("the desktop's timings", () => {
   it("sends a batch that got no answer again as it was, then what waits past it within what it holds", async () => {
     const line = new FakeLine();
     line.refuse = true;
-    const beats = new Beats(line, { now: () => 3_000_000, holds: 2 });
+    const beats = new Beats(line, { now: () => 3_000_000, holds: 2, batchMs: 0 });
 
     beats.beat("compose.pressed", null);
     beats.beat("compose.working", null);
@@ -96,7 +121,7 @@ describe("the desktop's timings", () => {
 describe("timings the engine refuses", () => {
   it("are dropped, so the next still go", async () => {
     const line = new FakeLine();
-    const beats = new Beats(line, { now: () => 4_000_000 });
+    const beats = new Beats(line, { now: () => 4_000_000, batchMs: 0 });
     const answered = line.once.bind(line);
     let refusals = 1;
     line.once = async (method, params) => {
@@ -130,7 +155,7 @@ describe("an engine that keeps 300 characters of an error", () => {
     const line = new FakeLine();
     line.state = "reconnecting";
     engineKeeping(line, 300);
-    const beats = new Beats(line, { now: () => 12_000_000 });
+    const beats = new Beats(line, { now: () => 12_000_000, batchMs: 0 });
 
     beats.beat("compose.pressed", "s1", "where=app");
     beats.beat("desktop.error", "s1", "TypeError: rows\n".repeat(100));
@@ -150,7 +175,7 @@ describe("an engine that keeps 300 characters of an error", () => {
   it("refusing the cut batch too, drops it once and sends what comes next", async () => {
     const line = new FakeLine();
     const engine = engineKeeping(line, 10);
-    const beats = new Beats(line, { now: () => 13_000_000 });
+    const beats = new Beats(line, { now: () => 13_000_000, batchMs: 0 });
 
     beats.beat("desktop.error", null, "y".repeat(1_000));
     await settle();
@@ -165,7 +190,7 @@ describe("an engine that keeps 300 characters of an error", () => {
   it("is not what an engine keeping 4,000 characters gets", async () => {
     const line = new FakeLine();
     const engine = engineKeeping(line, 4_000);
-    const beats = new Beats(line, { now: () => 14_000_000 });
+    const beats = new Beats(line, { now: () => 14_000_000, batchMs: 0 });
 
     beats.beat("desktop.error", "s1", "z".repeat(5_000));
     await settle();
@@ -178,7 +203,7 @@ describe("an engine that keeps 300 characters of an error", () => {
 describe("timings whose sending failed before the engine answered", () => {
   it("wait for the engine to be back", async () => {
     const line = new FakeLine();
-    const beats = new Beats(line, { now: () => 5_000_000 });
+    const beats = new Beats(line, { now: () => 5_000_000, batchMs: 0 });
     const answered = line.once.bind(line);
     let failures = 1;
     line.once = async (method, params) => {
@@ -196,7 +221,7 @@ describe("timings whose sending failed before the engine answered", () => {
 
   it("go again as the batch they were, under its key, with what came after sent next", async () => {
     const line = new FakeLine();
-    const beats = new Beats(line, { now: () => 6_000_000 });
+    const beats = new Beats(line, { now: () => 6_000_000, batchMs: 0 });
     const answered = line.once.bind(line);
     let lost = 1;
     line.once = async (method, params) => {
@@ -281,7 +306,7 @@ describe("an error the desktop logs", () => {
 
   const desktop = (open: () => string | null) => {
     const line = new FakeLine();
-    const beats = new Beats(line, { now: () => 10_000_000 });
+    const beats = new Beats(line, { now: () => 10_000_000, batchMs: 0 });
     const log = new LogFile(mkdtempSync(join(tmpdir(), "beats-log-")));
     const main = page();
     const capsule = page();
@@ -326,7 +351,7 @@ describe("an error the desktop logs", () => {
 
   it("keeps its long detail, where any other beat keeps 300 characters", async () => {
     const line = new FakeLine();
-    const beats = new Beats(line, { now: () => 11_000_000 });
+    const beats = new Beats(line, { now: () => 11_000_000, batchMs: 0 });
 
     beats.beat("compose.failed", "s1", "x".repeat(1_000));
     beats.beat("desktop.error", "s1", "y".repeat(5_000));

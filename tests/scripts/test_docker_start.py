@@ -301,3 +301,92 @@ def test_engine_port_environment_variable_overrides_default_port(container: Cont
     client = json.loads((container.atlas_home / "client.json").read_text())
     assert client["server_url"] == "http://127.0.0.1:8712"
     assert container.engine().split(" ")[3:] == ["serve", "--host", "0.0.0.0", "--port", "8712"]
+
+
+def test_virtual_audio_sink_starts_and_exports_sink_env_for_chrome(container: Container) -> None:
+    programs = container.root / "programs"
+    a_program(
+        programs,
+        "pulseaudio",
+        'echo "pulseaudio $*" >> "$LOG"\n[ "$1" = "--check" ] && exit 1\nexit 0\n',
+    )
+    a_program(
+        programs,
+        "pactl",
+        'echo "pactl $*" >> "$LOG"\n[ "$1" = "list" ] && exit 0\nexit 0\n',
+    )
+    a_program(
+        programs,
+        "cloud-computer",
+        'echo "audio-env PULSE_SINK=${PULSE_SINK:-} ATLAS_AUDIO_SINK=${ATLAS_AUDIO_SINK:-}" '
+        '>> "$LOG"\n'
+        'echo "chrome $$ $*" >> "$SERVED"\nexec sleep 600\n',
+    )
+
+    container.start()
+
+    until(lambda: any(line.startswith("audio-env ") for line in container.log()))
+    log = container.log()
+    assert "pulseaudio --start --exit-idle-time=-1 --disable-shm=yes" in log
+    assert "pactl load-module module-null-sink sink_name=atlas_sink" in log
+    assert "audio-env PULSE_SINK=atlas_sink ATLAS_AUDIO_SINK=atlas_sink" in log
+
+
+def test_virtual_audio_sink_is_idempotent_when_daemon_and_sink_exist(container: Container) -> None:
+    programs = container.root / "programs"
+    a_program(
+        programs,
+        "pulseaudio",
+        'echo "pulseaudio $*" >> "$LOG"\n[ "$1" = "--check" ] && exit 0\nexit 1\n',
+    )
+    a_program(
+        programs,
+        "pactl",
+        'echo "pactl $*" >> "$LOG"\n'
+        'if [ "$1" = "list" ]; then echo "0\tatlas_sink\tmodule-null-sink.c"; exit 0; fi\n'
+        "exit 0\n",
+    )
+    a_program(
+        programs,
+        "cloud-computer",
+        'echo "audio-env PULSE_SINK=${PULSE_SINK:-} ATLAS_AUDIO_SINK=${ATLAS_AUDIO_SINK:-}" '
+        '>> "$LOG"\n'
+        'echo "chrome $$ $*" >> "$SERVED"\nexec sleep 600\n',
+    )
+
+    container.start()
+
+    until(lambda: any(line.startswith("audio-env ") for line in container.log()))
+    log = container.log()
+    assert not any(line.startswith("pulseaudio --start") for line in log)
+    assert not any(line.startswith("pactl load-module") for line in log)
+    assert "audio-env PULSE_SINK=atlas_sink ATLAS_AUDIO_SINK=atlas_sink" in log
+
+
+def test_virtual_audio_sink_failure_falls_back_without_blocking_startup(
+    container: Container,
+) -> None:
+    programs = container.root / "programs"
+    a_program(programs, "pulseaudio", 'echo "pulseaudio $*" >> "$LOG"\nexit 1\n')
+    a_program(programs, "pactl", 'echo "pactl $*" >> "$LOG"\nexit 1\n')
+    a_program(
+        programs,
+        "cloud-computer",
+        'echo "audio-env PULSE_SINK=${PULSE_SINK:-} ATLAS_AUDIO_SINK=${ATLAS_AUDIO_SINK:-}" '
+        '>> "$LOG"\n'
+        'echo "chrome $$ $*" >> "$SERVED"\nexec sleep 600\n',
+    )
+
+    container.start()
+
+    until(lambda: any(line.startswith("audio-env ") for line in container.log()))
+    assert container.engine()
+    assert "audio-env PULSE_SINK= ATLAS_AUDIO_SINK=" in container.log()
+
+
+def test_dockerfile_includes_audio_and_media_runtime_packages_with_security_invariants() -> None:
+    dockerfile = (ROOT / "Dockerfile").read_text()
+    for package in ("chromium", "ffmpeg", "pulseaudio", "pulseaudio-utils", "yt-dlp"):
+        assert package in dockerfile, package
+    assert "USER atlas" in dockerfile
+    assert "find / -xdev -perm /6000 -type f -exec chmod a-s {} +" in dockerfile

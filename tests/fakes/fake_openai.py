@@ -57,6 +57,7 @@ either, `task_note(body)` the note's text.
 """
 
 import asyncio
+import gzip
 import itertools
 import json
 import re
@@ -68,6 +69,7 @@ from time import monotonic
 from typing import Any, cast
 
 import httpx2
+import zstandard
 from openai import AsyncOpenAI
 
 from atlas.harness.session_context import OPEN as SESSION_CONTEXT
@@ -374,7 +376,7 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
                 self.settle()
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
-        body: Json = json.loads(await request.aread())
+        body: Json = json.loads(_decoded_body(request, await request.aread()))
         if lateness := self._lateness(body):
             await asyncio.sleep(lateness)
         side_call = self._side_calls is not None and self._side_calls(body)
@@ -453,6 +455,16 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
                 if isolated
                 else next((reply for when, reply in reversed(self._fallbacks) if when(body)), None)
             )
+
+
+def _decoded_body(request: httpx2.Request, raw: bytes) -> bytes:
+    encoding = request.headers.get("content-encoding", "").strip().lower()
+    if encoding == "zstd":
+        with zstandard.ZstdDecompressor().stream_reader(raw) as reader:
+            return reader.read()
+    if encoding == "gzip":
+        return gzip.decompress(raw)
+    return raw
 
 
 def _session(body: Json) -> str:

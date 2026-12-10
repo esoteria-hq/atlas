@@ -27,6 +27,7 @@ from atlas.api.contracts.approval_money import (
 from atlas.api.contracts.approval_quotes import SalesQuote
 from atlas.api.contracts.auto_review import AutoReviewRuleKind
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
+from atlas.api.contracts.screen_control import ScreenControlLease
 
 
 class RuleBefore(BaseModel):
@@ -292,6 +293,15 @@ class MacAppCardBody(BaseModel):
     mac_app: MacAppUse
 
 
+class ScreenControlCardBody(BaseModel):
+    """The screen-control session grant on a screen_control.lease card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["screen_control.lease"] = "screen_control.lease"
+    screen_control: ScreenControlLease
+
+
 class ToolActionCardBody(BaseModel):
     """The write and recorded outcome on a tool.action card."""
 
@@ -351,6 +361,7 @@ type CardBody = Annotated[
     | OfferCardBody
     | AutoReviewCardBody
     | MacAppCardBody
+    | ScreenControlCardBody
     | ToolActionCardBody
     | ToolRequestCardBody,
     Field(discriminator="kind"),

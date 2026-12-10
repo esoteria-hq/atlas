@@ -1,6 +1,6 @@
 // The user's account as the engine serves it: name, devices, balance, sign-out, export and forget.
 import { answerOf, type EngineClient, reason } from "../../shared/engine-client";
-import type { AccountView, DevicePlatform, RepDevice } from "../../contract/generated";
+import type { AccountView, DevicePlatform, RepDevice, RpcMethods } from "../../contract/generated";
 import { attempt } from "../lib/attempt";
 import { $notForgotten, $signingOut, forgetOnSignOut } from "../store/sign-out";
 import { defineEngineApi, useEngineApi } from "./engine-api";
@@ -17,6 +17,69 @@ const COMPUTER_NAMES: Readonly<Record<DevicePlatform, string>> = {
   linux: "Linux computer",
 };
 
+type AccountResult = RpcMethods["rep.get"]["result"];
+
+const ACCOUNT_CACHE_MS = 5_000;
+
+interface AccountCache {
+  inflight: Promise<AccountResult> | null;
+  value: AccountResult | null;
+  at: number;
+  subscribed: boolean;
+}
+
+const accountCaches = new WeakMap<EngineClient, AccountCache>();
+
+function cacheOf(engine: EngineClient): AccountCache {
+  let cache = accountCaches.get(engine);
+  if (!cache) {
+    cache = { inflight: null, value: null, at: 0, subscribed: false };
+    accountCaches.set(engine, cache);
+  }
+  return cache;
+}
+
+/** Clears the shared `rep.get` cache for `engine` so the next account read fetches fresh data. */
+export function clearAccountCache(engine: EngineClient): void {
+  const cache = accountCaches.get(engine);
+  if (!cache) return;
+  cache.value = null;
+  cache.at = 0;
+}
+
+/** Coalesces concurrent and back-to-back `rep.get` reads across name, devices, zone and mail. */
+export function readAccount(engine: EngineClient): Promise<AccountResult> {
+  const cache = cacheOf(engine);
+  if (!cache.subscribed) {
+    cache.subscribed = true;
+    const clear = () => clearAccountCache(engine);
+    if (typeof engine.onState === "function")
+      engine.onState((state) => {
+        if (state !== "open") clear();
+      });
+    if (typeof engine.onProfileEvent === "function")
+      engine.onProfileEvent("connections.changed", clear);
+  }
+  if (cache.value && Date.now() - cache.at < ACCOUNT_CACHE_MS) return Promise.resolve(cache.value);
+  if (cache.inflight) return cache.inflight;
+  const request = engine.request("rep.get", {}).then(
+    (result) => {
+      if (cache.inflight === request) {
+        cache.inflight = null;
+        cache.value = result;
+        cache.at = Date.now();
+      }
+      return result;
+    },
+    (error: unknown) => {
+      if (cache.inflight === request) cache.inflight = null;
+      throw error;
+    },
+  );
+  cache.inflight = request;
+  return request;
+}
+
 /**
  * The user's name as the engine knows it, and renaming them: Home's greeting reads it in every
  * build.
@@ -24,11 +87,12 @@ const COMPUTER_NAMES: Readonly<Record<DevicePlatform, string>> = {
 export function engineRep(engine: EngineClient): Pick<AccountApi, "rep" | "renameRep"> {
   return {
     rep: async () => {
-      const { name, addresses } = await engine.request("rep.get", {});
+      const { name, addresses } = await readAccount(engine);
       return { name, addresses };
     },
     renameRep: async (name) => {
       await engine.once("rep.rename", { name });
+      clearAccountCache(engine);
     },
   };
 }
@@ -52,10 +116,12 @@ export type AccountSources = Pick<
 >;
 
 export function accountSources(engine: EngineClient): AccountSources {
-  const read = () => engine.request("rep.get", {});
+  const read = () => readAccount(engine);
   const forget = (id: string) =>
     engine.once("rep.forget_device", { device_id: id }).then(
-      () => undefined,
+      () => {
+        clearAccountCache(engine);
+      },
       () => undefined,
     );
   return {
@@ -85,6 +151,7 @@ export function accountSources(engine: EngineClient): AccountSources {
     atlasMailboxes: async () => (await engine.request("atlas_mailbox.list", {})).mailboxes,
     signOut: async () => {
       engine.endHold();
+      clearAccountCache(engine);
       $signingOut.set(true);
       try {
         const here = await window.atlas.thisDevice();

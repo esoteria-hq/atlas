@@ -494,7 +494,7 @@ describe("the Session page's replies", () => {
     expect(messageBox()).toHaveValue("Hi");
   });
 
-  it("pings the engine every 15 s and reconnects once it has said nothing for 60 s", async () => {
+  it("skips pings while traffic flows, pings once silent for 15 s, and reconnects after 60 s", async () => {
     vi.useFakeTimers();
     const engine = new FakeEngine();
     engine.seed("acme", [["rep", "Hi"]], "Acme");
@@ -502,9 +502,11 @@ describe("the Session page's replies", () => {
     await openFromRail("Acme");
 
     await wait(15_000);
-    expect(engine.requests.filter(({ method }) => method === "ping")).toHaveLength(1);
+    expect(engine.requests.filter(({ method }) => method === "ping")).toHaveLength(0);
     engine.answering = false;
-    await wait(59_999);
+    await wait(15_000);
+    expect(engine.requests.filter(({ method }) => method === "ping")).toHaveLength(1);
+    await wait(44_999);
     expect(engine.sockets).toHaveLength(1);
     await wait(1);
     expect(engine.sockets[0]?.readyState).toBe(FakeSocket.CLOSED);

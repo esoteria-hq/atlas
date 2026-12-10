@@ -16,7 +16,8 @@ export function FullBox({
   waiting,
   working,
   stopping = false,
-  jobLine,
+  statusLine,
+  statusNote = null,
   onShow,
   onBeside,
   children,
@@ -24,7 +25,8 @@ export function FullBox({
   waiting: number;
   working: boolean;
   stopping?: boolean;
-  jobLine: string | null;
+  statusLine: string | null;
+  statusNote?: string | null;
   onShow: () => void;
   onBeside: () => void;
   children: ReactNode;
@@ -55,7 +57,7 @@ export function FullBox({
       <div className={cn(READ_COLUMN, "flex flex-col gap-2 empty:hidden")}>
         {working && (
           <div className="px-1">
-            <StatusLine line={jobLine} note={null} stopping={stopping} />
+            <StatusLine line={statusLine} note={statusNote} stopping={stopping} />
           </div>
         )}
         {waiting > 0 && (

@@ -3,9 +3,11 @@
 import hashlib
 import json
 import re
+import time
 from collections.abc import Mapping
 from typing import Any, cast
 from uuid import UUID
+from weakref import WeakKeyDictionary
 
 import httpx
 
@@ -20,6 +22,11 @@ _ATTRIBUTES = (
     "LogicalName,AttributeType,IsValidForRead,IsValidForCreate,IsValidForUpdate,RequiredLevel"
 )
 _ETAG = re.compile(r'W/"[!#-~]{1,200}"')
+_SCHEMA_TTL = 900.0
+_SCHEMA_MAX = 64
+_SCHEMA_CACHE: WeakKeyDictionary[
+    httpx.AsyncClient, dict[tuple[str, str], tuple[float, SalesTable]]
+] = WeakKeyDictionary()
 
 
 async def send(
@@ -48,15 +55,9 @@ async def send(
         )
     logical = dataverse_metadata.logical_name(arguments.get("table"))
     definition_url = origin + _BASE + f"EntityDefinitions(LogicalName='{logical}')"
-    definition = await _request(http, token, "GET", definition_url, params={"$select": _METADATA})
     if action == "get_table":
-        return definition
-    attributes = await _request(
-        http, token, "GET", definition_url + "/Attributes", params={"$select": _ATTRIBUTES}
-    )
-    metadata = _json(attributes)
-    await _limits(http, token, definition_url, logical, metadata)
-    table = dataverse_metadata.from_answers(logical, _json(definition), metadata)
+        return await _request(http, token, "GET", definition_url, params={"$select": _METADATA})
+    table = await _table(http, token, origin, logical)
     if action == "get_columns":
         allowed = dataverse_metadata.FIELDS[logical] | {
             table.primary_id,
@@ -80,6 +81,28 @@ async def send(
     if action in {"create_record", "update_record"}:
         return await _write(http, token, resource, table, action, arguments)
     raise ProviderError("not_allowed", "This Dataverse operation is not supported.")
+
+
+async def _table(http: httpx.AsyncClient, token: str, origin: str, logical: str) -> SalesTable:
+    now = time.monotonic()  # real clock: a cache's freshness
+    bucket = _SCHEMA_CACHE.setdefault(http, {})
+    key = (origin, logical)
+    cached = bucket.get(key)
+    if cached is not None and 0.0 <= now - cached[0] < _SCHEMA_TTL:
+        return cached[1]
+    definition_url = origin + _BASE + f"EntityDefinitions(LogicalName='{logical}')"
+    definition = await _request(http, token, "GET", definition_url, params={"$select": _METADATA})
+    attributes = await _request(
+        http, token, "GET", definition_url + "/Attributes", params={"$select": _ATTRIBUTES}
+    )
+    metadata = _json(attributes)
+    await _limits(http, token, definition_url, logical, metadata)
+    table = dataverse_metadata.from_answers(logical, _json(definition), metadata)
+    bucket.pop(key, None)
+    bucket[key] = (now, table)
+    while len(bucket) > _SCHEMA_MAX:
+        del bucket[next(iter(bucket))]
+    return table
 
 
 def _select(table: SalesTable, values: list[str]) -> str:

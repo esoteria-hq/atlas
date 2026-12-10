@@ -84,12 +84,13 @@ def shown_summary(summary: str) -> str:
     kept = [
         _to_the_rep(each)
         for each in _SENTENCE_END.split(summary)
-        if not _MODELS_WORD.search(each) and not _names_a_tool(each)
+        if not _MODELS_WORD.search(each) and not names_a_tool(each)
     ]
     return " ".join(each for each in kept if each)
 
 
-def _names_a_tool(sentence: str) -> bool:
+def names_a_tool(sentence: str) -> bool:
+    """Whether `sentence` contains the PascalCase name of a registered tool."""
     names = declarations.registered_names()
     return any(word in names for word in _CAPITALISED.findall(sentence))
 
@@ -321,6 +322,20 @@ def read_file(arguments: JsonObject) -> Words | None:
     Notepad."""
     on_theirs = on_their_computer("read", "a file on your")
     return on_theirs(arguments) or on_the_notepad("read", "what it noted")(arguments)
+
+
+def write_file(arguments: JsonObject) -> Words | None:
+    """Writing a file on the user's computer (`files_computer`), or what Atlas noted in the
+    Notepad."""
+    on_theirs = on_their_computer("write", "a file on your")
+    return on_theirs(arguments) or on_the_notepad("note", "what it found")(arguments)
+
+
+def edit_file(arguments: JsonObject) -> Words | None:
+    """Editing a file on the user's computer (`files_computer`), or what Atlas noted in the
+    Notepad."""
+    on_theirs = on_their_computer("edit", "a file on your")
+    return on_theirs(arguments) or on_the_notepad("note", "what it found")(arguments)
 
 
 def screenshot(arguments: JsonObject) -> Words | None:

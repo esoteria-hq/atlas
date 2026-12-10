@@ -15,11 +15,13 @@ import openai
 from pydantic import SecretStr
 
 from atlas import config
+from atlas.harness.compressed_http import llm_http_client
 from atlas.harness.model_apis import OWN_KEY_APIS, ModelApi
 from atlas.harness.model_call_limits import Heard
 from atlas.harness.model_errors import ModelError, ModelNotSetUp, ModelTooSlow, YourKeyNeeded
 from atlas.harness.pricing import Price
-from atlas.model_providers import Provider, ServerModel, provider
+from atlas.harness.wall_clock import utc_now
+from atlas.model_providers import Provider, ProviderName, ServerModel, provider
 from atlas.store import model_keys
 from atlas.store.model_keys import OpenedKey
 
@@ -59,8 +61,9 @@ def http() -> httpx2.AsyncBaseTransport | None:
 # The OpenAI client always sends a key; a server that asks for none ignores it.
 NO_KEY = "no-key"
 CANT_SEE = (
-    "The model Atlas runs on can't take pictures, so Atlas can't see this. To let Atlas look at"
-    " pictures and web pages, choose a model that takes them in Settings › Language."
+    "The active local model is text-only and can't take pictures, so Atlas can't see this."
+    " To unlock vision, enable a vision model in Settings › Models › Language or"
+    " Settings › Models › Video."
 )
 
 
@@ -256,64 +259,101 @@ class OwnModel:
             held = ModelNotSetUp if stands_in else YourKeyNeeded
             raise held(said, cause=error.cause, status=error.status) from error
         except ModelError as error:
+            from atlas.harness import image_fallback
+
+            if image_fallback.is_fallback_error(error):
+                raise
             server = saved.server if saved else None
             if server is None or (said := _server_says(error, server)) is None:
                 raise
             raise said from error
 
 
-def _transport(
-    opened: OpenedKey, profile: str, database: sqlite3.Connection, clock: Callable[[], datetime]
+@dataclass(frozen=True)
+class TransportContext:
+    """Profile, database, and clock shared when building a direct provider transport."""
+
+    profile: str
+    database: sqlite3.Connection | None = None
+    clock: Callable[[], datetime] = utc_now
+
+
+def transport_for(
+    provider_name: ProviderName,
+    model: str,
+    key: str,
+    *,
+    context: TransportContext,
+    server: ServerModel | None = None,
 ) -> "OwnTransport":
+    """Build a direct provider transport (Responses, Messages, or generateContent) for a BYO
+    provider key or local model server, reusing the same client setup as Language."""
     from atlas.harness.generate_content_transport import GenerateContentTransport
     from atlas.harness.messages_transport import MessagesTransport
     from atlas.harness.openai_transport import OpenAITransport
 
-    chosen = provider(opened.own.provider)
+    chosen = provider(provider_name)
     assert chosen is not None
-    key, model, server = opened.key.get_secret_value(), opened.own.model, opened.own.server
     base_url = server.address if server else chosen.base_url
-    assert base_url is not None, "a model server is saved with its address (`model_keys.saved`)"
+    assert base_url is not None
     budget = server.window if server and server.window else chosen.request_budget
     policy = config.execution_policy()
     idle = policy.model_server_idle_seconds if server else policy.model_idle_seconds
     timeout = httpx2.Timeout(idle, connect=policy.model_connect_seconds)
-    http = httpx2.AsyncClient(transport=_http[0], timeout=timeout) if _http[0] else None
-    shape = OpenAITransport(
-        openai.AsyncOpenAI(
-            api_key=key or NO_KEY,
-            base_url=base_url,
-            max_retries=0,
-            timeout=timeout,
-            http_client=http,
-        ),
-        model=model,
-        profile=profile,
-        database=database,
-        own=_route(chosen, base_url, budget, server),
-        clock=clock,
-    )
+    route = _route(chosen, base_url, budget, server)
     if chosen.wire == "responses":
-        return shape
+        http = llm_http_client(
+            base_url=base_url, wire="responses", timeout=timeout, transport=_http[0]
+        )
+        return OpenAITransport(
+            openai.AsyncOpenAI(
+                api_key=key or NO_KEY,
+                base_url=base_url,
+                max_retries=0,
+                timeout=timeout,
+                http_client=http,
+            ),
+            model=model,
+            profile=context.profile,
+            database=context.database,
+            own=route,
+            clock=context.clock,
+        )
+    shape = OpenAITransport(
+        None,
+        model=model,
+        profile=context.profile,
+        database=context.database,
+        own=route,
+        clock=context.clock,
+    )
     if chosen.wire == "generate-content":
         return GenerateContentTransport(
-            httpx2.AsyncClient(transport=_http[0], timeout=timeout),
+            llm_http_client(
+                base_url=base_url, wire="generate-content", timeout=timeout, transport=_http[0]
+            ),
             key=key,
             base_url=base_url,
             shape=shape,
             model=model,
             price=NOTHING,
             budget=chosen.request_budget,
-            database=database,
+            database=context.database,
             name=chosen.shown,
-            clock=clock,
+            clock=context.clock,
             busy_tries=chosen.busy_tries,
         )
     keyed: dict[str, Any] = (
         {"api_key": key} if chosen.key_header == "x-api-key" else {"auth_token": key}
     )
     client = anthropic.AsyncAnthropic(
-        **keyed, base_url=base_url, max_retries=0, timeout=timeout, http_client=http
+        **keyed,
+        base_url=base_url,
+        max_retries=0,
+        timeout=timeout,
+        http_client=llm_http_client(
+            base_url=base_url, wire="messages", timeout=timeout, transport=_http[0]
+        ),
     )
     return MessagesTransport(
         client,
@@ -321,9 +361,21 @@ def _transport(
         model=model,
         price=NOTHING,
         budget=chosen.request_budget,
-        database=database,
+        database=context.database,
         name=chosen.shown,
-        clock=clock,
+        clock=context.clock,
+    )
+
+
+def _transport(
+    opened: OpenedKey, profile: str, database: sqlite3.Connection, clock: Callable[[], datetime]
+) -> "OwnTransport":
+    return transport_for(
+        opened.own.provider,
+        opened.own.model,
+        opened.key.get_secret_value(),
+        context=TransportContext(profile=profile, database=database, clock=clock),
+        server=opened.own.server,
     )
 
 

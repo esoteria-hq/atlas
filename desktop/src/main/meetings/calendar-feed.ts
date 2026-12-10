@@ -1,6 +1,9 @@
 // Calendar refresh runs independently of call detection and discards results from another profile.
 import type { CalendarListParams, CalendarListResult, Meeting } from "../../contract/generated";
 import type { Connection } from "../connection";
+/** Fallback refresh interval when no `pages.changed` ("calendar") event has arrived. */
+export const CALENDAR_FALLBACK_MS = 5 * 60_000;
+
 export class MeetingCalendar {
   private owner: Connection | null = null;
   private generation = 0;
@@ -31,6 +34,10 @@ export class MeetingCalendar {
   repAddresses(): readonly string[] {
     return this.addresses;
   }
+  /** Marks the cached calendar stale so the next poll refreshes immediately. */
+  invalidate(): void {
+    this.nextRead = 0;
+  }
   close(): void {
     this.closed = true;
     this.cached = [];
@@ -39,7 +46,7 @@ export class MeetingCalendar {
   private refresh(now: number): void {
     const generation = this.generation;
     this.pending = generation;
-    this.nextRead = now + 60_000;
+    this.nextRead = now + CALENDAR_FALLBACK_MS;
     const start = new Date(now);
     start.setHours(0, 0, 0, 0);
     const end = new Date(start);

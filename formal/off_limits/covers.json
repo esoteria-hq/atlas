@@ -1,14 +1,14 @@
 {
-  "sync": "c509e5d24697f7db25ab88e2336d2a2da87db744",
+  "sync": "0d6d26c0d41398c5feba5115492d919e6320f36d",
   "skill": "formal-off-limits",
   "covers": {
     "atlas/devices/local_folders.py": {
-      "OffLimits.__call__": "5a7c0691b1b2dc63",
+      "OffLimits.__call__": "7bd6dc72161c5538",
       "OffLimits._below_a_secret": "800885ad92b8935a",
       "_within": "6d0e759a4f84807e"
     },
     "atlas/api/engine_file_reach.py": {
-      "resolve": "9fe009935fbb1d7c"
+      "resolve": "a2bcad7422b19756"
     }
   }
 }

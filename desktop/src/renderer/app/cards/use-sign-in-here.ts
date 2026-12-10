@@ -10,6 +10,8 @@ import {
   SignInNotConnected,
   useConnectors,
 } from "../../api/connectors";
+import { clearAccountCache } from "../../api/engine-account";
+import { useEngine } from "../../api/engine-context";
 import { MAIL_ACCOUNT_KEY } from "../../api/mail";
 import { useAccountView } from "../../api/plan";
 import { useConnectorsApi } from "../../api/engine-connectors";
@@ -19,6 +21,7 @@ import { useSignInWait } from "../connectors/ConsentSheet";
 import { noticeOf } from "../connectors/data-notice";
 
 export function useSignInHere(connector: string, name: string) {
+  const engine = useEngine();
   const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const connectors = useConnectors();
@@ -31,6 +34,7 @@ export function useSignInHere(connector: string, name: string) {
   const plain =
     how?.kind === "signIn" && !how.fields?.length && !how.beforehand && !how.adminInvite;
   const reread = () => {
+    clearAccountCache(engine);
     for (const queryKey of [CONNECTORS_KEY, MAIL_ACCOUNT_KEY])
       void queries.invalidateQueries({ queryKey });
   };

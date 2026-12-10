@@ -1,4 +1,4 @@
-// The first launch as other pages use it: Which AI, the choice row and the update hold.
+// The first launch as other pages use it: Which AI, the choice row and update failure words.
 export { ChoiceRow } from "./ChoiceRow";
 export { ChooseAi } from "./ChooseAi";
-export { EngineUpdateHold } from "./EngineUpdating";
+export { updateFailureOf } from "./set-up-words";

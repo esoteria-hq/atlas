@@ -16,6 +16,7 @@ from atlas.harness.rep_time import CURRENT_TIME, conversation_started
 _OWN_PROMPTS = {
     "watchVideo": types.WATCH_VIDEO,
     "videoReview": types.VIDEO_REVIEW,
+    "listenAudio": types.LISTEN_AUDIO,
 }
 _COORDINATOR_TYPES = frozenset({"coordinator", "coordinatorRound"})
 
@@ -70,7 +71,11 @@ def build(
         _irreversible(readonly) if subagent_type == "executor" else "",
         text.staying_safe(names, cloud_computer=cloud_computer) if names else "",
         text.no_drafts(names) if names and not drafts_here else "",
-        *(types.USER_COMPUTER_USE if subagent_type == "userComputerUse" else ()),
+        *(
+            types.user_computer_use(cloud_computer=cloud_computer)
+            if subagent_type == "userComputerUse"
+            else ()
+        ),
         text.UNTRUSTED,
         text.STEERED,
         *about_the_user,
