@@ -6,6 +6,8 @@ deletion is carried out a few minutes later (Langfuse's `LANGFUSE_TRACE_DELETE_D
 """
 
 import base64
+import gzip
+import json as json_lib
 import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -70,12 +72,19 @@ class Langfuse:
         self._headers = {"Authorization": f"Basic {base64.b64encode(pair).decode()}"}
 
     async def send_spans(self, spans: Json) -> None:
-        """Send an OTLP JSON export (`resourceSpans`). Raises LangfuseUnavailable."""
+        """Send an OTLP JSON export (`resourceSpans`), gzip-compressed. Raises
+        LangfuseUnavailable."""
+        encoded = _encode_json(spans)
+        compressed = gzip.compress(encoded, compresslevel=6)
         await self._request(
             "POST",
             "/api/public/otel/v1/traces",
-            json=spans,
-            headers={"x-langfuse-ingestion-version": _INGESTION_VERSION},
+            content=compressed,
+            headers={
+                "x-langfuse-ingestion-version": _INGESTION_VERSION,
+                "Content-Type": "application/json",
+                "Content-Encoding": "gzip",
+            },
         )
 
     async def delete_traces(self, trace_ids: Sequence[str]) -> None:
@@ -181,17 +190,22 @@ class Langfuse:
         path: str,
         *,
         json: Json | None = None,
+        content: bytes | None = None,
         params: Json | None = None,
         headers: dict[str, str] | None = None,
         missing_ok: bool = False,
     ) -> Any:
+        merged_headers = {**self._headers, **(headers or {})}
+        if json is not None and content is None:
+            content = _encode_json(json)
+            merged_headers.setdefault("Content-Type", "application/json")
         try:
             answer = await self._http.request(
                 method,
                 f"{self._address}{path}",
-                json=json,
+                content=content,
                 params=params,
-                headers={**self._headers, **(headers or {})},
+                headers=merged_headers,
             )
         except httpx.HTTPError as error:
             raise LangfuseUnavailable(
@@ -214,6 +228,10 @@ class Langfuse:
             f"Langfuse answered {answer.status_code}: {answer.text[:300]}",
             status=answer.status_code,
         )
+
+
+def _encode_json(payload: Json) -> bytes:
+    return json_lib.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
 def _dataset_path(name: str) -> str:

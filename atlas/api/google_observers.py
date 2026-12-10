@@ -514,7 +514,7 @@ async def _calendar_change(
     series = event.get("recurringEventId")
     cancelled = False
     if event.get("status") == "cancelled" and isinstance(series, str) and series:
-        whole = await google_current.snapshot(reach, "calendar", calendar, series)
+        whole = await google_current.snapshot(reach, "calendar", calendar, series, fields="status")
         held = cast(dict[str, Any], whole.get("current_resource") or {})
         cancelled = bool(whole.get("source_absent")) or held.get("status") == "cancelled"
     return google_calendar_versions.change(calendar, item, current, series_cancelled=cancelled)

@@ -1,6 +1,6 @@
 import asyncio
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, cast
 
 import httpcore
 import httpx
@@ -92,12 +92,30 @@ def test_a_stalled_socket_lookup_respects_the_connect_timeout() -> None:
 
 
 @pytest.mark.parametrize("header", ["Content-Encoding", "content-encoding", "CONTENT-ENCODING"])
-def test_compressed_responses_are_refused_before_the_client_can_expand_them(header: str) -> None:
+@pytest.mark.parametrize("encoding", ["gzip", "deflate", "br", "zstd"])
+def test_compressed_zip_bombs_are_refused_before_expanding_past_the_limit(
+    header: str, encoding: str
+) -> None:
     import gzip
+    import zlib
 
-    compressed = gzip.compress(b"x" * (3 * 1024 * 1024))
+    import brotli  # pyright: ignore[reportMissingTypeStubs] - brotli ships no type stubs
+    import zstandard
+
+    payload = b"x" * (3 * 1024 * 1024)
+    if encoding == "gzip":
+        compressed = gzip.compress(payload)
+    elif encoding == "deflate":
+        compressed = zlib.compress(payload)
+    elif encoding == "br":
+        compressed = cast(bytes, cast(Any, brotli).compress(payload))
+    else:
+        compressed = zstandard.ZstdCompressor().compress(payload)
+    assert len(compressed) < 32 * 1024
     network = Network(
-        (f"HTTP/1.1 200 OK\r\n{header}: gzip\r\nContent-Length: {len(compressed)}\r\n\r\n").encode()
+        (
+            f"HTTP/1.1 200 OK\r\n{header}: {encoding}\r\nContent-Length: {len(compressed)}\r\n\r\n"
+        ).encode()
         + compressed
     )
 
@@ -107,7 +125,90 @@ def test_compressed_responses_are_refused_before_the_client_can_expand_them(head
     async def request() -> None:
         transport = PublicTransport(network=network, look_up=resolve)
         async with httpx.AsyncClient(transport=transport) as client:
-            with pytest.raises(httpx.ReadError, match="uncompressed"):
+            with pytest.raises(httpx.ReadError, match="size limit"):
+                await client.get("https://tools.example/mcp")
+
+    asyncio.run(request())
+
+
+@pytest.mark.parametrize("encoding", ["gzip", "deflate", "deflate-raw", "br", "zstd"])
+def test_valid_compressed_responses_are_decompressed_transparently(encoding: str) -> None:
+    import gzip
+    import zlib
+
+    import brotli  # pyright: ignore[reportMissingTypeStubs] - brotli ships no type stubs
+    import zstandard
+
+    body = ("<html><body>" + ("Atlas public page text. " * 200) + "</body></html>").encode()
+    if encoding == "gzip":
+        wire_encoding, compressed = "gzip", gzip.compress(body)
+    elif encoding == "deflate":
+        wire_encoding, compressed = "deflate", zlib.compress(body)
+    elif encoding == "deflate-raw":
+        comp = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+        wire_encoding, compressed = "deflate", comp.compress(body) + comp.flush()
+    elif encoding == "br":
+        wire_encoding = "br"
+        compressed = cast(bytes, cast(Any, brotli).compress(body))
+    else:
+        wire_encoding, compressed = "zstd", zstandard.ZstdCompressor().compress(body)
+    assert len(compressed) < len(body) // 5
+    raw_response = (
+        f"HTTP/1.1 200 OK\r\nContent-Encoding: {wire_encoding}\r\n"
+        f"Content-Length: {len(compressed)}\r\n\r\n"
+    ).encode() + compressed
+    writes: list[bytes] = []
+
+    class RecordingStream(httpcore.AsyncMockStream):
+        async def write(
+            self,
+            buffer: bytes,
+            timeout: float | None = None,  # noqa: ASYNC109 - httpcore's stream contract takes it.
+        ) -> None:
+            writes.append(buffer)
+            await super().write(buffer, timeout)
+
+    class RecordingNetwork(Network):
+        async def connect_tcp(
+            self,
+            host: str,
+            port: int,
+            timeout: float | None = None,  # noqa: ASYNC109 - httpcore backend contract.
+            local_address: str | None = None,
+            socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+        ) -> httpcore.AsyncNetworkStream:
+            self.hosts.append(host)
+            return RecordingStream([raw_response])
+
+    network = RecordingNetwork()
+
+    async def resolve(host: str, port: int) -> list[str]:
+        return ["1.1.1.1"]
+
+    async def request() -> None:
+        transport = PublicTransport(network=network, look_up=resolve)
+        async with httpx.AsyncClient(transport=transport) as client:
+            answer = await client.get("https://tools.example/page")
+            assert answer.content == body
+            assert "content-encoding" not in answer.headers
+
+    asyncio.run(request())
+    assert b"Accept-Encoding: gzip, deflate, br, zstd\r\n" in b"".join(writes)
+
+
+@pytest.mark.parametrize("encoding", ["compress", "gzip, gzip"])
+def test_unsupported_or_stacked_content_encodings_are_refused(encoding: str) -> None:
+    network = Network(
+        f"HTTP/1.1 200 OK\r\nContent-Encoding: {encoding}\r\nContent-Length: 2\r\n\r\nok".encode()
+    )
+
+    async def resolve(host: str, port: int) -> list[str]:
+        return ["1.1.1.1"]
+
+    async def request() -> None:
+        transport = PublicTransport(network=network, look_up=resolve)
+        async with httpx.AsyncClient(transport=transport) as client:
+            with pytest.raises(httpx.ReadError, match="unsupported content encoding"):
                 await client.get("https://tools.example/mcp")
 
     asyncio.run(request())

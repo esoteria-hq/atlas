@@ -78,14 +78,51 @@ async def _own(line: GitHubLine) -> list[dict[str, Any]]:
     raise ProviderError("failed", "GitHub repository listing exceeded its bound.")
 
 
+_REPO_CACHE_TTL = 60.0
+_REPO_CACHE_MAX = 256
+_REPO_CACHE: dict[tuple[str, int], tuple[float, str]] = {}
+
+
+async def _cached_repository(
+    line: GitHubLine, repository_id: int, now: float
+) -> dict[str, Any] | None:
+    cache_key = (line.connection.id, repository_id)
+    cached = _REPO_CACHE.get(cache_key)
+    if cached is None or not (0.0 <= now - cached[0] < _REPO_CACHE_TTL):
+        return None
+    try:
+        current = await request(line, "GET", "/repos/" + quote(cached[1], safe="/"))
+    except ProviderError as error:
+        if error.kind not in {"not_found", "not_allowed"}:
+            raise
+        _REPO_CACHE.pop(cache_key, None)
+        return None
+    if int(current["id"]) == repository_id:
+        return cast(dict[str, Any], current)
+    _REPO_CACHE.pop(cache_key, None)
+    return None
+
+
+def _remember_repository(cache_key: tuple[str, int], now: float, full_name: str) -> None:
+    _REPO_CACHE.pop(cache_key, None)
+    _REPO_CACHE[cache_key] = (now, full_name)
+    while len(_REPO_CACHE) > _REPO_CACHE_MAX:
+        del _REPO_CACHE[next(iter(_REPO_CACHE))]
+
+
 async def repository(line: GitHubLine, repository_id: int) -> dict[str, Any]:
     if repository_id not in store.selected(line.using.database, line.connection.id):
         raise ProviderError("not_allowed", "This repository is not selected in Settings.")
+    now = line.now()
+    if (hit := await _cached_repository(line, repository_id, now)) is not None:
+        return hit
+    cache_key = (line.connection.id, repository_id)
     for repo in await available(line):
         if int(repo["id"]) == repository_id:
             name = quote(str(repo["full_name"]), safe="/")
             current = await request(line, "GET", "/repos/" + name)
             if int(current["id"]) == repository_id:
+                _remember_repository(cache_key, now, str(current["full_name"]))
                 return cast(dict[str, Any], current)
     raise ProviderError(
         "not_allowed", "GitHub no longer grants access to that selected repository."

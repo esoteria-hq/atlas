@@ -149,11 +149,26 @@ describe("the chat socket's lifecycle", () => {
 
   it("a socket that keeps answering its pings stays open however long nothing else is said", async () => {
     connect();
+    await wait(0);
     await wait(10 * 60_000);
 
     expect(peer.sockets).toHaveLength(1);
     expect(client.state).toBe("open");
     expect(peer.calls("ping")).toBe(40);
+  });
+
+  it("skips sending ping when a frame was already received within the heartbeat interval", async () => {
+    connect();
+    await wait(0);
+    await client.request("session.resume", { session_id: SESSION });
+
+    await wait(10_000);
+    peer.says("alive");
+    await wait(5_000);
+    expect(peer.calls("ping")).toBe(0);
+
+    await wait(15_000);
+    expect(peer.calls("ping")).toBe(1);
   });
 
   it("dials again 1 s after a failed dial, then twice as long each time, up to 60 s", async () => {

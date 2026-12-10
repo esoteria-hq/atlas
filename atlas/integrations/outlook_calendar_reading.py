@@ -72,7 +72,11 @@ async def delta_page(
     """One page of a delta round over the calendar view from `since` to before `until` (Unix
     seconds), taken only for the delta link its last page gives: the next page's link, or that
     delta link. What changes after it is what changed since it. Raises ProviderError."""
-    params = None if link else {"startDateTime": _moment(since), "endDateTime": _moment(until)}
+    params = (
+        None
+        if link
+        else {"startDateTime": _moment(since), "endDateTime": _moment(until), "$select": _FIELDS}
+    )
     found = await graph_pages.get(
         http, access_token, link or "/me/calendarView/delta", params, prefer=_UTC
     )

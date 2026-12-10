@@ -478,7 +478,6 @@ function startKeys({
     sendAborted: onScreenAborted,
   });
   onScreenInput = (event) => screenControl.handlePhysicalInput(event);
-  const meetings = startMeetings(capsule, escape.port());
   const pasteKey = pasteKeyFor(process.platform);
   const presses = pressesTaught();
   const dictate = startDictate({
@@ -516,6 +515,7 @@ function startKeys({
     dictate: dictate.controller,
     signIn,
   });
+  const meetings = startMeetings(capsule, escape.port(), compose.engine);
   const { controller } = compose;
   const keysListeners = new Set<() => void>();
   const keysChanged = () => {

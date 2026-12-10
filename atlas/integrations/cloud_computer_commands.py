@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from atlas.integrations.cloud_computer_answers import NoAnswer, Unreachable
+from atlas.integrations.cloud_computer_http import status_without_output
 from atlas.integrations.cloud_computer_turns import ASK_AGAIN_AFTER
 from atlas.integrations.cloud_computer_types import Asker, CommandRun
 
@@ -63,7 +64,8 @@ async def _settled(
                 )
             await wait(ASK_AGAIN_AFTER)
             try:
-                answer = await status(command_id, asker)
+                with status_without_output():
+                    answer = await status(command_id, asker)
             except (NoAnswer, Unreachable):
                 continue
         if answer.get("status") == "unknown":

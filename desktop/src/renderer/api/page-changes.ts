@@ -31,7 +31,7 @@ export function readPagesAgainOnChange(engine: EngineClient, queries: QueryClien
       readAgainOneAtATime(queries, {
         queryKey,
         ...(predicate ? { predicate } : {}),
-        refetchType: "all",
+        refetchType: "active",
       }),
     );
     return () => {
@@ -44,7 +44,7 @@ export function readPagesAgainOnChange(engine: EngineClient, queries: QueryClien
       readAgainOneAtATime(queries, { queryKey: ROUTINES_KEY }),
     ),
     engine.onProfileEvent("connections.changed", readAgain(ON_CONNECTIONS)),
-    engine.on("approval.update", readAgain(ON_CARDS_MONEY)),
+    engine.on("approval.update", readAgain(ON_CARDS_MONEY, unfollowed)),
     engine.onProfileEvent("financial.changed", readAgain(ON_CARDS_MONEY, unfollowed)),
   ];
   return () => {

@@ -2057,6 +2057,11 @@
           "$ref": "#/$defs/TaskFolder",
           "default": null
         },
+        "include_output": {
+          "default": true,
+          "title": "Include Output",
+          "type": "boolean"
+        },
         "session_id": {
           "title": "Session Id",
           "type": "string"

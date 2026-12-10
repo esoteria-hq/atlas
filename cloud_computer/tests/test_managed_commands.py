@@ -143,3 +143,47 @@ def test_restart_keeps_partial_output_without_recreating_unknown_command(
             assert info.json()["size"] == 1
     finally:
         service.post("/terminal/stop", json={**owner, "command_id": "restart-output"})
+
+
+def test_status_omits_running_output_when_requested_and_returns_full_output_when_done(
+    service: TestClient,
+) -> None:
+    owner = {"session_id": "omit", "trigger": "chat", "task_id": "omit-task"}
+    command_id = "omit-running-output"
+    started = service.post(
+        "/terminal/start",
+        json={
+            **owner,
+            "command_id": command_id,
+            "command": "printf ready; head -c 50000 /dev/zero | tr '\\0' x; sleep 30",
+            "timeout": 60,
+        },
+    )
+    assert started.status_code == 200, started.text
+    full: dict[str, object] = {}
+    for _ in range(100):
+        full = service.post("/terminal/status", json={**owner, "command_id": command_id}).json()
+        if len(str(full["output"])) >= 50_005:
+            break
+        time.sleep(0.05)
+    assert full["status"] == "running"
+    assert len(str(full["output"])) >= 50_005
+
+    quiet = service.post(
+        "/terminal/status",
+        json={**owner, "command_id": command_id, "include_output": False},
+    )
+    assert quiet.status_code == 200, quiet.text
+    quiet_body = quiet.json()
+    assert quiet_body["status"] == "running"
+    assert quiet_body["output"] == ""
+
+    stopped = service.post("/terminal/stop", json={**owner, "command_id": command_id})
+    assert stopped.status_code == 200, stopped.text
+    final = service.post(
+        "/terminal/status",
+        json={**owner, "command_id": command_id, "include_output": False},
+    ).json()
+    assert final["status"] == "stopped"
+    assert final["output"].startswith("ready")
+    assert len(final["output"]) >= 50_005

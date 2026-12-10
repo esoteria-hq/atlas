@@ -153,7 +153,7 @@ async def test_openrouter_takes_the_key_as_a_bearer_and_the_model_it_routes_to(
     assert headers["authorization"] == f"Bearer {ROUTER_KEY}"
     assert body["model"] == "anthropic/claude-sonnet-5.5"
     assert [part.call for part in parts if isinstance(part, ToolCallDone)] == [
-        ToolCall("toolu_1", "Calendar", '{"day": "today"}')
+        ToolCall("toolu_1", "Calendar", '{"day":"today"}')
     ]
 
 

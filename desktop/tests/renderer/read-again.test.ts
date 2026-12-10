@@ -1,5 +1,5 @@
 // Reads the engine's events ask for never stack.
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, expect, it } from "vitest";
 import type { EngineClient } from "../../src/renderer/api";
 import { FINANCIAL_KEY } from "../../src/renderer/api/financial";
@@ -63,9 +63,10 @@ it("reads the money once more, not once per event, when it changes many times du
   const { engine, tell } = eventsEngine();
   const queries = client();
   const read = heldRead();
-  const first = queries.fetchQuery({ queryKey: FINANCIAL_KEY, queryFn: read.run });
+  const observer = new QueryObserver(queries, { queryKey: FINANCIAL_KEY, queryFn: read.run });
+  const unsub = observer.subscribe(() => undefined);
+  await eventually(() => expect(read.asked).toBe(1));
   await read.answer();
-  await first;
   const stop = readPagesAgainOnChange(engine, queries);
 
   tell("financial.changed");
@@ -76,6 +77,7 @@ it("reads the money once more, not once per event, when it changes many times du
   await read.answer();
 
   expect(read.asked).toBe(3);
+  unsub();
   stop();
 });
 
@@ -83,9 +85,10 @@ it("reads again after a page's own read lands when the money changes during it",
   const { engine, tell } = eventsEngine();
   const queries = client();
   const read = heldRead();
-  const first = queries.fetchQuery({ queryKey: FINANCIAL_KEY, queryFn: read.run });
+  const observer = new QueryObserver(queries, { queryKey: FINANCIAL_KEY, queryFn: read.run });
+  const unsub = observer.subscribe(() => undefined);
+  await eventually(() => expect(read.asked).toBe(1));
   await read.answer();
-  await first;
   const stop = readPagesAgainOnChange(engine, queries);
   void queries.refetchQueries({ queryKey: FINANCIAL_KEY });
   await eventually(() => expect(read.asked).toBe(2));
@@ -96,6 +99,7 @@ it("reads again after a page's own read lands when the money changes during it",
   await read.answer();
 
   expect(read.asked).toBe(3);
+  unsub();
   stop();
 });
 
@@ -104,9 +108,10 @@ it("reads a followed page once more, not once per naming, when the engine names 
   const queries = client();
   const read = heldRead();
   const options = { ...followed("cards"), queryKey: ["cards-read"], queryFn: read.run };
-  const first = queries.fetchQuery(options);
+  const observer = new QueryObserver(queries, options);
+  const unsub = observer.subscribe(() => undefined);
+  await eventually(() => expect(read.asked).toBe(1));
   await read.answer();
-  await first;
   const stop = followPages(engine, queries);
 
   tell("pages.changed", { pages: ["cards"] });
@@ -117,6 +122,28 @@ it("reads a followed page once more, not once per naming, when the engine names 
   await read.answer();
 
   expect(read.asked).toBe(3);
+  unsub();
+  stop();
+});
+
+it("marks an unmounted followed query stale without refetching it in the background", async () => {
+  const { engine, tell } = eventsEngine();
+  const queries = client();
+  const read = heldRead();
+  const options = { ...followed("cards"), queryKey: ["cards-inactive"], queryFn: read.run };
+  const first = queries.fetchQuery(options);
+  await read.answer();
+  await first;
+  const stop = followPages(engine, queries);
+
+  tell("pages.changed", { pages: ["cards"] });
+  tell("pages.changed", { pages: ["cards"] });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+
+  expect(read.asked).toBe(1);
+  expect(queries.getQueryCache().find({ queryKey: ["cards-inactive"] })?.state.isInvalidated).toBe(
+    true,
+  );
   stop();
 });
 

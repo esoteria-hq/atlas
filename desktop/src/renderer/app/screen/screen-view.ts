@@ -65,11 +65,23 @@ export interface ScreenView {
   mediaAction(action: MediaOp): void;
 }
 
-export function openScreenView(target: HTMLElement, url: string, protocols: string[]): ScreenView {
+export interface ScreenViewOptions {
+  /** Upper bound on the devicePixelRatio requested from the stream. */
+  maxScale?: number;
+}
+
+export function openScreenView(
+  target: HTMLElement,
+  url: string,
+  protocols: string[],
+  _options?: ScreenViewOptions,
+): ScreenView {
   const rfb = new RFB(target, url, { wsProtocols: protocols });
   rfb.viewOnly = true;
   rfb.scaleViewport = true;
   rfb.resizeSession = false;
+  rfb.qualityLevel = 5;
+  rfb.compressionLevel = 7;
   const clipboard = window.atlas.clipboard;
   const clipped: Clipped[] = [];
   const stopMacKeys =

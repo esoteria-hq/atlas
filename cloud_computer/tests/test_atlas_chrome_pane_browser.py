@@ -20,7 +20,6 @@ from cloud_computer.page_screen_frames import (
     MAX_URL,
     GoRefused,
     Nav,
-    PageFrame,
     PageShown,
     Status,
     View,
@@ -32,7 +31,6 @@ from tests.test_atlas_chrome_screen import (
     field_becomes,
     hand_back,
     layout_becomes,
-    paint_of,
     pictured_at,
     take_over,
     watching,
@@ -267,7 +265,7 @@ def test_a_pane_closed_and_opened_again_during_an_atlas_step_shows_the_page_at_o
             time.sleep(1)
 
         with watching(service) as viewer:
-            viewer.until(PageFrame, lambda frame: paint_of(frame) == "green", seconds=3)
+            viewer.painted("green", seconds=3)
             assert step.is_alive(), "Atlas's step ended before the pane showed the page."
             step.join()
             for _ in range(10):

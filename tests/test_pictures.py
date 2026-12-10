@@ -186,3 +186,51 @@ async def test_a_picture_is_prepared_off_the_event_loop_as_the_model_takes_it() 
 async def test_a_picture_atlas_cant_open_is_unreadable_off_the_event_loop_too() -> None:
     with pytest.raises(pictures.Unreadable, match="aren't a picture Atlas can read"):
         await pictures.prepared(b"not a picture at all")
+
+
+def _textured_png(size: tuple[int, int], *, alpha: int | None = None) -> bytes:
+    """A smooth photo/UI-like PNG with subtle grain (> 100 KB as lossless PNG, compact as JPEG)."""
+    import numpy as np
+
+    width, height = size
+    rng = np.random.default_rng(42)
+    y = np.linspace(0, 220, height, dtype=np.float32)[:, None]
+    x = np.linspace(0, 220, width, dtype=np.float32)[None, :]
+    r = np.clip(x * 0.8 + y * 0.2 + rng.normal(0, 6, (height, width)), 0, 255).astype(np.uint8)
+    g = np.clip(y * 0.7 + (x * 0.3) + rng.normal(0, 6, (height, width)), 0, 255).astype(np.uint8)
+    b = np.clip(220 - x * 0.5 + rng.normal(0, 6, (height, width)), 0, 255).astype(np.uint8)
+    if alpha is not None:
+        a = np.full((height, width), alpha, dtype=np.uint8)
+        arr = np.stack([r, g, b, a], axis=-1)
+        image = Image.fromarray(arr, mode="RGBA")
+    else:
+        arr = np.stack([r, g, b], axis=-1)
+        image = Image.fromarray(arr, mode="RGB")
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("alpha", [None, 255], ids=["rgb", "rgba-opaque"])
+def test_a_large_opaque_png_within_long_side_is_reencoded_to_smaller_jpeg(
+    alpha: int | None,
+) -> None:
+    original = _textured_png((1920, 1080), alpha=alpha)
+    assert len(original) > pictures.LARGE_PNG_BYTES
+
+    prepared = pictures.for_model(original)
+
+    assert prepared.media_type == "image/jpeg"
+    decoded = base64.b64decode(prepared.data)
+    assert len(decoded) < len(original) * 0.35
+    shown = opened(prepared)
+    assert (shown.format, shown.size) == ("JPEG", (1920, 1080))
+
+
+def test_a_large_transparent_png_within_long_side_stays_byte_identical_png() -> None:
+    original = _textured_png((1280, 720), alpha=180)
+    assert len(original) > pictures.LARGE_PNG_BYTES
+
+    prepared = pictures.for_model(original)
+
+    assert prepared == pictures.Picture("image/png", base64.b64encode(original).decode())

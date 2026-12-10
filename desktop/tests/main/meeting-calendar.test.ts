@@ -1,6 +1,6 @@
 // A slow calendar read never blocks OS call detection, and stale profiles cannot replace history.
 import { expect, it } from "vitest";
-import { MeetingCalendar } from "../../src/main/meetings/calendar-feed";
+import { CALENDAR_FALLBACK_MS, MeetingCalendar } from "../../src/main/meetings/calendar-feed";
 import { MeetingController } from "../../src/main/meetings/controller";
 import type { CalendarListResult } from "../../src/contract/generated";
 it("offers an unscheduled call while the calendar request is still pending", () => {
@@ -67,4 +67,34 @@ it("discards a late calendar reply from a previous profile", async () => {
   expect(calendar.meetings(now + 10000)).toEqual([]);
   calendar.close();
   finish({ calendar: "connected", accounts: [], meetings: [] });
+});
+
+it("refreshes on fallback interval and immediately after invalidate()", async () => {
+  let reads = 0;
+  const calendar = new MeetingCalendar(
+    async () => {
+      reads += 1;
+      return { calendar: "connected", accounts: [], meetings: [] };
+    },
+    () => ({ serverUrl: "https://atlas.example", token: "tok" }),
+  );
+  const t0 = Date.parse("2026-10-10T09:00:00Z");
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  calendar.meetings(t0);
+  await flush();
+  expect(reads).toBe(1);
+
+  calendar.meetings(t0 + CALENDAR_FALLBACK_MS - 1);
+  await flush();
+  expect(reads).toBe(1);
+
+  calendar.invalidate();
+  calendar.meetings(t0 + 60_000);
+  await flush();
+  expect(reads).toBe(2);
+
+  calendar.meetings(t0 + 60_000 + CALENDAR_FALLBACK_MS);
+  await flush();
+  expect(reads).toBe(3);
+  calendar.close();
 });

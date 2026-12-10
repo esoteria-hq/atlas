@@ -3,6 +3,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import {
   forgetCrashReports,
@@ -48,6 +49,10 @@ describe("sending crash reports", () => {
     expect(init?.method).toBe("POST");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer desktop-key");
     expect(new Headers(init?.headers).get("X-Atlas-Client-Version")).toBe(DESKTOP_VERSION);
+    expect(new Headers(init?.headers).get("Content-Encoding")).toBe("gzip");
+    expect(init?.body).toBeInstanceOf(Uint8Array);
+    if (init?.body instanceof Uint8Array)
+      expect(gunzipSync(init.body).toString("utf8")).toMatch(/^MDMP /);
     expect(left(dir)).toEqual(["writing.dmp"]);
   });
 

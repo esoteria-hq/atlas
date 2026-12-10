@@ -31,6 +31,7 @@ import type {
   WhatItRead,
 } from "./connectors";
 import { csvSources } from "./csv-upload";
+import { readAccount } from "./engine-account";
 import { defineEngineApi, useEngineApi } from "./engine-api";
 import type { HealthAlert, ModelHealthAlert } from "./health";
 import { linkedInSources } from "./linkedin-upload";
@@ -402,7 +403,7 @@ export function engineConnectors({
     },
     disconnect: remove,
     mailAccount: async () => {
-      const { mailbox } = await engine.request("rep.get", {});
+      const { mailbox } = await readAccount(engine);
       return mailbox ? { provider: mailbox.provider, account: mailbox.address } : null;
     },
     health: async () =>

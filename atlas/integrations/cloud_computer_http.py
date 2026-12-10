@@ -1,8 +1,13 @@
 """Authenticated cloud HTTP clients and bounded requests, retrying only before known dispatch."""
 
 import asyncio
+import gzip
+import json
 import logging
-from collections.abc import Awaitable, Callable
+import weakref
+from collections.abc import Awaitable, Callable, Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -38,6 +43,26 @@ ENCODER_TIMEOUT = httpx.Timeout(75.0, connect=3.0)
 # Moving the old folders in may copy a disk's worth of files from the Project disk.
 MOVE_TIMEOUT = httpx.Timeout(600.0, connect=10.0)
 
+ACCEPT_GZIP_HEADER = "x-atlas-accept-gzip"
+_GZIP_REQUEST_MIN_BYTES = 2048
+_GZIP_CLIENTS: weakref.WeakSet[httpx.AsyncClient] = weakref.WeakSet()
+_UNSUPPORTED_FIELDS: weakref.WeakKeyDictionary[httpx.AsyncClient, set[str]] = (
+    weakref.WeakKeyDictionary()
+)
+_STATUS_OMIT_OUTPUT: ContextVar[bool] = ContextVar(
+    "cloud_computer_status_omit_output", default=False
+)
+
+
+@contextmanager
+def status_without_output() -> Generator[None]:
+    """Ask `/terminal/status` polls inside this block to omit output while the command runs."""
+    token = _STATUS_OMIT_OUTPUT.set(True)
+    try:
+        yield
+    finally:
+        _STATUS_OMIT_OUTPUT.reset(token)
+
 
 def http_client(
     address: str,
@@ -51,13 +76,18 @@ def http_client(
     `machine_answered` is called whenever the machine itself answered a request, whatever the
     answer said."""
     remember(key)
+    client: httpx.AsyncClient
 
     async def answered(response: httpx.Response) -> None:
         if not asleep(response):
             machine_answered()
             refuse_older(response)
+            if response.headers.get(ACCEPT_GZIP_HEADER) == "1":
+                _GZIP_CLIENTS.add(client)
+            elif response.headers.get(wire()["version_header"]) is not None:
+                _GZIP_CLIENTS.discard(client)
 
-    return httpx.AsyncClient(
+    client = httpx.AsyncClient(
         base_url=address,
         headers={"Authorization": f"Bearer {key}"},
         timeout=timeout,
@@ -66,6 +96,7 @@ def http_client(
         transport=transport,
         event_hooks={"request": [name_the_reps_zone], "response": [answered]},
     )
+    return client
 
 
 def refuse_older(response: httpx.Response) -> None:
@@ -94,10 +125,15 @@ async def send_request(
     """Wake before sending, notifying the session through `awake`. Retry a pre-dispatch sleep or
     connection refusal once; never replay uncertain input. A field a cloud computer on an older
     release refuses as unknown is dropped and the request asked again."""
+    if path == "/terminal/status" and _STATUS_OMIT_OUTPUT.get() and "include_output" not in body:
+        body = {**body, "include_output": False}
+    if unsupported := _UNSUPPORTED_FIELDS.get(client):
+        body = {key: value for key, value in body.items() if key not in unsupported}
     response = await _send_once(
         client, recovery, awake, path, body, session_id, waits_for, before_dispatch
     )
     while (unknown := _unknown_field(response, body)) is not None:
+        _UNSUPPORTED_FIELDS.setdefault(client, set()).add(unknown)
         body = {key: value for key, value in body.items() if key != unknown}
         response = await _send_once(
             client, recovery, awake, path, body, session_id, waits_for, before_dispatch
@@ -106,7 +142,7 @@ async def send_request(
 
 
 # The fields an older cloud computer may not know, which a request still works without.
-_NEWER_FIELDS = ("folder", "secrets")
+_NEWER_FIELDS = ("folder", "secrets", "include_output")
 
 
 def _unknown_field(response: httpx.Response, body: dict[str, object]) -> str | None:
@@ -150,7 +186,7 @@ async def _send_once(
                     before_dispatch()
                 with phase("dispatch", session_id):
                     async with asyncio.timeout(waits_for.read):
-                        response = await client.post(path, json=body, timeout=waits_for)
+                        response = await _post_body(client, path, body, waits_for)
                 if asleep(response):
                     if not recovery.enabled or attempt == 2:
                         raise CloudComputerError(
@@ -173,3 +209,20 @@ async def _send_once(
     except httpx.TransportError as error:
         logger.warning("cloud computer stopped answering: %s", error)
         raise NoAnswer(NOT_ANSWERING) from None
+
+
+async def _post_body(
+    client: httpx.AsyncClient, path: str, body: dict[str, object], waits_for: httpx.Timeout
+) -> httpx.Response:
+    if client in _GZIP_CLIENTS:
+        encoded = json.dumps(body, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) >= _GZIP_REQUEST_MIN_BYTES:
+            compressed = gzip.compress(encoded, compresslevel=6, mtime=0)
+            if len(compressed) < len(encoded):
+                return await client.post(
+                    path,
+                    content=compressed,
+                    headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
+                    timeout=waits_for,
+                )
+    return await client.post(path, json=body, timeout=waits_for)

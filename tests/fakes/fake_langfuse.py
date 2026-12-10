@@ -12,6 +12,7 @@ be down (every request a 503) until a test brings it back, or take a request and
 """
 
 import base64
+import gzip
 import json
 from collections import defaultdict
 from typing import Any
@@ -36,6 +37,8 @@ class FakeLangfuse:
         # How many requests to take as usual and then time out reading the answer of.
         self.lose_answer_next = 0
         self.exports: list[Json] = []
+        self.export_wire_bytes: list[int] = []
+        self.export_encodings: list[str | None] = []
         self.deleted: list[str] = []
         self.scores: list[Json] = []
         self.datasets: dict[str, dict[str, Json]] = defaultdict(dict)
@@ -71,12 +74,20 @@ class FakeLangfuse:
         if self.answer_next:
             return httpx.Response(self.answer_next.pop(0), text="the fake answered so")
         path, method = request.url.path, request.method
-        body: Json = json.loads(request.content) if request.content else {}
+        raw = request.content
+        wire_len = len(raw)
+        encoding = request.headers.get("content-encoding")
+        if raw and (encoding or "").strip().lower() == "gzip":
+            raw = gzip.decompress(raw)
+            request._content = raw  # pyright: ignore[reportPrivateUsage] - subclasses inspect request.content after _handle
+        body: Json = json.loads(raw) if raw else {}
         if path == "/api/public/otel/v1/traces" and method == "POST":
             assert request.headers["x-langfuse-ingestion-version"] == "4"
             if self.refuse_next > 0:
                 self.refuse_next -= 1
                 return httpx.Response(400, text="a span attribute is too large")
+            self.export_wire_bytes.append(wire_len)
+            self.export_encodings.append(encoding)
             self.exports.append(body)
             return httpx.Response(200, json={})
         if path == "/api/public/v2/observations" and method == "GET":

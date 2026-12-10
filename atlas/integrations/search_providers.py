@@ -31,14 +31,32 @@ _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 _SECONDS = 30
 _CACHE_TTL = 20 * 60
 _CACHE_MAX = 256
+_EXA_PAGE_CHARS = 32_000
 _SEARCH_CACHE: dict[tuple[object, ...], tuple[float, SearchEvidence]] = {}
 _PAGE_CACHE: dict[tuple[str, str, str], tuple[float, Page]] = {}
+_shared_client: tuple[asyncio.AbstractEventLoop, httpx.AsyncClient] | None = None
 
 
 def clear_caches() -> None:
     """Clear in-process BYOK search and page-read caches."""
     _SEARCH_CACHE.clear()
     _PAGE_CACHE.clear()
+
+
+@asynccontextmanager
+async def _http_client() -> AsyncGenerator[httpx.AsyncClient]:
+    """Reuse a shared AsyncClient on the running loop in production; use a scoped client when a
+    test supplies a custom transport."""
+    global _shared_client
+    custom = transport()
+    if custom is not None:
+        async with httpx.AsyncClient(timeout=_TIMEOUT, transport=custom) as client:
+            yield client
+        return
+    loop = asyncio.get_running_loop()
+    if _shared_client is None or _shared_client[0] is not loop or _shared_client[1].is_closed:
+        _shared_client = (loop, httpx.AsyncClient(timeout=_TIMEOUT))
+    yield _shared_client[1]
 
 
 _DAYS: dict[TimeRange, int] = {"day": 1, "week": 7, "month": 31, "year": 365}
@@ -291,7 +309,11 @@ async def _exa_search(
 
 async def _exa_read(provider: WebProvider, key: str, urls: list[str], now: datetime) -> list[Page]:
     answer = await _ask(
-        provider, key, "POST", "https://api.exa.ai/contents", json={"urls": urls, "text": True}
+        provider,
+        key,
+        "POST",
+        "https://api.exa.ai/contents",
+        json={"urls": urls, "text": {"maxCharacters": _EXA_PAGE_CHARS}},
     )
     texts = {
         _norm_url(str(each.get("url") or each.get("id") or "")): str(each.get("text") or "")
@@ -318,7 +340,7 @@ async def _exa_read(provider: WebProvider, key: str, urls: list[str], now: datet
 async def _brave_search(
     provider: WebProvider, key: str, query: str, limit: int, time_range: TimeRange | None
 ) -> list[Found]:
-    params: dict[str, str | int] = {"q": query, "count": min(limit, 20)}
+    params: dict[str, str | int] = {"q": query, "count": min(limit, 20), "result_filter": "web"}
     if time_range is not None:
         params["freshness"] = _BRAVE_FRESHNESS[time_range]
     answer = await _ask(
@@ -390,7 +412,7 @@ async def _ask(
 ) -> dict[str, Any]:
     """The provider's JSON answer; a WebError in the user's words when it refuses or can't be
     reached."""
-    async with httpx.AsyncClient(timeout=_TIMEOUT, transport=transport()) as http:
+    async with _http_client() as http:
         try:
             check_research()
             async with asyncio.timeout(_SECONDS):
