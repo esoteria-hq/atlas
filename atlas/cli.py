@@ -32,6 +32,7 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "doctor": ("atlas.doctor_command", "add_command"),
     "model": ("atlas.model_command", "add_command"),
     "attention": ("atlas.attention_command", "add_command"),
+    "playbooks": ("atlas.playbooks_command", "add_command"),
 }
 
 
@@ -133,6 +134,13 @@ def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> N
 
         now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
         attention_command.run_command(args, parser, now=now)
+    elif args.command == "playbooks":
+        from datetime import UTC, datetime
+
+        from atlas import playbooks_command
+
+        now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
+        playbooks_command.run_command(args, parser, now=now)
 
 
 def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -534,7 +542,7 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         "retire", help="stop archived task work after the profile service is stopped"
     )
     _add_token_and_connect_commands(commands)
-    own("doctor", "model", "attention")
+    own("doctor", "model", "attention", "playbooks")
     _add_guest_commands(commands)
     langfuse = commands.add_parser("langfuse", help="copy this profile's Traces to your Langfuse")
     langfuse_actions = langfuse.add_subparsers(dest="action", required=True)

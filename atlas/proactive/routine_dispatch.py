@@ -1,0 +1,151 @@
+"""Rate-capped routine dispatch wrapping `scheduler.enqueue` and `scheduler.tick`."""
+
+from __future__ import annotations
+
+import math
+import sqlite3
+from collections.abc import Mapping
+from dataclasses import replace
+
+from atlas.config import execution_policy, rep_timezone
+from atlas.harness.agent import Agent
+from atlas.proactive import scheduler
+from atlas.proactive.schedules import next_run, starts_at
+from atlas.store import missed_runs, routine_rate_limit, routines, tasks
+from atlas.store.db import transaction
+
+
+def enqueue(
+    agent: Agent,
+    database: sqlite3.Connection,
+    routine: routines.Routine,
+    now: float,
+    *,
+    occurrence: str | None = None,
+    payload: Mapping[str, object] | None = None,
+    change: str | None = None,
+    dry_run: bool = False,
+    limit: int | None = None,
+) -> scheduler.Admission:
+    """Enforce the per-profile rolling hourly run rate cap before delegating to
+    `scheduler.enqueue`; dry runs remain unthrottled so previews stay available."""
+    if not dry_run and not routine_rate_limit.check(database, now=now, limit=limit).allowed:
+        return scheduler.Admission("saturated")
+    return scheduler.enqueue(
+        agent,
+        database,
+        routine,
+        now,
+        occurrence=occurrence,
+        payload=payload,
+        change=change,
+        dry_run=dry_run,
+    )
+
+
+def tick(
+    agent: Agent,
+    database: sqlite3.Connection,
+    now: float,
+    *,
+    limit: int | None = None,
+) -> None:
+    """Run due routines while enforcing the per-profile rolling hourly routine run rate cap.
+
+    When all currently due routines fit within the remaining hourly allowance, delegates directly
+    to `scheduler.tick`. When a burst would exceed the cap, admits only the longest-overdue
+    routines up to the remaining allowance and leaves the rest due for later ticks.
+    """
+    status = routine_rate_limit.check(database, now=now, limit=limit)
+    if not status.allowed:
+        return
+    remaining = status.max_runs_per_hour - status.runs_last_hour
+    zone = rep_timezone()
+    due_first = sorted(routines.list_routines(database), key=lambda r: r.next_at or math.inf)
+    due = [
+        routine
+        for routine in due_first
+        if routine.enabled
+        and routine.next_at is not None
+        and (start := starts_at(routine)) is not None
+        and start <= now
+        and not _is_check(database, routine.id)
+    ]
+    if len(due) <= remaining:
+        scheduler.tick(agent, database, now)
+        return
+    admitted = 0
+    for saved in due:
+        if admitted >= remaining:
+            break
+        routine = _keeping_clock(database, saved, zone.key, now) if zone else saved
+        start = starts_at(routine)
+        if not routine.enabled or routine.next_at is None or start is None or start > now:
+            continue
+        with transaction(database):
+            slot = routine.next_at
+            occurrence = f"scheduled:{slot}"
+            if routine.schedule and now - max(slot, start) > routine.max_delay_seconds:
+                full = tasks.queued_count(database) >= execution_policy().queued_tasks
+                routines.skip(
+                    database,
+                    routine.id,
+                    slot,
+                    occurrence,
+                    "The task queue is full."
+                    if full
+                    else "The occurrence is outside its catch-up window.",
+                )
+                missed_runs.tell(
+                    database,
+                    routine,
+                    slot,
+                    missed_runs.FULL if full else missed_runs.LATE,
+                    now,
+                )
+                result = scheduler.Admission("off")
+            else:
+                result = enqueue(agent, database, routine, slot, occurrence=occurrence, limit=limit)
+                if result.status == "started":
+                    admitted += 1
+                elif result.status == "running":
+                    if routine.schedule is None:
+                        continue
+                    routines.skip(
+                        database,
+                        routine.id,
+                        slot,
+                        occurrence,
+                        "The previous occurrence is still active.",
+                    )
+                elif result.status == "saturated" or (
+                    result.status == "off" and routine.schedule is None
+                ):
+                    continue
+            next_at = (
+                next_run(routine.schedule, routine.timezone, max(now, slot))
+                if routine.schedule
+                else None
+            )
+            routines.advance(database, routine.id, next_at)
+
+
+def _is_check(database: sqlite3.Connection, routine_id: str) -> bool:
+    return (
+        database.execute(
+            "SELECT 1 FROM open_item_checks WHERE routine_id=?", (routine_id,)
+        ).fetchone()
+        is not None
+    )
+
+
+def _keeping_clock(
+    database: sqlite3.Connection, routine: routines.Routine, zone: str, now: float
+) -> routines.Routine:
+    if not routine.follows_rep or routine.timezone == zone:
+        return routine
+    next_at = routine.next_at
+    if routine.schedule and next_at is not None:
+        next_at = next_run(routine.schedule, zone, now)
+    routines.keep_clock(database, routine.id, zone, next_at)
+    return replace(routine, timezone=zone, next_at=next_at)

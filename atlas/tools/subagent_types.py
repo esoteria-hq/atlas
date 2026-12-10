@@ -304,6 +304,7 @@ _KEEPS_ATLAS = frozenset(
         "UpdateMemory",
         "SetConnectorInstructions",
         "UpdateRoutine",
+        "ManagePlaybook",
         "ReadRoutineSource",
         "UpdateSkill",
         "UpdateOpenItems",

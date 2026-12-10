@@ -472,6 +472,7 @@ _ON_THE_USERS_MAC = frozenset(
 # The tool that makes the draft card for an email, Slack message or text, and its argument that
 # says which.
 DRAFT_EXTERNAL_MESSAGE = "DraftExternalMessage"
+MANAGE_PLAYBOOK = "ManagePlaybook"
 PLATFORM = "platform"
 # Each platform's direct send, whose action (permission level, Drafts off) its draft card is.
 DIRECT_SEND_ON: Mapping[str, str] = {

@@ -9745,6 +9745,110 @@ export interface PlanView {
   can_pay: boolean;
 }
 
+// atlas.api.contracts.playbooks: Wire contracts for adoptable Playbooks over the engine WebSocket.
+
+/** Structured adoptable Playbook metadata from SKILL.md frontmatter. */
+export interface PlaybookSpecView {
+  default_schedule: string | null;
+  needs: string[];
+  preferences: string[];
+  never: string[];
+  getting_started: string;
+  starts_enabled: boolean;
+}
+
+/** One adoptable Playbook skill with its current adoption status and live version. */
+export interface PlaybookView {
+  id: string;
+  name: string;
+  description: string;
+  origin: string;
+  version: string;
+  include_tools: string[];
+  playbook: PlaybookSpecView;
+  adopted: boolean;
+  routine_id?: string | null;
+  enabled?: boolean | null;
+  preferences?: { [key: string]: JsonValue };
+  state?: { [key: string]: JsonValue };
+}
+
+export type PlaybookListParams = Record<string, never>;
+
+export interface PlaybookListResult {
+  playbooks: PlaybookView[];
+}
+
+export interface PlaybookInspectParams {
+  playbook_id: string;
+}
+
+export interface PlaybookInspectResult {
+  playbook: PlaybookView;
+  instructions: string;
+}
+
+export interface PlaybookAdoptParams {
+  request_key?: string | null;
+  playbook_id: string;
+  name?: string | null;
+  schedule?: string | null;
+  timezone?: string | null;
+  preferences?: { [key: string]: JsonValue };
+  state?: { [key: string]: JsonValue };
+  activate?: boolean | null;
+}
+
+export interface PlaybookAdoptResult {
+  playbook_id: string;
+  routine_id: string;
+  name: string;
+  schedule: string | null;
+  enabled: boolean;
+  version: string;
+  preferences: { [key: string]: JsonValue };
+  state: { [key: string]: JsonValue };
+  getting_started: string;
+}
+
+export interface PlaybookConfigureParams {
+  request_key?: string | null;
+  routine_id: string;
+  preferences?: { [key: string]: JsonValue } | null;
+  state?: { [key: string]: JsonValue } | null;
+}
+
+export interface PlaybookConfigureResult {
+  playbook_id: string;
+  routine_id: string;
+  preferences: { [key: string]: JsonValue };
+  state: { [key: string]: JsonValue };
+  updated_at: number;
+}
+
+export type PlaybookStatusParams = Record<string, never>;
+
+export interface PlaybookStatusEntry {
+  routine_id: string;
+  routine_name: string;
+  playbook_id: string;
+  playbook_name: string;
+  live_version: string;
+  enabled: boolean;
+  schedule: string | null;
+  next_at: number | null;
+  preferences: { [key: string]: JsonValue };
+  state: { [key: string]: JsonValue };
+  adopted_at: number;
+  updated_at: number;
+}
+
+export interface PlaybookStatusResult {
+  adoptions: PlaybookStatusEntry[];
+  runs_last_hour: number;
+  max_runs_per_hour: number;
+}
+
 // atlas.api.contracts.project_folders: The user's Project folders over the device line
 // (`coding.projects`, under Commands; `desktop/src/main/project-folders/`): the git projects in
 // their home folder on their Mac, each with its name, path, current branch and where its `origin`
@@ -14712,6 +14816,16 @@ export interface RpcMethods {
   "permission_levels.set": { params: PermissionLevelSetParams; result: PermissionLevelsView };
   /** Answered at once, even mid-run: the desktop's heartbeat. */
   ping: { params: PingParams; result: PingResult };
+  /** Adopt a Playbook by creating a linked routine (paused by default) and saving preferences. */
+  "playbook.adopt": { params: PlaybookAdoptParams; result: PlaybookAdoptResult };
+  /** Update personal preferences or working state for an adopted Playbook. */
+  "playbook.configure": { params: PlaybookConfigureParams; result: PlaybookConfigureResult };
+  /** Inspect one adoptable Playbook's metadata, guardrails, and live instructions. */
+  "playbook.inspect": { params: PlaybookInspectParams; result: PlaybookInspectResult };
+  /** List available adoptable Playbooks and whether each is adopted. */
+  "playbook.list": { params: PlaybookListParams; result: PlaybookListResult };
+  /** Show adopted Playbooks, their live versions, routine state, and hourly routine rate usage. */
+  "playbook.status": { params: PlaybookStatusParams; result: PlaybookStatusResult };
   /**
    * After a dropped connection: did the message sent under this client_message_id land? Answered
    * once it has landed or never will (a correction still waiting for its run is waited for); a

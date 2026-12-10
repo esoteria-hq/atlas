@@ -77,7 +77,7 @@ from atlas.integrations.typesafe import Decider
 from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
 from atlas.memory.store import convert_old_files
-from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
+from atlas.proactive import guest_asks, next_check_wakes, routine_dispatch, trace_copy
 from atlas.side_model import SideModel
 from atlas.skills import catalog as skill_catalog
 from atlas.speech_models import SPEAKER_LABELS, VOICE_DETECTOR, LocalModel
@@ -510,7 +510,9 @@ def _recovery_upkeep(engine: Engine, recovery: TaskRecovery) -> list[Concern]:
         ),
         _each_pass(
             "scheduler",
-            _unless_emergency_stopped(database, lambda now: scheduler.tick(agent, database, now)),
+            _unless_emergency_stopped(
+                database, lambda now: routine_dispatch.tick(agent, database, now)
+            ),
         ),
         _each_pass(
             "next_checks",
