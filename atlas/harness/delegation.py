@@ -268,14 +268,16 @@ class Delegations:
         model_text = (
             session_fork.prepare_clone(
                 self.database,
-                parent=parent,
-                child_session_id=session_id,
-                prompt=prompt,
-                readonly=readonly,
-                resumed=resumed is not None,
-                now=self.now(),
-                exclude_call_id=context.run_state.tool_call_id,
-                quotes=assignment.quote_lines(self.database, parent),
+                session_fork.CloneOptions(
+                    parent=parent,
+                    child_session_id=session_id,
+                    prompt=prompt,
+                    readonly=readonly,
+                    resumed=resumed is not None,
+                    now=self.now(),
+                    exclude_call_id=context.run_state.tool_call_id,
+                    quotes=assignment.quote_lines(self.database, parent),
+                ),
             )
             if subagent_type == "clone"
             else None

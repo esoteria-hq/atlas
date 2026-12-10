@@ -17,7 +17,7 @@ import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
-from typing import Literal
+from typing import Literal, Required, TypedDict, Unpack
 from zoneinfo import ZoneInfo
 
 from atlas import config
@@ -180,16 +180,87 @@ def topic_for_card(database: sqlite3.Connection, task_id: str) -> tuple[str, str
     return f"task:{task_id}", ""
 
 
+class _CheckOfferOptions(TypedDict, total=False):
+    topic_key: Required[str | None]
+    now: Required[float]
+    zone: Required[ZoneInfo | None]
+    policy: Required[AttentionPolicy]
+    urgent: bool
+
+
+def _working_hours_block(
+    now: float, zone: ZoneInfo | None, policy: AttentionPolicy
+) -> AttentionDecision | None:
+    if not policy.respect_working_hours:
+        return None
+    if zone is None:
+        return AttentionDecision(
+            allow=False,
+            reason="unknown_timezone",
+            next_allowed_at=None,
+            detail="User timezone is not configured; failing closed for unsolicited offers.",
+        )
+    in_hours, next_open = _working_hours_window(now, zone, policy)
+    if not in_hours:
+        return AttentionDecision(
+            allow=False,
+            reason="outside_working_hours",
+            next_allowed_at=next_open,
+            detail="Outside the user's allowed working hours.",
+        )
+    return None
+
+
+def _cooldown_block(
+    database: sqlite3.Connection, *, now: float, policy: AttentionPolicy
+) -> AttentionDecision | None:
+    cooldown = _active_cooldown(database, now=now, policy=policy)
+    if cooldown is None:
+        return None
+    reason, until = cooldown
+    return AttentionDecision(
+        allow=False,
+        reason=reason,
+        next_allowed_at=until,
+        detail=(
+            "Quiet cooldown active after an ignored unsolicited offer."
+            if reason == "unanswered_cooldown"
+            else "Quiet cooldown active after a declined unsolicited offer."
+        ),
+    )
+
+
+def _daily_ceiling_block(
+    database: sqlite3.Connection, *, now: float, policy: AttentionPolicy
+) -> AttentionDecision | None:
+    if policy.max_unsolicited_per_24h is None:
+        return None
+    recent = _offers_in_last_24h(database, now=now)
+    if len(recent) < policy.max_unsolicited_per_24h:
+        return None
+    next_at = (
+        None
+        if policy.max_unsolicited_per_24h == 0
+        else recent[policy.max_unsolicited_per_24h - 1] + DAY_SECONDS
+    )
+    return AttentionDecision(
+        allow=False,
+        reason="daily_ceiling",
+        next_allowed_at=next_at,
+        detail=(f"Rolling 24h ceiling reached ({len(recent)}/{policy.max_unsolicited_per_24h})."),
+    )
+
+
 def check_offer(
     database: sqlite3.Connection,
-    *,
-    topic_key: str | None,
-    now: float,
-    zone: ZoneInfo | None,
-    policy: AttentionPolicy,
-    urgent: bool = False,
+    **options: Unpack[_CheckOfferOptions],
 ) -> AttentionDecision:
     """Evaluate all unsolicited-offer rules in strict order without reading the wall clock."""
+    topic_key = options["topic_key"]
+    now = options["now"]
+    zone = options["zone"]
+    policy = options["policy"]
+    urgent = options.get("urgent", False)
     if not policy.enabled:
         return AttentionDecision(allow=True, reason="disabled")
     if urgent:
@@ -204,54 +275,13 @@ def check_offer(
             detail=f"Topic {normalized!r} was declined by the user.",
         )
 
-    if policy.respect_working_hours:
-        if zone is None:
-            return AttentionDecision(
-                allow=False,
-                reason="unknown_timezone",
-                next_allowed_at=None,
-                detail="User timezone is not configured; failing closed for unsolicited offers.",
-            )
-        in_hours, next_open = _working_hours_window(now, zone, policy)
-        if not in_hours:
-            return AttentionDecision(
-                allow=False,
-                reason="outside_working_hours",
-                next_allowed_at=next_open,
-                detail="Outside the user's allowed working hours.",
-            )
-
-    cooldown = _active_cooldown(database, now=now, policy=policy)
-    if cooldown is not None:
-        reason, until = cooldown
-        return AttentionDecision(
-            allow=False,
-            reason=reason,
-            next_allowed_at=until,
-            detail=(
-                "Quiet cooldown active after an ignored unsolicited offer."
-                if reason == "unanswered_cooldown"
-                else "Quiet cooldown active after a declined unsolicited offer."
-            ),
-        )
-
-    if policy.max_unsolicited_per_24h is not None:
-        recent = _offers_in_last_24h(database, now=now)
-        if len(recent) >= policy.max_unsolicited_per_24h:
-            next_at = (
-                None
-                if policy.max_unsolicited_per_24h == 0
-                else recent[policy.max_unsolicited_per_24h - 1] + DAY_SECONDS
-            )
-            return AttentionDecision(
-                allow=False,
-                reason="daily_ceiling",
-                next_allowed_at=next_at,
-                detail=(
-                    f"Rolling 24h ceiling reached ({len(recent)}/{policy.max_unsolicited_per_24h})."
-                ),
-            )
-
+    blocked = (
+        _working_hours_block(now, zone, policy)
+        or _cooldown_block(database, now=now, policy=policy)
+        or _daily_ceiling_block(database, now=now, policy=policy)
+    )
+    if blocked is not None:
+        return blocked
     return AttentionDecision(allow=True, reason="allowed")
 
 
@@ -287,17 +317,25 @@ def mark_acted(database: sqlite3.Connection, task_id: str, *, now: float) -> boo
     return changed > 0
 
 
+class _MarkDeclinedOptions(TypedDict, total=False):
+    now: Required[float]
+    suppress_topic: bool
+    topic_key: str | None
+    topic_label: str | None
+    reason: str
+
+
 def mark_declined(
     database: sqlite3.Connection,
     task_id: str,
-    *,
-    now: float,
-    suppress_topic: bool = True,
-    topic_key: str | None = None,
-    topic_label: str | None = None,
-    reason: str = "",
+    **options: Unpack[_MarkDeclinedOptions],
 ) -> None:
     """Mark an unsolicited offer declined and optionally suppress its topic until reopened."""
+    now = options["now"]
+    suppress_topic = options.get("suppress_topic", True)
+    topic_key = options.get("topic_key")
+    topic_label = options.get("topic_label")
+    reason = options.get("reason", "")
     with transaction(database):
         existing = database.execute(
             "SELECT topic_key, topic_label FROM attention_offers WHERE task_id=?", (task_id,)

@@ -97,7 +97,11 @@ def test_rolling_hourly_rate_cap_blocks_bursts_and_recovers_after_window(
     assert status.resets_at == NOW + routine_rate_limit.WINDOW_SECONDS
 
     dry = routine_dispatch.enqueue(
-        agent, database, _saved_routine(database, "r-dry"), NOW + 15, dry_run=True
+        agent,
+        database,
+        _saved_routine(database, "r-dry"),
+        NOW + 15,
+        routine_dispatch.EnqueueOptions(dry_run=True),
     )
     assert dry.status == "started"
 

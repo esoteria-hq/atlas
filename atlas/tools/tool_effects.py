@@ -8,7 +8,7 @@ from typing import Any
 from atlas.tools import declarations
 from atlas.tools.action_decision import levels
 from atlas.tools.arguments import text
-from atlas.tools.declarations import AsItRuns, OnTheMac, holds
+from atlas.tools.declarations import AsItRuns, Declaration, Effects, InARun, OnTheMac, holds
 from atlas.tools.research_and_lookups import ATLAS_LOOKUPS
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
@@ -135,54 +135,59 @@ _SEQUENTIAL_READS = frozenset(
 )
 
 
+def _blocks_parallel_effects(effects: Effects, counts: InARun, args: JsonObject) -> bool:
+    return (
+        (effects.only_reads is not None and not effects.only_reads(args))
+        or (effects.open_items is not None and bool(effects.open_items(args, None)))
+        or effects.in_thread is not None
+        or holds(effects.acts, args)
+        or holds(counts.progress, args)
+        or counts.speaks
+        or counts.honest_waiting
+        or holds(counts.keeps_records, args)
+    )
+
+
+def _auto_review_allows_parallel(effects: Effects, args: JsonObject) -> bool:
+    review = effects.auto_review
+    if review is None:
+        return True
+    if not isinstance(review, AsItRuns):
+        return False
+    return review.could_carry_out is not None or (
+        effects.only_reads is not None
+        and effects.only_reads(args)
+        and review.only_looks is not None
+        and review.only_looks(args)
+    )
+
+
+def _is_sequential_tool(name: str, tool: Declaration) -> bool:
+    return (
+        tool.lifecycle.ends_run is not False
+        or tool.lifecycle.waits_on is not None
+        or tool.presentation.screen is not None
+        or tool.governance.device == "cloud computer"
+        or (tool.governance.makes_file and name != "WebFetch")
+        or name in DRIVES_THE_USERS_COMPUTER
+        or (
+            isinstance(tool.connector.needs, OnTheMac)
+            and tool.connector.needs.connector in _SEQUENTIAL_MAC_CONNECTORS
+        )
+        or (name in ATLAS_LOOKUPS and tool.governance.spends_credits)
+        or tool.presentation.step.words[0] not in _READ_STEP_VERBS
+        or name in _SEQUENTIAL_READS
+    )
+
+
 def parallel_safe(name: str, args: JsonObject) -> bool:
     """Whether a concrete call of `name` with `args` is a pure read safe to run alongside other
     reads in one step: no external or local change, no card or review flow, no screen, browser or
     live-computer driving, no run ending or parking, and no quote-billed credit spend."""
     tool = declarations.declared_now(name)
-    if tool is None or changes_something(name):
+    if tool is None or changes_something(name) or _is_sequential_tool(name, tool):
         return False
     effects = tool.governance.effects
-    counts = tool.lifecycle.in_a_run
-    if effects.only_reads is not None and not effects.only_reads(args):
+    if _blocks_parallel_effects(effects, tool.lifecycle.in_a_run, args):
         return False
-    if effects.open_items is not None and effects.open_items(args, None):
-        return False
-    if effects.in_thread is not None or holds(effects.acts, args):
-        return False
-    if (
-        holds(counts.progress, args)
-        or counts.speaks
-        or counts.honest_waiting
-        or holds(counts.keeps_records, args)
-    ):
-        return False
-    if tool.lifecycle.ends_run is not False or tool.lifecycle.waits_on is not None:
-        return False
-    if tool.presentation.screen is not None or tool.governance.device == "cloud computer":
-        return False
-    if tool.governance.makes_file and name != "WebFetch":
-        return False
-    if effects.auto_review is not None and not (
-        isinstance(effects.auto_review, AsItRuns)
-        and (
-            effects.auto_review.could_carry_out is not None
-            or (
-                effects.only_reads is not None
-                and effects.only_reads(args)
-                and effects.auto_review.only_looks is not None
-                and effects.auto_review.only_looks(args)
-            )
-        )
-    ):
-        return False
-    if name in DRIVES_THE_USERS_COMPUTER or (
-        isinstance(tool.connector.needs, OnTheMac)
-        and tool.connector.needs.connector in _SEQUENTIAL_MAC_CONNECTORS
-    ):
-        return False
-    if name in ATLAS_LOOKUPS and tool.governance.spends_credits:
-        return False
-    if tool.presentation.step.words[0] not in _READ_STEP_VERBS:
-        return False
-    return name not in _SEQUENTIAL_READS
+    return _auto_review_allows_parallel(effects, args)

@@ -11,7 +11,7 @@ from datetime import datetime
 
 from atlas import config, decision_models
 from atlas.harness.openai_transport import ModelRequest, OutputSchema
-from atlas.integrations.decision_providers import ProviderDecider
+from atlas.integrations.decision_providers import ProviderDecider, ProviderDeciderConfig
 from atlas.integrations.typesafe import (
     Answers,
     Decider,
@@ -135,9 +135,11 @@ def _dedicated_decider(
             return None
         return ProviderDecider(
             spec,
-            model=setting.model or spec.default_model,
-            base_url=base_url,
-            within=setting.llm_within,
+            ProviderDeciderConfig(
+                model=setting.model or spec.default_model,
+                base_url=base_url,
+                within=setting.llm_within,
+            ),
         )
     api_key = decision_models.key_for(spec)
     if api_key is None and spec.language_provider_id is not None:
@@ -148,9 +150,11 @@ def _dedicated_decider(
         return None
     return ProviderDecider(
         spec,
-        model=setting.model or spec.default_model,
-        api_key=api_key,
-        within=setting.llm_within,
+        ProviderDeciderConfig(
+            model=setting.model or spec.default_model,
+            api_key=api_key,
+            within=setting.llm_within,
+        ),
     )
 
 
@@ -168,22 +172,14 @@ def decider_from_config(
         return None
     if setting.provider == "typesafe":
         return typesafe_from_config()
-    if setting.provider == "llm":
-        return (
-            LLMDecider(side, database, clock, within=setting.llm_within)
-            if side is not None
-            else None
+    if setting.provider != "llm":
+        chosen = (
+            _dedicated_decider(database, setting, spec)
+            if (spec := decision_models.spec_of(setting.provider)) is not None
+            else typesafe_from_config()
         )
-    if (spec := decision_models.spec_of(setting.provider)) is not None:
-        if (dedicated := _dedicated_decider(database, setting, spec)) is not None:
-            return dedicated
-        return (
-            LLMDecider(side, database, clock, within=setting.llm_within)
-            if side is not None
-            else None
-        )
-    if (jev := typesafe_from_config()) is not None:
-        return jev
+        if chosen is not None:
+            return chosen
     return (
         LLMDecider(side, database, clock, within=setting.llm_within) if side is not None else None
     )

@@ -6,6 +6,7 @@ import json
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Required, TypedDict, Unpack
 
 from atlas.store.lifecycles import TASKS
 from atlas.store.search import match_expression
@@ -190,18 +191,27 @@ def matching_messages(
     return [MessageMatch(*row) for row in rows]
 
 
+class _CandidateMessageOptions(TypedDict, total=False):
+    roles: Required[Sequence[Role]]
+    leave_out: Required[str]
+    limit: int
+    since: float | None
+    until: float | None
+    source: Source | None
+
+
 def candidate_messages(
     connection: sqlite3.Connection,
-    *,
-    roles: Sequence[Role],
-    leave_out: str,
-    limit: int = 500,
-    since: float | None = None,
-    until: float | None = None,
-    source: Source | None = None,
+    **options: Unpack[_CandidateMessageOptions],
 ) -> list[MessageCandidate]:
     """Most recent visible messages eligible for semantic search under the same filters as
     `matching_messages`, bounded to `limit` rows."""
+    roles = options["roles"]
+    leave_out = options["leave_out"]
+    limit = options.get("limit", 500)
+    since = options.get("since")
+    until = options.get("until")
+    source = options.get("source")
     if not roles or limit <= 0:
         return []
     marks = ", ".join("?" for _ in roles)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 from zoneinfo import ZoneInfoNotFoundError
@@ -111,13 +112,15 @@ async def _adopt_playbook(
 ) -> PlaybookAdoptResult:
     return _adopt_core(
         connection,
-        playbook_id=params.playbook_id,
-        name=params.name,
-        schedule=params.schedule,
-        timezone=params.timezone,
-        preferences=params.preferences,
-        state=params.state,
-        activate=params.activate,
+        _AdoptOptions(
+            playbook_id=params.playbook_id,
+            name=params.name,
+            schedule=params.schedule,
+            timezone=params.timezone,
+            preferences=params.preferences,
+            state=params.state,
+            activate=params.activate,
+        ),
     )
 
 
@@ -204,18 +207,20 @@ async def control(
     try:
         result = _adopt_core(
             connection,
-            playbook_id=playbook_id,
-            name=str(args["name"]).strip() if isinstance(args.get("name"), str) else None,
-            schedule=(
-                str(args["schedule"]).strip() if isinstance(args.get("schedule"), str) else None
+            _AdoptOptions(
+                playbook_id=playbook_id,
+                name=str(args["name"]).strip() if isinstance(args.get("name"), str) else None,
+                schedule=(
+                    str(args["schedule"]).strip() if isinstance(args.get("schedule"), str) else None
+                ),
+                timezone=(
+                    str(args["timezone"]).strip() if isinstance(args.get("timezone"), str) else None
+                ),
+                preferences=cast(Mapping[str, object], prefs) if prefs is not None else {},
+                state=cast(Mapping[str, object], state) if state is not None else {},
+                activate=activate,
+                extra_roots=context.catalog.skill_roots,
             ),
-            timezone=(
-                str(args["timezone"]).strip() if isinstance(args.get("timezone"), str) else None
-            ),
-            preferences=cast(Mapping[str, object], prefs) if prefs is not None else {},
-            state=cast(Mapping[str, object], state) if state is not None else {},
-            activate=activate,
-            extra_roots=context.catalog.skill_roots,
         )
     except (RpcError, ValueError, OSError, UnicodeError) as error:
         message = error.message if isinstance(error, RpcError) else str(error)
@@ -231,33 +236,36 @@ async def control(
     return result.model_dump_json()
 
 
-def _adopt_core(
-    connection: Connection,
-    *,
-    playbook_id: str,
-    name: str | None,
-    schedule: str | None,
-    timezone: str | None,
-    preferences: Mapping[str, object],
-    state: Mapping[str, object],
-    activate: bool | None,
-    extra_roots: list[tuple[str, Path]] | None = None,
-) -> PlaybookAdoptResult:
+@dataclass(frozen=True)
+class _AdoptOptions:
+    playbook_id: str
+    name: str | None = None
+    schedule: str | None = None
+    timezone: str | None = None
+    preferences: Mapping[str, object] = field(default_factory=dict[str, object])
+    state: Mapping[str, object] = field(default_factory=dict[str, object])
+    activate: bool | None = None
+    extra_roots: list[tuple[str, Path]] | None = None
+
+
+def _adopt_core(connection: Connection, options: _AdoptOptions) -> PlaybookAdoptResult:
     now = connection.accounts.clock().timestamp()
     try:
-        skill = playbook_store.find_playbook(playbook_id, extra_roots=extra_roots)
+        skill = playbook_store.find_playbook(options.playbook_id, extra_roots=options.extra_roots)
         raw = catalog.read_member(skill.directory, "SKILL.md").decode("utf-8")
         spec = catalog.playbook_spec(catalog.parse(raw).get("playbook"))
         if spec is None:
             raise ValueError(f"Skill {skill.id!r} is not an adoptable Playbook.")
         live_version = catalog.package_version(skill.directory)
-        playbook_store.validate_preferences(spec, preferences)
-        chosen_schedule = schedule or spec.default_schedule
+        playbook_store.validate_preferences(spec, options.preferences)
+        chosen_schedule = options.schedule or spec.default_schedule
         if not chosen_schedule:
             raise ValueError("Provide a schedule for a Playbook without a default_schedule.")
         cron = cron_of(chosen_schedule)
-        enabled = spec.starts_enabled if activate is None else activate
-        routine_name = name or skill.name.removeprefix("playbook-").replace("-", " ").title()
+        enabled = spec.starts_enabled if options.activate is None else options.activate
+        routine_name = (
+            options.name or skill.name.removeprefix("playbook-").replace("-", " ").title()
+        )
         save_params = RoutineSaveParams(
             name=routine_name,
             instruction=(
@@ -265,7 +273,7 @@ def _adopt_core(
                 "and Never guardrails injected into this routine."
             ),
             description=skill.description,
-            trigger=ScheduleTrigger(kind="schedule", cron=cron, timezone=timezone),
+            trigger=ScheduleTrigger(kind="schedule", cron=cron, timezone=options.timezone),
             enabled=enabled,
         )
     except (ValueError, OSError, UnicodeError, ZoneInfoNotFoundError) as error:
@@ -276,10 +284,10 @@ def _adopt_core(
             connection.database,
             saved.id,
             skill.id,
-            preferences=preferences,
-            state=state,
+            preferences=options.preferences,
+            state=options.state,
             now=now,
-            extra_roots=extra_roots,
+            extra_roots=options.extra_roots,
         )
     except (ValueError, OSError, UnicodeError) as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error

@@ -58,8 +58,10 @@ def answer(
             database,
             routine,
             now,
-            occurrence="observation:" + receipt,
-            change=event_dispatch.watched(database, observation),
+            routine_dispatch.EnqueueOptions(
+                occurrence="observation:" + receipt,
+                change=event_dispatch.watched(database, observation),
+            ),
         )
         if admission.task_id is None:
             return False

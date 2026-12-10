@@ -7,7 +7,6 @@ import sqlite3
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 
-from atlas import config
 from atlas.browser_state import OnTheScreen as OnTheScreen
 from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.connection_problems import capture_problems
@@ -17,7 +16,7 @@ from atlas.model_providers import PromptSize
 from atlas.skills.catalog import one_look as one_look
 from atlas.source_refs import capture_sources, current_sources
 from atlas.store import devices as stored_devices
-from atlas.store import open_item_runs, rolodex_held, sales_quotes
+from atlas.store import open_item_runs, rolodex_held
 from atlas.store.run_kind import RunKind as RunKind
 from atlas.text_security import redact
 from atlas.tool_names import USERS_MAC, current_name, current_names, current_tool_call
@@ -30,6 +29,11 @@ from atlas.tools.added_fields import without_quiet as without_quiet
 from atlas.tools.audio_parts import compact_if_large as compact_if_large
 from atlas.tools.audio_parts import transcribe_audio as transcribe_audio
 from atlas.tools.auto_review_calls import works_a_screen as works_a_screen
+from atlas.tools.call_refusals import COMMAND_TOOLS as _COMMAND_TOOLS
+from atlas.tools.call_refusals import call_refusal as call_refusal
+from atlas.tools.call_refusals import disclosure_refused as disclosure_refused
+from atlas.tools.call_refusals import sealed_refusal as _sealed_refusal
+from atlas.tools.call_refusals import subagent_manifest as subagent_manifest
 from atlas.tools.card_arrival import arrived
 from atlas.tools.card_arrival import of_call as arrival_of
 from atlas.tools.card_claims import holds_the_turn as holds_the_turn
@@ -124,7 +128,6 @@ from atlas.tools.subagent_types import ONLY_IN_CHAT as ONLY_IN_CHAT
 from atlas.tools.subagent_types import SUBAGENT_TYPES as SUBAGENT_TYPES
 from atlas.tools.subagent_types import VIDEO_TYPES as VIDEO_TYPES
 from atlas.tools.subagent_types import BackgroundType as BackgroundType
-from atlas.tools.subagent_types import Manifest, manifests, readonly_manifest
 from atlas.tools.subagent_types import SubagentType as SubagentType
 from atlas.tools.subagent_types import offered_in as offered_in
 from atlas.tools.tool_context import REVIEW_FAILED as REVIEW_FAILED
@@ -151,7 +154,6 @@ from atlas.tools.tool_context import StepWaiting as StepWaiting
 from atlas.tools.tool_context import Targeted as Targeted
 from atlas.tools.tool_context import ToolContext as ToolContext
 from atlas.tools.tool_context import review_failed as review_failed
-from atlas.tools.tool_effects import changes_something
 from atlas.tools.tool_effects import only_reads as only_reads
 from atlas.tools.tool_effects import parallel_safe as parallel_safe
 from atlas.tools.tool_outcome import ToolOutcome as ToolOutcome
@@ -610,7 +612,6 @@ def unserved_sent(database: sqlite3.Connection, toolset: str) -> frozenset[str]:
 
 
 _ROOT_KEEPS = frozenset({"TodoWrite", "WriteFile", "EditFile", "GetUserVoice", "SetWritingFirst"})
-_COMMAND_TOOLS = frozenset({"Shell", "AwaitShell"})
 
 
 def kind_tools(
@@ -699,73 +700,6 @@ def call_guides(name: str, arguments: str, context: ToolContext) -> dict[str, st
     return guides(name, arguments, context)
 
 
-def _clone_refusal(context: ToolContext, name: str) -> str | None:
-    """Enforce a clone Subagent's manifest at call time so its frozen tools stay byte-identical to
-    the parent's for prompt-cache sharing while withholding forbidden tools deterministically."""
-    task = context.run_state.task
-    if task is None or task.subagent_type != "clone":
-        return None
-    if name in (GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL):
-        return None
-    manifest = subagent_manifest("clone", readonly=bool(task.readonly))
-    if name not in manifest.gives:
-        reason = manifest.reason(name) or "This tool is not permitted for a clone Subagent."
-        return f"{name} is not permitted for a clone Subagent: {reason}"
-    if name in _COMMAND_TOOLS and not (
-        config.has_cloud_computer()
-        or bool(stored_devices.with_connector(context.database, "mac_commands"))
-    ):
-        return f"{name} is not available here: no cloud computer or Mac shell is connected."
-    if name in ATLAS_LOOKUPS and not sales_quotes.accepted(context.database, task):
-        return f"{name} is not permitted for a clone Subagent without an accepted quote."
-    return None
-
-
-def _readonly_refusal(context: ToolContext, name: str) -> str | None:
-    """Enforce a readonly run's manifest at call time, even for direct concrete calls."""
-    task = context.run_state.task
-    if task is None or not task.readonly or task.subagent_type == "clone":
-        return None
-    if name in (GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL):
-        return None
-    if task.subagent_type in SUBAGENT_TYPES or task.subagent_type in BACKGROUND_TYPES:
-        manifest = subagent_manifest(task.subagent_type, readonly=True)
-        if name not in manifest.gives:
-            reason = manifest.reason(name) or "This tool is not permitted for a readonly Subagent."
-            return f"{name} is not permitted for a readonly Subagent: {reason}"
-        return None
-    if changes_something(name):
-        return f"{name} is not permitted for a readonly run."
-    return None
-
-
-def call_refusal(context: ToolContext, name: str) -> str | None:
-    """Refusal reason for a clone or readonly subagent calling `name`, or None if permitted."""
-    return _clone_refusal(context, name) or _readonly_refusal(context, name)
-
-
-def _sealed_refusal(context: ToolContext, name: str) -> str | None:
-    kind = context.run.kind
-    if not kind.sealed:
-        return None
-    toolset = kind.toolset
-    if name not in {*tools_in(toolset), GET_DYNAMIC_TOOLS}:
-        return f"This run only permits its own tools ({toolset})."
-    if toolset == "financial" and changes_something(name):
-        return "Financial research only permits its checked read capabilities."
-    return None
-
-
-def subagent_manifest(
-    subagent_type: SubagentType | BackgroundType, *, readonly: bool = False
-) -> Manifest:
-    """The tools a Subagent of `subagent_type` gets of every registered tool, and why it lacks each
-    of the rest (`subagent_types`). A `readonly` one also lacks every tool that changes something
-    (`changes_something`) or leaves something behind outside its own notes."""
-    manifest = manifests(registered_names())[subagent_type]
-    return readonly_manifest(manifest, changes_something) if readonly else manifest
-
-
 def tools_connected(database: sqlite3.Connection, names: Collection[str]) -> frozenset[str]:
     """The tools among `names` the user's stored connections and Macs serve now, for the chat's
     catalog (`connected_tools.tools_connected`); every one of them until that check is installed
@@ -778,11 +712,6 @@ def tools_working(database: sqlite3.Connection, names: Collection[str]) -> froze
     if _working_served is not None:
         return _working_served(database, names)
     return tools_connected(database, names)
-
-
-def disclosure_refused(context: ToolContext, name: str) -> bool:
-    """Whether sealed, clone, or readonly manifest rules forbid disclosing `name` in `context`."""
-    return _sealed_refusal(context, name) is not None or call_refusal(context, name) is not None
 
 
 def narrow_tools(

@@ -6,10 +6,10 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, cast, override
 
 from pydantic import AfterValidator, TypeAdapter
 
@@ -30,7 +30,15 @@ from cloud_computer.files import FileRefusal, NoSuchFile
 from cloud_computer.rep_clock import RepClock
 
 if TYPE_CHECKING:
-    from cloud_computer.terminal import LocalTerminal
+    from cloud_computer.terminal import LocalTerminal, Terminal
+
+    class _RunnerTerminalBase(Terminal):
+        pass
+else:
+
+    class _RunnerTerminalBase:
+        pass
+
 
 _TASK_FOLDER: TypeAdapter[str | None] = TypeAdapter(TaskFolder)
 _SECRETS: TypeAdapter[dict[str, str]] = TypeAdapter(
@@ -40,7 +48,7 @@ _PROXY_CREDENTIALS: TypeAdapter[ProxyCredentialList] = TypeAdapter(ProxyCredenti
 _EGRESS_ALLOWLIST: TypeAdapter[EgressAllowlist] = TypeAdapter(EgressAllowlist)
 
 
-class RunnerTerminal:
+class RunnerTerminal(_RunnerTerminalBase):
     """Runs commands in `terminal-runner`, the terminal user's process, over its socket; each ask
     carries the user's clock, which the runner checks again before it keeps it."""
 
@@ -54,6 +62,7 @@ class RunnerTerminal:
             for k, v in (await self._ask({"op": "repository", **request.model_dump()})).items()
         }
 
+    @override
     async def run(
         self,
         session_id: str,
@@ -128,6 +137,7 @@ class RunnerTerminal:
             await self._ask({"op": "status", **request.model_dump()})
         )
 
+    @override
     async def open_app(
         self,
         session_id: str,
@@ -200,60 +210,85 @@ def run_runner(socket: Path, work: Path, *, sandbox: bool = False) -> None:
     asyncio.run(_serve_runner(socket, LocalTerminal(work, sandbox=sandbox)))
 
 
-async def _dispatch_runner(
-    terminal: LocalTerminal, operation: str, request: dict[str, Any]
-) -> dict[str, Any]:
-    if operation == "repository":
-        return await terminal.repository(RepositoryRequest.model_validate(request))
-    if operation == "app":
-        app = request["app"]
-        if app not in ("terminal", "editor", "document", "spreadsheet", "files"):
-            raise FileRefusal("Choose a supported native app.")
-        return (
-            await terminal.open_app(
-                str(request["session_id"]),
-                str(request["task_id"]),
-                int(request["display"]),
-                app,
-                request.get("path"),
-                _rechecked(request).folder,
-            )
-        ).model_dump()
-    if operation == "forget":
-        await terminal.forget(str(request["session_id"]), str(request["task_id"]))
-        return {}
-    if operation == "stop_apps":
-        await terminal.stop_apps(str(request["session_id"]))
-        return {}
-    if operation == "start":
-        return (await terminal.start(ManagedRunRequest.model_validate(request))).model_dump()
-    if operation == "start_long":
-        limit = int(request.pop("time_limit"))
-        coding_job = coding_job_flag(request.pop("coding_job", None))
-        return (
-            await terminal.start_long(
-                ManagedRunRequest.model_validate(request), limit, coding_job=coding_job
-            )
-        ).model_dump()
-    if operation == "status":
-        return (await terminal.status(CommandStatusRequest.model_validate(request))).model_dump()
-    if operation == "active":
-        return {"active": await terminal.active(include_apps=request.get("include_apps") is True)}
-    if operation == "task_active":
-        return {"active": await terminal.task_active(str(request["task_id"]))}
-    if operation == "stop_task":
-        await terminal.stop_task(str(request["task_id"]))
-        return {"stopped": True}
-    if operation == "quiesce":
-        await terminal.quiesce()
-        return {"stopped": True}
-    if operation == "recover":
-        await terminal.recover()
-        return {}
-    if operation == "stop":
-        only = request.get("command_id")
-        await terminal.stop(str(request["session_id"]), str(only) if only else None)
-        return {}
+type _RunnerHandler = Callable[[LocalTerminal, dict[str, Any]], Awaitable[dict[str, Any]]]
+
+
+async def _op_repository(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    return await terminal.repository(RepositoryRequest.model_validate(request))
+
+
+async def _op_app(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    app = request["app"]
+    if app not in ("terminal", "editor", "document", "spreadsheet", "files"):
+        raise FileRefusal("Choose a supported native app.")
+    opened = await terminal.open_app(
+        str(request["session_id"]),
+        str(request["task_id"]),
+        int(request["display"]),
+        app,
+        request.get("path"),
+        _rechecked(request).folder,
+    )
+    return opened.model_dump()
+
+
+async def _op_forget(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    await terminal.forget(str(request["session_id"]), str(request["task_id"]))
+    return {}
+
+
+async def _op_stop_apps(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    await terminal.stop_apps(str(request["session_id"]))
+    return {}
+
+
+async def _op_start(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    return (await terminal.start(ManagedRunRequest.model_validate(request))).model_dump()
+
+
+async def _op_start_long(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    limit = int(request.pop("time_limit"))
+    coding_job = coding_job_flag(request.pop("coding_job", None))
+    started = await terminal.start_long(
+        ManagedRunRequest.model_validate(request), limit, coding_job=coding_job
+    )
+    return started.model_dump()
+
+
+async def _op_status(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    return (await terminal.status(CommandStatusRequest.model_validate(request))).model_dump()
+
+
+async def _op_active(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    return {"active": await terminal.active(include_apps=request.get("include_apps") is True)}
+
+
+async def _op_task_active(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    return {"active": await terminal.task_active(str(request["task_id"]))}
+
+
+async def _op_stop_task(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    await terminal.stop_task(str(request["task_id"]))
+    return {"stopped": True}
+
+
+async def _op_quiesce(terminal: LocalTerminal, _request: dict[str, Any]) -> dict[str, Any]:
+    await terminal.quiesce()
+    return {"stopped": True}
+
+
+async def _op_recover(terminal: LocalTerminal, _request: dict[str, Any]) -> dict[str, Any]:
+    await terminal.recover()
+    return {}
+
+
+async def _op_stop(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
+    only = request.get("command_id")
+    await terminal.stop(str(request["session_id"]), str(only) if only else None)
+    return {}
+
+
+async def _op_run(terminal: LocalTerminal, request: dict[str, Any]) -> dict[str, Any]:
     rechecked = _rechecked(request)
     ran = await terminal.run(
         str(request["session_id"]),
@@ -268,6 +303,30 @@ async def _dispatch_runner(
         egress_allowlist=rechecked.egress_allowlist,
     )
     return ran.model_dump()
+
+
+_RUNNER_HANDLERS: dict[str, _RunnerHandler] = {
+    "repository": _op_repository,
+    "app": _op_app,
+    "forget": _op_forget,
+    "stop_apps": _op_stop_apps,
+    "start": _op_start,
+    "start_long": _op_start_long,
+    "status": _op_status,
+    "active": _op_active,
+    "task_active": _op_task_active,
+    "stop_task": _op_stop_task,
+    "quiesce": _op_quiesce,
+    "recover": _op_recover,
+    "stop": _op_stop,
+}
+
+
+async def _dispatch_runner(
+    terminal: LocalTerminal, operation: str, request: dict[str, Any]
+) -> dict[str, Any]:
+    handler = _RUNNER_HANDLERS.get(operation, _op_run)
+    return await handler(terminal, request)
 
 
 async def _serve_runner(socket: Path, terminal: LocalTerminal) -> None:
@@ -315,6 +374,22 @@ def _rechecked(request: dict[str, Any]) -> _Rechecked:
     )
 
 
+def _acp_coding_job_scope(entry: dict[str, object]) -> cli_logins.CodingJobScope:
+    raw_id = entry.get("id")
+    raw_dirs = entry.get("state_dirs", [])
+    if entry.get("agent") != "acp" or not isinstance(raw_id, str) or not isinstance(raw_dirs, list):
+        return False
+    items = cast(list[object], raw_dirs)
+    if len(items) > 4 or not all(isinstance(each, str) for each in items):
+        return False
+    try:
+        slug = cli_logins.validate_harness_slug(raw_id)
+        dirs = [cli_logins.validate_harness_state_dir(each) for each in cast(list[str], items)]
+    except ValueError:
+        return False
+    return {"agent": "acp", "id": slug, "state_dirs": dirs}
+
+
 def coding_job_flag(value: object) -> cli_logins.CodingJobScope:
     """Validate the `coding_job` scope crossing the runner Unix socket."""
     if value is True:
@@ -322,22 +397,5 @@ def coding_job_flag(value: object) -> cli_logins.CodingJobScope:
     if isinstance(value, str) and value in ("atlas", "pi", "claude_code", "codex"):
         return value
     if isinstance(value, dict):
-        entry = cast(dict[str, object], value)
-        if entry.get("agent") != "acp":
-            return False
-        raw_id = entry.get("id")
-        raw_dirs = entry.get("state_dirs", [])
-        if not isinstance(raw_id, str) or not isinstance(raw_dirs, list):
-            return False
-        items = cast(list[object], raw_dirs)
-        if not all(isinstance(each, str) for each in items):
-            return False
-        try:
-            slug = cli_logins.validate_harness_slug(raw_id)
-            dirs = [cli_logins.validate_harness_state_dir(each) for each in cast(list[str], items)]
-        except ValueError:
-            return False
-        if len(dirs) > 4:
-            return False
-        return {"agent": "acp", "id": slug, "state_dirs": dirs}
+        return _acp_coding_job_scope(cast(dict[str, object], value))
     return False

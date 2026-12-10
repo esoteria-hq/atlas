@@ -339,6 +339,12 @@ class OpenAITransport:
             request = await self._adapt_for_text_only(request)
         if config.model_allowance_used_up():
             raise AllowanceUsedUp()
+        async for part in self._stream_with_fallbacks(request, heard):
+            yield part
+
+    async def _stream_with_fallbacks(
+        self, request: ModelRequest, heard: Heard
+    ) -> AsyncGenerator[StreamPart]:
         while True:
             try:
                 async for part in self._stream(request, heard):

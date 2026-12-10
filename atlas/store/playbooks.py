@@ -12,7 +12,7 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Required, TypedDict, Unpack, cast
 
 from atlas.skills import catalog
 from atlas.store.db import transaction
@@ -189,17 +189,24 @@ def validate_preferences(spec: catalog.PlaybookSpec, preferences: Mapping[str, o
     _dump_bounded(dict(preferences), "preferences")
 
 
+class _PlaybookWriteOptions(TypedDict, total=False):
+    preferences: Mapping[str, object] | None
+    state: Mapping[str, object] | None
+    now: Required[float]
+    extra_roots: list[tuple[str, Path]] | None
+
+
 def adopt(
     database: sqlite3.Connection,
     routine_id: str,
     playbook_id: str,
-    *,
-    preferences: Mapping[str, object] | None = None,
-    state: Mapping[str, object] | None = None,
-    now: float,
-    extra_roots: list[tuple[str, Path]] | None = None,
+    **options: Unpack[_PlaybookWriteOptions],
 ) -> PlaybookAdoption:
     """Link `routine_id` to a live Playbook skill, persisting only preferences and working state."""
+    preferences = options.get("preferences")
+    state = options.get("state")
+    now = options["now"]
+    extra_roots = options.get("extra_roots")
     skill = find_playbook(playbook_id, extra_roots=extra_roots)
     live_spec, _, _ = _read_live_skill(skill)
     prefs = dict(preferences or {})
@@ -227,14 +234,14 @@ def adopt(
 def configure(
     database: sqlite3.Connection,
     routine_id: str,
-    *,
-    preferences: Mapping[str, object] | None = None,
-    state: Mapping[str, object] | None = None,
-    now: float,
-    extra_roots: list[tuple[str, Path]] | None = None,
+    **options: Unpack[_PlaybookWriteOptions],
 ) -> PlaybookAdoption:
     """Merge personal preferences and working state for an adopted Playbook without touching
     SKILL.md; rejects any attempt to override the Playbook's live Never guardrails."""
+    preferences = options.get("preferences")
+    state = options.get("state")
+    now = options["now"]
+    extra_roots = options.get("extra_roots")
     existing = adoption_for_routine(database, routine_id)
     if existing is None:
         raise ValueError(f"Routine {routine_id!r} is not linked to an adopted Playbook.")
@@ -319,75 +326,66 @@ def _read_live_skill(skill: catalog.Skill) -> tuple[catalog.PlaybookSpec, str, s
     return spec, version, catalog.recipe(raw)
 
 
-def _check_mapping(spec: catalog.PlaybookSpec, mapping: Mapping[str, object]) -> None:
-    never_text = " ".join(spec.never).lower()
-    checks_approval = "without approval" in never_text
-    checks_sources = "primary source" in never_text or "source url" in never_text
-    checks_fabricate = "fabricate" in never_text or "unverified" in never_text
-    for key, value in mapping.items():
-        if not key.strip():
-            raise ValueError("Playbook preference keys must be non-empty strings.")
-        normalized = re.sub(r"[\s-]+", "_", key.strip().lower())
-        if normalized in _FORBIDDEN_PREF_KEYS or _OVERRIDE_KEY_RE.search(normalized):
-            raise ValueError(
-                f"Preference {key!r} cannot override or disable Playbook Never guardrails."
-            )
-        _check_value(
-            value,
-            checks_approval=checks_approval,
-            checks_sources=checks_sources,
-            checks_fabricate=checks_fabricate,
+@dataclass(frozen=True)
+class _NeverChecks:
+    approval: bool
+    sources: bool
+    fabricate: bool
+
+
+def _check_pref_key(key: str) -> None:
+    normalized = re.sub(r"[\s-]+", "_", key.strip().lower())
+    if normalized in _FORBIDDEN_PREF_KEYS or _OVERRIDE_KEY_RE.search(normalized):
+        raise ValueError(
+            f"Preference {key!r} cannot override or disable Playbook Never guardrails."
         )
 
 
-def _check_value(
-    value: object,
-    *,
-    checks_approval: bool,
-    checks_sources: bool,
-    checks_fabricate: bool,
-) -> None:
+def _check_string(value: str, checks: _NeverChecks) -> None:
+    if _OVERRIDE_VALUE_RE.search(value):
+        raise ValueError("Preferences cannot override or disable Playbook Never guardrails.")
+    if checks.approval and _APPROVAL_BYPASS_RE.search(value):
+        raise ValueError(
+            "Preferences cannot disable approval requirements declared in Never guardrails."
+        )
+    if checks.sources and _SOURCE_BYPASS_RE.search(value):
+        raise ValueError(
+            "Preferences cannot disable primary source requirements declared in Never guardrails."
+        )
+    if checks.fabricate and _FABRICATE_RE.search(value):
+        raise ValueError(
+            "Preferences cannot contradict verification rules declared in Never guardrails."
+        )
+
+
+def _check_mapping(spec: catalog.PlaybookSpec, mapping: Mapping[str, object]) -> None:
+    never_text = " ".join(spec.never).lower()
+    checks = _NeverChecks(
+        approval="without approval" in never_text,
+        sources="primary source" in never_text or "source url" in never_text,
+        fabricate="fabricate" in never_text or "unverified" in never_text,
+    )
+    for key, value in mapping.items():
+        if not key.strip():
+            raise ValueError("Playbook preference keys must be non-empty strings.")
+        _check_pref_key(key)
+        _check_value(value, checks)
+
+
+def _check_value(value: object, checks: _NeverChecks) -> None:
     if isinstance(value, str):
-        if _OVERRIDE_VALUE_RE.search(value):
-            raise ValueError("Preferences cannot override or disable Playbook Never guardrails.")
-        if checks_approval and _APPROVAL_BYPASS_RE.search(value):
-            raise ValueError(
-                "Preferences cannot disable approval requirements declared in Never guardrails."
-            )
-        if checks_sources and _SOURCE_BYPASS_RE.search(value):
-            raise ValueError(
-                "Preferences cannot disable primary source requirements declared in Never "
-                "guardrails."
-            )
-        if checks_fabricate and _FABRICATE_RE.search(value):
-            raise ValueError(
-                "Preferences cannot contradict verification rules declared in Never guardrails."
-            )
+        _check_string(value, checks)
         return
     if isinstance(value, dict):
         nested = cast(dict[object, object], value)
         for k, v in nested.items():
             if isinstance(k, str):
-                normalized = re.sub(r"[\s-]+", "_", k.strip().lower())
-                if normalized in _FORBIDDEN_PREF_KEYS or _OVERRIDE_KEY_RE.search(normalized):
-                    raise ValueError(
-                        f"Preference {k!r} cannot override or disable Playbook Never guardrails."
-                    )
-            _check_value(
-                v,
-                checks_approval=checks_approval,
-                checks_sources=checks_sources,
-                checks_fabricate=checks_fabricate,
-            )
+                _check_pref_key(k)
+            _check_value(v, checks)
         return
     if isinstance(value, list):
         for item in cast(list[object], value):
-            _check_value(
-                item,
-                checks_approval=checks_approval,
-                checks_sources=checks_sources,
-                checks_fabricate=checks_fabricate,
-            )
+            _check_value(item, checks)
 
 
 def _dump_bounded(data: dict[str, object], label: str) -> str:

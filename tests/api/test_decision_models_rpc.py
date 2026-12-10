@@ -13,7 +13,7 @@ import pytest
 
 from atlas import config, decision_models, provider_keys
 from atlas.api import llm_decider
-from atlas.integrations.decision_providers import ProviderDecider
+from atlas.integrations.decision_providers import ProviderDecider, ProviderDeciderConfig
 from atlas.integrations.typesafe import Choice, Noul
 from atlas.store import db
 from tests.api.rpc import Rpc, RpcError
@@ -193,7 +193,9 @@ async def _run_provider_decider_wire_formats() -> None:
     pplx_spec = decision_models.spec_of("perplexity")
     assert pplx_spec is not None
     pplx_answers = await ProviderDecider(
-        pplx_spec, model="sonar", api_key="pplx-test-1234", transport=transport
+        pplx_spec,
+        ProviderDeciderConfig(model="sonar", api_key="pplx-test-1234"),
+        transport=transport,
     ).decide("", "New message from Acme", questions, within=5.0)
     assert pplx_answers.yes["ask_or_promise"] == pytest.approx(0.85)
     assert pplx_answers.picked["which_item"] == "item-1"
@@ -205,7 +207,9 @@ async def _run_provider_decider_wire_formats() -> None:
     anth_spec = decision_models.spec_of("anthropic")
     assert anth_spec is not None
     anth_answers = await ProviderDecider(
-        anth_spec, model="claude-haiku-4-5", api_key="sk-ant-test-1234", transport=transport
+        anth_spec,
+        ProviderDeciderConfig(model="claude-haiku-4-5", api_key="sk-ant-test-1234"),
+        transport=transport,
     ).decide("", "New message from Acme", questions, within=5.0)
     assert anth_answers.yes["ask_or_promise"] == pytest.approx(0.85)
     assert anth_answers.model == "claude-haiku-4-5"
@@ -215,7 +219,9 @@ async def _run_provider_decider_wire_formats() -> None:
     gem_spec = decision_models.spec_of("gemini")
     assert gem_spec is not None
     gem_answers = await ProviderDecider(
-        gem_spec, model="gemini-2.5-flash-lite", api_key="AIza-test-1234", transport=transport
+        gem_spec,
+        ProviderDeciderConfig(model="gemini-2.5-flash-lite", api_key="AIza-test-1234"),
+        transport=transport,
     ).decide("", "New message from Acme", questions, within=5.0)
     assert gem_answers.yes["ask_or_promise"] == pytest.approx(0.85)
     assert gem_answers.model == "gemini-2.5-flash-lite"

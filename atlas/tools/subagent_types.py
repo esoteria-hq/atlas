@@ -52,12 +52,12 @@ SUBAGENT_TYPES: tuple[SubagentType, ...] = (
 ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
 
-def _work_tools(cloud_computer: bool) -> str:
+def _work_tools(*, cloud_computer: bool) -> str:
     shell = "the cloud computer's shell and files, " if cloud_computer else ""
     return f"{shell}web search, the user's connected apps and Atlas's research sources"
 
 
-def _executor(cloud_computer: bool, browser: bool) -> str:
+def _executor(*, cloud_computer: bool, browser: bool) -> str:
     browser_work = (
         ", and browser and desktop work to computerUse"
         if cloud_computer
@@ -65,7 +65,7 @@ def _executor(cloud_computer: bool, browser: bool) -> str:
         if browser
         else ""
     )
-    tools = _work_tools(cloud_computer)
+    tools = _work_tools(cloud_computer=cloud_computer)
     return (
         f"Your workhorse: a background Subagent with your work tools ({tools}) that carries "
         "one stream of work while you stay available to the user. Reuse or resume "
@@ -81,7 +81,7 @@ def _executor(cloud_computer: bool, browser: bool) -> str:
     )
 
 
-def _clone(cloud_computer: bool, browser: bool) -> str:
+def _clone(*, cloud_computer: bool, browser: bool) -> str:
     browser_work = (
         ", and browser and desktop work to computerUse"
         if cloud_computer
@@ -89,7 +89,7 @@ def _clone(cloud_computer: bool, browser: bool) -> str:
         if browser
         else ""
     )
-    tools = _work_tools(cloud_computer)
+    tools = _work_tools(cloud_computer=cloud_computer)
     return (
         f"A cache-sharing background Subagent forked from this conversation: it inherits your "
         f"full conversation history, instructions and prompt-cache prefix, and works with your "
@@ -102,7 +102,7 @@ def _clone(cloud_computer: bool, browser: bool) -> str:
     )
 
 
-def _knowledge_work(cloud_computer: bool) -> str:
+def _knowledge_work(*, cloud_computer: bool) -> str:
     return (
         "A background Subagent for office deliverables: decks, spreadsheets, documents, Notion "
         "pages, emails, Slack messages and reports. It makes PowerPoint, Word, Excel, PDF, CSV and "
@@ -110,7 +110,8 @@ def _knowledge_work(cloud_computer: bool) -> str:
         "user reads is a Canvas), as new drafts, "
         "edits or updates. Send document and deck work here, not to executor. It has your work "
         "tools "
-        f"({_work_tools(cloud_computer)}), the document tools and skills of its own; it has no "
+        f"({_work_tools(cloud_computer=cloud_computer)}), the document tools and skills of its "
+        "own; it has no "
         "browser, desktop or Subagent tools. Use it for a new deliverable of these kinds or when "
         "a skill names it; it follows the skills for the deliverable it builds. Before you start "
         "one for a deck, spreadsheet or document, load that deliverable's skill (slides for a "
@@ -203,7 +204,7 @@ MEDIA = "_media"
 ONLY_IN_CHAT: frozenset[SubagentType] = frozenset({"userComputerUse"})
 
 
-def _computer_use(cloud_computer: bool) -> str:
+def _computer_use(*, cloud_computer: bool) -> str:
     if cloud_computer:
         return OFFERED_TYPES["computerUse"]
     return (
@@ -227,10 +228,10 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
     computer, browser = has_cloud_computer(), has_browser()
     said: dict[SubagentType, str] = {
         **OFFERED_TYPES,
-        "executor": _executor(computer, browser),
-        "clone": _clone(computer, browser),
-        "knowledgeWork": _knowledge_work(computer),
-        "computerUse": _computer_use(computer),
+        "executor": _executor(cloud_computer=computer, browser=browser),
+        "clone": _clone(cloud_computer=computer, browser=browser),
+        "knowledgeWork": _knowledge_work(cloud_computer=computer),
+        "computerUse": _computer_use(cloud_computer=computer),
     }
     return {
         name: text

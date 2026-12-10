@@ -71,76 +71,33 @@ def main(argv: Sequence[str] | None = None) -> None:
         _builtin(args, parser)
 
 
+_CLOCK_COMMANDS = frozenset({"slack-event", "graph-event"})
+_TIMESTAMP_COMMANDS = frozenset({"model", "attention", "playbooks"})
+_PARSER_ONLY_RUNNERS: dict[str, tuple[str, str]] = {
+    "instantly-workspace": ("atlas.instantly_workspace", "run_command"),
+    "model-ready": ("atlas.model_balance", "run_ready"),
+}
+
+
 def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
-    if args.command == "slack-event":
+    command: str = args.command
+    if command in _PARSER_ONLY_RUNNERS:
+        module_name, runner = _PARSER_ONLY_RUNNERS[command]
+        getattr(importlib.import_module(module_name), runner)(parser)
+        return
+    module_name, _ = COMMAND_MODULES[command]
+    run = importlib.import_module(module_name).run_command
+    if command in _CLOCK_COMMANDS:
         from datetime import UTC, datetime
 
-        from atlas import slack_event_setup
-
-        slack_event_setup.run_command(args, parser, lambda: datetime.now(UTC))  # noqa: TID251 - a developer command, stamped with real time
-    elif args.command == "graph-event":
+        run(args, parser, lambda: datetime.now(UTC))  # noqa: TID251 - a developer command, stamped with real time
+    elif command in _TIMESTAMP_COMMANDS:
         from datetime import UTC, datetime
-
-        from atlas import graph_event_setup
-
-        graph_event_setup.run_command(args, parser, lambda: datetime.now(UTC))  # noqa: TID251 - a developer command, stamped with real time
-    elif args.command == "linear-event":
-        from atlas.linear_event_setup import run_command
-
-        run_command(args, parser)
-    elif args.command == "instantly-workspace":
-        from atlas import instantly_workspace
-
-        instantly_workspace.run_command(parser)
-    elif args.command == "trace":
-        from atlas import trace_command
-
-        trace_command.run_command(args, parser)
-    elif args.command == "rerun":
-        from atlas import rerun_command
-
-        rerun_command.run_command(args, parser)
-    elif args.command == "prompt":
-        from atlas import prompt_command
-
-        prompt_command.run_command(args, parser)
-    elif args.command == "relay":
-        from atlas import relay_command
-
-        relay_command.run_command(args, parser)
-    elif args.command == "model-balance":
-        from atlas import model_balance
-
-        model_balance.run_command(args, parser)
-    elif args.command == "model-ready":
-        from atlas import model_balance
-
-        model_balance.run_ready(parser)
-    elif args.command == "doctor":
-        from atlas import doctor_command
-
-        doctor_command.run_command(args, parser)
-    elif args.command == "model":
-        from datetime import UTC, datetime
-
-        from atlas import model_command
 
         now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
-        model_command.run_command(args, parser, now=now)
-    elif args.command == "attention":
-        from datetime import UTC, datetime
-
-        from atlas import attention_command
-
-        now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
-        attention_command.run_command(args, parser, now=now)
-    elif args.command == "playbooks":
-        from datetime import UTC, datetime
-
-        from atlas import playbooks_command
-
-        now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
-        playbooks_command.run_command(args, parser, now=now)
+        run(args, parser, now=now)
+    else:
+        run(args, parser)
 
 
 def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:

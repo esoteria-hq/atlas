@@ -408,7 +408,7 @@ async def run(connection: RunConnection, params: RoutineActionParams) -> Routine
             connection.database,
             routine,
             connection.accounts.clock().timestamp(),
-            dry_run=params.dry_run,
+            routine_dispatch.EnqueueOptions(dry_run=params.dry_run),
         ),
         from_attributes=True,
     )
@@ -782,8 +782,10 @@ async def ingest(connection: Connection, params: EventIngestParams) -> RoutineRu
             connection.database,
             routine,
             connection.accounts.clock().timestamp(),
-            occurrence="event:" + params.event_id,
-            payload=params.payload,
+            routine_dispatch.EnqueueOptions(
+                occurrence="event:" + params.event_id,
+                payload=params.payload,
+            ),
         ),
         from_attributes=True,
     )

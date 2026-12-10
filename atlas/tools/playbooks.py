@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
-from typing import cast
+from typing import Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas.skills import catalog
 from atlas.store import playbooks as playbook_store
@@ -18,6 +20,7 @@ from atlas.tools.registry import (
     Step,
     ToolContext,
     register,
+    schema_from_model,
     tool_error,
 )
 
@@ -31,22 +34,17 @@ def _only_reads(arguments: JsonObject) -> bool:
 async def manage_playbook(args: JsonObject, context: ToolContext) -> str:
     """Handle `ManagePlaybook` actions: list, inspect, adopt, configure, and status."""
     action = args.get("action")
-    if action == "list":
-        return _list(context)
-    if action == "inspect":
-        return _inspect(args, context)
-    if action == "status":
-        return _status(context)
-    if action == "configure":
-        return _configure(args, context)
     if action == "adopt":
         if context.decision.routine_control is None:
             return tool_error("Playbook adoption is unavailable on this surface.")
         return await context.decision.routine_control(MANAGE_PLAYBOOK, args, context)
-    return tool_error("Choose list, inspect, adopt, configure, or status.")
+    handler = _SYNC_ACTIONS.get(action) if isinstance(action, str) else None
+    if handler is None:
+        return tool_error("Choose list, inspect, adopt, configure, or status.")
+    return handler(args, context)
 
 
-def _list(context: ToolContext) -> str:
+def _list(_args: JsonObject, context: ToolContext) -> str:
     entries = playbook_store.list_playbooks(
         context.database, extra_roots=context.catalog.skill_roots
     )
@@ -145,7 +143,7 @@ def _configure(args: JsonObject, context: ToolContext) -> str:
     )
 
 
-def _status(context: ToolContext) -> str:
+def _status(_args: JsonObject, context: ToolContext) -> str:
     now = context.clock().timestamp()
     rate = routine_rate_limit.check(context.database, now=now)
     adoptions: list[dict[str, object]] = []
@@ -189,92 +187,89 @@ def _status(context: ToolContext) -> str:
     )
 
 
+_SYNC_ACTIONS = {
+    "list": _list,
+    "inspect": _inspect,
+    "status": _status,
+    "configure": _configure,
+}
+
+_DESCRIPTION = (
+    "Discover, inspect, adopt, configure, or check the status of adoptable Playbooks: "
+    "live recurring skill packages backed by routines that always read the latest "
+    "SKILL.md on disk while preserving user preferences and working state under "
+    "non-overridable Never guardrails.\n"
+    "- list: list available Playbooks and whether each is adopted.\n"
+    "- inspect: read one Playbook's getting_started guide, needs, default_schedule, "
+    "preferences, Never guardrails, and live instructions.\n"
+    "- adopt: create a linked routine (paused by default unless activate=true) and "
+    "record personal preferences and initial working state.\n"
+    "- configure: merge updated personal preferences or working state for an adopted "
+    "Playbook without altering SKILL.md.\n"
+    "- status: show adopted Playbooks, their live skill versions, routine state, and "
+    "rolling hourly routine run rate usage.\n"
+    "Not for one-off custom routines or editing personal skills directly; use "
+    "UpdateRoutine or UpdateSkill instead.\n"
+    "Returns JSON describing the Playbook catalog, inspected specification, created "
+    "adoption, updated configuration, or adoption status."
+)
+
+
+class ManagePlaybookParams(BaseModel):
+    action: Literal["list", "inspect", "adopt", "configure", "status"] = Field(
+        description="Required. The Playbook operation to run."
+    )
+    playbook_id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Required for inspect and adopt: the Playbook's id or name.",
+    )
+    routine_id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Required for configure: the adopted routine's id.",
+    )
+    name: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional for adopt: custom display name for the linked routine.",
+    )
+    schedule: str | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "Optional for adopt: five-field cron or shorthand overriding the "
+            "Playbook's default_schedule (at least 5 minutes apart)."
+        ),
+    )
+    timezone: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional for adopt: IANA time zone name; defaults to the user's clock.",
+    )
+    preferences: dict[str, object] | None = Field(
+        default=None,
+        description=(
+            "For adopt or configure: personal preference key-value pairs. Cannot "
+            "override or disable the Playbook's Never guardrails."
+        ),
+    )
+    state: dict[str, object] | None = Field(
+        default=None,
+        description="For adopt or configure: working cursor state persisted across runs.",
+    )
+    activate: bool | None = Field(
+        default=None,
+        description=(
+            "Optional for adopt: set true to enable the linked routine immediately; "
+            "defaults to false (paused) so the user can preview first."
+        ),
+    )
+
+
 register(
     MANAGE_PLAYBOOK,
-    {
-        "description": (
-            "Discover, inspect, adopt, configure, or check the status of adoptable Playbooks: "
-            "live recurring skill packages backed by routines that always read the latest "
-            "SKILL.md on disk while preserving user preferences and working state under "
-            "non-overridable Never guardrails.\n"
-            "- list: list available Playbooks and whether each is adopted.\n"
-            "- inspect: read one Playbook's getting_started guide, needs, default_schedule, "
-            "preferences, Never guardrails, and live instructions.\n"
-            "- adopt: create a linked routine (paused by default unless activate=true) and "
-            "record personal preferences and initial working state.\n"
-            "- configure: merge updated personal preferences or working state for an adopted "
-            "Playbook without altering SKILL.md.\n"
-            "- status: show adopted Playbooks, their live skill versions, routine state, and "
-            "rolling hourly routine run rate usage.\n"
-            "Not for one-off custom routines or editing personal skills directly; use "
-            "UpdateRoutine or UpdateSkill instead.\n"
-            "Returns JSON describing the Playbook catalog, inspected specification, created "
-            "adoption, updated configuration, or adoption status."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["list", "inspect", "adopt", "configure", "status"],
-                    "description": "Required. The Playbook operation to run.",
-                },
-                "playbook_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Required for inspect and adopt: the Playbook's id or name.",
-                },
-                "routine_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Required for configure: the adopted routine's id.",
-                },
-                "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": (
-                        "Optional for adopt: custom display name for the linked routine."
-                    ),
-                },
-                "schedule": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": (
-                        "Optional for adopt: five-field cron or shorthand overriding the "
-                        "Playbook's default_schedule (at least 5 minutes apart)."
-                    ),
-                },
-                "timezone": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": (
-                        "Optional for adopt: IANA time zone name; defaults to the user's clock."
-                    ),
-                },
-                "preferences": {
-                    "type": "object",
-                    "description": (
-                        "For adopt or configure: personal preference key-value pairs. Cannot "
-                        "override or disable the Playbook's Never guardrails."
-                    ),
-                },
-                "state": {
-                    "type": "object",
-                    "description": (
-                        "For adopt or configure: working cursor state persisted across runs."
-                    ),
-                },
-                "activate": {
-                    "type": "boolean",
-                    "description": (
-                        "Optional for adopt: set true to enable the linked routine immediately; "
-                        "defaults to false (paused) so the user can preview first."
-                    ),
-                },
-            },
-            "required": ["action"],
-        },
-    },
+    schema_from_model(_DESCRIPTION, ManagePlaybookParams),
     manage_playbook,
     namespace="atlas",
     step=Step(("check", "playbooks"), about=step_words.playbook),

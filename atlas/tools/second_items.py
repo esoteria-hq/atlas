@@ -2,6 +2,8 @@
 should write onto (`open_items.add`): an open item citing one of its sources, or one other work
 made or changed since it started."""
 
+from __future__ import annotations
+
 import json
 import sqlite3
 from typing import cast
@@ -12,15 +14,10 @@ from atlas.tools.registry import JsonObject, ToolContext, tool_error
 
 
 def guard_write(
-    args: JsonObject,
-    context: ToolContext,
-    before: document.Item | None,
-    values: JsonObject,
-    task_id: str,
-    now: float,
-    user_directed: bool,
+    *raw: *tuple[JsonObject, ToolContext, document.Item | None, JsonObject, str, float, bool],
 ) -> str | None:
     """Enforce near-duplicate, orphan-active, and grounded-close invariants before writing."""
+    args, context, before, values, task_id, now, user_directed = raw
     action = args.get("action")
     database = context.database
     if action == "add":

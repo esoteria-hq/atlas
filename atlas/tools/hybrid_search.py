@@ -9,7 +9,7 @@ import logging
 import re
 import sqlite3
 from collections.abc import Hashable, Sequence
-from typing import Any, cast
+from typing import Any, Required, TypedDict, Unpack, cast
 
 import numpy as np
 
@@ -227,20 +227,30 @@ async def _rolodex_vectors(
     return vectors
 
 
+class _PastChatSearchOptions(TypedDict, total=False):
+    roles: Required[Sequence[Role]]
+    leave_out: Required[str]
+    limit: Required[int]
+    since: float | None
+    until: float | None
+    source: Source | None
+    candidate_limit: int
+
+
 async def hybrid_search_past_chats(
     connection: sqlite3.Connection,
     query: str,
-    *,
-    roles: Sequence[Role],
-    leave_out: str,
-    limit: int,
-    since: float | None = None,
-    until: float | None = None,
-    source: Source | None = None,
-    candidate_limit: int = MAX_CANDIDATES,
+    **options: Unpack[_PastChatSearchOptions],
 ) -> list[MessageMatch]:
     """Hybrid FTS5 + semantic RRF search over past chats, preserving every `matching_messages`
     filter and deduplicating to one best message per session."""
+    roles = options["roles"]
+    leave_out = options["leave_out"]
+    limit = options["limit"]
+    since = options.get("since")
+    until = options.get("until")
+    source = options.get("source")
+    candidate_limit = options.get("candidate_limit", MAX_CANDIDATES)
     fts_matches = session_search.matching_messages(
         connection,
         query,
@@ -312,6 +322,32 @@ async def hybrid_search_past_chats(
     ]
 
 
+def _prune_empty_rolodex_cache(connection: sqlite3.Connection, model_id: str) -> None:
+    try:
+        search_embeddings.prune_rolodex_vectors(connection, model_id, ())
+    except Exception as error:  # noqa: BLE001 - never fail search on cache prune
+        logger.warning("Rolodex embedding cache prune failed: %s", error)
+
+
+def _score_rolodex_docs(
+    docs: Sequence[PageDocument],
+    vectors: dict[str, np.ndarray[Any, Any]],
+    query_vec: np.ndarray[Any, Any],
+    *,
+    floor: float,
+) -> list[tuple[float, PageDocument]]:
+    scored: list[tuple[float, PageDocument]] = []
+    for doc in docs:
+        vec = vectors.get(doc.page.path)
+        if vec is None or vec.shape != query_vec.shape:
+            continue
+        score = float(np.dot(query_vec, vec))
+        if score >= floor:
+            scored.append((score, doc))
+    scored.sort(key=lambda item: (-item[0], item[1].page.path))
+    return scored
+
+
 async def hybrid_search_rolodex(
     connection: sqlite3.Connection,
     words: str,
@@ -335,10 +371,7 @@ async def hybrid_search_rolodex(
         docs = pages.documents(limit=candidate_limit)
     if not docs:
         if not all_paths:
-            try:
-                search_embeddings.prune_rolodex_vectors(connection, model.id, ())
-            except Exception as error:  # noqa: BLE001 - never fail search on cache prune
-                logger.warning("Rolodex embedding cache prune failed: %s", error)
+            _prune_empty_rolodex_cache(connection, model.id)
         return fts_found
 
     try:
@@ -348,18 +381,10 @@ async def hybrid_search_rolodex(
         logger.warning("Rolodex semantic search fell back to FTS5: %s", error)
         return fts_found
 
-    scored: list[tuple[float, PageDocument]] = []
-    for doc in docs:
-        vec = vectors.get(doc.page.path)
-        if vec is None or vec.shape != query_vec.shape:
-            continue
-        score = float(np.dot(query_vec, vec))
-        if score >= model.floor:
-            scored.append((score, doc))
+    scored = _score_rolodex_docs(docs, vectors, query_vec, floor=model.floor)
     if not scored:
         return fts_found
 
-    scored.sort(key=lambda item: (-item[0], item[1].page.path))
     semantic_by_path: dict[str, Hit] = {
         doc.page.path: Hit(doc.page, _rolodex_snippet(doc)) for _, doc in scored
     }

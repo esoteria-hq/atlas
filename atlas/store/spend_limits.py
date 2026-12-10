@@ -45,6 +45,13 @@ class SpendSnapshot:
     daily_cap_usd: float | None
 
 
+@dataclass(frozen=True)
+class _WindowConfig:
+    window: SpendWindow
+    window_seconds: float
+    cap_usd: float | None
+
+
 def check(
     database: sqlite3.Connection,
     *,
@@ -60,20 +67,16 @@ def check(
     hourly_charges = [pair for pair in daily_charges if pair[0] > hourly_start]
 
     hourly_spent, hourly_hit = _evaluate_window(
-        "hourly",
+        _WindowConfig("hourly", HOURLY_WINDOW_SECONDS, effective.hourly_spend_cap_usd),
         hourly_charges,
         now=now,
-        window_seconds=HOURLY_WINDOW_SECONDS,
         amount=amount,
-        cap_usd=effective.hourly_spend_cap_usd,
     )
     daily_spent, daily_hit = _evaluate_window(
-        "daily",
+        _WindowConfig("daily", DAILY_WINDOW_SECONDS, effective.daily_spend_cap_usd),
         daily_charges,
         now=now,
-        window_seconds=DAILY_WINDOW_SECONDS,
         amount=amount,
-        cap_usd=effective.daily_spend_cap_usd,
     )
     if hourly_hit is not None and daily_hit is not None:
         hit = daily_hit if daily_hit.resets_at >= hourly_hit.resets_at else hourly_hit
@@ -154,30 +157,30 @@ def _window_charges(
 
 
 def _evaluate_window(
-    window: SpendWindow,
+    spec: _WindowConfig,
     charges: list[tuple[float, float]],
     *,
     now: float,
-    window_seconds: float,
     amount: float,
-    cap_usd: float | None,
 ) -> tuple[float, SpendLimitHit | None]:
     spent = sum(cost for _, cost in charges)
-    if cap_usd is None or spent + amount <= cap_usd + _EPS:
+    if spec.cap_usd is None or spent + amount <= spec.cap_usd + _EPS:
         return spent, None
-    if amount > cap_usd + _EPS:
-        resets_at = (charges[-1][0] + window_seconds) if charges else (now + window_seconds)
+    if amount > spec.cap_usd + _EPS:
+        resets_at = (
+            (charges[-1][0] + spec.window_seconds) if charges else (now + spec.window_seconds)
+        )
     else:
         remaining = spent
-        resets_at = now + window_seconds
+        resets_at = now + spec.window_seconds
         for created_at, cost in charges:
             remaining -= cost
-            resets_at = created_at + window_seconds
-            if remaining + amount <= cap_usd + _EPS:
+            resets_at = created_at + spec.window_seconds
+            if remaining + amount <= spec.cap_usd + _EPS:
                 break
     return spent, SpendLimitHit(
-        window=window,
+        window=spec.window,
         spent_usd=spent,
-        cap_usd=cap_usd,
+        cap_usd=spec.cap_usd,
         resets_at=resets_at,
     )

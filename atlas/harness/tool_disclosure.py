@@ -136,39 +136,50 @@ def apply_disclosures(
     return projected
 
 
-def _triggered_by(message: Message) -> list[tuple[str, DisclosureSource]]:
+def _parse_tool_payload(message: Message) -> tuple[str, JsonObject] | None:
     if message.role != "tool" or message.display_metadata.ok is False:
-        return []
+        return None
     tool = current_name(message.tool_name or "")
     if tool not in ("Skill", GET_DYNAMIC_TOOLS):
-        return []
+        return None
     try:
         parsed: object = json.loads(message.content)
     except (ValueError, TypeError):
-        return []
+        return None
     if not isinstance(parsed, dict):
-        return []
+        return None
     payload = cast(JsonObject, parsed)
-    if payload.get("error"):
+    return None if payload.get("error") else (tool, payload)
+
+
+def _skill_disclosures(payload: JsonObject) -> list[tuple[str, DisclosureSource]]:
+    raw = payload.get("disclosed_tools")
+    if not isinstance(raw, list):
         return []
-    if tool == "Skill":
-        raw = payload.get("disclosed_tools")
-        if not isinstance(raw, list):
-            return []
-        return [
-            (name, "skill") for name in cast(list[object], raw) if isinstance(name, str) and name
-        ]
+    return [(name, "skill") for name in cast(list[object], raw) if isinstance(name, str) and name]
+
+
+def _discovery_disclosures(payload: JsonObject) -> list[tuple[str, DisclosureSource]]:
     # GetDynamicTools: disclose only when full schemas (`parameters`) were returned.
     if isinstance(payload.get("name"), str) and isinstance(payload.get("parameters"), dict):
         return [(cast(str, payload["name"]), "discovery")]
     listed = payload.get("tools")
-    if isinstance(listed, list):
-        found: list[tuple[str, DisclosureSource]] = []
-        for entry in cast(list[object], listed):
-            if not isinstance(entry, dict):
-                continue
-            item = cast(JsonObject, entry)
-            if isinstance(item.get("name"), str) and isinstance(item.get("parameters"), dict):
-                found.append((cast(str, item["name"]), "discovery"))
-        return found
-    return []
+    if not isinstance(listed, list):
+        return []
+    return [
+        (cast(str, item["name"]), "discovery")
+        for entry in cast(list[object], listed)
+        if isinstance(entry, dict)
+        and isinstance((item := cast(JsonObject, entry)).get("name"), str)
+        and isinstance(item.get("parameters"), dict)
+    ]
+
+
+def _triggered_by(message: Message) -> list[tuple[str, DisclosureSource]]:
+    parsed = _parse_tool_payload(message)
+    if parsed is None:
+        return []
+    tool, payload = parsed
+    if tool == "Skill":
+        return _skill_disclosures(payload)
+    return _discovery_disclosures(payload)

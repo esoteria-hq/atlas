@@ -12,7 +12,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, Required, TypedDict, Unpack
 
 import numpy as np
 
@@ -159,6 +159,10 @@ def _resolve_embedder(
     return None
 
 
+def _embed_texts(fn: Embedder, texts: list[str], *, is_query: bool) -> np.ndarray[Any, Any]:
+    return fn(texts, is_query)
+
+
 def _normalize_vector(vec: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     arr = vec.astype(np.float32, copy=False).reshape(-1)
     norm = float(np.linalg.norm(arr))
@@ -189,7 +193,7 @@ def sync_embedding(
     if existing is not None and str(existing[0]) == digest and str(existing[1]) == model_id:
         return True
     try:
-        matrix = fn([text], False)
+        matrix = _embed_texts(fn, [text], is_query=False)
         vec = _normalize_vector(matrix[0])
     except Exception as error:  # noqa: BLE001 - graceful fallback when embeddings fail
         logger.warning("Open item embedding failed for %s: %s", item.id, error)
@@ -234,7 +238,7 @@ def _load_vectors(
                 continue
         missing.append((item, digest, text))
     if missing:
-        embedded = fn([text for _, _, text in missing], False)
+        embedded = _embed_texts(fn, [text for _, _, text in missing], is_query=False)
         to_save: list[tuple[str, str, str, int, bytes, float]] = []
         for idx, (item, digest, _) in enumerate(missing):
             vec = _normalize_vector(embedded[idx])
@@ -346,49 +350,47 @@ def _lexical_rank(
     return scored
 
 
-def search(
+class _SearchOptions(TypedDict, total=False):
+    limit: int
+    include_closed: bool
+    now: float | None
+    embedder: Embedder | None
+    model_name: str | None
+
+
+def _semantic_rank(
     database: sqlite3.Connection,
-    query: str,
-    *,
-    limit: int = 5,
-    include_closed: bool = False,
-    now: float | None = None,
-    embedder: Embedder | None = None,
-    model_name: str | None = None,
-) -> list[SearchHit]:
-    """Hybrid semantic + lexical RRF search over Open items with automatic lexical fallback."""
-    cleaned = query.strip()
-    if not cleaned or limit <= 0:
+    cleaned: str,
+    candidates: Sequence[open_items.Item],
+    resolved: tuple[str, float, Embedder],
+    now: float | None,
+) -> list[tuple[open_items.Item, float]]:
+    model_id, floor, fn = resolved
+    try:
+        vectors = _load_vectors(database, candidates, model_id=model_id, fn=fn, now=now)
+        q_vec = _normalize_vector(_embed_texts(fn, [cleaned], is_query=True)[0])
+    except Exception as error:  # noqa: BLE001 - fall back cleanly to lexical search
+        logger.warning("Open item semantic search fell back to lexical: %s", error)
         return []
-    candidates = _candidate_items(database, include_closed=include_closed)
-    if not candidates:
-        return []
-    lexical = _lexical_rank(cleaned, candidates)
     semantic: list[tuple[open_items.Item, float]] = []
-    resolved = _resolve_embedder(embedder, model_name)
-    if resolved is not None:
-        model_id, floor, fn = resolved
-        try:
-            vectors = _load_vectors(database, candidates, model_id=model_id, fn=fn, now=now)
-            q_vec = _normalize_vector(fn([cleaned], True)[0])
-            for item in candidates:
-                vec = vectors.get(item.id)
-                if vec is None or vec.shape != q_vec.shape:
-                    continue
-                sim = float(np.dot(q_vec, vec))
-                if sim >= floor:
-                    semantic.append((item, sim))
-            semantic.sort(key=lambda pair: (-pair[1], pair[0].created_at, pair[0].id))
-        except Exception as error:  # noqa: BLE001 - fall back cleanly to lexical search
-            logger.warning("Open item semantic search fell back to lexical: %s", error)
-            semantic = []
+    for item in candidates:
+        vec = vectors.get(item.id)
+        if vec is None or vec.shape != q_vec.shape:
+            continue
+        sim = float(np.dot(q_vec, vec))
+        if sim >= floor:
+            semantic.append((item, sim))
+    semantic.sort(key=lambda pair: (-pair[1], pair[0].created_at, pair[0].id))
+    return semantic
 
-    if not semantic:
-        return [
-            SearchHit(item=item, score=score, matched_by="lexical")
-            for item, score in lexical[:limit]
-        ]
 
+def _fuse_rrf(
+    candidates: Sequence[open_items.Item],
+    lexical: Sequence[tuple[open_items.Item, float]],
+    semantic: Sequence[tuple[open_items.Item, float]],
+    *,
+    limit: int,
+) -> list[SearchHit]:
     by_id = {item.id: item for item in candidates}
     lex_rank = {item.id: idx for idx, (item, _) in enumerate(lexical, start=1)}
     sem_rank = {item.id: idx for idx, (item, _) in enumerate(semantic, start=1)}
@@ -414,6 +416,36 @@ def search(
     return hits
 
 
+def search(
+    database: sqlite3.Connection,
+    query: str,
+    **options: Unpack[_SearchOptions],
+) -> list[SearchHit]:
+    """Hybrid semantic + lexical RRF search over Open items with automatic lexical fallback."""
+    limit = options.get("limit", 5)
+    include_closed = options.get("include_closed", False)
+    now = options.get("now")
+    embedder = options.get("embedder")
+    model_name = options.get("model_name")
+    cleaned = query.strip()
+    if not cleaned or limit <= 0:
+        return []
+    candidates = _candidate_items(database, include_closed=include_closed)
+    if not candidates:
+        return []
+    lexical = _lexical_rank(cleaned, candidates)
+    resolved = _resolve_embedder(embedder, model_name)
+    semantic = (
+        _semantic_rank(database, cleaned, candidates, resolved, now) if resolved is not None else []
+    )
+    if not semantic:
+        return [
+            SearchHit(item=item, score=score, matched_by="lexical")
+            for item, score in lexical[:limit]
+        ]
+    return _fuse_rrf(candidates, lexical, semantic, limit=limit)
+
+
 def _candidate_items(
     database: sqlite3.Connection, *, include_closed: bool
 ) -> list[open_items.Item]:
@@ -424,68 +456,115 @@ def _candidate_items(
     return [open_items.Item(*row) for row in rows]
 
 
+class _NearDuplicateOptions(TypedDict, total=False):
+    text: Required[str]
+    done_when: str
+    people: Sequence[str]
+    notes: str
+    source_refs: Sequence[Mapping[str, Any]]
+    separate_from: frozenset[str]
+    limit: int
+    semantic_threshold: float
+    lexical_threshold: float
+    embedder: Embedder | None
+    model_name: str | None
+
+
+@dataclass(frozen=True)
+class _DuplicateContext:
+    text: str
+    new_sources: frozenset[tuple[str, str, str]]
+    new_title_tokens: set[str]
+    new_full_tokens: set[str]
+    vectors: dict[str, np.ndarray[Any, Any]]
+    q_vec: np.ndarray[Any, Any] | None
+    semantic_threshold: float
+    lexical_threshold: float
+
+
+def _duplicate_vectors(
+    database: sqlite3.Connection,
+    candidates: Sequence[open_items.Item],
+    new_full: str,
+    resolved: tuple[str, float, Embedder] | None,
+) -> tuple[dict[str, np.ndarray[Any, Any]], np.ndarray[Any, Any] | None]:
+    if resolved is None:
+        return {}, None
+    model_id, _, fn = resolved
+    try:
+        vectors = _load_vectors(database, candidates, model_id=model_id, fn=fn, now=None)
+        q_vec = _normalize_vector(
+            _embed_texts(fn, [new_full[:_MAX_EMBED_CHARS]], is_query=False)[0]
+        )
+    except Exception as error:  # noqa: BLE001 - fall back to lexical duplicate detection
+        logger.warning("Duplicate guard fell back to lexical matching: %s", error)
+        return {}, None
+    return vectors, q_vec
+
+
+def _score_duplicate(item: open_items.Item, ctx: _DuplicateContext) -> NearDuplicate | None:
+    existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
+    if ctx.new_sources and existing_sources and ctx.new_sources.isdisjoint(existing_sources):
+        return None
+    if _conflicting_ids(ctx.text, item.text):
+        return None
+    best_sim = 0.0
+    reason: Literal["semantic", "lexical"] | None = None
+    if (
+        ctx.q_vec is not None
+        and (vec := ctx.vectors.get(item.id)) is not None
+        and vec.shape == ctx.q_vec.shape
+    ):
+        cos = float(np.dot(ctx.q_vec, vec))
+        if cos >= ctx.semantic_threshold:
+            best_sim = cos
+            reason = "semantic"
+    lex = _lexical_duplicate_score(ctx.new_title_tokens, ctx.new_full_tokens, item)
+    if lex >= ctx.lexical_threshold and lex > best_sim:
+        best_sim = lex
+        reason = "lexical"
+    return (
+        NearDuplicate(item=item, similarity=best_sim, reason=reason) if reason is not None else None
+    )
+
+
 def find_near_duplicates(
     database: sqlite3.Connection,
-    *,
-    text: str,
-    done_when: str = "",
-    people: Sequence[str] = (),
-    notes: str = "",
-    source_refs: Sequence[Mapping[str, Any]] = (),
-    separate_from: frozenset[str] = frozenset(),
-    limit: int = 3,
-    semantic_threshold: float = 0.80,
-    lexical_threshold: float = 0.65,
-    embedder: Embedder | None = None,
-    model_name: str | None = None,
+    **options: Unpack[_NearDuplicateOptions],
 ) -> list[NearDuplicate]:
     """Detect existing open items that are semantic or lexical near-duplicates of a new item."""
+    text = options["text"]
+    done_when = options.get("done_when", "")
+    people = options.get("people", ())
+    notes = options.get("notes", "")
+    source_refs = options.get("source_refs", ())
+    separate_from = options.get("separate_from", frozenset())
+    limit = options.get("limit", 3)
+    semantic_threshold = options.get("semantic_threshold", 0.80)
+    lexical_threshold = options.get("lexical_threshold", 0.65)
+    embedder = options.get("embedder")
+    model_name = options.get("model_name")
+
     candidates = [item for item in open_items.open_now(database) if item.id not in separate_from]
     if not candidates or not text.strip():
         return []
-    new_sources = _source_keys(source_refs)
-    new_title_tokens = _canonical_tokens(text)
     new_full = " | ".join(
         part for part in (text.strip(), done_when.strip(), ", ".join(people), notes.strip()) if part
     )
-    new_full_tokens = _canonical_tokens(new_full)
-
-    vectors: dict[str, np.ndarray[Any, Any]] = {}
-    q_vec: np.ndarray[Any, Any] | None = None
-    resolved = _resolve_embedder(embedder, model_name)
-    if resolved is not None:
-        model_id, _, fn = resolved
-        try:
-            vectors = _load_vectors(database, candidates, model_id=model_id, fn=fn, now=None)
-            q_vec = _normalize_vector(fn([new_full[:_MAX_EMBED_CHARS]], False)[0])
-        except Exception as error:  # noqa: BLE001 - fall back to lexical duplicate detection
-            logger.warning("Duplicate guard fell back to lexical matching: %s", error)
-            vectors, q_vec = {}, None
-
-    found: list[NearDuplicate] = []
-    for item in candidates:
-        existing_sources = _source_keys(json.loads(item.sources_json or "[]"))
-        if new_sources and existing_sources and new_sources.isdisjoint(existing_sources):
-            continue
-        if _conflicting_ids(text, item.text):
-            continue
-        best_sim = 0.0
-        reason: Literal["semantic", "lexical"] | None = None
-        if (
-            q_vec is not None
-            and (vec := vectors.get(item.id)) is not None
-            and vec.shape == q_vec.shape
-        ):
-            cos = float(np.dot(q_vec, vec))
-            if cos >= semantic_threshold:
-                best_sim = cos
-                reason = "semantic"
-        lex = _lexical_duplicate_score(new_title_tokens, new_full_tokens, item)
-        if lex >= lexical_threshold and lex > best_sim:
-            best_sim = lex
-            reason = "lexical"
-        if reason is not None:
-            found.append(NearDuplicate(item=item, similarity=best_sim, reason=reason))
+    vectors, q_vec = _duplicate_vectors(
+        database, candidates, new_full, _resolve_embedder(embedder, model_name)
+    )
+    ctx = _DuplicateContext(
+        text=text,
+        new_sources=_source_keys(source_refs),
+        new_title_tokens=_canonical_tokens(text),
+        new_full_tokens=_canonical_tokens(new_full),
+        vectors=vectors,
+        q_vec=q_vec,
+        semantic_threshold=semantic_threshold,
+        lexical_threshold=lexical_threshold,
+    )
+    found = [dup for item in candidates if (dup := _score_duplicate(item, ctx)) is not None]
     found.sort(key=lambda dup: (-dup.similarity, dup.item.created_at, dup.item.id))
     return found[:limit]
 

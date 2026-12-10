@@ -21,18 +21,21 @@ def _active_subagent_model(
     started_by_user: bool,
 ) -> model_keys.SubagentModel | None:
     """The configured subagent model that applies to `task`, or None to stay on primary."""
-    if task.parent_id is None or not started_by_user or model != default_model:
-        return None
-    if task.subagent_type == "clone":
+    if (
+        task.parent_id is None
+        or not started_by_user
+        or model != default_model
+        or task.subagent_type == "clone"
+    ):
         return None
     sub = model_keys.saved_subagent(database)
     if sub is None:
         return None
     if sub.mode == "subscription":
         return sub if subscription_choice.chosen(database) == sub.subscription else None
-    if sub.refused_at is not None:
-        return None
-    if task.subagent_type == "computerUse" and sub.server is not None and not sub.server.sees:
+    if sub.refused_at is not None or (
+        task.subagent_type == "computerUse" and sub.server is not None and not sub.server.sees
+    ):
         return None
     return sub
 
@@ -111,7 +114,12 @@ class TurnRouter:
                 or self._language_model.effort.background_run
             )
         )
-        if session_fork.uses_bg_transport(self._database, task, model, self._language_model.model):
+        uses_bg = (
+            is_background
+            and not started_by_user
+            and not session_fork.shares_parent_transport(self._database, task)
+        )
+        if uses_bg and model == self._language_model.model:
             transport = self._bg_transport
         elif active_sub is not None and active_sub.mode == "provider":
             transport = self._subagent_transport

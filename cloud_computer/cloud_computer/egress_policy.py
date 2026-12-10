@@ -110,14 +110,65 @@ def _is_valid_hostname(host: str) -> bool:
 def _is_valid_host_literal_or_name(host: str) -> bool:
     try:
         ipaddress.ip_address(host)
-        return True
     except ValueError:
         return _is_valid_hostname(host)
+    else:
+        return True
 
 
 def _check_no_ctl(value: str, label: str) -> None:
     if any(ch in value for ch in ("\r", "\n", "\0")):
         raise ValueError(f"{label} must not contain CR, LF, or NUL.")
+
+
+def _validate_credential_name(name: str) -> None:
+    if not _ENV_NAME.fullmatch(name):
+        raise ValueError(f"{name!r} is not a valid environment variable name.")
+    if (
+        name in command_secrets.RESERVED
+        or name.startswith(command_secrets.RESERVED_PREFIXES)
+        or name.lower() in _PROXIES
+        or "CURSOR_SANDBOX" in name.upper()
+    ):
+        raise ValueError(f"{name} is reserved by the cloud computer.")
+
+
+def _validate_credential_host(host: str) -> None:
+    _check_no_ctl(host, "Credential host")
+    cleaned_host = normalize_target_host(host)
+    if "*" in host or not _is_valid_host_literal_or_name(cleaned_host):
+        raise ValueError(f"Invalid credential host: {host!r}")
+
+
+def _validate_credential_secret(name: str, secret_value: str) -> None:
+    if not secret_value:
+        raise ValueError(f"{name} secret_value must not be empty.")
+    _check_no_ctl(secret_value, f"{name} secret_value")
+    if len(secret_value.encode("utf-8")) > command_secrets.MOST_VALUE:
+        raise ValueError(f"{name} secret_value exceeds maximum size.")
+
+
+def _validate_credential_header(header_name: str, header_prefix: str) -> None:
+    _check_no_ctl(header_name, "header_name")
+    if not HEADER_NAME_PATTERN.fullmatch(header_name):
+        raise ValueError(f"Invalid header_name: {header_name!r}")
+    if header_name.lower() in _FORBIDDEN_INJECT_HEADERS:
+        raise ValueError(f"Header {header_name!r} cannot be injected by a credential.")
+    _check_no_ctl(header_prefix, "header_prefix")
+    if len(header_prefix) > 128:
+        raise ValueError("header_prefix is too long.")
+
+
+def _validate_credential_endpoint(scheme: str, port: int | None, path_prefix: str) -> None:
+    if scheme not in ("http", "https"):
+        raise ValueError(f"Unsupported credential scheme: {scheme!r}")
+    if port is not None and (isinstance(port, bool) or not 1 <= port <= 65535):
+        raise ValueError(f"Invalid credential port: {port!r}")
+    _check_no_ctl(path_prefix, "path_prefix")
+    if not path_prefix.startswith("/") or any(ch in path_prefix for ch in ("?", "#")):
+        raise ValueError(f"Invalid path_prefix: {path_prefix!r}")
+    if ".." in path_prefix.split("/"):
+        raise ValueError(f"path_prefix must not contain '..': {path_prefix!r}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,41 +242,11 @@ class ProxyCredential:
     path_prefix: str = "/"
 
     def __post_init__(self) -> None:
-        if not _ENV_NAME.fullmatch(self.name):
-            raise ValueError(f"{self.name!r} is not a valid environment variable name.")
-        if (
-            self.name in command_secrets.RESERVED
-            or self.name.startswith(command_secrets.RESERVED_PREFIXES)
-            or self.name.lower() in _PROXIES
-            or "CURSOR_SANDBOX" in self.name.upper()
-        ):
-            raise ValueError(f"{self.name} is reserved by the cloud computer.")
-        _check_no_ctl(self.host, "Credential host")
-        cleaned_host = normalize_target_host(self.host)
-        if "*" in self.host or not _is_valid_host_literal_or_name(cleaned_host):
-            raise ValueError(f"Invalid credential host: {self.host!r}")
-        if not self.secret_value:
-            raise ValueError(f"{self.name} secret_value must not be empty.")
-        _check_no_ctl(self.secret_value, f"{self.name} secret_value")
-        if len(self.secret_value.encode("utf-8")) > command_secrets.MOST_VALUE:
-            raise ValueError(f"{self.name} secret_value exceeds maximum size.")
-        _check_no_ctl(self.header_name, "header_name")
-        if not HEADER_NAME_PATTERN.fullmatch(self.header_name):
-            raise ValueError(f"Invalid header_name: {self.header_name!r}")
-        if self.header_name.lower() in _FORBIDDEN_INJECT_HEADERS:
-            raise ValueError(f"Header {self.header_name!r} cannot be injected by a credential.")
-        _check_no_ctl(self.header_prefix, "header_prefix")
-        if len(self.header_prefix) > 128:
-            raise ValueError("header_prefix is too long.")
-        if self.scheme not in ("http", "https"):
-            raise ValueError(f"Unsupported credential scheme: {self.scheme!r}")
-        if self.port is not None and (isinstance(self.port, bool) or not 1 <= self.port <= 65535):
-            raise ValueError(f"Invalid credential port: {self.port!r}")
-        _check_no_ctl(self.path_prefix, "path_prefix")
-        if not self.path_prefix.startswith("/") or any(ch in self.path_prefix for ch in ("?", "#")):
-            raise ValueError(f"Invalid path_prefix: {self.path_prefix!r}")
-        if ".." in self.path_prefix.split("/"):
-            raise ValueError(f"path_prefix must not contain '..': {self.path_prefix!r}")
+        _validate_credential_name(self.name)
+        _validate_credential_host(self.host)
+        _validate_credential_secret(self.name, self.secret_value)
+        _validate_credential_header(self.header_name, self.header_prefix)
+        _validate_credential_endpoint(self.scheme, self.port, self.path_prefix)
 
     @property
     def normalized_host(self) -> str:
@@ -243,14 +264,10 @@ class ProxyCredential:
     def matches_path(self, raw_path: str) -> bool:
         """Whether `raw_path` (which may carry a query string) stays within `path_prefix`."""
         path_only, _, _ = raw_path.partition("?")
-        if not path_only.startswith("/"):
-            return False
-        if any(ch in raw_path for ch in ("\r", "\n", "\0")):
+        if not path_only.startswith("/") or any(ch in raw_path for ch in ("\r", "\n", "\0")):
             return False
         decoded = unquote(path_only)
-        if any(ch in decoded for ch in ("\r", "\n", "\0", "\\")):
-            return False
-        if ".." in decoded.split("/"):
+        if any(ch in decoded for ch in ("\r", "\n", "\0", "\\")) or ".." in decoded.split("/"):
             return False
         if self.path_prefix == "/":
             return True

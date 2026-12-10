@@ -241,12 +241,8 @@ class Agent:
         )
 
     def _asking(self) -> Asking:
-        return Asking(
-            self._transport,
-            self._language_model.effort.reading,
-            self._connection,
-            self._clock().timestamp(),
-        )
+        effort = self._language_model.effort.reading
+        return Asking(self._transport, effort, self._connection, self._clock().timestamp())
 
     def stop_descendants(self, task_id: str) -> None:
         pending = [task_id]
@@ -791,11 +787,8 @@ class Agent:
                     secret(GEMINI.key_name), model=model, profile=p, database=db, clock=clk
                 )
             else:
+                client = client_from_config(model) or self._openai
                 self._transports[model] = OpenAITransport(
-                    client_from_config(model) or self._openai,
-                    model=model,
-                    profile=p,
-                    database=db,
-                    clock=clk,
+                    client, model=model, profile=p, database=db, clock=clk
                 )
         return self._transports[model]

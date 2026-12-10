@@ -81,6 +81,12 @@ class _ParsedHead:
     headers: tuple[tuple[str, str], ...]
 
 
+@dataclass(frozen=True, slots=True)
+class _StreamPair:
+    reader: asyncio.StreamReader
+    writer: asyncio.StreamWriter
+
+
 class EgressProxy:
     """Loopback-only HTTP proxy enforcing `EgressPolicy` and host-side credential forwarding."""
 
@@ -269,7 +275,12 @@ class EgressProxy:
             ssl_ctx=ssl_ctx,
             server_hostname=cred.normalized_host if ssl_ctx else None,
         )
-        await _relay_http(reader, writer, up_reader, up_writer, head_bytes, parsed.headers)
+        await _relay_http(
+            _StreamPair(reader, writer),
+            _StreamPair(up_reader, up_writer),
+            head_bytes,
+            parsed.headers,
+        )
         return up_writer
 
     async def _handle_http_proxy(
@@ -298,7 +309,12 @@ class EgressProxy:
         addresses = await self._resolve_allowed(host, port)
         head_bytes = _serialize_head(parsed.method, path, parsed.version, forwarded_headers)
         up_reader, up_writer = await _open_addresses(addresses, port)
-        await _relay_http(reader, writer, up_reader, up_writer, head_bytes, parsed.headers)
+        await _relay_http(
+            _StreamPair(reader, writer),
+            _StreamPair(up_reader, up_writer),
+            head_bytes,
+            parsed.headers,
+        )
         return up_writer
 
     def _match_cred_route(self, target: str) -> tuple[str, str] | None:
@@ -409,8 +425,9 @@ class EgressProxy:
         drop_names = HOP_HEADERS | hop_extra | {PROXY_TOKEN_HEADER.lower()}
         drop_names |= {cred.header_name.lower() for cred in matched_creds}
         kept = [(k, v) for k, v in headers if k.lower() not in drop_names]
-        for cred in matched_creds:
-            kept.append((cred.header_name, f"{cred.header_prefix}{cred.secret_value}"))
+        kept.extend(
+            (cred.header_name, f"{cred.header_prefix}{cred.secret_value}") for cred in matched_creds
+        )
         kept.append(("Connection", "close"))
         return kept
 
@@ -450,11 +467,8 @@ async def _read_head(reader: asyncio.StreamReader) -> bytes | None:
         return None
 
 
-def _parse_head(head: bytes) -> _ParsedHead | None:
-    lines = head.removesuffix(b"\r\n\r\n").split(b"\r\n")
-    if not lines:
-        return None
-    parts = lines[0].split(b" ")
+def _parse_request_line(line: bytes) -> tuple[str, str, str] | None:
+    parts = line.split(b" ")
     if len(parts) != 3 or not parts[2].startswith(b"HTTP/1."):
         return None
     try:
@@ -463,8 +477,12 @@ def _parse_head(head: bytes) -> _ParsedHead | None:
         return None
     if not method or not target:
         return None
+    return method, target, version
+
+
+def _parse_headers(raw_lines: Sequence[bytes]) -> tuple[tuple[str, str], ...] | None:
     headers: list[tuple[str, str]] = []
-    for raw_line in lines[1:]:
+    for raw_line in raw_lines:
         if b":" not in raw_line:
             return None
         raw_name, raw_value = raw_line.split(b":", 1)
@@ -476,9 +494,21 @@ def _parse_head(head: bytes) -> _ParsedHead | None:
         if not name or not HEADER_NAME_PATTERN.fullmatch(name):
             return None
         headers.append((name, value))
-    if not _valid_framing_headers(headers):
+    return tuple(headers)
+
+
+def _parse_head(head: bytes) -> _ParsedHead | None:
+    lines = head.removesuffix(b"\r\n\r\n").split(b"\r\n")
+    if not lines:
         return None
-    return _ParsedHead(method=method, target=target, version=version, headers=tuple(headers))
+    request_line = _parse_request_line(lines[0])
+    if request_line is None:
+        return None
+    headers = _parse_headers(lines[1:])
+    if headers is None or not _valid_framing_headers(headers):
+        return None
+    method, target, version = request_line
+    return _ParsedHead(method=method, target=target, version=version, headers=headers)
 
 
 def _valid_framing_headers(headers: Sequence[tuple[str, str]]) -> bool:
@@ -587,10 +617,8 @@ async def _relay_tunnel(
         pass
 
 
-async def _relay_http(
+async def _forward_http_request(
     client_reader: asyncio.StreamReader,
-    client_writer: asyncio.StreamWriter,
-    up_reader: asyncio.StreamReader,
     up_writer: asyncio.StreamWriter,
     head_bytes: bytes,
     request_headers: tuple[tuple[str, str], ...],
@@ -599,36 +627,46 @@ async def _relay_http(
     is_chunked = any(
         k.lower() == "transfer-encoding" and "chunked" in v.lower() for k, v in request_headers
     )
+    up_writer.write(head_bytes)
+    await up_writer.drain()
+    if is_chunked:
+        while data := await client_reader.read(_CHUNK):
+            up_writer.write(data)
+            await up_writer.drain()
+    elif content_length > 0:
+        remaining = content_length
+        while remaining > 0:
+            chunk = await client_reader.read(min(_CHUNK, remaining))
+            if not chunk:
+                break
+            up_writer.write(chunk)
+            await up_writer.drain()
+            remaining -= len(chunk)
 
-    async def to_upstream() -> None:
-        up_writer.write(head_bytes)
-        await up_writer.drain()
-        if is_chunked:
-            while data := await client_reader.read(_CHUNK):
-                up_writer.write(data)
-                await up_writer.drain()
-        elif content_length > 0:
-            remaining = content_length
-            while remaining > 0:
-                chunk = await client_reader.read(min(_CHUNK, remaining))
-                if not chunk:
-                    break
-                up_writer.write(chunk)
-                await up_writer.drain()
-                remaining -= len(chunk)
 
-    async def to_client() -> None:
-        while data := await up_reader.read(_CHUNK):
-            client_writer.write(data)
-            await client_writer.drain()
-        if client_writer.can_write_eof():
-            with contextlib.suppress(OSError):
-                client_writer.write_eof()
+async def _forward_http_response(
+    up_reader: asyncio.StreamReader, client_writer: asyncio.StreamWriter
+) -> None:
+    while data := await up_reader.read(_CHUNK):
+        client_writer.write(data)
+        await client_writer.drain()
+    if client_writer.can_write_eof():
+        with contextlib.suppress(OSError):
+            client_writer.write_eof()
 
+
+async def _relay_http(
+    client: _StreamPair,
+    upstream: _StreamPair,
+    head_bytes: bytes,
+    request_headers: tuple[tuple[str, str], ...],
+) -> None:
     try:
         async with asyncio.TaskGroup() as group:
-            sending = group.create_task(to_upstream())
-            await to_client()
+            sending = group.create_task(
+                _forward_http_request(client.reader, upstream.writer, head_bytes, request_headers)
+            )
+            await _forward_http_response(upstream.reader, client.writer)
             if not sending.done():
                 sending.cancel()
     except* OSError:

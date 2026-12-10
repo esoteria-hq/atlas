@@ -6,7 +6,7 @@ exact prompt-cache prefix and cache shard with its parent without exposing dangl
 
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from atlas.harness import sent_pictures
 from atlas.store import reactions, tasks
@@ -70,41 +70,32 @@ def model_for_run(
     return fallback
 
 
-def uses_bg_transport(
-    database: sqlite3.Connection, task: tasks.Task, model: str, default_model: str
-) -> bool:
-    """Whether a run may switch to the dedicated background transport: clones of interactive runs
-    stay on the parent's transport so they share the same model and prompt cache."""
-    return (
-        task.trigger not in {"chat", "compose"}
-        and model == default_model
-        and not _shares_parent_transport(database, task)
-    )
+@dataclass(frozen=True)
+class CloneOptions:
+    """Parameters describing a clone subagent fork or resumption."""
+
+    parent: tasks.Task
+    child_session_id: str
+    prompt: str
+    readonly: bool
+    resumed: bool
+    now: float
+    exclude_call_id: str | None
+    quotes: Sequence[str] = ()
 
 
-def prepare_clone(
-    database: sqlite3.Connection,
-    *,
-    parent: tasks.Task,
-    child_session_id: str,
-    prompt: str,
-    readonly: bool,
-    resumed: bool,
-    now: float,
-    exclude_call_id: str | None,
-    quotes: Sequence[str],
-) -> str:
-    """Fork `parent.session_id` on a fresh clone start and return the assignment model_text."""
-    if resumed:
-        return _clone_followup(prompt, readonly=readonly)
+def prepare_clone(database: sqlite3.Connection, options: CloneOptions) -> str:
+    """Fork `options.parent.session_id` on a fresh clone start and return assignment model_text."""
+    if options.resumed:
+        return _clone_followup(options.prompt, readonly=options.readonly)
     fork_session(
         database,
-        parent=parent,
-        child_session_id=child_session_id,
-        now=now,
-        exclude_call_id=exclude_call_id,
+        parent=options.parent,
+        child_session_id=options.child_session_id,
+        now=options.now,
+        exclude_call_id=options.exclude_call_id,
     )
-    return clone_assignment(prompt, readonly=readonly, quotes=quotes)
+    return clone_assignment(options.prompt, readonly=options.readonly, quotes=options.quotes)
 
 
 def cache_scope(database: sqlite3.Connection, task: tasks.Task | None) -> str | None:
@@ -115,7 +106,7 @@ def cache_scope(database: sqlite3.Connection, task: tasks.Task | None) -> str | 
     return None
 
 
-def _shares_parent_transport(database: sqlite3.Connection, task: tasks.Task) -> bool:
+def shares_parent_transport(database: sqlite3.Connection, task: tasks.Task) -> bool:
     """Whether `task` should stay on the parent's interactive transport rather than switching to a
     dedicated background model (which would break prompt-cache sharing)."""
     return (
@@ -125,46 +116,57 @@ def _shares_parent_transport(database: sqlite3.Connection, task: tasks.Task) -> 
     )
 
 
+def _trim_excluded_call(
+    messages: list[StoredMessage], exclude_call_id: str | None
+) -> list[StoredMessage]:
+    if exclude_call_id is None:
+        return messages
+    for index, stored in enumerate(messages):
+        if stored.message.role == "assistant" and any(
+            call.call_id == exclude_call_id for call in stored.message.tool_calls
+        ):
+            return messages[:index]
+    return messages
+
+
+def _last_assistant_since_user(messages: Sequence[StoredMessage]) -> int:
+    for index in range(len(messages) - 1, -1, -1):
+        role = messages[index].message.role
+        if role == "assistant":
+            return index
+        if role == "user":
+            return -1
+    return -1
+
+
+def _tool_calls_settled(messages: Sequence[StoredMessage], assistant_index: int) -> bool:
+    calls = messages[assistant_index].message.tool_calls
+    if not calls:
+        return True
+    expected = {call.call_id for call in calls}
+    answered = {
+        stored.message.tool_call_id
+        for stored in messages[assistant_index + 1 :]
+        if stored.message.role == "tool" and stored.message.tool_call_id
+    }
+    return expected <= answered
+
+
 def settled_prefix(
     history: Sequence[StoredMessage], *, exclude_call_id: str | None = None
 ) -> list[StoredMessage]:
     """Return the parent's settled message prefix strictly valid for every model transport:
     excludes the assistant turn containing `exclude_call_id` (the in-progress Task call) and any
     trailing unclosed tool-call turn or orphaned tool results."""
-    messages = list(history)
-    if exclude_call_id is not None:
-        for index, stored in enumerate(messages):
-            if stored.message.role == "assistant" and any(
-                call.call_id == exclude_call_id for call in stored.message.tool_calls
-            ):
-                messages = messages[:index]
-                break
+    messages = _trim_excluded_call(list(history), exclude_call_id)
     while messages:
-        last_user = -1
-        for index in range(len(messages) - 1, -1, -1):
-            if messages[index].message.role == "user":
-                last_user = index
-                break
-        last_assistant = -1
-        for index in range(len(messages) - 1, last_user, -1):
-            if messages[index].message.role == "assistant":
-                last_assistant = index
-                break
+        last_assistant = _last_assistant_since_user(messages)
         if last_assistant == -1:
             if messages[-1].message.role == "tool":
                 messages.pop()
                 continue
             break
-        calls = messages[last_assistant].message.tool_calls
-        if not calls:
-            break
-        expected = {call.call_id for call in calls}
-        answered = {
-            stored.message.tool_call_id
-            for stored in messages[last_assistant + 1 :]
-            if stored.message.role == "tool" and stored.message.tool_call_id
-        }
-        if expected <= answered:
+        if _tool_calls_settled(messages, last_assistant):
             break
         messages = messages[:last_assistant]
     return messages

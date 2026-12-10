@@ -7,7 +7,7 @@ import re
 import sqlite3
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Any, Literal, Required, TypedDict, Unpack, cast
 
 from atlas.store import execution_cards, open_items
 from atlas.store.db import transaction
@@ -120,47 +120,62 @@ class Escalation:
     deadline: float | None
 
 
-def close_gate_problem(
-    database: sqlite3.Connection,
-    item: open_items.Item,
-    *,
-    evidence: str,
-    source_refs: Sequence[Mapping[str, Any]],
-    user_confirmed: bool = False,
-    user_directed: bool = False,
-) -> str | None:
-    """Refusal reason when closing `item` as done lacks verified grounding; None when allowed."""
-    cleaned = evidence.strip()
+class _CloseGateOptions(TypedDict, total=False):
+    evidence: Required[str]
+    source_refs: Required[Sequence[Mapping[str, Any]]]
+    user_confirmed: bool
+    user_directed: bool
+
+
+def _evidence_problem(cleaned: str, *, user_confirmed: bool, has_sources: bool) -> str | None:
     if not cleaned:
         return (
             "Cannot close as done without evidence: cite a grounded source or card outcome, "
             "or pass user_confirmed=true after the user confirms completion."
         )
-    if not user_confirmed:
-        if _DRAFT_ONLY.search(cleaned):
-            return (
-                "Cannot close as done on draft-only work: saving or preparing a draft does not "
-                "complete the outcome. Keep it open until the reply is sent and verified, or pass "
-                "user_confirmed=true if the user confirmed it is done."
-            )
-        if _SPECULATIVE.search(cleaned):
-            return (
-                "Cannot close as done on speculative evidence: verify the real source first, "
-                "or pass user_confirmed=true after the user confirms completion."
-            )
+    if user_confirmed:
+        return None
+    if _DRAFT_ONLY.search(cleaned):
+        return (
+            "Cannot close as done on draft-only work: saving or preparing a draft does not "
+            "complete the outcome. Keep it open until the reply is sent and verified, or pass "
+            "user_confirmed=true if the user confirmed it is done."
+        )
+    if _SPECULATIVE.search(cleaned):
+        return (
+            "Cannot close as done on speculative evidence: verify the real source first, "
+            "or pass user_confirmed=true after the user confirms completion."
+        )
     normalized = re.sub(r"[.!?\s]+$", "", cleaned.lower()).strip()
-    if not user_confirmed and normalized in _BARE_FILLER and not source_refs:
+    if normalized in _BARE_FILLER and not has_sources:
         return (
             "Cannot close as done with bare ungrounded evidence: explain what verified "
             "completion and cite a source, settled card outcome, or pass user_confirmed=true."
         )
-    if user_confirmed:
-        return None
-    if source_refs:
-        return None
-    if _has_settled_card_outcome(database, item.id):
-        return None
-    if user_directed:
+    return None
+
+
+def close_gate_problem(
+    database: sqlite3.Connection,
+    item: open_items.Item,
+    **options: Unpack[_CloseGateOptions],
+) -> str | None:
+    """Refusal reason when closing `item` as done lacks verified grounding; None when allowed."""
+    evidence = options["evidence"]
+    source_refs = options["source_refs"]
+    user_confirmed = options.get("user_confirmed", False)
+    user_directed = options.get("user_directed", False)
+    problem = _evidence_problem(
+        evidence.strip(), user_confirmed=user_confirmed, has_sources=bool(source_refs)
+    )
+    if problem is not None:
+        return problem
+    if (
+        user_confirmed
+        or source_refs
+        or _has_settled_card_outcome(database, item.id)
+        or user_directed
+    ):
         return None
     return (
         "Cannot close as done without verified grounding: attach grounded source_refs with "
@@ -348,17 +363,25 @@ def steps_of(database: sqlite3.Connection, item_id: str) -> list[Step]:
     ]
 
 
+class _RecordAttemptOptions(TypedDict, total=False):
+    summary: Required[str]
+    outcome: Required[str]
+    evidence: str
+    task_id: str
+    now: Required[float]
+
+
 def record_attempt(
     database: sqlite3.Connection,
     item_id: str,
-    *,
-    summary: str,
-    outcome: str,
-    evidence: str = "",
-    task_id: str = "",
-    now: float,
+    **options: Unpack[_RecordAttemptOptions],
 ) -> Attempt:
     """Append one check/progress attempt and update `open_item_watch_health`."""
+    summary = options["summary"]
+    outcome = options["outcome"]
+    evidence = options.get("evidence", "")
+    task_id = options.get("task_id", "")
+    now = options["now"]
     if not summary.strip() or len(summary) > _MAX_ATTEMPT_SUMMARY:
         raise ValueError(
             f"Provide a nonempty attempt summary of at most {_MAX_ATTEMPT_SUMMARY} characters."

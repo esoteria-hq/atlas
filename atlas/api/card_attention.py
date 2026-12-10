@@ -75,31 +75,8 @@ async def attention(
         return await _chat_question(connection, params, now)
     _check_question(connection.database, params)
     try:
-        if params.action == "not_now":
-            until = execution_attention.next_morning(now, config.rep_timezone() or UTC)
-            execution_attention.not_now(database, params.task_id, until)
-            after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
-            return ExecutionAttentionResult(accepted=True, until_at=until)
-        if params.action == "back_now":
-            back = execution_attention.back_now(database, params.task_id, now)
-            if back:
-                after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
-            return ExecutionAttentionResult(accepted=back)
-        if params.action in {"pause_tracking", "stop_tracking"}:
-            changed = _track_less(connection, params, now)
-            if changed:
-                after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
-            return ExecutionAttentionResult(accepted=changed)
-        if params.action == "resume_tracking":
-            card = execution_cards.find(database, params.task_id)
-            if card is None or card.open_item_id is None:
-                raise ValueError("This card follows no open item to resume.")
-            next_checks.resume(database, card.open_item_id, now)
-            after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
-            return ExecutionAttentionResult(accepted=True)
-        if params.action == "stop_bringing":
-            card = _own_work(database, "atlas", params.task_id)
-            return ExecutionAttentionResult(accepted=_stop_bringing(connection, [card]))
+        if params.action != "dismiss":
+            return _non_dismiss_attention(connection, params, now)
         await _stop_what_holds(connection, params.task_id)
         execution_attention.dismiss(database, params.task_id, now)
     except ValueError as error:
@@ -114,6 +91,40 @@ async def attention(
             connection.accounts.desk.dismiss(card_id, by="pressed", with_card=params.task_id)
     after_the_answer(partial(connection.sessions.invalidate_pages, "cards", "trail"))
     return ExecutionAttentionResult(accepted=True)
+
+
+def _non_dismiss_attention(
+    connection: RpcConnection, params: ExecutionAttentionParams, now: float
+) -> ExecutionAttentionResult:
+    database = connection.database
+    match params.action:
+        case "not_now":
+            until = execution_attention.next_morning(now, config.rep_timezone() or UTC)
+            execution_attention.not_now(database, params.task_id, until)
+            after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
+            return ExecutionAttentionResult(accepted=True, until_at=until)
+        case "back_now":
+            back = execution_attention.back_now(database, params.task_id, now)
+            if back:
+                after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
+            return ExecutionAttentionResult(accepted=back)
+        case "pause_tracking" | "stop_tracking":
+            changed = _track_less(connection, params, now)
+            if changed:
+                after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
+            return ExecutionAttentionResult(accepted=changed)
+        case "resume_tracking":
+            card = execution_cards.find(database, params.task_id)
+            if card is None or card.open_item_id is None:
+                raise ValueError("This card follows no open item to resume.")
+            next_checks.resume(database, card.open_item_id, now)
+            after_the_answer(partial(connection.sessions.invalidate_pages, "cards"))
+            return ExecutionAttentionResult(accepted=True)
+        case "stop_bringing":
+            card = _own_work(database, "atlas", params.task_id)
+            return ExecutionAttentionResult(accepted=_stop_bringing(connection, [card]))
+        case "dismiss":
+            raise ValueError("Dismiss is handled separately.")
 
 
 def _track_less(connection: RpcConnection, params: ExecutionAttentionParams, now: float) -> bool:
