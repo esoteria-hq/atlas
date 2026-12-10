@@ -71,6 +71,7 @@ import httpx2
 from openai import AsyncOpenAI
 
 from atlas.harness.session_context import OPEN as SESSION_CONTEXT
+from atlas.harness.tool_disclosure import DISCLOSURE_OPEN
 from tests.fakes import report_turns
 from tests.fakes.fake_openai_stream import (
     Json as Json,
@@ -197,7 +198,7 @@ def task_note(body: Json) -> str:
             i
             for i in reversed(range(len(sent)))
             if sent[i].get("role") == "developer"
-            and not str(sent[i].get("content")).startswith(SESSION_CONTEXT)
+            and not str(sent[i].get("content")).startswith((SESSION_CONTEXT, DISCLOSURE_OPEN))
         ),
         None,
     )
