@@ -6091,6 +6091,30 @@ export interface FeedRemoveParams {
   feed_id: string;
 }
 
+// atlas.api.contracts.files_reach: Settings › Auto-review › Files on this computer: whether
+// user-initiated chat may reach files anywhere on disk on a self-hosted Windows or Linux engine
+// (`files.whole_disk` in config.yaml, off by default).
+
+/** Whether whole-disk chat reach is available on this engine and currently switched on. */
+export interface FilesReach {
+  /**
+   * True on a self-hosted Windows or Linux engine whose files the engine reads itself; false on a
+   * Mac or hosted server.
+   */
+  available: boolean;
+  /** True when user-initiated chat may search, list and read files anywhere on disk. */
+  whole_disk: boolean;
+  /** What the user calls this computer (for example, 'computer' or 'PC') when available. */
+  computer?: string | null;
+}
+
+export type FilesReachGetParams = Record<string, never>;
+
+export interface FilesReachSetParams {
+  request_key?: string | null;
+  whole_disk: boolean;
+}
+
 // atlas.api.contracts.finance_picture: Finance's money picture (`finance.picture`): what the user's
 // money apps say now, read when the user opens Finance or asks, and kept nowhere
 // (docs/adr/2026-11-18-the-round-never-reads-money-apps.md).
@@ -7721,6 +7745,8 @@ export interface FilesSearchParams {
   changed_after: number | null;
   changed_before: number | null;
   limit: number;
+  /** Search outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 /** A file or folder on the Mac as it is now. */
@@ -7751,6 +7777,8 @@ export interface FilesListParams {
   path: string;
   hidden: boolean;
   limit: number;
+  /** List outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface MacFolderEntry {
@@ -7780,6 +7808,8 @@ export interface FilesReadParams {
   path: string;
   fingerprint: string | null;
   offset: number;
+  /** Read outside the enabled folders when the user enabled whole-disk chat reach. */
+  whole_disk?: boolean;
 }
 
 export interface FilesReadResult {
@@ -14292,6 +14322,10 @@ export interface RpcMethods {
   "execution.list": { params: ExecutionListParams; result: ExecutionListResult };
   /** Keep a few words the user wrote in Tell us, for Esoteria; refused when only spaces. */
   "feedback.send": { params: FeedbackSendParams; result: FeedbackSendResult };
+  /** Whether whole-disk chat file reach is available on this engine and currently switched on. */
+  "files_reach.get": { params: FilesReachGetParams; result: FilesReach };
+  /** Turn whole-disk chat file reach on or off on a self-hosted Windows or Linux engine. */
+  "files_reach.set": { params: FilesReachSetParams; result: FilesReach };
   /**
    * Cash, what is owed to the user, what of it is overdue and what was spent this month, read now
    * from each connected money app's reads (Stripe, QuickBooks, Xero). Each figure is one amount per

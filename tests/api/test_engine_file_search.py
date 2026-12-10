@@ -219,3 +219,41 @@ async def test_files_list_never_lists_where_keys_are_kept(files: EngineFiles, ho
         await files.ask("files.list", {"path": "~/.ssh", "hidden": True, "limit": 50})
 
     assert refused.value.code == "off_limits"
+
+
+async def test_whole_disk_chat_lists_home_and_searches_home_plus_mounted(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mounted = tmp_path / "mounted_docs"
+    mounted.mkdir()
+    monkeypatch.setenv("ATLAS_DOCUMENTS", str(mounted))
+    put(home, "work/roadmap.md", "Northwind Q4 roadmap", changed=T + 60)
+    put(home, ".ssh/id_rsa", "Northwind secret")
+    put(home, ".env", "NORTHWIND_KEY=1")
+    put(mounted, "client/brief.md", "Northwind brief", changed=T)
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text("files:\n  whole_disk: true\n")
+    files = EngineFiles("linux", home, name="Framework")
+
+    listing = await files.ask(
+        "files.list", {"path": "~", "hidden": True, "limit": 50, "whole_disk": True}
+    )
+    assert listing["path"] == "~"
+    names = [entry["name"] for entry in listing["entries"]]
+    assert "work" in names
+    assert ".ssh" not in names
+    assert ".env" not in names
+
+    searched_none = await search(files, words="northwind", folder=None, whole_disk=True)
+    assert found(searched_none) == ["~/work/roadmap.md", f"{mounted}/client/brief.md"]
+
+    searched_tilde = await search(files, words="northwind", folder="~", whole_disk=True)
+    assert found(searched_tilde) == ["~/work/roadmap.md", f"{mounted}/client/brief.md"]
+
+    # Without whole_disk=True on the ask, ~/work is not found and ~ cannot be listed.
+    assert found(await search(files, words="northwind", folder=None)) == [
+        f"{mounted}/client/brief.md"
+    ]
+    with pytest.raises(Refused) as refused:
+        await files.ask("files.list", {"path": "~", "hidden": False, "limit": 50})
+    assert refused.value.code == "bad_request"

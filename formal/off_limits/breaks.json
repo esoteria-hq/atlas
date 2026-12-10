@@ -34,22 +34,33 @@
   },
   {
     "name": "atlas_home fallback dropped",
-    "code": "OffLimits.__call__ returning false instead of _within(path, atlas_home) exposes atlas.db and keys",
+    "code": "OffLimits.__call__ omitting _within(path, atlas_home) exposes atlas.db and keys",
     "edits": [
       [
-        "  else p.inAtlasHome",
-        "  else false"
+        "  else if p.inAtlasHome then true\n  else p.outsideConfined",
+        "  else p.outsideConfined"
       ]
     ],
     "fails": "atlasHomeOutsideMountedOffLimits"
+  },
+  {
+    "name": "stand-in home confinement dropped",
+    "code": "OffLimits.__call__ omitting confined_to lets a stand-in home escape into the real account home",
+    "edits": [
+      [
+        "  else p.outsideConfined",
+        "  else false"
+      ]
+    ],
+    "fails": "outsideConfinedOutsideMountedOffLimits"
   },
   {
     "name": "resolve skips real-path off-limits check after symlink resolution",
     "code": "engine_file_reach.resolve omitting off_limits(real) after realpath allows symlink escapes into secrets",
     "edits": [
       [
-        "  !offLimits named && !offLimits real && inEnabledRoot && !rootOffLimits",
-        "  !offLimits named && inEnabledRoot && !rootOffLimits"
+        "  !offLimits named && !offLimits real && (wholeDiskChat || (inEnabledRoot && !rootOffLimits))",
+        "  !offLimits named && (wholeDiskChat || (inEnabledRoot && !rootOffLimits))"
       ]
     ],
     "fails": "resolveNeverExposesOffLimits"

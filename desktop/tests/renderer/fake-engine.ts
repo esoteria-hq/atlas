@@ -55,6 +55,7 @@ import { FakeMeetingEngine } from "./fake-meeting-engine";
 import { FakeMemoryEngine } from "./fake-memory-engine";
 import { FakeTrailEngine } from "./fake-trail-engine";
 import { FakeVault } from "./fake-vault";
+import { FakeFilesReach } from "./fake-files-reach";
 import { FakeMacAppGrants } from "./fake-mac-app-grants";
 import { FakePageAsks } from "./fake-page-asks";
 import { FakeRevisions } from "./fake-revisions";
@@ -175,6 +176,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly vault = new FakeVault();
   /** The apps on the user's Mac they always allow, as Settings › Auto-review lists them. */
   readonly macAppGrants = new FakeMacAppGrants();
+  readonly filesReach = new FakeFilesReach();
   /** How texts go, as Settings › Auto-review › Texts shows it. */
   readonly textSends = new FakeTextSends();
   /** Settings › What Atlas brings you, as bringing.read serves it and its changes change it. */
@@ -547,6 +549,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.trail.handlers,
     ...this.vault.handlers,
     ...this.macAppGrants.handlers,
+    ...this.filesReach.handlers,
     ...this.textSends.handlers,
     ...this.bringing.handlers,
     ...this.attention.handlers,

@@ -17,6 +17,7 @@ from atlas.api.contracts.mac_files import (
     MacFolderEntry,
 )
 from atlas.api.engine_file_reach import Reach, a_link, and_, resolve
+from atlas.devices import local_folders
 from atlas.devices.devices import Refused
 from atlas.integrations import file_text
 
@@ -109,16 +110,26 @@ def _signature(stats: os.stat_result) -> tuple[int, int, int, int]:
 
 def search(files: "EngineFiles", params: FilesSearchParams) -> FilesSearchResult:
     reach = files.reach()
+    whole_disk = files.whole_disk_chat(params.whole_disk)
     if params.folder is None or params.folder.rstrip("/") == "~":
-        scopes = [root.real for root in reach.on_roots()]
+        if whole_disk:
+            scopes = [reach.home]
+            for root in reach.roots:
+                if root.folder.key == local_folders.MOUNTED and not (
+                    root.real == reach.home
+                    or root.real.startswith(reach.home.rstrip(os.sep) + os.sep)
+                ):
+                    scopes.append(root.real)
+        else:
+            scopes = [root.real for root in reach.on_roots()]
     else:
-        scope = resolve(reach, params.folder, files.name)
+        scope = resolve(reach, params.folder, files.name, whole_disk=whole_disk)
         if not os.path.isdir(scope):
             raise Refused("bad_request", f"{params.folder} isn't a folder.")
         scopes = [scope]
     named = words_of(params.name)
     said = words_of(params.words)
-    walked, walk_cut = _walk(reach, scopes)
+    walked, walk_cut = _walk(reach, scopes, whole_disk=whole_disk)
     entries = [entry for entry in walked if _fits(entry, params, named)]
     entries.sort(key=lambda entry: (-entry.changed, entry.shown))
     matched: list[_Entry] = []
@@ -170,7 +181,9 @@ def _fits(entry: _Entry, params: FilesSearchParams, named: list[str]) -> bool:
     )
 
 
-def _walk(reach: Reach, scopes: list[str]) -> tuple[list[_Entry], bool]:
+def _walk(
+    reach: Reach, scopes: list[str], *, whole_disk: bool = False
+) -> tuple[list[_Entry], bool]:
     found: list[_Entry] = []
     queue = deque(scopes)
     looked = 0
@@ -188,7 +201,7 @@ def _walk(reach: Reach, scopes: list[str]) -> tuple[list[_Entry], bool]:
             at = os.path.join(folder, name)
             if name.startswith("."):
                 continue
-            entry = _entry(reach, at)
+            entry = _entry(reach, at, whole_disk=whole_disk)
             if entry is None or entry.real in seen:
                 continue
             seen.add(entry.real)
@@ -198,7 +211,7 @@ def _walk(reach: Reach, scopes: list[str]) -> tuple[list[_Entry], bool]:
     return found, False
 
 
-def _entry(reach: Reach, at: str) -> _Entry | None:
+def _entry(reach: Reach, at: str, *, whole_disk: bool = False) -> _Entry | None:
     try:
         real = os.path.realpath(at)
         stats = os.stat(real)
@@ -206,9 +219,10 @@ def _entry(reach: Reach, at: str) -> _Entry | None:
         return None
     if reach.off_limits(at) or reach.off_limits(real):
         return None
-    root = reach.root_of(real)
-    if root is None or root.folder.key not in reach.on:
-        return None
+    if not whole_disk:
+        root = reach.root_of(real)
+        if root is None or root.folder.key not in reach.on:
+            return None
     folder = os.path.isdir(real)
     return _Entry(real, reach.shown(real), kind_of(os.path.basename(real), folder), stats)
 
@@ -240,14 +254,15 @@ def _words_inside(entry: _Entry) -> str:
 
 def list_folder(files: "EngineFiles", params: FilesListParams) -> FilesListResult:
     reach = files.reach()
-    if params.path.rstrip("/") == "~":
+    whole_disk = files.whole_disk_chat(params.whole_disk)
+    if not whole_disk and params.path.rstrip("/") == "~":
         folders = [root.shown for root in reach.on_roots()]
         raise Refused(
             "bad_request",
             f"Atlas reads only some folders on {files.name}: list one of them, "
             f"{and_(folders) if folders else 'none switched on'}.",
         )
-    real = resolve(reach, params.path, files.name)
+    real = resolve(reach, params.path, files.name, whole_disk=whole_disk)
     if not os.path.isdir(real):
         raise Refused("bad_request", f"{params.path} isn't a folder.")
     try:
@@ -258,7 +273,7 @@ def list_folder(files: "EngineFiles", params: FilesListParams) -> FilesListResul
         entry
         for name in names
         if params.hidden or not name.startswith(".")
-        if (entry := _entry(reach, os.path.join(real, name))) is not None
+        if (entry := _entry(reach, os.path.join(real, name), whole_disk=whole_disk)) is not None
     ]
     entries.sort(key=lambda e: (e.kind != "folder", os.path.basename(e.shown).casefold()))
     return FilesListResult(

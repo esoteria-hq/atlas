@@ -28,6 +28,12 @@ class FilesSearchParams(BaseModel):
     changed_after: float | None
     changed_before: float | None
     limit: Annotated[int, Field(ge=1, le=50)]
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Search outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FoundMacFile(BaseModel):
@@ -66,6 +72,12 @@ class FilesListParams(BaseModel):
     path: str
     hidden: bool
     limit: Annotated[int, Field(ge=1, le=200)]
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "List outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class MacFolderEntry(BaseModel):
@@ -96,6 +108,12 @@ class FilesReadParams(BaseModel):
     path: str
     fingerprint: str | None
     offset: Annotated[int, Field(ge=0)]
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Read outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FilesReadResult(BaseModel):
