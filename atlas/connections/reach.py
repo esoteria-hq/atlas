@@ -579,9 +579,15 @@ def not_allowed(reaches: Sequence[Reach], kind: str) -> str:
 
 
 def named_by(reach: Reach, text: str, *listed_as: str) -> bool:
-    """Whether `text` names this connection as Atlas lists it: its address or name, its
-    `described` line, or any of `listed_as`; case and spacing aside."""
-    forms = (reach.account or reach.connection.name, described([reach]), *listed_as)
+    """Whether `text` names this connection as Atlas lists it: its address or name, its connection
+    id (as Open items' Sources line prints it), its `described` line, or any of `listed_as`; case
+    and spacing aside."""
+    forms = (
+        reach.account or reach.connection.name,
+        reach.connection.id,
+        described([reach]),
+        *listed_as,
+    )
     return _even(text) in {_even(form) for form in forms if form}
 
 

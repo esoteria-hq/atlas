@@ -57,7 +57,7 @@ def stuck(
         ended(database, card_id, reason, now)
         return True
     with transaction(database):
-        execution_attention.recall(database, card_id)
+        execution_attention.recall(database, card_id, now=now)
         previous = database.execute(
             "SELECT reason FROM stuck_cards WHERE task_id=?", (card_id,)
         ).fetchone()

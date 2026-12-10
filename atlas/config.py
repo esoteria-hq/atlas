@@ -53,7 +53,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from datetime import time as clock_time
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -62,8 +62,13 @@ from atlas.apps import APPS
 from atlas.config_briefs import BriefLead as BriefLead
 from atlas.config_briefs import brief_morning_time as brief_morning_time
 from atlas.config_briefs import brief_pre_lead as brief_pre_lead
+from atlas.config_decision import DECISION_PROVIDERS as DECISION_PROVIDERS
+from atlas.config_decision import DecisionModel as DecisionModel
+from atlas.config_decision import DecisionProvider as DecisionProvider
+from atlas.config_decision import decision_model as decision_model
 from atlas.config_file import load as _load
 from atlas.config_file import section as _section
+from atlas.config_proactivity import AttentionBudgetSettings as AttentionBudgetSettings
 from atlas.config_proactivity import ProactivitySettings as ProactivitySettings
 from atlas.config_proactivity import WritingFirst as WritingFirst
 from atlas.config_profile import link_name as link_name
@@ -283,45 +288,6 @@ def reviewer_model() -> ReviewerModel:
     llm = _section(_load(paths.models_file()), "llm")
     reviewer = {"model": llm["model"], "effort": "low", **_section(llm, "reviewer")}
     return ReviewerModel(model=str(reviewer["model"]), effort=_effort(reviewer, "effort"))
-
-
-DecisionProvider = Literal["auto", "typesafe", "llm", "off"]
-
-
-@dataclass(frozen=True)
-class DecisionModel:
-    """Ambient work decision model (`models.yaml` `llm.decision`, overridden by `decision:`)."""
-
-    provider: DecisionProvider = "auto"
-    model: str = "jev-latest"
-    yes_at: float = 0.3
-    stop_at: float = 0.7
-    within: float = 5.0
-    llm_within: float = 20.0
-
-    @property
-    def sure(self) -> float:
-        """Threshold for lifting a stop marked 'sure' (`ambient_decision.LIFTED_BY`)."""
-        return self.stop_at
-
-
-def decision_model() -> DecisionModel:
-    """`models.yaml`'s `llm.decision` merged with profile `config.yaml`'s `decision:`."""
-    llm = _section(_load(paths.models_file()), "llm")
-    given = {**_section(llm, "decision"), **_section(_load(paths.config_file()), "decision")}
-    d = DecisionModel()
-    raw = given.get("provider", d.provider)
-    provider = "off" if raw is False else str(raw).strip().lower()
-    if provider not in {"auto", "typesafe", "llm", "off"}:
-        raise ValueError(f"Unknown decision.provider {provider!r} (auto, typesafe, llm, off).")
-    return DecisionModel(
-        provider=cast(DecisionProvider, provider),
-        model=str(given.get("model", d.model)),
-        yes_at=float(given.get("yes_at", d.yes_at)),
-        stop_at=float(given.get("stop_at", d.stop_at)),
-        within=float(given.get("within", d.within)),
-        llm_within=float(given.get("llm_within", d.llm_within)),
-    )
 
 
 def _compress_at(llm: dict[str, Any]) -> int:
@@ -617,6 +583,8 @@ class ExecutionPolicy(BaseModel):
     compression_retry_seconds: float = Field(default=1, ge=0, le=30)
     active_tasks: int = Field(default=8, ge=1, le=32)
     queued_tasks: int = Field(default=100, ge=1, le=1000)
+    hourly_spend_cap_usd: float | None = Field(default=None, gt=0, le=10_000)
+    daily_spend_cap_usd: float | None = Field(default=None, gt=0, le=100_000)
 
 
 # Changes to what the model is sent, each off until config.yaml's `token_trials:` switches it on.

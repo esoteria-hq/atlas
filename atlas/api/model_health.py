@@ -74,7 +74,7 @@ def reported(
     kind = _kind(database, found, atlas_key=atlas_key)
     allowance_used = found.allowance_used or kind == "allowance_used"
     yours = not allowance_used and (
-        kind in ("subscription_auth", "no_model", "key_refused")
+        kind in ("subscription_auth", "no_model", "key_refused", "spend_limit")
         or (
             kind == "plan_limit"
             and (
@@ -90,7 +90,7 @@ def reported(
         allowance_used=allowance_used,
         fix="yours" if yours else "ours",
         kind=kind,
-        resets_at=found.resets_at if kind == "plan_limit" else None,
+        resets_at=found.resets_at if kind in ("plan_limit", "spend_limit") else None,
     )
 
 

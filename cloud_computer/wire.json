@@ -2964,6 +2964,20 @@
       "title": "DragRequest",
       "type": "object"
     },
+    "EgressAllowlist": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 256,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "ElementRequest": {
       "additionalProperties": false,
       "description": "An action on the element a snapshot numbered `ref`.",
@@ -4750,6 +4764,10 @@
           "title": "Command Id",
           "type": "string"
         },
+        "egress_allowlist": {
+          "$ref": "#/$defs/EgressAllowlist",
+          "default": null
+        },
         "epoch": {
           "anyOf": [
             {
@@ -4767,6 +4785,9 @@
         "folder": {
           "$ref": "#/$defs/TaskFolder",
           "default": null
+        },
+        "proxy_credentials": {
+          "$ref": "#/$defs/ProxyCredentialList"
         },
         "secrets": {
           "additionalProperties": {
@@ -6294,6 +6315,87 @@
       "title": "PrivateTarget",
       "type": "object"
     },
+    "ProxyCredentialList": {
+      "items": {
+        "$ref": "#/$defs/ProxyCredentialSpec"
+      },
+      "maxItems": 100,
+      "type": "array"
+    },
+    "ProxyCredentialSpec": {
+      "additionalProperties": false,
+      "description": "A host-held credential injected outside the sandbox by `EgressProxy`.",
+      "properties": {
+        "header_name": {
+          "default": "Authorization",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Header Name",
+          "type": "string"
+        },
+        "header_prefix": {
+          "default": "Bearer ",
+          "maxLength": 128,
+          "title": "Header Prefix",
+          "type": "string"
+        },
+        "host": {
+          "maxLength": 253,
+          "minLength": 1,
+          "title": "Host",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "path_prefix": {
+          "default": "/",
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Path Prefix",
+          "type": "string"
+        },
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Port"
+        },
+        "scheme": {
+          "default": "https",
+          "enum": [
+            "http",
+            "https"
+          ],
+          "title": "Scheme",
+          "type": "string"
+        },
+        "secret_value": {
+          "maxLength": 32768,
+          "minLength": 1,
+          "title": "Secret Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "host",
+        "secret_value"
+      ],
+      "title": "ProxyCredentialSpec",
+      "type": "object"
+    },
     "ReadRequest": {
       "additionalProperties": false,
       "description": "Read the page in front from character `start`, one structure-aware chunk at a time.",
@@ -7414,6 +7516,10 @@
           "title": "Command",
           "type": "string"
         },
+        "egress_allowlist": {
+          "$ref": "#/$defs/EgressAllowlist",
+          "default": null
+        },
         "epoch": {
           "anyOf": [
             {
@@ -7431,6 +7537,9 @@
         "folder": {
           "$ref": "#/$defs/TaskFolder",
           "default": null
+        },
+        "proxy_credentials": {
+          "$ref": "#/$defs/ProxyCredentialList"
         },
         "secrets": {
           "additionalProperties": {

@@ -89,7 +89,7 @@ from atlas.harness.wall_clock import utc_now
 from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
-from atlas.store import allowances, model_keys, traces
+from atlas.store import allowances, emergency_stop, model_keys, traces
 from atlas.store.sessions import JsonObject, Message, StoredNote
 from atlas.store.usage import Usage
 from atlas.text_security import redact
@@ -328,6 +328,10 @@ class OpenAITransport:
         (before the model began answering, after, or while it thought quietly), or the stream ended
         before the reply did; OutputLimitReached when the reply hit its output limit;
         ContextOverflow, before any delta, when the request is too large for the model."""
+        if self._database is not None and (
+            stopped := emergency_stop.refusal_message(self._database)
+        ):
+            raise ModelError(stopped)
         if (reply := await self._subscription_reply(request)) is not None:
             yield reply
             return
@@ -343,6 +347,12 @@ class OpenAITransport:
             request = await self._adapt_for_text_only(request)
         if config.model_allowance_used_up():
             raise AllowanceUsedUp()
+        async for part in self._stream_with_fallbacks(request, heard):
+            yield part
+
+    async def _stream_with_fallbacks(
+        self, request: ModelRequest, heard: Heard
+    ) -> AsyncGenerator[StreamPart]:
         while True:
             try:
                 async for part in self._stream(request, heard):

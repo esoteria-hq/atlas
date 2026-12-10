@@ -7,11 +7,19 @@ from pydantic import BaseModel, ConfigDict, Field
 type ObsidianOperation = Literal["create", "append", "edit"]
 
 
+class ObsidianDiscoveredVault(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    path: str
+    open: bool = False
+
+
 class ObsidianConnectionState(BaseModel):
     model_config = ConfigDict(extra="forbid")
     connected: bool
     vault: str | None
     problem: str | None
+    discovered: list[ObsidianDiscoveredVault] = Field(default_factory=list[ObsidianDiscoveredVault])
 
 
 class ObsidianSearchParams(BaseModel):

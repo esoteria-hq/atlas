@@ -45,7 +45,7 @@ const drawn = () =>
   TABS.map(([, label]) => label).filter((label) => screen.queryByRole("region", { name: label }));
 
 describe("Settings", () => {
-  it("lists Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite, Models, Coding, Vault, Privacy, This Mac and Where Atlas runs (without Skills), then Updates and Tell us behind a line", async () => {
+  it("lists Account, Auto-review, What Atlas brings, Voice & keys, Billing, Invite, Models, Coding, Safety & spend, Vault, Privacy, This Mac and Where Atlas runs (without Skills), then Updates and Tell us behind a line", async () => {
     await openSettings();
     expect(listed()).toEqual([
       "Account",
@@ -56,6 +56,7 @@ describe("Settings", () => {
       "Invite",
       "Models",
       "Coding",
+      "Safety & spend",
       "Vault",
       "Privacy",
       "This Mac",
@@ -88,6 +89,7 @@ describe("Settings", () => {
       "Invite",
       "Models",
       "Coding",
+      "Safety & spend",
       "Vault",
       "Privacy",
       "—",

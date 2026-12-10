@@ -7,7 +7,7 @@ declare module "../bridge" {
   interface AtlasBridge {
     obsidian: {
       read(): Promise<ObsidianConnectionState>;
-      connect(): Promise<ObsidianConnectionState>;
+      connect(vaultPath?: string): Promise<ObsidianConnectionState>;
       disconnect(): Promise<ObsidianConnectionState>;
     };
   }
@@ -15,6 +15,6 @@ declare module "../bridge" {
 
 export const obsidianEdge = edge("obsidian", {
   read: invoke("atlas:obsidian-state"),
-  connect: invoke("atlas:obsidian-connect"),
+  connect: invoke("atlas:obsidian-connect", 1),
   disconnect: invoke("atlas:obsidian-disconnect"),
 });

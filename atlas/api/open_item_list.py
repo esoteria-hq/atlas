@@ -5,9 +5,16 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, cast
 
-from atlas.api.contracts.open_items import OpenItemListParams, OpenItemListResult, OpenItemView
+from atlas.api.contracts.open_items import (
+    OpenItemListParams,
+    OpenItemListResult,
+    OpenItemSearchHit,
+    OpenItemSearchParams,
+    OpenItemSearchResult,
+    OpenItemView,
+)
 from atlas.api.method_answers import rpc
-from atlas.store import open_item_list
+from atlas.store import open_item_list, open_item_search
 from atlas.store.open_items import Owner
 
 if TYPE_CHECKING:
@@ -25,6 +32,31 @@ async def list_open_items(
         items=[_view(one) for one in listed],
         total=total,
         next_offset=end if end < total else None,
+    )
+
+
+async def _search_open_items(
+    connection: RpcConnection, params: OpenItemSearchParams
+) -> OpenItemSearchResult:
+    found = open_item_search.search(
+        connection.database,
+        params.query,
+        limit=params.limit,
+        include_closed=params.include_closed,
+    )
+    described = {
+        one.item.id: one
+        for one in open_item_list.describe(connection.database, [h.item for h in found])
+    }
+    return OpenItemSearchResult(
+        hits=[
+            OpenItemSearchHit(
+                item=_view(described[hit.item.id]),
+                score=hit.score,
+                matched_by=hit.matched_by,
+            )
+            for hit in found
+        ]
     )
 
 
@@ -52,6 +84,14 @@ OPEN_ITEM_ANSWERS = (
             " deadline, its next check, its people, the work area of the task that started it"
             " and the chat that task is for. The user's moves first, then the nearest deadline,"
             " then the oldest; paged, and with an area, only that area's."
+        ),
+    ),
+    rpc(
+        "open_item.search",
+        _search_open_items,
+        (
+            "Search open items by hybrid semantic and lexical relevance so paraphrased lookups "
+            "find them."
         ),
     ),
 )

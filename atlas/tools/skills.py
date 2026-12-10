@@ -16,6 +16,7 @@ from atlas.tools import skill_retrieval, skill_sources, step_words
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, saved_secrets
 from atlas.tools.computer_cards import APP
+from atlas.tools.discovery import resolve_included_tools
 from atlas.tools.documents import guard
 from atlas.tools.instruction_parts import skill_line
 from atlas.tools.registry import (
@@ -73,13 +74,21 @@ async def view(args: JsonObject, context: ToolContext) -> str:
         loaded = catalog.load(
             str(name), member, context.catalog.offered, extra_roots=context.catalog.skill_roots
         )
+        disclosed_names: list[str] = []
         if member == "SKILL.md":
             work_area_rules.skill_loaded(context.database, context.session_id, loaded["name"])
+            loaded_skill = next((s for s in skills if s.id == loaded["id"]), None)
+            if loaded_skill is not None and loaded_skill.include_tools:
+                disclosed_names = [
+                    str(tool["name"])
+                    for tool in resolve_included_tools(loaded_skill.include_tools, context)
+                ]
         return json.dumps(
             {
                 **loaded,
                 "content": _body(loaded["content"]) if member == "SKILL.md" else loaded["content"],
                 "files": [f for f in loaded["files"] if not is_record(f)],
+                **({"disclosed_tools": disclosed_names} if disclosed_names else {}),
                 "note": OWN_NOTES,
             }
         )

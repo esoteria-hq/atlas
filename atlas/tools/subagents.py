@@ -647,6 +647,8 @@ def _start_schema(types: Mapping[SubagentType, str], *, listed: bool = True) -> 
         "Start a Subagent: a separate agent that works on one task and reports back to you.\n"
         "- It cannot see this conversation or the user. Its prompt must be self-contained: the "
         "goal, the context and exact values it needs, and what to report back.\n"
+        "- Use subagent_type 'clone' instead when you want a Subagent forked from this "
+        "conversation with its full history and prompt-cache prefix.\n"
         "- To follow up with a Subagent that finished, pass its ID as resume; it keeps its "
         "context. Without resume, each call starts fresh.\n"
         "- Its final message comes back to you, not the user. Trust it.\n\n"

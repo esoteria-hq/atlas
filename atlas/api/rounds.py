@@ -14,7 +14,7 @@ from atlas.config_proactivity import RoundSettings
 from atlas.devices.devices import Devices
 from atlas.harness.agent import Agent
 from atlas.proactive import round_messages
-from atlas.store import briefs, coordinator_reports, rounds, routines, tasks
+from atlas.store import briefs, coordinator_reports, emergency_stop, rounds, routines, tasks
 from atlas.store.db import transaction
 from atlas.store.lifecycles import TASKS
 
@@ -37,6 +37,8 @@ class Rounds:
         """Start the slot's round when it is due; a full queue leaves it for a later pass. A slot
         passed by says why; the first pass after a start marks the day's slots that passed while
         Atlas wasn't running as missed."""
+        if emergency_stop.is_active(self._database):
+            return
         settings = config.proactivity_settings()
         zone = config.rep_timezone()
         if zone is None:

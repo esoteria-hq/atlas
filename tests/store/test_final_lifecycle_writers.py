@@ -36,6 +36,7 @@ from atlas.store.lifecycles import (
     COORDINATOR_REPORTS,
     DECLARED,
     OPEN_ITEM_MONITORING,
+    OPEN_ITEM_STEPS,
     RESEARCH_RUNS,
     ROLODEX_NOTES,
     ROUND_SLOTS,
@@ -420,6 +421,7 @@ def test_every_declared_lifecycle_is_covered_by_a_stateful_writer_suite() -> Non
         (lc.table, lc.column)
         for lc in (
             OPEN_ITEM_MONITORING,
+            OPEN_ITEM_STEPS,
             TASK_STEPS,
             RESEARCH_RUNS,
             WRITE_UP_PARTS,

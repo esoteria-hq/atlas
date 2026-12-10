@@ -119,7 +119,7 @@ def _finish_spoken_complete(
     if event.status != "yielded":
         event = replace(
             event,
-            text=turn.last.content if turn.last else "",
+            text="" if event.status == "error" else (turn.last.content if turn.last else ""),
             held="",
             before_steps=False,
         )

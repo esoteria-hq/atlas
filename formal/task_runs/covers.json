@@ -1,9 +1,9 @@
 {
-  "sync": "d6def34929e00d37209f20ba871e9d43b697b090",
+  "sync": "64d73e8a7d0028b1ce306a9f8209a62d8ee4b596",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
-      "*": "7d99051953d799a9"
+      "*": "6b52effdc72ac3a7"
     },
     "atlas/store/lifecycle.py": {
       "Lifecycle.sources": "9d75b7ea7626c184",
@@ -36,13 +36,13 @@
     "atlas/harness/run_record.py": {
       "ended": "b71fd8116e843eb4",
       "_ended": "6bfd7eea8081d77f",
-      "_ending": "6d0f8437bff9fa08",
+      "_ending": "14d52848365a814c",
       "settle_interrupted": "1e40bdb5d44cfcc8"
     },
     "atlas/harness/task_endings.py": {
       "lost": "b5ccea6f7726506a",
       "yielded": "5fabbd50466d780b",
-      "finished": "07c8e889eb6eb840"
+      "finished": "db9cdb111fbb5a57"
     },
     "atlas/harness/loop.py": {
       "_turns": "9d704a85227fb78b"

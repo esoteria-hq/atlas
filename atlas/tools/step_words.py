@@ -266,6 +266,18 @@ def routine(arguments: JsonObject) -> Words | None:
     return words.get(str(arguments.get("action")))
 
 
+def playbook(arguments: JsonObject) -> Words | None:
+    """Checking, adopting, or configuring a Playbook, by the call's action."""
+    words: dict[str, Words] = {
+        "list": ("list", "available playbooks"),
+        "inspect": ("read", "a playbook"),
+        "adopt": ("save", "a playbook"),
+        "configure": ("update", "a playbook"),
+        "status": ("check", "adopted playbooks"),
+    }
+    return words.get(str(arguments.get("action")))
+
+
 def skill_change(arguments: JsonObject) -> Words | None:
     """Resetting how Atlas does something, for a skill's delete."""
     return ("reset", "how Atlas does this") if arguments.get("action") == "delete" else None

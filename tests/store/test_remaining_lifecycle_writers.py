@@ -14,6 +14,7 @@ from atlas.store import (
     approvals,
     jobs,
     observations,
+    open_item_health,
     open_items,
     research_runs,
     saved_login_rows,
@@ -145,6 +146,18 @@ class OpenItemWriters(Writers):
             )
             if stale and expected != row[2]:
                 assert result is None or result.revision >= row[2]
+
+    @writer(status=st.sampled_from(["open", "done", "blocked"]))
+    def replace_steps(self, status: Literal["open", "done", "blocked"]) -> None:
+        if self.item_id is None:
+            return
+        self.now += 1.0
+        open_item_health.replace_steps(
+            self.database,
+            self.item_id,
+            [{"title": "Follow up step", "status": status}],
+            now=self.now,
+        )
 
     @writer()
     def reopen_item(self) -> None:
