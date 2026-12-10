@@ -178,6 +178,13 @@ def frozen(
         freeze_system_prompt(database, session_id, prompt)
         set_prompt_version(database, session_id, prompt_version(size))
         return prompt, tools
+    if subagent[0] == "clone" or (
+        (current := tasks.current(database, session_id)) is not None
+        and current.subagent_type == "clone"
+    ):
+        prompt = frozen_system_prompt(database, session_id)
+        assert prompt is not None, "a forked clone session holds its parent's frozen prompt"
+        return prompt, frozen_tools(database, session_id)
     size = prompt_size(database, kind_of(toolset, subagent[0], subagent=parent_id is not None))
     _refreshed(
         database,
@@ -255,11 +262,15 @@ def rebuilt(
     assert session is not None, "only a stored session is rebuilt"
     tools = frozen_tools(database, session_id)
     task = tasks.current(database, session_id)
-    kind = kind_of(
-        toolset or (task.toolset if task else ""),
-        subagent[0] or (task.subagent_type if task else None),
-        subagent=parent_id is not None,
-    )
+    if task is not None and task.subagent_type == "clone" and task.parent_id is not None:
+        root = tasks.root(database, task)
+        kind = kind_of(root.toolset, root.subagent_type, subagent=root.parent_id is not None)
+    else:
+        kind = kind_of(
+            toolset or (task.toolset if task else ""),
+            subagent[0] or (task.subagent_type if task else None),
+            subagent=parent_id is not None,
+        )
     return build_system_prompt(
         kind=kind,
         trigger=session.source,
