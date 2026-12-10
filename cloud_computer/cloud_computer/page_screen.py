@@ -16,6 +16,7 @@ docs/adr/2026-12-01-atlas-chrome-gives-its-memory-back-when-its-work-ends.md).
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import sys
 from collections import OrderedDict, deque
@@ -77,7 +78,7 @@ _LOG = logging.getLogger(__name__)
 
 TICK = 0.25
 NARROWEST = 768
-SHARPEST = 2.0
+SHARPEST = 1.5
 CLOSES_UNREADABLE = 4400
 _SHAPES_KEPT = 64
 _SETTLE_DELAY = 0.35
@@ -267,6 +268,11 @@ _DIALOG_KINDS: dict[str, DialogKind] = {
 
 
 class _PageScreen:
+    _last: bytes | None = None
+    _last_crisp: bytes | None = None
+    _last_frame_key: tuple[tuple[float, float], bytes] | None = None
+    _last_crisp_digest: bytes | None = None
+
     def __init__(
         self,
         task_id: str | None,
@@ -294,8 +300,6 @@ class _PageScreen:
         self._pane_downloads = PaneDownloads()
         self._uploads = PaneUploads()
         self._opens_chrome = True
-        self._last: bytes | None = None
-        self._last_crisp: bytes | None = None
         self._seq = 0
         self._settle_task: asyncio.Task[None] | None = None
         self._capturing_crisp = False
@@ -339,12 +343,10 @@ class _PageScreen:
         if self._media is not None and self._media.has_media:
             viewer.say(encode(self._media))
         self._opens_chrome = True
-        if self._last is not None:
-            if self._last_crisp is not None:
-                viewer.say(self._last)
-                viewer.show(self._last_crisp)
-            else:
-                viewer.show(self._last)
+        if self._last_crisp is not None:
+            viewer.show(self._last_crisp)
+        elif self._last is not None:
+            viewer.show(self._last)
         self._nudged.set()
 
     def leave(self, viewer: _Viewer) -> bool:
@@ -354,7 +356,7 @@ class _PageScreen:
     def viewed(self, view: View) -> None:
         if view != self._view:
             self._cancel_settle()
-            self._last_crisp = None
+            self._last_crisp = self._last_crisp_digest = self._last_frame_key = None
         self._view = view
         self._nudged.set()
 
@@ -512,12 +514,9 @@ class _PageScreen:
             await self._browsers.viewer_arrived(self._task_id)
         self._tell(Status("live" if self._lens else "closed", self._browsers.shown(self._task_id)))
         if self._lens is None or chrome is None:
-            self._last = None
-            self._last_crisp = None
-            self._page = None
-            self._tabs = None
-            self._dialog = None
-            self._media = None
+            self._last = self._last_crisp = self._last_crisp_digest = None
+            self._last_frame_key = None
+            self._page = self._tabs = self._dialog = self._media = None
             self._shapes.clear()
             return
         held = self._browsers.control(self._task_id).holder == "rep"
@@ -628,6 +627,10 @@ class _PageScreen:
                 viewer.say(encode(status))
 
     def _framed(self, jpeg: bytes, page: tuple[float, float]) -> None:
+        frame_key = (page, hashlib.blake2b(jpeg, digest_size=16).digest())
+        if frame_key == self._last_frame_key:
+            return
+        self._last_frame_key = frame_key
         self._seq += 1
         seq = self._seq
         self._shapes[seq] = page
@@ -665,11 +668,14 @@ class _PageScreen:
             or self._lens is not lens
         ):
             return
+        digest = hashlib.blake2b(png, digest_size=16).digest()
+        if digest == self._last_crisp_digest and self._last_crisp is not None:
+            return
         try:
             encoded = encode(CrispFrame(self._seq, png))
         except FrameRefused:
             return
-        self._last_crisp = encoded
+        self._last_crisp, self._last_crisp_digest = encoded, digest
         for viewer in self._viewers:
             viewer.show(encoded)
 

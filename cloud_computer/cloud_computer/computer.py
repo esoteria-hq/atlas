@@ -112,7 +112,9 @@ class Computer:
         await self.check_capture(display, window_class)
         await self.verify_surface(display)
         picture = await _run(
-            display, ["/usr/bin/import", "-window", "root", "jpeg:-"], limit=10_000_000
+            display,
+            ["/usr/bin/import", "-window", "root", "-quality", "65", "jpeg:-"],
+            limit=10_000_000,
         )
         await self.check_capture(display, window_class)
         await self.verify_surface(display)
@@ -262,7 +264,9 @@ class Computer:
     async def capture(self, display: Display) -> bytes:
         await self.verify_surface(display)
         picture = await _run(
-            display, ["/usr/bin/import", "-window", "root", "jpeg:-"], limit=10_000_000
+            display,
+            ["/usr/bin/import", "-window", "root", "-quality", "65", "jpeg:-"],
+            limit=10_000_000,
         )
         await self.verify_surface(display)
         return picture

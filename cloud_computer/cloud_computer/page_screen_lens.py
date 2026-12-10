@@ -4,12 +4,14 @@ screencast frames, reads its navigation history, and delivers user input and cli
 import asyncio
 import base64
 import contextlib
+import io
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
 from cdp_use import CDPClient
+from PIL import Image
 from websockets.exceptions import WebSocketException
 
 from cloud_computer.async_cleanup import finish_cleanup
@@ -18,7 +20,7 @@ from cloud_computer.page_screen_frames import MediaOp, MediaShown, PageShown, Po
 from cloud_computer.page_screen_keys import ChromeKey
 from cloud_computer.page_screen_media import MEDIA_STATE_JS, media_action_js, parse_media
 
-JPEG_QUALITY = 88
+JPEG_QUALITY = 72
 _ANSWER_SECONDS = 10.0
 _BUTTONS = {"left": 1, "right": 2, "middle": 4, "none": 0}
 _MOUSE = {
@@ -234,7 +236,7 @@ class PageLens:
                         "quality": JPEG_QUALITY,
                         "maxWidth": width,
                         "maxHeight": height,
-                        "everyNthFrame": 1,
+                        "everyNthFrame": 2,
                     },
                 )
         except BaseException:
@@ -390,7 +392,7 @@ class PageLens:
             encoded = answer.get("data")
             if not isinstance(encoded, str) or not encoded:
                 return None
-            return base64.b64decode(encoded)
+            return await asyncio.to_thread(_optimize_crisp_png, base64.b64decode(encoded))
         except Exception:  # noqa: BLE001 - crisp refresh is best-effort; JPEG stream continues
             return None
 
@@ -677,6 +679,19 @@ class PageLens:
             )
             if self._on_detached is not None:
                 self._on_detached()
+
+
+def _optimize_crisp_png(raw: bytes) -> bytes:
+    """Drop opaque alpha and re-compress Chrome's fast RGBA PNG when smaller."""
+    try:
+        with Image.open(io.BytesIO(raw)) as image:
+            rgb = image.convert("RGB") if image.mode != "RGB" else image
+            out = io.BytesIO()
+            rgb.save(out, format="PNG", compress_level=6)
+            optimized = out.getvalue()
+    except Exception:  # noqa: BLE001 - fall back to Chrome's original PNG if re-encoding fails
+        return raw
+    return optimized if len(optimized) < len(raw) else raw
 
 
 _PASTE = """(() => {
