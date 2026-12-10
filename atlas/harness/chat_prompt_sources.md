@@ -12,11 +12,12 @@ with its own surface (`compose_instructions.py`): the communication style withou
 (`ONE_RESULT_UNTRUSTED_CONTENT`), and the closing lines without SendToUser's
 (`TOOL_USE_CLOSING`); of Atlas's own sections (below), Memory, People and companies, Where things
 go (`where_things_go`: each place only with its tool, so Compose's lacks the brief switch and skills)
-and the Never send bullet, a press being the user's own run. Compose's surface adds one line of
-Atlas's to old Atlas's insert-text rules: the final reply opens with `[to type]` or `[to read]`,
-which the loop takes off, so Tab offers to type only text to put somewhere (engine ask 44, V11;
-the model declares it rather than a check after the run, costing no
-call). Every other run keeps the main
+and the Never send bullet, a press being the user's own run. Compose's surface adds two lines of Atlas's to old Atlas's insert-text rules: the final reply
+opens with `[to type]` or `[to read]`, which the loop takes off, so Tab offers to type only text to
+put somewhere (engine ask 44, V11; the model declares it rather than a check after the run, costing
+no call), and "Keep your thinking brief and go straight to the answer or the first needed lookup."
+beside Compose's dedicated `effort.compose: low` setting to keep press latency low. Every other run
+keeps the main
 instructions (`prompt.py`) until its own ticket. This file lists what changed from the
 artifact.
 

@@ -54,7 +54,8 @@ COMPOSE = (
     "- One request, one result. Do the work, then write the result as your final reply: the "
     "capsule shows that reply alone, directly, once you finish. Write no opening "
     "acknowledgement or progress update; nothing you write before it is shown, and while you "
-    "work the capsule shows its moving orb.\n"
+    "work the capsule shows its moving orb. Keep your thinking brief and go straight to the "
+    "answer or the first needed lookup.\n"
     "- When they want words to put somewhere (a reply, an email, a message, a rewrite, or a "
     'change to your last draft such as "warmer", "shorter" or "in my voice"), your whole answer '
     "is that text, ready to type: no preamble, no quotation marks, no comment after it, no "

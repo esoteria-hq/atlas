@@ -82,14 +82,14 @@ class TurnRouter:
             default_model=self._language_model.model,
             started_by_user=started_by_user,
         )
-        effort = (
-            (model_keys.effort(self._database) or self._language_model.effort.run)
-            if not is_background
-            else (
-                (active_sub.effort if active_sub is not None else None)
-                or self._language_model.effort.background_run
-            )
-        )
+        if task.trigger == "compose":
+            effort: Effort = self._language_model.effort.compose
+        elif not is_background:
+            effort = model_keys.effort(self._database) or self._language_model.effort.run
+        else:
+            effort = (
+                active_sub.effort if active_sub is not None else None
+            ) or self._language_model.effort.background_run
         uses_bg = is_background and not started_by_user
         if uses_bg and model == self._language_model.model:
             transport = self._bg_transport

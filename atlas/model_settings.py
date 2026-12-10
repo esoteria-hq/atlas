@@ -29,6 +29,8 @@ class Efforts:
     reading: Effort = "low"
     # Background runs (rounds, routines, wake-ups, tidy-up, card valuation, Rolodex readings).
     background_run: Effort = "low"
+    # Compose over the user's screen or Atlas window.
+    compose: Effort = "low"
 
 
 @dataclass(frozen=True)
