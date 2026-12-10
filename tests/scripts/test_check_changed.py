@@ -32,6 +32,7 @@ COPIED = (
     "scripts/scratch_links.py",
     "scripts/shard_parts.py",
     "scripts/prompt_sources.py",
+    "scripts/structural_rules.py",
     "scripts/suppressions.py",
     "scripts/user_facing_words.py",
     "scripts/workaround_comments.py",

@@ -33,6 +33,7 @@ DISCRIMINATOR_NAMES = frozenset(
 RUFF_STRUCTURAL_SELECT = (
     "C901,PLR0911,PLR0912,PLR0913,FBT001,FBT002,FBT003,S110,S112,ERA001,RET504,PERF401,TRY300"
 )
+RUFF_STRUCTURAL_CODES = frozenset(RUFF_STRUCTURAL_SELECT.split(","))
 RUFF_MESSAGES = {
     "C901": "split complex logic into smaller named steps or a discriminated union",
     "PLR0911": "reduce return branches",
@@ -154,7 +155,7 @@ def _ruff_findings(ruff: str, root: Path, rel_path: str, source: str) -> list[tu
         code = str(item.get("code") or "")
         line = int(item.get("location", {}).get("row") or 1)
         message = str(item.get("message") or "")
-        if code:
+        if code in RUFF_STRUCTURAL_CODES:
             out.append((code, line, message))
     return out
 
