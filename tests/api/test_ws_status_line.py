@@ -82,7 +82,15 @@ def test_without_side_model_specific_steps_show_phrases_and_generic_stays_quiet(
     fake_openai.reply(ToolCall("WebSearch", {"query": "Acme renewal date"}))
     fake_openai.reply(ToolCall("ListCalendarEvents", {}))
     fake_openai.reply(send("Acme renews on 1 March; you meet them Tuesday."))
-    fake_openai.reply(ToolCall("TodoWrite", {"todos": []}))
+    fake_openai.reply(
+        ToolCall(
+            "TodoWrite",
+            {
+                "todos": [{"id": "t1", "content": "Track renewal", "status": "completed"}],
+                "merge": False,
+            },
+        )
+    )
     fake_openai.reply(send("That's everything.", end_turn=True))
     session = rpc.call("session.create")["session_id"]
 

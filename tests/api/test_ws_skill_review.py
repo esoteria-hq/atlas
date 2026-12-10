@@ -420,7 +420,15 @@ def test_the_review_reads_each_chat_as_it_went_and_the_ones_where_a_skill_fell_s
     plain = asks(fake_openai, rpc, "Summarise Acme's account")
     fell_short = rpc.call("session.create")["session_id"]
     fake_openai.reply(ToolCall("Skill", {"name": PIPELINE}))
-    fake_openai.reply(ToolCall("TodoWrite", {"todos": []}))
+    fake_openai.reply(
+        ToolCall(
+            "TodoWrite",
+            {
+                "todos": [{"id": "t1", "content": "Note progress", "status": "in_progress"}],
+                "merge": False,
+            },
+        )
+    )
     fake_openai.reply(ToolCall("SearchRolodex", {"words": "Acme"}))
     dynamic = {"namespace": "atlas", "toolName": "SearchRolodex", "arguments": {"words": "Globex"}}
     fake_openai.reply(ToolCall("CallDynamicTool", dynamic))

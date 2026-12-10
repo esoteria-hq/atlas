@@ -202,7 +202,17 @@ def _other_turns(model: FakeOpenAI, issue: str) -> None:
         ),
     )
     busy = _turn(lambda said: BUSY_WORDS in said)
-    model.fallback_reply(ToolCall("TodoWrite", {"todos": []}), BUSY, when=busy(0))
+    model.fallback_reply(
+        ToolCall(
+            "TodoWrite",
+            {
+                "todos": [{"id": "hotels", "content": "Compare hotels", "status": "in_progress"}],
+                "merge": False,
+            },
+        ),
+        BUSY,
+        when=busy(0),
+    )
     model.fallback_reply(
         say(
             "Compared them: the Harbour is quieter, the Alfama nearer the old town.", end_turn=True
@@ -336,7 +346,18 @@ def _steps(mode: str, clock: Clock, *, address: str, issue: str) -> list[tuple[P
             ]
         case "take your time":
             return [
-                (ToolCall("TodoWrite", {"todos": []}), BUSY),
+                (
+                    ToolCall(
+                        "TodoWrite",
+                        {
+                            "todos": [
+                                {"id": "check", "content": "Check update", "status": "in_progress"}
+                            ],
+                            "merge": False,
+                        },
+                    ),
+                    BUSY,
+                ),
                 (news,),
             ]
         case "ask me":

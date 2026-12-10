@@ -673,39 +673,38 @@ def _routine_chat(model: FakeOpenAI) -> None:
     )
 
 
+def _todo(item_id: str, content: str, status: str) -> ToolCall:
+    return ToolCall(
+        "TodoWrite",
+        {"todos": [{"id": item_id, "content": content, "status": status}], "merge": False},
+    )
+
+
+def _status_for(model: FakeOpenAI, needle: str, phrase: str) -> None:
+    model.fallback_reply(
+        status_line_reply(phrase),
+        when=lambda body: (
+            is_status_line_call(body)
+            and needle in json.dumps(body.get("input"), ensure_ascii=False)
+        ),
+    )
+
+
 def _talking(model: FakeOpenAI) -> None:
     # A turn that works a while: the first message at once, the Status line beside the moving orb,
     # held at `WORKING` so the user can watch it and send words and a file into the turn, which
     # its next step reads; then the result, which clears the line.
     working = _holding(CHATS["working"])
-    model.fallback_reply(
-        status_line_reply("is reading the Acme renewal thread"),
-        when=lambda body: (
-            is_status_line_call(body)
-            and "Acme renewal" in json.dumps(body.get("input"), ensure_ascii=False)
-        ),
-    )
-    model.fallback_reply(
-        status_line_reply("is checking when Initech renews"),
-        when=lambda body: (
-            is_status_line_call(body)
-            and "Initech" in json.dumps(body.get("input"), ensure_ascii=False)
-        ),
-    )
-    model.fallback_reply(
-        status_line_reply("is reading the pilot results"),
-        when=lambda body: (
-            is_status_line_call(body)
-            and "Acme pilot" in json.dumps(body.get("input"), ensure_ascii=False)
-        ),
-    )
+    _status_for(model, "Acme renewal", "is reading the Acme renewal thread")
+    _status_for(model, "Initech", "is checking when Initech renews")
+    _status_for(model, "Acme pilot", "is reading the pilot results")
     model.reply(
         say("Checking the Acme renewal now."),
-        ToolCall("TodoWrite", {"todos": []}),
+        _todo("acme", "Check Acme renewal", "in_progress"),
         when=working,
     )
     # Held after its call; a message sent meanwhile waits for this step and joins the next one.
-    model.reply(ToolCall("TodoWrite", {"todos": []}), WORKING, when=working)
+    model.reply(_todo("acme", "Check Acme renewal", "completed"), WORKING, when=working)
     model.reply(
         say("Acme renews on 30 November; nothing in the thread is open.", end_turn=True),
         when=working,
@@ -759,12 +758,12 @@ def _long_answer_held_then_ending_on_it(model: FakeOpenAI) -> None:
     results = _holding(CHATS["results"])
     model.reply(
         say("Checking the results now."),
-        ToolCall("TodoWrite", {"todos": []}),
+        _todo("pilot", "Read pilot results", "in_progress"),
         when=results,
     )
     model.reply(
         say(PILOT_RESULTS_LONG_ENOUGH_TO_WRAP),
-        ToolCall("TodoWrite", {"todos": []}),
+        _todo("pilot", "Read pilot results", "completed"),
         when=results,
     )
     model.reply(RESULTS, PILOT_RESULTS_LONG_ENOUGH_TO_WRAP, when=results)
