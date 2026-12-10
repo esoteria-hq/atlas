@@ -605,7 +605,7 @@ class ExecutionPolicy(BaseModel):
     perplexity_monitor_run_usd: float = Field(default=0.001, gt=0, le=10)
     perplexity_search_usd: float = Field(default=0.001, gt=0, le=10)
     perplexity_price_date: str = "2026-11-25"
-    active_children: int = Field(default=3, ge=1, le=10)
+    active_children: int = Field(default=4, ge=1, le=10)
     children_per_task: int = Field(default=12, ge=1, le=100)
     delegation_depth: int = Field(default=1, ge=1, le=3)
     iterations: int = Field(default=90, ge=1, le=500)
