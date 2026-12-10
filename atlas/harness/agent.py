@@ -40,6 +40,7 @@ from atlas.harness.events import (
 from atlas.harness.loop import RunContext, ToolAnswers, run_turns
 from atlas.harness.named_files import publish_named
 from atlas.harness.openai_transport import OpenAITransport
+from atlas.harness.own_model import TransportContext
 from atlas.harness.prompt import Surface, Trigger
 from atlas.harness.run_messages import RunMessages
 from atlas.harness.side_calls import Asking
@@ -492,9 +493,7 @@ class Agent:
         transport = model_transports.resolve_turn_transport(
             task.subagent_type,
             lambda: self._routing.route(task, model=model, transport_for=self._transport_for)[1],
-            profile=self._profile,
-            database=self._connection,
-            clock=self._clock,
+            context=TransportContext(self._profile, self._connection, self._clock),
             transcriber=self._transcriber,
         )
         return run_turns(

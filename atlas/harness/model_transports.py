@@ -33,25 +33,23 @@ def resolve_turn_transport(
     subagent_type: str | None,
     fallback: Callable[[], OpenAITransport],
     *,
-    profile: str,
-    database: sqlite3.Connection,
-    clock: Callable[[], datetime],
+    context: TransportContext,
     transcriber: Transcriber | None,
 ) -> OpenAITransport:
     """Resolve a media-specific transport for video/audio subagents, else call `fallback`."""
     return (
         video_transport_for(
             subagent_type,
-            profile=profile,
-            database=database,
-            clock=clock,
+            profile=context.profile,
+            database=context.database,
+            clock=context.clock,
             transcriber=transcriber,
         )
         or audio_transport_for(
             subagent_type,
             fallback,
             transcriber=transcriber,
-            context=TransportContext(profile, database, clock),
+            context=context,
         )
         or fallback()
     )
