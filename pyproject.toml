@@ -223,7 +223,7 @@ layers = [
     # The entry point: `atlas <command>`.
     "cli",
     # What the CLI runs or sets up, each on its own: its commands and the engine's log lines.
-    """cache_report | challenges_command | cloud_computer_docker | connect_command | cost_report | \
+    """attention_command | cache_report | challenges_command | cloud_computer_docker | connect_command | cost_report | \
     doctor_command | graph_event_setup | instantly_workspace | langfuse_check | log_lines | \
     model_balance | model_command | prompt_command | relay_command | rerun_command | \
     slack_event_setup | trace_command""",

@@ -225,6 +225,8 @@ TABLES: dict[str, Fate] = {
     "app_items": GoesWith("proactive_observations"),
     "observation_owners": GoesWith("proactive_observations"),
     "page_suggestions": Forgotten("page suggestions"),
+    "attention_offers": Forgotten("attention budget"),
+    "attention_suppressed_topics": Forgotten("attention budget"),
     "day_starters": Forgotten("day starters"),
     "guest_week": _IDS,
     "guest_asks": _IDS,

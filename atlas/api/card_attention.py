@@ -35,6 +35,7 @@ from atlas.memory.store import MemoryRefused
 from atlas.store import (
     action_reviews,
     approval_attention,
+    attention_budget,
     card_dismissals,
     execution_attention,
     execution_cards,
@@ -103,6 +104,10 @@ async def attention(
         execution_attention.dismiss(database, params.task_id, now)
     except ValueError as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
+    if execution_cards.atlas_initiated(database, params.task_id):
+        attention_budget.mark_declined(
+            database, params.task_id, now=now, suppress_topic=True, reason="dismissed"
+        )
     for card_id in execution_cards.reviews(database, params.task_id):
         card = find_card(database, card_id)
         if card is not None and card.status == "pending":
@@ -167,8 +172,10 @@ def _stop_rule(database: sqlite3.Connection, card: execution_cards.Card) -> str:
 
 
 def _stop_bringing(connection: RpcConnection, cards: Iterable[execution_cards.Card]) -> bool:
-    at = datetime.fromtimestamp(connection.accounts.clock().timestamp(), UTC)
-    lines = sorted({_stop_rule(connection.database, card) for card in cards})
+    card_list = list(cards)
+    now = connection.accounts.clock().timestamp()
+    at = datetime.fromtimestamp(now, UTC)
+    lines = sorted({_stop_rule(connection.database, card) for card in card_list})
     try:
         rep_word.add_lines(
             "preferences",
@@ -178,6 +185,14 @@ def _stop_bringing(connection: RpcConnection, cards: Iterable[execution_cards.Ca
         )
     except MemoryRefused:
         return False
+    for card in card_list:
+        attention_budget.mark_declined(
+            connection.database,
+            card.task_id,
+            now=now,
+            suppress_topic=True,
+            reason="stop_bringing",
+        )
     return True
 
 

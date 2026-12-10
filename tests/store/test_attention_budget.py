@@ -1,0 +1,450 @@
+"""Deterministic proactivity cooldown and attention budget store tests."""
+
+from contextlib import closing
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from atlas import config, paths
+from atlas.config_proactivity import (
+    AttentionBudgetSettings,
+    Hours,
+    ProactivitySettings,
+    WritingFirst,
+)
+from atlas.store import attention_budget, open_items
+from atlas.store.attention_budget import (
+    AttentionPolicy,
+    check_offer,
+    clear_cooldown,
+    drop_unrung_offer,
+    format_for_prompt,
+    mark_acted,
+    mark_declined,
+    normalize_topic_key,
+    policy_from_config,
+    policy_from_settings,
+    recall_offer,
+    record_offer,
+    reopen_topic,
+    status,
+    suppressed_topics,
+    topic_for_card,
+)
+from atlas.store.db import connect
+from tests.api.document_records import work
+from tests.fakes.clock import MovableClock
+
+NY = ZoneInfo("America/New_York")
+
+
+def _at_ny(day: int, hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 10, day, hour, minute, tzinfo=NY)
+
+
+def test_rolling_24h_ceiling_enforces_one_unsolicited_offer_and_opens_after_24h() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    policy = AttentionPolicy(max_unsolicited_per_24h=1)
+    with closing(connect()) as database:
+        first = check_offer(
+            database,
+            topic_key="topic:pipeline-hygiene",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert first.allow and first.reason == "allowed"
+        assert record_offer(
+            database,
+            "task-1",
+            topic_key="topic:pipeline-hygiene",
+            topic_label="Pipeline hygiene",
+            now=clock().timestamp(),
+        )
+        assert not record_offer(
+            database,
+            "task-1",
+            topic_key="topic:pipeline-hygiene",
+            topic_label="Pipeline hygiene",
+            now=clock().timestamp(),
+        )
+        mark_acted(database, "task-1", now=clock().timestamp() + 600)
+
+        clock.now += timedelta(hours=3)
+        blocked = check_offer(
+            database,
+            topic_key="topic:crm-cleanup",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not blocked.allow
+        assert blocked.reason == "daily_ceiling"
+        assert blocked.next_allowed_at == _at_ny(6, 10, 0).timestamp()
+
+        clock.now = _at_ny(6, 10, 0).astimezone(UTC)
+        allowed = check_offer(
+            database,
+            topic_key="topic:crm-cleanup",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert allowed.allow and allowed.reason == "allowed"
+
+
+def test_working_hours_gate_fails_closed_without_timezone_and_uses_fallback_hours() -> None:
+    policy = AttentionPolicy(
+        respect_working_hours=True,
+        working_hours=None,
+        fallback_start_hour=8,
+        fallback_end_hour=20,
+    )
+    with closing(connect()) as database:
+        no_zone = check_offer(
+            database,
+            topic_key="topic:a",
+            now=_at_ny(5, 10, 0).timestamp(),
+            zone=None,
+            policy=policy,
+        )
+        assert not no_zone.allow and no_zone.reason == "unknown_timezone"
+        assert no_zone.next_allowed_at is None
+
+        early = check_offer(
+            database,
+            topic_key="topic:a",
+            now=_at_ny(5, 7, 30).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not early.allow and early.reason == "outside_working_hours"
+        assert early.next_allowed_at == _at_ny(5, 8, 0).timestamp()
+
+        late = check_offer(
+            database,
+            topic_key="topic:a",
+            now=_at_ny(5, 21, 15).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not late.allow and late.reason == "outside_working_hours"
+        assert late.next_allowed_at == _at_ny(6, 8, 0).timestamp()
+
+        inside = check_offer(
+            database,
+            topic_key="topic:a",
+            now=_at_ny(5, 14, 0).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert inside.allow and inside.reason == "allowed"
+
+
+def test_explicit_writing_first_hours_override_fallback_including_overnight_windows() -> None:
+    policy = AttentionPolicy(
+        respect_working_hours=True,
+        working_hours=Hours(start=time(22, 0), end=time(6, 0)),
+        fallback_start_hour=8,
+        fallback_end_hour=20,
+    )
+    with closing(connect()) as database:
+        afternoon = check_offer(
+            database,
+            topic_key="topic:a",
+            now=_at_ny(5, 14, 0).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not afternoon.allow and afternoon.reason == "outside_working_hours"
+        assert afternoon.next_allowed_at == _at_ny(5, 22, 0).timestamp()
+
+        night = check_offer(
+            database,
+            topic_key="topic:a",
+            now=_at_ny(5, 23, 0).timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert night.allow and night.reason == "allowed"
+
+
+def test_ignored_offer_triggers_seven_day_unanswered_cooldown_with_movable_clock() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    policy = AttentionPolicy(
+        max_unsolicited_per_24h=1,
+        unanswered_cooldown_days=7,
+        unanswered_after_hours=24.0,
+    )
+    with closing(connect()) as database:
+        offered_at = clock().timestamp()
+        record_offer(
+            database,
+            "task-ignored",
+            topic_key="topic:quarterly-review",
+            topic_label="Quarterly review",
+            now=offered_at,
+        )
+
+        for day_offset in range(1, 7):
+            clock.now = _at_ny(5 + day_offset, 11, 0).astimezone(UTC)
+            decision = check_offer(
+                database,
+                topic_key=f"topic:other-{day_offset}",
+                now=clock().timestamp(),
+                zone=NY,
+                policy=policy,
+            )
+            assert not decision.allow
+            assert decision.reason == "unanswered_cooldown"
+            assert decision.next_allowed_at == offered_at + 7 * 86400.0
+
+        clock.now = _at_ny(12, 10, 0).astimezone(UTC)
+        resumed = check_offer(
+            database,
+            topic_key="topic:fresh",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert resumed.allow and resumed.reason == "allowed"
+
+
+def test_acting_on_offer_clears_unanswered_state_so_no_seven_day_cooldown_triggers() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    policy = AttentionPolicy(
+        max_unsolicited_per_24h=1,
+        unanswered_cooldown_days=7,
+        unanswered_after_hours=24.0,
+    )
+    with closing(connect()) as database:
+        record_offer(
+            database,
+            "task-acted",
+            topic_key="topic:renewal-draft",
+            topic_label="Renewal draft",
+            now=clock().timestamp(),
+        )
+        assert mark_acted(database, "task-acted", now=clock().timestamp() + 1800)
+
+        clock.now = _at_ny(6, 10, 30).astimezone(UTC)
+        next_day = check_offer(
+            database,
+            topic_key="topic:next-proposal",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert next_day.allow and next_day.reason == "allowed"
+
+
+def test_declined_topic_is_permanently_suppressed_until_reopened_and_triggers_cooldown() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    policy = AttentionPolicy(
+        max_unsolicited_per_24h=1,
+        declined_cooldown_days=7,
+    )
+    with closing(connect()) as database:
+        record_offer(
+            database,
+            "task-declined",
+            topic_key="topic:weekly-crm-hygiene",
+            topic_label="Weekly CRM hygiene",
+            now=clock().timestamp(),
+        )
+        declined_at = clock().timestamp() + 900
+        mark_declined(
+            database,
+            "task-declined",
+            now=declined_at,
+            suppress_topic=True,
+            reason="dismissed",
+        )
+
+        # Immediately blocks both the declined topic and other topics during 7-day cooldown.
+        clock.now = _at_ny(7, 11, 0).astimezone(UTC)
+        same_topic = check_offer(
+            database,
+            topic_key="Weekly CRM Hygiene!",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not same_topic.allow and same_topic.reason == "topic_declined"
+
+        other_topic = check_offer(
+            database,
+            topic_key="topic:new-deal-alert",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not other_topic.allow and other_topic.reason == "declined_cooldown"
+        assert other_topic.next_allowed_at == declined_at + 7 * 86400.0
+
+        # After the 7-day cooldown expires, other topics resume while declined topic stays blocked.
+        clock.now = _at_ny(13, 11, 0).astimezone(UTC)
+        other_after = check_offer(
+            database,
+            topic_key="topic:new-deal-alert",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert other_after.allow
+
+        still_suppressed = check_offer(
+            database,
+            topic_key="topic:weekly-crm-hygiene",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not still_suppressed.allow and still_suppressed.reason == "topic_declined"
+        assert [t.topic_key for t in suppressed_topics(database)] == ["topic:weekly-crm-hygiene"]
+
+        # Reopening lifts the suppression immediately.
+        assert reopen_topic(database, "topic:weekly-crm-hygiene", now=clock().timestamp())
+        assert not reopen_topic(database, "topic:weekly-crm-hygiene", now=clock().timestamp())
+        reopened = check_offer(
+            database,
+            topic_key="topic:weekly-crm-hygiene",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert reopened.allow and reopened.reason == "allowed"
+
+
+def test_urgent_bypasses_all_rules_and_clear_cooldown_keeps_suppressed_topics() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    policy = AttentionPolicy(max_unsolicited_per_24h=1, declined_cooldown_days=7)
+    with closing(connect()) as database:
+        mark_declined(
+            database,
+            "task-1",
+            now=clock().timestamp(),
+            suppress_topic=True,
+            topic_key="topic:digest",
+            topic_label="Daily digest",
+        )
+
+        # Urgent bypasses declined topic, off-hours, missing timezone, and cooldown.
+        urgent_off_hours = check_offer(
+            database,
+            topic_key="topic:digest",
+            now=_at_ny(5, 23, 30).timestamp(),
+            zone=None,
+            policy=policy,
+            urgent=True,
+        )
+        assert urgent_off_hours.allow and urgent_off_hours.reason == "urgent_bypass"
+
+        # Clear cooldown lifts declined_cooldown while keeping the suppressed topic blocked.
+        clock.now = _at_ny(7, 10, 0).astimezone(UTC)
+        assert clear_cooldown(database, now=clock().timestamp()) == 1
+        assert check_offer(
+            database,
+            topic_key="topic:other",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        ).allow
+        still_blocked = check_offer(
+            database,
+            topic_key="topic:digest",
+            now=clock().timestamp(),
+            zone=NY,
+            policy=policy,
+        )
+        assert not still_blocked.allow and still_blocked.reason == "topic_declined"
+
+
+def test_recall_and_drop_unrung_and_status_prompt_formatting() -> None:
+    clock = MovableClock(_at_ny(5, 10, 0).astimezone(UTC))
+    policy = AttentionPolicy(max_unsolicited_per_24h=1, declined_cooldown_days=7)
+    with closing(connect()) as database:
+        record_offer(
+            database,
+            "task-temp",
+            topic_key="topic:temp",
+            topic_label="Temp",
+            now=clock().timestamp(),
+        )
+        drop_unrung_offer(database, "task-temp")
+        assert (
+            status(database, now=clock().timestamp(), zone=NY, policy=policy).offers_last_24h == 0
+        )
+
+        mark_declined(
+            database,
+            "task-recalled",
+            now=clock().timestamp(),
+            suppress_topic=True,
+            topic_key="topic:recalled",
+            topic_label="Recalled topic",
+        )
+        snap = status(database, now=clock().timestamp() + 60, zone=NY, policy=policy)
+        assert not snap.can_offer_now
+        assert snap.block_reason == "declined_cooldown"
+        prompt = format_for_prompt(database, now=clock().timestamp() + 60, zone=NY, policy=policy)
+        assert "declined_cooldown" in prompt
+        assert "Recalled topic" in prompt
+
+        recall_offer(database, "task-recalled", now=clock().timestamp() + 120)
+        assert suppressed_topics(database) == ()
+
+
+def test_topic_derivation_and_config_settings_validation() -> None:
+    assert normalize_topic_key("  Weekly CRM Hygiene! ") == "topic:weekly-crm-hygiene"
+    assert normalize_topic_key("item:Acme_Renewal") == "item:acme-renewal"
+
+    now = _at_ny(5, 10, 0).timestamp()
+    task = work("chat", "Renewal follow-up", _at_ny(5, 10, 0).astimezone(UTC))
+    with closing(connect()) as database:
+        item = open_items.add(
+            database,
+            {
+                "goal_key": "acme-renewal-q4",
+                "text": "Close Acme renewal",
+                "done_when": "Signed",
+                "waiting_on": "them",
+                "check_at": None,
+            },
+            evidence="Email thread.",
+            task_id="",
+            now=now,
+        )
+        database.execute(
+            "INSERT INTO execution_cards(task_id,routine_id,title,scheduled_at,origin_kind,"
+            "origin_id,open_item_id) VALUES(?,NULL,'Acme Q4 Renewal',?,'event','o',?)",
+            (task.id, now, item.id),
+        )
+        key, label = topic_for_card(database, task.id)
+        assert (key, label) == ("item:acme-renewal-q4", "Acme Q4 Renewal")
+
+    paths.config_file().write_text(
+        "proactivity:\n"
+        "  attention:\n"
+        "    strict: true\n"
+        "    max_unsolicited_per_24h: 2\n"
+        "    unanswered_cooldown_days: 5\n"
+        "    declined_cooldown_days: 10\n"
+        "    unanswered_after_hours: 12\n"
+    )
+    loaded = policy_from_config()
+    assert loaded.enabled is True
+    assert loaded.max_unsolicited_per_24h == 2
+    assert loaded.unanswered_cooldown_days == 5
+    assert loaded.declined_cooldown_days == 10
+    assert loaded.unanswered_after_hours == 12.0
+    assert loaded.respect_working_hours is True
+
+    default_policy = policy_from_settings(ProactivitySettings(), WritingFirst())
+    assert default_policy.enabled is True
+    assert default_policy.max_unsolicited_per_24h is None
+    assert default_policy.unanswered_cooldown_days == 7
+    assert default_policy.declined_cooldown_days == 7
+    assert default_policy.respect_working_hours is False
+    assert config.proactivity_settings().attention.max_unsolicited_per_24h == 2
+    assert AttentionBudgetSettings().unanswered_cooldown_days == 7
+    assert attention_budget.DAY_SECONDS == 86400.0

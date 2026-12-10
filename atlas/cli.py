@@ -31,6 +31,7 @@ COMMAND_MODULES: dict[str, tuple[str, str]] = {
     "model-ready": ("atlas.model_balance", "add_ready_command"),
     "doctor": ("atlas.doctor_command", "add_command"),
     "model": ("atlas.model_command", "add_command"),
+    "attention": ("atlas.attention_command", "add_command"),
 }
 
 
@@ -125,6 +126,13 @@ def _own_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> N
 
         now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
         model_command.run_command(args, parser, now=now)
+    elif args.command == "attention":
+        from datetime import UTC, datetime
+
+        from atlas import attention_command
+
+        now = datetime.now(UTC).timestamp()  # noqa: TID251 - a CLI command, stamped with real time
+        attention_command.run_command(args, parser, now=now)
 
 
 def _builtin(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
