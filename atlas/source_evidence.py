@@ -150,10 +150,4 @@ def _wrap(
         {"result": cast(object, result)} if wrapped else cast(dict[str, object], result)
     )
     told = {"atlas_news": list(news)} if news else {}
-    return redact(
-        json.dumps(
-            {**payload, "atlas_source": source, **told},
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
-    )
+    return redact(json.dumps({**payload, "atlas_source": source, **told}, ensure_ascii=False))

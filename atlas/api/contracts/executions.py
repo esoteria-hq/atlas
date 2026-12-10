@@ -17,14 +17,6 @@ from atlas.api.contracts.worth import ProductivityCategory, Worth, WorthEstimate
 from atlas.work_areas import WorkArea
 
 
-def _is_unset(value: object) -> bool:
-    return value is None or value is False or value == "" or value == []
-
-
-def _empty_about(value: CardAbout) -> bool:
-    return value.routine is None and value.item is None
-
-
 class ExecutionAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
     task_id: str
@@ -32,9 +24,7 @@ class ExecutionAnswer(BaseModel):
     questions: list[AskedQuestion]
     answer: str
     answered_at: float
-    files: list[MessageFileView] = Field(
-        default_factory=list[MessageFileView], exclude_if=_is_unset
-    )
+    files: list[MessageFileView] = Field(default_factory=list[MessageFileView])
 
 
 # What started the work: the user's routine, something in their apps, a connection's review, an
@@ -71,7 +61,6 @@ class ExecutionCard(BaseModel):
     needs_you: bool = False
     urgency: CardUrgency | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "How soon a card that needs the user does: now (its item's deadline within hours, or "
             "a stated urgent reason), today, or whenever; null when it needs nothing."
@@ -79,7 +68,6 @@ class ExecutionCard(BaseModel):
     )
     ends: CardEnd | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "When the card leaves Needs you if the user does nothing, only when the time is real "
             "(its work's own moment or its Open item's deadline, `CardEnd`); null when it needs "
@@ -95,7 +83,6 @@ class ExecutionCard(BaseModel):
     )
     tracking: OpenItemTracking | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "How Atlas follows that item while it is open: active (Pause and Stop), paused or "
             "stopped (Resume); null for a card no open item owns, or whose item closed: nothing "
@@ -104,7 +91,6 @@ class ExecutionCard(BaseModel):
     )
     own_work: bool = Field(
         default=False,
-        exclude_if=_is_unset,
         description=(
             "Work Atlas started itself, nobody asking: Dismiss asks the user why for a few "
             "seconds (trail.dismiss_reason), and Stop bringing these is offered. False for a "
@@ -137,14 +123,13 @@ class ExecutionCard(BaseModel):
     )
     stuck_by_atlas: bool = Field(
         default=False,
-        exclude_if=_is_unset,
         description=(
             "Atlas wrote the stuck card, so `communication` is what happened before it "
             "got stuck; false when the engine raised it, whose `communication` may be an "
             "earlier result."
         ),
     )
-    about: CardAbout = Field(default_factory=CardAbout, exclude_if=_empty_about)
+    about: CardAbout = Field(default_factory=CardAbout)
     worth: Worth | None = Field(
         default=None,
         description=(
@@ -165,7 +150,6 @@ class ExecutionCard(BaseModel):
     origin: ExecutionOrigin
     status_card: bool = Field(
         default=False,
-        exclude_if=_is_unset,
         description=(
             "A status card: it only says how Atlas's own work went (a routine's missed "
             "run, work that ended early, the Open-items move, a login card). It is no "
@@ -178,7 +162,7 @@ class ExecutionCard(BaseModel):
         default="answer", description="Grow, Save or Answer, as Atlas chose it, with its reason."
     )
     category_reason: str = ""
-    evidence: list[str] = Field(default_factory=list[str], max_length=16, exclude_if=_is_unset)
+    evidence: list[str] = Field(default_factory=list[str], max_length=16)
     communication: str | None = Field(
         default=None,
         description=(
@@ -197,7 +181,6 @@ class ExecutionCard(BaseModel):
     prepared_files: list[str] = Field(
         default_factory=list[str],
         max_length=8,
-        exclude_if=_is_unset,
         description="The published files the communication links, all this card's own work.",
     )
     reviews: list[ApprovalCard] = Field(
@@ -248,11 +231,9 @@ class ExecutionCard(BaseModel):
     )
     scheduled_at: float
     task: TaskView
-    files: list[ArtifactView] = Field(default_factory=list[ArtifactView], exclude_if=_is_unset)
+    files: list[ArtifactView] = Field(default_factory=list[ArtifactView])
     followups: list[TaskView] = Field(default_factory=list[TaskView])
-    answers: list[ExecutionAnswer] = Field(
-        default_factory=list[ExecutionAnswer], exclude_if=_is_unset
-    )
+    answers: list[ExecutionAnswer] = Field(default_factory=list[ExecutionAnswer])
     discussion: list[HistoryMessage] = Field(
         default_factory=list[HistoryMessage],
         description=(

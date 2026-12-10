@@ -20,19 +20,13 @@ from starlette.types import Message
 
 from atlas import paths
 from atlas.api import canvas_pages
-from atlas.api.contracts.approvals import ApprovalCard
-from atlas.api.contracts.artifacts import ArtifactView
-from atlas.api.contracts.briefs import DocumentSummary
-from atlas.api.contracts.executions import ExecutionCard, ExecutionOrigin
-from atlas.api.contracts.stored_sessions import HistoryMessage
-from atlas.api.contracts.tasks import TaskView
-from atlas.api.contracts.trail import TrailRecord
 from atlas.api.http_compression import HttpCompressionMiddleware, negotiate_encoding
 from atlas.gateway import relay
 from tests.api.rpc import Rpc
 from tests.api.test_ws_shares import NOTES, path_of
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_openai import FakeOpenAI
+from tests.waits import HANG_GUARD
 
 
 def _sample_app(*, max_decompressed_bytes: int = 1024 * 1024) -> FastAPI:
@@ -239,13 +233,13 @@ def test_sse_responses_are_never_buffered_or_compressed() -> None:
             "headers": [(b"accept-encoding", b"zstd, br, gzip")],
         }
         task = asyncio.create_task(wrapped(scope, receive, send))
-        await asyncio.wait_for(first_seen.wait(), timeout=2.0)
+        await asyncio.wait_for(first_seen.wait(), timeout=HANG_GUARD)
         assert sent[0]["type"] == "http.response.start"
         header_names = {k.lower() for k, _ in sent[0]["headers"]}
         assert b"content-encoding" not in header_names
         assert sent[1]["body"] == b"data: first\n\n"
         gate.set()
-        await asyncio.wait_for(task, timeout=2.0)
+        await asyncio.wait_for(task, timeout=HANG_GUARD)
         assert sent[2]["body"] == b"data: second\n\n"
 
     asyncio.run(run())
@@ -283,9 +277,10 @@ def test_concatenated_gzip_request_body_is_decompressed() -> None:
     "bad_body",
     [
         b"not-gzip-bytes",
-        gzip.compress(b"truncated payload")[:8],
+        gzip.compress(b"truncated payload", mtime=0)[:8],
         b"",
     ],
+    ids=["garbage", "truncated", "empty"],
 )
 def test_invalid_gzip_request_returns_400(bad_body: bytes) -> None:
     client = TestClient(_sample_app())
@@ -403,139 +398,9 @@ def test_webhook_relay_uses_compact_json_and_gzip() -> None:
         assert ": " not in rpc_raw and ", " not in rpc_raw
 
 
-def test_approval_and_execution_contracts_omit_defaults_and_round_trip() -> None:
-    card = ApprovalCard(
-        id="card-1",
-        session_id="sess-1",
-        kind="tool.action",
-        account="user@acme.com",
-        summary="Update deal",
-        status="pending",
-        edited=False,
-        problem=None,
-        link=None,
-        email=None,
-        calendar=None,
-        request=None,
-        slack=None,
-        crm=None,
-        note=None,
-        text_message=None,
-        spend=None,
-        app_action=None,
-        campaign=None,
-        app_launch=None,
-        browser=None,
-        finance=None,
-        purchase=None,
-        proposed_at=1700000000.0,
-        click_only=False,
-        yes_word="Allow",
-    )
-    card_json = card.model_dump_json()
-    card_data = json.loads(card_json)
-    assert "quote" not in card_data
-    assert "state_revision" not in card_data
-    assert "never_allow" not in card_data
-    assert "no_word" not in card_data
-    assert ApprovalCard.model_validate_json(card_json) == card
-
-    task = TaskView(
-        id="t1",
-        session_id="s1",
-        instruction="Check pipeline",
-        parent_id=None,
-        status="completed",
-        wait_reason=None,
-        result="Done",
-        stop_requested=False,
-        iterations=1,
-        spent_usd=0.02,
-        created_at=1.0,
-        updated_at=2.0,
-    )
-    task_data = json.loads(task.model_dump_json())
-    assert "campaigns" not in task_data and "checkpoint" not in task_data
-    assert TaskView.model_validate_json(task.model_dump_json()) == task
-
-    execution = ExecutionCard(
-        id="e1",
-        routine_id=None,
-        origin=ExecutionOrigin(kind="routine", id="r1"),
-        title="Morning check",
-        scheduled_at=1.0,
-        task=task,
-    )
-    exec_data = json.loads(execution.model_dump_json())
-    assert "evidence" not in exec_data and "files" not in exec_data and "about" not in exec_data
-    assert ExecutionCard.model_validate_json(execution.model_dump_json()) == execution
-
-    raw = card_json.encode() * 10
+def test_brotli_and_zstandard_round_trip() -> None:
+    raw = json.dumps(
+        {"items": [{"id": i, "summary": "Atlas wire payload"} for i in range(40)]}
+    ).encode()
     assert brotli.decompress(brotli.compress(raw)) == raw  # pyright: ignore[reportUnknownMemberType] - brotli ships without stubs
     assert zstandard.ZstdDecompressor().decompress(zstandard.ZstdCompressor().compress(raw)) == raw
-
-
-def test_document_trail_artifact_and_history_contracts_omit_defaults_and_round_trip() -> None:
-    doc = DocumentSummary(
-        id="d1",
-        kind="morning",
-        title="Morning brief",
-        for_date="2026-12-10",
-        created_at=1.0,
-        task_id="t1",
-    )
-    doc_data = json.loads(doc.model_dump_json())
-    assert "meeting_id" not in doc_data and "made_in" not in doc_data and "page" not in doc_data
-    assert DocumentSummary.model_validate_json(doc.model_dump_json()) == doc
-
-    trail_row = TrailRecord(
-        id="tr1",
-        kind="did",
-        at=1.0,
-        text="Sent email",
-        detail=None,
-        origin="email_draft",
-        live=None,
-        link=None,
-        out=True,
-        by=None,
-        value=None,
-        answer=False,
-        sent=None,
-        run=None,
-        seen=False,
-        opens=None,
-        went_without_card=False,
-    )
-    trail_data = json.loads(trail_row.model_dump_json())
-    assert "done_for_you" not in trail_data and "changed" not in trail_data
-    assert TrailRecord.model_validate_json(trail_row.model_dump_json()) == trail_row
-
-    artifact = ArtifactView(
-        id="a1",
-        task_id="t1",
-        session_id="s1",
-        reply_id=None,
-        name="report.pdf",
-        kind="pdf",
-        media_type="application/pdf",
-        size=100,
-        digest="abc",
-        created_at=1.0,
-    )
-    art_data = json.loads(artifact.model_dump_json())
-    assert "area" not in art_data and "verification" not in art_data
-    assert ArtifactView.model_validate_json(artifact.model_dump_json()) == artifact
-
-    msg = HistoryMessage(
-        id=1,
-        role="atlas",
-        text="Hello",
-        created_at=1.0,
-        parts=[],
-        interrupted=False,
-        compacted=False,
-    )
-    msg_data = json.loads(msg.model_dump_json())
-    assert "call_ids" not in msg_data and "comeback" not in msg_data and "card" not in msg_data
-    assert HistoryMessage.model_validate_json(msg.model_dump_json()) == msg

@@ -13,14 +13,6 @@ from atlas.api.contracts.request_keys import Keyed
 from atlas.work_areas import WorkArea
 
 
-def _is_unset(value: object) -> bool:
-    return value is None or value == "" or value == []
-
-
-def _empty_about(value: CardAbout) -> bool:
-    return value.routine is None and value.item is None
-
-
 class SessionListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -106,7 +98,6 @@ class HistoryToolStep(BaseModel):
     summary: str
     at: float | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "When it finished, or while it has no result when it was called; Unix seconds."
         ),
@@ -130,12 +121,9 @@ class HistoryCorrection(BaseModel):
         description="The user's message as stored; Atlas reads it from the next model call on."
     )
     text: str
-    files: list[MessageFileView] = Field(
-        default_factory=list[MessageFileView], exclude_if=_is_unset
-    )
+    files: list[MessageFileView] = Field(default_factory=list[MessageFileView])
     reaction: str | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description="The one emoji Atlas reacted to it with (ReactToMessage), null for none.",
     )
 
@@ -168,7 +156,6 @@ class HistorySentMessage(BaseModel):
     )
     cards_at: int | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "Where in `content` the lines of the info cards it showed start (the lead "
             "before it, which the chat shows with the cards in their place); null for a "
@@ -177,7 +164,6 @@ class HistorySentMessage(BaseModel):
     )
     coding_jobs: list[str] = Field(
         default_factory=list[str],
-        exclude_if=_is_unset,
         description=(
             "The coding jobs whose cards show under it (SendToUser `coding_jobs`), by id, in order."
         ),
@@ -233,9 +219,9 @@ class AttachedCard(BaseModel):
 
     execution_id: str
     title: str
-    about: CardAbout = Field(default_factory=CardAbout, exclude_if=_empty_about)
-    summary: str = Field(default="", exclude_if=_is_unset)
-    your_move: str = Field(default="", exclude_if=_is_unset)
+    about: CardAbout = Field(default_factory=CardAbout)
+    summary: str = ""
+    your_move: str = ""
 
 
 class HistoryMessage(BaseModel):
@@ -266,7 +252,6 @@ class HistoryMessage(BaseModel):
     rating: ReplyRating | None = None
     call_ids: list[str] = Field(
         default_factory=list[str],
-        exclude_if=_is_unset,
         description=(
             "A reply's tool calls it shows no step for (a chat's run, which talks through "
             "SendToUser), by id: where a Connect card or Secure Form one of them asked "
@@ -275,7 +260,6 @@ class HistoryMessage(BaseModel):
     )
     comeback: HistoryComeback | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "A reply a Comeback started, with what it came back for: nobody asked for its "
             "turn, so it is never asked again. Null for any other message."
@@ -290,7 +274,6 @@ class HistoryMessage(BaseModel):
     )
     card: AttachedCard | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "The result card the user attached when sending this message (Ask Atlas on a card); "
             "null for any other message."

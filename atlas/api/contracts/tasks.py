@@ -32,18 +32,6 @@ class TaskStepView(BaseModel):
     summary: str
 
 
-def _is_unset(value: object) -> bool:
-    return value is None or value is False or value == "" or value == []
-
-
-def _is_zero(value: int | float) -> bool:
-    return value == 0
-
-
-def _is_true(value: bool) -> bool:
-    return value is True
-
-
 type TaskTodoStatus = Literal["pending", "in_progress", "blocked", "completed", "cancelled"]
 
 
@@ -52,7 +40,7 @@ class TaskTodoItemView(BaseModel):
     id: str
     text: str
     status: TaskTodoStatus
-    note: str = Field(default="", exclude_if=_is_unset)
+    note: str = ""
 
 
 class TaskTodoPageView(BaseModel):
@@ -74,18 +62,17 @@ class TaskTodosParams(BaseModel):
 
 class TaskView(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
-    campaigns: list[CampaignView] = Field(default_factory=list[CampaignView], exclude_if=_is_unset)
+    campaigns: list[CampaignView] = Field(default_factory=list[CampaignView])
     todos: TaskTodoPageView | None = None
-    optional_question_id: str | None = Field(default=None, exclude_if=_is_unset)
-    human_control: HumanControlRequest | None = Field(default=None, exclude_if=_is_unset)
-    checkpoint: str = Field(default="", exclude_if=_is_unset)
+    optional_question_id: str | None = None
+    human_control: HumanControlRequest | None = None
+    checkpoint: str = ""
     checkpoint_generation: int = 0
     steps: list[TaskStepView] = Field(default_factory=list[TaskStepView])
     id: str
     session_id: str
     area: WorkArea | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "The work area of the chat it works in, a Subagent's its chat's; null for none."
         ),
@@ -98,10 +85,9 @@ class TaskView(BaseModel):
             "A Subagent's type and the short title its parent gave it; a root task has neither."
         ),
     )
-    description: str = Field(default="", exclude_if=_is_unset)
+    description: str = ""
     started_by: str | None = Field(
         default=None,
-        exclude_if=_is_unset,
         description=(
             "The call of a run in the chat this Subagent works for (its top-level task's "
             "session) that started it, or the Subagent it works under: the reply holding "
@@ -122,7 +108,7 @@ class TaskView(BaseModel):
     result: str
     stop_requested: bool
     iterations: int
-    reserved_usd: float = Field(default=0, exclude_if=_is_zero)
+    reserved_usd: float = 0
     spent_usd: float
     created_at: float
     updated_at: float
@@ -244,17 +230,14 @@ class TaskDismissQuestionParams(Keyed):
 
 
 class TaskQuestionsResult(BaseModel):
-    blocking: bool = Field(default=True, exclude_if=_is_true)
-    files: list[MessageFileView] = Field(
-        default_factory=list[MessageFileView], max_length=10, exclude_if=_is_unset
-    )
-    accepts_files: bool = Field(default=False, exclude_if=_is_unset)
+    blocking: bool = True
+    files: list[MessageFileView] = Field(default_factory=list[MessageFileView], max_length=10)
+    accepts_files: bool = False
     model_config = ConfigDict(extra="forbid")
-    question_id: str | None = Field(default=None, exclude_if=_is_unset)
+    question_id: str | None = None
     questions: list[AskedQuestion]
     happened: str = Field(
         default="",
-        exclude_if=_is_unset,
         description=(
             "What happened, in Atlas's words, shown above the questions on an Atlas card: "
             "what changed and what is already prepared; '' for none, and always in a chat "
