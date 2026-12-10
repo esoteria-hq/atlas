@@ -677,3 +677,60 @@ def test_engine_restart_mid_saved_login_allow_recovers_and_completes_the_task(
         [row] = restarted_rpc.call("saved_login.list", {"session_id": session})["rows"]
         assert (row["state"], row["reason"]) == ("failed", saved_login_rows.CUT_OFF)
     assert "outcome is unknown" in _told_after_answer(fake_openai)
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [
+        ("Stopped before it finished.", "outcome is unknown"),
+        ("The page moved before filling.", "The page moved before filling."),
+    ],
+)
+def test_restart_after_failed_saved_login_allow_resumes_waiting_task(
+    reason: str,
+    expected: str,
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    with closing(connect()) as database:
+        assert saved_login_rows.claim(database, asked["id"])
+        assert saved_login_rows.settle(
+            database, asked["id"], "failed", clock().timestamp(), reason=reason
+        )
+        assert saved_logins.recover_cut_off(database, clock().timestamp()) == 0
+        resumed = tasks.find(database, waiting["id"])
+        assert resumed is not None
+        assert (resumed.status, resumed.wait_reason) == ("ready", None)
+        assert expected in task_directions.rep_instructions(database, resumed)[-1]
+
+
+def test_recover_cut_off_writes_nothing_when_continue_task_refuses(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    with closing(connect()) as database:
+        assert saved_login_rows.claim(database, asked["id"])
+        waiting_task = tasks.find(database, waiting["id"])
+        assert waiting_task is not None
+        before_messages = len(stored.display_history(database, session))
+        before_directions = len(task_directions.rep_instructions(database, waiting_task))
+
+        def _refuse(*_args: object, **_kwargs: object) -> bool:
+            return False
+
+        monkeypatch.setattr(tasks, "continue_task", _refuse)
+
+        assert saved_logins.recover_cut_off(database, clock().timestamp()) == 1
+        assert len(stored.display_history(database, session)) == before_messages
+        assert len(task_directions.rep_instructions(database, waiting_task)) == before_directions

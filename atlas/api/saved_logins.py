@@ -31,6 +31,7 @@ from atlas.store.vault import NoSuchEntry, VaultUnavailable
 from atlas.tools.browser_fill import FillField, fills_for, told_of_fill
 from atlas.tools.saved_login_fills import (
     OTHER_WAYS,
+    STOPPED_FILLING,
     declined_words,
     fill_showing,
     page_origin,
@@ -185,13 +186,13 @@ async def decline(connection: RpcConnection, params: SavedLoginParams) -> SavedL
 
 def recover_cut_off(database: sqlite3.Connection, now: float) -> int:
     """At start-up: fail each fill cut off by restart, and queue any task still waiting on an
-    allowed saved-login ask whose fill was cut off or finished right before restart."""
+    allowed saved-login ask whose fill was cut off or settled right before restart."""
     with transaction(database):
-        asks = saved_login_rows.asks_in_states(database, ("filling", "filled"))
+        asks = saved_login_rows.asks_in_states(database, ("filling", "filled", "failed"))
         failed = saved_login_rows.fail_cut_off(database, now)
         for row in asks:
             task = waiting_on(database, row.task_id, row.tool_call_id)
-            if task is None:
+            if task is None or not tasks.continue_task(database, task.id, now=now):
                 continue
             told = _recovered_words(row)
             task_directions.add_authority(database, tasks.root(database, task).id, told, now=now)
@@ -202,7 +203,6 @@ def recover_cut_off(database: sqlite3.Connection, now: float) -> int:
                 now=now,
                 task_id=task.id,
             )
-            tasks.continue_task(database, task.id, now=now)
     return failed
 
 
@@ -218,6 +218,12 @@ def _recovered_words(row: saved_login_rows.SavedLoginRow) -> str:
             },
             ensure_ascii=False,
         )
+    if row.state == "failed" and row.reason not in (
+        None,
+        saved_login_rows.CUT_OFF,
+        STOPPED_FILLING,
+    ):
+        return _failed(row, row.reason)
     return json.dumps(
         {
             "error": (
