@@ -75,7 +75,7 @@ import { FakeStoredSessions, nextLooks, notFound } from "./fake-stored-sessions"
 import { FakeTextSends } from "./fake-text-sends";
 import { FakeBringing } from "./fake-bringing";
 import { NO_STARTERS } from "./fake-home-reads";
-import { FakeMoneyReads } from "./fake-money-reads";
+import { FakeMoneyReads, ZERO_COST } from "./fake-money-reads";
 import { accountHandlers } from "./fake-account";
 import { briefHandlers } from "./fake-brief";
 import { type ScreenControl, screenHandlers } from "./fake-screen-handlers";
@@ -207,11 +207,8 @@ export class FakeEngine extends FakeWorkEngine {
   readonly autoReviewNumbers = new FakeAutoReviewNumbers();
   /** Each connected account's actions and their levels, as its Manage page reads and saves them. */
   readonly permissionLevels = new FakePermissionLevels();
-  /** Settings › Image's providers, their keys and the one making pictures. */
   readonly image = new FakeImage();
-  /** Settings › Models › Video providers and local vision model server. */
   readonly video = new FakeVideo();
-  /** Settings › Models › Audio understanding providers and local audio model server. */
   readonly audio = new FakeAudio();
   /** Set to refuse every rating of a reply with this reason. */
   ratingRefusal: string | null = null;
@@ -525,22 +522,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.sourceSetups.handlers,
     ...this.ownHandlers,
     "event.ingest": (_params, { answer }) => answer({ status: "started", task_id: null }),
-    "cost.read": (_params, { answer }) =>
-      answer({
-        model_billed_usd: 0,
-        paid_tools_estimated_usd: 0,
-        research_usage: [],
-        computer_estimated_usd: 0,
-        reserved_or_uncertain_usd: 0,
-        infrastructure_uncertain: true,
-        pricing_configured: false,
-        storage_month_estimated_usd: null,
-        server_month_estimated_usd: null,
-        input_tokens: 0,
-        cached_tokens: 0,
-        output_tokens: 0,
-        reasoning_tokens: 0,
-      }),
+    "cost.read": (_params, { answer }) => answer(ZERO_COST),
     "notification.claim": ({ viewing_session_id }, { answer }) =>
       answer({
         notifications: this.notices
