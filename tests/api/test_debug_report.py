@@ -230,7 +230,7 @@ def test_a_newest_run_too_big_alone_goes_in_as_its_text_cut_in_the_middle(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     session, (newest, older) = chat_of(rpc, fake_openai, ["Look up Acme", "Draft the reply"])
-    most_bytes = 4_000
+    most_bytes = 6_000
     assert trace_size([newest]) > most_bytes
 
     files = report_of(session, most_bytes=most_bytes)

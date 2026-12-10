@@ -238,11 +238,11 @@ def test_removing_dollar_limits_preserves_existing_tasks_steps_and_costs(tmp_pat
         for source in MIGRATIONS.glob("*.sql")
         if source.name > retired and "CREATE TABLE tasks_rebuilt" in source.read_text()
     )
-    later = sorted(source.name for source in MIGRATIONS.glob("*.sql") if source.name > rebuilds[-1])
+    later = sorted(source.name for source in MIGRATIONS.glob("*.sql") if source.name > rebuilds[0])
     added = [
         name for name in later if "ALTER TABLE tasks ADD COLUMN" in (MIGRATIONS / name).read_text()
     ]
-    rebuilds += [name for name in later if added and name >= added[0]]
+    rebuilds = sorted({*rebuilds, *(name for name in later if added and name >= added[0])})
     old = tmp_path / "old-migrations"
     old.mkdir()
     for source in MIGRATIONS.iterdir():
