@@ -4,13 +4,17 @@ that card, also when the answer finishes after the cloud computer's fill."""
 import base64
 import json
 from collections.abc import Iterator
+from contextlib import closing
 from typing import Any
 
 import pytest
 
+from atlas.store import sessions as stored
+from atlas.store import tasks
+from atlas.store.db import connect
 from tests.api.atlas_goals import make_open_item_check
 from tests.api.cloud_computers import name_cloud_computer
-from tests.api.rpc import Rpc
+from tests.api.rpc import Rpc, RpcError
 from tests.api.tool_runs import script_browser_step
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
@@ -193,3 +197,110 @@ def test_an_allowed_logins_late_fill_never_answers_the_card_the_chat_asked_after
     rpc.call("secure_form.submit", {"form_id": work["id"], "values": VALUES})
     rpc.events_until_complete(session_id=session)
     assert _receipt_for(fake_openai) == work["id"]
+
+
+def _add_newer_chat_task(session_id: str) -> None:
+    with closing(connect()) as database, database:
+        message_id = stored.add_message(
+            database, session_id, stored.Message("user", "Background update"), now=10
+        )
+        tasks.begin(
+            database,
+            session_id=session_id,
+            message_id=message_id,
+            instruction="Background update",
+            trigger="chat",
+            toolset="chat",
+            owner="atlas",
+            now=10,
+        )
+
+
+def test_a_trailing_text_step_does_not_invalidate_a_secure_form(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": SIGN_IN}, call_id="open"))
+    fake_openai.reply(
+        ToolCall("RequestUserForm", LOGIN_FORM, call_id="form"),
+        ToolCall("SendToUser", {"content": "Fill in your Acme login above."}),
+    )
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Sign in to Acme for me")
+    [asked] = [event["payload"]["form"] for event in events if event["type"] == "secure_form.card"]
+
+    fake_openai.reply("Signed in.")
+    filled = rpc.call("secure_form.submit", {"form_id": asked["id"], "values": VALUES})["form"]
+    rpc.events_until_complete(session_id=session)
+
+    assert filled["state"] == "filled"
+    assert _receipt_for(fake_openai) == asked["id"]
+
+
+def test_a_trailing_todo_step_does_not_invalidate_a_saved_login_ask(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    login = {"sites": [SIGN_IN], "username": USERNAME, "password": PASSWORD}
+    entry_id = rpc.call("vault.save_login", {"login": login})["id"]
+    fields = [
+        {"reference": f"vault.{entry_id}.username", "ref": 4},
+        {"reference": f"vault.{entry_id}.password", "ref": 5},
+    ]
+    script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": LOOKALIKE}, call_id="open"))
+    fake_openai.reply(
+        ToolCall("FillVaultLogin", {"fields": fields}, call_id="fill"),
+        ToolCall(
+            "TodoWrite",
+            {
+                "action": "update",
+                "expected_revision": 0,
+                "items": [{"id": "sign-in", "text": "Sign in to Acme", "status": "in_progress"}],
+            },
+        ),
+    )
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Sign in to Acme with my work login")
+    [asked] = [e["payload"]["row"] for e in events if e["type"] == "saved_login.card"]
+
+    fake_openai.reply("Filled your saved login.")
+    allowed = rpc.call("saved_login.allow", {"row_id": asked["id"]})["row"]
+    rpc.events_until_complete(session_id=session)
+
+    assert allowed["state"] == "filled"
+
+
+def test_a_secure_form_from_a_non_current_chat_task_is_refused_and_ended(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    session, form = _chat_form(fake_openai, rpc)
+    _add_newer_chat_task(session)
+
+    with pytest.raises(RpcError):
+        rpc.call("secure_form.submit", {"form_id": form["id"], "values": VALUES})
+
+    [listed] = rpc.call("secure_form.list", {"session_id": session})["forms"]
+    assert listed["state"] == "ended"
+    assert not [r for r in fake_cloud_computer.requests if r.path == "/browser/fill-private"]
+
+
+def test_a_saved_login_ask_from_a_non_current_chat_task_is_refused_and_ended(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    login = {"sites": [SIGN_IN], "username": USERNAME, "password": PASSWORD}
+    entry_id = rpc.call("vault.save_login", {"login": login})["id"]
+    fields = [
+        {"reference": f"vault.{entry_id}.username", "ref": 4},
+        {"reference": f"vault.{entry_id}.password", "ref": 5},
+    ]
+    script_browser_step(fake_openai, ToolCall("OpenUrl", {"url": LOOKALIKE}, call_id="open"))
+    fake_openai.reply(ToolCall("FillVaultLogin", {"fields": fields}, call_id="fill"))
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Sign in to Acme with my work login")
+    [asked] = [e["payload"]["row"] for e in events if e["type"] == "saved_login.card"]
+    _add_newer_chat_task(session)
+
+    with pytest.raises(RpcError):
+        rpc.call("saved_login.allow", {"row_id": asked["id"]})
+
+    [listed] = rpc.call("saved_login.list", {"session_id": session})["rows"]
+    assert listed["state"] == "ended"
+    assert not [r for r in fake_cloud_computer.requests if r.path == "/browser/fill-private"]

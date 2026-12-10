@@ -262,8 +262,17 @@ def test_a_chat_waiting_on_the_user_takes_the_recording_as_their_next_message(
 def test_a_recording_ending_while_atlas_waits_on_its_question_says_so_as_a_message_would(
     rpc: Rpc, fake_openai: FakeOpenAI, fake_cloud_computer: FakeCloudComputer
 ) -> None:
+    from tests.api.widgets import widget_arguments
+    from tests.fakes.fake_openai import ToolCall
+
     session = _begin(rpc, fake_openai)
-    _set_current_task(session, "waiting", "answer")
+    fake_openai.reply(
+        ToolCall(
+            "SendToUser",
+            widget_arguments("Which account?", ["Staging", "Production"]),
+        )
+    )
+    rpc.submit(session, "Wait before we record")
     fake_openai.reply("Watching.")
     _ends_at_its_limit(fake_cloud_computer)
 
@@ -272,6 +281,7 @@ def test_a_recording_ending_while_atlas_waits_on_its_question_says_so_as_a_messa
 
     told = _users_words(fake_openai.requests[-1])[-1]
     assert "they replied in chat instead of answering on the card" in told
+    assert "Which account?" in told
     assert LEARN in told
 
 

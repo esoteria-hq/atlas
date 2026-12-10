@@ -77,7 +77,13 @@ export function useQuestionFiles(
   };
 }
 
-export function QuestionFiles({ files }: { files: QuestionFilesState }) {
+export function QuestionFiles({
+  files,
+  disabled = false,
+}: {
+  files: QuestionFilesState;
+  disabled?: boolean | undefined;
+}) {
   if (files.files.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
@@ -92,7 +98,7 @@ export function QuestionFiles({ files }: { files: QuestionFilesState }) {
             size="sm"
             variant="ghost"
             aria-label={`Remove ${file.name}`}
-            disabled={files.busy || !file.id}
+            disabled={disabled || files.busy || !file.id}
             onClick={() => void files.remove(file)}
           >
             Remove
@@ -103,7 +109,13 @@ export function QuestionFiles({ files }: { files: QuestionFilesState }) {
   );
 }
 
-export function AttachKey({ files }: { files: QuestionFilesState }) {
+export function AttachKey({
+  files,
+  disabled = false,
+}: {
+  files: QuestionFilesState;
+  disabled?: boolean | undefined;
+}) {
   return (
     <label
       title="Attach files"
@@ -115,7 +127,7 @@ export function AttachKey({ files }: { files: QuestionFilesState }) {
         multiple
         className="sr-only"
         aria-label="Files for this question"
-        disabled={files.busy || !files.ready}
+        disabled={disabled || files.busy || !files.ready}
         onChange={(event) => {
           const picked = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";

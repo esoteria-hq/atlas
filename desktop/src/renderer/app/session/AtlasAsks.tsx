@@ -26,6 +26,7 @@ const NOT_TAKEN = {
 
 interface DismissedAsk {
   key: string;
+  sessionId: string | null;
   task: TaskView;
   under: string | null;
 }
@@ -71,7 +72,11 @@ function useAnswered(sessionId: string | null): readonly ChatQuestionAnswer[] {
 }
 
 const answeredNow = (task: TaskView, answered: readonly ChatQuestionAnswer[]) =>
-  answered.some((each) => each.task_id === task.id && each.answered_at >= task.updated_at);
+  task.optional_question_id
+    ? answered.some(
+        (each) => each.task_id === task.id && each.question_id === task.optional_question_id,
+      )
+    : answered.some((each) => each.task_id === task.id && each.answered_at >= task.updated_at);
 
 const askOf = (task: TaskView) => `${task.id}:${task.optional_question_id ?? task.updated_at}`;
 
@@ -95,22 +100,30 @@ export function AtlasAsks({
   const $dismissed = useDismissed();
   const dismissed = useStore($dismissed);
   const answered = useAnswered(sessionId);
-  const waiting = (read.data?.tasks ?? [])
-    .filter((task) => (optional ? !!task.optional_question_id : waitsOnAnswer(task)))
-    .filter((task) => !running || !!task.optional_question_id)
+  const allVisible = (read.data?.tasks ?? [])
+    .filter((task) => (waitsOnAnswer(task) && !running) || !!task.optional_question_id)
     .filter((task) => !dismissed.some((each) => each.key === askOf(task)))
     .filter((task) => !answeredNow(task, answered));
+  const waiting = allVisible.filter((task) =>
+    optional ? !!task.optional_question_id : waitsOnAnswer(task) && !running,
+  );
+  const totalWaiting = allVisible.reduce(
+    (sum, task) =>
+      sum + (waitsOnAnswer(task) && !running ? 1 : 0) + (task.optional_question_id ? 1 : 0),
+    0,
+  );
   if (waiting.length === 0) return null;
   return (
     <>
       {waiting.map((task) => (
         <TaskAsks
           key={askOf(task)}
+          sessionId={sessionId}
           task={task}
           canSend={canSend}
           refresh={() => void read.refetch()}
-          takesWords={waiting.length === 1}
-          onDismissed={() => dismiss($dismissed, { key: askOf(task), task, under })}
+          takesWords={totalWaiting === 1}
+          onDismissed={() => dismiss($dismissed, { key: askOf(task), sessionId, task, under })}
         />
       ))}
     </>
@@ -141,7 +154,7 @@ export function SettledAsks({
   );
   const dismissed = useStore(useDismissed()).filter(
     (ask) =>
-      ask.task.session_id === sessionId &&
+      ask.sessionId === sessionId &&
       (ask.under !== null && replies.some((reply) => reply.id === ask.under) ? ask.under : home) ===
         replyId,
   );
@@ -155,19 +168,27 @@ export function SettledAsks({
         />
       ))}
       {dismissed.map((ask) => (
-        <QuestionCard key={ask.key} task={ask.task} answer={async () => false} settled />
+        <QuestionCard
+          key={ask.key}
+          task={ask.task}
+          chatSessionId={sessionId}
+          answer={async () => false}
+          settled
+        />
       ))}
     </>
   );
 }
 
 function TaskAsks({
+  sessionId,
   task,
   canSend,
   refresh,
   takesWords,
   onDismissed,
 }: {
+  sessionId: string | null;
   task: TaskView;
   canSend: boolean;
   refresh: () => void;
@@ -194,7 +215,7 @@ function TaskAsks({
         .then(answerOf),
     );
     const taken = sent.ok && sent.value.accepted;
-    if (taken) refreshQuestionAnswer(engine, task.session_id, task.id);
+    if (taken) refreshQuestionAnswer(engine, sessionId ?? task.session_id, task.id);
     else setProblem(sent.ok ? COULD_NOT : failureWords(sent.error, COULD_NOT));
     refresh();
     return taken;
@@ -233,6 +254,7 @@ function TaskAsks({
   return (
     <QuestionCard
       task={task}
+      chatSessionId={sessionId}
       answer={answer}
       canSend={canSend}
       takesWords={takesWords}

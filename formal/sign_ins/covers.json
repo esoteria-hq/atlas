@@ -1,5 +1,5 @@
 {
-  "sync": "c509e5d24697f7db25ab88e2336d2a2da87db744",
+  "sync": "d6def34929e00d37209f20ba871e9d43b697b090",
   "skill": "formal-sign-ins",
   "covers": {
     "atlas/api/secure_forms.py": {
@@ -19,7 +19,7 @@
       "_carry_on": "2dc364e9e22474a3"
     },
     "atlas/api/sign_in_answers.py": {
-      "*": "21742ad0759cc0cc"
+      "*": "1725c117be29609a"
     },
     "atlas/approvals/secure_form_fills.py": {
       "fill": "fa402d01ea2f8e59",
@@ -48,9 +48,9 @@
       "handed_back": "5f553cceb53149f4"
     },
     "atlas/api/connect_cards.py": {
-      "not_now": "5d3fe4d1cd722a26",
-      "carry_on_connected": "3091dd84df9f172d",
-      "reply": "6e28ebbbe800dcfb",
+      "not_now": "6df2dae11581f811",
+      "carry_on_connected": "2fe5858b40bd342f",
+      "reply": "8f420bb9a194472a",
       "_once_done": "2e6a4289044e4434",
       "_resume": "ebb8a2e28cede40c"
     },
@@ -59,7 +59,7 @@
       "current_request": "e5797447ec581e21"
     },
     "atlas/api/task_admission.py": {
-      "take_in_message": "00db3fae9798f5a2",
+      "take_in_message": "cbd862af645ffa63",
       "resume_answer": "7967ff2c93a78d51",
       "resume_with_message": "0b7d3e618d407348"
     },

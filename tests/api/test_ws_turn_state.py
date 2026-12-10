@@ -226,3 +226,40 @@ def test_a_window_that_opens_a_chat_hears_its_turn(fake_openai: FakeOpenAI, chat
     chat.call("session.resume", {"session_id": session})
 
     assert _turns(_until(chat, session, IDLE_ANSWERED)) == [IDLE_ANSWERED]
+
+
+def test_stopping_a_turn_waiting_on_a_non_kept_card_dismisses_it_and_ends_stopped(
+    fake_openai: FakeOpenAI, chat: Rpc
+) -> None:
+    routine = {
+        "action": "create",
+        "name": "Acme pricing watch",
+        "prompt": "Check Acme's pricing page for changes",
+        "schedule": "0 9 * * 1",
+    }
+    reason = "This sets up recurring work the user never asked for."
+    review(fake_openai, blocked(reason, "Let Atlas set up its own work"))
+    fake_openai.reply(ToolCall("UpdateRoutine", routine, call_id="call-1"))
+    fake_openai.reply(
+        ToolCall(
+            "UpdateRoutine",
+            {**routine, "request_approval": True, "block_reason": reason},
+            call_id="call-2",
+        )
+    )
+    fake_openai.reply(_send("It waits for your Allow."))
+    session = chat.call("session.create")["session_id"]
+    events = chat.submit(session, "Keep an eye on Acme's pricing")
+    [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
+    _until(chat, session, {"state": "waiting", "on": "card"}, _said(events, session))
+
+    answer = chat.call("session.interrupt", {"session_id": session})
+
+    assert answer == {"status": "interrupted"}
+    _until(chat, session, {"state": "idle", "ended": "stopped"})
+    [listed] = [
+        each
+        for each in chat.call("approval.list", {"include_recent": True})["cards"]
+        if each["id"] == card["id"]
+    ]
+    assert listed["status"] == "dismissed"

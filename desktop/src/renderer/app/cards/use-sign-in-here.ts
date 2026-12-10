@@ -6,8 +6,13 @@ import { useState } from "react";
 import { reason } from "../../api";
 import {
   type Connector,
+  type ConnectorSignInProblem,
   CONNECTORS_KEY,
+  type PastedKeys,
   SignInNotConnected,
+  connectorId,
+  needsYou,
+  signsInNow,
   useConnectors,
 } from "../../api/connectors";
 import { clearAccountCache } from "../../api/engine-account";
@@ -26,23 +31,37 @@ export function useSignInHere(connector: string, name: string) {
   const queries = useQueryClient();
   const connectors = useConnectors();
   const account = useAccountView().data;
-  const { waiting, wait } = useSignInWait();
+  const { stage, waiting, wait } = useSignInWait();
   const [asking, setAsking] = useState(false);
-  const tile = connectors.data?.connectors.find((c) => c.id === connector);
+  const [signInProblem, setSignInProblem] = useState<ConnectorSignInProblem | null>(null);
+  const [keyFallback, setKeyFallback] = useState<{ message: string; keys: PastedKeys } | null>(
+    null,
+  );
+  const tiles = connectors.data?.connectors ?? [];
+  const tile =
+    tiles.find((c) => c.id === connector) ??
+    tiles.find((c) => connectorId(c) === connector && needsYou(c)) ??
+    tiles.find((c) => connectorId(c) === connector);
   const shelf = connectors.data?.shelves.find((each) => each.id === tile?.shelf)?.name;
   const how = tile?.connect;
   const plain =
-    how?.kind === "signIn" && !how.fields?.length && !how.beforehand && !how.adminInvite;
+    how?.kind === "signIn" &&
+    signsInNow(how.ownApp ?? null) &&
+    !how.fields?.length &&
+    !how.beforehand &&
+    !how.adminInvite;
   const reread = () => {
     clearAccountCache(engine);
     for (const queryKey of [CONNECTORS_KEY, MAIL_ACCOUNT_KEY])
       void queries.invalidateQueries({ queryKey });
   };
   const notice = tile && noticeOf(tile) ? tile : null;
-  const go = (to: Connector) =>
+  const go = (to: Connector) => {
+    setSignInProblem(null);
+    setKeyFallback(null);
+    const as = needsYou(to) ? undefined : loginHint({ connector, account });
     wait(
-      (signal) =>
-        connectorsApi.signInTo(to.id, signal, undefined, loginHint({ connector, account })),
+      (signal, shown) => connectorsApi.signInTo(to.id, signal, undefined, as, shown),
       reread,
       (gaveUp, error) => {
         reread();
@@ -50,19 +69,28 @@ export function useSignInHere(connector: string, name: string) {
           toast(
             `Atlas stopped waiting for that sign-in. Nothing changed; press Connect to try again.`,
           );
-        else if (!(error instanceof SignInNotConnected))
-          toast(`Atlas couldn't start connecting ${name}. ${reason(error)}`);
+        else if (error instanceof SignInNotConnected)
+          setSignInProblem({ text: error.message, adminLink: null });
+        else if (to.connect?.kind === "signIn" && to.connect.orKey)
+          setKeyFallback({ message: reason(error), keys: to.connect.orKey.keys });
+        else toast(`Atlas couldn't start connecting ${name}. ${reason(error)}`);
       },
     );
+  };
   const start = (): boolean => {
     if (!tile || !plain) return false;
     if (notice) setAsking(true);
     else go(tile);
     return true;
   };
+  const reopen = () => {
+    if (tile && plain) go(tile);
+  };
   return {
     start,
+    reopen,
     here: !!tile && plain,
+    loading: connectors.isPending,
     asking: asking ? notice : null,
     agree: () => {
       setAsking(false);
@@ -70,6 +98,9 @@ export function useSignInHere(connector: string, name: string) {
     },
     back: () => setAsking(false),
     waiting,
+    code: stage.kind === "code" ? stage.code : null,
+    problem: waiting ? null : (tile?.issue?.signInProblem ?? signInProblem),
+    keyFallback,
     hint: how?.kind === "signIn" ? (how.hint ?? null) : null,
     about: [shelf, tile?.reads].filter(Boolean).join(" · "),
   };

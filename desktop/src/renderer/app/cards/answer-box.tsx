@@ -38,7 +38,7 @@ export function AnswerBox({
         aria-label={label}
         placeholder={label}
         onKeyDown={(event) => {
-          if (event.key !== "Enter" || !onEnter) return;
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || !onEnter) return;
           event.preventDefault();
           onEnter();
         }}
