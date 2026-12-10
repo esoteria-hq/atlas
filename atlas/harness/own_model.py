@@ -128,20 +128,17 @@ class OwnModel:
         clock: Callable[[], datetime],
         *,
         atlas_key: bool,
-        background: bool = False,
-        subagent: bool = False,
+        slot: _Slot = "primary",
     ) -> None:
         """`clock` dates the provider's refusal of the key; `atlas_key` says the key file holds
-        Atlas's key for this transport's model (`model_keys.atlas_stands_in`). When `background`
-        is true, prefers a working dedicated background model key if saved; when `subagent` is
-        true, prefers a working provider-mode subagent model if saved; otherwise falls back to the
-        primary model key."""
+        Atlas's key for this transport's model (`model_keys.atlas_stands_in`). `slot` selects
+        whether to prefer a dedicated background or subagent model key before falling back to
+        primary."""
         self._database = database
         self._profile = profile
         self._clock = clock
         self._atlas_key = atlas_key
-        self._background = background
-        self._subagent = subagent
+        self._slot = slot
         self._made: tuple[tuple[_Slot, str, str, float], OwnTransport] | None
         self._made = None
 
@@ -150,14 +147,9 @@ class OwnModel:
         YourKeyNeeded on the own-key Plan when the user's key is missing or refused. With no
         gateway naming a Plan it never raises: sizing a call (`usable_tokens`) goes on with no key
         anywhere, and the call itself says what is missing (`responses_errors.no_key`)."""
-        if self._subagent:
+        if self._slot == "subagent":
             sub = model_keys.saved_subagent(self._database)
-            if (
-                sub is not None
-                and sub.mode == "provider"
-                and sub.refused_at is None
-                and sub.provider is not None
-            ):
+            if sub is not None and sub.mode == "provider" and sub.refused_at is None:
                 made: tuple[_Slot, str, str, float] = (
                     "subagent",
                     sub.provider,
@@ -173,7 +165,7 @@ class OwnModel:
                         )
                 if self._made is not None and self._made[0] == made:
                     return self._made[1]
-        if self._background:
+        if self._slot == "background":
             bg = model_keys.saved_background(self._database)
             if bg is not None and bg.refused_at is None:
                 made = ("background", bg.provider, bg.model, bg.saved_at)
@@ -217,8 +209,9 @@ class OwnModel:
         """`own`'s stream of `request`. A key the provider refuses is kept as refused, so later
         calls wait for a new one, and the user is told in plain words whose key it was."""
         slot: _Slot = self._made[0][0] if self._made else "primary"
-        saved: model_keys.OwnKey | model_keys.SubagentModel | None = (
-            model_keys.saved_subagent(self._database)
+        sub = model_keys.saved_subagent(self._database) if slot == "subagent" else None
+        saved: model_keys.OwnKey | model_keys.SubagentProvider | None = (
+            (sub if sub is not None and sub.mode == "provider" else None)
             if slot == "subagent"
             else model_keys.saved_background(self._database)
             if slot == "background"
@@ -228,11 +221,7 @@ class OwnModel:
             async for part in own.stream(request, heard=heard):
                 yield part
         except ModelNotSetUp as error:
-            if (
-                saved is None
-                or saved.provider is None
-                or (chosen := provider(saved.provider)) is None
-            ):
+            if saved is None or (chosen := provider(saved.provider)) is None:
                 raise
             if error.status in REFUSED:
                 mark_refused = (

@@ -6,9 +6,6 @@ import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, cast
 
-if TYPE_CHECKING:
-    from atlas.store.model_keys import OpenedKey
-
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pydantic import SecretStr
@@ -17,6 +14,9 @@ from atlas.credential_values import remember
 from atlas.model_providers import PROVIDERS, ProviderName, ServerModel, provider
 from atlas.store.db import transaction
 from atlas.store.vault import sealing_key
+
+if TYPE_CHECKING:
+    from atlas.store.model_keys import OpenedKey
 
 type SubagentModelMode = Literal["subscription", "provider"]
 type SubscriptionName = Literal["claude", "chatgpt"]
@@ -29,18 +29,42 @@ _NONCE = 12
 
 
 @dataclass(frozen=True)
-class SubagentModel:
-    """Dedicated model configured for interactive subagents. Never the key."""
+class SubagentSubscription:
+    """Dedicated model running on the user's active Claude or ChatGPT subscription."""
 
-    mode: SubagentModelMode
+    subscription: SubscriptionName
     model: str
     saved_at: float
-    subscription: SubscriptionName | None = None
-    provider: ProviderName | None = None
+    effort: ReasoningEffort | None = None
+    mode: Literal["subscription"] = "subscription"
+
+
+@dataclass(frozen=True)
+class SubagentProvider:
+    """Dedicated API provider or local model server for interactive subagents. Never the key."""
+
+    provider: ProviderName
+    model: str
+    saved_at: float
     refused_at: float | None = None
     refused_said: str | None = None
     server: ServerModel | None = None
     effort: ReasoningEffort | None = None
+    mode: Literal["provider"] = "provider"
+
+
+type SubagentModel = SubagentSubscription | SubagentProvider
+
+
+@dataclass(frozen=True)
+class SubagentProviderSpec:
+    """Validated inputs for saving a provider-mode subagent model."""
+
+    provider: str
+    model: str
+    key: SecretStr
+    effort: str | None = None
+    server: ServerModel | None = None
 
 
 def checked_effort(value: str | None) -> ReasoningEffort | None:
@@ -89,7 +113,7 @@ def save_subagent_subscription(
     *,
     effort: str | None = None,
     now: float,
-) -> SubagentModel:
+) -> SubagentSubscription:
     """Save a dedicated model on the user's Claude or ChatGPT subscription for subagents."""
     clean_model = checked_subscription_model(subscription_name, model)
     clean_effort = checked_effort(effort)
@@ -107,8 +131,7 @@ def save_subagent_subscription(
             " sees = NULL, effort = excluded.effort",
             (subscription_name, clean_model, now, clean_effort),
         )
-    return SubagentModel(
-        mode="subscription",
+    return SubagentSubscription(
         subscription=subscription_name,
         model=clean_model,
         saved_at=now,
@@ -118,19 +141,16 @@ def save_subagent_subscription(
 
 def save_subagent_provider(
     database: sqlite3.Connection,
-    provider_name: str,
-    model: str,
-    key: SecretStr,
+    spec: SubagentProviderSpec,
     *,
-    effort: str | None = None,
     now: float,
-    server: ServerModel | None = None,
-) -> SubagentModel:
+) -> SubagentProvider:
     """Save a dedicated API provider or local model server for interactive subagents."""
     from atlas.store.model_keys import KeyRefused, checked
 
-    chosen, clean_model, clean_key = checked(provider_name, model, key)
-    clean_effort = checked_effort(effort)
+    chosen, clean_model, clean_key = checked(spec.provider, spec.model, spec.key)
+    clean_effort = checked_effort(spec.effort)
+    server = spec.server
     if chosen.base_url is None and server is None:
         raise KeyRefused(
             "Type the address of your model server, such as http://localhost:11434 for Ollama."
@@ -163,8 +183,7 @@ def save_subagent_provider(
             ),
         )
     remember(plain)
-    return SubagentModel(
-        mode="provider",
+    return SubagentProvider(
         provider=chosen.name,
         model=clean_model,
         saved_at=now,
@@ -173,46 +192,53 @@ def save_subagent_provider(
     )
 
 
-def saved_subagent(database: sqlite3.Connection) -> SubagentModel | None:
-    """The dedicated subagent model configured in Settings, or None."""
+def _provider_from_row(
+    row: tuple[object, ...], effort_val: ReasoningEffort | None
+) -> SubagentProvider | None:
     from atlas.store.model_keys import takes
 
+    if row[2] is None:
+        return None
+    chosen = provider(str(row[2]))
+    if chosen is None or not takes(chosen) or (chosen.base_url is None and row[7] is None):
+        return None
+    server = (
+        None
+        if row[7] is None
+        else ServerModel(str(row[7]), int(cast(int, row[8])), bool(row[9]), bool(row[10]))
+    )
+    return SubagentProvider(
+        provider=chosen.name,
+        model=str(row[3]),
+        saved_at=float(cast(float, row[4])),
+        refused_at=cast(float | None, row[5]),
+        refused_said=cast(str | None, row[6]),
+        server=server,
+        effort=effort_val,
+    )
+
+
+def saved_subagent(database: sqlite3.Connection) -> SubagentModel | None:
+    """The dedicated subagent model configured in Settings, or None."""
     row = database.execute(
         "SELECT mode, subscription, provider, model, saved_at, refused_at, refused_said,"
         " address, window_tokens, acts, sees, effort FROM subagent_model"
     ).fetchone()
     if row is None:
         return None
-    mode = row[0]
     effort_val = cast(ReasoningEffort, row[11]) if row[11] in EFFORTS else None
-    if mode == "subscription":
+    if row[0] == "subscription":
         if row[1] not in ("claude", "chatgpt"):
             return None
-        return SubagentModel(
-            mode="subscription",
+        return SubagentSubscription(
             subscription=cast(SubscriptionName, row[1]),
             model=str(row[3]),
             saved_at=float(row[4]),
             effort=effort_val,
         )
-    if mode != "provider" or row[2] is None:
+    if row[0] != "provider":
         return None
-    chosen = provider(str(row[2]))
-    if chosen is None or not takes(chosen):
-        return None
-    if chosen.base_url is None and row[7] is None:
-        return None
-    server = None if row[7] is None else ServerModel(row[7], row[8], bool(row[9]), bool(row[10]))
-    return SubagentModel(
-        mode="provider",
-        provider=chosen.name,
-        model=str(row[3]),
-        saved_at=float(row[4]),
-        refused_at=row[5],
-        refused_said=row[6],
-        server=server,
-        effort=effort_val,
-    )
+    return _provider_from_row(row, effort_val)
 
 
 def has_working_subagent_provider(database: sqlite3.Connection) -> bool:
@@ -225,7 +251,7 @@ def opened_subagent(database: sqlite3.Connection) -> "OpenedKey | None":
     from atlas.store.model_keys import OpenedKey, OwnKey
 
     sub = saved_subagent(database)
-    if sub is None or sub.mode != "provider" or sub.provider is None:
+    if sub is None or sub.mode != "provider":
         return None
     row = database.execute("SELECT sealed FROM subagent_model").fetchone()
     if row is None or row[0] is None:

@@ -9224,14 +9224,27 @@ export interface BackgroundModelView {
   notes: string[];
 }
 
+/** Interactive subagents inherit the active primary model. */
+export interface SubagentInheritView {
+  mode: "inherit";
+}
+
+/** Interactive subagents run a dedicated model on the active Claude or ChatGPT subscription. */
+export interface SubagentSubscriptionView {
+  mode: "subscription";
+  subscription: SubscriptionName;
+  model: string;
+  saved_at: number;
+  effort: ReasoningEffort;
+}
+
 /**
- * A dedicated model saved for interactive subagents: either a faster model on the active
- * Claude or ChatGPT subscription, or any API provider or local model server. Never the key.
+ * Interactive subagents run on a dedicated API provider or local model server. Never the
+ * key.
  */
-export interface SubagentModelView {
-  mode: SubagentModelMode;
-  subscription?: SubscriptionName | null;
-  provider?: ModelProviderName | null;
+export interface SubagentProviderView {
+  mode: "provider";
+  provider: ModelProviderName;
   model: string;
   saved_at: number;
   refused?: string | null;
@@ -9239,6 +9252,9 @@ export interface SubagentModelView {
   notes?: string[];
   effort: ReasoningEffort;
 }
+
+export type SubagentModelView =
+  SubagentInheritView | SubagentSubscriptionView | SubagentProviderView;
 
 export type RecipientName =
   | "openai"
@@ -9289,7 +9305,7 @@ export interface ModelKeyView {
   providers: ModelProviderView[];
   subscription: SubscriptionView | null;
   background?: BackgroundModelView | null;
-  subagent?: SubagentModelView | null;
+  subagent?: SubagentModelView;
   effort: ReasoningEffort;
   /**
    * Every company that can get what Atlas reads, the AI it runs on first; none runs Atlas while it

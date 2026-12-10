@@ -109,7 +109,6 @@ def recipients(
     if (
         (sub := model_keys.saved_subagent(database)) is not None
         and sub.mode == "provider"
-        and sub.provider is not None
         and sub.refused_at is None
     ):
         add(sub.provider, HELPERS)

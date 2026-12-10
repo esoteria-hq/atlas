@@ -35,6 +35,15 @@ from atlas.store.subagent_models import (
     SubagentModelMode as SubagentModelMode,
 )
 from atlas.store.subagent_models import (
+    SubagentProvider as SubagentProvider,
+)
+from atlas.store.subagent_models import (
+    SubagentProviderSpec as SubagentProviderSpec,
+)
+from atlas.store.subagent_models import (
+    SubagentSubscription as SubagentSubscription,
+)
+from atlas.store.subagent_models import (
     checked_effort as checked_effort,
 )
 from atlas.store.subagent_models import (

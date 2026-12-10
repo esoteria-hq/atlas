@@ -189,8 +189,7 @@ class OpenAITransport:
                 profile,
                 clock,
                 atlas_key=self.atlas_key,
-                background=background,
-                subagent=subagent,
+                slot="subagent" if subagent else ("background" if background else "primary"),
             )
         )
         self._profile = profile

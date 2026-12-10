@@ -52,14 +52,9 @@ def test_claude_subscription_subagent_saves_appears_in_get_and_rejects_non_claud
         "model_key.save_subagent",
         {"mode": "subscription", "model": "claude-haiku-5-5"},
     )
-    assert saved["subagent"] is not None
     assert saved["subagent"]["mode"] == "subscription"
     assert saved["subagent"]["subscription"] == "claude"
-    assert saved["subagent"]["provider"] is None
     assert saved["subagent"]["model"] == "claude-haiku-5-5"
-    assert saved["subagent"]["refused"] is None
-    assert saved["subagent"]["address"] is None
-    assert saved["subagent"]["notes"] == []
     assert saved["subagent"]["effort"] == "low"
 
     fetched = rpc.call("model_key.get", {})
@@ -103,7 +98,6 @@ def test_chatgpt_subscription_subagent_saves_openai_models_and_rejects_claude_mo
     )
     assert saved["subagent"]["mode"] == "subscription"
     assert saved["subagent"]["subscription"] == "chatgpt"
-    assert saved["subagent"]["provider"] is None
     assert saved["subagent"]["model"] == "gpt-5.6-luna"
     assert saved["subagent"]["effort"] == "low"
 
@@ -123,7 +117,7 @@ def test_subscription_mode_rejected_without_active_subscription(rpc: Rpc) -> Non
         )
     assert exc.value.code == RpcErrorCode.INVALID_PARAMS
     assert "Connect a Claude or ChatGPT subscription first" in exc.value.message
-    assert rpc.call("model_key.get", {})["subagent"] is None
+    assert rpc.call("model_key.get", {})["subagent"] == {"mode": "inherit"}
 
 
 def test_provider_mode_requires_provider_name(rpc: Rpc) -> None:
@@ -155,7 +149,6 @@ def test_provider_subagent_reuses_primary_key_without_repasting_and_seals_in_vau
         },
     )
     assert saved["subagent"]["mode"] == "provider"
-    assert saved["subagent"]["subscription"] is None
     assert saved["subagent"]["provider"] == "anthropic"
     assert saved["subagent"]["model"] == "claude-haiku-5-5"
     assert saved["subagent"]["effort"] == "low"
@@ -219,7 +212,7 @@ def test_provider_subagent_on_claude_subscription_reports_recipient_and_removes_
     assert "deepseek" not in {each["name"] for each in refused_view["recipients"]}
 
     removed = rpc.call("model_key.remove_subagent", {})
-    assert removed["subagent"] is None
+    assert removed["subagent"] == {"mode": "inherit"}
     assert removed["use"] == "claude-subscription"
     assert "deepseek" not in {each["name"] for each in removed["recipients"]}
 
@@ -256,5 +249,5 @@ def test_local_model_server_subagent_on_claude_subscription_reports_notes_and_re
     }
 
     removed = rpc.call("model_key.remove_subagent", {})
-    assert removed["subagent"] is None
+    assert removed["subagent"] == {"mode": "inherit"}
     assert "model-server" not in {each["name"] for each in removed["recipients"]}

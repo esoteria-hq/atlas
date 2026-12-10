@@ -9,6 +9,7 @@ comes in only on the user's own save and never goes out; nothing here logs one."
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
@@ -38,7 +39,10 @@ from atlas.api.contracts.model_key import (
     ModelProviderView,
     ModelUse,
     PlanAccountView,
+    SubagentInheritView,
     SubagentModelView,
+    SubagentProviderView,
+    SubagentSubscriptionView,
     SubscriptionProgramView,
     SubscriptionView,
 )
@@ -133,44 +137,44 @@ def _kept_or_keyless(
             subagent=slot == "subagent",
         )
     except KeyRefused:
-        if slot == "subagent":
-            chosen = provider(provider_name)
-            sub = model_keys.saved_subagent(database)
-            own = model_keys.saved(database)
-            has_saved_server = (
-                sub is not None and sub.mode == "provider" and sub.provider == provider_name
-            ) or (own is not None and own.provider == provider_name)
-            if (
-                chosen is not None
-                and chosen.base_url is None
-                and model_keys.takes(chosen)
-                and not has_saved_server
-            ):
+        chosen = provider(provider_name) if slot == "subagent" else None
+        if chosen is not None and chosen.base_url is None and model_keys.takes(chosen):
+            sub, own = model_keys.saved_subagent(database), model_keys.saved(database)
+            saved_sub = sub is not None and sub.mode == "provider" and sub.provider == provider_name
+            if not saved_sub and not (own is not None and own.provider == provider_name):
                 return SecretStr("")
         raise
 
 
+@dataclass(frozen=True)
+class _SaveTarget:
+    provider: ModelProviderName
+    model: str
+    typed: SecretStr | None
+    address: str | None
+
+
 async def _validated_save(
     connection: RpcConnection,
-    provider_name: ModelProviderName,
-    model_name: str,
-    typed: SecretStr | None,
-    address: str | None,
+    target: _SaveTarget,
     *,
     slot: Literal["primary", "background", "subagent"] = "primary",
 ) -> tuple[Provider, str, SecretStr, ServerModel | None]:
+    typed = target.typed
     try:
         if typed is None:
-            typed = _kept_or_keyless(connection.database, provider_name, address, slot=slot)
-        chosen, model, key = model_keys.checked(provider_name, model_name, typed)
+            typed = _kept_or_keyless(
+                connection.database, target.provider, target.address, slot=slot
+            )
+        chosen, model, key = model_keys.checked(target.provider, target.model, typed)
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
     except VaultUnavailable as error:
         raise RpcError(RpcErrorCode.UNAVAILABLE, str(error)) from error
     server: ServerModel | None = None
     if chosen.base_url is None:
-        server = await _checked_server(address or "", model, key)
-    elif address is not None:
+        server = await _checked_server(target.address or "", model, key)
+    elif target.address is not None:
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS,
             f"{chosen.shown} takes no address: Atlas knows where it is.",
@@ -190,7 +194,9 @@ async def save(connection: RpcConnection, params: ModelKeySaveParams) -> ModelKe
     comes on its loop's next pass (`routine_descriptions`), as after a used-up Model allowance is
     lifted."""
     chosen, model, key, server = await _validated_save(
-        connection, params.provider, params.model, params.key, params.address, slot="primary"
+        connection,
+        _SaveTarget(params.provider, params.model, params.key, params.address),
+        slot="primary",
     )
     try:
         model_keys.save(
@@ -214,7 +220,9 @@ async def save_background(connection: RpcConnection, params: ModelKeySaveParams)
     """Check and save a dedicated model for background runs without changing the primary model
     or active subscription."""
     chosen, model, key, server = await _validated_save(
-        connection, params.provider, params.model, params.key, params.address, slot="background"
+        connection,
+        _SaveTarget(params.provider, params.model, params.key, params.address),
+        slot="background",
     )
     try:
         model_keys.save_background(
@@ -270,17 +278,17 @@ async def save_subagent(
     if params.provider is None:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, "Choose a provider for subagents.")
     chosen, model, key, server = await _validated_save(
-        connection, params.provider, params.model, params.key, params.address, slot="subagent"
+        connection,
+        _SaveTarget(params.provider, params.model, params.key, params.address),
+        slot="subagent",
     )
     try:
         model_keys.save_subagent_provider(
             connection.database,
-            chosen.name,
-            model,
-            key,
-            effort=params.effort,
+            model_keys.SubagentProviderSpec(
+                chosen.name, model, key, effort=params.effort, server=server
+            ),
             now=connection.accounts.clock().timestamp(),
-            server=server,
         )
     except KeyRefused as error:
         raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from None
@@ -588,26 +596,19 @@ def _background(database: sqlite3.Connection) -> BackgroundModelView | None:
     )
 
 
-def _subagent(database: sqlite3.Connection) -> SubagentModelView | None:
+def _subagent(database: sqlite3.Connection) -> SubagentModelView:
     sub = model_keys.saved_subagent(database)
     if sub is None:
-        return None
+        return SubagentInheritView()
     if sub.mode == "subscription":
-        return SubagentModelView(
-            mode="subscription",
+        return SubagentSubscriptionView(
             subscription=sub.subscription,
-            provider=None,
             model=sub.model,
             saved_at=sub.saved_at,
-            refused=None,
-            address=None,
-            notes=[],
             effort=sub.effort or "low",
         )
-    chosen = provider(sub.provider) if sub.provider else None
-    return SubagentModelView(
-        mode="provider",
-        subscription=None,
+    chosen = provider(sub.provider)
+    return SubagentProviderView(
         provider=sub.provider,
         model=sub.model,
         saved_at=sub.saved_at,

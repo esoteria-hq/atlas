@@ -187,10 +187,12 @@ def test_claude_subscription_parent_with_provider_subagent_bypasses_subscription
             )
             model_keys.save_subagent_provider(
                 db,
-                "openai",
-                "gpt-5.6-luna",
-                SecretStr("sk-subagent-key-12345678"),
-                effort="low",
+                model_keys.SubagentProviderSpec(
+                    "openai",
+                    "gpt-5.6-luna",
+                    SecretStr("sk-subagent-key-12345678"),
+                    effort="low",
+                ),
                 now=NOW.timestamp(),
             )
 
@@ -252,10 +254,12 @@ def test_own_api_key_primary_routes_subagent_to_cheaper_provider_model(
             )
             model_keys.save_subagent_provider(
                 db,
-                "openai",
-                "gpt-5.6-luna",
-                SecretStr("sk-subagent-key-87654321"),
-                effort="low",
+                model_keys.SubagentProviderSpec(
+                    "openai",
+                    "gpt-5.6-luna",
+                    SecretStr("sk-subagent-key-87654321"),
+                    effort="low",
+                ),
                 now=NOW.timestamp(),
             )
 
@@ -297,11 +301,13 @@ def test_non_vision_local_server_routes_executor_slim_and_falls_back_computer_us
             server = ServerModel("http://127.0.0.1:11434/v1", window=131_072, acts=True, sees=False)
             model_keys.save_subagent_provider(
                 db,
-                "model-server",
-                "qwen3:8b",
-                SecretStr(""),
+                model_keys.SubagentProviderSpec(
+                    "model-server",
+                    "qwen3:8b",
+                    SecretStr(""),
+                    server=server,
+                ),
                 now=NOW.timestamp(),
-                server=server,
             )
 
         fake_openai.reply(ToolCall("Task", RESEARCH, "call_exec"), when=_openai_parent)
@@ -393,9 +399,11 @@ def test_subagent_provider_401_records_refusal_without_refusing_primary_key(
             )
             model_keys.save_subagent_provider(
                 db,
-                "openai",
-                "gpt-5.6-luna",
-                SecretStr("sk-bad-subagent-12345678"),
+                model_keys.SubagentProviderSpec(
+                    "openai",
+                    "gpt-5.6-luna",
+                    SecretStr("sk-bad-subagent-12345678"),
+                ),
                 now=NOW.timestamp(),
             )
 
@@ -411,7 +419,7 @@ def test_subagent_provider_401_records_refusal_without_refusing_primary_key(
         with closing(connect()) as db:
             sub = model_keys.saved_subagent(db)
             primary = model_keys.saved(db)
-            assert sub is not None and sub.refused_at is not None
+            assert sub is not None and sub.mode == "provider" and sub.refused_at is not None
             assert primary is not None and primary.refused_at is None
             assert model_keys.has_working_subagent_provider(db) is False
     finally:

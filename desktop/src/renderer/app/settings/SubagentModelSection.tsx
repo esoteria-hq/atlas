@@ -95,7 +95,7 @@ export function SubagentModelSection({
   const computer = useEngineComputer();
   const queries = useQueryClient();
   const offline = useOffline();
-  const sub = shown.subagent ?? null;
+  const sub = shown.subagent && shown.subagent.mode !== "inherit" ? shown.subagent : null;
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const subProvider =
@@ -193,7 +193,7 @@ function SubagentForm({
   const engine = useEngine();
   const queries = useQueryClient();
   const offline = useOffline();
-  const sub = shown.subagent ?? null;
+  const sub = shown.subagent && shown.subagent.mode !== "inherit" ? shown.subagent : null;
   const activeSub = shown.subscription;
   const initialMode: SubagentModelMode =
     sub?.mode === "provider" ? "provider" : activeSub ? "subscription" : "provider";

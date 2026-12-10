@@ -184,7 +184,7 @@ export class FakeModelKey {
       notes: [],
       providers: PROVIDERS,
       subscription: null,
-      subagent: null,
+      subagent: { mode: "inherit" },
       effort: this.effort,
       recipients: waits ? [] : recipientsOf("deepseek"),
     };
@@ -303,8 +303,8 @@ export class FakeModelKey {
         subscription: keep_subscription ? this.view.subscription : null,
         subagent:
           !keep_subscription && this.view.subagent?.mode === "subscription"
-            ? null
-            : (this.view.subagent ?? null),
+            ? { mode: "inherit" }
+            : (this.view.subagent ?? { mode: "inherit" }),
         recipients:
           keep_subscription && this.view.subscription
             ? this.view.recipients
@@ -408,12 +408,8 @@ export class FakeModelKey {
           subagent: {
             mode: "subscription",
             subscription: subName,
-            provider: null,
             model: cleanModel,
             saved_at: NOW,
-            refused: null,
-            address: null,
-            notes: [],
             effort: cleanEffort,
           },
         };
@@ -467,7 +463,6 @@ export class FakeModelKey {
           ...this.view,
           subagent: {
             mode: "provider",
-            subscription: null,
             provider,
             model: cleanModel,
             saved_at: NOW,
@@ -499,7 +494,6 @@ export class FakeModelKey {
         ...this.view,
         subagent: {
           mode: "provider",
-          subscription: null,
           provider,
           model: cleanModel,
           saved_at: NOW,
@@ -513,7 +507,7 @@ export class FakeModelKey {
     },
     "model_key.remove_subagent": (_, { answer }) => {
       this.subagentSaved = null;
-      this.view = { ...this.view, subagent: null };
+      this.view = { ...this.view, subagent: { mode: "inherit" } };
       answer(structuredClone(this.view));
     },
     "model_key.test": ({ provider, key }, { answer }) => {
@@ -540,7 +534,7 @@ export class FakeModelKey {
       this.saved = null;
       const on = this.view.subscription?.name;
       const background = this.view.background ?? null;
-      const subagent = this.view.subagent ?? null;
+      const subagent = this.view.subagent ?? { mode: "inherit" };
       this.view = { ...this.atlasKey(), background, subagent, ...(on && this.onSubscription(on)) };
       answer(structuredClone(this.view));
     },
@@ -561,8 +555,8 @@ export class FakeModelKey {
       this.signIn = from;
       const keptSubagent =
         this.view.subagent?.mode === "subscription" && this.view.subagent.subscription !== name
-          ? null
-          : (this.view.subagent ?? null);
+          ? { mode: "inherit" as const }
+          : (this.view.subagent ?? { mode: "inherit" as const });
       this.view = {
         ...this.view,
         ...this.onSubscription(name, model ?? null),
@@ -606,7 +600,9 @@ export class FakeModelKey {
       this.signIn = "program";
       const background = this.view.background ?? null;
       const keptSubagent =
-        this.view.subagent?.mode === "subscription" ? null : (this.view.subagent ?? null);
+        this.view.subagent?.mode === "subscription"
+          ? { mode: "inherit" as const }
+          : (this.view.subagent ?? { mode: "inherit" as const });
       this.view =
         this.saved !== null
           ? {

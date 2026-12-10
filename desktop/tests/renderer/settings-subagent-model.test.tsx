@@ -183,7 +183,7 @@ describe("Settings › Models › Language › Subagents", () => {
 
     await user.click(subagents.getByRole("button", { name: "Reset" }));
     expect(await subagents.findByText("Same as active model")).toBeVisible();
-    expect(engine.modelKey.view.subagent).toBeNull();
+    expect(engine.modelKey.view.subagent).toEqual({ mode: "inherit" });
   });
 
   it("supports a local model server with detected quick-pick and renders server notes", async () => {

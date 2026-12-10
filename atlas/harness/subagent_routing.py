@@ -24,10 +24,12 @@ def _active_subagent_model(
     if task.parent_id is None or not started_by_user or model != default_model:
         return None
     sub = model_keys.saved_subagent(database)
-    if sub is None or sub.refused_at is not None:
+    if sub is None:
         return None
     if sub.mode == "subscription":
         return sub if subscription_choice.chosen(database) == sub.subscription else None
+    if sub.refused_at is not None:
+        return None
     if task.subagent_type == "computerUse" and sub.server is not None and not sub.server.sees:
         return None
     return sub

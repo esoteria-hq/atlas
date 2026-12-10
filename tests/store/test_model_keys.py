@@ -378,7 +378,9 @@ def test_subagent_provider_seals_key_reuses_primary_key_and_removes(
     assert reused.get_secret_value() == CLAUDE.get_secret_value()
 
     saved = model_keys.save_subagent_provider(
-        database, "anthropic", "claude-haiku-5-5", reused, effort="low", now=NOW + 1
+        database,
+        model_keys.SubagentProviderSpec("anthropic", "claude-haiku-5-5", reused, effort="low"),
+        now=NOW + 1,
     )
     assert saved.mode == "provider"
     assert saved.provider == "anthropic"

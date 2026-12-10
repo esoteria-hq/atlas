@@ -110,21 +110,46 @@ class BackgroundModelView(BaseModel):
     notes: list[str]
 
 
-class SubagentModelView(BaseModel):
-    """A dedicated model saved for interactive subagents: either a faster model on the active
-    Claude or ChatGPT subscription, or any API provider or local model server. Never the key."""
+class SubagentInheritView(BaseModel):
+    """Interactive subagents inherit the active primary model."""
 
     model_config = ConfigDict(extra="forbid")
 
-    mode: SubagentModelMode
-    subscription: SubscriptionName | None = None
-    provider: ModelProviderName | None = None
+    mode: Literal["inherit"] = "inherit"
+
+
+class SubagentSubscriptionView(BaseModel):
+    """Interactive subagents run a dedicated model on the active Claude or ChatGPT subscription."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["subscription"] = "subscription"
+    subscription: SubscriptionName
+    model: str
+    saved_at: float
+    effort: ReasoningEffort = "low"
+
+
+class SubagentProviderView(BaseModel):
+    """Interactive subagents run on a dedicated API provider or local model server. Never the
+    key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["provider"] = "provider"
+    provider: ModelProviderName
     model: str
     saved_at: float
     refused: str | None = None
     address: str | None = None
     notes: list[str] = Field(default_factory=list)
     effort: ReasoningEffort = "low"
+
+
+type SubagentModelView = Annotated[
+    SubagentInheritView | SubagentSubscriptionView | SubagentProviderView,
+    Field(discriminator="mode"),
+]
 
 
 # Each company that can get some of what Atlas reads: a model provider, or a service the engine
@@ -181,7 +206,7 @@ class ModelKeyView(BaseModel):
     providers: list[ModelProviderView]
     subscription: SubscriptionView | None
     background: BackgroundModelView | None = None
-    subagent: SubagentModelView | None = None
+    subagent: SubagentModelView = Field(default_factory=SubagentInheritView)
     effort: ReasoningEffort = "high"
     recipients: list[DataRecipient] = Field(
         description="Every company that can get what Atlas reads, the AI it runs on first; none"

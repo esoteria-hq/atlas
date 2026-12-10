@@ -160,7 +160,7 @@ async def claude_turns(
         )
         for taken in await take_corrections(run, cut=None):
             yield taken
-        conversation_notes.write(run, False)
+        conversation_notes.write(run, grace=False)
         spent = (left := _steps_left(run)) <= 0
         if not spent:
             turn = _Turn(run, offered, total, claude, left)
@@ -346,7 +346,7 @@ class _Turn:
         taken = await take_corrections(self._run, cut=None)
         if not taken:
             return [], None
-        conversation_notes.write(self._run, False)
+        conversation_notes.write(self._run, grace=False)
         after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
         return taken, follow_up(after[before:])
 
@@ -558,7 +558,7 @@ class _Turn:
             run.delegate_note = ""
             after_step.nudge(run, [asked.call.name], started=started)
             self._nudged_message_id = self._message_id
-        conversation_notes.write(run, False)
+        conversation_notes.write(run, grace=False)
         run.delegate_note = ""
         asked.answer.set_result(self._result(asked.call))
         return []
