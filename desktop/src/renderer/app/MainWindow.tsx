@@ -34,7 +34,6 @@ import { useLongFrames } from "../lib/use-long-frames";
 import { usePrefetchThisDevice } from "../lib/this-device";
 import { useTellOpenChat } from "../lib/use-tell-open-chat";
 import { landingPlace } from "./onboarding/landing";
-import { EngineUpdateHold } from "./first-launch";
 import "./main-window.css";
 import { type Decide, DecideContext, type FetchPicture, PictureContext } from "./approvals";
 import { ApprovalsContext, createApprovals } from "../store/approvals";
@@ -45,6 +44,7 @@ import type { ApprovalCard, RunStatus } from "../../contract/generated";
 import { EXECUTIONS } from "../api/executions";
 import { answeredNow, ChatContext, type ChatStores } from "./session";
 import { PAGES, TAKEOVERS } from "./shell/nav";
+import { useEngineUpgradeSync } from "./shell/engine-refresh";
 import { ScreenMetaHost } from "./shell/screen-meta";
 import { Shell } from "./shell/Shell";
 import { UpdateRequired } from "./shell/Updates";
@@ -229,6 +229,7 @@ export function MainWindow({
   return (
     <CrashBoundary label="main window">
       <QueryClientProvider client={queries}>
+        <EngineUpgradeSync engine={engine} queries={queries} />
         <NavigatorContext value={navigator}>
           <ReachContext value={reach}>
             <ChatContext value={chatStores}>
@@ -245,14 +246,12 @@ export function MainWindow({
                                   <CanvasHostContext value={canvasHost}>
                                     <ScreenMetaHost>
                                       <UpdateRequired preparing={preparingUpdate}>
-                                        <EngineUpdateHold>
                                           <Shell>
                                             <Suspense fallback={null}>
                                               <Page />
                                             </Suspense>
                                           </Shell>
                                           <NeedsOutside />
-                                        </EngineUpdateHold>
                                       </UpdateRequired>
                                       <KeptCanvasFrames />
                                     </ScreenMetaHost>
@@ -329,6 +328,11 @@ function useMainNavigation(
       stop();
     };
   }, [navigator, reach, launched]);
+}
+
+function EngineUpgradeSync({ engine, queries }: { engine: EngineClient; queries: QueryClient }) {
+  useEngineUpgradeSync(engine, queries);
+  return null;
 }
 
 /** Every view is made once at load, so `createElement` here makes no new component per render. */

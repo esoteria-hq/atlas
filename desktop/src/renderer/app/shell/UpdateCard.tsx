@@ -27,6 +27,8 @@ export function UpdateCard({ card }: { card: Card }) {
     getting: { icon: "download", words: `Getting Atlas ${card.version}` },
     failed: { icon: "alert", words: "The update didn't finish" },
     ready: { icon: "upload", words: `Atlas ${card.version} is ready` },
+    "engine-waiting": { icon: "clock", words: `Finishing Atlas ${card.version}` },
+    "engine-updating": { icon: "reload", words: `Finishing Atlas ${card.version}` },
     arrived: { icon: "check", words: `You're on Atlas ${card.version}` },
   } as const;
   const { icon, words } = heading[card.kind];
@@ -67,19 +69,7 @@ export function UpdateCard({ card }: { card: Card }) {
       </div>
       {card.kind === "getting" && (
         <>
-          <div
-            role="progressbar"
-            aria-label="Update"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={card.progress}
-            className="h-1 overflow-hidden rounded-full bg-paper-3"
-          >
-            <i
-              className="block h-full rounded-full bg-work transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `${card.progress}%` }}
-            />
-          </div>
+          <UpdateProgressBar progress={card.progress} />
           <p className="m-0 text-faint text-ink-3">Keep working. Atlas asks before it restarts.</p>
         </>
       )}
@@ -89,6 +79,17 @@ export function UpdateCard({ card }: { card: Card }) {
           <Button size="sm" variant="quiet" className="self-start" onClick={() => void check()}>
             Retry
           </Button>
+        </>
+      )}
+      {card.kind === "engine-waiting" && (
+        <p className="m-0 text-faint text-ink-3">Waiting until your current work finishes.</p>
+      )}
+      {card.kind === "engine-updating" && (
+        <>
+          <UpdateProgressBar />
+          <p className="m-0 text-faint text-ink-3">
+            {card.step === "service" ? "Restarting engine…" : "Preparing update…"}
+          </p>
         </>
       )}
       {highlight && (
@@ -132,6 +133,30 @@ export function UpdateCard({ card }: { card: Card }) {
         <WhatsNew version={card.version} notes={notes} onClose={() => setReading(false)} />
       )}
     </section>
+  );
+}
+
+function UpdateProgressBar({ progress }: { progress?: number }) {
+  const determinate = progress !== undefined;
+  return (
+    <div
+      role="progressbar"
+      aria-label="Update"
+      aria-valuemin={determinate ? 0 : undefined}
+      aria-valuemax={determinate ? 100 : undefined}
+      aria-valuenow={progress}
+      className="relative h-1 overflow-hidden rounded-full bg-paper-3"
+    >
+      <i
+        className={cn(
+          "block h-full rounded-full bg-work",
+          determinate
+            ? "transition-[width] duration-300 motion-reduce:transition-none"
+            : "absolute inset-y-0 left-0 w-[35%] motion-safe:animate-progress-slide motion-reduce:left-[20%]",
+        )}
+        style={determinate ? { width: `${progress}%` } : undefined}
+      />
+    </div>
   );
 }
 

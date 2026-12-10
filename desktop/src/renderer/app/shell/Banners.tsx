@@ -6,25 +6,64 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useEngine } from "../../api/engine-context";
 import { useAccountView, usePlan } from "../../api/plan";
+import { selfHosting } from "../../api/self-hosting";
 import { MAC_APP_GIVES, macAppToOffer } from "../../components/needs-the-app";
-import { onTheWeb } from "../../lib/platform";
+import { attempt } from "../../lib/attempt";
+import { computerWord, onTheWeb } from "../../lib/platform";
 import { Icon, type IconName } from "../../components/icon";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
 import { useNavigator } from "../../store/nav";
 import { useOutOfReach, useOutOfReachSince, useReach } from "../../store/reach";
+import { ENGINE_UPDATE_KEY, useEngineUpdate } from "../../store/self-hosting";
 import { forgetTyped } from "../../store/sign-out";
 import { useMacAppLineDismissed } from "../../store/dismissed-lines";
+import { updateFailureOf } from "../first-launch";
 import { landingPlace } from "../onboarding/landing";
+import type { EngineUpdate } from "../../../shared/self-hosting";
 import { isPlanVerdict } from "../../../shared/sign-in-verdict";
 
 export function Banners() {
   return (
     <>
+      <EngineUpdateFailedLine />
       <CantStartLine />
       <PaymentLine />
       {onTheWeb() && <MacAppLine />}
     </>
+  );
+}
+
+function EngineUpdateFailedLine() {
+  const update = useEngineUpdate();
+  const computer = computerWord();
+  if (update.phase !== "failed") return null;
+  return (
+    <Banner
+      role="alert"
+      name="Atlas update failed"
+      icon="alert"
+      act={
+        <span className="ml-auto flex flex-none items-center gap-2">
+          <Button
+            size="sm"
+            variant="quiet"
+            onClick={() => void attempt(selfHosting().skipEngineUpdate())}
+          >
+            Not now
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => void attempt(selfHosting().updateEngineAgain())}
+          >
+            Try again
+          </Button>
+        </span>
+      }
+    >
+      {updateFailureOf(update, computer)}
+    </Banner>
   );
 }
 
@@ -42,14 +81,15 @@ function CantStartLine() {
   const reach = useStore(useReach().$reach);
   const lastReached = useOutOfReachSince();
   const out = useOutOfReach();
+  const updating = useEngineUpdate().phase === "running";
   const note = useQuery({
     queryKey: ["engine-cant-start", reach],
     queryFn: () => window.atlas.reach.cantStart().catch(() => null),
-    enabled: out,
+    enabled: out && !updating,
     refetchInterval: CANT_START_EVERY,
     gcTime: 0,
   }).data;
-  if (!out || !note || (lastReached !== null && note.at < lastReached)) return null;
+  if (updating || !out || !note || (lastReached !== null && note.at < lastReached)) return null;
   return (
     <Banner name="Atlas didn't start" icon="alert">
       {note.said}
@@ -113,17 +153,19 @@ function Banner({
   icon,
   act,
   quiet = false,
+  role = "status",
   children,
 }: {
   name: string;
   icon: IconName;
   quiet?: boolean;
+  role?: "status" | "alert";
   act?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div
-      role="status"
+      role={role}
       aria-label={name}
       className={
         quiet
@@ -148,6 +190,7 @@ export function useReachChanges() {
   const engine = useEngine();
   const reaching = useReach();
   const reach = useStore(reaching.$reach);
+  useEngineUpdate();
   const wasOut = useRef(false);
   useEffect(
     () =>
@@ -176,7 +219,9 @@ export function useReachChanges() {
     } else if (isPlanVerdict(reach)) {
       navigator.go("plan");
     } else if (reach === "offline") {
-      wasOut.current = true;
+      if (queries.getQueryData<EngineUpdate>(ENGINE_UPDATE_KEY)?.phase !== "running") {
+        wasOut.current = true;
+      }
     } else if (reach === "open") {
       if (wasOut.current) toast("Atlas is back.", { slot: "atlas-back" });
       void queries.refetchQueries({ predicate: (query) => query.state.status === "error" });

@@ -1,8 +1,11 @@
 // A new Atlas is a card above the account row, not a note in the top bar.
-import { cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { UpdateState } from "../../src/preload/bridge";
+import type { ServerConnection, UpdateState } from "../../src/preload/bridge";
 import type { ReleaseNotes } from "../../src/shared/release-notes";
+import { updateFoot } from "../../src/renderer/app/shell/update-foot";
+import { SHOW_ENGINE_UPDATING_AFTER_MS } from "../../src/renderer/app/shell/use-update";
+import { FakeSelfHosting } from "./fake-self-hosting";
 import { FakeSettings, FakeUpdates, NO_UPDATER } from "./fake-settings";
 import { openMainWindow, railTo } from "./open-main-window";
 
@@ -325,5 +328,185 @@ describe("a screen with no rail", () => {
         "This build cannot start an update from here. Reinstall Atlas to update it.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("updateFoot with a self-hosted engine update", () => {
+  const TOLD = { later: null, arrived: null, arrivalClosed: false };
+  const ARRIVED: UpdateState = {
+    ...NO_UPDATER,
+    checks: true,
+    canUpdate: true,
+    current: "0.4.2",
+    latest: "0.4.2",
+    justUpdated: true,
+    currentNotes: NOTES,
+  };
+
+  it("keeps an active desktop update above any engine update", () => {
+    expect(
+      updateFoot({
+        state: { ...READY, phase: "downloading", progress: 30 },
+        told: TOLD,
+        today: "2026-11-25",
+        folded: false,
+        engine: { phase: "running", to: "0.4.2", step: "service" },
+      }),
+    ).toEqual({ card: { kind: "getting", version: "0.5.0", progress: 30 }, waiting: false });
+  });
+
+  it("shows engine-waiting and holds back arrived while waiting", () => {
+    expect(
+      updateFoot({
+        state: ARRIVED,
+        told: TOLD,
+        today: "2026-11-25",
+        folded: false,
+        engine: { phase: "waiting", to: "0.4.2" },
+      }),
+    ).toEqual({ card: { kind: "engine-waiting", version: "0.4.2" }, waiting: false });
+    expect(
+      updateFoot({
+        state: ARRIVED,
+        told: TOLD,
+        today: "2026-11-25",
+        folded: true,
+        engine: { phase: "waiting", to: "0.4.2" },
+      }),
+    ).toEqual({ card: null, waiting: false });
+  });
+
+  it("hides both engine-updating and arrived during the grace window, then shows engine-updating", () => {
+    expect(
+      updateFoot({
+        state: ARRIVED,
+        told: TOLD,
+        today: "2026-11-25",
+        folded: false,
+        engine: { phase: "running", to: "0.4.2", step: "packages" },
+        showEngineUpdating: false,
+      }),
+    ).toEqual({ card: null, waiting: false });
+    expect(
+      updateFoot({
+        state: ARRIVED,
+        told: TOLD,
+        today: "2026-11-25",
+        folded: false,
+        engine: { phase: "running", to: "0.4.2", step: "service" },
+        showEngineUpdating: true,
+      }),
+    ).toEqual({
+      card: { kind: "engine-updating", version: "0.4.2", step: "service" },
+      waiting: false,
+    });
+  });
+
+  it("suppresses arrived while failed and shows arrived once updated", () => {
+    expect(
+      updateFoot({
+        state: ARRIVED,
+        told: TOLD,
+        today: "2026-11-25",
+        folded: false,
+        engine: { phase: "failed", to: "0.4.2", code: 6 },
+      }),
+    ).toEqual({ card: null, waiting: false });
+    expect(
+      updateFoot({
+        state: ARRIVED,
+        told: TOLD,
+        today: "2026-11-25",
+        folded: false,
+        engine: { phase: "updated", to: "0.4.2" },
+      }),
+    ).toEqual({
+      card: { kind: "arrived", version: "0.4.2", notes: NOTES },
+      waiting: false,
+    });
+  });
+});
+
+describe("engine update cards in the rail", () => {
+  const SELF_HOSTED: ServerConnection = {
+    serverUrl: "http://127.0.0.1:8700",
+    token: "engine-token",
+    selfHosted: true,
+  };
+  const ARRIVED: UpdateState = {
+    ...NO_UPDATER,
+    checks: true,
+    canUpdate: true,
+    current: "0.4.2",
+    latest: "0.4.2",
+    justUpdated: true,
+    currentNotes: NOTES,
+  };
+
+  it("fast (<2s) running -> updated shows no card flash and transitions straight to arrived", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 10, 25, 16, 0));
+    const fake = new FakeSelfHosting();
+    fake.updates({ phase: "running", to: "0.4.2", step: "service" });
+    await openMainWindow({
+      server: SELF_HOSTED,
+      bridge: { ...new FakeUpdates(ARRIVED).bridge, selfHosting: fake.bridge },
+    });
+    await within(rail()).findByRole("button", { name: /account and settings/ });
+
+    await act(() => vi.advanceTimersByTimeAsync(SHOW_ENGINE_UPDATING_AFTER_MS - 500));
+    noCard();
+
+    await act(async () => {
+      fake.updates({ phase: "updated", to: "0.4.2" });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(await card("You're on Atlas 0.4.2")).toBeInTheDocument();
+  });
+
+  it("slow (>2s) running shows Finishing Atlas card with step subline and holds back arrived until updated", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 10, 25, 16, 0));
+    const fake = new FakeSelfHosting();
+    fake.updates({ phase: "running", to: "0.4.2", step: "packages" });
+    await openMainWindow({
+      server: SELF_HOSTED,
+      bridge: { ...new FakeUpdates(ARRIVED).bridge, selfHosting: fake.bridge },
+    });
+    await within(rail()).findByRole("button", { name: /account and settings/ });
+    noCard();
+
+    await act(() => vi.advanceTimersByTimeAsync(SHOW_ENGINE_UPDATING_AFTER_MS + 50));
+    const updatingCard = await card("Finishing Atlas 0.4.2");
+    expect(within(updatingCard).getByRole("progressbar", { name: "Update" })).toBeInTheDocument();
+    expect(within(updatingCard).getByText("Preparing update…")).toBeInTheDocument();
+    expect(within(rail()).queryByRole("region", { name: /You're on/ })).toBeNull();
+
+    await act(async () => {
+      fake.updates({ phase: "running", to: "0.4.2", step: "service" });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(within(updatingCard).getByText("Restarting engine…")).toBeInTheDocument();
+
+    await act(async () => {
+      fake.updates({ phase: "updated", to: "0.4.2" });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(await card("You're on Atlas 0.4.2")).toBeInTheDocument();
+  });
+
+  it("waiting shows Finishing Atlas card with waiting subline and hides when folded", async () => {
+    const fake = new FakeSelfHosting();
+    fake.updates({ phase: "waiting", to: "0.4.2" });
+    const { user } = await openMainWindow({
+      server: SELF_HOSTED,
+      bridge: { ...new FakeUpdates(ARRIVED).bridge, selfHosting: fake.bridge },
+    });
+    const waitingCard = await card("Finishing Atlas 0.4.2");
+    expect(
+      within(waitingCard).getByText("Waiting until your current work finishes."),
+    ).toBeInTheDocument();
+    await user.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
+    noCard();
   });
 });

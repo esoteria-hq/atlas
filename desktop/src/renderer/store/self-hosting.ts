@@ -1,12 +1,14 @@
 // How setting Atlas up on this computer, and updating it, goes, as main tells the window.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { PICTURE_KEY } from "../api/finance-picture";
 import { selfHosting } from "../api/self-hosting";
+import type { EngineClient } from "../../shared/engine-client";
 import type { EngineUpdate, SetUp } from "../../shared/self-hosting";
 
 const SET_UP = ["self-hosting", "set-up"] as const;
 const NOT_STARTED: SetUp = { phase: "idle" };
-const ENGINE_UPDATE = ["self-hosting", "engine-update"] as const;
+export const ENGINE_UPDATE_KEY = ["self-hosting", "engine-update"] as const;
 const NOTHING_TO_UPDATE: EngineUpdate = { phase: "none" };
 
 export function useSetUp(): SetUp {
@@ -32,16 +34,70 @@ export function useEngineUpdate(): EngineUpdate {
   useEffect(
     () =>
       bridge?.onEngineUpdate((state) => {
-        void queries.cancelQueries({ queryKey: ENGINE_UPDATE });
-        queries.setQueryData(ENGINE_UPDATE, state);
+        void queries.cancelQueries({ queryKey: ENGINE_UPDATE_KEY });
+        queries.setQueryData(ENGINE_UPDATE_KEY, state);
       }),
     [bridge, queries],
   );
   return (
     useQuery({
-      queryKey: ENGINE_UPDATE,
+      queryKey: ENGINE_UPDATE_KEY,
       queryFn: () => selfHosting().engineUpdateNow(),
       enabled: !!bridge,
     }).data ?? NOTHING_TO_UPDATE
   );
+}
+
+function invalidateAfterUpgrade(queries: QueryClient): void {
+  void queries.invalidateQueries({
+    predicate: (query) => query.queryKey[0] !== PICTURE_KEY[0],
+  });
+}
+
+/** Re-probes absent methods on reconnect and refreshes queries once a self-hosted engine finishes
+ * updating, leaving Finance's money picture untouched
+ * (docs/adr/2026-11-18-the-round-never-reads-money-apps.md). */
+export function useEngineUpgradeRefresh(
+  engine: EngineClient,
+  queries: QueryClient,
+  onForgetAbsent: () => void,
+): void {
+  const engineUpdate = useEngineUpdate();
+  const lastUpdatedTo = useRef<string | null>(null);
+  const pendingInvalidate = useRef(false);
+
+  useEffect(() => {
+    let everOpen = engine.state === "open";
+    let wasOpen = everOpen;
+    return engine.onState((state) => {
+      if (state === "open") {
+        if (pendingInvalidate.current) {
+          pendingInvalidate.current = false;
+          onForgetAbsent();
+          invalidateAfterUpgrade(queries);
+        } else if (everOpen && !wasOpen) {
+          onForgetAbsent();
+          void queries.invalidateQueries({ queryKey: ["make-kinds"] });
+        }
+        everOpen = true;
+        wasOpen = true;
+      } else {
+        wasOpen = false;
+      }
+    });
+  }, [engine, queries, onForgetAbsent]);
+
+  useEffect(() => {
+    if (engineUpdate.phase !== "updated") return;
+    if (lastUpdatedTo.current === engineUpdate.to) return;
+    lastUpdatedTo.current = engineUpdate.to;
+    onForgetAbsent();
+    engine.reachable();
+    if (engine.state === "open") {
+      pendingInvalidate.current = false;
+      invalidateAfterUpgrade(queries);
+    } else {
+      pendingInvalidate.current = true;
+    }
+  }, [engineUpdate, engine, queries, onForgetAbsent]);
 }
