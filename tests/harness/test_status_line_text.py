@@ -120,14 +120,25 @@ def test_synthesize_children_fallback_prefers_live_step_then_description_then_su
         assert synthesize_children_fallback([], {}) == "is coordinating background work"
 
 
+@dataclass(frozen=True)
+class _StubCall:
+    doing: str = ""
+
+
+@dataclass(frozen=True)
+class _StubChild:
+    description: str = ""
+    latest_doing: str = ""
+
+
 @dataclass
 class _StubState:
     prompt: str
     phase: str = "parent_running"
-    parent_calls: dict[str, object] = field(default_factory=dict)
-    children: dict[str, object] = field(default_factory=dict)
-    follow_ups: list[str] = field(default_factory=list)
-    recent_completed: list[str] = field(default_factory=list)
+    parent_calls: dict[str, _StubCall] = field(default_factory=dict[str, _StubCall])
+    children: dict[str, _StubChild] = field(default_factory=dict[str, _StubChild])
+    follow_ups: list[str] = field(default_factory=list[str])
+    recent_completed: list[str] = field(default_factory=list[str])
     latest_thought: str = ""
     published: StatusUpdate = field(default_factory=lambda: StatusUpdate(None, False))
 
