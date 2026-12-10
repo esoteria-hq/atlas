@@ -165,7 +165,7 @@ def test_a_readonly_executor_gets_no_changing_tool_and_is_told_so(
         for item in conversation(body)
         if item.get("call_id") == "readonly-browser" and item["type"] == "function_call_output"
     )
-    assert "Only an executor is started readonly." in refused["error"]
+    assert "Only an executor or clone is started readonly." in refused["error"]
     assert len(_children(rpc)) == 1
 
 

@@ -67,7 +67,7 @@ def build(
     drafts_here = "DraftExternalMessage" in names
     base = [
         opening,
-        _irreversible(readonly) if subagent_type == "executor" else "",
+        _irreversible(readonly) if subagent_type in {"executor", "clone"} else "",
         text.staying_safe(names, cloud_computer=cloud_computer) if names else "",
         text.no_drafts(names) if names and not drafts_here else "",
         *(types.USER_COMPUTER_USE if subagent_type == "userComputerUse" else ()),
@@ -92,7 +92,7 @@ def _v2_level(section: str) -> str:
 
 
 def _no_user(subagent_type: str) -> str:
-    return text.NO_USER_AND_LIMITS if subagent_type == "executor" else text.NO_USER
+    return text.NO_USER_AND_LIMITS if subagent_type in {"executor", "clone"} else text.NO_USER
 
 
 def _irreversible(readonly: bool) -> str:

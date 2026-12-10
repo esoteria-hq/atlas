@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 
+from atlas import config
 from atlas.browser_state import OnTheScreen as OnTheScreen
 from atlas.card_kinds import AUTO_REVIEW_CARD
 from atlas.connection_problems import capture_problems
@@ -16,7 +17,7 @@ from atlas.model_providers import PromptSize
 from atlas.skills.catalog import one_look as one_look
 from atlas.source_refs import capture_sources, current_sources
 from atlas.store import devices as stored_devices
-from atlas.store import open_item_runs, rolodex_held
+from atlas.store import open_item_runs, rolodex_held, sales_quotes
 from atlas.store.run_kind import RunKind as RunKind
 from atlas.text_security import redact
 from atlas.tool_names import USERS_MAC, current_name, current_names, current_tool_call
@@ -317,6 +318,9 @@ async def dispatch(
     refused = _sealed_refusal(context, name)
     if refused is not None:
         return outcome_of(tool_error(refused))
+    clone_refused = _clone_refusal(context, name)
+    if clone_refused is not None:
+        return outcome_of(tool_error(clone_refused, category="not_permitted"))
     held = rolodex_held.of_run(context.database, context.task)
     try:
         with held, capture_sources(name, context.tool_call_id):
@@ -663,6 +667,28 @@ def call_guides(name: str, arguments: str, context: ToolContext) -> dict[str, st
     from atlas.tools.discovery import call_guides as guides
 
     return guides(name, arguments, context)
+
+
+def _clone_refusal(context: ToolContext, name: str) -> str | None:
+    """Enforce a clone Subagent's manifest at call time so its frozen tools stay byte-identical to
+    the parent's for prompt-cache sharing while withholding forbidden tools deterministically."""
+    task = context.task
+    if task is None or task.subagent_type != "clone":
+        return None
+    if name in (GET_DYNAMIC_TOOLS, CALL_DYNAMIC_TOOL):
+        return None
+    manifest = subagent_manifest("clone", readonly=bool(task.readonly))
+    if name not in manifest.gives:
+        reason = manifest.reason(name) or "This tool is not permitted for a clone Subagent."
+        return f"{name} is not permitted for a clone Subagent: {reason}"
+    if name in _COMMAND_TOOLS and not (
+        config.has_cloud_computer()
+        or bool(stored_devices.with_connector(context.database, "mac_commands"))
+    ):
+        return f"{name} is not available here: no cloud computer or Mac shell is connected."
+    if name in ATLAS_LOOKUPS and not sales_quotes.accepted(context.database, task):
+        return f"{name} is not permitted for a clone Subagent without an accepted quote."
+    return None
 
 
 def _sealed_refusal(context: ToolContext, name: str) -> str | None:

@@ -22,6 +22,7 @@ from atlas.harness import (
     run_admission,
     run_record,
     sent_pictures,
+    session_fork,
     task_authority,
     task_endings,
 )
@@ -376,17 +377,17 @@ class Agent:
         narrowed children share root scope and cost tracking. `input_kind`: typed or spoken, kept so
         speech never makes a typed yes (`typed_yes`)."""
         now, zone, control = self._clock(), rep_timezone(), RunControl()
-        model = self._model_of(
-            subagent_type or (resume_task.subagent_type if resume_task else None)
-        )
+        kind = subagent_type or (resume_task.subagent_type if resume_task else None)
+        model = session_fork.model_for_run(self._connection, session_id, kind, self._model_of(kind))
         with transaction(self._connection):
             if truncate_before is not None:
                 deactivate_from(self._connection, session_id, truncate_before)
                 tell_again_from(self._connection, session_id, truncate_before)
+            is_readonly = readonly or bool(resume_task and resume_task.readonly)
             prompt, tools = self._frozen(
                 *(session_id, trigger, toolset, instructions, now, zone, surface),
                 parent_id=parent_id,
-                subagent=(subagent_type, readonly),
+                subagent=(kind, is_readonly),
                 model=model,
                 from_atlas=from_atlas,
             )
@@ -395,7 +396,7 @@ class Agent:
             if resume_task is None or answer_text is not None:
                 settled = take_outcomes(self._connection, session_id, now=now.timestamp())
             sent = self._messages.content(model_text or text, settled, now, zone)
-            if allowed_tools is not None:
+            if allowed_tools is not None and kind != "clone":
                 prompt, tools, catalog = frozen_prompt.narrowed(
                     self._connection,
                     session_id,
@@ -456,7 +457,7 @@ class Agent:
             else self._follow_run(session_id, events, trigger, resume_task is None)
         )
         offered = capability_names(tools, catalog)
-        speaks = SEND_TO_USER in offered
+        speaks = SEND_TO_USER in offered and task.parent_id is None
         visible = self._task_events(
             task,
             reviewed,
@@ -492,11 +493,10 @@ class Agent:
             if not is_background
             else self._language_model.effort.background_run
         )
-        transport = (
-            self._bg_transport
-            if is_background and model == self._language_model.model
-            else self._transport_for(model)
+        use_bg = session_fork.uses_bg_transport(
+            self._connection, task, model, self._language_model.model
         )
+        transport = self._bg_transport if use_bg else self._transport_for(model)
         return run_turns(
             RunContext(
                 self._connection,
@@ -514,6 +514,7 @@ class Agent:
                 pictures=sent_pictures.of(task.session_id),
                 answer_filter=answer_filter,
                 tool_answers=self._tool_answers,
+                cache_scope=session_fork.cache_scope(self._connection, task),
             )
         )
 

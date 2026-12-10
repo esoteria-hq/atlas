@@ -24,7 +24,13 @@ from atlas.tools.toolsets import (
 )
 
 type SubagentType = Literal[
-    "executor", "knowledgeWork", "computerUse", "userComputerUse", "watchVideo", "videoReview"
+    "executor",
+    "knowledgeWork",
+    "computerUse",
+    "userComputerUse",
+    "watchVideo",
+    "videoReview",
+    "clone",
 ]
 # Started for the Coordinator, never by a model's `Task`
 # (docs/adr/2026-10-31-background-work-reports-to-a-coordinator.md).
@@ -37,6 +43,7 @@ SUBAGENT_TYPES: tuple[SubagentType, ...] = (
     "userComputerUse",
     "watchVideo",
     "videoReview",
+    "clone",
 )
 ON_THE_CLOUD_COMPUTER: frozenset[SubagentType] = frozenset({"computerUse"})
 
@@ -67,6 +74,27 @@ def _executor(cloud_computer: bool, browser: bool) -> str:
         "user; it reports its result back to you, and you deliver it. It has no browser, "
         "desktop, skill, document or Subagent tools, so decks, spreadsheets and documents go to "
         f"knowledgeWork{browser_work}."
+    )
+
+
+def _clone(cloud_computer: bool, browser: bool) -> str:
+    browser_work = (
+        ", and browser and desktop work to computerUse"
+        if cloud_computer
+        else ", and browser work to computerUse"
+        if browser
+        else ""
+    )
+    tools = _work_tools(cloud_computer)
+    return (
+        f"A cache-sharing background Subagent forked from this conversation: it inherits your "
+        f"full conversation history, instructions and prompt-cache prefix, and works with your "
+        f"work tools ({tools}) under the same safety boundary as executor. Use it when the task "
+        "depends on nuance or details already in this conversation so you don't have to restate "
+        "them in the prompt. Give a concise assignment and what to report back. Pass readonly: "
+        "true when it must change nothing. It runs headless and cannot talk to the user or start "
+        "further Subagents; it reports its result back to you in its final message. Decks, "
+        f"spreadsheets and documents still go to knowledgeWork{browser_work}."
     )
 
 
@@ -106,6 +134,7 @@ _COMPUTER_USE_HOLD = (
 # Each type's purpose as `Task` describes it (docs/specs/2026-11-01-subagents.md).
 OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": _executor(cloud_computer=True, browser=True),
+    "clone": _clone(cloud_computer=True, browser=True),
     "knowledgeWork": _knowledge_work(cloud_computer=True),
     "computerUse": (
         "Delegate a self-contained browser or desktop task to a background Subagent that "
@@ -184,6 +213,7 @@ def offered_in(toolset: str) -> dict[SubagentType, str]:
     said: dict[SubagentType, str] = {
         **OFFERED_TYPES,
         "executor": _executor(computer, browser),
+        "clone": _clone(computer, browser),
         "knowledgeWork": _knowledge_work(computer),
         "computerUse": _computer_use(computer),
     }
@@ -502,15 +532,17 @@ def manifests(catalog: frozenset[str]) -> dict[SubagentType | BackgroundType, Ma
     browser = _browser()
     grouped = frozenset[str]().union(*(tools for _, tools in common))
     work = (catalog & _WORK) - grouped - browser - _SKILLS - _DOCUMENTS
+    executor_manifest = _manifest(
+        catalog,
+        work,
+        *common,
+        (_DRIVES_BROWSER, browser),
+        (_LOADS_SKILLS, _SKILLS),
+        (_DECKS, _DOCUMENTS),
+    )
     return {
-        "executor": _manifest(
-            catalog,
-            work,
-            *common,
-            (_DRIVES_BROWSER, browser),
-            (_LOADS_SKILLS, _SKILLS),
-            (_DECKS, _DOCUMENTS),
-        ),
+        "executor": executor_manifest,
+        "clone": executor_manifest,
         "knowledgeWork": _manifest(
             catalog, work | _DOCUMENTS | _SKILLS, *common, (_DRIVES_BROWSER, browser)
         ),
