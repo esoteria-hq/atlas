@@ -583,12 +583,6 @@ export interface PurchaseCardBody {
   purchase: FinancePurchase;
 }
 
-/** The Sales quote on a sales.quote card; null when viewed without live billing context. */
-export interface QuoteCardBody {
-  kind: "sales.quote";
-  quote?: SalesQuote | null;
-}
-
 /** The rule change on a rule.change card. */
 export interface RuleCardBody {
   kind: "rule.change";
@@ -660,7 +654,6 @@ export type CardBody =
   | BrowserCardBody
   | FinanceCardBody
   | PurchaseCardBody
-  | QuoteCardBody
   | RuleCardBody
   | SkillCardBody
   | OfferCardBody
@@ -1254,11 +1247,6 @@ export interface CampaignSend {
   /** The Instantly workspace and the campaign's name. */
   workspace: string;
   campaign: string;
-  /**
-   * It sends from the user's Atlas mailboxes, in the workspace Atlas keeps for them, which the user
-   * can't reach and the card never names the supplier of.
-   */
-  atlas_mailboxes?: boolean;
   /** Instantly's status for it when Atlas proposed it, in words ("draft", "paused", "active"). */
   status: string;
   /** How many people get its emails: everyone in it (launch) or those added (add_people). */
@@ -1434,177 +1422,6 @@ export interface PasskeyAssertion {
   signature: string;
 }
 
-// atlas.api.contracts.approval_quotes: A Sales quote on the wire: the Quote card's body, in exact
-// millionths of a dollar.
-
-export type QuoteStep =
-  | "companies"
-  | "people"
-  | "work_emails"
-  | "phones"
-  | "jobs"
-  | "enrichment"
-  | "mailboxes"
-  | "domains"
-  | "research_and_writing";
-
-export type QuotePer = "month" | "year";
-
-/**
- * One step of the work, priced by the engine, never by the model.
- *
- * From the server's price list; Atlas mailboxes and their domains from the supplier's price check
- * of the exact order.
- */
-export interface QuoteLine {
-  step: QuoteStep;
-  /** In the user's words, such as "Find work emails". */
-  what: string;
-  /**
-   * How many at most, the price of each one found, and the most the line can cost (both 0 for a
-   * free step).
-   */
-  most: number;
-  /**
-   * An Atlas mailbox's price each is a month's, a mailbox domain's a year's, the most it can cost
-   * being for every month (or year) the quote pays for; null for every other step.
-   */
-  per: QuotePer | null;
-  price_each_micro_usd: number;
-  most_cost_micro_usd: number;
-}
-
-/** What one step did: found of quoted, those not found (free) and what it charged, exactly. */
-export interface QuoteLineReceipt {
-  step: QuoteStep;
-  what: string;
-  quoted: number;
-  found: number;
-  not_found: number;
-  charged_micro_usd: number;
-}
-
-/**
- * A settled quote's receipt: each line, the total charged, what went back, the balance after,
- * and whether the work stopped before it finished.
- *
- * The total charged is the lines' exact sum rounded once to the cent.
- */
-export interface QuoteReceipt {
-  lines: QuoteLineReceipt[];
-  charged_micro_usd: number;
-  returned_micro_usd: number;
-  balance_micro_usd: number;
-  /**
-   * The user pressed Stop, or the task failed: what was found and charged is kept, the rest went
-   * back.
-   */
-  stopped: boolean;
-  /**
-   * Why Atlas's lookups paused before the work finished, in plain words (its data allowance was
-   * used up); null when they didn't.
-   */
-  paused: string | null;
-  /**
-   * When the Atlas mailboxes it bought end, in seconds since the epoch; null when it bought none.
-   */
-  mailboxes_end_at: number | null;
-}
-
-/**
- * What a campaign Atlas runs sends: from the user's own connected mailbox, or from Atlas
- * mailboxes (the ones the quote buys, or those the user already has), how many emails each person
- * gets, over how many days (0: all on one day).
- */
-export interface QuoteSending {
-  /** The user's own address it sends from; null when Atlas mailboxes send it. */
-  mailbox: string | null;
-  /** How many Atlas mailboxes send it; null when the user's own does. */
-  atlas_mailboxes: number | null;
-  /**
-   * They are the Atlas mailboxes the user already has, bought on an earlier quote, not ones this
-   * quote buys: "From your 4 Atlas mailboxes".
-   */
-  owned: boolean;
-  emails: number;
-  over_days: number;
-}
-
-/**
- * The Atlas mailboxes a quote buys: how many, and for how many months.
- *
- * The months are the card's 1, 3 and 12 buttons, or any number in words.
- */
-export interface QuoteMailboxes {
-  count: number;
-  months: number;
-}
-
-/** How many of a paid quote's Atlas mailboxes are ready to send, of how many it bought. */
-export interface QuoteMailboxesReady {
-  ready: number;
-  of: number;
-}
-
-/**
- * What a renewal quote renews: Atlas mailboxes the user has, ending `ends_at`, kept until
- * `until` for the months chosen (both in seconds since the epoch).
- *
- * Atlas posts it a week before they end, in the chat that bought them; Pay and renew moves
- * their end on.
- */
-export interface QuoteRenewing {
-  ends_at: number;
-  until: number;
-}
-
-/**
- * Atlas's offer to supply this work for at most `maximum_micro_usd`, paid by Pay and start.
- *
- * Nothing is set aside or done before the user presses it, which a spoken approve never does.
- */
-export interface SalesQuote {
-  /** Who it is for, in one line, such as "The 25 people you listed". */
-  who: string;
-  lines: QuoteLine[];
-  /**
-   * For a campaign Atlas runs: what it sends, and the lines every email ends with (the user's
-   * company and business postal address, then the reply-stop line); both null otherwise.
-   */
-  sending: QuoteSending | null;
-  footer: string | null;
-  /** The Atlas mailboxes it buys (a renewal: those it renews); null when it buys none. */
-  mailboxes: QuoteMailboxes | null;
-  /** For a renewal quote, the Atlas mailboxes it keeps longer; null for any other quote. */
-  renewing: QuoteRenewing | null;
-  /**
-   * Once they are bought, how many of them are ready to send, of how many (nothing sends from them
-   * while any is getting ready); null before then, or when it buys none.
-   */
-  mailboxes_ready: QuoteMailboxesReady | null;
-  /** The most it can cost: every line's most, exactly ("up to"). */
-  maximum_micro_usd: number;
-  /** What Pay and start sets aside from the Atlas balance: the maximum rounded up to the cent. */
-  set_aside_micro_usd: number;
-  /** The user's available Atlas balance (while it waits: now), and what it leaves at least. */
-  balance_micro_usd: number;
-  left_after_micro_usd: number;
-  /**
-   * Why Pay is held back, in plain words: the quote has gone stale (a day old, or priced before the
-   * price list changed), Atlas's lookups are paused (its data allowance used up), it's more than
-   * the balance, the balance has gone down since and no longer covers it, or it could use more of
-   * Atlas's lookups than the user's share has left this month; null when it can be paid.
-   */
-  held_back: string | null;
-  /**
-   * When it goes stale, a day after Atlas priced it (a change in words prices it again), in seconds
-   * since the epoch.
-   */
-  expires_at: number;
-  /** Once the quote has settled (its task ended): what it found and charged; null before. */
-  receipt: QuoteReceipt | null;
-}
-
 // atlas.api.contracts.approval_revise: A waiting card changed in the user's words on the wire:
 // `approval.revise` rewrites its editable fields from what they said ("make it shorter"), still
 // waiting, and `approval.revise_undo` puts back the version before.
@@ -1662,7 +1479,6 @@ export type ApprovalKind =
   | "finance.write"
   | "finance.buy"
   | "tool.action"
-  | "sales.quote"
   | "rule.change"
   | "auto_review.action"
   | "mac_app.use"
@@ -2184,80 +2000,6 @@ export type DriveSaveRefusal = "no_drive" | "file_missing" | "place_failed";
 export interface ArtifactDriveResult {
   place?: DrivePlaceView | null;
   refused?: DriveSaveRefusal | null;
-}
-
-// atlas.api.contracts.atlas_balance: The user's Atlas balance on the wire (`balance.read`), in
-// exact millionths of a dollar.
-// What is available for Atlas-supplied sales work, what open holds set aside, and every entry, the
-// newest written first.
-
-export type BalanceEntryKind = "grant" | "hold" | "charge" | "release";
-
-export type BalanceReadParams = Record<string, never>;
-
-/** One dated entry of the Atlas balance. */
-export interface BalanceEntry {
-  id: string;
-  kind: BalanceEntryKind;
-  /**
-   * Millionths of a dollar, never negative (1000000 is $1.00): the kind says which way it moves the
-   * balance. Every kind but a charge is whole cents.
-   */
-  amount_micro_usd: number;
-  /** Unix seconds. */
-  at: number;
-  /** The Sales quote it belongs to; null only for a grant. */
-  quote_id: string | null;
-}
-
-/**
- * `available_micro_usd`: grants − charges − open holds, always whole cents.
- * `held_micro_usd`: what open holds set aside. `entries`: the newest written first.
- */
-export interface AtlasBalance {
-  available_micro_usd: number;
-  held_micro_usd: number;
-  entries: BalanceEntry[];
-}
-
-// atlas.api.contracts.atlas_mailboxes: Atlas mailboxes on the wire: the user's Atlas mailboxes as
-// Settings → Account lists them (`atlas_mailbox.list`), and the months a waiting Quote card keeps
-// its Atlas mailboxes for (`approval.quote_months`, the card's 1, 3 and 12 buttons).
-
-export type AtlasMailboxState = "ordered" | "ready" | "ending" | "ended";
-
-export type AtlasMailboxListParams = Record<string, never>;
-
-/**
- * One Atlas mailbox: address, domain, order, months paid for, when they end and its state.
- *
- * `ends_at` is in seconds since the epoch.
- */
-export interface AtlasMailbox {
-  address: string;
-  domain: string;
-  order_id: string;
-  months: number;
-  ends_at: number;
-  state: AtlasMailboxState;
-}
-
-/** Every Atlas mailbox of the user's, the soonest to end first. */
-export interface AtlasMailboxList {
-  mailboxes: AtlasMailbox[];
-}
-
-/** How many months a waiting Quote card keeps its Atlas mailboxes for. */
-export interface QuoteMonthsParams {
-  request_key?: string | null;
-  approval_id: string;
-  expected_revision?: number;
-  months: number;
-}
-
-/** The card with its Atlas mailboxes for those months, priced again and still waiting. */
-export interface QuoteMonthsResult {
-  card: ApprovalCard;
 }
 
 // atlas.api.contracts.audio: Settings › Models › Audio (Audio understanding) on the wire: cloud
@@ -4325,6 +4067,7 @@ export type KeyProvider =
   | "xquik"
   | "nutshell"
   | "icypeas"
+  | "blitz"
   | "signalhire"
   | "fullenrich"
   | "zerobounce"
@@ -9526,7 +9269,6 @@ export type RecipientName =
   | "deepgram"
   | "tavily"
   | "perplexity"
-  | "blitz"
   | "langfuse";
 
 /**
@@ -10601,9 +10343,8 @@ export interface ProspectListRowsResult {
 }
 
 // atlas.api.contracts.rep: The user's own methods: the user as Account shows them (`rep.get`,
-// `rep.rename`, `rep.forget_device`), their business address (`rep.business_address`,
-// `rep.save_business_address`), and Privacy's two doors: every session the user had with Atlas and
-// its memory of them, exported (`rep.export`) or forgotten (`rep.forget`).
+// `rep.rename`, `rep.forget_device`), and Privacy's two doors: every session the user had with
+// Atlas and its memory of them, exported (`rep.export`) or forgotten (`rep.forget`).
 
 export type MailProvider = "google" | "microsoft";
 
@@ -10659,32 +10400,6 @@ export interface RepRenameParams {
 
 export interface RepRenameResult {
   name: string;
-}
-
-export type RepBusinessAddressParams = Record<string, never>;
-
-/**
- * The user's company and its postal address on one line, which end every email of a campaign
- * Atlas runs (its footer, with the reply-stop line).
- */
-export interface BusinessAddress {
-  company: string;
-  address: string;
-}
-
-/** null until the user saves one, in Account or when Atlas asks in chat. */
-export interface RepBusinessAddress {
-  business_address: BusinessAddress | null;
-}
-
-/**
- * Spaces are collapsed and the address's lines joined with commas; either empty after that,
- * a company over 120 characters or an address over 300, is refused.
- */
-export interface RepSaveBusinessAddressParams {
-  request_key?: string | null;
-  company: string;
-  address: string;
 }
 
 export interface RepForgetDeviceParams {
@@ -15019,14 +14734,6 @@ export interface RpcMethods {
    */
   "approval.picture": { params: ApprovalPictureParams; result: ApprovalPictureResult };
   /**
-   * Keep a waiting Quote card's Atlas mailboxes for `months` (the card's 1, 3 and 12 buttons): the
-   * engine prices its mailboxes and domains for them and the total again, at the price it checked;
-   * the card answers still waiting and approval.update follows. A card that buys no Atlas
-   * mailboxes, months out of range or an unknown card is refused (invalid params); a decided card
-   * is refused (already decided).
-   */
-  "approval.quote_months": { params: QuoteMonthsParams; result: QuoteMonthsResult };
-  /**
    * Change a waiting card in the user's words (`words`: 'make it shorter', 'say Thursday instead'):
    * one side call rewrites the fields the card lets the user edit (never who it reaches), checked
    * as an approval.decide edit is, made over the user's unsent `edits` when given (the new version
@@ -15096,12 +14803,6 @@ export interface RpcMethods {
   "artifact.sheets": { params: ArtifactParams; result: ArtifactSheetsResult };
   /** A bounded data-only text preview. */
   "artifact.text": { params: ArtifactParams; result: ArtifactTextResult };
-  /**
-   * The user's Atlas mailboxes, the soonest to end first: each one's address, domain, the order
-   * that bought it, the months paid for, when they end and its state (ordered, ready, ending,
-   * ended).
-   */
-  "atlas_mailbox.list": { params: AtlasMailboxListParams; result: AtlasMailboxList };
   /** Select the active audio understanding model when its key or local server is ready. */
   "audio.choose": { params: AudioModelParams; result: AudioView };
   /** Cloud and local native audio models, provider key status, and active model. */
@@ -15135,12 +14836,6 @@ export interface RpcMethods {
   "auto_review.read": { params: AutoReviewReadParams; result: AutoReviewSettings };
   /** Remove a rule; one already gone changes nothing. */
   "auto_review.remove_rule": { params: AutoReviewRemoveRuleParams; result: AutoReviewSettings };
-  /**
-   * The user's Atlas balance: what is available for Atlas-supplied sales work, what open holds set
-   * aside, and every entry (the testing grant, and each Sales quote's hold, charges and release),
-   * the newest written first, in millionths of a dollar.
-   */
-  "balance.read": { params: BalanceReadParams; result: AtlasBalance };
   /** Change built-in brief switches or morning delivery time. */
   "brief.configure": { params: BriefConfigureParams; result: BriefSettings };
   /** Generate a fresh brief using the effective skill. */
@@ -15900,11 +15595,6 @@ export interface RpcMethods {
   /** Retry failed transcription from retained audio, without recording the call again. */
   "recording.retry": { params: RecordingChangeParams; result: RecordingRegisterResult };
   /**
-   * The user's company and business postal address, which end every email of a campaign Atlas runs;
-   * null until saved.
-   */
-  "rep.business_address": { params: RepBusinessAddressParams; result: RepBusinessAddress };
-  /**
    * The zone the website's browser clock is in; the user's time zone moves to it when that
    * browser's own zone changed, as a computer's does on the device line. The website's alone (the
    * gateway names its Device): refused elsewhere, and for a zone Atlas doesn't know.
@@ -15923,8 +15613,6 @@ export interface RpcMethods {
   "rep.get": { params: RepGetParams; result: RepView };
   /** Save the name Atlas calls the user by. */
   "rep.rename": { params: RepRenameParams; result: RepRenameResult };
-  /** Save the user's company and business postal address, as Atlas keeps them. */
-  "rep.save_business_address": { params: RepSaveBusinessAddressParams; result: BusinessAddress };
   /**
    * The user's thumbs up or down on the reply to their message in a stored chat session, or none.
    * Refused (-32602) for a message that isn't the user's there or has no reply yet.
@@ -17234,14 +16922,6 @@ export const KIND_FACTS: Readonly<Record<ApprovalKind, CardKindFacts>> = {
     staysWithTheUser: false,
     launchesCampaign: false,
     publishes: true,
-    accountProviders: [],
-  },
-  "sales.quote": {
-    family: "atlas_own",
-    messagesSomeone: false,
-    staysWithTheUser: false,
-    launchesCampaign: false,
-    publishes: false,
     accountProviders: [],
   },
   "rule.change": {

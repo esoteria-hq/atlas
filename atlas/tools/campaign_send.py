@@ -5,7 +5,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from atlas.business_address import business_address
 from atlas.campaign_types import Campaign
 from atlas.connections import campaign_threads
 from atlas.store import (
@@ -14,7 +13,6 @@ from atlas.store import (
     campaign_progress,
     campaign_work,
     campaigns,
-    stackless_campaigns,
 )
 from atlas.store.campaign_timing import ready as timing_ready
 from atlas.store.prospects import ProspectRow
@@ -23,7 +21,6 @@ from atlas.tool_names import DRAFT_EXTERNAL_MESSAGE, PLATFORM, current_names
 from atlas.tools.action_words import REACHES_PEOPLE
 from atlas.tools.campaign_execution import displayed, leaves_work_waiting, run
 from atlas.tools.connected import selected_connection, using
-from atlas.tools.email_send import NO_ADDRESS
 from atlas.tools.registry import (
     Account,
     Effects,
@@ -180,8 +177,6 @@ def _ready(campaign: Campaign, row: ProspectRow, step_id: str, context: ToolCont
         or DRAFT_EXTERNAL_MESSAGE not in current_names(context.catalog.offered)
     ):
         raise ValueError("This plan/task does not cover sending.")
-    if business_address() is None and stackless_campaigns.funding(context.database, campaign):
-        raise ValueError(NO_ADDRESS)
     current = next(
         (
             person

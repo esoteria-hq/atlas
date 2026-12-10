@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from atlas import config
 from atlas.store import devices as stored_devices
-from atlas.store import sales_quotes
 from atlas.tools.declarations import registered_names
-from atlas.tools.research_and_lookups import ATLAS_LOOKUPS
 from atlas.tools.subagent_types import (
     BACKGROUND_TYPES,
     SUBAGENT_TYPES,
@@ -52,8 +50,6 @@ def _clone_refusal(context: ToolContext, name: str) -> str | None:
         or bool(stored_devices.with_connector(context.database, "mac_commands"))
     ):
         return f"{name} is not available here: no cloud computer or Mac shell is connected."
-    if name in ATLAS_LOOKUPS and not sales_quotes.accepted(context.database, task):
-        return f"{name} is not permitted for a clone Subagent without an accepted quote."
     return None
 
 

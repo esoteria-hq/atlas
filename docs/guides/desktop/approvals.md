@@ -300,43 +300,13 @@ rules", "Not added to your Allow rules, as it didn't send", "Not added: your All
 full"), an open Settings reading the rules again (`api/auto-review.ts`). A spoken Send never
 carries it (tests: `tests/renderer/draft-mode.test.tsx`; in place: `email-card.test.tsx`,
 `slack-card.test.tsx`, `text-card.test.tsx`);
-`QuoteCard.tsx`: a Quote
-card (`sales.quote`, its `quote`): who it's for, each step's how many, price each ("Free" for
-Research and writing; Atlas mailboxes "$10.00 a month" and Mailbox domains "$15.00 a year", their
-line's `per`) and most as a table with the "up to" total; for Atlas mailboxes, while it waits, the
-"Keep the mailboxes for" group's 1 month, 3 months and 12 months buttons (pressed for the months
-chosen; months said in words shown beside them, none pressed), which ask the engine
-(`approval.quote_months`, `api/quote-months.ts`) and show the total it priced again as
-approval.update brings it, a refusal in its words; once paid, how many of its Atlas mailboxes
-are ready (`mailboxes_ready`: "Your Atlas mailboxes are getting ready: 2 of 6 are ready, and
-nothing is sent from them until every one is.", then "Your Atlas mailboxes are ready to send.");
-for a campaign Atlas runs, its
-`sending` as "From dana@acme.com: 3 emails to each person over 14 days" (or "From 6 Atlas
-mailboxes: …" when the quote's Atlas mailboxes send it, "From your 4 Atlas mailboxes: …" when the
-user's own do, `owned`) and its `footer` in the "Every email ends with" group; a renewal quote
-(`renewing`, which Atlas posts in the chat that bought the mailboxes a week before they end, under
-its own step, `ProposeMailboxRenewal`) says "Your 6 Atlas mailboxes end on November 9, 2026." in
-place of who it's for, offers the months in a "Renew them for" group and says "Renewed, they're
-yours until December 9, 2026.", its yes Pay and renew (its receipt's mailboxes renewed, not
-bought), and one Atlas withdrew as the mailboxes
-ended unpaid says so (its `problem`); the Atlas balance, Set aside and Left after (while Pay is
-held back too), then Pay and start (the yes key with its dot, a click only, held back with the engine's
-`held_back`: gone stale, Atlas's lookups paused, more than the balance, a balance gone down that
-no longer covers it, or past the user's share of Atlas's lookups this month, which an
-approval.update brings as it happens), Change (asks in words, `card-revision.tsx`; the
-engine's new revision, priced afresh, comes back with Undo) and Dismiss; its yes word is the
-engine's (`yes_words.py`: Pay and start, Pay and renew), counting down as "Paying in 5 s". Once
-its task ends it shows the receipt: each step's found (Atlas mailboxes and their domains: bought)
-of quoted and what it charged, how many weren't found (free), when the Atlas mailboxes end ("Your
-Atlas mailboxes are yours until November 9, 2026."), Charged, Returned and the Atlas balance now.
-No status line (no "Paid", no "Done."): a settled Quote card leaves Home; `LaunchCard.tsx`: a launch card, the
+`LaunchCard.tsx`: a launch card, the
 campaign to launch (or the people to add to one that is sending, getting its emails at once, and
 who was left out), the workspace, how many people, the sending accounts, who every email is copied
 and blind copied to, when it sends (with the days it starts and ends), the daily limit and
 stop-on-reply, its emails in order with every version of each ("Version A", "Version B") and the
 days waited between, a launch's warning that its yes sends nothing while someone the user left out
-is in it (one sending from the user's Atlas mailboxes, `atlas_mailboxes`, never naming the supplier
-nor sending the user to it), and once done what Instantly says; its yes (Launch) and Dismiss only; an app's launch
+is in it, and once done what Instantly says; its yes (Launch) and Dismiss only; an app's launch
 card (`app.launch`, `app_launch`, `AppLaunchShown`) shows the app and the action, the campaign or
 sequence as the app calls it ("Sequence 42"), how many people ("everyone in the sequence" for a
 start), that they get its emails as soon as the user approves and what it runs on, and once done

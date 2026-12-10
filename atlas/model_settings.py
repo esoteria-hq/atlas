@@ -29,6 +29,8 @@ class Efforts:
     reading: Effort = "low"
     # Background runs (rounds, routines, wake-ups, tidy-up, card valuation, Rolodex readings).
     background_run: Effort = "low"
+    # Compose over the user's screen or Atlas window.
+    compose: Effort = "low"
     # Live chat status lines written by the side model.
     status_line: Effort = "none"
 

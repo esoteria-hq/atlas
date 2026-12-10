@@ -240,7 +240,6 @@ _GROUPS: tuple[_Group, ...] = (
         missing="Instantly",
     ),
     _Group("prospect search", _tools("FindApolloProspects"), naming="provider", missing="Apollo"),
-    _Group("Atlas's own sales service", _tools("ProposeSalesQuote")),
 )
 
 

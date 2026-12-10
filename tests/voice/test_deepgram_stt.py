@@ -68,14 +68,20 @@ async def test_keeps_a_trailing_interim_deepgram_never_finalised() -> None:
 
 
 async def test_partials_hear_the_running_text_as_it_changes() -> None:
-    fake = FakeDeepgram(script=[("Hi", False), ("Hi Sarah", True), ("thanks", False)])
+    fake = FakeDeepgram()
     heard: list[str] = []
+    got = asyncio.Event()
 
     async def on_partial(text: str) -> None:
         heard.append(text)
+        got.set()
 
     async with running(fake):
         stream = await DeepgramStt(api_key="k", url=fake.url).open(on_partial)
+        for transcript, is_final in [("Hi", False), ("Hi Sarah", True), ("thanks", False)]:
+            got.clear()
+            await fake.connections[0].send(results_frame(transcript, is_final=is_final))
+            await asyncio.wait_for(got.wait(), HANG_GUARD)
         await stream.finish()
 
     assert heard == ["Hi", "Hi Sarah", "Hi Sarah thanks"]

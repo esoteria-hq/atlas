@@ -1,5 +1,5 @@
 """The separate model calls Atlas makes beside a conversation (titles, the memory upkeep, the
-learned voice, looks at pictures, offers of times and the paid sales service) speak of the user,
+learned voice, looks at pictures and offers of times) speak of the user,
 never of a user or a salesperson."""
 
 import re
@@ -11,20 +11,9 @@ from atlas.api.offer_replies import INSTRUCTIONS as OFFER_REPLIES
 from atlas.harness.memory_upkeep import INSTRUCTIONS as MEMORY_UPKEEP
 from atlas.harness.titles import TITLE_PROMPT
 from atlas.harness.vision import REP_PICTURE_INSTRUCTIONS, VISION_INSTRUCTIONS
-from atlas.integrations.blitz import KEY_NAME
-from atlas.tools.registry import definitions
 from atlas.your_voice.learn import INSTRUCTIONS as YOUR_VOICE
-from tests.api.sales_quotes import price_list
 
 _SALES_IDENTITY = re.compile(r"\b(reps?|rep's|salesperson|sales agent)\b", re.IGNORECASE)
-
-
-def _sales_quote_words(monkeypatch: pytest.MonkeyPatch) -> str:
-    monkeypatch.setenv(KEY_NAME, "blitz-key")
-    price_list()
-    [tool] = [tool for tool in definitions("chat") if tool["name"] == "ProposeSalesQuote"]
-    own = {k: v for k, v in tool["parameters"]["properties"].items() if k != "heading"}
-    return str([tool["description"], own])
 
 
 @pytest.mark.parametrize(
@@ -50,18 +39,3 @@ def _sales_quote_words(monkeypatch: pytest.MonkeyPatch) -> str:
 )
 def test_a_side_calls_instructions_speak_of_the_user(words: str) -> None:
     assert _SALES_IDENTITY.search(words) is None
-
-
-def test_the_sales_quote_tool_speaks_of_the_user(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert _SALES_IDENTITY.search(_sales_quote_words(monkeypatch)) is None
-
-
-def test_the_sales_quote_tool_opens_with_when_to_offer_and_leaves_authority_to_the_core(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    words = _sales_quote_words(monkeypatch)
-
-    assert words.startswith(
-        "[\"Offer Atlas's paid service for the steps the user named no tool of theirs for"
-    )
-    assert "a data quote the user accepted authorizes" not in words

@@ -15,7 +15,7 @@ from atlas.integrations.cloud_computer_config import whole_cloud_computer
 from atlas.skills import catalog
 from atlas.tools import github
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, computer_client
-from atlas.tools.instruction_parts import register_skill_context
+from atlas.tools.instruction_parts import SkillSnapshot, register_skill_context
 from atlas.tools.registry import ToolContext
 from atlas.tools.skill_guides import connected_connectors, listed
 
@@ -144,15 +144,20 @@ async def cache_package(context: ToolContext, origin: str, source: PurePosixPath
         shutil.rmtree(temporary, ignore_errors=True)
 
 
-async def prompt(context: ToolContext) -> str:
+async def prompt(context: ToolContext, *, snapshot: SkillSnapshot | None = None) -> str:
     await refresh(context)
     if "Skill" not in context.catalog.offered:
+        if snapshot is not None:
+            snapshot.skills = []
         return ""
     skills = catalog.catalog(context.catalog.offered, extra_roots=context.catalog.skill_roots)
     connected = connected_connectors(context.database)
+    listed_metadata = catalog.metadata(listed(skills, connected))
+    if snapshot is not None:
+        snapshot.skills = json.loads(listed_metadata)
     return (
         "[Current available skills: metadata only; load instructions with Skill]\n"
-        + catalog.metadata(listed(skills, connected))
+        + listed_metadata
         + "\n[Loadable skill versions]\n"
         + json.dumps(
             [

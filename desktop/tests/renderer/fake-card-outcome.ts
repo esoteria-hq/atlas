@@ -45,14 +45,7 @@ type OutcomeBody =
   | { kind: "slack.send"; slack: { destination: Pick<SlackDestination, "kind"> } }
   | { kind: "mac_app.use"; mac_app: Pick<MacAppUse, "app"> }
   | {
-      kind: "sales.quote";
-      quote?: import("../../src/contract/generated").SalesQuote | null;
-    }
-  | {
-      kind: Exclude<
-        ApprovalCard["body"]["kind"],
-        "email.send" | "slack.send" | "mac_app.use" | "sales.quote"
-      >;
+      kind: Exclude<ApprovalCard["body"]["kind"], "email.send" | "slack.send" | "mac_app.use">;
     };
 
 /** The card's fields its outcome reads; an example carries only these. */
@@ -161,15 +154,8 @@ function lineOf(card: OutcomeCard, kept: Kept, yes: YesForms): Line {
         problem || "Check whether it went through before trying again.",
       );
     }
-    case "sent": {
-      const quote = card.body?.kind === "sales.quote" ? card.body.quote : null;
-      if (quote) {
-        const ready = quote.mailboxes_ready;
-        if (!quote.receipt || (ready && ready.ready < ready.of))
-          return at("working", quote.receipt ? "Getting ready…" : "Working…");
-      }
+    case "sent":
       return wentLine(card, lifecycle, yes);
-    }
     case "failed": {
       const problem = lifecycle.problem ?? null;
       return at(

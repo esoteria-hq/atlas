@@ -90,7 +90,7 @@ def test_a_self_hosted_atlas_has_no_billing_invite_sign_out_or_account_to_delete
 def test_a_hosted_atlas_keeps_its_plan_and_invite() -> None:
     _hosted()
 
-    assert ask(surface="settings/billing")["rows"][1]["label"] == "Atlas balance"
+    assert ask(surface="settings/billing")["rows"][1]["label"] == "Payment method"
     assert ask(surface="settings/invite")["title"] == "Settings › Invite"
     assert ask(surface="settings/account", item="sign-out")["row"]["label"] == "Sign out of Atlas"
     assert "Billing, Invite" in ask(surface="sidebar", item="settings")["row"]["about"]

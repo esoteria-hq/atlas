@@ -35,11 +35,8 @@ Memory's blocks and the Rolodex's index, memory changes in the Task note, a Suba
   parent wrote; where the task came from, labelled by origin
   (`The user asked: “…”` from the root's task authority, `A routine the user accepted: …` for a
   routine's run, `Atlas's own look at a change: …` with the observation's source and time for an
-  event), context and never a new request; its rules (it drafts what would send, share, spend or
-  buy, and Atlas sends); and, only while the task family has a paid Sales quote still covering
-  lookups (`store.sales_quotes.accepted`, the quotes `covering` checks), that quote's covered
-  steps and what is left of each. Without one, a Subagent is given none of Atlas's 24 lookups
-  (`research_and_lookups.ATLAS_LOOKUPS`: the four finders and the data partner tools), and asking for them is refused. A Subagent's send, launch and
+  event), context and never a new request; and its rules (it drafts what would send, share, spend or
+  buy, and Atlas sends). A Subagent's send, launch and
   spend cards never run Stacked (`tools.stacked_sales`): their drafts come back in its report.
 
 - **Memory upkeep** (`memory_upkeep.py`; Glossary: Memory upkeep): `MemoryUpkeep.run` is one

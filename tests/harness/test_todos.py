@@ -58,9 +58,7 @@ async def test_tool_using_surfaces_share_optional_checklist_context(
     ]
     assert "Review source" in json.dumps(result["output"])
     told = prompt_sent(fake_openai.requests[0])
-    if trigger == "compose":
-        assert "TodoWrite" not in told
-    elif trigger == "chat":
+    if trigger in {"compose", "chat"}:
         assert "TodoWrite is your queue" not in told
     else:
         assert "TodoWrite is your queue" in told

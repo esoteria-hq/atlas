@@ -5,6 +5,7 @@ import {
   type AtlasOrbState,
   createAtlasOrb,
 } from "../../../components/orb/atlas-orb.js";
+import type { VoiceFrame } from "../wave";
 
 /** The orb's side, as capsule-v5.css's `.capsule-orb` draws it. */
 export const ORB_PX = 22;
@@ -29,10 +30,12 @@ export function CapsuleOrb({
   state,
   paused,
   says,
+  voice,
 }: {
   state: CapsuleOrbState;
   paused: boolean;
   says?: string | undefined;
+  voice?: VoiceFrame | null | undefined;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const orb = useRef<AtlasOrb | null>(null);
@@ -53,7 +56,10 @@ export function CapsuleOrb({
     };
   }, []);
 
-  useEffect(() => orb.current?.setState(ENGINE_STATE[state]), [state]);
+  useEffect(() => {
+    orb.current?.setState(ENGINE_STATE[state]);
+    orb.current?.setVoice(voice ?? null);
+  }, [state, voice]);
 
   useEffect(() => {
     if (paused) orb.current?.pause();

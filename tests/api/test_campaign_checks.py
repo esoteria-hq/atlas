@@ -12,7 +12,6 @@ from atlas.store.prospects import Prospect, make_list
 from tests.api.campaign_reviews import requested_campaign_action
 from tests.api.google_accounts import connect_google
 from tests.api.rpc import Rpc, RpcError
-from tests.api.sales_quotes import save_address
 from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_google import FakeGoogle
@@ -123,7 +122,6 @@ def test_a_stacked_campaign_email_goes_as_written_with_no_footer(
     campaign_mailbox: tuple[str, str], rpc: Rpc, fake_openai: FakeOpenAI, fake_google: FakeGoogle
 ) -> None:
     campaign_id, person_id = campaign_mailbox
-    save_address(rpc)
 
     sent = request_send(
         rpc,

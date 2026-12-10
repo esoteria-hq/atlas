@@ -5,11 +5,25 @@ import { CaptureRing, ringFrame } from "../../src/main/compose/capture-ring";
 
 class FakeRingWindow {
   readonly opacities: number[] = [];
+  readonly bounds: { x: number; y: number; width: number; height: number }[] = [];
   shown = false;
+  hidden = false;
   destroyed = false;
+
+  constructor(initial: { x: number; y: number; width: number; height: number }) {
+    this.bounds.push(initial);
+  }
+
   setOpacity = (value: number) => this.opacities.push(value);
+  setBounds = (next: { x: number; y: number; width: number; height: number }) => {
+    this.bounds.push(next);
+  };
+  hide = () => {
+    this.hidden = true;
+  };
   showInactive = () => {
     this.shown = true;
+    this.hidden = false;
   };
   destroy = () => {
     this.destroyed = true;
@@ -20,8 +34,8 @@ class FakeRingWindow {
 function ring() {
   const windows: FakeRingWindow[] = [];
   const captureRing = new CaptureRing({
-    createWindow: () => {
-      const window = new FakeRingWindow();
+    createWindow: (bounds) => {
+      const window = new FakeRingWindow(bounds);
       windows.push(window);
       return window;
     },
@@ -42,7 +56,7 @@ describe("the ring around the photographed window", () => {
     expect(ringFrame(maximized, display)).toEqual({ x: 0, y: 17, width: 1440, height: 883 });
   });
 
-  it("shows without focus, holds, then fades away and is gone", async () => {
+  it("shows without focus, holds, then fades away and parks for reuse", async () => {
     const { captureRing, windows } = ring();
 
     captureRing.show({ x: 100, y: 50, width: 800, height: 600 });
@@ -54,18 +68,27 @@ describe("the ring around the photographed window", () => {
     expect(shown).toBe(true);
     expect(heldOpacities).toEqual([]);
     expect(windows[0]?.opacities.at(-1)).toBe(0);
-    expect(windows[0]?.destroyed).toBe(true);
+    expect(windows[0]?.hidden).toBe(true);
+    expect(windows[0]?.destroyed).toBe(false);
   });
 
-  it("a newer picture's ring replaces the one still showing", async () => {
+  it("reuses the parked window with new bounds and restarts its hold on a newer picture", async () => {
     const { captureRing, windows } = ring();
+    const first = { x: 0, y: 0, width: 400, height: 300 };
+    const second = { x: 500, y: 0, width: 400, height: 300 };
 
-    captureRing.show({ x: 0, y: 0, width: 400, height: 300 });
+    captureRing.show(first);
     await vi.advanceTimersByTimeAsync(300);
-    captureRing.show({ x: 500, y: 0, width: 400, height: 300 });
-    await vi.advanceTimersByTimeAsync(500);
+    captureRing.show(second);
+    await vi.advanceTimersByTimeAsync(499);
 
-    expect(windows[0]?.destroyed).toBe(true);
-    expect(windows[1]?.destroyed).toBe(false);
+    expect(windows).toHaveLength(1);
+    expect(windows[0]?.bounds).toEqual([first, second]);
+    expect(windows[0]?.hidden).toBe(false);
+    expect(windows[0]?.opacities).toEqual([1]);
+
+    await vi.advanceTimersByTimeAsync(400);
+    expect(windows[0]?.hidden).toBe(true);
+    expect(windows[0]?.destroyed).toBe(false);
   });
 });

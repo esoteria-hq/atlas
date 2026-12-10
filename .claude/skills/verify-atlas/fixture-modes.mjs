@@ -17,7 +17,6 @@ export const FIXTURES = {
   productivity: "productivity-engine.py",
   "first-discovery": "first-discovery-engine.py",
   rolodex: "rolodex-engine.py",
-  stackless: "stackless-engine.py",
   "live-productivity": "live-productivity-engine.py",
   "live-first-look": "live-first-look-engine.py",
   "live-crm": "live-crm-engine.py",

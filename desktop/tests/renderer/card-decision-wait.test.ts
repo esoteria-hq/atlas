@@ -6,8 +6,41 @@ import { EngineClient } from "../../src/shared/engine-client";
 import { NOT_SENT } from "../../src/shared/reach";
 import { cardDecisions } from "../../src/renderer/store/chat-cards";
 import type { CardPart } from "../../src/renderer/store/chat-transcript";
-import { QUOTE_CARD } from "./fake-quotes";
 import { FakeSocket, type SocketPeer } from "./fake-socket";
+
+const TEST_CARD: ApprovalCard = {
+  id: "card-1",
+  session_id: "session-1",
+  kind: "credits.spend",
+  account: "Apollo",
+  summary: "Reveal 25 work emails in Apollo",
+  status: "pending",
+  lifecycle: { status: "pending" },
+  edited: false,
+  body: {
+    kind: "credits.spend",
+    spend: {
+      app: "Apollo",
+      action: "Get work emails",
+      prospect_list: "RevOps leads",
+      count: 25,
+      most: 25,
+      unit: "people",
+      credits_each: 1,
+      estimated_credits: 25,
+      balance: 400,
+      left_out: 0,
+      warnings: [],
+      outcome: null,
+    },
+  },
+  proposed_at: 1_700_000_000,
+  click_only: true,
+  yes_word: "Spend credits",
+  no_word: "Dismiss",
+  place: "approvals",
+  category: "answer",
+};
 
 const WAITING = /^Waiting to confirm/;
 
@@ -63,12 +96,12 @@ it("stops waiting to confirm once the engine has the decision, the connection op
       shown = { ...shown, ...change };
     },
   });
-  void decide(QUOTE_CARD.id, "approve", "pressed");
+  void decide(TEST_CARD.id, "approve", "pressed");
   await vi.advanceTimersByTimeAsync(30_000);
   expect(client.state).toBe("open");
   expect(shown.problem).toMatch(WAITING);
 
-  decided = { ...QUOTE_CARD, status: "sending", lifecycle: { status: "sending" } };
+  decided = { ...TEST_CARD, status: "sending", lifecycle: { status: "sending" } };
   await vi.advanceTimersByTimeAsync(10_000);
 
   expect(shown.problem).toBeNull();
@@ -88,7 +121,7 @@ it("a press made while Atlas can't be reached says so at once: it never left, so
   await vi.advanceTimersByTimeAsync(0);
   expect(client.state).not.toBe("open");
 
-  await decideOn()(QUOTE_CARD.id, "dismiss", "pressed");
+  await decideOn()(TEST_CARD.id, "dismiss", "pressed");
 
   expect(shown.deciding).toBe(false);
   expect(shown.problem).toBe("Atlas couldn't be reached, so nothing was done.");
@@ -97,7 +130,7 @@ it("a press made while Atlas can't be reached says so at once: it never left, so
 });
 
 it("a decision the engine never got, as it says once connected again, stops waiting to confirm", async () => {
-  const pressed = decideOn()(QUOTE_CARD.id, "approve", "pressed");
+  const pressed = decideOn()(TEST_CARD.id, "approve", "pressed");
   await vi.advanceTimersByTimeAsync(0);
   down = true;
   sockets.at(-1)?.lose();

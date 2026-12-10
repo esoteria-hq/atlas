@@ -395,6 +395,7 @@ def _compose(request: _Request) -> str:
         connected=request.connected,
         facts=request.chat_facts,
         cloud_computer=request.cloud_computer,
+        size=request.size,
     )
 
 

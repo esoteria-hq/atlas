@@ -48,7 +48,6 @@ SIGNALHIRE_LOOKUP: dict[str, Any] = {
     "up_to": True,
     "balance": 90.0,
 }
-QUOTE: dict[str, Any] = {"who": "Fintech VPs", "lines": [], "maximum": 12_500_000}
 STRIPE_REFUND: dict[str, Any] = {
     "provider": "stripe",
     "app": "Stripe",
@@ -152,7 +151,6 @@ def signed(
             {**SIGNALHIRE_LOOKUP, "estimated_credits": 1.0},
             Charge("SignalHire", "Up to 1 credit", "Your SignalHire credits"),
         ),
-        ("sales.quote", QUOTE, Charge("Atlas", "Up to $12.50", "Your Atlas balance")),
         ("finance.write", STRIPE_REFUND, Charge("Stripe", "$50.00", "Your Stripe account")),
         (
             "finance.write",

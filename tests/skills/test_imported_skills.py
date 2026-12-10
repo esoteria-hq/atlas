@@ -134,7 +134,7 @@ PINNED_VERSIONS = {
     "crm-work": "5b67a14efd1ffde167a0fc45c10783dd690c6c13151064baaab4c2f2eb4e542d",
     "lead-qualification": "83308f99a8a726963e3a77b5166d12a3b438509923814427634a21bdc96ffa60",
     "proactive-sales": "abacf110b806f3d4785defcdfe45d8652512f41e456ab96b11a135f525a709f7",
-    "prospecting": "b0fcb61ee9c27fb5cb8cad53e0b6d0389a9c5894976175556bff6c5580f0e861",
+    "prospecting": "2abf754dae55a04f63c320b0357aad9bde0aada2e5d3716a8847c5d776167806",
     "reply-handling": "3af2a3de57cf892934ead5d0280f628e268256317aae9195533a79b869d081e0",
     "seller-context": "fcbb3486272a29b82234d6b1246ff91bdb8f22f76da09eb62bf075c19bae9b49",
     "warm-outreach": "27a3e2d7f76102ef81e317aeb63c89515d28c33e07469dfa654b7d8ddbcc5999",

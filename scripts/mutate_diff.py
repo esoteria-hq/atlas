@@ -38,7 +38,6 @@ CRITICAL_PREFIXES = (
     "atlas/store/vault.py",
     "atlas/store/action_permissions.py",
     "atlas/store/allowances.py",
-    "atlas/store/atlas_balance.py",
     "atlas/vault_",
     "atlas/key_file.py",
     "atlas/bearer.py",

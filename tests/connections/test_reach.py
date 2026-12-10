@@ -85,7 +85,8 @@ async def test_builtin_wire_providers_can_be_connected_and_reached_unless_switch
         " user@clay.test (Clay), user@scrapecreators.test (ScrapeCreators),"
         " user@youtube.test (YouTube Data API), user@x_official.test (X official),"
         " user@xquik.test (Xquik), user@nutshell.test (Nutshell), user@icypeas.test (Icypeas),"
-        " user@signalhire.test (SignalHire), user@coresignal.test (Coresignal)"
+        " user@blitz.test (Blitz), user@signalhire.test (SignalHire),"
+        " user@coresignal.test (Coresignal)"
     )
 
 

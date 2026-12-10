@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from atlas import config
-from atlas.approvals import app_spends, card_summaries, mailbox_renewals, sales_quotes
+from atlas.approvals import app_spends, card_summaries
 from atlas.approvals.approvals import (
     CardRefused,
     already_decided,
@@ -18,8 +18,7 @@ from atlas.approvals.approvals import (
 from atlas.card_kinds import facts
 from atlas.connections import slack_sends
 from atlas.store import approvals as cards
-from atlas.store import atlas_balance
-from atlas.store.approvals import Card, JsonObject
+from atlas.store.approvals import Card
 
 type FieldValue = str | int | dict[str, str]
 
@@ -58,8 +57,6 @@ def revisable(card: Card) -> dict[str, FieldValue]:
             fields = {"fields": {str(f["label"]): str(f["value"]) for f in payload["fields"]}}
         case "credits.spend" if payload.get("work") != app_spends.WORK:
             fields = {"count": int(payload["count"])}
-        case "sales.quote":
-            fields = dict(sales_quotes.plan_of(payload))
         case _:
             raise CardRefused(NOT_IN_WORDS)
     return fields
@@ -90,10 +87,11 @@ def changed(
     before: Mapping[str, FieldValue],
     after: Mapping[str, FieldValue],
     *,
-    now: float,
+    now: float = 0.0,
 ) -> dict[str, Any]:
     """The fields of `card` the rewrite changed, as edits. Raises CardRefused when nothing
-    changed, but for a Sales quote gone stale, which the same plan renews at today's prices."""
+    changed."""
+    del card, now
     edits: dict[str, Any] = {}
     for name, value in after.items():
         was = before[name]
@@ -103,9 +101,7 @@ def changed(
                 edits[name] = reworded
         elif value != was:
             edits[name] = value
-    if edits or (
-        card.kind == "sales.quote" and sales_quotes.stale(card.payload, config.price_list(), now)
-    ):
+    if edits:
         return edits
     raise CardRefused(UNCHANGED)
 
@@ -125,8 +121,6 @@ def revise(
     card_id: str,
     edits: Mapping[str, Any],
     *,
-    now: float,
-    mailboxes: JsonObject | None = None,
     expected_revision: int | None = None,
     users: Mapping[str, Any] | None = None,
 ) -> Card:
@@ -135,13 +129,9 @@ def revise(
     card takes, AlreadyDecided when it was decided meanwhile."""
     card = waiting_card(database, card_id)
     check_revision(card, expected_revision)
-    fields = revisable(card)
-    before = None
-    if card.kind == "sales.quote":
-        payload = _requoted(database, card, {**fields, **edits}, now, mailboxes)
-    else:
-        payload = edited(card, under(users or {}, edits))
-        before = edited(card, users) if users else None
+    revisable(card)
+    payload = edited(card, under(users or {}, edits))
+    before = edited(card, users) if users else None
     revised = cards.revise(
         database,
         card.id,
@@ -156,31 +146,6 @@ def revise(
             check_revision(current, card.content_revision)
         raise already_decided(database, card_id)
     return revised
-
-
-def _requoted(
-    database: sqlite3.Connection,
-    card: Card,
-    plan: Mapping[str, Any],
-    now: float,
-    mailboxes: JsonObject | None,
-) -> JsonObject:
-    available = atlas_balance.read(database).available
-    try:
-        if card.payload.get("renewing"):
-            return mailbox_renewals.revised(
-                card.payload, dict(plan), config.price_list(), available=available, now=now
-            )
-        return sales_quotes.requoted(
-            plan,
-            config.price_list(),
-            available=available,
-            now=now,
-            was=card.payload,
-            mailboxes=mailboxes,
-        )
-    except sales_quotes.QuoteRefused as refused:
-        raise CardRefused(str(refused)) from refused
 
 
 def undo(

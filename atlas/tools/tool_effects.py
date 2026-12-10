@@ -9,7 +9,6 @@ from atlas.tools import declarations
 from atlas.tools.action_decision import levels
 from atlas.tools.arguments import text
 from atlas.tools.declarations import AsItRuns, Declaration, Effects, InARun, OnTheMac, holds
-from atlas.tools.research_and_lookups import ATLAS_LOOKUPS
 from atlas.tools.tool_context import ToolContext
 from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
@@ -174,7 +173,6 @@ def _is_sequential_tool(name: str, tool: Declaration) -> bool:
             isinstance(tool.connector.needs, OnTheMac)
             and tool.connector.needs.connector in _SEQUENTIAL_MAC_CONNECTORS
         )
-        or (name in ATLAS_LOOKUPS and tool.governance.spends_credits)
         or tool.presentation.step.words[0] not in _READ_STEP_VERBS
         or name in _SEQUENTIAL_READS
     )
@@ -183,7 +181,7 @@ def _is_sequential_tool(name: str, tool: Declaration) -> bool:
 def parallel_safe(name: str, args: JsonObject) -> bool:
     """Whether a concrete call of `name` with `args` is a pure read safe to run alongside other
     reads in one step: no external or local change, no card or review flow, no screen, browser or
-    live-computer driving, no run ending or parking, and no quote-billed credit spend."""
+    live-computer driving, and no run ending or parking."""
     tool = declarations.declared_now(name)
     if tool is None or changes_something(name) or _is_sequential_tool(name, tool):
         return False

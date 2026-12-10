@@ -167,6 +167,7 @@ def test_with_nothing_connected_the_search_names_the_apps_the_rep_could_connect(
         "signalhire",
         "tomba",
         "icypeas",
+        "blitz",
         "theirstack",
         "mailgun",
         "agentmail",
@@ -181,8 +182,8 @@ def test_with_nothing_connected_the_search_names_the_apps_the_rep_could_connect(
         "No connected app does that; connecting Attio (on CRM), Hunter (on Find people), Prospeo"
         " (on Find people), RocketReach (on Find people), Anymail Finder (on Find people),"
         " Findymail (on Find people), SignalHire (on Find people), Tomba (on Find people), Icypeas"
-        " (on Find people), TheirStack (on Research), Mailgun (on Outreach), AgentMail"
-        " (on Outreach) on the Connectors page would. Tell the user so."
+        " (on Find people), Blitz (on Find people), TheirStack (on Research), Mailgun"
+        " (on Outreach), AgentMail (on Outreach) on the Connectors page would. Tell the user so."
     )
     assert fake_hunter.requests == []
 

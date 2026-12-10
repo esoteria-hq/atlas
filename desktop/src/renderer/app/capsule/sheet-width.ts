@@ -14,21 +14,28 @@ export function sheetWidthPx(naturalPx: number, least: number, widest = WIDEST_P
  */
 export function useMeasuredWidth<Box extends HTMLElement>(
   text: string,
-  fit: (naturalPx: number) => number,
+  least: number,
+  widest: number,
+  padding: number,
+  clearWhenEmpty = false,
 ) {
   const box = useRef<Box>(null);
   const mirror = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     if (!box.current || !mirror.current) return;
-    const natural = mirror.current.getBoundingClientRect().width;
-    box.current.style.width = `${fit(natural)}px`;
-  }, [text, fit]);
+    if (clearWhenEmpty && text === "") {
+      box.current.style.width = "";
+      return;
+    }
+    const raw = mirror.current.getBoundingClientRect().width;
+    const natural = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    const width = Math.min(widest, Math.max(least, Math.ceil(natural) + padding));
+    box.current.style.width = `${width}px`;
+  }, [text, least, widest, padding, clearWhenEmpty]);
   return { box, mirror };
 }
 
 export function useSheetWidth(line: string, least: number, widest = WIDEST_PX) {
-  const { box, mirror } = useMeasuredWidth<HTMLDivElement>(line, (natural) =>
-    sheetWidthPx(natural, least, widest),
-  );
+  const { box, mirror } = useMeasuredWidth<HTMLDivElement>(line, least, widest, PADDING_PX, true);
   return { sheet: box, mirror };
 }

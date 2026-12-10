@@ -51,6 +51,7 @@ class WholeTakeStream:
         voices: voice_detector.Voices | None = None,
         on_checked: OnChecked | None = None,
         finish_within: float = FINISH_WITHIN,
+        on_close: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._hear_with = hear
         self._on_partial = on_partial
@@ -61,6 +62,7 @@ class WholeTakeStream:
         self._voices = voices if voices is not None else voice_detector.Voices(None)
         self._on_checked = on_checked
         self._finish_within = finish_within
+        self._on_close = on_close
         self._began = time.monotonic()  # real clock: measures how long a take lasted
         self._audio = bytearray()
         self._parts: list[str] = []
@@ -70,6 +72,9 @@ class WholeTakeStream:
         self._no_words_to = 0
         self._said_heard = -1
         self._looking = False
+        self._look_start = 0
+        self._look_end = 0
+        self._look_words: str | None = None
         self._runs = 0
         self._more = asyncio.Event()
         self._finishing = False
@@ -93,13 +98,16 @@ class WholeTakeStream:
         try:
             try:
                 async with asyncio.timeout(self._finish_within):
-                    await self._stop_listening(drop_a_part=False)
-                while not self._problem and len(self._audio) - self._heard_to > PART:
+                    reused = await self._stop_listening(drop_a_part=False)
+                if reused:
+                    last = self._look_words or ""
+                else:
+                    while not self._problem and len(self._audio) - self._heard_to > PART:
+                        async with asyncio.timeout(self._finish_within):
+                            await self._hear_a_part()
                     async with asyncio.timeout(self._finish_within):
-                        await self._hear_a_part()
-                async with asyncio.timeout(self._finish_within):
-                    end = len(self._audio)
-                    last = await self._hear(self._heard_to, end) if not self._problem else ""
+                        end = len(self._audio)
+                        last = await self._hear(self._heard_to, end) if not self._problem else ""
             except TimeoutError:
                 self._problem = f"stalled: no text within {self._finish_within:g} s of finishing"
             except SpeechKeyRefused as refused:
@@ -122,8 +130,13 @@ class WholeTakeStream:
         return self._text()
 
     async def close(self) -> None:
-        await self._stop_listening(drop_a_part=True)
-        self._ended("dropped by Atlas before it finished")
+        try:
+            await self._stop_listening(drop_a_part=True)
+            self._ended("dropped by Atlas before it finished")
+        finally:
+            if self._on_close is not None:
+                on_close, self._on_close = self._on_close, None
+                await on_close()
 
     def _text(self) -> str:
         return " ".join(self._parts)
@@ -154,7 +167,7 @@ class WholeTakeStream:
         """Until the first words, how far the take was heard with nothing left to make out, when
         that moved on: past no voice, and past a voice only once it is over and heard to its end
         with no words."""
-        if self._first_words or not self._on_checked:
+        if self._first_words or self._finishing or not self._on_checked:
             return
         heard = self._voices.quiet_to(self._no_words_to) * 1000 // A_SECOND
         if heard > self._said_heard:
@@ -166,14 +179,18 @@ class WholeTakeStream:
         if not self._voices.found(start, self._looked_at):
             self._no_words_to = self._looked_at
             return
+        self._look_start = start
+        self._look_end = self._looked_at
+        self._look_words = None
         self._looking = True
         try:
             words = await self._hear(start, self._looked_at)
         finally:
             self._looking = False
+        self._look_words = words
         if spoken(words):
             self._first_words = words
-            if self._on_partial:
+            if self._on_partial and not self._finishing:
                 await self._on_partial(words)
         else:
             self._no_words_to = self._looked_at
@@ -190,19 +207,38 @@ class WholeTakeStream:
             self._no_words_to = max(self._no_words_to, cut)
             await self._say_heard()
 
-    async def _stop_listening(self, *, drop_a_part: bool) -> None:
-        """A look in flight is dropped; a part in flight is waited for unless `drop_a_part`."""
+    def _has_voice_after(self, offset: int) -> bool:
+        return offset < len(self._audio) and self._voices.found(offset, len(self._audio))
+
+    async def _stop_listening(self, *, drop_a_part: bool) -> bool:
+        """Wait for a part or an identical in-flight look unless `drop_a_part`."""
         self._finishing = True
         self._more.set()
-        if self._looking or drop_a_part:
+        keep_look = (
+            not drop_a_part
+            and self._looking
+            and self._heard_to == 0
+            and self._look_start == 0
+            and not self._has_voice_after(self._look_end)
+        )
+        if drop_a_part or (self._looking and not keep_look):
             self._listener.cancel()
         await asyncio.wait([self._listener])
+        return (
+            keep_look
+            and self._look_words is not None
+            and not self._problem
+            and self._heard_to == 0
+            and not self._has_voice_after(self._look_end)
+        )
 
     async def _hear(self, start: int, end: int) -> str:
         """What the model hears in the take's `start:end`, its voice alone; nothing when it holds
         none."""
+        if start >= end or not self._voices.found(start, end):
+            return ""
         pcm = self._voices.only_voice(start, bytes(self._audio[start:end]))
-        if not any(pcm):
+        if pcm.count(0) == len(pcm):
             return ""
         self._runs += 1
         return await self._hear_with(pcm)

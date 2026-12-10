@@ -76,17 +76,6 @@ def _defined(toolset: str) -> set[str]:
     "toolset,added",
     [
         (
-            "compose",
-            {
-                ASK_USER_QUESTION,
-                "UpdateOpenItems",
-                "UpdateStandingChecks",
-                "UpdateLessons",
-                "UpdateRoutine",
-                "ProposeRuleChange",
-            },
-        ),
-        (
             "proactive",
             {
                 ASK_USER_QUESTION,
@@ -132,10 +121,21 @@ def test_each_kind_of_run_defines_the_core_and_its_own_additions(
 ) -> None:
     # A profile with no Vault key, which defines no Vault tool.
     monkeypatch.delenv("ATLAS_VAULT_KEY")
-    # A Compose press hands no work to a Subagent and does none on the cloud computer
-    # (toolsets._DELEGATES, toolsets._ON_THE_CLOUD_COMPUTER).
-    core = CORE - DELEGATES - ON_THE_CLOUD_COMPUTER if toolset == "compose" else CORE
-    assert _defined(toolset) == core | added
+    assert _defined(toolset) == CORE | added
+
+
+def test_compose_defines_fast_lookup_and_voice_tools_leaving_housekeeping_dynamic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ATLAS_VAULT_KEY")
+    # A Compose press hands no work to a Subagent, does none on the cloud computer, and leaves
+    # heavy housekeeping tools in its dynamic catalog.
+    housekeeping = {"UpdateMemory", "TodoWrite"}
+    expected = (CORE - DELEGATES - ON_THE_CLOUD_COMPUTER - housekeeping) | {
+        ASK_USER_QUESTION,
+        "GetUserVoice",
+    }
+    assert _defined("compose") == expected
 
 
 DELEGATES = frozenset({"Task", "CheckSubagent", "MessageSubagent", "StopSubagent"})

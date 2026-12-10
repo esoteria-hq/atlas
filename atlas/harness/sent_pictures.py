@@ -17,10 +17,16 @@ def remember(session_id: str, message_id: int, pictures: Sequence[Picture]) -> N
     """Keep the `pictures` message `message_id` of `session_id` was sent with."""
     if not pictures:
         return
-    _kept.setdefault(session_id, {})[message_id] = tuple(pictures)
+    if sum(len(picture.data) for picture in pictures) > BUDGET:
+        return
+    messages = _kept.setdefault(session_id, {})
+    messages.pop(message_id, None)
+    messages[message_id] = tuple(pictures)
     _kept.move_to_end(session_id)
     while _size() > BUDGET and len(_kept) > 1:
         _kept.popitem(last=False)
+    while _size() > BUDGET and len(messages) > 1:
+        del messages[next(iter(messages))]
     if _size() > BUDGET:
         _kept.clear()
 

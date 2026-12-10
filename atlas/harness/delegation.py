@@ -23,7 +23,6 @@ from atlas.pictures import Picture
 from atlas.source_refs import inherit_sources, source_values
 from atlas.store import (
     devices,
-    sales_quotes,
     subagent_reports,
     task_counts,
     task_sources,
@@ -276,7 +275,6 @@ class Delegations:
                     resumed=resumed is not None,
                     now=self.now(),
                     exclude_call_id=context.run_state.tool_call_id,
-                    quotes=assignment.quote_lines(self.database, parent),
                 ),
             )
             if subagent_type == "clone"
@@ -463,11 +461,10 @@ def subagent_tools(
     offered: frozenset[str],
 ) -> frozenset[str]:
     """The tools a Subagent of `subagent_type` gets (`registry.subagent_tools`), given what
-    `parent` was `offered`, whether a paid quote covers its family and whether a command can run
-    (`_runs_commands`)."""
+    `parent` was `offered` and whether a command can run (`_runs_commands`)."""
+    del parent
     facts = ToolFacts(
         parent_offered=offered,
-        paid=bool(sales_quotes.accepted(database, parent)),
         runs_commands=_runs_commands(database),
         readonly=readonly,
     )

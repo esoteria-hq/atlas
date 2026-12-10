@@ -91,6 +91,7 @@ from atlas.tools.declarations import unregister as unregister
 from atlas.tools.declarations import waits_on as waits_on
 from atlas.tools.instruction_parts import RETRIEVED_PER_TURN as RETRIEVED_PER_TURN
 from atlas.tools.instruction_parts import SKILL_AUTHORING_FIRST as SKILL_AUTHORING_FIRST
+from atlas.tools.instruction_parts import SkillSnapshot as SkillSnapshot
 from atlas.tools.instruction_parts import agent_skills_block as agent_skills_block
 from atlas.tools.instruction_parts import capability_line as capability_line
 from atlas.tools.instruction_parts import chat_load_first as chat_load_first
@@ -99,7 +100,6 @@ from atlas.tools.instruction_parts import skill_catalog_prompt as skill_catalog_
 from atlas.tools.instruction_parts import skill_context_prompt as skill_context_prompt
 from atlas.tools.instruction_parts import skill_list_changes as skill_list_changes
 from atlas.tools.proposed_cards import Proposal, capture_proposal
-from atlas.tools.research_and_lookups import ATLAS_LOOKUPS as ATLAS_LOOKUPS
 from atlas.tools.run_counts import keeps_records as keeps_records
 from atlas.tools.run_counts import makes_progress as makes_progress
 from atlas.tools.sent_message import SentFile as SentFile
@@ -110,7 +110,6 @@ from atlas.tools.sent_message import read_sent as read_sent
 from atlas.tools.sent_message import with_cards as with_cards
 from atlas.tools.services import CloudComputerAccess as CloudComputerAccess
 from atlas.tools.services import DeviceLine as DeviceLine
-from atlas.tools.services import Lookups as Lookups
 from atlas.tools.services import ProviderAccess as ProviderAccess
 from atlas.tools.services import Transcriber as Transcriber
 from atlas.tools.services import WebSearch as WebSearch
@@ -658,11 +657,10 @@ def kind_tools(
 
 @dataclass(frozen=True)
 class ToolFacts:
-    """What a Subagent's tools depend on beyond its kind: its parent's tools, whether a quote the
-    user paid covers its task family, whether a command has somewhere to run, and readonly."""
+    """What a Subagent's tools depend on beyond its kind: its parent's tools, whether a command has
+    somewhere to run, and readonly."""
 
     parent_offered: frozenset[str]
-    paid: bool
     runs_commands: bool
     readonly: bool
 
@@ -671,8 +669,7 @@ def subagent_tools(kind: RunKind, facts: ToolFacts) -> frozenset[str]:
     """The tools a Subagent of `kind` may use, narrowed from its toolset: its type's manifest's
     (`subagent_manifest`) of those its parent was offered, the browser and Screen the parent may
     only look at (a computerUse Subagent drives them), the user's own apps for a type that drives
-    them, Atlas's own lookups only while a paid quote covers them, and the command tools only where
-    a command can run."""
+    them, and the command tools only where a command can run."""
     assert kind.subagent_type in SUBAGENT_TYPES, "only a Subagent kind is narrowed so"
     manifest = subagent_manifest(kind.subagent_type, readonly=facts.readonly)
     parent = facts.parent_offered
@@ -682,9 +679,7 @@ def subagent_tools(kind: RunKind, facts: ToolFacts) -> frozenset[str]:
     return frozenset(
         tool
         for tool in parent | drives
-        if tool in manifest.gives
-        and (facts.paid or tool not in ATLAS_LOOKUPS)
-        and (facts.runs_commands or tool not in _COMMAND_TOOLS)
+        if tool in manifest.gives and (facts.runs_commands or tool not in _COMMAND_TOOLS)
     )
 
 

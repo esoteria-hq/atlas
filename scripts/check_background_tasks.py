@@ -26,7 +26,6 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     # Races and fan-outs the caller awaits before it returns.
     ("atlas/tools/on_the_mac.py", "_wait"): (2, _AWAITED),
     ("atlas/tools/cloud_computer_asks.py", "or_stop"): (2, _AWAITED),
-    ("atlas/tools/atlas_lookup_gate.py", "_waited"): (2, _AWAITED),
     ("atlas/tools/cloud_computer.py", "park_for_review"): (1, _AWAITED),
     ("atlas/connections/reach.py", "Reach._wait_or_stop"): (2, _AWAITED),
     ("atlas/harness/tool_call.py", "run_call"): (1, _AWAITED),
@@ -53,7 +52,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[int, str]] = {
     ("atlas/api/auth.py", "OpenSockets.carry"): (1, "the close a socket gets when its token ends"),
     ("atlas/api/screen_ws.py", "_pump"): (2, _SOCKET),
     # docs/adr/2026-12-07-atlas-hears-the-user-on-their-own-computer-by-default.md
-    ("atlas/api/voice_ws.py", "_finished_unless_cancelled"): (2, _AWAITED),
+    ("atlas/api/voice_ws.py", "_race"): (2, _AWAITED),
     ("atlas/api/mac_route_ws.py", "MacRouteRelay.carry"): (4, _SOCKET),
     ("atlas/voice/deepgram_stt.py", "DeepgramStream.__init__"): (
         1,

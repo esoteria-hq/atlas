@@ -18,11 +18,12 @@ import { isBead, type Shown, type Stage, useStage } from "./stage";
 import { nextFrame } from "../../lib/timers";
 import { noticeWords } from "../../../shared/notice-words";
 import { OUT_OF_REACH } from "../../../shared/reach";
-import { barHeights, useWaveLevel } from "./wave";
+import { BAR_COUNT, WaveDriver } from "./wave";
+
+const BAR_INDICES: readonly number[] = Array.from({ length: BAR_COUNT }, (_, i) => i);
 
 /** `#root`'s padding in capsule.css: room for the light over the stack and the shadow under it. */
 export const ROOM_PX = 40 + 38;
-const FOOT_ROOM_PX = 38;
 
 export function orbStateFor(view: Shown): CapsuleOrbState {
   switch (view.kind) {
@@ -37,6 +38,7 @@ export function orbStateFor(view: Shown): CapsuleOrbState {
     case "working":
       return view.going ? "working" : "thinking";
     case "answer":
+      return view.streaming ? "working" : "idle";
     case "questions":
     case "notice":
     case "done":
@@ -84,6 +86,7 @@ export function spokenFor(view: Shown): string {
     case "notice":
       return noticeWords(view);
     case "answer": {
+      if (view.streaming) return "";
       const card = view.card;
       if (card?.waiting && card.unreached) return `${card.summary}. ${OUT_OF_REACH}`;
       if (card?.waiting && !card.asked) return `${card.summary}. Needs a click.`;
@@ -123,12 +126,17 @@ const closingOf = (stage: Stage): string | undefined =>
 export function Capsule() {
   useEffect(() => guardKeys(window), []);
   const { stage, opening, unfurling, hear } = useStage();
-  const { level, hear: hearLevel, rest } = useWaveLevel();
+  const [wave] = useState(() => new WaveDriver());
   const [micLive, setMicLive] = useState(false);
   // useState, not memo: React may drop a cached value, and a new microphone mid-take loses the
   // take.
   const [microphone] = useState(
-    () => new Microphone({ onLevel: hearLevel, onLive: () => setMicLive(true) }),
+    () =>
+      new Microphone({
+        onPcm: (pcm) => wave.push(pcm),
+        onRelease: () => wave.release(),
+        onLive: () => setMicLive(true),
+      }),
   );
   const [cues] = useState(() => new CuePlayer());
   const stack = useReportedHeight(stage);
@@ -138,14 +146,18 @@ export function Capsule() {
 
   useEffect(() => {
     document.documentElement.classList.add("capsule-shell");
+    microphone.warm();
     const offView = window.atlas.capsule.onView((next) => {
       hear(next);
-      if (next.kind !== "listening") rest();
+      if (next.kind === "hidden" && next.closing) wave.freeze();
+      else if (next.kind !== "listening") wave.reset();
     });
     const offMic = window.atlas.capsule.onMic((command) => {
       setMicLive(false);
-      if (command.kind === "open") void microphone.open(command.takeId);
-      else microphone.stop(command.kind, command.takeId);
+      if (command.kind === "open") {
+        wave.reset();
+        void microphone.open(command.takeId);
+      } else microphone.stop(command.kind, command.takeId);
     });
     const offCue = window.atlas.capsule.onCue((kind) => cues.play(kind));
     const offSounds = window.atlas.capsule.onSounds?.((on) => {
@@ -158,8 +170,9 @@ export function Capsule() {
       offCue();
       offSounds?.();
       microphone.stop("drop");
+      wave.dispose();
     };
-  }, [microphone, cues, hear, rest]);
+  }, [microphone, cues, hear, wave]);
 
   const listening = up && view.kind === "listening";
   const spoken = up ? spokenFor(view) : "";
@@ -201,6 +214,7 @@ export function Capsule() {
             state={orbStateFor(view)}
             says={orbSaysFor(view)}
             paused={stage.kind === "parked"}
+            voice={listening && micLive ? wave.voice : null}
           />
           {view.kind === "done" && (
             <span className="capsule-check" aria-hidden="true">
@@ -263,9 +277,14 @@ export function Capsule() {
         ) : bead ? null : (
           <>
             <span className="capsule-lane" aria-hidden="true" data-opening={unfurling || undefined}>
-              <span className="capsule-wave">
-                {barHeights(listening && micLive ? level : 0).map((height, i) => (
-                  <span key={i} className="capsule-bar" style={{ height: `${height}px` }} />
+              <span
+                className="capsule-wave"
+                ref={(el) => {
+                  wave.bind(el);
+                }}
+              >
+                {BAR_INDICES.map((i) => (
+                  <span key={i} className="capsule-bar" />
                 ))}
               </span>
             </span>
@@ -295,7 +314,7 @@ function useReportedHeight(stage: Stage): RefObject<HTMLDivElement | null> {
         if (Number.isFinite(cap)) yet += Math.max(0, cap - sheet.offsetHeight);
       }
       const height = tall + yet + ROOM_PX;
-      const held = tall + FOOT_ROOM_PX <= window.innerHeight;
+      const held = tall + ROOM_PX <= window.innerHeight;
       for (const sheet of element.querySelectorAll<HTMLElement>(".sheet")) {
         if (drawn.has(sheet)) continue;
         if (held) drawn.add(sheet);

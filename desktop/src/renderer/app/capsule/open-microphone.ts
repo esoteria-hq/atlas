@@ -10,15 +10,14 @@ export async function openMicrophone({
   active(): boolean;
 }): Promise<MediaStream> {
   const media = navigator.mediaDevices;
+  let devices: readonly MediaDeviceInfo[] | null | undefined;
   for (const choice of order) {
     if (!active()) throw new Error("capture_cancelled");
     let deviceId: string | undefined;
     if (choice.kind === "device") {
-      try {
-        deviceId = await namedMicrophone({ media, name: choice.name, active });
-      } catch (error) {
-        if (permissionDenied(error)) throw error;
-      }
+      if (devices === undefined) devices = await listMicrophones({ media, active });
+      if (!active()) throw new Error("capture_cancelled");
+      deviceId = devices ? namedMicrophone(devices, choice.name) : undefined;
       if (!deviceId) continue;
     }
     if (!active()) throw new Error("capture_cancelled");
@@ -42,26 +41,33 @@ function permissionDenied(error: unknown): boolean {
   return error instanceof Error && ["NotAllowedError", "SecurityError"].includes(error.name);
 }
 
-async function namedMicrophone({
+async function listMicrophones({
   media,
-  name,
   active,
 }: {
   media: MediaDevices;
-  name: string;
   active(): boolean;
-}): Promise<string | undefined> {
-  let devices = await media.enumerateDevices();
-  if (!active()) return;
-  if (
-    devices.some((device) => device.kind === "audioinput") &&
-    !devices.some((device) => device.kind === "audioinput" && device.label)
-  ) {
-    const permission = await media.getUserMedia({ audio: true });
-    permission.getTracks().forEach((track) => track.stop());
-    if (!active()) return;
-    devices = await media.enumerateDevices();
+}): Promise<readonly MediaDeviceInfo[] | null> {
+  try {
+    let devices = await media.enumerateDevices();
+    if (!active()) return [];
+    if (
+      devices.some((device) => device.kind === "audioinput") &&
+      !devices.some((device) => device.kind === "audioinput" && device.label)
+    ) {
+      const permission = await media.getUserMedia({ audio: true });
+      permission.getTracks().forEach((track) => track.stop());
+      if (!active()) return [];
+      devices = await media.enumerateDevices();
+    }
+    return devices;
+  } catch (error) {
+    if (permissionDenied(error)) throw error;
+    return null;
   }
+}
+
+function namedMicrophone(devices: readonly MediaDeviceInfo[], name: string): string | undefined {
   const matches = devices.filter(
     (device) =>
       device.kind === "audioinput" &&

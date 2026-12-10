@@ -37,7 +37,6 @@ EVERY_NOTE = [
     "now",
     "connected_now",
     "user_directions",
-    "accepted_quote",
     "trigger",
     "todos",
     "status",
@@ -106,7 +105,6 @@ def test_the_note_says_whose_words_direct_a_chat_and_what_is_current_now(
     assert "standing_purpose" not in state
     assert "assignment" not in state
     assert state["trigger"] is None
-    assert state["accepted_quote"] is None
 
 
 def test_compose_is_its_own_origin(database: sqlite3.Connection) -> None:

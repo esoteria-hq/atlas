@@ -336,7 +336,12 @@ export class CapsuleWindow implements ComposeCapsule {
     if (view.kind === "notice") this.announce(noticeWords(view));
     if (view.kind === "listening" && view.bead && this.marks && this.marks.sent === null)
       this.marks.sent = performance.now();
-    if (view.kind === "answer" && this.options.marks && (!wasShown || was.kind !== "answer"))
+    if (
+      view.kind === "answer" &&
+      !view.streaming &&
+      this.options.marks &&
+      (!wasShown || was.kind !== "answer" || was.streaming)
+    )
       this.answerMarks = { sent: performance.now(), painted: null };
     this.place(wasShown);
     // A view out of nothing waits, transparent, to be drawn at its size: macOS stretches what a
@@ -462,6 +467,11 @@ export class CapsuleWindow implements ComposeCapsule {
       x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
     if (this.solid.length === 0) return inside({ x: left, y: top, width, height });
     return this.solid.some((box) => inside({ ...box, x: left + box.x, y: top + box.y }));
+  }
+
+  /** Whether the user's Sounds switch is on: when off, no start tone plays to echo back. */
+  get soundsOn(): boolean {
+    return this.sounds;
   }
 
   /** The user's Sounds switch: the capsule plays its tones only while it is on. */

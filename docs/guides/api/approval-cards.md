@@ -207,20 +207,15 @@ This replaces V2(d)'s numbered peer-update mechanism and requires the updated de
   card's edits travel with its Send):
   `approvals.revising.revisable` gives the fields words may change (an email's subject and body, an invite's title, times, location and description, a Slack message's, a
   note's or a text's words, a CRM card's new values and note, a web page's text fields, a
-  prospect spend's count, a Sales quote's plan: who it's for and how many at most each step, 0
-  leaving it out, and for a campaign Atlas runs the emails each person gets over how many days,
-  never a price or the mailbox it sends from; never who it reaches), one strict-JSON side call rewrites them
+  prospect spend's count; never who it reaches), one strict-JSON side call rewrites them
   (`harness/draft_revising.py` through `Agent.revise_draft`: `revised` with the fields, or
   `unclear` with a question back or `cannot` with what couldn't be done, which is refused in
   those words, invalid params, the card as it was), and the changed ones are checked
-  as `approval.decide`'s edit model for the kind and then `approvals.edited` (a Sales quote's
-  plan instead priced afresh by `approvals.sales_quotes.requoted` into a new revision, payable for
-  another day), kept on the card
+  as `approval.decide`'s edit model for the kind and then `approvals.edited`, kept on the card
   (`store.approvals.revise`: Atlas's proposal stays in `proposed_payload`, the version before in
   `revised_from`, migration `202610132215_approvals_keep_the_draft_before_a_revise.sql`), still
   pending, and published as approval.update. A kind words can't change, an answer that isn't the
-  fields, a change the card won't take (a plan Atlas can't quote) or no change at all (but on a
-  quote gone stale, which the same plan renews at today's prices) is refused (invalid params) in
+  fields, a change the card won't take or no change at all is refused (invalid params) in
   the user's words; a decided card (already decided). `approval.revise_undo` puts back
   `revised_from` only when its reviewed revision still matches.
   Task-bound cards reject Stop and changed directions before approval and provider retries.

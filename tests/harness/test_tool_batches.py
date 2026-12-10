@@ -22,7 +22,6 @@ from atlas.store.sessions import active_messages
 from atlas.tools import declarations
 from atlas.tools.declarations import AsItRuns, Handler, OnTheMac, holds
 from atlas.tools.registry import (
-    ATLAS_LOOKUPS,
     DRIVES_THE_USERS_COMPUTER,
     parallel_safe,
     registered_names,
@@ -232,9 +231,6 @@ def test_catalog_invariant_every_parallel_safe_tool_is_pure_read() -> None:
             assert declared.connector.needs.connector not in {"mac_apps", "mac_commands"}, (
                 f"{name} uses sequential Mac connector {declared.connector.needs.connector}"
             )
-        assert not (name in ATLAS_LOOKUPS and declared.governance.spends_credits), (
-            f"{name} spends quote-billed credits"
-        )
         assert not declared.governance.makes_file or name == "WebFetch", f"{name} makes a file"
         if declared.governance.effects.auto_review is not None:
             assert (

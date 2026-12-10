@@ -31,10 +31,7 @@ The Subagent tools (Task, CheckSubagent, MessageSubagent, StopSubagent), Subagen
   `subagent_start`, `subagent_check` and the rest) or old arguments (`task_id`, `text`,
   `attachments`) keeps working: it is offered the tools as named now on its next run, its stored
   calls are sent to the model as the tools take them now, and a call by an old name or argument
-  runs (`atlas.tool_names.OLD_ARGUMENT_NAMES`, `docs/guides/tools/tool-declaration.md`). A Subagent is
-  given Atlas's own lookups only while its task family has a paid Sales quote still covering
-  lookups (`store.sales_quotes.accepted`; `sales_quote.py` in `docs/guides/tools/sales-quote.md`), and asking for them without
-  one is refused; it never proposes one.
+  runs (`atlas.tool_names.OLD_ARGUMENT_NAMES`, `docs/guides/tools/tool-declaration.md`).
   A run that assigns Subagents ends its reply, and each finished Subagent batch wakes the parent
   once (`subagent_reports.wake_parents`). `Task` with `run_in_background: false` holds
   the call until the Subagent finishes, waits or gives its work back for a restart, or

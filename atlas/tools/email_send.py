@@ -3,7 +3,7 @@
 any files in the file shape, pinned through file sources before any card."""
 
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from email.utils import formataddr, getaddresses
 from typing import cast
 
@@ -13,14 +13,13 @@ from pydantic import BaseModel, Field
 from atlas import config, mail_times
 from atlas.approvals import approvals, email_original, new_emails
 from atlas.approvals.approvals import MAX_ATTACHED
-from atlas.business_address import business_address, footer
 from atlas.connections import drive_attachments, file_sources, mail
 from atlas.connections.reach import NO_EMAIL, NotConnected, Reach, not_allowed
 from atlas.integrations.errors import ProviderError
 from atlas.integrations.mail_quoted import preview
 from atlas.integrations.mail_types import DraftChanged, DraftInMail, Outgoing
 from atlas.store import approvals as cards
-from atlas.store import saved_drafts, stackless_campaigns
+from atlas.store import saved_drafts
 from atlas.store.left_out import left_out_among, refusal
 from atlas.tools import file_shape, step_words, typed_yes
 from atlas.tools.action_words import SENT_DIRECTLY
@@ -41,12 +40,6 @@ from atlas.tools.registry import (
     register,
     schema_from_model,
     tool_error,
-)
-
-NO_ADDRESS = (
-    "This campaign's emails end with the user's business address, which Atlas no longer has, so"
-    " nothing was sent: ask the user for their company name and business postal address and save"
-    " them with SaveBusinessAddress."
 )
 
 
@@ -261,13 +254,7 @@ async def email_save_draft(args: JsonObject, context: ToolContext) -> str:
 
 
 async def _written(args: JsonObject, context: ToolContext) -> _Email:
-    email = await _described(args, context)
-    if stackless_campaigns.funded_send(context.database, context.run_state.tool_call_id) is None:
-        return email
-    address = business_address()
-    if address is None:
-        raise _Refused(NO_ADDRESS)
-    return replace(email, footer=footer(address))
+    return await _described(args, context)
 
 
 async def _described(args: JsonObject, context: ToolContext) -> _Email:

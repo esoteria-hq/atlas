@@ -170,10 +170,7 @@ register(
     instantly_launch,
     needs=Account("instantly"),
     namespace="instantly",
-    step=Step(
-        ("prepare", "a campaign launch for your approval"),
-        atlas_mailboxes=("start", "the campaign from your Atlas mailboxes"),
-    ),
+    step=Step(("prepare", "a campaign launch for your approval")),
     effects=Effects(makes_card=True, acts=True),
     row=("Launch campaigns", "sends"),
     target=CHOSEN_WORKSPACE,

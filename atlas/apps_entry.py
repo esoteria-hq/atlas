@@ -84,7 +84,7 @@ class RegistersItself:
 
 # How a call carries the user's token or key; `api_key` puts it in every request's address, which
 # is never logged as it is.
-type ApiAuth = Literal["bearer", "authorization", "apikey", "basic", "api_key", "zoho"]
+type ApiAuth = Literal["bearer", "authorization", "apikey", "x_api_key", "basic", "api_key", "zoho"]
 
 
 @dataclass(frozen=True)

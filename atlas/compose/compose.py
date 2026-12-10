@@ -2,8 +2,9 @@
 
 import re
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
+from functools import partial
 
 from atlas import pictures
 from atlas.app_sites import app_of, as_browsed
@@ -14,6 +15,7 @@ from atlas.harness.agent import Agent, Clock, Run
 from atlas.pictures import Picture
 from atlas.store import tasks, waits
 from atlas.store.connections import PROVIDER_NAMES, list_connections
+from atlas.store.left_out import left_out_pages
 from atlas.store.sessions import latest_session
 
 # A press continues the user's Compose session until it has been quiet this long.
@@ -55,12 +57,24 @@ class Composer:
         since = self._clock() - SESSION_REUSE
         return latest_session(self._connection, source="compose", since=since.timestamp())
 
-    def press(self, session_id: str, instruction: str, screen: Screen) -> Run:
+    def press(
+        self,
+        session_id: str,
+        instruction: str,
+        screen: Screen,
+        *,
+        picture_prepared: bool = False,
+    ) -> Run:
         """Store the user's words in the session and start its run; the caller keeps a session to
         one run at a time. Generated text passes the Rolodex exclusion check before delivery or
         storage (`docs/adr/2026-10-11-compose-checks-drafts-before-delivering-text.md`)."""
         screen = _sanitized(screen)
-        picture = _usable(screen)
+        if picture_prepared:
+            picture = (
+                screen.picture if screen.picture and screen.app and not screen.unseen else None
+            )
+        else:
+            picture = _usable(screen)
         previous = tasks.current(self._connection, session_id)
         answer_task = None
         if (
@@ -71,6 +85,16 @@ class Composer:
             now = self._clock().timestamp()
             tasks.continue_task(self._connection, previous.id, now=now)
             answer_task = tasks.claim(self._connection, previous.id, self._agent.owner, now=now)
+        answer_filter = (
+            partial(
+                filter_draft,
+                self._connection,
+                session_id,
+                press_id=answer_task.message_id if answer_task else None,
+            )
+            if left_out_pages()
+            else None
+        )
         return self._agent.run(
             session_id,
             instruction,
@@ -83,12 +107,7 @@ class Composer:
                 connected=connected_app(self._connection, screen),
             ),
             pictures=[picture] if picture else [],
-            answer_filter=lambda text: filter_draft(
-                self._connection,
-                session_id,
-                text,
-                press_id=answer_task.message_id if answer_task else None,
-            ),
+            answer_filter=answer_filter,
             resume_task=answer_task,
             answer_text=instruction if answer_task else None,
             input_kind="spoken",
@@ -175,6 +194,19 @@ def as_read(
         )
     lines.append(f"The user said: {instruction}")
     return "\n".join(lines)
+
+
+async def prepare_screen(screen: Screen) -> Screen:
+    """`screen` sanitized, with any usable picture prepared off the event loop."""
+    screen = _sanitized(screen)
+    picture = screen.picture
+    if picture is None or not screen.app or screen.unseen or len(picture.data) > _PICTURE_LIMIT:
+        return replace(screen, picture=None) if picture is not None else screen
+    try:
+        ready = await pictures.prepared(picture.data)
+    except pictures.Unreadable:
+        ready = None
+    return replace(screen, picture=ready)
 
 
 def _usable(screen: Screen) -> Picture | None:

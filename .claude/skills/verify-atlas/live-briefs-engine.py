@@ -32,7 +32,6 @@ from atlas import config, paths
 from atlas.api.app import create_app
 from atlas.harness.agent import utc_now
 from atlas.harness.model_apis import api_of
-from atlas.integrations.blitz import Blitz
 from atlas.integrations.providers import Providers
 from atlas.integrations.route_broker import RouteBroker
 from atlas.integrations.tavily import Tavily
@@ -260,7 +259,6 @@ def application(fixture: BriefsFixture) -> FastAPI:
             fixture.google.provider(), public_http=httpx.AsyncClient(transport=blocked)
         ),
         web=Tavily("verification-unavailable", transport=blocked),
-        blitz=Blitz("verification-unavailable", transport=blocked),
         route_broker=RouteBroker(paths.atlas_home() / "no-server-route-broker.sock"),
         meeting_transcriber=Transcriber(),
         learn_your_voice=False,

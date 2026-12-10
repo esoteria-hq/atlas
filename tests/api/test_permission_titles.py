@@ -104,11 +104,6 @@ def _card(kind: CardKind, payload: dict[str, Any], summary: str) -> Card:
             _CAMPAIGN,
             "Allow Atlas to launch “Q4 renewals” to 412 people in Instantly?",
         ),
-        (
-            "instantly.send",
-            {**_CAMPAIGN, "atlas_mailboxes": True},
-            "Allow Atlas to launch “Q4 renewals” to 412 people?",
-        ),
     ],
 )
 def test_a_held_action_is_titled_with_a_question_naming_the_app_and_the_change(

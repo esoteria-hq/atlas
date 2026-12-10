@@ -15,7 +15,7 @@ import {{configuredModelKey,fixtureEnvironment,fixtureLabel}} from {modes!r};
 import {{fixtureWaitMs,productivityFixture}} from {modes!r};
 const supplied = {{OPENAI_API_KEY:'synthetic-test-key',DEEPSEEK_API_KEY:'synthetic-deepseek',
   MOONSHOT_API_KEY:'synthetic-kimi',ATLAS_HOME:'isolated'}};
-for (const name of ['productivity','stackless']) {{
+for (const name of ['productivity','hosted-mcp']) {{
   const scripted = fixtureEnvironment(name,supplied);
   assert.equal(scripted.OPENAI_API_KEY,undefined);
   assert.equal(scripted.DEEPSEEK_API_KEY,undefined);
@@ -39,7 +39,7 @@ assert.equal(fixtureLabel('live-productivity').includes('scripted'),false);
 assert.equal(productivityFixture('live-productivity'),true);
 assert.equal(productivityFixture('live-first-look'),true);
 assert.match(fixtureLabel('live-first-look'),/live model; synthetic providers/);
-assert.equal(productivityFixture('stackless'),false);
+assert.equal(productivityFixture('hosted-mcp'),false);
 assert.ok(fixtureWaitMs('live-productivity')>=120000);
 assert.equal(fixtureEnvironment('live-crm',supplied).DEEPSEEK_API_KEY,supplied.DEEPSEEK_API_KEY);
 assert.throws(()=>fixtureEnvironment('live-crm',{{}}),/live-crm fixture requires/);

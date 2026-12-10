@@ -10,7 +10,6 @@ from atlas.store import (
     action_reviews,
     requested_actions,
     sales_receipts,
-    stackless_campaigns,
     tasks,
 )
 from atlas.store.approvals import Card
@@ -97,17 +96,11 @@ async def decide(card: Card, context: ToolContext) -> Stacked | None:
         guard()
     except AuthorityChanged as error:
         return Stacked(Refused.because(str(error) + " Nothing was sent.", withdraws=dismissed))
-    funded = stackless_campaigns.authorizing(
-        context.database,
-        context.run_state.tool_call_id,
-        card.kind,
-        card.payload,
-        card.connection_id,
-    )
-    if funded is None and (
-        levels.waits_on_its_card(context)
-        or card.kind in {"email.send", "instantly.send", "app.launch"}
-    ):
+    if levels.waits_on_its_card(context) or card.kind in {
+        "email.send",
+        "instantly.send",
+        "app.launch",
+    }:
         return None
     if spend_approval.charge_of(card.kind, card.payload) is not None:
         return None

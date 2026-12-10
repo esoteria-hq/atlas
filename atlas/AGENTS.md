@@ -85,10 +85,6 @@ docs/guides/engine`, by a module's name, finds its topic.
   the tidy-up, withdrawing a card that waited, one run per Open item, a card's liveness, one card per
   Open item, joining and withdrawing live cards, Atlas's own work and Auto Review, capability and
   health, source references and history, source events, and first useful discovery.
-- `docs/guides/engine/atlas-balance.md`: the Atlas balance ledger, Sales quotes (steps, plans,
-  prices, holds, charges and settling, revisions), Atlas's own lookups and the Blitz share,
-  Stackless campaigns and the footer, Atlas mailbox orders, readiness, renewals and ends, unknown
-  lookup outcomes, Blitz coverage.
 - `docs/guides/engine/card-valuation.md`: card financial research: requests, the financial run
   and its first message, sources and refreshes, figures, corrections and money words, a card's
   worth on its deal, totals and results shown.

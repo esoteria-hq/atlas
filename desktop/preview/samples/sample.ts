@@ -35,8 +35,6 @@ import {
   sampleSetRoutineOn,
 } from "./sample-routines";
 import {
-  sampleAtlasBalance,
-  sampleAtlasMailboxes,
   sampleDevices,
   sampleTimeZone,
   sampleExportData,
@@ -88,8 +86,6 @@ export const SAMPLES: {
     setMorningBrief: sampleSetMorningBrief,
     devices: sampleDevices,
     timeZone: sampleTimeZone,
-    atlasBalance: sampleAtlasBalance,
-    atlasMailboxes: sampleAtlasMailboxes,
     signOut: sampleSignOut,
     signOutDevice: notYet,
     exportData: sampleExportData,

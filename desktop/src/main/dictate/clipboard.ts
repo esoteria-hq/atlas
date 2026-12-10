@@ -24,13 +24,18 @@ async function snapshotItem<Data, Item extends ReadableClipboardItem<Data>>(
   item: Item,
   makeItem: (data: Record<string, Data>) => Item,
 ): Promise<Item | null> {
+  const entries = await Promise.all(
+    item.types.map(async (type): Promise<readonly [string, Data] | null> => {
+      try {
+        return [type, await item.getType(type)] as const;
+      } catch {
+        return null;
+      }
+    }),
+  );
   const data: Record<string, Data> = {};
-  for (const type of item.types) {
-    try {
-      data[type] = await item.getType(type);
-    } catch {
-      continue;
-    }
+  for (const entry of entries) {
+    if (entry !== null) data[entry[0]] = entry[1];
   }
   const types = Object.keys(data);
   if (types.length === 0) return null;
@@ -69,11 +74,13 @@ export function createElectronClipboard<Data, Item extends ReadableClipboardItem
     snapshot: async () => {
       const items = await api.read();
       if (items.length === 0) return { kind: "items", items: [] };
-      const saved: Item[] = [];
-      for (const item of items) {
-        const copy = await snapshotItem(item, makeItem);
-        if (copy !== null) saved.push(copy);
-      }
+      const copies: (Item | null)[] = items.map(() => null);
+      await Promise.all(
+        items.map(async (item, index) => {
+          copies[index] = await snapshotItem(item, makeItem);
+        }),
+      );
+      const saved = copies.filter((copy): copy is Item => copy !== null);
       return saved.length > 0 ? { kind: "items", items: saved } : { kind: "unrestorable" };
     },
     readText: () => api.readText(),

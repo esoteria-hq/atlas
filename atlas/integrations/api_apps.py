@@ -56,6 +56,7 @@ _AUTH: dict[ApiAuth, Callable[[str, str], _Carried]] = {
     "bearer": lambda token, _login: _Carried({"Authorization": f"Bearer {token}"}),
     "authorization": lambda key, _login: _Carried({"Authorization": key}),
     "apikey": lambda key, _login: _Carried({"apikey": key}),
+    "x_api_key": lambda key, _login: _Carried({"x-api-key": key}),
     "basic": lambda key, login: _Carried(
         {"Authorization": "Basic " + base64.b64encode(f"{login}:{key}".encode()).decode()}
     ),

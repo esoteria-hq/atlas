@@ -26,6 +26,7 @@ _READS: dict[str, frozenset[str]] = {
     "nutshell": frozenset({"getListOfUsers", "getUser"}),
     "rocketreach": frozenset({"account"}),
     "icypeas": frozenset({"subscriptionInformation"}),
+    "blitz": frozenset({"get_key_info"}),
     "theirstack": frozenset(
         {
             "get_teams_credits_consumption",

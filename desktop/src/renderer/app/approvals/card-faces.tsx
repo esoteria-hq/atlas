@@ -14,7 +14,6 @@ import type { InPlaceProps } from "./in-place";
 import { AppLaunchShown, LaunchShown } from "./LaunchCard";
 import { LastsTheRequest } from "./MacAppCard";
 import { NoteInPlace, NoteShown } from "./NoteCard";
-import { QuoteShown } from "./QuoteCard";
 import { RuleShown } from "./RuleCard";
 import { OfferShown } from "./OfferCard";
 import { SkillShown } from "./SkillCard";
@@ -126,19 +125,6 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
       return { shown: <SkillShown skill={body.skill} done={done} />, editor: null };
     case "lessons.offer":
       return { shown: <OfferShown offer={body.offer} done={done} />, editor: null };
-    case "sales.quote":
-      if (!body.quote) return null;
-      return {
-        shown: (
-          <QuoteShown
-            quote={body.quote}
-            cardId={card.id}
-            waiting={waiting}
-            contentRevision={card.content_revision ?? 1}
-          />
-        ),
-        editor: null,
-      };
     case "credits.app_action":
       return { shown: <AppActionShown action={body.app_action} done={done} />, editor: null };
     case "credits.spend":

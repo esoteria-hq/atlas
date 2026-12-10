@@ -582,62 +582,6 @@ JOB_RUNS = Lifecycle[JobRunStatus, Never](
     literals=("atlas.store.lifecycles.JobRunStatus",),
 )
 
-type MailboxOrderState = Literal["asking", "unknown", "placed", "failed"]
-
-type MailboxOrderGroup = Literal["in_flight"]
-
-# An Atlas mailbox order begins asking (`atlas_mailboxes.begin`), or unknown when the last process
-# paid without beginning it (`recovered`). Each writer fences its own `WHERE`.
-ATLAS_MAILBOX_ORDERS = Lifecycle[MailboxOrderState, MailboxOrderGroup](
-    table="atlas_mailbox_orders",
-    column="state",
-    moves={
-        # Placed, failed, or its answer lost (`placed`, `failed`, `unknown`); left asking by the
-        # last process (`settle_interrupted`).
-        "asking": ("placed", "failed", "unknown"),
-        # Found or settled (`placed`, `failed`); lost again (`unknown`); proven absent, asked
-        # again (`ask_again`).
-        "unknown": ("placed", "failed", "unknown", "asking"),
-        "placed": (),
-        "failed": (),
-    },
-    groups={
-        "in_flight": ("asking", "unknown"),
-    },
-    starts=("asking", "unknown"),
-    rests=("placed", "failed"),
-    literals=("atlas.store.lifecycles.MailboxOrderState",),
-)
-
-type MailboxState = Literal["ordered", "ready", "ending", "ended"]
-
-type MailboxGroup = Literal["live"]
-
-# An Atlas mailbox is bought ordered (`atlas_mailboxes.placed`). Each writer fences its own
-# `WHERE`.
-ATLAS_MAILBOXES = Lifecycle[MailboxState, MailboxGroup](
-    table="atlas_mailboxes",
-    column="state",
-    key="address",
-    moves={
-        # Ready to send from (`ready`); its end reached unrenewed (`ending`).
-        "ordered": ("ready", "ending"),
-        "ready": ("ending",),
-        # Ended at the supplier (`ended`).
-        "ending": ("ended",),
-        "ended": (),
-    },
-    groups={
-        "live": ("ordered", "ready"),
-    },
-    starts=("ordered",),
-    rests=("ready", "ended"),
-    literals=(
-        "atlas.api.contracts.atlas_mailboxes.AtlasMailboxState",
-        "atlas.store.lifecycles.MailboxState",
-    ),
-)
-
 type SavedLoginRowState = Literal["asking", "filling", "filled", "failed", "declined", "ended"]
 
 # A saved login's fill begins filling, an ask before a Vault login fills an unsaved site asking
@@ -740,8 +684,6 @@ DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     RECORDINGS,
     TASK_STEPS,
     JOB_RUNS,
-    ATLAS_MAILBOX_ORDERS,
-    ATLAS_MAILBOXES,
     SAVED_LOGIN_ROWS,
     SENT_MESSAGES,
     WRITE_UP_PARTS,

@@ -1,17 +1,12 @@
 """config.yaml's settings for what the operator supplies a profile and what it costs: the dated
 research rates and quotas of the paid sources a profile reads (`research_rates:`,
-`youtube_projects:`, `reddit_access:`), the server's price list for the work Atlas supplies itself
-(`price_list:`), the profile's share of Esoteria's Blitz key (`blitz_share:`) and whether an
-invited guest's Model allowance is used up (`model_allowance_used_up:`), each read on every call
-(`atlas.config` describes the file)."""
+`youtube_projects:`, `reddit_access:`) and whether an invited guest's Model allowance is used up
+(`model_allowance_used_up:`), each read on every call (`atlas.config` describes the file)."""
 
-import logging
 import math
-from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -81,100 +76,6 @@ class YouTubeQuota(BaseModel):
     search_day: int = Field(gt=0, le=1000000)
     other_day: int = Field(gt=0, le=100000000)
     task_requests: int = Field(gt=0, le=10000)
-
-
-class PriceEntry(BaseModel):
-    """One dated price of a unit Atlas supplies: what the supplier charges Esoteria, and what the
-    user pays
-    (docs/adr/2026-10-15-stackless-work-is-paid-from-an-atlas-balance-at-supplier-cost.md)."""
-
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    dated: date
-    supplier_cost_usd: Decimal = Field(gt=0, le=100_000)
-    rep_price_usd: Decimal = Field(gt=0, le=100_000)
-
-
-@dataclass(frozen=True)
-class UnitPrice:
-    """A unit's price in effect, in exact millionths of a dollar, and the date it took effect."""
-
-    unit: str
-    dated: date
-    supplier_cost: int
-    rep_price: int
-
-
-@dataclass(frozen=True)
-class PriceList:
-    """The server's price list: each unit's dated entries."""
-
-    entries: dict[str, list[PriceEntry]]
-
-    def has(self, unit: str) -> bool:
-        return bool(self.entries.get(unit))
-
-    def price(self, unit: str, on: date) -> UnitPrice | None:
-        """The unit's price in effect on `on`: its latest entry dated then or before; None when
-        it has none yet."""
-        dated = [entry for entry in self.entries.get(unit, []) if entry.dated <= on]
-        if not dated:
-            return None
-        entry = max(dated, key=lambda each: each.dated)
-        return UnitPrice(
-            unit, entry.dated, _micro_usd(entry.supplier_cost_usd), _micro_usd(entry.rep_price_usd)
-        )
-
-
-def price_list() -> PriceList | None:
-    """config.yaml's `price_list:`, read on every call; None when it is missing, or invalid (a
-    price that isn't whole millionths of a dollar among them), so nothing Atlas supplies is
-    offered."""
-    section: object = load(paths.config_file()).get("price_list")
-    if section is None:
-        return None
-    try:
-        if not isinstance(section, dict):
-            raise ValueError("The price list must map units to dated entries.")
-        entries = {
-            str(unit): [PriceEntry.model_validate(entry) for entry in cast(list[Any], dated)]
-            for unit, dated in cast(dict[str, Any], section).items()
-        }
-        for listed in entries.values():
-            for entry in listed:
-                _micro_usd(entry.supplier_cost_usd)
-                _micro_usd(entry.rep_price_usd)
-    except (ValueError, TypeError):
-        logging.getLogger(__name__).warning("config.yaml's price_list is invalid, so it is off")
-        return None
-    return PriceList(entries) if entries else None
-
-
-class BlitzShare(BaseModel):
-    """This Profile's share of Esoteria's one Blitz key, which the operator sets so that every
-    Profile's together stay within Blitz's limits: requests a second (a fraction for less than
-    one) and records in a calendar month (UTC)."""
-
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    requests_a_second: float = Field(gt=0, le=1000)
-    records_a_month: int = Field(gt=0, le=1_000_000_000)
-
-
-def blitz_share() -> BlitzShare | None:
-    """config.yaml's `blitz_share:`, read on every call; None when missing or invalid, so Atlas's
-    own lookups aren't offered."""
-    share = section(load(paths.config_file()), "blitz_share")
-    try:
-        return BlitzShare.model_validate(share) if share else None
-    except ValueError:
-        logging.getLogger(__name__).warning("config.yaml's blitz_share is invalid, so it is off")
-        return None
-
-
-def _micro_usd(usd: Decimal) -> int:
-    micro = usd * 1_000_000
-    if micro != micro.to_integral_value():
-        raise ValueError(f"{usd} isn't a whole number of millionths of a dollar.")
-    return int(micro)
 
 
 def youtube_quota(project: str) -> YouTubeQuota:

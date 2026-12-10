@@ -16,9 +16,7 @@ from atlas.approvals import (
     clay_research,
     cost_cards,
     email_draft_saves,
-    mailbox_orders,
     purchases,
-    sales_quotes,
 )
 from atlas.approvals.approval_authority import (
     AlreadyDecided as AlreadyDecided,
@@ -218,7 +216,7 @@ def bring_back(database: sqlite3.Connection, card_id: str) -> Card:
 
 async def execute(card: Card, using: Using, devices: Devices) -> Card:
     """Carry out an approved (`sending`) card and record it sent, failed or unknown. Never raises
-    for the provider's sake. A Sales quote is paid only once its proposing run has replied."""
+    for the provider's sake."""
     using = replace(
         using, before_request=action_permissions.guard(using.database, card, using.before_request)
     )
@@ -244,8 +242,6 @@ def settle_interrupted(database: sqlite3.Connection) -> None:
     purchase_store.settle_left_paying(
         database, purchases.RAMP, problem=purchases.UNKNOWN_RAMP_PURCHASE
     )
-    sales_quotes.settle_interrupted(database)
-    mailbox_orders.settle_interrupted(database)
     stored_draft_saves.settle_interrupted(database)
     cards.settle_interrupted(
         database,

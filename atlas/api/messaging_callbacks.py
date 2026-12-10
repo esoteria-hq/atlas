@@ -78,7 +78,6 @@ def _current(
         or connection is None
         or connection.provider != provider
         or connection.state != "connected"
-        or connection.atlas_supplied
         or connection.connected_at != binding.revision
         or binding.callback_url is None
         or switched_off(provider) is not None

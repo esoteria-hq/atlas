@@ -40,8 +40,8 @@ def capture(database: sqlite3.Connection, task: tasks.Task) -> dict[str, Any]:
             database,
             "SELECT id, provider, address, account_key, name, scopes, state, problem,"
             " connected_at, workspace_id, workspace_name, workspace_address, crm_account_id,"
-            " crm_account_name, crm_account_address, crm_user, settings, notice, connected_by,"
-            " atlas_supplied FROM connections",
+            " crm_account_name, crm_account_address, crm_user, settings, notice, connected_by"
+            " FROM connections",
         ),
         "session_instructions": session.instructions if session else None,
         "tools": frozen_prompts.frozen_tools(database, task.session_id),

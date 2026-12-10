@@ -41,7 +41,12 @@ export function Sheet({ view }: { view: Shown }) {
     case "meeting-offer":
       return <MeetingOffer view={view} />;
     case "answer":
-      return <AnswerView key={view.text} {...view} />;
+      return (
+        <AnswerView
+          key={view.streaming || view.instant ? "streamed" : `${view.text}\0${view.card?.id ?? ""}`}
+          {...view}
+        />
+      );
     case "questions":
       return <QuestionsView key={JSON.stringify(view.questions)} {...view} />;
     case "listening":
@@ -56,25 +61,40 @@ export function Sheet({ view }: { view: Shown }) {
 }
 
 function useReading() {
-  const pointerIn = useRef(false);
-  const held = useRef(false);
-  const tell = (now: boolean) => {
-    if (held.current === now) return;
-    held.current = now;
-    window.atlas.capsule.act({ kind: "reading", held: now });
-  };
-  const selected = () => Boolean(window.getSelection()?.toString().trim());
-  return {
-    onPointerEnter: () => {
-      pointerIn.current = true;
-      tell(true);
+  const [handlers] = useState(() => {
+    let pointerIn = false;
+    let held = false;
+    const tell = (now: boolean) => {
+      if (held === now) return;
+      held = now;
+      window.atlas.capsule.act({ kind: "reading", held: now });
+    };
+    const selected = () => Boolean(window.getSelection()?.toString().trim());
+    return {
+      onPointerEnter: () => {
+        pointerIn = true;
+        tell(true);
+      },
+      onPointerLeave: () => {
+        pointerIn = false;
+        tell(selected());
+      },
+      onMouseUp: () => tell(pointerIn || selected()),
+      reset: () => {
+        pointerIn = false;
+        tell(false);
+      },
+    };
+  });
+  const [bind] = useState(() => () => handlers.reset);
+  return [
+    bind,
+    {
+      onPointerEnter: handlers.onPointerEnter,
+      onPointerLeave: handlers.onPointerLeave,
+      onMouseUp: handlers.onMouseUp,
     },
-    onPointerLeave: () => {
-      pointerIn.current = false;
-      tell(selected());
-    },
-    onMouseUp: () => tell(pointerIn.current || selected()),
-  };
+  ] as const;
 }
 
 function SheetFrame({
@@ -100,9 +120,9 @@ function SheetFrame({
   mirror?: RefObject<HTMLSpanElement | null> | undefined;
   writing?: boolean | undefined;
 }) {
-  const reading = useReading();
+  const [bindReading, readingHandlers] = useReading();
   return (
-    <div className="sheet-wrap" data-lit={lit}>
+    <div className="sheet-wrap" data-lit={lit} ref={bindReading}>
       <div
         className="sheet"
         data-kind={kind}
@@ -114,7 +134,7 @@ function SheetFrame({
           ...(widest && { maxWidth: `${widest}px` }),
           ...(tallest && { maxHeight: `${tallest}px` }),
         }}
-        {...reading}
+        {...readingHandlers}
       >
         {mirror && (
           <span className="sheet-mirror" data-line={measured} ref={mirror} aria-hidden="true" />
@@ -139,16 +159,19 @@ function AnswerView({
   connect,
   visual,
   bigger,
+  streaming,
+  instant,
   sheetWidest,
   sheetTallest,
 }: Answer) {
-  const shown = useReveal(text);
-  const whole = shown === text;
+  const live = streaming === true;
+  const shown = useReveal(text, live || instant === true);
+  const whole = !live && shown === text;
   useEffect(() => {
     if (!whole) return;
     return nextFrame(() => window.atlas.capsule.act({ kind: "painted", view: "answer" }));
   }, [whole]);
-  const { sheet, mirror } = useSheetWidth(text, ANSWER_LEAST_PX, sheetWidest);
+  const { sheet, mirror } = useSheetWidth(live ? "" : text, ANSWER_LEAST_PX, sheetWidest);
   const copy = useCopyTick();
   const body = useRef<HTMLDivElement>(null);
   const [overflows, setOverflows] = useState(false);
@@ -184,7 +207,7 @@ function AnswerView({
     <SheetFrame
       kind="answer"
       sheet={sheet}
-      measured={text}
+      measured={live ? "" : text}
       mirror={mirror}
       widest={sheetWidest}
       tallest={sheetTallest}
@@ -199,8 +222,8 @@ function AnswerView({
             <span>to dismiss</span>
           </p>
           <span className="sheet-actions">
-            {openable && !overflows && !bigger && <DoorKey />}
-            {text && <CopyKey ticking={copy.ticking} onCopied={copy.tick} />}
+            {!live && openable && !overflows && !bigger && <DoorKey />}
+            {!live && text && <CopyKey ticking={copy.ticking} onCopied={copy.tick} />}
             <CloseKey />
           </span>
         </div>
@@ -223,7 +246,7 @@ function AnswerView({
         {connect && <p className="sheet-line">{connect.why}</p>}
       </div>
       {seen && <SeenRowView seen={seen} />}
-      {!card && hasContext && (
+      {!card && !live && hasContext && (
         <div className="sheet-context">
           {connect && (
             <button
@@ -266,7 +289,7 @@ function AnswerView({
           )}
         </div>
       )}
-      {closesAt !== undefined && !card?.confirm && (
+      {!live && closesAt !== undefined && !card?.confirm && (
         <TimeLeft key={closesAt} endsAt={closesAt} waitMs={LAST_MS} hairline />
       )}
     </SheetFrame>

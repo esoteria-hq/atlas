@@ -84,7 +84,7 @@ def _app_of(card: ApprovalCard) -> str:
             return launch.app
         case NoteCardBody():
             return "Notes"
-        case CampaignCardBody(campaign=campaign) if not campaign.atlas_mailboxes:
+        case CampaignCardBody():
             return "Instantly"
         case _:
             return ""

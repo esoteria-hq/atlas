@@ -88,7 +88,6 @@ from atlas.tools.registry import (
     DecisionContext,
     Delegator,
     DeviceLine,
-    Lookups,
     ProviderAccess,
     ServiceContext,
     ToolContext,
@@ -113,6 +112,8 @@ class Run:
     # Clients see no steps or streamed words
     # (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md).
     quiet: bool = False
+    # A quiet Compose run with no draft filter streams its reply text live.
+    streams_reply: bool = False
 
 
 def _no_listener(_session_id: str, _title: str) -> None:
@@ -138,7 +139,6 @@ class Agent:
         cloud_computer: CloudComputerAccess | None = None,
         web: WebSearch | None = None,
         transcriber: Transcriber | None = None,
-        blitz: Lookups | None = None,
         after_run: Callable[[str], Awaitable[None]] | None = None,
         turn_ended: Callable[[str], None] | None = None,
         card_desk: CardDesk | None = None,
@@ -161,7 +161,7 @@ class Agent:
         )
         self._connection, self._providers, self._devices = connection, providers, devices
         self._cloud_computer, self._web, self._transcriber = cloud_computer, web, transcriber
-        self._blitz, self._after_run, self._turn_ended = blitz, after_run, turn_ended
+        self._after_run, self._turn_ended = after_run, turn_ended
         self._routine_control, self._inspect_action = routine_control, inspect_action
         self._card_desk, self._prepare_review = card_desk, prepare_review
         self._language_model, self._clock, self._tool_answers = language_model, clock, tool_answers
@@ -467,18 +467,15 @@ class Agent:
             answer_filter,
             model,
         )
-        reviewed = (
-            events
-            if run_kind.kind_of(toolset).sealed
-            else self._follow_run(session_id, events, trigger, resume_task is None)
-        )
+        if not run_kind.kind_of(toolset).sealed:
+            events = self._follow_run(session_id, events, trigger, resume_task is None)
         offered = capability_names(tools, catalog)
         speaks = SEND_TO_USER in offered and task.parent_id is None
         quiet = speaks or trigger == "compose"
         track = quiet or task.parent_id is not None
         visible = self._task_events(
             task,
-            self.status_lines.observe_stream(task, reviewed) if track else reviewed,
+            self.status_lines.observe_stream(task, events) if track else events,
             control,
             model,
             names_files=self._tool_answers is None
@@ -488,7 +485,8 @@ class Agent:
         )
         browsing = tasks.browser_owner(self._connection, task).session_id
         stream = self.status_lines.settle_stream(task, visible) if track else visible
-        return Run(message_id, self._then_after_run(task, browsing, stream), control, quiet)
+        out = self._then_after_run(task, browsing, stream)
+        return Run(message_id, out, control, quiet, trigger == "compose" and answer_filter is None)
 
     def _turns(
         self,
@@ -564,7 +562,6 @@ class Agent:
                 cloud_computer=self._cloud_computer,
                 web=self._web,
                 transcriber=self._transcriber,
-                blitz=self._blitz,
                 look_at=self._looker.for_session(task.session_id),
                 devices=self._devices,
                 coding_wire=lambda messages: self._transport.coding_wire(messages=messages),

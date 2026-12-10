@@ -350,7 +350,6 @@ def _words(kind: CardKind, payload: JsonObject) -> _Words:
             | "finance.write"
             | "finance.buy"
             | "tool.action"
-            | "sales.quote"
             | "rule.change"
             | "auto_review.action"
             | "mac_app.use"

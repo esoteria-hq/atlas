@@ -15,8 +15,7 @@ The frozen prompt and pinned tools, the session context, rebuilds, token trials,
   instructions and tools, whatever the day, memory or job, and DeepSeek's prefix cache serves
   them to the next session; whatever reads the frozen prompt reads both. The trigger's own
   instructions come from the session's first run (`Agent.run(instructions=)`, a job's prompt;
-  chat gives none), kept on the session row. A session stored before any run (a chat Atlas started to say something in,
-  `approvals.mailbox_ends`) is frozen on its first run as a new one is, with its toolset whole. New information mid-run arrives as a user message, a tool result or the Task note. The prompt is built
+  chat gives none), kept on the session row. A session stored before any run is frozen on its first run as a new one is, with its toolset whole. New information mid-run arrives as a user message, a tool result or the Task note. The prompt is built
   again by compression, at the next run of a session stored with another version (`prompt_fingerprint`), and
   when `config/models.yaml` names another model than the one the session's prompt was built for
   (its skill list is sized to the model's context window): the session's own start date,

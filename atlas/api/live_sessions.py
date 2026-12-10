@@ -188,6 +188,7 @@ class LiveSession:
         self._status_line: str | None = None
         self._on_cloud_computer = False
         self._quiet = False
+        self._streams_reply = False
         self._permission_waits: set[str] = set()
         self._stop_asked = False
         self._ended = False
@@ -262,9 +263,10 @@ class LiveSession:
     def start_run(self, prompt: str, run: Run) -> None:
         """Forward the run the user's `prompt` started to the attached clients. One at a time."""
         assert self._run is None, "a session runs one run at a time"
-        self._inflight = InflightReply(prompt, run.quiet)
+        self._inflight = InflightReply(prompt, run.quiet, streams_reply=run.streams_reply)
         self._control = run.control
         self._quiet = run.quiet
+        self._streams_reply = run.streams_reply
         self._stop_asked = self._ended = False
         self._run = asyncio.create_task(self._forward(run.events))
         self.tell_turn()
@@ -466,37 +468,33 @@ class LiveSession:
         )
 
     def _publish_connect(self, complete: ToolComplete) -> None:
-        card = self._connect_asked(self.id, complete.call_id) if complete.ok else None
-        if card is not None:
+        if not complete.ok:
+            return
+        if (card := self._connect_asked(self.id, complete.call_id)) is not None:
             self.publish(ConnectCardPayload(card=card))
-        model_card = self._model_setup_asked(self.id, complete.call_id) if complete.ok else None
-        if model_card is not None:
+        if (model_card := self._model_setup_asked(self.id, complete.call_id)) is not None:
             self.publish(ModelSetupCardPayload(card=model_card))
-        form = self._form_asked(self.id, complete.call_id) if complete.ok else None
-        if form is not None:
+        if (form := self._form_asked(self.id, complete.call_id)) is not None:
             self.publish(SecureFormPayload(form=form))
-        app = self._app_shown(self.id, complete.call_id) if complete.ok else None
-        if app is not None:
+        if (app := self._app_shown(self.id, complete.call_id)) is not None:
             self.publish(app)
-        secret = self._secret_asked(self.id, complete.call_id) if complete.ok else None
-        if secret is not None:
+        if (secret := self._secret_asked(self.id, complete.call_id)) is not None:
             self.publish(SecretRequestPayload(request=secret))
 
     def _shown(self, event: RunEvent) -> bool:
-        """Whether clients are sent `event`
-        (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md)."""
+        """Whether clients receive `event` (ADR 2026-11-02)."""
         if not self._quiet:
             return True
         match event:
-            case ToolStart() | ToolComplete() | Thinking() | MessageDelta() | MessageRetract():
-                return False
-            case ToolWaiting(call_id=call_id, wait=wait):
-                if wait is not None and wait.permission:
-                    self._permission_waits.add(call_id)
-                    return True
-                if wait is None and call_id in self._permission_waits:
-                    self._permission_waits.discard(call_id)
-                    return True
+            case MessageDelta() | MessageRetract():
+                return self._streams_reply
+            case ToolWaiting(call_id=call_id, wait=wait) if wait is not None and wait.permission:
+                self._permission_waits.add(call_id)
+                return True
+            case ToolWaiting(call_id=call_id, wait=None) if call_id in self._permission_waits:
+                self._permission_waits.discard(call_id)
+                return True
+            case ToolStart() | ToolComplete() | Thinking() | ToolWaiting():
                 return False
             case _:
                 return True
@@ -579,6 +577,7 @@ class LiveSession:
             self._control = None
             self._inflight = None
             self._quiet = False
+            self._streams_reply = False
             self._permission_waits.clear()
             self._stop_asked = self._ended = False
             self.tell_turn()
