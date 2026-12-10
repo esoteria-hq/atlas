@@ -52,18 +52,23 @@ def test_every_state_ever_written_upgrades_with_its_rows_triggers_and_views(
     tmp_path: Path,
 ) -> None:
     before = tmp_path / "before-checks"
+    with_upgrade = tmp_path / "with-checks"
     before.mkdir()
+    with_upgrade.mkdir()
     for migration in MIGRATIONS.glob("*.sql"):
-        if migration.name != UPGRADE:
+        if migration.name < UPGRADE:
             shutil.copy(migration, before)
+        if migration.name <= UPGRADE:
+            shutil.copy(migration, with_upgrade)
     shutil.copy(MIGRATIONS / "batches.json", before)
+    shutil.copy(MIGRATIONS / "batches.json", with_upgrade)
     with closing(open_database()) as database:
         migrate(database, before)
         _hold_every_state(database)
         rows = {table: _rows(database, table) for table in TABLES}
         others = _schema_besides_the_tables(database)
 
-        assert migrate(database) == [UPGRADE]
+        assert migrate(database, with_upgrade) == [UPGRADE]
 
         assert {table: _rows(database, table) for table in TABLES} == rows
         assert _schema_besides_the_tables(database) == others
