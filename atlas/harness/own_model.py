@@ -59,8 +59,9 @@ def http() -> httpx2.AsyncBaseTransport | None:
 # The OpenAI client always sends a key; a server that asks for none ignores it.
 NO_KEY = "no-key"
 CANT_SEE = (
-    "The model Atlas runs on can't take pictures, so Atlas can't see this. To let Atlas look at"
-    " pictures and web pages, choose a model that takes them in Settings › Language."
+    "The active local model is text-only and can't take pictures, so Atlas can't see this."
+    " To unlock vision, enable a vision model in Settings › Models › Language or"
+    " Settings › Models › Video."
 )
 
 

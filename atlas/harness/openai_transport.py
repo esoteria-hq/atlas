@@ -31,6 +31,7 @@ from atlas.credential_values import remember
 from atlas.harness import (
     claude_subscription,
     codex_subscription,
+    image_fallback,
     responses_errors,
     session_context,
     subscription_choice,
@@ -283,8 +284,23 @@ class OpenAITransport:
             async for part in self._own.stream(own, request, heard):
                 yield part
             return
-        if request.picture is not None and not self._sees:
-            raise CantSee()
+        if not self._sees:
+            if request.picture is not None:
+                helper = image_fallback.vision_transport(
+                    profile=self._profile, database=self._database, clock=self._clock
+                )
+                if helper is None:
+                    raise CantSee()
+                async for part in image_fallback.stream_picture(helper, request, heard=heard):
+                    yield part
+                return
+            if image_fallback.has_pictures(request):
+                request = await image_fallback.adapt_request(
+                    request,
+                    profile=self._profile,
+                    database=self._database,
+                    clock=self._clock,
+                )
         if config.model_allowance_used_up():
             raise AllowanceUsedUp()
         while True:
