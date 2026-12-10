@@ -8,13 +8,37 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import overload
 
-from atlas.store import tasks
+from atlas import config
+from atlas.store import emergency_stop, model_holds, spend_limits, tasks
 from atlas.store.db import transaction
 from atlas.store.lifecycles import ALLOWANCES
 
 
 class AllowanceExceeded(Exception):
     pass
+
+
+class EmergencyStopActive(AllowanceExceeded):
+    """Raised when the profile's global emergency stop is active."""
+
+    def __init__(self, reason: str = "") -> None:
+        self.reason = reason
+        message = f"Emergency stop is active: {reason}" if reason else "Emergency stop is active."
+        super().__init__(message)
+
+
+class SpendLimitExceeded(AllowanceExceeded):
+    """Raised when a rolling hourly or daily USD spend cap circuit breaker trips."""
+
+    def __init__(self, hit: spend_limits.SpendLimitHit) -> None:
+        self.window = hit.window
+        self.spent_usd = hit.spent_usd
+        self.cap_usd = hit.cap_usd
+        self.resets_at = hit.resets_at
+        label = "Hourly" if hit.window == "hourly" else "Daily"
+        super().__init__(
+            f"{label} spend cap reached (${hit.spent_usd:.2f} / ${hit.cap_usd:.2f} USD)."
+        )
 
 
 COMPUTER = "computer"
@@ -65,18 +89,41 @@ def reserve(
     scope = execution_allowance.get() or profile
     if scope is None:
         return None
+    now = scope.clock().timestamp()
+    policy = config.execution_policy()
+    spend_error: SpendLimitExceeded | None = None
+    reservation = ""
     with transaction(scope.database):
+        stop_state = emergency_stop.status(scope.database)
+        if stop_state.active:
+            raise EmergencyStopActive(stop_state.reason)
         root = root_task(scope.database, scope.task_id) if scope.task_id else None
         if root and root.stop_requested:
             raise AllowanceExceeded("This task was stopped.")
         if root and _over_cap(scope.database, root.id, amount):
             raise AllowanceExceeded(SPEND_CAP_REACHED)
-        reservation = uuid.uuid4().hex
-        scope.database.execute(
-            "INSERT INTO call_allowances(id,task_id,amount,status,created_at,kind) "
-            "VALUES (?,?,?,'reserved',?,?)",
-            (reservation, scope.task_id, amount, scope.clock().timestamp(), kind),
-        )
+        if policy.hourly_spend_cap_usd is not None or policy.daily_spend_cap_usd is not None:
+            checked = spend_limits.check(scope.database, now=now, amount=amount, policy=policy)
+            if checked.hit is not None:
+                spend_error = SpendLimitExceeded(checked.hit)
+                model_holds.noted(
+                    scope.database,
+                    str(spend_error),
+                    cause=f"{checked.hit.window} spend cap (${checked.hit.cap_usd:.2f} USD)",
+                    now=now,
+                    raises=True,
+                    kind="spend_limit",
+                    resets_at=checked.hit.resets_at,
+                )
+        if spend_error is None:
+            reservation = uuid.uuid4().hex
+            scope.database.execute(
+                "INSERT INTO call_allowances(id,task_id,amount,status,created_at,kind) "
+                "VALUES (?,?,?,'reserved',?,?)",
+                (reservation, scope.task_id, amount, now, kind),
+            )
+    if spend_error is not None:
+        raise spend_error
     return scope, reservation
 
 

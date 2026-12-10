@@ -648,6 +648,8 @@ class ExecutionPolicy(BaseModel):
     compression_retry_seconds: float = Field(default=1, ge=0, le=30)
     active_tasks: int = Field(default=8, ge=1, le=32)
     queued_tasks: int = Field(default=100, ge=1, le=1000)
+    hourly_spend_cap_usd: float | None = Field(default=None, gt=0, le=10_000)
+    daily_spend_cap_usd: float | None = Field(default=None, gt=0, le=100_000)
 
 
 # Changes to what the model is sent, each off until config.yaml's `token_trials:` switches it on.

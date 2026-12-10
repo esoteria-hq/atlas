@@ -8,11 +8,15 @@ from typing import Literal
 from atlas import host_load
 from atlas.config import execution_policy
 from atlas.harness.events import MessageComplete, RunEvent
-from atlas.store import forget_hold, task_counts, tasks
+from atlas.store import emergency_stop, forget_hold, task_counts, tasks
 from atlas.store.db import transaction
 
-type NotStarted = Literal["forgetting", "queued", "full"]
+type NotStarted = Literal["emergency_stopped", "forgetting", "queued", "full"]
 NOT_STARTED: dict[NotStarted, MessageComplete] = {
+    "emergency_stopped": MessageComplete(
+        "error",
+        "Emergency stop is active. Release the emergency stop before starting new work.",
+    ),
     "forgetting": MessageComplete(
         "complete", "Atlas will start on this once Forget everything has finished."
     ),
@@ -26,8 +30,12 @@ NOT_STARTED: dict[NotStarted, MessageComplete] = {
 def not_started(
     connection: sqlite3.Connection, task: tasks.Task, *, now: float, resumed: bool
 ) -> NotStarted | None:
-    """Why `task`'s run doesn't start now, with the task left ready (or failed, when the queue is
-    full) in the same transaction; None when it starts."""
+    """Why `task`'s run doesn't start now, leaving the task ready (or failed when the queue is full,
+    or stopped when emergency stop is active) in the same transaction; None when it starts."""
+    if emergency_stop.is_active(connection):
+        with transaction(connection):
+            tasks.stop(connection, task.id, now=now, cancel_routines=False)
+        return "emergency_stopped"
     forgetting = not forget_hold.free()
     active_tasks = execution_policy().active_tasks
     running_total = task_counts.running(connection, now=now, excluding=task.id)

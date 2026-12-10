@@ -8807,6 +8807,7 @@ export type ModelFix = "ours" | "yours";
 export type ModelProblemKind =
   | "no_model"
   | "plan_limit"
+  | "spend_limit"
   | "subscription_auth"
   | "key_refused"
   | "allowance_used"

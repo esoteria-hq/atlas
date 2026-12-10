@@ -2,7 +2,7 @@
 
 import json
 
-from atlas.store import action_reviews
+from atlas.store import action_reviews, emergency_stop
 from atlas.store.reviewed_calls import LetGo
 from atlas.tools import (
     action_context,
@@ -30,6 +30,8 @@ async def decide_call(name: str, parsed: JsonObject, context: ToolContext) -> Ca
     in `context`, before it runs. Raises what financial research's fence raises
     (`AuthorityChanged`), which dispatch reports as a failed call. It may make or keep a card (an
     Auto Review card, the floor's, a Mac app's) and record a block; it never runs the call."""
+    if reason := emergency_stop.refusal_message(context.database):
+        return Refused.because(reason)
     context, financial_read = research_authority.financial_read_context(name, parsed, context)
     if reason := campaign_boundary.refusal(name, parsed, context):
         return Refused.because(reason)

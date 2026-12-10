@@ -270,6 +270,14 @@ class Agent:
                 self._first_pictures.pop(current, None)
             pending.extend(child.id for child in tasks.children(self._connection, current))
 
+    def stop_all(self) -> int:
+        """Stop every run currently executing in this engine immediately."""
+        controls = list(self._controls.values())
+        for control in controls:
+            control.stop()
+        self._first_pictures.clear()
+        return len(controls)
+
     def rebuild_prompts(self) -> None:
         """Every stored session's frozen prompt built again from what Atlas holds now (Forget
         everything: none keeps a copy of the memory or the Rolodex's index it forgot), and every
@@ -713,10 +721,8 @@ class Agent:
         current = task
         while current.subagent_type == "computerUse" and current.parent_id:
             parent = tasks.find(self._connection, current.parent_id)
-            if parent is None:
-                return False
-            if parent.status == "running":
-                return True
+            if parent is None or parent.status == "running":
+                return parent is not None
             current = parent
         return False
 
@@ -771,25 +777,21 @@ class Agent:
         default = self._language_model.model
         model = subagent_models().get(subagent_type, default) if subagent_type else default
         api = api_of(model)
-        if api is GEMINI or api == api_of(default) or secret(api.key_name):
-            return model
-        return default
+        return model if api is GEMINI or api == api_of(default) or secret(api.key_name) else default
 
     def _transport_for(self, model: str) -> OpenAITransport:
         if model not in self._transports:
             if api_of(model) is GEMINI:
-                key = secret(GEMINI.key_name)
                 self._transports[model] = GeminiTransport(
-                    key,
+                    secret(GEMINI.key_name),
                     model=model,
                     profile=self._profile,
                     database=self._connection,
                     clock=self._clock,
                 )
             else:
-                client = client_from_config(model) or self._openai
                 self._transports[model] = OpenAITransport(
-                    client,
+                    client_from_config(model) or self._openai,
                     model=model,
                     profile=self._profile,
                     database=self._connection,
