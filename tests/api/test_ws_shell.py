@@ -340,3 +340,26 @@ def test_the_home_folders_machine_path_reaches_the_model_as_a_tilde(
     called = run_tool(fake_openai, rpc, "Shell", {"command": "pwd && ls /data/home/uploads"})
 
     assert called.result["output"] == "~/chats/Acme\n~/uploads/deck.pdf\n/data/homework/x\n"
+
+
+def test_long_background_shell_output_marks_truncation_and_saves_whole(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import atlas.tools.shell as tools
+
+    monkeypatch.setattr(tools, "_FIRST_WORDS", 0)
+    serve = "python3 -m http.server 8765"
+    big = "START-MARKER\n" + ("x" * 15_000) + "\nEND-MARKER"
+    fake_cloud_computer.command(serve, exit_code=None, output=big)
+
+    started = run_tool(fake_openai, rpc, "Shell", {"command": serve, "block_until_ms": 0})
+    shell_id = started.result["shell_id"]
+    read = run_tool(fake_openai, rpc, "AwaitShell", {"shell_id": shell_id, "block_until_ms": 0})
+
+    assert "END-MARKER" in read.result["output"]
+    assert "START-MARKER" not in read.result["output"]
+    assert "Showing the last" in read.result["note"]
+    assert read.result["saved_as"].startswith("saved/")

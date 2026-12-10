@@ -1,6 +1,7 @@
 """Which of the calls the model made in one step run at the same time: runs of read-only calls
-that share no mutable state (`parallel_safe`), capped at `MAX_CONCURRENCY` in flight at once
-(Hermes's `_plan_tool_batch_segments`, `agent/tool_dispatch_helpers.py`)."""
+that share no mutable state (`parallel_safe`), keeping rate-limited external provider families
+sequential within a batch and capped at `MAX_CONCURRENCY` in flight at once (Hermes's
+`_plan_tool_batch_segments`, `agent/tool_dispatch_helpers.py`)."""
 
 import asyncio
 from collections.abc import AsyncGenerator, Sequence
@@ -12,20 +13,51 @@ from atlas.tools.registry import concrete_call, parallel_safe, parse_arguments
 
 MAX_CONCURRENCY = 8
 
+# External connectors with per-account rate limits or stop-before-next expectations: at most one
+# call per provider family runs in a parallel batch, while calls across different providers and
+# local/web reads still run together.
+_PROVIDER_GROUP: dict[str, str] = {
+    "SearchEmailThreads": "mail",
+    "ReadEmailThread": "mail",
+    "FindContacts": "contacts",
+    "ListCalendarEvents": "calendar",
+    "FindFreeTime": "calendar",
+    "SearchConnectedFiles": "drive",
+    "ReadConnectedFile": "drive",
+    "SearchSlack": "slack",
+    "ReadSlackConversation": "slack",
+    "FindSlackPeopleAndChannels": "slack",
+    "SearchLinear": "linear",
+    "ReadLinearIssue": "linear",
+    "ReadLinearProject": "linear",
+    "ListLinearComments": "linear",
+    "SearchNotion": "notion",
+    "ReadNotionPage": "notion",
+    "ListNotionBlocks": "notion",
+    "FindNotionRows": "notion",
+    "ListGitHubRepositories": "github",
+    "ReadFigmaFile": "figma",
+    "ListFigmaFileItems": "figma",
+}
 
-def _can_run_together(call: ToolCall) -> bool:
-    """Whether `call` is a read-only call safe to run concurrently with neighbouring reads in one
-    step, after unwrapping `CallDynamicTool` and old tool names."""
+
+def _parallel_name(call: ToolCall) -> str | None:
+    """Concrete tool name when `call` is a read-only call safe to run concurrently with
+    neighbouring reads in one step, after unwrapping `CallDynamicTool` and old tool names."""
     name, arguments = concrete_call(call.name, call.arguments)
     parsed = parse_arguments(arguments)
-    return parsed is not None and parallel_safe(name, parsed)
+    if parsed is None or not parallel_safe(name, parsed):
+        return None
+    return name
 
 
 def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
-    """`calls` in their order, split into what runs at once: two or more neighbouring calls that
-    satisfy `_can_run_together` share a batch; every other call is a batch of its own."""
+    """`calls` in their order, split into what runs at once: neighbouring calls that satisfy
+    `_parallel_name` share a batch as long as no rate-limited external provider family appears
+    twice in the same batch; every other call is a batch of its own."""
     found: list[list[ToolCall]] = []
     reads: list[ToolCall] = []
+    seen_providers: set[str] = set()
 
     def close() -> None:
         if len(reads) > 1:
@@ -33,9 +65,16 @@ def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
         else:
             found.extend([call] for call in reads)
         reads.clear()
+        seen_providers.clear()
 
     for call in calls:
-        if _can_run_together(call):
+        name = _parallel_name(call)
+        if name is not None:
+            provider = _PROVIDER_GROUP.get(name)
+            if provider is not None and provider in seen_providers:
+                close()
+            if provider is not None:
+                seen_providers.add(provider)
             reads.append(call)
             continue
         close()

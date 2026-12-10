@@ -22,6 +22,7 @@ from atlas.tools.toolsets import (
     DRIVES_THE_USERS_COMPUTER,
     GET_DYNAMIC_TOOLS,
     LEAVE_LOGIN_CARD,
+    REPORT_ENVIRONMENT_PROBLEM,
     REQUEST_USER_FORM,
     ROLODEX_CHECK,
     ROLODEX_READING,
@@ -143,7 +144,13 @@ _ADDED: dict[str, frozenset[str]] = {
         }
     ),
     "routine": frozenset(
-        {"UpdateRoutine", "UpdateRoutineProgress", "PublishResultCard", LEAVE_LOGIN_CARD}
+        {
+            "UpdateRoutine",
+            "UpdateRoutineProgress",
+            "PublishResultCard",
+            LEAVE_LOGIN_CARD,
+            REPORT_ENVIRONMENT_PROBLEM,
+        }
     ),
     "proactive": frozenset(
         {
@@ -152,6 +159,7 @@ _ADDED: dict[str, frozenset[str]] = {
             "UpdateOpenItems",
             "UpdateRoutineProgress",
             "PublishResultCard",
+            REPORT_ENVIRONMENT_PROBLEM,
         }
     ),
     "wake_up": frozenset(
@@ -161,16 +169,30 @@ _ADDED: dict[str, frozenset[str]] = {
             "UpdateOpenItems",
             "UpdateRoutineProgress",
             "PublishResultCard",
+            REPORT_ENVIRONMENT_PROBLEM,
         }
     ),
     "connection_assessment": frozenset(
-        {"UpdateOpenItems", "UpdateRoutineProgress", "PublishResultCard"}
+        {
+            "UpdateOpenItems",
+            "UpdateRoutineProgress",
+            "PublishResultCard",
+            REPORT_ENVIRONMENT_PROBLEM,
+        }
     ),
     "round": frozenset(
-        {"UpdateOpenItems", "UpdateStandingChecks", "WriteRoundNote", "StartWakeUp"}
+        {
+            "UpdateOpenItems",
+            "UpdateStandingChecks",
+            "WriteRoundNote",
+            "StartWakeUp",
+            REPORT_ENVIRONMENT_PROBLEM,
+        }
     ),
-    "tidy_up": frozenset({"UpdateOpenItems", "StartWakeUp"}),
-    "brief": frozenset({"UpdateRoutine", LEAVE_LOGIN_CARD, "SetBriefCategory"}),
+    "tidy_up": frozenset({"UpdateOpenItems", "StartWakeUp", REPORT_ENVIRONMENT_PROBLEM}),
+    "brief": frozenset(
+        {"UpdateRoutine", LEAVE_LOGIN_CARD, "SetBriefCategory", REPORT_ENVIRONMENT_PROBLEM}
+    ),
     "discussion": frozenset(
         {ASK_USER_QUESTION, REQUEST_USER_FORM, "UpdateOpenItems", "PublishResultCard"}
     ),
@@ -184,7 +206,7 @@ _ADDED: dict[str, frozenset[str]] = {
             "UpdateSkill",
         }
     ),
-    "financial": frozenset({"SubmitFinancialFindings"}),
+    "financial": frozenset({"SubmitFinancialFindings", REPORT_ENVIRONMENT_PROBLEM}),
     "coordinator": frozenset(
         {
             "ShowReport",
@@ -196,7 +218,9 @@ _ADDED: dict[str, frozenset[str]] = {
     ),
     "rolodex_reading": frozenset(ROLODEX_READING),
     "rolodex_check": frozenset(ROLODEX_CHECK),
-    "first_discovery": frozenset({"PublishFirstDiscovery", "UpdateOpenItems"}),
+    "first_discovery": frozenset(
+        {"PublishFirstDiscovery", "UpdateOpenItems", REPORT_ENVIRONMENT_PROBLEM}
+    ),
     "sign_in": frozenset(SIGNING_IN),
     "child": DRIVES_THE_USERS_COMPUTER,
 }

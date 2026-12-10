@@ -34,8 +34,9 @@ user.
 
 Atlas has six Subagent types:
 
-- the **executor** Subagent, for general work, which can also be started readonly so that its
-  tools cannot change anything;
+- the **executor** Subagent, for general work, which can also be started readonly (write tools
+  withheld; `Shell` and `AwaitShell` stay available for inspection under Auto Review and prompt
+  guidance);
 - the **knowledgeWork** Subagent, for decks, spreadsheets, documents, emails, Slack messages and
   reports, and the only type that loads skills of its own;
 - the **computerUse** Subagent, which drives the cloud computer's browser and desktop for the
@@ -166,9 +167,10 @@ Subagents cannot change routines, memory, skills or the profile; Atlas makes tho
   `userComputerUse`, `watchVideo` or `videoReview`. The type is
   stored on the child task, is part of the task's wire contract, and is fixed for the Subagent's
   life, including when it is resumed.
-- `executor` takes a `readonly` flag. Readonly is enforced by its tools: no tool that changes
-  anything is offered. The prompt line "Operate in readonly mode: do not modify anything." is
-  added as well.
+- `executor` takes a `readonly` flag. Readonly withholds every declared write/output tool, while
+  keeping `Shell` and `AwaitShell` for read-only inspection (checked by Auto Review on the cloud
+  computer and boxed on the user's Mac). The prompt line "Operate in readonly mode: do not modify
+  anything." is added as well.
 - Each type has a **manifest**: the tools it gets, and for every tool it lacks, the written reason.
   Every tool, the sales tools (CRM changes, prospects, campaigns, finance, paid Atlas lookups,
   Instantly) included, is placed in the manifests by these principles:

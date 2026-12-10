@@ -83,10 +83,12 @@ from atlas.tools.declarations import tool_configured as tool_configured
 from atlas.tools.declarations import tools_where as tools_where
 from atlas.tools.declarations import unregister as unregister
 from atlas.tools.declarations import waits_on as waits_on
+from atlas.tools.instruction_parts import RETRIEVED_PER_TURN as RETRIEVED_PER_TURN
 from atlas.tools.instruction_parts import SKILL_AUTHORING_FIRST as SKILL_AUTHORING_FIRST
 from atlas.tools.instruction_parts import agent_skills_block as agent_skills_block
 from atlas.tools.instruction_parts import capability_line as capability_line
 from atlas.tools.instruction_parts import chat_load_first as chat_load_first
+from atlas.tools.instruction_parts import relevant_skills_note as relevant_skills_note
 from atlas.tools.instruction_parts import skill_catalog_prompt as skill_catalog_prompt
 from atlas.tools.instruction_parts import skill_context_prompt as skill_context_prompt
 from atlas.tools.instruction_parts import skill_list_changes as skill_list_changes

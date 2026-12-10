@@ -9,6 +9,8 @@ from cloud_computer.browsers import Browsers
 from cloud_computer.page_screen import (
     _PageScreen,  # pyright: ignore[reportPrivateUsage] - test exercises _PageScreen directly
     _Viewer,  # pyright: ignore[reportPrivateUsage] - test inspects viewer frame queue directly
+    pane_fit,
+    picture_box,
 )
 from cloud_computer.page_screen_frames import View
 from cloud_computer.page_screen_lens import Fit, PageLens, Sight
@@ -139,3 +141,19 @@ async def test_capture_settled_keeps_crisp_png_when_screenshot_bumps_seq_without
 
     assert viewer.frame is not None
     assert screen._last_crisp == viewer.frame  # pyright: ignore[reportPrivateUsage] - asserts crisp frame delivered for current seq
+
+
+def test_pane_fit_caps_portrait_height_on_narrow_tall_pane_and_keeps_landscape() -> None:
+    assert pane_fit(View(width=500, height=400, scale=2.0, keys="pc"), 2.0) == Fit(768, 614, 2.0)
+    tall = pane_fit(View(width=400, height=720, scale=2.0, keys="mac"), 2.0)
+    assert tall.width == 768
+    assert tall.height <= 900
+    assert tall.scale == 2.0
+
+
+def test_picture_box_never_downscales_below_rendered_fit_dimensions() -> None:
+    narrow = View(width=460, height=640, scale=1.0, keys="pc")
+    fit = pane_fit(narrow, 1.0)
+    pic_w, pic_h = picture_box(narrow, fit)
+    assert pic_w >= fit.width
+    assert pic_h >= fit.height

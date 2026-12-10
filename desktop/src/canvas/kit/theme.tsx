@@ -46,7 +46,7 @@ export interface CanvasTheme extends CanvasPalette {
 }
 
 const FONT = {
-  family: '"Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+  family: '"Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif',
   mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
 };
 const RADIUS = { sm: 4, md: 8, lg: 12, full: 9999 } as const;

@@ -24,6 +24,7 @@ export type SettingsTab =
   | "speech"
   | "search"
   | "image"
+  | "embeddings"
   | "coding"
   | "vault"
   | "privacy"

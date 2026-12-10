@@ -39,6 +39,7 @@ export const SIGN_IN_PAGES: Record<Provider, string> = {
   theirstack: "https://api.theirstack.com/mcp/authorize",
   storeleads: "https://storeleads.app/oauth2/authorize",
   explorium: "https://mcp-v2.explorium.ai/authorize",
+  monid: "https://clerk.app.monid.ai/oauth/authorize",
   activecampaign: "/oauth/authorize",
   copper: "https://app.copper.com/oauth/authorize",
   tomba: "https://app.tomba.io/oauth/authorize",

@@ -10,7 +10,7 @@ from atlas.integrations import cloud_computer_files, skill_execution
 from atlas.integrations.cloud_computer import CloudComputerError, NoAnswer
 from atlas.skills import catalog, management
 from atlas.store import work_area_rules
-from atlas.tools import skill_sources, step_words
+from atlas.tools import skill_retrieval, skill_sources, step_words
 from atlas.tools.action_cards import ActionCard, Line
 from atlas.tools.cloud_computer_asks import Stopped, ask_whole_cloud_computer, saved_secrets
 from atlas.tools.computer_cards import APP
@@ -31,6 +31,7 @@ OWN_NOTES = (
     "These are your own working notes. When you tell the user about them, say what they mean in "
     "the user's words; never quote their code, field names, keys, ids or status codes."
 )
+skill_retrieval.register()
 
 
 async def view(args: JsonObject, context: ToolContext) -> str:

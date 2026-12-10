@@ -345,6 +345,7 @@ TABLES: dict[str, Fate] = {
         "trace_experiments",
         "desktop_beats",
     ),
+    "environment_problems": Forgotten("Environment problems"),
     "trace_outbox": NoWords("the Traces whose copies in Langfuse are still to delete, by id"),
     "memory_upkeep_read": Forgotten("memory upkeep"),
     **_all(
@@ -562,4 +563,5 @@ TABLES: dict[str, Fate] = {
         "when a Mac coding job's pull request was read: its address, times and state"
     ),
     "rejected_notices": NoWords("a refused notice's provider, route and reason, never its content"),
+    "skill_embeddings": Kept("cached skill description vectors, rebuilt on demand"),
 }
