@@ -94,13 +94,13 @@ export const LIGHT: CanvasTheme = {
 
 export const DARK: CanvasTheme = {
   kind: "dark",
-  bg: { base: "#16151b", subtle: "#1f1e25", elevated: "#24232b" },
+  bg: { base: "#131319", subtle: "#1b1a22", elevated: "#24232c" },
   text: {
     primary: "#f3f2f4",
-    secondary: "#b5b2bd",
-    tertiary: "#8e8b97",
+    secondary: "#c4c1cc",
+    tertiary: "#9693a1",
     onColor: "#ffffff",
-    accent: "#8c9bff",
+    accent: "#6c85ff",
     success: "#5fcf8f",
     warning: "#f0b357",
     danger: "#ff8a73",
@@ -117,7 +117,7 @@ export const DARK: CanvasTheme = {
     subtle: "rgba(243, 242, 244, 0.08)",
     default: "rgba(243, 242, 244, 0.14)",
     strong: "rgba(243, 242, 244, 0.28)",
-    focus: "#8c9bff",
+    focus: "#6c85ff",
   },
   font: FONT,
   radius: RADIUS,

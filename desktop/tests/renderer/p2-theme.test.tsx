@@ -37,18 +37,29 @@ it("switches between Light, Dark, and System in Settings › Account and updates
 
   const group = await screen.findByRole("radiogroup", { name: "Theme" });
   const darkBtn = within(group).getByRole("radio", { name: "Dark" });
+  const obsidianBtn = within(group).getByRole("radio", { name: "Obsidian" });
   const lightBtn = within(group).getByRole("radio", { name: "Light" });
 
   await user.click(darkBtn);
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
+  expect(document.documentElement.dataset.themeVariant).toBeUndefined();
   expect(appTheme()).toBe("dark");
   expect(darkBtn).toHaveAttribute("aria-checked", "true");
   expect(localStorage.getItem("atlas.appearance.theme")).toBe("dark");
   const lockup = document.querySelector<HTMLImageElement>('img[data-brand="lockup"]');
   expect(lockup?.getAttribute("src")).toContain("lockup-small-dark.svg");
 
+  await user.click(obsidianBtn);
+  await waitFor(() => expect(document.documentElement.dataset.themeVariant).toBe("obsidian"));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(appTheme()).toBe("dark");
+  expect(obsidianBtn).toHaveAttribute("aria-checked", "true");
+  expect(localStorage.getItem("atlas.appearance.theme")).toBe("obsidian");
+  expect(lockup?.getAttribute("src")).toContain("lockup-small-dark.svg");
+
   await user.click(lightBtn);
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe("light"));
+  expect(document.documentElement.dataset.themeVariant).toBeUndefined();
   expect(appTheme()).toBe("light");
   expect(lightBtn).toHaveAttribute("aria-checked", "true");
   expect(lockup?.getAttribute("src")).toContain("lockup-small-light.svg");
