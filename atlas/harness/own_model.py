@@ -229,6 +229,10 @@ class OwnModel:
             held = ModelNotSetUp if stands_in else YourKeyNeeded
             raise held(said, cause=error.cause, status=error.status) from error
         except ModelError as error:
+            from atlas.harness import image_fallback
+
+            if image_fallback.is_fallback_error(error):
+                raise
             server = saved.server if saved else None
             if server is None or (said := _server_says(error, server)) is None:
                 raise

@@ -326,16 +326,16 @@ async def test_composite_transport_explains_youtube_links_need_native_gemini() -
         runs_own=False,
     )
 
-    with pytest.raises(ModelError, match="Google Gemini"):
+    with pytest.raises(ModelError, match="native video model"):
         async for _ in composite.stream(request):
             pass
 
 
-def test_webm_classification_respects_video_media_type() -> None:
-    video_kind = message_files.kind_of("recording.webm", "video/webm")
-    audio_kind = message_files.kind_of("voice.webm", "audio/webm")
+def test_webm_keeps_audio_classification_while_mp4_is_video() -> None:
+    webm_kind = message_files.kind_of("recording.webm", "video/webm")
+    mp4_kind = message_files.kind_of("recording.mp4", "video/mp4")
 
-    assert video_kind is not None and video_kind.word == "Video"
-    assert message_files.media_type_of("recording.webm", "video/webm") == "video/webm"
-    assert audio_kind is not None and audio_kind.word == "Audio"
-    assert message_files.media_type_of("voice.webm", "audio/webm") == "audio/webm"
+    assert webm_kind is not None and webm_kind.word == "Audio"
+    assert message_files.media_type_of("recording.webm", "video/webm") == "audio/webm"
+    assert mp4_kind is not None and mp4_kind.word == "Video"
+    assert message_files.media_type_of("recording.mp4", "video/mp4") == "video/mp4"

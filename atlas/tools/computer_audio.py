@@ -12,6 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 
+from atlas import paths
 from atlas.integrations.cloud_computer import (
     CloudComputer,
     CloudComputerError,
@@ -167,6 +168,14 @@ async def _stop_local_process(process: asyncio.subprocess.Process) -> None:
         await process.wait()
 
 
+def _local_ffmpeg_env() -> dict[str, str]:
+    env = paths.program_environment()
+    for name in ("PULSE_SINK", "PULSE_SERVER", "XDG_RUNTIME_DIR", "ATLAS_AUDIO_SINK"):
+        if (value := os.environ.get(name)) is not None:
+            env[name] = value
+    return env
+
+
 async def _capture_local_sink(
     monitor: str,
     seconds: int,
@@ -188,6 +197,7 @@ async def _capture_local_sink(
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.DEVNULL,
+                env=_local_ffmpeg_env(),
             )
         except OSError as error:
             return tool_error(f"Couldn't start ffmpeg audio capture: {error}")

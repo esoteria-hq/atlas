@@ -106,14 +106,15 @@ def recipients(
         if kind in config.VIDEO_MODELS or (on and model == main):
             continue
         add(off_plan(_helper_model(model, main)), HELPERS)
-    if (video := video_models.in_use()) is not None:
-        if video.provider.id != "model-server":
+    if video_models.chosen() is not None:
+        if (video := video_models.in_use()) is not None and video.provider.id != "model-server":
             add(video.provider.id, VIDEOS)
     elif config.watches_videos():
         for kind in config.VIDEO_MODELS:
             add(off_plan(models[kind]), VIDEOS)
     if (
-        (audio := audio_models.in_use()) is not None
+        audio_models.chosen() is not None
+        and (audio := audio_models.in_use()) is not None
         and audio.provider.id != "model-server"
         and audio.provider.id in PROVIDERS
     ):

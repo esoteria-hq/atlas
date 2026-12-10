@@ -135,7 +135,7 @@ def _extract_choice_text(payload: dict[str, Any]) -> str | None:
     return None
 
 
-class OpenAIAudioChatTransport:
+class _OpenAIAudioChatTransport:
     """Chat-completions transport for native audio models (OpenAI `gpt-audio`, Mistral Voxtral,
     OpenRouter audio models, and local audio model servers)."""
 
@@ -301,9 +301,8 @@ class AudioSubagentTransport:
                 self._transcriber, raw, media_type, about="listenAudio"
             )
         except Exception as error:
-            raise ModelError(
-                f"Atlas couldn't transcribe this audio: {error}", retryable=False
-            ) from error
+            logger.warning("listenAudio transcription failed: %s", error)
+            raise ModelError("Atlas couldn't transcribe this audio.", retryable=False) from error
         minutes, secs = divmod(int(seconds), 60)
         hours, minutes = divmod(minutes, 60)
         length = f"{hours}:{minutes:02}:{secs:02}" if hours else f"{minutes}:{secs:02}"
@@ -329,7 +328,10 @@ class AudioSubagentTransport:
                     compact_if_large, raw, pic.media_type, max_bytes=_INLINE_AUDIO_BYTES
                 )
             except ValueError as error:
-                raise ModelError(str(error), retryable=False) from error
+                logger.warning("listenAudio audio compaction failed: %s", error)
+                raise ModelError(
+                    "This audio file is too large for the active audio model.", retryable=False
+                ) from error
             updated.append(Picture(compact_type, base64.b64encode(compact_bytes).decode()))
         return replace(message, pictures=tuple(updated))
 
@@ -393,7 +395,7 @@ def _native_transport(
         key = provider_keys.value(audio_models.SERVER_KEY_NAME)
         endpoint = f"{local.address.rstrip('/')}/chat/completions"
         return AudioSubagentTransport(
-            OpenAIAudioChatTransport(
+            _OpenAIAudioChatTransport(
                 endpoint=endpoint,
                 model=chosen.model,
                 provider_name=chosen.provider.name,
@@ -409,7 +411,7 @@ def _native_transport(
         return None
     key = provider_keys.value(chosen.key) if chosen.key else None
     return AudioSubagentTransport(
-        OpenAIAudioChatTransport(
+        _OpenAIAudioChatTransport(
             endpoint=endpoint,
             model=chosen.model,
             provider_name=chosen.provider.name,

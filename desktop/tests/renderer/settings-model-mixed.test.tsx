@@ -149,7 +149,7 @@ describe("Settings › Models › Language", () => {
     expect(await section.findByText("4,200 in · 1,000 cached · 800 out · $0.1234")).toBeVisible();
   });
 
-  it("routes legacy speech deep-link into Models on the Speech sub-tab", async () => {
+  it("routes legacy speech deep-link into Models on the Audio sub-tab", async () => {
     const engine = new FakeEngine();
     const { user, messageBox } = await openSessionPage(engine);
     await user.type(messageBox(), "Where is speech settings?{Enter}");
@@ -158,7 +158,7 @@ describe("Settings › Models › Language", () => {
 
     await user.click(within(sessionLog()).getByRole("link", { name: "Speech" }));
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "Speech" })).toHaveAttribute("aria-checked", "true"),
+      expect(screen.getByRole("radio", { name: "Audio" })).toHaveAttribute("aria-checked", "true"),
     );
   });
 

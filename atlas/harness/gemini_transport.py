@@ -438,7 +438,7 @@ async def _upload_one(
     )
     upload_url = start.headers.get("x-goog-upload-url")
     if start.status_code >= 400 or not upload_url:
-        raise ModelError("Atlas couldn't upload this media file to Google Gemini.")
+        raise ModelError("Atlas couldn't upload this media file to its video model.")
     done = await http.post(
         upload_url,
         headers={
@@ -449,24 +449,24 @@ async def _upload_one(
         content=raw,
     )
     if done.status_code >= 400:
-        raise ModelError("Atlas couldn't finish uploading this media file to Google Gemini.")
+        raise ModelError("Atlas couldn't finish uploading this media file to its video model.")
     payload = cast(dict[str, Any], done.json())
     info = cast(dict[str, Any], payload.get("file") or {})
     uri = str(info.get("uri") or "")
     name = str(info.get("name") or "")
     if not uri:
-        raise ModelError("Google Gemini returned no file URI for the uploaded media.")
+        raise ModelError("Atlas's video model returned no file URI for the uploaded media.")
     state = str(info.get("state") or "ACTIVE")
     for _ in range(_POLL_ATTEMPTS):
         if state == "ACTIVE":
             return name, uri
         if state == "FAILED":
-            raise ModelError("Google Gemini couldn't process this media file.")
+            raise ModelError("Atlas's video model couldn't process this media file.")
         await asyncio.sleep(POLL_SECONDS)  # noqa: TID251 - polls external file processing
         poll = await http.get(f"{base_url}/{name}", headers={"x-goog-api-key": key})
         polled = cast(dict[str, Any], poll.json()) if poll.status_code < 400 else {}
         state = str(polled.get("state") or "ACTIVE")
-    raise ModelError("Google Gemini took too long to process this media file.")
+    raise ModelError("Atlas's video model took too long to process this media file.")
 
 
 def _text(answer: dict[str, Any]) -> str | None:

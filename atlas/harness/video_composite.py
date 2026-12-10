@@ -44,7 +44,7 @@ _TRANSCRIPT_MARKERS = (
     "speech transcript",
 )
 _YOUTUBE_NEEDS_GEMINI = (
-    "Direct YouTube links require a native Google Gemini video model in Settings › Models › Video."
+    "Direct YouTube links require a native video model in Settings › Models › Video."
     " To watch with your current video model, download or attach the video file instead."
 )
 
@@ -266,7 +266,7 @@ def extract_frames(
     if ffmpeg is None:
         raise ModelError(
             "Atlas needs ffmpeg installed to watch videos with a vision model. Install ffmpeg or"
-            " choose Google Gemini in Settings › Models › Video.",
+            " choose a native video model in Settings › Models › Video.",
             retryable=False,
         )
     with tempfile.TemporaryDirectory(prefix="atlas-vframes-") as folder:
@@ -306,7 +306,7 @@ def _extract_bundle(
     if ffmpeg is None:
         raise ModelError(
             "Atlas needs ffmpeg installed to watch videos with a vision model. Install ffmpeg or"
-            " choose Google Gemini in Settings › Models › Video.",
+            " choose a native video model in Settings › Models › Video.",
             retryable=False,
         )
     with tempfile.TemporaryDirectory(prefix="atlas-vframes-") as folder:

@@ -5,6 +5,7 @@ vision helper) to produce concise structured visual notes, or emit an explicit a
 import hashlib
 import logging
 import sqlite3
+import weakref
 from collections import OrderedDict
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import replace
@@ -38,12 +39,7 @@ _ANSWER_TOKENS = 1_000
 _CACHE_LIMIT = 64
 
 
-class VisionFallbackError(ModelError):
-    """A vision fallback call failed; kept distinct from plain ModelError so OwnModel does not
-    misattribute a fallback provider error to the user's text-only local server."""
-
-
-class VisionTransport(Protocol):
+class _VisionTransport(Protocol):
     """Any vision-capable transport that can stream an image inspection call."""
 
     model: str
@@ -54,7 +50,7 @@ class VisionTransport(Protocol):
 
 
 type VisionHelperFactory = Callable[
-    [str, sqlite3.Connection | None, Callable[[], datetime]], VisionTransport | None
+    [str, sqlite3.Connection | None, Callable[[], datetime]], _VisionTransport | None
 ]
 _helper_factory: list[VisionHelperFactory | None] = [None]
 _visual_notes_cache: OrderedDict[tuple[str, str, str], tuple[str, str]] = OrderedDict()
@@ -75,7 +71,7 @@ def vision_transport(
     profile: str,
     database: sqlite3.Connection | None,
     clock: Callable[[], datetime],
-) -> VisionTransport | None:
+) -> _VisionTransport | None:
     """Return a ready vision-capable transport for image fallback, or None if none is ready."""
     factory = _helper_factory[0]
     if factory is not None:
@@ -115,25 +111,28 @@ def has_pictures(request: "ModelRequest") -> bool:
     return any(message.role == "user" and message.pictures for message in request.history)
 
 
+_FALLBACK_ERRORS: weakref.WeakSet[ModelError] = weakref.WeakSet()
+
+
+def is_fallback_error(error: ModelError) -> bool:
+    """Whether `error` came from the vision fallback helper rather than the main model server."""
+    return error in _FALLBACK_ERRORS
+
+
 async def stream_picture(
-    helper: VisionTransport, request: "ModelRequest", *, heard: Heard = None
+    helper: _VisionTransport, request: "ModelRequest", *, heard: Heard = None
 ) -> AsyncGenerator["StreamPart"]:
     """Forward a direct `request.picture` call through `helper`, preserving error attribution."""
     try:
         async for part in helper.stream(request, heard=heard):
             yield part
     except ModelError as error:
-        raise VisionFallbackError(
-            str(error),
-            status=error.status,
-            retryable=error.retryable,
-            retry_after=error.retry_after,
-            busy_tries=error.busy_tries,
-        ) from error
+        _FALLBACK_ERRORS.add(error)
+        raise
 
 
-async def describe_image(
-    helper: VisionTransport,
+async def _describe_image(
+    helper: _VisionTransport,
     picture: Picture,
     *,
     user_context: str = "",
@@ -164,7 +163,7 @@ async def describe_image(
         if isinstance(part, ModelReply):
             reply = part
     if reply is None:
-        raise VisionFallbackError("Atlas's vision fallback gave no answer.", retryable=False)
+        raise ModelError("Atlas's vision fallback gave no answer.", retryable=False)
     return reply
 
 
@@ -175,13 +174,13 @@ def _cache_key(model: str, picture: Picture, user_context: str) -> tuple[str, st
 
 
 async def _describe_cached(
-    helper: VisionTransport, picture: Picture, *, user_context: str
+    helper: _VisionTransport, picture: Picture, *, user_context: str
 ) -> tuple[str, str]:
     key = _cache_key(helper.model, picture, user_context)
     if (cached := _visual_notes_cache.get(key)) is not None:
         _visual_notes_cache.move_to_end(key)
         return cached
-    reply = await describe_image(helper, picture, user_context=user_context)
+    reply = await _describe_image(helper, picture, user_context=user_context)
     value = (reply.model or helper.model, reply.text.strip())
     _visual_notes_cache[key] = value
     if len(_visual_notes_cache) > _CACHE_LIMIT:
@@ -200,7 +199,7 @@ async def adapt_request(
     profile: str,
     database: sqlite3.Connection | None,
     clock: Callable[[], datetime],
-    helper: VisionTransport | None = None,
+    helper: _VisionTransport | None = None,
 ) -> "ModelRequest":
     """Rewrite user-message images in `request` for a text-only local model (`sees=False`):
     uses a ready vision helper for structured visual notes, or attaches an actionable note."""

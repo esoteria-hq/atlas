@@ -142,7 +142,7 @@ def is_web_media_url(url: str) -> bool:
     return not path.endswith(_DIRECT_AUDIO_ENDINGS) and not path.endswith(_DIRECT_VIDEO_ENDINGS)
 
 
-async def check_public_url(url: str, *, look_up: LookUp = public_address.look_up) -> str:
+async def _check_public_url(url: str, *, look_up: LookUp = public_address.look_up) -> str:
     """Verify `url` is an HTTPS URL on a public host with no embedded credentials using
     `PublicOnly`. Raises `MediaFetchError` if refused or unreachable."""
     clean = url.strip()
@@ -243,7 +243,7 @@ async def fetch_media(
     Validates SSRF safety via `PublicOnly` before spawning `yt-dlp`, enforces `max_bytes` and
     `within_s`, and raises `MediaFetchError` with a clear message on any failure.
     """
-    clean = await check_public_url(url, look_up=look_up)
+    clean = await _check_public_url(url, look_up=look_up)
     binary = yt_dlp_binary()
     if binary is None:
         raise MediaFetchError(_MISSING_BINARY)
