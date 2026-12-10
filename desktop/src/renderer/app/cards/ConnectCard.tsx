@@ -230,6 +230,8 @@ function KeyCard({ card, note }: { card: ConnectCard; note?: string | null }) {
   const target = both(card.target_account ?? "", card.target_workspace ?? "");
   const save = (event: FormEvent) => {
     event.preventDefault();
+    if (busy || !key.trim()) return;
+    setRefused(null);
     void request(async () => {
       const answer = await engine
         .once("connect_card.save_key", { card_id: card.id, key })
@@ -239,10 +241,12 @@ function KeyCard({ card, note }: { card: ConnectCard; note?: string | null }) {
       keep(answer.card);
     }, "Atlas couldn't save that key.");
   };
-  const notNow = () =>
-    request(async () => {
+  const notNow = () => {
+    setRefused(null);
+    return request(async () => {
       keep((await engine.once("connect_card.not_now", { card_id: card.id }).then(answerOf)).card);
     }, "Atlas couldn't take that.");
+  };
   const missed = card.missed_account
     ? `That key is for ${both(card.missed_account, card.missed_workspace ?? "")}, not ${target}.`
     : null;
@@ -281,7 +285,13 @@ function KeyCard({ card, note }: { card: ConnectCard; note?: string | null }) {
               </span>
             }
           >
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void notNow()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void notNow()}
+            >
               Not now
             </Button>
             <CardMainKey type="submit" disabled={busy || !key.trim()}>

@@ -213,6 +213,7 @@ export function createSending(given: SendContext) {
     stop(): false | Promise<boolean> {
       const { sessionId, connection } = $chat.get();
       if (!sessionId) return context.newChat.stop() ? Promise.resolve(true) : false;
+      cancelQuestionAnswers(engine, sessionId);
       if (connection !== "open") return false;
       const giveBack = turns.stopAsked(sessionId);
       return engine.once("session.interrupt", { session_id: sessionId }).then(
