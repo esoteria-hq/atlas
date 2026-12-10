@@ -6,12 +6,18 @@ import json
 import time
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
 
+from atlas.api import engine_work
+from atlas.api.app import create_app
 from atlas.harness.prompt_text import ANSWER_BEFORE_THE_CARD, TODO_REMINDER
+from atlas.integrations.providers import Providers
 from atlas.tools import toolsets
+from tests.api.rep_client import browser_beside, rep_client
 from tests.api.rpc import Json, Rpc
 from tests.api.test_ws_hubspot_connections import JORDAN, MAYA, connect_hubspot
+from tests.fakes.clock import MovableClock
 from tests.fakes.fake_hubspot import FakeHubSpot
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
 from tests.waits import HANG_GUARD
@@ -201,6 +207,42 @@ def test_a_connect_card_is_offered_only_in_a_chat_where_it_works() -> None:
     assert "AskToConnect" in toolsets.tools_in("chat")
     for toolset in ("compose", "proactive", "routine", "child"):
         assert "AskToConnect" not in toolsets.tools_in(toolset), toolset
+
+
+def test_completing_oauth_settles_a_waiting_connect_card_immediately_without_waiting_for_passes(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_openai: FakeOpenAI,
+    fake_hubspot: FakeHubSpot,
+    clock: MovableClock,
+) -> None:
+    fake_openai.reply(_NEEDS_HUBSPOT)
+    fake_openai.reply("Connect HubSpot and I'll carry on.")
+    fake_openai.reply("The Acme deal is in Proposal sent.")
+    monkeypatch.setattr(engine_work, "PASS_EVERY", 60.0)
+    app = create_app(
+        openai=fake_openai.client(),
+        clock=clock,
+        providers=Providers(fake_hubspot.provider()),
+        learn_your_voice=False,
+        run_briefs=False,
+        restart_within=0,
+    )
+    with (
+        rep_client(app) as client,
+        browser_beside(client) as browser,
+        client.websocket_connect("/ws") as socket,
+    ):
+        rpc = Rpc(socket)
+        session = rpc.call("session.create")["session_id"]
+        rpc.submit(session, "What stage is the Acme deal at?")
+
+        connect_hubspot(rpc, browser, fake_hubspot, MAYA)
+
+        [card] = rpc.call("connect_card.list", {"session_id": session})["cards"]
+        assert card["state"] == "connected"
+        assert card["connected_account"] == MAYA.email.lower()
+        rpc.events_until_complete(session_id=session)
+        assert _said(rpc, session)[-1] == "I connected HubSpot: carry on."
 
 
 def _tasks(rpc: Rpc, session: str) -> list[Json]:
