@@ -22,6 +22,7 @@ export function useAskingCalls(sessionId: string | null): ReadonlySet<string> {
   return new Set([
     ...askingIn("saved_login", useAskedCards("saved_login", sessionId)),
     ...askingIn("connect", useAskedCards("connect", sessionId)),
+    ...askingIn("model_setup", useAskedCards("model_setup", sessionId)),
     ...askingIn("mcp_app", useAskedCards("mcp_app", sessionId)),
     ...askingIn("secure_form", useAskedCards("secure_form", sessionId)),
     ...askingIn("secret_request", useAskedCards("secret_request", sessionId)),

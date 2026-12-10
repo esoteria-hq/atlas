@@ -28,15 +28,19 @@ export function HomeModelNudge() {
   const engine = useEngine();
   const navigator = useNavigator();
   const { dismissed, dismiss } = useModelNudgeDismissed();
-  const model = useQuery(modelKeyQuery(engine)).data;
   const routines = useRoutines().data?.routines ?? [];
-  const bringing = useBringing().data;
   const connectors = useConnectors().data?.connectors ?? [];
 
   const activeRoutines = routines.filter((routine) => routine.on).length;
   const connectedAmbient = connectors.some(
     (connector) => AMBIENT_CONNECTORS.has(connectorId(connector)) && connector.status === "on",
   );
+  const mayNudgeBackground =
+    activeRoutines >= MIN_ROUTINES_FOR_BG_NUDGE && !dismissed.has("background");
+  const mayNudgeDecision = connectedAmbient && !dismissed.has("decision");
+
+  const model = useQuery({ ...modelKeyQuery(engine), enabled: mayNudgeBackground }).data;
+  const bringing = useBringing(mayNudgeDecision).data;
 
   let nudge: Nudge | null = null;
   if (

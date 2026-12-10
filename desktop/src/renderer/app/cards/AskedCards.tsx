@@ -31,6 +31,7 @@ export function AskedCardsFor({
   sessionId: string | null;
   callIds: readonly string[];
 }) {
+  if (callIds.length === 0) return null;
   return ASKED_ORDER.map((name) => (
     <AskedCardsOf key={name} name={name} sessionId={sessionId} callIds={callIds} />
   ));

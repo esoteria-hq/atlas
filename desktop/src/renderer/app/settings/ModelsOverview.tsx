@@ -68,9 +68,7 @@ export function ModelsOverview({
     {
       id: "image",
       name: "Image generation",
-      detail: imageActive
-        ? `${imageActive.provider.name} · ${imageActive.model || imageActive.name}`
-        : "Pictures in Chat & Make",
+      detail: imageActive ? `${imageActive.provider.name} active` : "Pictures in Chat & Make",
       ready: Boolean(imageActive),
       ...(!imageActive && current !== "image"
         ? { actionLabel: "Set up", onAction: () => onPickSub("image") }

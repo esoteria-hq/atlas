@@ -23,6 +23,7 @@ def test_bringing_read_and_set_decision_updates_config_and_effective_provider(
         "provider": "auto",
         "effective": "llm",
         "typesafe_configured": False,
+        "llm_checks": 0,
     }
 
     after_off = rpc.call("bringing.set_decision", {"provider": "off"})
@@ -30,6 +31,7 @@ def test_bringing_read_and_set_decision_updates_config_and_effective_provider(
         "provider": "off",
         "effective": "off",
         "typesafe_configured": False,
+        "llm_checks": 0,
     }
     assert config.decision_model().provider == "off"
 
