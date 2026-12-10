@@ -91,8 +91,8 @@ def test_take_over_on_a_site_of_an_app_the_user_can_connect_is_refused_for_its_c
     [refused] = _asked_to_connect_instead(fake_openai)
     assert f"This page is {name}'s" in refused
     assert f"stuck_fix connect and connector {app!r}" in refused
-    assert (card["stuck_fix"], card["stuck_connector"]) == ("connect", app)
-    assert card["stuck_need"] == f"Connect {name} so Atlas can read the deals."
+    assert (card["stuck"]["fix"], card["stuck"]["connector"]) == ("connect", app)
+    assert card["stuck"]["need"] == f"Connect {name} so Atlas can read the deals."
 
 
 def test_take_over_on_a_site_of_no_app_stays_the_fix(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
@@ -101,8 +101,8 @@ def test_take_over_on_a_site_of_no_app_stays_the_fix(rpc: Rpc, fake_openai: Fake
     card = settled(rpc, checked_run(rpc))
 
     assert _asked_to_connect_instead(fake_openai) == []
-    assert card["stuck_fix"] == "take_over"
-    assert card["stuck_need"] == REASON
+    assert card["stuck"]["fix"] == "take_over"
+    assert card["stuck"]["need"] == REASON
 
 
 def test_a_story_in_stuck_reason_is_refused_for_one_sentence(
@@ -122,7 +122,7 @@ def test_a_story_in_stuck_reason_is_refused_for_one_sentence(
     card = settled(rpc, checked_run(rpc))
 
     assert any("one plain sentence" in said for said in _refusals(fake_openai))
-    assert card["stuck_need"] == REASON
+    assert card["stuck"]["need"] == REASON
 
 
 def test_take_over_on_an_app_already_connected_stays_the_fix(
@@ -134,7 +134,7 @@ def test_take_over_on_an_app_already_connected_stays_the_fix(
     card = settled(rpc, checked_run(rpc))
 
     assert _asked_to_connect_instead(fake_openai) == []
-    assert card["stuck_fix"] == "take_over"
+    assert card["stuck"]["fix"] == "take_over"
 
 
 @pytest.mark.parametrize("app", ["hubspot", "salesforce"])
@@ -150,7 +150,7 @@ def test_a_login_card_on_a_site_of_an_app_the_user_can_connect_is_refused(
     card = settled(rpc, checked_run(rpc))
 
     assert f"This page is {name}'s" in _output(fake_openai, "login")["error"]
-    assert (card["stuck_fix"], card["stuck_connector"]) == ("connect", app)
+    assert (card["stuck"]["fix"], card["stuck"]["connector"]) == ("connect", app)
 
 
 def test_a_login_card_on_a_site_of_no_app_is_left(rpc: Rpc, fake_openai: FakeOpenAI) -> None:

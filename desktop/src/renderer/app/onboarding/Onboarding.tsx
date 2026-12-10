@@ -4,11 +4,11 @@
 import { useStore } from "@nanostores/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { useEngine } from "../../api/engine-context";
 import { connectorsQuery } from "../../api/connectors";
 import { modelKeyQuery } from "../../api/model-key";
 import { selfHostedQuery } from "../../api/self-hosted";
-import { useSources } from "../../api/sources";
 import { ChooseAi } from "../first-launch";
 import { Icon } from "../../components/icon";
 import { Orb } from "../../components/orb/Orb";
@@ -73,13 +73,13 @@ export function Onboarding() {
 
 function OnThisComputer(props: Parameters<typeof LetAtlasIn>[0]) {
   const engine = useEngine();
-  const sources = useSources();
+  const connectorsSource = useConnectorsApi();
   const [pastMail, setPastMail] = useState(false);
   const selfHosted = useQuery(selfHostedQuery());
   const model = useQuery({ ...modelKeyQuery(engine), enabled: selfHosted.data === true });
   const hasAi = !!model.data && model.data.use !== "needs-key";
   const asksMail = hasAi && !pastMail;
-  const connectors = useQuery({ ...connectorsQuery(sources), enabled: asksMail });
+  const connectors = useQuery({ ...connectorsQuery(connectorsSource), enabled: asksMail });
   const step = onboardingStep({
     selfHosted: selfHosted.isPending ? undefined : selfHosted.data === true,
     model: model.isPending ? undefined : (model.data ?? null),

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { VaultLogin } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
 import { useEngine } from "../../api/engine-context";
-import { useSources } from "../../api/sources";
+import { useVaultApi } from "../../api/engine-vault";
 import { DrawerField, DrawerFields, DrawerText } from "../../components/drawer";
 import { toast } from "../../components/toast";
 import { Button } from "../../components/ui/button";
@@ -120,7 +120,7 @@ export function LoginDrawer({
   saved: { id: string; login: VaultLogin } | null;
   onClose: () => void;
 }) {
-  const sources = useSources();
+  const vault = useVaultApi();
   const [sites, setSites] = useState((saved?.login.sites ?? []).join("\n"));
   const [username, setUsername] = useState(saved?.login.username ?? "");
   const [password, setPassword] = useState("");
@@ -142,7 +142,7 @@ export function LoginDrawer({
       ready={complete}
       write={() =>
         saved
-          ? sources.editVaultLogin({
+          ? vault.editVaultLogin({
               id: saved.id,
               login: {
                 ...login,
@@ -151,7 +151,7 @@ export function LoginDrawer({
                 ...(clearTotp ? { clear_totp: true } : {}),
               },
             })
-          : sources.saveVaultLogin({
+          : vault.saveVaultLogin({
               ...login,
               password,
               ...(totpSecret.trim() ? { totp_secret: totpSecret.trim() } : {}),

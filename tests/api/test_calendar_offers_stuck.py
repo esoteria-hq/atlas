@@ -31,7 +31,7 @@ type Json = dict[str, Any]
 
 
 def stuck_cards(rpc: Rpc) -> list[Json]:
-    return [card for card in rpc.call("execution.list")["cards"] if card["stuck_reason"]]
+    return [card for card in rpc.call("execution.list")["cards"] if card["stuck"]]
 
 
 def one_stuck_card(rpc: Rpc) -> Json:
@@ -53,7 +53,7 @@ def test_a_reply_that_picks_no_time_is_a_stuck_card_until_a_later_reply_picks(
     reply(fake_google, "Could we do next week instead?")
     next_run(clock)
     card = one_stuck_card(rpc)
-    assert card["stuck_reason"] == (
+    assert card["stuck"]["reason"] == (
         "elena@contoso.com replied without picking one of the times you offered. Read their"
         " reply and answer them, or offer new times from Find a time."
     )
@@ -77,7 +77,7 @@ def test_a_picked_time_already_past_is_a_stuck_card(
     reply(fake_google, "Tuesday works.")
     clock.now = TUE_10 + timedelta(hours=1) - EVERY
     next_run(clock)
-    assert one_stuck_card(rpc)["stuck_reason"] == (
+    assert one_stuck_card(rpc)["stuck"]["reason"] == (
         "elena@contoso.com picked Tue, Oct 13, 10:00 am to 10:30 am EDT, but that time has"
         " passed. Offer new times from Find a time."
     )
@@ -89,7 +89,7 @@ def test_fourteen_days_with_no_pick_is_a_stuck_card(
     later = [block(TUE_10 + timedelta(days=20)), block(WED_11 + timedelta(days=20))]
     sent(rpc, offered(rpc, clock, blocks=later, title="Acme next steps"))
     clock.now += timedelta(days=14)
-    assert one_stuck_card(rpc)["stuck_reason"] == (
+    assert one_stuck_card(rpc)["stuck"]["reason"] == (
         "elena@contoso.com didn't pick one of the times you offered in 14 days, so Atlas stopped"
         " following the thread. Follow up, or offer new times from Find a time."
     )
@@ -105,7 +105,7 @@ def test_a_thread_unread_for_a_day_is_a_stuck_card_until_it_reads_again(
     assert stuck_cards(rpc) == []
     clock.now += timedelta(days=1)
     next_run(clock)
-    assert one_stuck_card(rpc)["stuck_reason"].startswith(
+    assert one_stuck_card(rpc)["stuck"]["reason"].startswith(
         "Atlas hasn't been able to read the thread with elena@contoso.com for a day"
     )
 

@@ -188,7 +188,7 @@ function open(section: Section = "home") {
   render(<Window $nav={$nav} />);
   laid = layOut();
   const go = (next: Section, id?: string) =>
-    act(() => $nav.set(navigate($nav.get(), next, { id })));
+    act(() => $nav.set(navigate($nav.get(), next, id !== undefined ? { id } : {})));
   const goBack = (how: "key" | "pointer" = "key") => {
     const move = () => $nav.set(back($nav.get(), "home"));
     act(() => (how === "key" ? comeBackByKey(move) : move()));

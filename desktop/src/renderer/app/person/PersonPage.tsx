@@ -3,10 +3,10 @@
 // docs/adr/2026-11-26-deals-and-topics-get-rolodex-pages.md).
 import { useStore } from "@nanostores/react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
+import { useBacks } from "../../api/backs";
 import { useMeetings } from "../../api/meetings";
 import { pageRefOf, type RolodexPage, useRolodexPage } from "../../api/rolodex-pages";
 import { useRepZone } from "../../api/settings";
-import { useSources } from "../../api/sources";
 import { Icon } from "../../components/icon";
 import { AtlasLine, Page, Skeleton } from "../../components/page";
 import { Button } from "../../components/ui/button";
@@ -86,13 +86,13 @@ function OnePage({ read }: { read: ReturnType<typeof useRolodexPage> }) {
   const zone = useRepZone();
   const offline = useStore(useReach().$reach) === "offline";
   const open = useOpenPage();
-  const sources = useSources();
+  const backs = useBacks();
   const askField = useRef<HTMLTextAreaElement>(null);
   const [beside, setBeside] = useState<Beside>(null);
   const now = useNow(60_000);
   const short = page ? shortName(page) : "";
   const email = addressOf(page);
-  const reminds = sources.backs.proactivity && !!email;
+  const reminds = backs.proactivity && !!email;
   const remind = useReminder(reminds ? email : null, short, offline);
   const meeting = useMeetingWith(page, now);
   const follow = (href: string) => {

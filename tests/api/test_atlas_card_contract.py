@@ -87,7 +87,7 @@ def test_a_result_carries_atlas_words_its_category_its_estimate_and_its_routine(
     }
     assert card["about"] == {"routine": "Weekly prospects", "item": None}
     assert "communication_intent" not in card
-    assert (card["stuck_reason"], card["stuck_fix"], card["needs_you"]) == (None, None, False)
+    assert (card["stuck"], card["needs_you"]) == (None, False)
 
 
 def test_the_reps_next_move_has_its_own_line_apart_from_what_happened(
@@ -111,12 +111,12 @@ def test_a_stuck_card_says_what_its_fix_lets_atlas_finish_and_carries_no_move(
     fake_openai.reply(ToolCall("PublishResultCard", {**stuck, "your_move": " "}))
     card = settled(rpc, checked_run(rpc))
     assert [r for r in refusals(fake_openai) if "your_move" in r] != []
-    assert (card["communication"], card["stuck_reason"], card["your_move"]) == (
+    assert (card["communication"], card["stuck"]["reason"], card["your_move"]) == (
         RESULT["text"],
         reason,
         "",
     )
-    assert card["stuck_by_atlas"] is True
+    assert card["stuck"]["by_atlas"] is True
 
 
 def test_a_stuck_result_says_why_with_the_fix_and_the_connector_connect_opens(
@@ -130,7 +130,7 @@ def test_a_stuck_result_says_why_with_the_fix_and_the_connector_connect_opens(
         )
     )
     card = settled(rpc, checked_run(rpc))
-    assert (card["stuck_reason"], card["stuck_fix"], card["stuck_connector"]) == (
+    assert (card["stuck"]["reason"], card["stuck"]["fix"], card["stuck"]["connector"]) == (
         reason,
         "connect",
         "hubspot",
@@ -156,7 +156,7 @@ def test_the_engine_refuses_a_fix_it_cant_carry_out(rpc: Rpc, fake_openai: FakeO
     assert "connector" in said[1]
     assert "cloud computer" in said[2]
     assert "fix" in said[3]
-    assert card["stuck_reason"] is None
+    assert card["stuck"] is None
     assert card["task"]["status"] == "completed"
 
 
@@ -296,7 +296,7 @@ def test_in_a_chat_the_answer_to_atlas_question_leaves_the_draft_sendable(
     rpc.submit(session, "In November")
     [kept] = rpc.call("approval.list")["cards"]
     assert kept["id"] == before["id"]
-    assert kept["email"] == before["email"]
+    assert kept["body"]["email"] == before["body"]["email"]
     assert kept["status"] == "pending"
     assert kept["review_problem"] is None
 
@@ -412,7 +412,7 @@ def test_a_question_asked_after_preparing_a_draft_waits_for_the_answer_beside_th
     assert answered["accepted"] is True
     [kept] = rpc.call("approval.list")["cards"]
     assert kept["id"] == draft["id"]
-    assert kept["email"] == draft["email"]
+    assert kept["body"]["email"] == draft["body"]["email"]
     assert kept["status"] == "pending"
     assert kept["review_problem"] is None
     settled(rpc, work["id"])

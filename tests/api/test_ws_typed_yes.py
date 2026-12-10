@@ -90,7 +90,7 @@ def test_send_it_sends_exactly_the_waiting_draft_once_on_the_users_typed_yes(
     assert [e for e in events if e["type"] == "approval.request"] == []
     assert len(reviewed(fake_openai)) == 1
     done = _card(rpc, card["id"])
-    assert (done["status"], done["decided_by"]) == ("sent", "typed")
+    assert (done["status"], done["lifecycle"]["decided_by"]) == ("sent", "typed")
     assert "approval_id" not in _output(fake_openai, "send-1")
     [record] = rpc.call("trail.list", {"kind": "did"})["records"]
     assert record["answer"]
@@ -106,7 +106,7 @@ def test_send_it_on_a_waiting_reply_sends_that_reply(
 
     assert _settled(rpc, card["id"])["status"] == "sent"
     assert len(fake_google.sent(ACCOUNT)) == 1
-    assert _card(rpc, card["id"])["decided_by"] == "typed"
+    assert _card(rpc, card["id"])["lifecycle"]["decided_by"] == "typed"
 
 
 @pytest.mark.parametrize(
@@ -121,7 +121,7 @@ def test_a_different_message_leaves_the_waiting_draft_alone(
 ) -> None:
     card, _ = _drafted_then_said(fake_openai, rpc, TO_SAM, changed)
 
-    assert _card(rpc, card["id"])["decided_by"] is None
+    assert _card(rpc, card["id"])["lifecycle"].get("decided_by") is None
     assert fake_google.sent(ACCOUNT) == []
     assert "DraftExternalMessage" in _output(fake_openai, "send-1")["error"]
     assert [c["id"] for c in rpc.call("approval.list")["cards"]] == [card["id"]]
@@ -140,7 +140,7 @@ def test_a_changed_send_can_be_redrafted_for_review_then_sent_exactly_as_reviewe
         ToolCall("email_send", changed, call_id="revised"),
     )
     [updated] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert updated["email"]["body"] == changed["body"]
+    assert updated["body"]["email"]["body"] == changed["body"]
     assert fake_google.sent(ACCOUNT) == []
     assert _card(rpc, original["id"])["status"] == "dismissed"
     rpc.call("approval.decide", {"approval_id": updated["id"], "decision": "approve"})
@@ -178,7 +178,7 @@ def test_a_waiting_draft_does_not_hold_an_independent_session_or_account(
     )
     [sent] = fake_google.sent(account)
     assert sent.body() == "An independent send.\n"
-    assert _card(rpc, original["id"])["decided_by"] is None
+    assert _card(rpc, original["id"])["lifecycle"].get("decided_by") is None
 
 
 def test_a_direct_send_without_a_waiting_draft_keeps_its_existing_policy(
@@ -224,7 +224,7 @@ def test_the_users_existing_send_policy_still_applies_beside_a_waiting_draft(
     )
     [sent] = fake_google.sent(ACCOUNT)
     assert sent.body() == "A new follow-up.\n"
-    assert _card(rpc, original["id"])["decided_by"] is None
+    assert _card(rpc, original["id"])["lifecycle"].get("decided_by") is None
 
 
 def test_drafting_then_sending_the_same_contents_in_one_turn_is_not_the_users_typed_yes(
@@ -238,7 +238,7 @@ def test_drafting_then_sending_the_same_contents_in_one_turn_is_not_the_users_ty
     [card] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
     assert fake_google.sent(ACCOUNT) == []
     assert _card(rpc, card["id"])["status"] == "pending"
-    assert _card(rpc, card["id"])["decided_by"] is None
+    assert _card(rpc, card["id"])["lifecycle"].get("decided_by") is None
 
 
 def test_an_edit_and_send_turn_cannot_approve_its_own_fresh_revised_draft(
@@ -253,7 +253,7 @@ def test_an_edit_and_send_turn_cannot_approve_its_own_fresh_revised_draft(
     fake_openai.reply("Done.")
     events = rpc.submit(session, "Make it friendlier and send it")
     [updated] = [e["payload"]["card"] for e in events if e["type"] == "approval.request"]
-    assert updated["email"]["body"] == "A revised follow-up."
+    assert updated["body"]["email"]["body"] == "A revised follow-up."
     assert fake_google.sent(ACCOUNT) == []
     assert _card(rpc, updated["id"])["status"] == "pending"
     assert _card(rpc, original["id"])["status"] == "dismissed"

@@ -44,7 +44,11 @@ async def take_corrections(run: "RunContext", *, cut: str | None) -> list[Correc
                     run.session_id,
                     _as_message(prepared, now, run.zone),
                     now=now.timestamp(),
-                    task_id=run.tool_context.task.id if run.tool_context.task else None,
+                    task_id=(
+                        run.tool_context.run_state.task.id
+                        if run.tool_context.run_state.task
+                        else None
+                    ),
                 )
                 if correction.on_recorded is not None:
                     correction.on_recorded(message_id)

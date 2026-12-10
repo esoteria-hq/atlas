@@ -1,6 +1,6 @@
 // The work areas: the one table every area name in the desktop comes from.
 import type { SkillView } from "../../../contract/generated";
-import type { Connector } from "../../api/connectors";
+import { type Connector, connectorId } from "../../api/connectors";
 import type { IconName } from "../../components/icon";
 import { type Category, categoryName, connectorCategory } from "../connectors";
 import {
@@ -182,8 +182,6 @@ type SkillState = Pick<SkillView, "id" | "name" | "enabled" | "problem">;
 
 /** The engine's skill id is `<origin>:<path>` (`bundled:sales-inbox`), never the bare name. */
 export const skillName = (skill: Pick<SkillView, "name">) => skill.name;
-
-const connectorId = (c: Connector) => c.connector ?? c.id;
 
 /** Of an area's starters (`rows`, area-starts.ts), the ones this profile can list, in their order:
  * only those whose skill is in

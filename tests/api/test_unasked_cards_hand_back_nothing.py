@@ -36,7 +36,7 @@ def blocked(rpc: Rpc) -> Json:
         found = [card for card in cards if card["task"]["wait_reason"] == "blocked"]
         if found:
             return found[0]
-        assert time.monotonic() < deadline, [card["stuck_reason"] for card in cards]
+        assert time.monotonic() < deadline, [card["stuck"] for card in cards]
         time.sleep(0.02)
 
 
@@ -75,7 +75,7 @@ def test_a_wake_up_blocked_on_a_connection_says_so_with_the_connect_card(
 
     [refused] = refusals(fake_openai)
     assert "Clay" in refused and "stuck_fix connect" in refused and "clay" in refused
-    assert (card["stuck_reason"], card["stuck_fix"], card["stuck_connector"]) == (
+    assert (card["stuck"]["reason"], card["stuck"]["fix"], card["stuck"]["connector"]) == (
         NEED,
         "connect",
         "clay",
@@ -97,7 +97,7 @@ def test_a_wake_up_never_asks_to_connect_an_app_this_atlas_cant_connect(
 
     [refused] = refusals(fake_openai)
     assert "can't connect HubSpot" in refused and "leave the ask out" in refused
-    assert (card["communication"], card["stuck_reason"]) == (RESULT["text"], None)
+    assert (card["communication"], card["stuck"]) == (RESULT["text"], None)
 
 
 def test_a_routines_run_the_user_set_up_keeps_its_move_for_the_user(

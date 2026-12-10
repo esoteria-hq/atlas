@@ -168,7 +168,7 @@ def test_a_person_in_another_country_with_the_same_last_digits_keeps_the_card(
     )
 
     [card] = _cards(events)
-    assert (card["status"], card["text_message"]["people"]) == ("pending", [new_jersey])
+    assert (card["status"], card["body"]["text_message"]["people"]) == ("pending", [new_jersey])
 
 
 def test_an_allowed_person_with_no_conversation_yet_keeps_the_card(
@@ -195,4 +195,4 @@ def test_a_number_without_its_country_is_read_in_the_users_region_or_refused(
     events, _ = _text(client, rpc, fake_openai, {"person": "4155550100", "text": "Hi"}, None)
 
     [card] = _cards(events)
-    assert card["text_message"]["people"] == ["+14155550100"]
+    assert card["body"]["text_message"]["people"] == ["+14155550100"]

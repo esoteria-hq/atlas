@@ -91,7 +91,7 @@ def test_a_campaign_changed_in_instantly_after_the_card_was_made_isnt_launched(
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         f"The campaign changed after the card was made: {what}. Nothing was sent."
     )
     assert activations(acme) == []
@@ -108,7 +108,7 @@ def test_a_campaign_given_more_people_after_the_card_was_made_isnt_launched(
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "The campaign changed after the card was made: who is in it, "
         "personalized content. Nothing was sent."
     )
@@ -127,7 +127,7 @@ def test_a_campaign_whose_people_were_swapped_after_the_card_was_made_isnt_launc
     updates = updates_until_settled(rpc)
 
     assert updates[-1]["status"] == "failed"
-    assert updates[-1]["problem"] == (
+    assert updates[-1]["lifecycle"]["problem"] == (
         "The campaign changed after the card was made: who is in it, "
         "personalized content. Nothing was sent."
     )
@@ -145,7 +145,7 @@ def test_the_card_shows_every_variant_of_every_email_who_is_copied_and_when_it_s
 
     _, events = propose(fake_openai, rpc, "LaunchInstantlyCampaign", {"campaign": campaign})
 
-    shown = card_of(events)["campaign"]
+    shown = card_of(events)["body"]["campaign"]
     assert shown["emails"] == [
         {
             "variants": [
@@ -178,7 +178,7 @@ def test_the_card_shows_every_link_with_its_address_in_every_variant(
     else:
         _, events = propose(fake_openai, rpc, "LaunchInstantlyCampaign", {"campaign": campaign})
 
-    [email] = card_of(events)["campaign"]["emails"]
+    [email] = card_of(events)["body"]["campaign"]["emails"]
     assert email["variants"] == [
         {"subject": "Hello", "text": "See our pricing (https://example.com/pricing)."},
         {
@@ -201,11 +201,14 @@ def test_someone_left_out_in_the_campaign_is_named_on_the_card_and_it_isnt_launc
     decide(rpc, card, "approve")
     updates = updates_until_settled(rpc)
 
-    assert card["campaign"]["left_out"] == ["raj@werk9.de"]
+    assert card["body"]["campaign"]["left_out"] == ["raj@werk9.de"]
     assert "1 lead in it the user left out: raj@werk9.de" in tool_output(fake_openai)["message"]
     leads_read = [r.body for r in acme.requests if r.path == "/api/v2/leads/list"]
     assert leads_read[0] == {"campaign": campaign, "limit": 100}
-    assert (updates[-1]["status"], updates[-1]["problem"]) == ("failed", LEFT_OUT_IN_IT)
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["problem"]) == (
+        "failed",
+        LEFT_OUT_IN_IT,
+    )
     assert activations(acme) == []
 
 
@@ -221,8 +224,11 @@ def test_someone_left_out_after_the_card_was_made_stops_the_launch(
     decide(rpc, card_of(events), "approve")
     updates = updates_until_settled(rpc)
 
-    assert card_of(events)["campaign"]["left_out"] == []
-    assert (updates[-1]["status"], updates[-1]["problem"]) == ("failed", LEFT_OUT_IN_IT)
+    assert card_of(events)["body"]["campaign"]["left_out"] == []
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["problem"]) == (
+        "failed",
+        LEFT_OUT_IN_IT,
+    )
     assert activations(acme) == []
 
 
@@ -236,4 +242,4 @@ def test_instantly_failing_on_its_side_mid_launch_ends_unknown(
     decide(rpc, card_of(events), "approve")
     updates = updates_until_settled(rpc)
 
-    assert (updates[-1]["status"], updates[-1]["problem"]) == ("unknown", UNKNOWN)
+    assert (updates[-1]["status"], updates[-1]["lifecycle"]["problem"]) == ("unknown", UNKNOWN)

@@ -4,24 +4,25 @@ import { type DocRow, timeOfDay } from "../calendar";
 
 export const recordUsable = (record: MeetingRecord | null): record is MeetingRecord =>
   !!record &&
-  (record.transcriptOnly
-    ? record.transcriptState === "ready"
-    : !record.failed && record.turns.length > 0);
+  (record.transcript?.only
+    ? record.transcript.state === "ready"
+    : !record.writeUp?.failed && record.turns.length > 0);
 
 export function captureCaveats(record: MeetingRecord, forWriteUp = true): string[] {
   const out: string[] = [];
   const ranOn = "If the call ran on, the last part is not here.";
-  if (record.endedBy === "schedule")
+  const cap = record.capture;
+  if (cap?.endedBy === "schedule")
     out.push(`Atlas stopped recording at the scheduled end. ${ranOn}`);
-  else if (record.endedBy === "quit") {
+  else if (cap?.endedBy === "quit") {
     out.push(`Atlas closed while the call was still going, so the recording stops there. ${ranOn}`);
-  } else if (record.endedBy === "external") {
+  } else if (cap?.endedBy === "external") {
     out.push(
       `The recording was cut off before the call ended (stopped from outside Atlas, or the recorder failed). ${ranOn}`,
     );
   }
-  const stalled = record.stalledMs && record.stalledMs > 0 ? record.stalledMs : 0;
-  const otherLoss = (record.captureLossMs ?? 0) - stalled;
+  const stalled = cap?.stalledMs && cap.stalledMs > 0 ? cap.stalledMs : 0;
+  const otherLoss = (cap?.lossMs ?? 0) - stalled;
   if (otherLoss >= 30_000) {
     const lost = Math.max(1, Math.round(otherLoss / 60_000));
     const span = Math.round((record.endedAt - record.startedAt) / 60_000);
@@ -38,12 +39,12 @@ export function captureCaveats(record: MeetingRecord, forWriteUp = true): string
       `Atlas stopped hearing the call for about ${said} (an audio device changed), so that part is missing.`,
     );
   }
-  if (record.micSilent)
+  if (cap?.micSilent)
     out.push("Your microphone was not captured, so this is the other side of the call only.");
-  if (forWriteUp && record.truncated) {
+  if (forWriteUp && record.writeUp?.truncated) {
     out.push("The write-up does not cover the whole transcript. Atlas ran out of room writing it.");
   }
-  if (forWriteUp && record.unchecked) {
+  if (forWriteUp && record.writeUp?.unchecked) {
     out.push(
       "Atlas could not fact-check this write-up against the transcript, so read it with care.",
     );
@@ -95,21 +96,21 @@ export function commitmentState(
 
 export function stillLanding({ meeting: m, record }: MeetingView): boolean {
   return (
-    m.transcript?.state === "drafting" ||
-    m.writeUp?.state === "drafting" ||
-    !!record?.writing ||
+    m.recording?.transcript?.state === "drafting" ||
+    m.recording?.writeUp?.state === "drafting" ||
+    !!record?.writeUp?.writing ||
     !!record?.yours.some((c) => c.filed === "pending")
   );
 }
 
 /** What the write-up tab says while there is no write-up to show. */
 export function writeUpSaid(row: DocRow, record: MeetingRecord | null): string {
-  if (row.state === "drafting" || record?.writing)
+  if (row.state === "drafting" || record?.writeUp?.writing)
     return "Atlas is writing it up from the recording.";
-  if (record?.failed) return "Recorded, but Atlas couldn't write it up.";
+  if (record?.writeUp?.failed) return "Recorded, but Atlas couldn't write it up.";
   if (row.why === "failed") return "Atlas couldn't write this meeting up.";
-  if (record?.skipped === "no_speech") return "Recorded, but nobody spoke.";
-  if (record?.skipped === "no_words") {
+  if (record?.writeUp?.skipped === "no_speech") return "Recorded, but nobody spoke.";
+  if (record?.writeUp?.skipped === "no_words") {
     return "Recorded, but Atlas couldn't make out any words in it, so there is no write-up.";
   }
   if (row.state === "ready") return "Reading the write-up.";
@@ -121,18 +122,19 @@ export function writeUpSaid(row: DocRow, record: MeetingRecord | null): string {
 
 /** What the transcript tab says while there is no transcript to show. */
 export function transcriptSaid(row: DocRow, record: MeetingRecord | null): string {
-  if (record?.transcriptOnly) {
-    if (record.transcriptState === "pending")
+  if (record?.transcript?.only) {
+    if (record.transcript.state === "pending")
       return "The recording is saved. Waiting to transcribe it.";
-    if (record.transcriptState === "transcribing") return "Atlas is transcribing the recording.";
-    if (record.transcriptState === "failed")
-      return record.problem || "Atlas couldn't transcribe this recording. Try again.";
+    if (record.transcript.state === "transcribing") return "Atlas is transcribing the recording.";
+    if (record.transcript.state === "failed")
+      return record.transcript.problem || "Atlas couldn't transcribe this recording. Try again.";
   }
-  if (row.state === "drafting" || record?.writing) return "Atlas is writing it from the recording.";
-  if (record?.failed) return "Recorded, but Atlas couldn't write this one up.";
-  if (record?.skipped === "no_speech")
+  if (row.state === "drafting" || record?.writeUp?.writing)
+    return "Atlas is writing it from the recording.";
+  if (record?.writeUp?.failed) return "Recorded, but Atlas couldn't write this one up.";
+  if (record?.writeUp?.skipped === "no_speech")
     return "Nobody spoke on this recording, so there is no transcript.";
-  if (record?.skipped === "no_words") {
+  if (record?.writeUp?.skipped === "no_words") {
     return "Atlas couldn't make out any words on this recording (a language it can't transcribe yet, or music).";
   }
   if (row.state === "ready") return "Reading the transcript.";

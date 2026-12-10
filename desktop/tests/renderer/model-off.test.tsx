@@ -329,8 +329,11 @@ function stuckCard(engine: FakeEngine) {
     id: "card-stuck",
     proposed_at: Date.now() / 1000 - 600,
     status: "failed" as const,
-    problem: "Gmail said the address bounced.",
-    stuck: true,
+    lifecycle: {
+      status: "failed" as const,
+      problem: "Gmail said the address bounced.",
+      stuck: true,
+    },
   };
   engine.cards.set(card.id, card);
 }

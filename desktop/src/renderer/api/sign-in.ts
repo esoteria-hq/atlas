@@ -2,7 +2,7 @@
 // through main.
 import type {
   AtlasBridge,
-  ConnectionState,
+  SocketConnectionState,
   PlanVerdict,
   Reach,
   SignInVerdict,
@@ -29,7 +29,7 @@ export function mainReach(): MainReach {
     onShown: (listener) => mainWindow.onShown(listener),
     now: () => reach.now().catch((): Reach => "unknown"),
     onChange: (listener) => reach.onChange(listener),
-    report: (state: ConnectionState) => reach.report(state),
+    report: (state: SocketConnectionState) => reach.report(state),
     check: () => signIn.check().catch((): SignInVerdict => "unreachable"),
   };
 }

@@ -43,8 +43,11 @@ function stuckCards(engine: FakeEngine, count = 3) {
       id: `card-${i}`,
       proposed_at: Date.now() / 1000 - 600 - i * 60,
       status: "failed" as const,
-      problem: "Gmail said the address bounced.",
-      stuck: true,
+      lifecycle: {
+        status: "failed" as const,
+        problem: "Gmail said the address bounced.",
+        stuck: true,
+      },
     };
     card.summary = `Email to sam${i}@globex.com: Pricing ${i}`;
     engine.cards.set(card.id, card);
@@ -273,9 +276,11 @@ describe("the light after opening a Stopping row", () => {
       {
         title: "Slack stopped letting Atlas in",
         origin: { kind: "connection", id: "conn-1" },
-        stuck_reason: "Slack no longer accepts Atlas's sign-in.",
-        stuck_fix: "connect",
-        stuck_connector: "slack",
+        stuck: {
+          fix: "connect",
+          reason: "Slack no longer accepts Atlas's sign-in.",
+          connector: "slack",
+        },
       },
       { status: "waiting", wait_reason: "connect" },
     );

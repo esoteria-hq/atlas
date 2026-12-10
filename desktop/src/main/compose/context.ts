@@ -3,40 +3,53 @@ import type { ComposePicture, ComposeScreen } from "../../contract/generated";
 import { onlyTheName } from "./never-look";
 import type { Bounds } from "./capture-ring";
 
-/** What the helper's `capture` saw; a field absent is unknown. `noImage` says why no picture;
- * `bounds`, with a picture, where the photographed window is. */
-export interface Capture {
+/** The native photograph of the front window, or why no picture was taken. */
+export type CapturePicture =
+  { kind: "image"; image: ComposePicture; bounds?: Bounds } | { kind: "none"; reason: string };
+
+/** Opaque native destination identities kept on this computer, never sent. */
+export interface CaptureTargets {
   /** Opaque native identity of the captured destination; kept on this computer. */
-  target?: string;
+  insert?: string;
   /** Context identity for a guarded highlight read, even when the field cannot accept insertion. */
-  selectionTarget?: string;
-  app?: string;
-  /** The app's bundle id, when the helper knows it: kept on this computer, never sent. */
-  bundleId?: string;
-  /** A never-look page's host (its address is dropped), for its row's words only: kept on this
-   * computer, never sent. */
-  host?: string;
+  selection?: string;
+}
+
+/** What the front window shows: title, URL, highlight, or a never-look page's host. */
+export interface CapturePage {
   title?: string;
   url?: string;
   selection?: string;
-  image?: ComposePicture;
-  bounds?: Bounds;
-  noImage?: string;
+  /** A never-look page's host (its address is dropped), for its row's words only: kept on this
+   * computer, never sent. */
+  host?: string;
+}
+
+/** What the helper's `capture` saw; a field absent is unknown. */
+export interface Capture {
+  app?: string;
+  /** The app's bundle id, when the helper knows it: kept on this computer, never sent. */
+  bundleId?: string;
+  page?: CapturePage;
+  targets?: CaptureTargets;
+  picture?: CapturePicture;
 }
 
 /** The capture as compose.submit takes it: what isn't known is null. */
 export function screenOf(shown: Capture): ComposeScreen {
   const capture = onlyTheName(shown);
+  const picture = capture.picture;
+  const noImage = picture?.kind === "none" ? picture.reason : undefined;
   return {
     app: capture.app ?? null,
-    title: capture.title ?? null,
-    url: capture.url ?? null,
-    selection: capture.selection ?? null,
-    image: capture.image ?? null,
+    title: capture.page?.title ?? null,
+    url: capture.page?.url ?? null,
+    selection: capture.page?.selection ?? null,
+    image: picture?.kind === "image" ? picture.image : null,
     unseen:
-      capture.noImage === "private_window" || capture.noImage === "unchecked_browser"
+      noImage === "private_window" || noImage === "unchecked_browser"
         ? "private"
-        : capture.noImage === "blocked_app"
+        : noImage === "blocked_app"
           ? "never_look"
           : null,
   };

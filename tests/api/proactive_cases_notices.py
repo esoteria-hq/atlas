@@ -390,8 +390,8 @@ def _ended(world: World, label: str) -> None:
     card = world.cards[label]
     until(lambda: card not in {c["id"] for c in _cards(world)})
     after = world.rpc.call("execution.get", {"task_id": card})["card"]
-    assert after["dismissed"] is True, after
-    assert UNANSWERED in (after["withdrawn_reason"] or ""), after["withdrawn_reason"]
+    assert after["disposition"]["kind"] == "dismissed", after
+    assert UNANSWERED in (after["disposition"]["withdrawn_reason"] or ""), after["disposition"]
     if label in world.items:
         with closing(connect()) as database:
             item = open_items.get(database, world.items[label])

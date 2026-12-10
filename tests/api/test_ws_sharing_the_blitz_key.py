@@ -100,7 +100,7 @@ def test_a_quote_that_could_use_more_than_the_share_has_left_this_month_holds_pa
         "This quote could use up to 4 of Atlas's lookups, more than the 3 left of your share"
         " this month: ask Atlas for fewer."
     )
-    assert card["quote"]["held_back"] == refused.value.message == held_back
+    assert card["body"]["quote"]["held_back"] == refused.value.message == held_back
     assert len(fake_blitz.requests) == asked
     assert rpc.call("balance.read")["held_micro_usd"] == 0
 
@@ -128,8 +128,8 @@ def test_a_paid_quote_keeps_its_lookups_from_the_share_so_another_cant_be_paid_p
         "This quote could use up to 5 of Atlas's lookups, more than the 3 left of your share"
         " this month: ask Atlas for fewer."
     )
-    assert second["quote"]["held_back"] is None
-    assert refused.value.message == listed[second["id"]]["quote"]["held_back"] == held_back
+    assert second["body"]["quote"]["held_back"] is None
+    assert refused.value.message == listed[second["id"]]["body"]["quote"]["held_back"] == held_back
 
 
 def test_a_share_used_up_this_month_holds_pay_back_until_the_month_turns(
@@ -280,7 +280,7 @@ def test_a_used_up_allowance_pauses_atlass_lookups_and_charges_nothing_more(
         " and nothing was charged: they start again in about 60 minutes."
     )
     assert charges(rpc) == [1_000] * 2
-    receipt = settled["quote"]["receipt"]
+    receipt = settled["body"]["quote"]["receipt"]
     assert receipt["paused"] == (
         "Atlas's lookups paused before the work finished: its data allowance was used up, so"
         " nothing more was charged."
@@ -306,7 +306,7 @@ def test_while_atlass_lookups_are_paused_a_quote_holds_pay_back_until_the_pause_
     replied(rpc, session_id, "Found both.")
 
     assert (
-        card["quote"]["held_back"]
+        card["body"]["quote"]["held_back"]
         == refused.value.message
         == (
             "Atlas's lookups are paused for now: its data allowance is used up. They start again in"
@@ -328,7 +328,11 @@ def held_back_update(rpc: Rpc, card_id: str, held: bool) -> Json:
     while True:
         event = rpc.event()
         card = event["payload"].get("card") if event["type"] == "approval.update" else None
-        if card and card["id"] == card_id and (card["quote"]["held_back"] is not None) == held:
+        if (
+            card
+            and card["id"] == card_id
+            and (card["body"]["quote"]["held_back"] is not None) == held
+        ):
             return card
 
 
@@ -343,12 +347,12 @@ def test_a_quote_on_screen_shows_pay_held_back_while_lookups_are_paused_and_paya
     clock.now += timedelta(hours=1)
     payable = held_back_update(rpc, waiting["id"], held=False)
 
-    assert waiting["quote"]["held_back"] is None
-    assert held["quote"]["held_back"] == (
+    assert waiting["body"]["quote"]["held_back"] is None
+    assert held["body"]["quote"]["held_back"] == (
         "Atlas's lookups are paused for now: its data allowance is used up. They start again in"
         " about 60 minutes."
     )
-    assert (payable["status"], payable["quote"]["held_back"]) == ("pending", None)
+    assert (payable["status"], payable["body"]["quote"]["held_back"]) == ("pending", None)
 
 
 def test_a_quote_on_screen_shows_pay_held_back_once_the_share_runs_out(
@@ -360,7 +364,7 @@ def test_a_quote_on_screen_shows_pay_held_back_once_the_share_runs_out(
     paying(fake_openai, rpc, emails(3), find(PEOPLE[:3]))
     held = held_back_update(rpc, waiting["id"], held=True)
 
-    assert held["quote"]["held_back"] == (
+    assert held["body"]["quote"]["held_back"] == (
         "Your share of Atlas's lookups is used up for this month: they start again on November 1."
     )
 
@@ -376,4 +380,4 @@ def test_an_unknown_supplier_outcome_keeps_its_share_without_charging_the_rep(
     assert fake_blitz.looked_up == [PEOPLE[0]["linkedin"]]
     assert charges(rpc) == []
     _, waiting = propose(fake_openai, rpc, emails(1), ASK)
-    assert "share" in waiting["quote"]["held_back"]
+    assert "share" in waiting["body"]["quote"]["held_back"]

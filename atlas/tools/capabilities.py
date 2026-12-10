@@ -304,12 +304,12 @@ FILES_LOCKED = (
 
 
 def _files_locked(context: ToolContext) -> str:
-    names = [] if context.asked_by_the_user else files_locked(context.devices)
+    names = [] if context.asked_by_the_user else files_locked(context.services.devices)
     return FILES_LOCKED.format(" or ".join(dict.fromkeys(names))) if names else ""
 
 
 def _macs_away(context: ToolContext) -> str:
-    switched_on = getattr(context.devices, "switched_on", None)
+    switched_on = getattr(context.services.devices, "switched_on", None)
     if not callable(switched_on):
         return ""
     set_up = [device for device in devices.listed(context.database) if device.connectors]
@@ -325,7 +325,7 @@ def _shown(group: _Group, names: frozenset[str], context: ToolContext | None) ->
     if group.offered is not None and not group.offered():
         return None
     if group.cloud:
-        computer = context.cloud_computer if context is not None else None
+        computer = context.services.cloud_computer if context is not None else None
         if context is not None and (
             computer is None or (group.cloud == "whole" and not has_cloud_computer())
         ):

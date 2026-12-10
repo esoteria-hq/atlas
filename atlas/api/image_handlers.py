@@ -22,15 +22,8 @@ from atlas.api.contracts.image import (
     ImageTestKeyParams,
     ImageView,
 )
-from atlas.api.contracts.registry_image import (
-    IMAGE_CHOOSE,
-    IMAGE_GET,
-    IMAGE_REMOVE_KEY,
-    IMAGE_SAVE_KEY,
-    IMAGE_TEST_KEY,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.image_models import ImageModel
 from atlas.integrations import image_providers
@@ -128,9 +121,50 @@ def _model(model: ImageModel, active: ImageModel | None) -> ImageModelView:
 
 
 IMAGE_ANSWERS = (
-    answered_by(IMAGE_GET, get),
-    answered_by(IMAGE_CHOOSE, choose),
-    answered_by(IMAGE_SAVE_KEY, save_key),
-    answered_by(IMAGE_TEST_KEY, test_key),
-    answered_by(IMAGE_REMOVE_KEY, remove_key),
+    rpc(
+        "image.get",
+        get,
+        (
+            "Every model Atlas can make pictures with, each with whether its provider's key is"
+            " there and where from, and the one in use (none: nobody is set up). Never a key."
+        ),
+    ),
+    rpc(
+        "image.choose",
+        choose,
+        (
+            "Make pictures with this model from the next one on, no restart. Refused (invalid"
+            " params) for a model Atlas doesn't know or one whose provider has no key."
+        ),
+    ),
+    rpc(
+        "image.save_key",
+        save_key,
+        (
+            "Ask the provider about the user's key in its free read and keep it"
+            " in the key file"  # allow-word: internals
+            " only if the provider takes it; with nobody set up before, its model then makes"
+            " the pictures. Refused (invalid params) when the text can't be a key; nothing is"
+            " kept unless it works."
+        ),
+    ),
+    rpc(
+        "image.test_key",
+        test_key,
+        (
+            "Ask the provider about the key typed, or the one saved for it, in the same free"
+            " read Save makes, and say in a sentence whether it works. Keeps and changes"
+            " nothing."
+        ),
+    ),
+    rpc(
+        "image.remove_key",
+        remove_key,
+        (
+            "Forget the provider's key from the key file. When"  # allow-word: internals
+            " its model made the pictures, nobody is chosen any more:"
+            " OpenAI's key the engine was given makes them, else"  # allow-word: internals
+            " nobody does."
+        ),
+    ),
 )

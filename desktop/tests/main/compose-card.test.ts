@@ -631,7 +631,9 @@ describe("the card a Compose press drafted", () => {
     const compose = await drafted(
       [draftedCard(), draftedCard({ id: "card-2", summary: "Email to Priya" })],
       (engine) =>
-        engine.send("approval.update", { card: draftedCard({ set_aside_until: backLater }) }),
+        engine.send("approval.update", {
+          card: draftedCard({ lifecycle: { status: "pending", set_aside_until: backLater } }),
+        }),
     );
 
     expect(compose.capsule.view).toMatchObject({
@@ -658,7 +660,9 @@ describe("the card a Compose press drafted", () => {
     const compose = await drafted();
 
     compose.engine.send("approval.update", {
-      card: draftedCard({ set_aside_until: Date.now() / 1000 + 3_600 }),
+      card: draftedCard({
+        lifecycle: { status: "pending", set_aside_until: Date.now() / 1000 + 3_600 },
+      }),
     });
 
     expect(shownCard(compose)).toMatchObject({
@@ -719,7 +723,9 @@ describe("the card a Compose press drafted", () => {
     await settle();
 
     compose.engine.send("approval.update", {
-      card: draftedCard({ set_aside_until: Date.now() / 1000 + 3_600 }),
+      card: draftedCard({
+        lifecycle: { status: "pending", set_aside_until: Date.now() / 1000 + 3_600 },
+      }),
     });
     answer();
     await settle();
@@ -736,7 +742,9 @@ describe("the card a Compose press drafted", () => {
     await settle();
 
     compose.engine.send("approval.update", {
-      card: draftedCard({ set_aside_until: Date.now() / 1000 + 3_600 }),
+      card: draftedCard({
+        lifecycle: { status: "pending", set_aside_until: Date.now() / 1000 + 3_600 },
+      }),
     });
 
     expect(shownCard(compose)).toMatchObject({

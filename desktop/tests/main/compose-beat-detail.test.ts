@@ -38,11 +38,13 @@ describe("the beats' details", () => {
     const compose = composeHarness();
     compose.helper.capture = {
       app: "Google Chrome",
-      title: "ZZTITLE",
-      url: "https://zzhost.example/zzpath",
-      selection: "ZZSELECTION",
-      target: "t",
-      image: { media_type: "image/jpeg", data: "/9j/p" },
+      page: {
+        title: "ZZTITLE",
+        url: "https://zzhost.example/zzpath",
+        selection: "ZZSELECTION",
+      },
+      targets: { insert: "t" },
+      picture: { kind: "image", image: { media_type: "image/jpeg", data: "/9j/p" } },
     };
     await press(compose, "ZZWORDS please");
     compose.engine.answer("ZZANSWER text");

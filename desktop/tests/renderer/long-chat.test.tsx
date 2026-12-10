@@ -73,7 +73,7 @@ const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(
 function newestPageOf(engine: FakeEngine, turns: number) {
   const history = engine.handlers["session.history"];
   engine.handlers["session.history"] = (params, reply) =>
-    history({ ...params, turns: params.before == null ? turns : params.turns }, reply);
+    history(params.before == null ? { ...params, turns } : params, reply);
 }
 
 async function scrollToRead(top: number, words: string) {
@@ -318,6 +318,7 @@ describe("a long chat", () => {
       id: "card-sent",
       session_id: "acme",
       status: "sent",
+      lifecycle: { status: "sent" },
       summary: "Email to dana@acme.com: Renewal terms",
     };
     const said = chat(100).map(([role, words]): Said =>

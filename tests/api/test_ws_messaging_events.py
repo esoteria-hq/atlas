@@ -16,6 +16,7 @@ from atlas.api.app import create_app
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, assemble_tools, capability_names, dispatch
+from atlas.tools.tool_context import ActionContext, CatalogContext, RunContext, ServiceContext
 from tests.api.apollo_chat import run_tool
 from tests.api.rep_client import rep_client
 from tests.api.rpc import Rpc
@@ -140,11 +141,10 @@ def test_messaging_history_obeys_selected_accounts_across_general_surfaces(
                 "messaging-surfaces",
                 MemoryStore(),
                 database,
-                providers=twilio_providers(vendor),
-                offered=offered,
-                tool_catalog=catalogue,
-                provider_connection_ids=selected,
-                trigger="compose" if toolset == "compose" else "chat",
+                services=ServiceContext(providers=twilio_providers(vendor)),
+                run_state=RunContext(trigger="compose" if toolset == "compose" else "chat"),
+                catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
+                action=ActionContext(provider_connection_ids=selected),
             )
             before = len(vendor.requests)
             result = asyncio.run(
@@ -172,7 +172,10 @@ def test_loading_the_twilio_guide_cannot_enable_disabled_messaging_history(
     offered = capability_names(tools, catalogue)
     with closing(connect()) as database:
         context = ToolContext(
-            "disabled-messaging", MemoryStore(), database, offered=offered, tool_catalog=catalogue
+            "disabled-messaging",
+            MemoryStore(),
+            database,
+            catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
         )
         guide = asyncio.run(dispatch("Skill", '{"name":"using-twilio"}', context, offered=offered))
         assert guide.ok

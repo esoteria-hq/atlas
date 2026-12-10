@@ -2,7 +2,9 @@
 
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from atlas import config
 from atlas.connections import research_cursors
@@ -20,6 +22,7 @@ from atlas.tools.registry import (
     StatusKind,
     ToolContext,
     Words,
+    parameters_from_model,
     register,
     tool_error,
 )
@@ -184,6 +187,64 @@ _ID = {
 }
 
 
+_CONNECTION_DESC = (
+    "Optional. The id of the user's connection to read through; needed "
+    "only when they have more than one."
+)
+_LIMIT_DESC = "Optional. How many posts, 1 to 50; default 10."
+_CURSOR_DESC = (
+    "Optional. The next_cursor this tool returned, with the same other "
+    "arguments, to read the next page."
+)
+_END_TIME_DESC = "Optional. A day or time in the user's zone; posts before it."
+
+
+class XSearchParams(BaseModel):
+    connection: str | None = Field(default=None, description=_CONNECTION_DESC)
+    query: str = Field(
+        description="Required. What to search for, in X's search words and operators.",
+    )
+    limit: int | None = Field(default=None, description=_LIMIT_DESC)
+    cursor: str | None = Field(default=None, description=_CURSOR_DESC)
+    archive: bool | None = Field(default=None)
+    start_time: str | None = Field(default=None)
+    end_time: str | None = Field(default=None, description=_END_TIME_DESC)
+
+
+class XReadParams(BaseModel):
+    connection: str | None = Field(default=None, description=_CONNECTION_DESC)
+    id: str = Field(description=_ID["read"])
+    kind: Literal["post", "user"] | None = Field(
+        default=None,
+        description="Optional. post (the default) reads a post; user reads an account's profile.",
+    )
+
+
+class XTimelineParams(BaseModel):
+    connection: str | None = Field(default=None, description=_CONNECTION_DESC)
+    id: str = Field(description=_ID["timeline"])
+    limit: int | None = Field(default=None, description=_LIMIT_DESC)
+    cursor: str | None = Field(default=None, description=_CURSOR_DESC)
+
+
+class XThreadParams(BaseModel):
+    connection: str | None = Field(default=None, description=_CONNECTION_DESC)
+    id: str = Field(description=_ID["thread"])
+    limit: int | None = Field(default=None, description=_LIMIT_DESC)
+    cursor: str | None = Field(default=None, description=_CURSOR_DESC)
+    archive: bool | None = Field(default=None)
+    start_time: str | None = Field(default=None)
+    end_time: str | None = Field(default=None, description=_END_TIME_DESC)
+
+
+_OPERATION_PARAMS: dict[str, type[BaseModel]] = {
+    "search": XSearchParams,
+    "read": XReadParams,
+    "timeline": XTimelineParams,
+    "thread": XThreadParams,
+}
+
+
 def register_operation(
     provider: str,
     name: str,
@@ -195,44 +256,10 @@ def register_operation(
     row: Row,
 ) -> None:
     """Register one of `provider`'s public X tools as `name`."""
-    properties: dict[str, Any] = {
-        "connection": {
-            "type": "string",
-            "description": "Optional. The id of the user's connection to read through; needed "
-            "only when they have more than one.",
-        }
-    }
-    if operation == "search":
-        properties["query"] = {
-            "type": "string",
-            "description": "Required. What to search for, in X's search words and operators.",
-        }
-    else:
-        properties["id"] = {"type": "string", "description": _ID[operation]}
-    if operation == "read":
-        properties["kind"] = {
-            "type": "string",
-            "enum": ["post", "user"],
-            "description": "Optional. post (the default) reads a post; user reads an account's "
-            "profile.",
-        }
-    else:
-        properties["limit"] = {
-            "type": "integer",
-            "description": "Optional. How many posts, 1 to 50; default 10.",
-        }
-        properties["cursor"] = {
-            "type": "string",
-            "description": "Optional. The next_cursor this tool returned, with the same other "
-            "arguments, to read the next page.",
-        }
+    parameters = parameters_from_model(_OPERATION_PARAMS[operation])
     if operation in {"search", "thread"}:
-        properties["archive"] = {"type": "boolean", "description": _ARCHIVE[provider]}
-        properties["start_time"] = {"type": "string", "description": _START_TIME[provider]}
-        properties["end_time"] = {
-            "type": "string",
-            "description": "Optional. A day or time in the user's zone; posts before it.",
-        }
+        parameters["properties"]["archive"]["description"] = _ARCHIVE[provider]
+        parameters["properties"]["start_time"]["description"] = _START_TIME[provider]
     register(
         name,
         {
@@ -245,11 +272,7 @@ def register_operation(
                     _RETURNS[operation],
                 )
             ),
-            "parameters": {
-                "type": "object",
-                "properties": properties,
-                "required": ["query"] if operation == "search" else ["id"],
-            },
+            "parameters": parameters,
         },
         handle,
         needs=Account(provider),

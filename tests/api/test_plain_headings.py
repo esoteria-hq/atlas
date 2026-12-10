@@ -5,7 +5,26 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from pydantic import BaseModel
 
+from atlas.api.contracts.approval_bodies import (
+    AppActionCardBody,
+    AppLaunchCardBody,
+    BrowserCardBody,
+    CalendarCardBody,
+    CampaignCardBody,
+    CreditSpendCardBody,
+    CrmCardBody,
+    EmailCardBody,
+    FinanceCardBody,
+    NoteCardBody,
+    PurchaseCardBody,
+    QuoteCardBody,
+    RequestCardBody,
+    RuleCardBody,
+    SlackCardBody,
+    TextCardBody,
+)
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.kind_views import plain_heading
 
@@ -25,7 +44,35 @@ PARTS = {
     "purchase": "finance.buy",
     "request": "google.request",
     "rule": "rule.change",
+    "quote": "sales.quote",
 }
+
+BODY_TYPES: dict[str, type[BaseModel]] = {
+    "email": EmailCardBody,
+    "calendar": CalendarCardBody,
+    "slack": SlackCardBody,
+    "note": NoteCardBody,
+    "text_message": TextCardBody,
+    "crm": CrmCardBody,
+    "browser": BrowserCardBody,
+    "spend": CreditSpendCardBody,
+    "app_action": AppActionCardBody,
+    "campaign": CampaignCardBody,
+    "app_launch": AppLaunchCardBody,
+    "finance": FinanceCardBody,
+    "purchase": PurchaseCardBody,
+    "request": RequestCardBody,
+    "rule": RuleCardBody,
+    "quote": QuoteCardBody,
+}
+
+
+def body_for(kind: str, fields: dict[str, Any]) -> BaseModel:
+    [(name, value)] = fields.items()
+    body_type = BODY_TYPES[name]
+    if body_type is RequestCardBody:
+        return body_type.model_construct(kind=kind, **{name: value})
+    return body_type.model_construct(**{name: value})
 
 
 def card(summary: str = "The summary", **fields: Any) -> ApprovalCard:
@@ -36,7 +83,7 @@ def card(summary: str = "The summary", **fields: Any) -> ApprovalCard:
             kind=kind,
             summary=summary,
             account="user@example.com",
-            **{k: None for k in PARTS} | fields,
+            body=body_for(kind, fields),
         ),
     )
 

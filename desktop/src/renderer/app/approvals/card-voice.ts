@@ -34,16 +34,18 @@ export function actableOf(card: ApprovalCard): Actable {
   const yes = card.yes_word;
   return {
     draft: true,
-    reviewedCard: card,
+    approval: {
+      card,
+      notNowDismisses: !!card.paused_by_rule,
+      rule: spokenRuleOf(card),
+      revision: card.content_revision ?? 1,
+    },
     clickOnly: card.click_only,
     yesWord: yes,
     yes: doing(card),
     putsAside: true,
-    notNowDismisses: !!card.paused_by_rule,
     kind: card.kind,
     summary: card.summary,
-    rule: spokenRuleOf(card),
-    revision: card.content_revision ?? 1,
   };
 }
 
@@ -112,7 +114,7 @@ export function useCardVoice(
     forget,
   } = useRevision(
     currentCard.id,
-    (heard?.reviewedCard ?? currentCard).content_revision ?? 1,
+    (heard?.submission?.reviewedCard ?? currentCard).content_revision ?? 1,
     onRevised,
   );
   if (adopting !== null && currentRevision >= adopting) {
@@ -126,7 +128,7 @@ export function useCardVoice(
   const rewriting = !!revision?.working || adopting !== null;
   const card =
     currentCard.status === "pending"
-      ? (heard?.reviewedCard ?? (rewriting ? revisingFrom : null) ?? currentCard)
+      ? (heard?.submission?.reviewedCard ?? (rewriting ? revisingFrom : null) ?? currentCard)
       : currentCard;
   const takenOff = positionsOf(card, off);
   const edited = editing || takenOff.length > 0;
@@ -142,7 +144,7 @@ export function useCardVoice(
   const revise = reviseAsShown ? reviseOverEdits : null;
   const midChange = spokenYes && !refused && (edited || !!revision?.working);
   const unavailable = heard?.verb === "approve" && !!currentCard.review_problem;
-  const heardRevision = heard?.reviewedCard?.content_revision ?? 1;
+  const heardRevision = heard?.submission?.reviewedCard?.content_revision ?? 1;
   // The rewrite's answer can reach the card before the card's new version does.
   const outdated =
     spokenYes &&
@@ -156,12 +158,13 @@ export function useCardVoice(
   const sayFigure = own.say;
   useSpokenAfterUndo(spoken, (verb: SpokenVerb, by: DecisionBy, heard: Heard) => {
     if (verb === "value") {
-      if (heard.figure === null) sayFigure({ amount_cents: null });
-      else if (heard.figure)
+      const figure = heard.detail?.figure;
+      if (figure === null) sayFigure({ amount_cents: null });
+      else if (figure)
         sayFigure({
-          amount_cents: Math.round(heard.figure.amount * 100),
-          ...(heard.figure.currency ? { currency: heard.figure.currency } : {}),
-          ...(heard.figure.book ? { book: heard.figure.book } : {}),
+          amount_cents: Math.round(figure.amount * 100),
+          ...(figure.currency ? { currency: figure.currency } : {}),
+          ...(figure.book ? { book: figure.book } : {}),
         });
       return;
     }
@@ -171,24 +174,29 @@ export function useCardVoice(
         card.id,
         verb,
         by,
-        heard.edits,
-        heard.reviewedCard?.content_revision ?? 1,
+        heard.submission?.edits,
+        heard.submission?.reviewedCard?.content_revision ?? 1,
         undefined,
-        heard.draft,
-        heard.allowRecipients,
+        heard.submission?.draft,
+        heard.submission?.allowRecipients,
         spokenOf(heard),
       );
       return;
     }
-    if (revise) revise(heard.change ?? heard.words, by === "spoken");
+    if (revise) revise(heard.detail?.change ?? heard.words, by === "spoken");
     else setEditing(true);
   });
   const actable = useActableOf(card);
   // Registered before the first paint, so the lit card shows lit as it appears.
   useLayoutEffect(() => {
     if (waiting) return addActable(card.id, actable);
+    return undefined;
   }, [waiting, card.id, actable]);
-  const shortens = !!(card.email || card.slack || card.note || card.text_message);
+  const shortens =
+    card.body.kind === "email.send" ||
+    card.body.kind === "slack.send" ||
+    card.body.kind === "notes.append" ||
+    card.body.kind === "imessage.send";
   const changeHint = () => {
     if (!revise) setEditing(true);
     else if (shortens) revise("Make it shorter", false);

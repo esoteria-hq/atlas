@@ -79,7 +79,7 @@ def test_the_email_attaches_the_sheet_as_the_rep_left_it_and_the_card_opens_that
     shown = opened(rpc, card, 0)
     sheet.sheets["Deals"].append(["Initech", "40"])
 
-    [attached] = card["email"]["attached"]
+    [attached] = card["body"]["email"]["attached"]
     assert attached == {
         "name": "Q4 pipeline.xlsx",
         "size": len(shown),
@@ -132,7 +132,7 @@ def test_an_unreachable_drive_attaches_the_version_atlas_made_and_the_card_says_
     events = emailed(fake_openai, rpc, file_id)
     card = card_of(events)
 
-    assert card["email"]["attached"][0]["drive_state"] == "stale"
+    assert card["body"]["email"]["attached"][0]["drive_state"] == "stale"
     assert cells(opened(rpc, card, 0)) == AS_ATLAS_MADE
     assert "the version Atlas made" in tool_output(fake_openai, "call-1")["message"]
     commit(fake_openai, rpc, events)
@@ -158,7 +158,7 @@ def test_a_onedrive_workbook_goes_as_the_rep_left_it(
     card = card_of(events)
     workbook.content = xlsx_with({"Deals": [["Account", "Amount"], ["Acme", 999]]})
 
-    assert card["email"]["attached"][0]["drive_state"] == "current"
+    assert card["body"]["email"]["attached"][0]["drive_state"] == "current"
     assert opened(rpc, card, 0) == edited
     assert commit(fake_openai, rpc, events)["status"] == "sent"
     [sent] = fake_microsoft.mailbox(MS_REP).sent

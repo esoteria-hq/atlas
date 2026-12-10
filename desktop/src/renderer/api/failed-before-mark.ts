@@ -3,15 +3,15 @@ import { type ApprovalCard, KIND_FACTS, type McpConnectionView } from "../../con
 import { outcomeOf } from "../../shared/card-outcome";
 import type { Connector } from "./connectors";
 
-export interface FailedBefore {
+interface FailedBeforeMark {
   at: number;
   connectionId: string;
 }
 
 /** The engine's mark, only on a card still waiting; else null. */
-export function failedBeforeOf(card: ApprovalCard): FailedBefore | null {
-  const mark = card.failed_before;
-  if (card.status !== "pending" || !mark) return null;
+export function failedBeforeOf(card: ApprovalCard): FailedBeforeMark | null {
+  if (card.lifecycle.status !== "pending" || !card.lifecycle.failed_before) return null;
+  const mark = card.lifecycle.failed_before;
   return { at: mark.at, connectionId: mark.connection_id };
 }
 
@@ -46,7 +46,7 @@ export function failedBeforeWords(
 }
 
 function backOf(
-  mark: FailedBefore,
+  mark: FailedBeforeMark,
   connectors: readonly Connector[],
   readAt: number,
   customs: CustomsRead | undefined,

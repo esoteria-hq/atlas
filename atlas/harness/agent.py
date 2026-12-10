@@ -77,16 +77,19 @@ from atlas.tools.registry import (
     ActionReviewer,
     CardDesk,
     CloudComputerAccess,
+    DecisionContext,
     Delegator,
     DeviceLine,
     Lookups,
     ProviderAccess,
+    ServiceContext,
     ToolContext,
     Transcriber,
     WebSearch,
     capability_names,
     within_scope,
 )
+from atlas.tools.registry import RunContext as ToolRunContext
 
 type Clock = Callable[[], datetime]
 
@@ -232,8 +235,8 @@ class Agent:
         checked = await within_scope(name, arguments, self._tool_context(task, RunControl()))
         if isinstance(checked, str):
             return checked
-        assert checked.authority_guard is not None
-        return checked.authority_guard
+        assert checked.decision.authority_guard is not None
+        return checked.decision.authority_guard
 
     async def read_app_act(
         self, words: str, shown: app_act_reading.Shown = app_act_reading.A_LIT_CARD
@@ -539,28 +542,30 @@ class Agent:
                 clock=self._clock,
             ),
             self._connection,
-            providers=self._providers,
-            cloud_computer=self._cloud_computer,
-            web=self._web,
-            transcriber=self._transcriber,
-            blitz=self._blitz,
-            trigger=task.trigger,
             memory_writes="full"
             if run_kind.started_by_the_user(self._connection, task)
             else "heard",
-            look_at=self._looker.for_session(task.session_id),
             clock=self._clock,
-            stopped=control.stopped,
-            devices=self._devices,
-            coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
-            task=task,
-            delegate=self._delegations.invoke,
-            authorize=request_scope.check,
-            card_desk=self._card_desk,
-            prepare_review=self._prepare_review,
-            inspect_action=self._inspect,
-            routine_control=self._routine_control,
-            auto_review=self._reviews,
+            services=ServiceContext(
+                providers=self._providers,
+                cloud_computer=self._cloud_computer,
+                web=self._web,
+                transcriber=self._transcriber,
+                blitz=self._blitz,
+                look_at=self._looker.for_session(task.session_id),
+                devices=self._devices,
+                coding_wire=lambda messages: self._transport.coding_wire(messages=messages),
+            ),
+            run_state=ToolRunContext(trigger=task.trigger, stopped=control.stopped, task=task),
+            decision=DecisionContext(
+                delegate=self._delegations.invoke,
+                authorize=request_scope.check,
+                card_desk=self._card_desk,
+                prepare_review=self._prepare_review,
+                inspect_action=self._inspect,
+                routine_control=self._routine_control,
+                auto_review=self._reviews,
+            ),
         )
 
     def _not_started(
@@ -776,22 +781,14 @@ class Agent:
 
     def _transport_for(self, model: str) -> OpenAITransport:
         if model not in self._transports:
+            p, db, clk = self._profile, self._connection, self._clock
             if api_of(model) is GEMINI:
-                key = secret(GEMINI.key_name)
                 self._transports[model] = GeminiTransport(
-                    key,
-                    model=model,
-                    profile=self._profile,
-                    database=self._connection,
-                    clock=self._clock,
+                    secret(GEMINI.key_name), model=model, profile=p, database=db, clock=clk
                 )
             else:
                 client = client_from_config(model) or self._openai
                 self._transports[model] = OpenAITransport(
-                    client,
-                    model=model,
-                    profile=self._profile,
-                    database=self._connection,
-                    clock=self._clock,
+                    client, model=model, profile=p, database=db, clock=clk
                 )
         return self._transports[model]

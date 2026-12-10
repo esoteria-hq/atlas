@@ -4,7 +4,7 @@
 // or connects at one press (Esoteria's built-in desktop app) and the user hasn't gone past it;
 // then the permissions. Nothing of it is kept: a reopened window asks what is still due.
 import type { ModelKeyView } from "../../../contract/generated";
-import { type Connector, signsInBuiltIn } from "../../api/connectors";
+import { type Connector, connectorId, signsInBuiltIn } from "../../api/connectors";
 
 export type MailProvider = "google" | "microsoft";
 
@@ -45,9 +45,9 @@ export function onboardingStep(reads: OnboardingReads): OnboardingStep {
  * provider whose Connect would first need the user's own app is left to Connectors. */
 function mailOffers(connectors: readonly Connector[]): MailOffer[] {
   return MAIL.flatMap((provider): MailOffer[] => {
-    const tiles = connectors.filter((c) => (c.connector ?? c.id) === provider);
+    const tiles = connectors.filter((c) => connectorId(c) === provider);
     const on = tiles.find((c) => c.status === "on");
-    if (on) return [{ provider, connected: true, account: on.account ?? null }];
+    if (on) return [{ provider, connected: true, account: on.identity?.account ?? null }];
     const own = tiles.find((c) => c.id === provider);
     return own && signsInAtOnePress(own) ? [{ provider, connected: false }] : [];
   });

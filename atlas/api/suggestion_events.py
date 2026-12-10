@@ -13,8 +13,7 @@ from atlas.api.contracts.page_suggestions import (
     SuggestionRecordedResult,
     SuggestionShownParams,
 )
-from atlas.api.contracts.registry_pages import SUGGESTION_PICKED, SUGGESTION_SHOWN
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.store import suggestion_events
 from atlas.store.suggestion_events import Place
 
@@ -71,6 +70,18 @@ async def picked(
 
 
 SUGGESTION_EVENT_ANSWERS = (
-    answered_by(SUGGESTION_SHOWN, shown),
-    answered_by(SUGGESTION_PICKED, picked),
+    rpc(
+        "suggestion.shown",
+        shown,
+        (
+            "Record the suggestions a place showed in one visit; a suggestion shown there on a"
+            " third different day within 14 and never picked there is not offered there for 14"
+            " days from then."
+        ),
+    ),
+    rpc(
+        "suggestion.picked",
+        picked,
+        "Record the suggestion the user picked in a place, by click or by voice.",
+    ),
 )

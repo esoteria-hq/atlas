@@ -12,14 +12,8 @@ from atlas.api.contracts.auto_review import (
     AutoReviewRule,
     AutoReviewSettings,
 )
-from atlas.api.contracts.registry_auto_review import (
-    AUTO_REVIEW_ADD_RULE,
-    AUTO_REVIEW_EDIT_RULE,
-    AUTO_REVIEW_READ,
-    AUTO_REVIEW_REMOVE_RULE,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import auto_review_rules as rules
 
@@ -88,8 +82,26 @@ def _wire(rule: rules.AutoReviewRule) -> AutoReviewRule:
 
 
 AUTO_REVIEW_ANSWERS = (
-    answered_by(AUTO_REVIEW_READ, read),
-    answered_by(AUTO_REVIEW_ADD_RULE, add_rule),
-    answered_by(AUTO_REVIEW_EDIT_RULE, edit_rule),
-    answered_by(AUTO_REVIEW_REMOVE_RULE, remove_rule),
+    rpc(
+        "auto_review.read",
+        read,
+        ("The user's Auto Review rules, Allow automatically and Ask first, each oldest first."),
+    ),
+    rpc(
+        "auto_review.add_rule",
+        add_rule,
+        (
+            "Save a rule the user typed in Settings to one list. The same words already in that"
+            " list add nothing; a rule with no words is refused (invalid params)."
+        ),
+    ),
+    rpc(
+        "auto_review.edit_rule",
+        edit_rule,
+        (
+            "Change a rule's words or move it to the other list; it keeps where it came from. A"
+            " rule that is gone, or one with no words, is refused (invalid params)."
+        ),
+    ),
+    rpc("auto_review.remove_rule", remove_rule, "Remove a rule; one already gone changes nothing."),
 )

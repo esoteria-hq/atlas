@@ -39,7 +39,7 @@ export async function removeJob(
   run: Run,
   jobs: string,
   jobId: string,
-  project: SideCopy | undefined,
+  project: SideCopy | null | undefined,
 ): Promise<boolean> {
   if (!JOB_ID.test(jobId)) throw new DeviceRefused("bad_request", `${jobId} isn't a coding job.`);
   const folder = join(jobs, jobId);

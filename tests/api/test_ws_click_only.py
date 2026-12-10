@@ -104,7 +104,7 @@ def test_not_now_by_voice_still_works_on_a_click_only_card(
     )
 
     assert answer["card"]["status"] == "pending"
-    assert answer["card"]["set_aside_until"] is not None
+    assert answer["card"]["lifecycle"]["set_aside_until"] is not None
     assert stored(memo).decided_by is None
 
 
@@ -154,8 +154,8 @@ def test_a_spoken_invite_to_more_than_ten_guests_waits_on_its_card(
     assert said["meeting"] is None
     card = said["card"]
     assert (card["kind"], card["status"]) == ("calendar.change", "pending")
-    assert card["calendar"]["attendees"] == ELEVEN_GUESTS
-    assert card["calendar"]["title"] == "Pricing call"
+    assert card["body"]["calendar"]["attendees"] == ELEVEN_GUESTS
+    assert card["body"]["calendar"]["title"] == "Pricing call"
     assert again["card"]["id"] == card["id"]
     assert [c["id"] for c in rpc.call("approval.list")["cards"]] == [card["id"]]
     assert fake_google.calendar(ACCOUNT).changes == []

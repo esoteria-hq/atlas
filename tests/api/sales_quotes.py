@@ -94,7 +94,7 @@ def receipt_update(rpc: Rpc, card_id: str) -> Json:
     while True:
         event = rpc.event()
         card = event["payload"].get("card") if event["type"] == "approval.update" else None
-        if card and card["id"] == card_id and card["quote"]["receipt"]:
+        if card and card["id"] == card_id and card["body"]["quote"]["receipt"]:
             return card
 
 

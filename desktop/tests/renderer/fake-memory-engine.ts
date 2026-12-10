@@ -115,7 +115,8 @@ export class FakeMemoryEngine {
               },
             ];
           } else this.setLines(archived.file, (lines) => [...lines, archived.text]);
-          this.files.archived = this.files.archived?.filter((line) => line !== archived);
+          if (this.files.archived)
+            this.files.archived = this.files.archived.filter((line) => line !== archived);
           return {};
         }
         const back = this.undos.get(undo);

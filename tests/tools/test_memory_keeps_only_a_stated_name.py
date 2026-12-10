@@ -14,12 +14,13 @@ from atlas.store.db import connect
 from atlas.store.sessions import Message
 from atlas.tools.memory import update_memory
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import RunContext
 
 
 def _chat(database: sqlite3.Connection, said: str) -> ToolContext:
     sessions.create_session(database, "s-1", source="chat", model="m", now=1.0)
     sessions.add_message(database, "s-1", Message("user", said), now=1.0)
-    return ToolContext("s-1", MemoryStore(), database, trigger="chat")
+    return ToolContext("s-1", MemoryStore(), database, run_state=RunContext(trigger="chat"))
 
 
 def _write(context: ToolContext, section: str, fact: str, **more: str) -> dict[str, object]:

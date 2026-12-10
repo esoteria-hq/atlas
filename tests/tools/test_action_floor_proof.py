@@ -13,20 +13,21 @@ import sqlite3
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from atlas.memory.store import MemoryStore
 from atlas.store import auto_review_rules, run_kind, sessions, tasks, text_allowances
 from atlas.store.approvals import Card, create_card
+from atlas.store.permission_levels import PermissionLevel
 from atlas.store.requested_actions import Allowed
 from atlas.store.run_kind import Run
 from atlas.tools import auto_review_gate, outside_content
 from atlas.tools.action_decision import sends, when_a_card_is_made
 from atlas.tools.action_decision.floor import keeps_its_card
 from atlas.tools.registry import JsonObject, ToolContext
-from atlas.tools.tool_context import DispatchedCall
+from atlas.tools.tool_context import ActionContext, DecisionContext, DispatchedCall, RunContext
 from tests.fakes.scripted_reviewer import ScriptedReviewer, allow
 
 TABLE = json.loads(
@@ -272,15 +273,17 @@ def _context(database: sqlite3.Connection, task: tasks.Task, kind: str, s: Setti
         session_id=task.session_id,
         memory=MemoryStore(),
         database=database,
-        trigger="chat",
-        tool_call_id="call-1",
-        task=task,
-        authorize=authorize,
-        authority_guard=(lambda: None) if s.guarded else None,
-        permission_level=None if s.level == "none" else s.level,  # pyright: ignore[reportArgumentType] - the table's level names are the store's
-        review_required=s.review_required,
-        dispatched=DispatchedCall(tool, {}, asks_approval=False),
-        auto_review=ScriptedReviewer(otherwise=allow()),
+        run_state=RunContext(trigger="chat", tool_call_id="call-1", task=task),
+        decision=DecisionContext(
+            authorize=authorize,
+            authority_guard=(lambda: None) if s.guarded else None,
+            dispatched=DispatchedCall(tool, {}, asks_approval=False),
+            auto_review=ScriptedReviewer(otherwise=allow()),
+        ),
+        action=ActionContext(
+            permission_level=None if s.level == "none" else cast(PermissionLevel, s.level),
+            review_required=s.review_required,
+        ),
     )
 
 

@@ -12,9 +12,8 @@ from atlas.api.contracts.mac_execution import (
     MacExecutionListResult,
     MacExecutionSetParams,
 )
-from atlas.api.contracts.registry_mac_execution import MAC_EXECUTION_LIST, MAC_EXECUTION_SET
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import devices, mac_execution
 
@@ -54,6 +53,21 @@ async def set_mode(connection: RpcConnection, params: MacExecutionSetParams) -> 
 
 
 MAC_EXECUTION_ANSWERS = (
-    answered_by(MAC_EXECUTION_LIST, listing),
-    answered_by(MAC_EXECUTION_SET, set_mode),
+    rpc(
+        "mac_execution.list",
+        listing,
+        (
+            "Every computer Atlas has seen with Commands switched on, the one seen last first,"
+            " each with its Execution setting: ask (Ask every time, until the user changes it),"
+            " always (Always allow) or never (Never allow)."
+        ),
+    ),
+    rpc(
+        "mac_execution.set",
+        set_mode,
+        (
+            "The user changes a computer's Execution setting. A computer Atlas has never seen"
+            " with Commands switched on is refused (invalid params)."
+        ),
+    ),
 )

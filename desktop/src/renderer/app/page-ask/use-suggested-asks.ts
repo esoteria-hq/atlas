@@ -1,9 +1,9 @@
 // What Atlas suggests asking on a page (`page.suggest`), read on each visit.
 import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useChatApi } from "../../api/chat-engine";
 import type { AskChip, PageRef } from "../../api/page-ask";
 import { kept } from "../../api/page-copy";
-import { useSources } from "../../api/sources";
 import { after } from "../../lib/timers";
 
 const NONE: readonly AskChip[] = [];
@@ -13,7 +13,7 @@ export function useSuggestedAsks(
   page: PageRef,
   { given, enabled = true }: { given?: readonly AskChip[]; enabled?: boolean } = {},
 ): readonly AskChip[] {
-  const { suggestAsks } = useSources();
+  const { suggestAsks } = useChatApi();
   const queries = useQueryClient();
   const stayed = useStayed();
   const ofPage = [
@@ -32,7 +32,7 @@ export function useSuggestedAsks(
     },
     ...kept,
     enabled: enabled && stayed && !given && !!suggestAsks,
-    placeholderData: () => lastFor(queries, ofPage),
+    placeholderData: (_previous) => lastFor(queries, ofPage),
     staleTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -72,7 +72,7 @@ function letOlderGo(queries: QueryClient, ofPage: QueryKey, current: QueryKey): 
 function useStayed(): boolean {
   const [stayed, setStayed] = useState(ASK_AFTER_STAYING_MS === 0);
   useEffect(() => {
-    if (stayed) return;
+    if (stayed) return undefined;
     return after(ASK_AFTER_STAYING_MS, () => setStayed(true));
   }, [stayed]);
   return stayed;

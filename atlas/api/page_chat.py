@@ -20,10 +20,9 @@ from atlas.api.contracts.page_asks import (
     PageHistoryResult,
     PageParams,
 )
-from atlas.api.contracts.registry_pages import PAGE_ASK, PAGE_HISTORY
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.history import history_messages
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.on_screen import as_heard
 from atlas.api.rpc_errors import RpcError
 from atlas.api.task_admission import resume_answer
@@ -253,6 +252,16 @@ def _rolodex_page(path: str) -> dict[str, Any] | None:
 
 
 PAGE_ASK_ANSWERS = (
-    answered_by(PAGE_ASK, ask),
-    answered_by(PAGE_HISTORY, history),
+    rpc(
+        "page.ask",
+        ask,
+        (
+            "Ask about a person's page or a document, grounded in that page's own record;"
+            " starts the work before progress events, as meeting.ask does. A page Atlas can't"
+            " find is refused."
+        ),
+    ),
+    rpc(
+        "page.history", history, "The questions and answers kept on a person's page or a document."
+    ),
 )

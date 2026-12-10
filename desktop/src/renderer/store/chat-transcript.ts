@@ -18,7 +18,7 @@ import type {
   SessionCreateParams,
   ToolWaitingPayload,
 } from "../../contract/generated";
-import type { ConnectionState } from "../api";
+import type { SocketConnectionState } from "../api";
 import type { MessageFile } from "./chat-files";
 import { updater } from "./updater";
 import { NO_AI } from "../../shared/no-ai";
@@ -188,7 +188,7 @@ export interface Comeback {
 export type TranscriptMessage = RepMessage | Reply;
 
 export interface ChatState {
-  connection: ConnectionState;
+  connection: SocketConnectionState;
   /**
    * Null until the user's first message opens a session on the engine, or a stored one is opened.
    */
@@ -254,10 +254,13 @@ const drawnTranscripts = new WeakMap<TranscriptMessage[], TranscriptMessage[]>()
 
 function withJobCardsUnderLatest(messages: TranscriptMessage[]): TranscriptMessage[] {
   const latest = new Map<string, SentMessage>();
-  for (const message of messages)
-    if (message.role === "atlas")
-      for (const part of message.parts)
-        if (part.kind === "message") for (const id of part.codingJobs) latest.set(id, part);
+  for (const message of messages) {
+    if (message.role !== "atlas") continue;
+    for (const part of message.parts) {
+      if (part.kind !== "message") continue;
+      for (const id of part.codingJobs) latest.set(id, part);
+    }
+  }
   return messages.map((message) => {
     if (message.role === "rep") return message;
     const parts = message.parts.map((part) => {
@@ -278,7 +281,7 @@ export type Transcript = ReturnType<typeof createTranscript>;
  * The chat store's state, starting on `connection` with no session open, and the changes made
  * to it. New messages and corrections get client ids (`m1`, `m2`, …) until the engine has them.
  */
-export function createTranscript(connection: ConnectionState) {
+export function createTranscript(connection: SocketConnectionState) {
   const $chat = atom<ChatState>({
     connection,
     sessionId: null,

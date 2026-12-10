@@ -3,7 +3,7 @@ import type { Routine } from "../../api/routines";
 import { Facts } from "../person";
 
 export function RoutineAutomationFacts({ r }: { r: Routine }) {
-  const automation = r.automation;
+  const automation = r.schedule?.automation;
   if (!automation) return null;
   return (
     <section aria-label="Why Atlas scheduled this">
@@ -17,7 +17,7 @@ export function RoutineAutomationFacts({ r }: { r: Routine }) {
             term: "Ends",
             value:
               automation.completion_condition ||
-              (r.endsAt
+              (r.schedule?.endsAt
                 ? "At its end date"
                 : automation.unbounded
                   ? "When you cancel"

@@ -234,7 +234,11 @@ def test_the_users_try_again_on_a_stuck_wake_up_the_round_started_lets_it_read_a
 
     def stuck_card() -> dict[str, Any] | None:
         for card in rpc.call("execution.list")["cards"]:
-            if card["stuck_fix"] == "try_again" and card["task"]["wait_reason"] == "blocked":
+            if (
+                card["stuck"]
+                and card["stuck"]["fix"] == "try_again"
+                and card["task"]["wait_reason"] == "blocked"
+            ):
                 return card
         return None
 

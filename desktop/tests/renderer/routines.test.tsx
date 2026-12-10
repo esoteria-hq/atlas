@@ -54,7 +54,9 @@ describe("Routines", () => {
   });
 
   it("lists the user's routines as rows: when each runs and next, its area, and its last run", async () => {
-    await openRoutines(new FakeRoutines([{ ...MARKET, area: "sales" }, COLD, ...BUILT_INS]));
+    await openRoutines(
+      new FakeRoutines([{ ...MARKET, display: { area: "sales" } }, COLD, ...BUILT_INS]),
+    );
     const market = await screen.findByRole("button", { name: "Monday market read" });
     const row = rowOf("Monday market read");
     expect(within(row).getByText("Every Monday at 7 am · next Mon 7:00 am")).toBeVisible();
@@ -94,7 +96,7 @@ describe("Routines", () => {
       name: "Pipeline review",
       cadence: "every Monday at 9 am",
       next: at(12, 9),
-      runs: [{ at: at(5, 9), status: "ran", said: "" }],
+      runs: [{ at: at(5, 9), status: "ran", output: { said: "" } }],
       stuck: { reason: "HubSpot refused Atlas's sign-in.", fix: "connect", connector: "hubspot" },
     });
     const hubspot = connector({ id: "hubspot", name: "HubSpot", shelf: "crm", status: "need" });
@@ -189,16 +191,14 @@ describe("Routines", () => {
     const waiting = routine({
       id: "pre",
       name: "Pre-meeting brief",
-      icon: "cal",
+      display: { icon: "cal" },
       builtIn: true,
       cadence: "the day before a first outside meeting",
       runs: [
         {
           at: at(9, 8),
           status: "skipped",
-          skipped: "waitsOnTool",
-          tool: "a calendar",
-          shelf: "calendar",
+          skip: { reason: "waitsOnTool", tool: "a calendar", shelf: "calendar" },
         },
       ],
     });
@@ -239,11 +239,15 @@ describe("Routines", () => {
       {
         at: at(9, 12, 56),
         status: "ran" as const,
-        said: "Morning brief",
-        taskId: "brief-now",
-        documentId: "doc-now",
+        output: { said: "Morning brief" },
+        refs: { taskId: "brief-now", documentId: "doc-now" },
       },
-      { at: at(9, 6), status: "ran" as const, said: "Morning brief", taskId: "brief-six" },
+      {
+        at: at(9, 6),
+        status: "ran" as const,
+        output: { said: "Morning brief" },
+        refs: { taskId: "brief-six" },
+      },
     ];
     const routines = new FakeRoutines(
       BUILT_INS.map((r) => (r.id === "brief" ? { ...r, runs } : r)),
@@ -530,7 +534,7 @@ describe("Routines", () => {
 
   it("Edit includes the saved end date in the words Atlas reads", async () => {
     const routines = new FakeRoutines([
-      { ...MARKET, endsAt: new Date(2026, 9, 31, 17, 30).getTime() / 1000 },
+      { ...MARKET, schedule: { endsAt: new Date(2026, 9, 31, 17, 30).getTime() / 1000 } },
     ]);
     const { user } = await openRoutines(routines);
     await user.click(await screen.findByRole("button", { name: "More for Monday market read" }));
@@ -544,7 +548,9 @@ describe("Routines", () => {
   });
 
   it("Edit can remove a routine's end date", async () => {
-    const routines = new FakeRoutines([{ ...MARKET, endsAt: Date.UTC(2026, 9, 31) / 1000 }]);
+    const routines = new FakeRoutines([
+      { ...MARKET, schedule: { endsAt: Date.UTC(2026, 9, 31) / 1000 } },
+    ]);
     routines.read = () => ({
       name: MARKET.name,
       description: MARKET.does,

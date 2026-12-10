@@ -5,10 +5,19 @@ import json
 from datetime import UTC, datetime, tzinfo
 from typing import Any
 
+from pydantic import BaseModel, Field
+
 from atlas import config
 from atlas.tools.arguments import BadMoment, count, moment, text
 from atlas.tools.on_the_mac import ask_mac
-from atlas.tools.registry import JsonObject, OnTheMac, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    OnTheMac,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 _WITHIN_S = 20
 
@@ -70,43 +79,36 @@ def _count(n: int, word: str) -> str:
     return f"1 {word}" if n == 1 else f"{n} {word}s"
 
 
-_CHATS: JsonObject = {
-    "description": (
-        "List the user's conversations in Messages on their Mac (iMessage and SMS), newest first:"
-        " find a group by words of the name it was given (name), every conversation someone is in"
-        " (person: a phone number or email), or leave both out for the latest. Each has its"
-        " chat_id for ReadIMessageConversation, its people, whether it's a group, and when its "
-        "last text"
-        " came, on the user's clock. Returns conversations; not for searching text content."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Words of a group's name."},
-            "person": {"type": "string", "description": "A phone number or email."},
-            "max_results": {"type": "integer", "description": "Default 20, at most 100."},
-        },
-    },
-}
+class ListIMessageConversationsParams(BaseModel):
+    name: str | None = Field(default=None, description="Words of a group's name.")
+    person: str | None = Field(default=None, description="A phone number or email.")
+    max_results: int | None = Field(default=None, description="Default 20, at most 100.")
 
-_ACTIVITY: JsonObject = {
-    "description": (
-        "Who the user has been texting: how many texts each conversation in Messages on their Mac"
-        " had between after and before (the user's time; before defaults to now), how many the"
-        " user sent, and when the latest came, the most recent first. Tapbacks and group events"
-        " aren't counted. Returns counts by conversation. For full texts, use "
-        "ReadIMessageConversation instead."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "after": {"type": "string", "description": "YYYY-MM-DD[THH:MM], the user's time."},
-            "before": {"type": "string", "description": "YYYY-MM-DD[THH:MM], the user's time."},
-            "max_results": {"type": "integer", "description": "Default 30, at most 100."},
-        },
-        "required": ["after"],
-    },
-}
+
+class ReadIMessageActivityParams(BaseModel):
+    after: str = Field(description="YYYY-MM-DD[THH:MM], the user's time.")
+    before: str | None = Field(default=None, description="YYYY-MM-DD[THH:MM], the user's time.")
+    max_results: int | None = Field(default=None, description="Default 30, at most 100.")
+
+
+_CHATS: JsonObject = schema_from_model(
+    "List the user's conversations in Messages on their Mac (iMessage and SMS), newest first:"
+    " find a group by words of the name it was given (name), every conversation someone is in"
+    " (person: a phone number or email), or leave both out for the latest. Each has its"
+    " chat_id for ReadIMessageConversation, its people, whether it's a group, and when its "
+    "last text"
+    " came, on the user's clock. Returns conversations; not for searching text content.",
+    ListIMessageConversationsParams,
+)
+
+_ACTIVITY: JsonObject = schema_from_model(
+    "Who the user has been texting: how many texts each conversation in Messages on their Mac"
+    " had between after and before (the user's time; before defaults to now), how many the"
+    " user sent, and when the latest came, the most recent first. Tapbacks and group events"
+    " aren't counted. Returns counts by conversation. For full texts, use "
+    "ReadIMessageConversation instead.",
+    ReadIMessageActivityParams,
+)
 
 register(
     "ListIMessageConversations",

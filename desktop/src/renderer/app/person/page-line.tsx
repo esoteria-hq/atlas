@@ -1,6 +1,6 @@
 // A Rolodex page's top notice and primary action: keep the top banner only for urgent notices.
 import type { ReactNode } from "react";
-import type { Meeting } from "../../api/meetings";
+import type { CalendarMeeting } from "../../api/meetings";
 import type { PersonReminder } from "../../api/person";
 import type { RolodexPage } from "../../api/rolodex-pages";
 import type { LineAct } from "../../components/page";
@@ -16,7 +16,7 @@ export interface PageFacts {
   page: RolodexPage;
   short: string;
   reminder: PersonReminder | null;
-  meeting: Meeting | null;
+  meeting: CalendarMeeting | null;
   now: number;
   zone: string | undefined;
 }
@@ -24,7 +24,7 @@ export interface PageFacts {
 export interface PageMoves {
   cancelReminder: () => void;
   doIt: (what: string) => void;
-  openMeeting: (m: Meeting) => void;
+  openMeeting: (m: CalendarMeeting) => void;
 }
 
 const SAID = {
@@ -80,7 +80,7 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
         </>
       ),
       acts: [{ label: "Cancel the reminder", run: moves.cancelReminder }],
-      action,
+      ...(action !== undefined ? { action } : {}),
     };
   }
   if (meeting) {
@@ -95,8 +95,8 @@ export function pageLine(facts: PageFacts, moves: PageMoves): Line {
         </>
       ),
       acts: [mainMove("Open the meeting", () => moves.openMeeting(meeting))],
-      action,
+      ...(action !== undefined ? { action } : {}),
     };
   }
-  return { text: null, acts: [], action };
+  return { text: null, acts: [], ...(action !== undefined ? { action } : {}) };
 }

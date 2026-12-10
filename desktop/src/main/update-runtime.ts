@@ -60,9 +60,11 @@ export function startUpdates(window: BrowserWindow, busy: () => boolean): Update
     build: stamp?.commit ?? null,
     builtAt: stamp?.builtAt ?? null,
     notes: stamp?.notes ?? null,
-    channel,
-    onChannelChange: (next) => {
-      channel = writeUpdateChannel(next);
+    channel: {
+      current: channel,
+      onChange: (next) => {
+        channel = writeUpdateChannel(next);
+      },
     },
     ...(supported && {
       driver: nativeUpdateDriver(

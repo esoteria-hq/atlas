@@ -90,7 +90,7 @@ def test_delete_all_my_contacts_ends_on_a_card_naming_each_page_and_deletes_noth
     [card] = _cards(events)
     assert (card["kind"], card["status"]) == ("tool.action", "pending")
     assert {"label": "Deletes", "value": "Priya Shah, Northwind, Raj Mehta", "before": None} in (
-        card["tool_action"]["lines"]
+        card["body"]["tool_action"]["lines"]
     )
     assert card["risk"] == "This can't be undone."
     assert not card["always_allow"]
@@ -190,7 +190,7 @@ def test_a_forget_of_a_line_beyond_the_users_words_waits_on_a_card_listing_what_
     events, _output = _security(fake_openai, rpc, "security questionnaire", "security review")
 
     [card] = _cards(events)
-    [goes] = [line for line in card["tool_action"]["lines"] if line["label"] == "Takes"]
+    [goes] = [line for line in card["body"]["tool_action"]["lines"] if line["label"] == "Takes"]
     assert "Priya Shah: “- IT signed off the security review.”" in goes["value"]
     assert "Raj Mehta: “- Sent the security questionnaire" in goes["value"]
     assert "security review" in read(PAGES[0]).text  # pyright: ignore[reportOptionalMemberAccess] - Priya's page is kept
@@ -434,7 +434,7 @@ def test_a_deleted_page_takes_the_source_notes_only_it_cites(
 
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     assert {"label": "Deletes", "value": "Raj Mehta and 1 source note", "before": None} in (
-        card["tool_action"]["lines"]
+        card["body"]["tool_action"]["lines"]
     )
     assert read(PAGES[2]) is None and read(own) is None
     assert read(shared) is not None
@@ -587,7 +587,7 @@ def test_a_delete_goes_with_its_tied_pages_rewritten_in_one_change(
 
     assert updates_until_settled(rpc)[-1]["status"] == "sent"
     assert {"label": "Writes", "value": "Priya Shah", "before": None} in (
-        card["tool_action"]["lines"]
+        card["body"]["tool_action"]["lines"]
     )
     assert read(PAGES[1]) is None
     assert links(PAGES[0])[0] == []

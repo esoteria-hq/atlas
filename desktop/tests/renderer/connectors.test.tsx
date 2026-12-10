@@ -282,7 +282,7 @@ describe("Connectors: adding apps", () => {
     const stopped = {
       ...GOOGLE,
       status: "need" as const,
-      note: "stopped accepting Atlas's sign-in on Oct 7",
+      issue: { note: "stopped accepting Atlas's sign-in on Oct 7" },
     };
     const { user, fake } = await openConnectors(new FakeConnectors([stopped, GONG], SHELVES));
     const banner = await screen.findByRole("region", { name: "Google stopped working" });
@@ -342,9 +342,7 @@ describe("Connectors: adding apps", () => {
         {
           at: new Date(2026, 9, 9, 3, 30).toISOString(),
           status: "skipped",
-          skipped: "waitsOnTool",
-          tool: "a CRM",
-          shelf: "crm",
+          skip: { reason: "waitsOnTool", tool: "a CRM", shelf: "crm" },
         },
       ],
     };

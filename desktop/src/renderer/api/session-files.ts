@@ -1,9 +1,10 @@
 // The files published for a session, as its replies' file cards show them.
 import { useQuery } from "@tanstack/react-query";
-import type { ArtifactView, DriveFileView } from "../../contract/generated";
-import { normalPath } from "../lib/cloud-path";
+import type { DriveFileView } from "../../contract/generated";
 import type { OpenFile } from "./files";
-import { useSources } from "./sources";
+import { sessionFileOf, useFilesApi } from "./published-files";
+
+export { sessionFileOf };
 
 export interface SessionFile {
   id: string;
@@ -80,30 +81,6 @@ function looseName(path: string): string {
   return path.slice(0, cut) + stem.toLowerCase().replace(/[\s_.-]+/g, "") + extension;
 }
 
-/** A published file as a file card shows it. */
-export const sessionFileOf = (file: ArtifactView): SessionFile => ({
-  id: file.id,
-  name: file.name,
-  kind: file.kind,
-  bytes: file.size,
-  mediaType: file.media_type,
-  sourcePath: file.source_path ? normalPath(file.source_path) : null,
-  replyId: file.reply_id === null ? null : `s${file.reply_id}`,
-  madeAt: file.created_at,
-  driveFile: file.drive_file ?? null,
-  driveRemoved: file.drive_problem === "removed",
-  unfinished: unfinishedOf(file.verification ?? null),
-  plan: file.storyboard ?? false,
-});
-
-/** A file's checks as one outcome, as the engine counts them (`Verification.outcome`). */
-function unfinishedOf(checks: ArtifactView["verification"]): SessionFile["unfinished"] {
-  if (!checks) return null;
-  const statuses = [checks.structure, checks.content, checks.layout, checks.calculation];
-  if (statuses.includes("failed")) return "failed";
-  return statuses.includes("unavailable") ? "not_run" : null;
-}
-
 export const sessionFilesKey = (sessionId: string | null) => ["session-files", sessionId];
 
 export function useSessionFiles(sessionId: string | null) {
@@ -118,10 +95,10 @@ export function useHomeProjects(sessionId: string | null): ReadonlySet<string> {
 const NO_PROJECTS: ReadonlySet<string> = new Set();
 
 function useSessionFilesQuery<T>(sessionId: string | null, select: (read: SessionFiles) => T) {
-  const sources = useSources();
+  const files = useFilesApi();
   return useQuery({
     queryKey: sessionFilesKey(sessionId),
-    queryFn: () => sources.sessionFiles(sessionId ?? ""),
+    queryFn: () => files.sessionFiles(sessionId ?? ""),
     enabled: sessionId !== null,
     select,
   });

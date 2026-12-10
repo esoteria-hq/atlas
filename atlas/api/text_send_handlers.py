@@ -6,11 +6,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from atlas.api.contracts.registry_text_sends import (
-    TEXT_SENDS_READ,
-    TEXT_SENDS_REMOVE_RECIPIENT,
-    TEXT_SENDS_WITHOUT_ASKING,
-)
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.contracts.text_sends import (
     AllowedRecipient,
@@ -19,7 +14,7 @@ from atlas.api.contracts.text_sends import (
     TextSendsRemoveParams,
     TextSendsWithoutAskingParams,
 )
-from atlas.api.method_answers import answered_by
+from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.store import text_allowances
 
@@ -59,7 +54,28 @@ def _now(connection: RpcConnection) -> TextSends:
 
 
 TEXT_SEND_ANSWERS = (
-    answered_by(TEXT_SENDS_READ, read),
-    answered_by(TEXT_SENDS_WITHOUT_ASKING, without_asking),
-    answered_by(TEXT_SENDS_REMOVE_RECIPIENT, remove_recipient),
+    rpc(
+        "text_sends.read",
+        read,
+        (
+            "Whether Text anyone without asking is on, and the allowed recipients by name:"
+            " Atlas texts each without a card once Auto Review checks it."
+        ),
+    ),
+    rpc(
+        "text_sends.without_asking",
+        without_asking,
+        (
+            "Turn Text anyone without asking on or off: on, every text to one person with no"
+            " files goes without a card once Auto Review checks it. How texts go now."
+        ),
+    ),
+    rpc(
+        "text_sends.remove_recipient",
+        remove_recipient,
+        (
+            "Remove one allowed recipient: Atlas's texts to them wait on their card again. How"
+            " texts go now. A person not allowed is refused (invalid params)."
+        ),
+    ),
 )

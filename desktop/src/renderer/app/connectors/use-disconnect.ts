@@ -3,7 +3,7 @@
 // `DisconnectSheet`.
 import { useQueryClient } from "@tanstack/react-query";
 import { type Connector, CONNECTORS_KEY, type WhatItRead } from "../../api/connectors";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { toast, toastWithUndo } from "../../components/toast";
 import { attempt } from "../../lib/attempt";
 import { useConnectorsStore } from "../../store/connectors";
@@ -11,7 +11,7 @@ import { HELD_FOR } from "./connector-words";
 
 export function useDisconnect() {
   const held = useConnectorsStore();
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const undo = (c: Connector) => {
     if (held.undo(c.id)) toast(`${c.name} stays connected. Nothing was deleted.`);
@@ -19,7 +19,7 @@ export function useDisconnect() {
   return {
     disconnect: (c: Connector, again: () => void, read: WhatItRead = "keep") => {
       const fire = async () => {
-        const gone = await attempt(sources.disconnect(c.id, read));
+        const gone = await attempt(connectorsApi.disconnect(c.id, read));
         if (gone.ok)
           toast(
             read === "delete"

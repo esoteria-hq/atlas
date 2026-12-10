@@ -115,7 +115,7 @@ def test_a_file_given_with_an_answer_goes_out_from_the_cards_discussion(
     rpc.call("execution.ask", {"task_id": task_id, "text": "Email the pricing file to Sam."})
 
     [card] = until(lambda: rpc.call("approval.list")["cards"], "the Send card")
-    assert card["email"]["attached"] == [
+    assert card["body"]["email"]["attached"] == [
         {"name": "pricing.txt", "size": len(PRICING), "source": "message_file"}
     ]
     rpc.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})

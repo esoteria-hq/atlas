@@ -16,6 +16,7 @@ from atlas.integrations.providers import Provider, Providers
 from atlas.memory.store import MemoryStore
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, assemble_tools, capability_names, dispatch
+from atlas.tools.tool_context import ActionContext, CatalogContext, ServiceContext
 from tests.api import test_ws_whatsapp_api as whatsapp_examples
 from tests.api.rpc import Rpc
 from tests.api.test_ws_whatsapp_api import (
@@ -71,12 +72,13 @@ def test_same_account_reconnect_during_template_preflight_blocks_the_old_send(
             "whatsapp-reconnected",
             MemoryStore(),
             database,
-            providers=Providers(provider),
             clock=clock,
-            offered=offered,
-            tool_catalog=catalogue,
-            provider_connection_ids=frozenset({identifier}),
-            reviewed_card_id="trusted-reviewed-whatsapp-card",
+            services=ServiceContext(providers=Providers(provider)),
+            catalog=CatalogContext(offered=offered, tool_catalog=catalogue),
+            action=ActionContext(
+                provider_connection_ids=frozenset({identifier}),
+                reviewed_card_id="trusted-reviewed-whatsapp-card",
+            ),
         )
         result = asyncio.run(
             dispatch(

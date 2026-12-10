@@ -57,7 +57,7 @@ def listed(context: ToolContext) -> list[tuple[SavedMcp, str]]:
     """Every connection within inherited limits, with its status as GetDynamicTools reports its
     namespace: "ready" to use, "needsAuth" until the user reconnects it, "error" when its server
     is no longer one Atlas may reach."""
-    if context.task is None:
+    if context.run_state.task is None:
         return []
     allowed = using(context).connection_ids
     return [
@@ -140,7 +140,7 @@ def chosen_connection(args: JsonObject, context: ToolContext) -> SavedMcp:
     choices = [
         c
         for c in available(context)
-        if context.action_connection_id in (None, c.id)
+        if context.action.action_connection_id in (None, c.id)
         and (not args.get("connection") or c.id == args["connection"])
     ]
     if args.get("app") != "custom_mcp":
@@ -206,7 +206,7 @@ async def call(args: JsonObject, context: ToolContext) -> str:
     sent = False
     mutates = False
     current: SavedMcp | None = None
-    providers = context.providers
+    providers = context.services.providers
     if not isinstance(providers, Providers):
         return tool_error("The connection's transport is unavailable.")
     try:
@@ -243,7 +243,9 @@ async def call(args: JsonObject, context: ToolContext) -> str:
             "requires_exact_review": True,
         }
         checked = await within_scope(
-            "RunAppAction", args, replace(context, action_evidence=evidence)
+            "RunAppAction",
+            args,
+            replace(context, action=replace(context.action, action_evidence=evidence)),
         )
         if isinstance(checked, str):
             return tool_error(checked)
@@ -257,7 +259,7 @@ async def call(args: JsonObject, context: ToolContext) -> str:
             return propose(
                 "RunAppAction",
                 canonical,
-                replace(checked, expected_evidence=reviewed),
+                replace(checked, action=replace(checked.action, expected_evidence=reviewed)),
                 account=current.name,
                 connection_id=current.id,
             )
@@ -297,17 +299,17 @@ async def call(args: JsonObject, context: ToolContext) -> str:
 async def _effect(
     current: SavedMcp, tool: JsonObject, arguments: JsonObject, reviewed: str, context: ToolContext
 ) -> JsonObject:
-    if context.reviewed_card_id:
-        if context.expected_evidence != reviewed:
+    if context.action.reviewed_card_id:
+        if context.action.expected_evidence != reviewed:
             raise ValueError(
                 f"This action changed in {current.name} after its card was made, so it didn't "
                 "run. Ask Atlas for it again to see a new card."
             )
-        effect = (context.action_evidence or {}).get("effect", {})
+        effect = (context.action.action_evidence or {}).get("effect", {})
     else:
-        if context.inspect_action is None:
+        if context.decision.inspect_action is None:
             raise ValueError("Atlas cannot inspect this tool's effect here.")
-        effect = await context.inspect_action(
+        effect = await context.decision.inspect_action(
             "custom_mcp",
             {
                 "connection_id": current.id,
@@ -323,8 +325,8 @@ async def _effect(
         )
     if (
         effect["kind"] != "read"
-        and context.task
-        and tasks.root(context.database, context.task).trigger == "compose"
+        and context.run_state.task
+        and tasks.root(context.database, context.run_state.task).trigger == "compose"
     ):
         raise ValueError("Compose only reads custom connections. Ask for this action in chat.")
     return effect
@@ -333,8 +335,8 @@ async def _effect(
 def _guard(
     current: SavedMcp, tool: JsonObject, arguments: JsonObject, binding: str, context: ToolContext
 ) -> None:
-    if context.authority_guard:
-        context.authority_guard()
+    if context.decision.authority_guard:
+        context.decision.authority_guard()
     if current.transport == "stdio":
         mcp_stdio.require_self_hosted()
     else:

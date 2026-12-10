@@ -21,31 +21,20 @@ const HELD: ApprovalCard = {
   summary: "Move the Acme opportunity from Proposal to Negotiation",
   heading: "Allow Atlas to update Acme pilot in HubSpot?",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: {
-    crm: "HubSpot",
-    kind: "deal",
-    record: "deal Acme pilot",
-    name: "Acme pilot",
-    changes: [{ field: "stage", label: "Stage", old: "Proposal", new: "Negotiation" }],
-    note: null,
-    stages: [],
+  body: {
+    kind: "crm.change",
+    crm: {
+      crm: "HubSpot",
+      kind: "deal",
+      record: "deal Acme pilot",
+      name: "Acme pilot",
+      changes: [{ field: "stage", label: "Stage", old: "Proposal", new: "Negotiation" }],
+      note: null,
+      stages: [],
+    },
   },
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   proposed_at: NOW,
   click_only: false,
   yes_word: "Allow once",
@@ -72,15 +61,17 @@ const ATTACHING: ApprovalCard = {
   kind: "email.send",
   summary: "Email to priya@acme.com: Pilot",
   heading: "Send Priya the pilot plan",
-  crm: null,
-  email: {
-    to: ["priya@acme.com"],
-    cc: [],
-    bcc: [],
-    subject: "Pilot",
-    body: "Hi Priya, the plan is attached.",
-    thread_id: null,
-    attached: [{ name: "plan.pdf", source: "file", size: 120 }],
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["priya@acme.com"],
+      cc: [],
+      bcc: [],
+      subject: "Pilot",
+      body: "Hi Priya, the plan is attached.",
+      thread_id: null,
+      attached: [{ name: "plan.pdf", source: "file", size: 120 }],
+    },
   },
   yes_word: "Send",
   no_word: "Dismiss",
@@ -149,13 +140,15 @@ describe("a website's Pay card", () => {
     account: "billing.northwind.example",
     summary: "Pay the Northwind renewal",
     heading: "Pay the Northwind renewal",
-    crm: null,
-    browser: {
-      url: "https://billing.northwind.example/renewal",
-      site: "billing.northwind.example",
-      title: "Northwind billing",
-      button: "Pay $1,200",
-      fields: [],
+    body: {
+      kind: "browser.send",
+      browser: {
+        url: "https://billing.northwind.example/renewal",
+        site: "billing.northwind.example",
+        title: "Northwind billing",
+        button: "Pay $1,200",
+        fields: [],
+      },
     },
     click_only: true,
     charge: CHARGE,
@@ -223,13 +216,15 @@ describe("a card's Details", () => {
       kind: "google.request",
       summary: "Share the Acme pilot plan with dana@acme.com",
       heading: "Allow Atlas to make changes in Google?",
-      crm: null,
-      request: {
-        app: "Google",
-        method_id: "drive.permissions.create",
-        http_method: "POST",
-        url: "https://www.googleapis.com/drive/v3/files/f-1/permissions",
-        body: '{"role": "writer"}',
+      body: {
+        kind: "google.request",
+        request: {
+          app: "Google",
+          method_id: "drive.permissions.create",
+          http_method: "POST",
+          url: "https://www.googleapis.com/drive/v3/files/f-1/permissions",
+          body: '{"role": "writer"}',
+        },
       },
       always_allow: false,
     };
@@ -256,17 +251,19 @@ describe("the fields that don't decide the yes", () => {
     kind: "calendar.change",
     summary: "Invite elena@contoso.com: Contoso expansion",
     heading: "Invite Elena Ruiz to Contoso expansion",
-    crm: null,
-    calendar: {
-      action: "create",
-      title: "Contoso expansion",
-      start: "2026-11-12T15:00:00Z",
-      end: "2026-11-12T15:30:00Z",
-      attendees: ["elena@contoso.com"],
-      location: "",
-      description: "Walk through the expansion terms.",
-      response: null,
-      conference: true,
+    body: {
+      kind: "calendar.change",
+      calendar: {
+        action: "create",
+        title: "Contoso expansion",
+        start: "2026-11-12T15:00:00Z",
+        end: "2026-11-12T15:30:00Z",
+        attendees: ["elena@contoso.com"],
+        location: "",
+        description: "Walk through the expansion terms.",
+        response: null,
+        conference: true,
+      },
     },
     yes_word: "Book",
     no_word: "Discard",
@@ -298,9 +295,10 @@ describe("the fields that don't decide the yes", () => {
   });
 
   it("keeps the field a CRM change changes in sight, folding only its note", async () => {
+    if (HELD.body.kind !== "crm.change") throw new Error("HELD must be crm.change");
     await shown({
       ...HELD,
-      crm: { ...(HELD.crm as NonNullable<ApprovalCard["crm"]>), note: "From the call." },
+      body: { kind: "crm.change", crm: { ...HELD.body.crm, note: "From the call." } },
     });
     const card = await cardNamed(HELD.summary);
     expect(card.querySelector('[data-field="Stage"]')).toBeVisible();
@@ -327,14 +325,16 @@ const REVIEWED: ApprovalCard = {
   id: "card-review",
   kind: "auto_review.action",
   heading: "Allow Atlas to make changes in Salesforce?",
-  crm: null,
-  auto_review: {
-    reason: "Nobody asked to move this deal.",
-    rule: RULE,
-    review_failed: false,
-    why_failed: null,
-    app: "Salesforce",
-    lines: [{ label: "Stage", value: "Negotiation" }],
+  body: {
+    kind: "auto_review.action",
+    auto_review: {
+      reason: "Nobody asked to move this deal.",
+      rule: RULE,
+      review_failed: false,
+      why_failed: null,
+      app: "Salesforce",
+      lines: [{ label: "Stage", value: "Negotiation" }],
+    },
   },
 };
 
@@ -361,9 +361,14 @@ describe("an Auto Review card in the layout", () => {
 
   it("shows the user's own Ask first rule that paused it in the rule box", async () => {
     const ask = "Ask me before closing any deal.";
+    if (REVIEWED.body.kind !== "auto_review.action")
+      throw new Error("REVIEWED must be auto_review.action");
     await shown({
       ...REVIEWED,
-      auto_review: REVIEWED.auto_review && { ...REVIEWED.auto_review, rule: null },
+      body: {
+        kind: "auto_review.action",
+        auto_review: { ...REVIEWED.body.auto_review, rule: null },
+      },
       paused_by_rule: ask,
     });
 
@@ -412,8 +417,7 @@ describe("a card's main key", () => {
       {
         title: "Atlas can't read the pilot thread",
         needs_you: true,
-        stuck_reason: "Gmail stopped letting Atlas read the thread.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "Gmail stopped letting Atlas read the thread." },
         worth: { ...DEAL, book: "save" },
       },
       { status: "failed" },

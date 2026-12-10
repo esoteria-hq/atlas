@@ -32,10 +32,10 @@ def schedule(
     """Save or reuse future work under verified ownership and scope, a new routine at `timing`;
     ValueError or RpcError saying why not. One the user allowed on its card (`reviewed_card_id`)
     is saved after its run ended, under the card's own checks."""
-    task = context.task
+    task = context.run_state.task
     now = context.clock().timestamp()
     if task is None or (
-        context.reviewed_card_id is None and not tasks.owned(context.database, task, now=now)
+        context.action.reviewed_card_id is None and not tasks.owned(context.database, task, now=now)
     ):
         raise ValueError("This task no longer owns its execution.")
     named = args.get("open_item_id")
@@ -55,10 +55,10 @@ def schedule(
     _check_timing(params, now)
     if params.id:
         raise ValueError("Use the saved routine controls to edit an existing routine.")
-    key = task.id + ":" + context.tool_call_id
+    key = task.id + ":" + context.run_state.tool_call_id
     with transaction(context.database):
-        if context.authority_guard:
-            context.authority_guard()
+        if context.decision.authority_guard:
+            context.decision.authority_guard()
         if previous := routine_automation.dispatched(context.database, key):
             return _view(context, previous, now)
         item_id = open_item_routines.tied_item(context.database, task, named)

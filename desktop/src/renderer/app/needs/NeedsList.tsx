@@ -507,7 +507,11 @@ function GroupHead({ when, count: all, taste }: { when: NeedWhen; count: number;
   const count = all || undefined;
   if (taste === "c")
     return (
-      <SectionLabel className={PINNED_HEAD} after={words.label} count={count}>
+      <SectionLabel
+        className={PINNED_HEAD}
+        after={words.label}
+        {...(count !== undefined ? { count } : {})}
+      >
         {T1_LABELS[when]}
       </SectionLabel>
     );
@@ -515,10 +519,9 @@ function GroupHead({ when, count: all, taste }: { when: NeedWhen; count: number;
   return (
     <SectionLabel
       className={PINNED_HEAD}
-      after={plain && when === "today" ? undefined : words.why}
-      said={plain && when === "today" ? words.why : undefined}
-      tone={plain && when === "now" ? "stopped" : undefined}
-      count={count}
+      {...(plain && when === "today" ? { said: words.why } : { after: words.why })}
+      {...(plain && when === "now" ? { tone: "stopped" as const } : {})}
+      {...(count !== undefined ? { count } : {})}
     >
       {words.label}
     </SectionLabel>
@@ -638,7 +641,7 @@ function HeldRow({
 function frameOf(need: Need): string | null {
   if (need.from === "approval") return need.group ? null : need.part.card.id;
   const work = need.work;
-  if (work.stuck_reason && work.stuck_fix) return work.task.id;
+  if (work.stuck) return work.task.id;
   return liveTasks(work).find((task) => waitsOnRep(task, work))?.id ?? null;
 }
 
@@ -699,7 +702,7 @@ function useChatQuestion(need: Need): string | null {
 
 function workNeedIcon(need: Need): IconName {
   if (need.from !== "work") return KIND_ICON[need.kind];
-  if (need.work.stuck_fix === "try_again") return "reload";
+  if (need.work.stuck?.fix === "try_again") return "reload";
   if (isUrgentAlert(need.work)) {
     const source = (aboutWords(need.work) ?? "").toLowerCase();
     if (source.includes("mail") || source.includes("gmail") || source.includes("outlook"))
@@ -726,7 +729,9 @@ function ClampedLetter({
   fromOf: FromOf;
 }) {
   const [whole, setWhole] = useState(false);
-  const long = longerThanShown(need.part.card.email?.body ?? "");
+  const long = longerThanShown(
+    need.part.card.body.kind === "email.send" ? need.part.card.body.email.body : "",
+  );
   return (
     <>
       <div className={whole ? "" : "[&_.letter]:line-clamp-3"}>

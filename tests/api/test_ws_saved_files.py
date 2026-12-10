@@ -176,6 +176,7 @@ def test_saved_whole_returns_a_cut_note_when_disk_write_fails(
     from atlas.store.db import connect
     from atlas.tools.registry import ToolContext
     from atlas.tools.saved import saved_whole
+    from atlas.tools.tool_context import CatalogContext
 
     def fail(*_args: object, **_kwargs: object) -> object:
         raise OSError("disk full")
@@ -186,7 +187,7 @@ def test_saved_whole_returns_a_cut_note_when_disk_write_fails(
             memory=MemoryStore(),
             database=database,
             session_id="s1",
-            offered=frozenset({"Read", "SearchFiles"}),
+            catalog=CatalogContext(offered=frozenset({"Read", "SearchFiles"})),
         )
         result = saved_whole(context, "shell output", "big text")
 

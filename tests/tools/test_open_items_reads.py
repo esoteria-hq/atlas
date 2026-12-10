@@ -13,6 +13,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store import tasks
 from atlas.store.db import connect
 from atlas.tools.registry import JsonObject, ToolContext, dispatch
+from atlas.tools.tool_context import DecisionContext, RunContext
 from tests.store.work_origins import NOW, asked
 
 pytestmark = pytest.mark.anyio
@@ -45,10 +46,9 @@ async def test_a_read_is_answered_whatever_the_scope_says(
         task.session_id,
         MemoryStore(),
         database,
-        task=task,
         clock=lambda: datetime.fromtimestamp(later + 1, UTC),
-        authorize=_refused,
-        routine_control=_answered,
+        run_state=RunContext(task=task),
+        decision=DecisionContext(authorize=_refused, routine_control=_answered),
     )
 
     outcome = await dispatch(

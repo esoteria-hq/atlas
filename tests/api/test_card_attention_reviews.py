@@ -3,6 +3,7 @@ them together; an approval card's own Not now and Dismiss follow the rules an At
 
 import time
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -68,21 +69,22 @@ def test_an_approval_cards_not_now_and_dismiss_follow_the_same_rules(
     rpc.call("notification.ack", {"device_id": "mac", "ids": _notices(rpc)})
     aside = rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "not_now"})
     assert aside["card"]["status"] == "pending"
-    assert aside["card"]["set_aside_until"] == _NEXT_MORNING
+    assert aside["card"]["lifecycle"]["set_aside_until"] == _NEXT_MORNING
     assert rpc.call("approval.list")["cards"] == []
     [apart] = rpc.call("approval.list", {"set_aside": True})["cards"]
-    assert (apart["id"], apart["set_aside_until"]) == (draft["id"], _NEXT_MORNING)
+    assert (apart["id"], apart["lifecycle"]["set_aside_until"]) == (draft["id"], _NEXT_MORNING)
     assert rpc.call("execution.get", {"task_id": card["id"]})["card"]["needs_you"] is False
     rpc.received()
     clock.now = datetime.fromtimestamp(_NEXT_MORNING, UTC)
     rpc.call("execution.list")
     updates = [e for e in rpc.received() if e["type"] == "approval.update"]
     assert [
-        (u["payload"]["card"]["id"], u["payload"]["card"]["set_aside_until"]) for u in updates
+        (u["payload"]["card"]["id"], u["payload"]["card"]["lifecycle"]["set_aside_until"])
+        for u in updates
     ] == [(draft["id"], None)]
     [back] = rpc.call("approval.list")["cards"]
     assert back["id"] == draft["id"]
-    assert back["set_aside_until"] is None
+    assert back["lifecycle"]["set_aside_until"] is None
     assert _notices(rpc) == []
     fake_openai.reply("You dismissed the comment.")
     rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "dismiss"})
@@ -158,7 +160,7 @@ def _set_aside(
     return card["id"], draft["id"]
 
 
-def _after_passes(rpc: Rpc, card: str) -> dict[str, object]:
+def _after_passes(rpc: Rpc, card: str) -> dict[str, Any]:
     time.sleep(1)
     return rpc.call("execution.get", {"task_id": card})["card"]
 
@@ -172,7 +174,7 @@ def test_back_now_on_a_set_aside_approval_card_after_the_days_end_keeps_its_card
     rpc.call("approval.decide", {"approval_id": draft, "decision": "back_now"})
     clock.now += timedelta(seconds=EVERY)
     after = _after_passes(rpc, card)
-    assert after["dismissed"] is False
+    assert after["disposition"]["kind"] != "dismissed"
     assert after["needs_you"] is True
     assert [each["id"] for each in rpc.call("approval.list")["cards"]] == [draft]
 
@@ -183,17 +185,21 @@ def test_a_card_set_aside_at_seven_lasts_the_night_and_ends_at_the_next_days_end
     seven = datetime(2026, 10, 9, 23, 0, tzinfo=UTC)
     card, draft = _set_aside(rpc, browser, fake_openai, clock, seven)
     clock.now = _DAY_END + timedelta(seconds=EVERY)
-    assert _after_passes(rpc, card)["dismissed"] is False
+    assert _after_passes(rpc, card)["disposition"]["kind"] != "dismissed"
 
     clock.now = datetime.fromtimestamp(_NEXT_MORNING, UTC)
     assert _after_passes(rpc, card)["needs_you"] is True
     assert [each["id"] for each in rpc.call("approval.list")["cards"]] == [draft]
     clock.now = _NEXT_DAY_END - timedelta(minutes=1)
-    assert _after_passes(rpc, card)["dismissed"] is False
+    assert _after_passes(rpc, card)["disposition"]["kind"] != "dismissed"
 
     clock.now = _NEXT_DAY_END + timedelta(seconds=EVERY)
     deadline = time.monotonic() + HANG_GUARD
-    while not (after := rpc.call("execution.get", {"task_id": card})["card"])["dismissed"]:
+    while (after := rpc.call("execution.get", {"task_id": card})["card"])["disposition"][
+        "kind"
+    ] != "dismissed":
         assert time.monotonic() < deadline, "the card is still on Home"
         time.sleep(0.05)
-    assert after["withdrawn_reason"].startswith("This ready-to-approve card went unanswered")
+    assert after["disposition"]["withdrawn_reason"].startswith(
+        "This ready-to-approve card went unanswered"
+    )

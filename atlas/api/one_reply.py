@@ -37,7 +37,9 @@ def keep_one_reply(desk: ApprovalDesk, output: str, context: ToolContext) -> str
     zone = config.rep_timezone()
     made = [
         card
-        for card in cards.cards_of_call(context.database, context.session_id, context.tool_call_id)
+        for card in cards.cards_of_call(
+            context.database, context.session_id, context.run_state.tool_call_id
+        )
         if card.status == "pending"
     ]
     decided = [_decide(context, desk, card, made) for card in made]
@@ -96,7 +98,7 @@ def _decide(context: ToolContext, desk: ApprovalDesk, card: Card, made: list[Car
         each
         for each in [
             *thread_replies.waiting_on_its_thread(context.database, card),
-            *new_emails.replaced_by(context.database, card, context.task),
+            *new_emails.replaced_by(context.database, card, context.run_state.task),
         ]
         if each.id not in besides
     ]

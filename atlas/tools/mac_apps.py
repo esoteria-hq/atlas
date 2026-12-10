@@ -9,7 +9,9 @@ answered it, since an app's `pid` names it on that computer alone."""
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import Any, Literal, cast
+
+from pydantic import BaseModel, Field
 
 from atlas import files_computer
 from atlas.pictures import Picture
@@ -20,6 +22,7 @@ from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
 from atlas.tools.registry import (
     AsItRuns,
     Effects,
+    EmptyParams,
     JsonObject,
     LookFailed,
     OnTheMac,
@@ -27,6 +30,7 @@ from atlas.tools.registry import (
     ToolContext,
     Words,
     register,
+    schema_from_model,
     tool_error,
 )
 from atlas.tools.services import DeviceAnswer
@@ -57,34 +61,128 @@ _VIA = {
 class _Field:
     kind: type[Any] | tuple[type[Any], ...]
     words: str
-    schema: JsonObject
+    choices: tuple[str, ...] = ()
 
 
-def _integer(description: str) -> _Field:
-    return _Field(int, "a whole number", {"type": "integer", "description": description})
+def _integer() -> _Field:
+    return _Field(int, "a whole number")
 
 
-def _number(description: str) -> _Field:
-    return _Field((int, float), "a number", {"type": "number", "description": description})
+def _number() -> _Field:
+    return _Field((int, float), "a number")
 
 
-def _string(description: str, *choices: str) -> _Field:
-    enum: JsonObject = {"enum": list(choices)} if choices else {}
-    return _Field(str, "text", {"type": "string", "description": description, **enum})
+def _string(*choices: str) -> _Field:
+    return _Field(str, "text", choices)
 
 
-def _boolean(description: str) -> _Field:
-    return _Field(bool, "true or false", {"type": "boolean", "description": description})
+def _boolean() -> _Field:
+    return _Field(bool, "true or false")
 
 
-_PID = _integer("The app's pid, from ListComputerApps or FindComputerApp. Required.")
-_WINDOW = _integer("A window's id from ReadComputerAppState; default the app's focused window.")
-_ELEMENT = _integer("An element's id from the app's latest ReadComputerAppState.")
-_SNAPSHOT = _string("The snapshot of that ReadComputerAppState, which the element id belongs to.")
-_X = _number("A canvas pixel, 0 to 1279 from the left, as the latest screenshot shows it.")
-_Y = _number("A canvas pixel, 0 to 799 from the top, as the latest screenshot shows it.")
-_BUTTON = _string("Default left.", "left", "right", "middle")
+_PID_DESC = "The app's pid, from ListComputerApps or FindComputerApp. Required."
+_WINDOW_DESC = "A window's id from ReadComputerAppState; default the app's focused window."
+_ELEMENT_DESC = "An element's id from the app's latest ReadComputerAppState."
+_SNAPSHOT_DESC = "The snapshot of that ReadComputerAppState, which the element id belongs to."
+_X_DESC = "A canvas pixel, 0 to 1279 from the left, as the latest screenshot shows it."
+_Y_DESC = "A canvas pixel, 0 to 799 from the top, as the latest screenshot shows it."
+_BUTTON_DESC = "Default left."
+MouseButton = Literal["left", "right", "middle"]
+
+_PID = _integer()
+_WINDOW = _integer()
+_ELEMENT = _integer()
+_SNAPSHOT = _string()
+_X = _number()
+_Y = _number()
+_BUTTON = _string("left", "right", "middle")
 _AIM = {"element": _ELEMENT, "snapshot": _SNAPSHOT, "x": _X, "y": _Y}
+
+
+class _AimParams(BaseModel):
+    element: int | None = Field(default=None, description=_ELEMENT_DESC)
+    snapshot: str | None = Field(default=None, description=_SNAPSHOT_DESC)
+    x: float | None = Field(default=None, description=_X_DESC)
+    y: float | None = Field(default=None, description=_Y_DESC)
+
+
+class FindComputerAppParams(BaseModel):
+    name: str | None = Field(default=None, description="The app's name, such as Notes.")
+    bundle_id: str | None = Field(
+        default=None,
+        description="Its bundle id, such as com.apple.Notes; on Windows, its program's file name, "
+        "such as notepad.exe.",
+    )
+    launch: bool | None = Field(default=None, description="Open it when it isn't running.")
+
+
+class ReadComputerAppStateParams(BaseModel):
+    pid: int = Field(description=_PID_DESC)
+    window: int | None = Field(default=None, description=_WINDOW_DESC)
+    menus: bool | None = Field(default=None, description="The menu bar's items too.")
+
+
+class LookAtComputerAppParams(BaseModel):
+    pid: int = Field(description=_PID_DESC)
+    window: int | None = Field(default=None, description=_WINDOW_DESC)
+    question: str | None = Field(default=None, description="What to find out from the picture.")
+
+
+class ClickInComputerAppParams(_AimParams):
+    pid: int = Field(description=_PID_DESC)
+    window: int | None = Field(default=None, description=_WINDOW_DESC)
+    button: MouseButton | None = Field(default=None, description=_BUTTON_DESC)
+    clicks: int | None = Field(default=None, description="1 to 3.")
+
+
+class DragInComputerAppParams(BaseModel):
+    pid: int = Field(description=_PID_DESC)
+    window: int | None = Field(default=None, description=_WINDOW_DESC)
+    start_x: float = Field(description=_X_DESC)
+    start_y: float = Field(description=_Y_DESC)
+    end_x: float = Field(description=_X_DESC)
+    end_y: float = Field(description=_Y_DESC)
+    button: MouseButton | None = Field(default=None, description=_BUTTON_DESC)
+
+
+class HoverInComputerAppParams(_AimParams):
+    pid: int = Field(description=_PID_DESC)
+    window: int | None = Field(default=None, description=_WINDOW_DESC)
+
+
+class ScrollInComputerAppParams(_AimParams):
+    pid: int = Field(description=_PID_DESC)
+    window: int | None = Field(default=None, description=_WINDOW_DESC)
+    direction: Literal["up", "down", "left", "right"] = Field(description="Which way.")
+    amount: int | None = Field(default=None, description="1 to 50 steps.")
+
+
+class PressKeyInComputerAppParams(BaseModel):
+    pid: int = Field(description=_PID_DESC)
+    key: str = Field(description="The key, such as return or cmd+f. Required.")
+
+
+class TypeInComputerAppParams(_AimParams):
+    pid: int = Field(description=_PID_DESC)
+    text: str = Field(description="The words, up to 20,000 characters. Required.")
+
+
+class SetComputerAppValueParams(BaseModel):
+    pid: int = Field(description=_PID_DESC)
+    element: int = Field(description=_ELEMENT_DESC)
+    snapshot: str = Field(description=_SNAPSHOT_DESC)
+    value: Any = Field(description="The new value.")
+
+
+class PerformComputerAppActionParams(BaseModel):
+    pid: int = Field(description=_PID_DESC)
+    element: int = Field(description=_ELEMENT_DESC)
+    snapshot: str = Field(description=_SNAPSHOT_DESC)
+    action_name: str = Field(alias="action", description="One of the element's actions.")
+
+
+class WaitForComputerAppParams(BaseModel):
+    ms: int = Field(description="1 to 3000 milliseconds. Required.")
 
 
 @dataclass(frozen=True)
@@ -94,6 +192,7 @@ class _Spec:
     name: str
     method: str
     description: str
+    params: type[BaseModel]
     fields: dict[str, _Field]
     required: tuple[str, ...] = ()
     changes: bool = False
@@ -112,8 +211,8 @@ def _params(spec: _Spec, args: JsonObject) -> JsonObject | str:
             continue
         if isinstance(value, bool) is not (given.kind is bool) or not isinstance(value, given.kind):
             return f"{name} must be {given.words}."
-        if (choices := given.schema.get("enum")) and value not in choices:
-            return f"{name} must be one of: {', '.join(choices)}."
+        if given.choices and value not in given.choices:
+            return f"{name} must be one of: {', '.join(given.choices)}."
         if name not in spec.own:
             params[name] = value
     if missing := [name for name in spec.required if name not in params]:
@@ -177,14 +276,14 @@ async def _looked(
     args: JsonObject, result: JsonObject, reply: DeviceAnswer, context: ToolContext
 ) -> str:
     """Only the side call's answer reaches the model, never the window's picture."""
-    if context.look_at is None:
+    if context.services.look_at is None:
         return tool_error("Atlas can't look at pictures outside a run.")
     question = (
         text(args, "question") or "Describe what the window shows and where its controls are."
     )
     picture = Picture("image/jpeg", result["image"]["data"])
     try:
-        description = await context.look_at(picture, _WINDOW_PICTURE + question)
+        description = await context.services.look_at(picture, _WINDOW_PICTURE + question)
     except LookFailed as error:
         return tool_error(str(error))
     title = result["window"].get("title")
@@ -274,6 +373,7 @@ _SPECS = (
         "hidden. Start here to find the app to drive. Not for Spotlight, Notification Center or "
         "menu bar extras, or Windows's Start menu or tray icons: they aren't listed and can't be "
         "driven. Returns the apps and the computer they run on.",
+        EmptyParams,
         {},
         said=_listed,
         step=("check", "the apps open on your Mac"),
@@ -285,14 +385,8 @@ _SPECS = (
         "pid. With launch, open it when it is installed but not running. Don't use launch for a "
         "web browser: it comes to the front of the user's screen. Returns the app, with its "
         "pid, and whether it was opened.",
-        {
-            "name": _string("The app's name, such as Notes."),
-            "bundle_id": _string(
-                "Its bundle id, such as com.apple.Notes; on Windows, its program's file name, "
-                "such as notepad.exe."
-            ),
-            "launch": _boolean("Open it when it isn't running."),
-        },
+        FindComputerAppParams,
+        {"name": _string(), "bundle_id": _string(), "launch": _boolean()},
         said=_resolved,
         step=("find", "an app on your Mac"),
     ),
@@ -303,6 +397,7 @@ _SPECS = (
         "Accessibility and Screen Recording; Windows asks for neither. Not needed before acting: "
         "an action refused for a missing permission says which. Returns each permission, on or "
         "off.",
+        EmptyParams,
         {},
         said=_permitted,
         step=("check", "what your Mac lets Atlas do"),
@@ -316,7 +411,8 @@ _SPECS = (
         "that snapshot, and read the state again after the app changes (an older snapshot is "
         "refused). A password field's value is never read. Not for what the window looks like "
         "(LookAtComputerApp).",
-        {"pid": _PID, "window": _WINDOW, "menus": _boolean("The menu bar's items too.")},
+        ReadComputerAppStateParams,
+        {"pid": _PID, "window": _WINDOW, "menus": _boolean()},
         ("pid",),
         said=_state,
         step=("read", "an app's window on your Mac"),
@@ -328,11 +424,8 @@ _SPECS = (
         "top-left, is looked at and your question answered with canvas pixel coordinates. The "
         "picture itself never enters the conversation. Not for element ids: ReadComputerAppState "
         "gives those. Returns the answer, the window and its scale.",
-        {
-            "pid": _PID,
-            "window": _WINDOW,
-            "question": _string("What to find out from the picture."),
-        },
+        LookAtComputerAppParams,
+        {"pid": _PID, "window": _WINDOW, "question": _string()},
         ("pid",),
         own=("question",),
         step=("look", "at an app on your Mac"),
@@ -345,7 +438,8 @@ _SPECS = (
         "click presses a button or focuses a field; a right click opens its menu. The clicked "
         "field is where TypeInComputerApp writes next. Not for moving the pointer without clicking "
         "(HoverInComputerApp). Returns how the click was done, not what it changed.",
-        {**_AIM, "pid": _PID, "window": _WINDOW, "button": _BUTTON, "clicks": _integer("1 to 3.")},
+        ClickInComputerAppParams,
+        {**_AIM, "pid": _PID, "window": _WINDOW, "button": _BUTTON, "clicks": _integer()},
         ("pid",),
         changes=True,
         aimed=True,
@@ -358,6 +452,7 @@ _SPECS = (
         "Drag in the app from one canvas point to another, all four coordinates required. A drag "
         "always waits on the user's card, so prefer ScrollInComputerApp to scroll. Returns how it "
         "was done.",
+        DragInComputerAppParams,
         {
             "pid": _PID,
             "window": _WINDOW,
@@ -378,6 +473,7 @@ _SPECS = (
         "Move the app's pointer over an element or a canvas point, to show what hovering shows. "
         "The user's own cursor stays where it is. Not a click: it changes nothing. Returns how "
         "it was done.",
+        HoverInComputerAppParams,
         {**_AIM, "pid": _PID, "window": _WINDOW},
         ("pid",),
         aimed=True,
@@ -390,12 +486,13 @@ _SPECS = (
         "Scroll the area at an element or a canvas point of the app, amount steps (default 3) "
         "of a tenth of its visible size each. Prefer it to dragging a scroll bar, which waits on "
         "the user's card. Returns how it was done.",
+        ScrollInComputerAppParams,
         {
             **_AIM,
             "pid": _PID,
             "window": _WINDOW,
-            "direction": _string("Which way.", "up", "down", "left", "right"),
-            "amount": _integer("1 to 50 steps."),
+            "direction": _string("up", "down", "left", "right"),
+            "amount": _integer(),
         },
         ("pid", "direction"),
         aimed=True,
@@ -412,7 +509,8 @@ _SPECS = (
         "character, is refused, as Windows can't send them to an app in the background: use the "
         "app's menu or button instead. "
         "Returns how the key was sent.",
-        {"pid": _PID, "key": _string("The key, such as return or cmd+f. Required.")},
+        PressKeyInComputerAppParams,
+        {"pid": _PID, "key": _string()},
         ("pid", "key"),
         changes=True,
         said=_acted("Pressed the key"),
@@ -426,7 +524,8 @@ _SPECS = (
         "field first when none is focused. Not for a password field: it is refused and the user "
         "types it. "
         "Returns how the words were typed.",
-        {"pid": _PID, "text": _string("The words, up to 20,000 characters. Required."), **_AIM},
+        TypeInComputerAppParams,
+        {"pid": _PID, "text": _string(), **_AIM},
         ("pid", "text"),
         changes=True,
         said=_acted("Typed"),
@@ -438,13 +537,12 @@ _SPECS = (
         "Replace a settable element's whole value (a field's text, a slider's number) and read "
         "it back; prefer it to typing when the element is settable. Not for an element that "
         "isn't settable: click it and type. Returns how it was set.",
+        SetComputerAppValueParams,
         {
             "pid": _PID,
             "element": _ELEMENT,
             "snapshot": _SNAPSHOT,
-            "value": _Field(
-                (str, int, float), "text or a number", {"description": "The new value."}
-            ),
+            "value": _Field((str, int, float), "text or a number"),
         },
         ("pid", "element", "snapshot", "value"),
         changes=True,
@@ -457,12 +555,8 @@ _SPECS = (
         "Do one of the actions an element lists in ReadComputerAppState, such as AXPress or "
         "AXShowMenu on a Mac, Invoke or Toggle on Windows. Not for an element that lists no "
         "actions: click it with ClickInComputerApp. Returns how it was done.",
-        {
-            "pid": _PID,
-            "element": _ELEMENT,
-            "snapshot": _SNAPSHOT,
-            "action": _string("One of the element's actions."),
-        },
+        PerformComputerAppActionParams,
+        {"pid": _PID, "element": _ELEMENT, "snapshot": _SNAPSHOT, "action": _string()},
         ("pid", "element", "snapshot", "action"),
         changes=True,
         said=_acted("Did the action"),
@@ -473,7 +567,8 @@ _SPECS = (
         "apps.wait",
         "Wait up to three seconds for the app to finish something before acting again; not for "
         "longer waits. Returns only that it waited: look again afterwards.",
-        {"ms": _integer("1 to 3000 milliseconds. Required.")},
+        WaitForComputerAppParams,
+        {"ms": _integer()},
         ("ms",),
         said=_waited,
         within_s=lambda params: _ANSWER_S + params["ms"] / 1000,
@@ -483,14 +578,7 @@ _SPECS = (
 
 
 def _schema(spec: _Spec) -> JsonObject:
-    return {
-        "description": spec.description,
-        "parameters": {
-            "type": "object",
-            "properties": {name: given.schema for name, given in spec.fields.items()},
-            "required": list(spec.required),
-        },
-    }
+    return schema_from_model(spec.description, spec.params)
 
 
 USERS_COMPUTER_INPUT = "acts in an app on the user's own computer"

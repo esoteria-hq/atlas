@@ -13,16 +13,20 @@ REACH_NO_ONE = {
 
 
 def _says(tool: Declaration, words: str) -> bool:
-    return words in (tool.effects.requested_action or str(tool.schema["description"]))
+    return words in (tool.governance.effects.requested_action or str(tool.schema["description"]))
 
 
 def _row_does(tool: Declaration, effect: str) -> bool:
-    return tool.row is not None and tool.row[1] == effect
+    return tool.connector.row is not None and tool.connector.row[1] == effect
 
 
 def test_a_send_on_a_card_of_its_own_says_its_card_sends() -> None:
     sends_on_its_card = tools_where(
-        lambda tool: _row_does(tool, "sends") and tool.effects.makes_card and tool.drafts is None
+        lambda tool: (
+            _row_does(tool, "sends")
+            and tool.governance.effects.makes_card
+            and tool.connector.drafts is None
+        )
     )
     unsaid = sorted(
         sends_on_its_card
@@ -38,7 +42,9 @@ def test_a_send_on_a_card_of_its_own_says_its_card_sends() -> None:
 
 def test_a_direct_send_beside_its_draft_card_says_how_auto_review_holds_it() -> None:
     unsaid = sorted(
-        tools_where(lambda tool: tool.drafts is not None and not _says(tool, SENT_DIRECTLY))
+        tools_where(
+            lambda tool: tool.connector.drafts is not None and not _says(tool, SENT_DIRECTLY)
+        )
     )
     assert unsaid == [], (
         f"{unsaid} send directly beside a draft card: add `action_words.SENT_DIRECTLY` to each "
@@ -50,7 +56,9 @@ def test_an_action_that_spends_on_the_users_tools_says_what_it_may_spend() -> No
     unsaid = sorted(
         tools_where(
             lambda tool: (
-                _row_does(tool, "spends") and tool.spends_credits and not _says(tool, USES_CREDITS)
+                _row_does(tool, "spends")
+                and tool.governance.spends_credits
+                and not _says(tool, USES_CREDITS)
             )
         )
     )

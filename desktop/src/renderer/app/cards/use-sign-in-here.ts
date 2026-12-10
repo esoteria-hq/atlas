@@ -12,14 +12,14 @@ import {
 } from "../../api/connectors";
 import { MAIL_ACCOUNT_KEY } from "../../api/mail";
 import { useAccountView } from "../../api/plan";
-import { useSources } from "../../api/sources";
+import { useConnectorsApi } from "../../api/engine-connectors";
 import { toast } from "../../components/toast";
 import { loginHint } from "../../lib/login-hint";
 import { useSignInWait } from "../connectors/ConsentSheet";
 import { noticeOf } from "../connectors/data-notice";
 
 export function useSignInHere(connector: string, name: string) {
-  const sources = useSources();
+  const connectorsApi = useConnectorsApi();
   const queries = useQueryClient();
   const connectors = useConnectors();
   const account = useAccountView().data;
@@ -37,7 +37,8 @@ export function useSignInHere(connector: string, name: string) {
   const notice = tile && noticeOf(tile) ? tile : null;
   const go = (to: Connector) =>
     wait(
-      (signal) => sources.signInTo(to.id, signal, undefined, loginHint({ connector, account })),
+      (signal) =>
+        connectorsApi.signInTo(to.id, signal, undefined, loginHint({ connector, account })),
       reread,
       (gaveUp, error) => {
         reread();

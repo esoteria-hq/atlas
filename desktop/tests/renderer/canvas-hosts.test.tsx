@@ -36,6 +36,7 @@ const FILE: OpenFile = {
   name: "Q4.canvas.tsx",
   kind: "canvas",
   at: "2026-11-12T00:00:00Z",
+  meta: {},
 };
 
 it("on Make's piece offers Point at a part, and hands Make the pick and the reply once each", () => {

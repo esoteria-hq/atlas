@@ -56,8 +56,8 @@ export function RailButton({
   here: boolean;
   folded: boolean;
   onAhead?: () => void;
-  needs?: number;
-  badge?: Badge;
+  needs?: number | undefined;
+  badge?: Badge | undefined;
   stopped?: boolean;
   end?: ReactNode;
   children: ReactNode;

@@ -66,7 +66,7 @@ def test_save_to_drafts_on_the_card_puts_it_in_the_mailbox_and_settles_the_card(
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Draft Priya the Q1 pricing.")
     card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
-    assert card["email"]["mailbox"] == "Gmail"
+    assert card["body"]["email"]["mailbox"] == "Gmail"
 
     saved = rpc.call(
         "approval.decide", {"approval_id": card["id"], "decision": "save_draft", "edits": edits}
@@ -83,7 +83,7 @@ def test_save_to_drafts_on_the_card_puts_it_in_the_mailbox_and_settles_the_card(
             bodies.append(payload.decode())
     assert edits.get("body", "Thursday?") in "\n".join(bodies)
     assert saved["card"]["status"] == "dismissed"
-    assert saved["card"]["problem"] == "Saved to your Gmail Drafts."
+    assert saved["card"]["lifecycle"]["problem"] == "Saved to your Gmail Drafts."
     assert fake_google.sent(ACCOUNT) == []
 
 
@@ -97,14 +97,14 @@ def test_a_draft_saved_to_outlook_says_outlook(
     session = rpc.call("session.create")["session_id"]
     events = rpc.submit(session, "Draft Priya the Q1 pricing from my Outlook.")
     card = next(e for e in events if e["type"] == "approval.request")["payload"]["card"]
-    assert card["email"]["mailbox"] == "Outlook"
+    assert card["body"]["email"]["mailbox"] == "Outlook"
 
     saved = rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
 
     assert [draft.body["subject"] for draft in fake_microsoft.mailbox(outlook).saved] == [
         "Q1 pricing"
     ]
-    assert saved["card"]["problem"] == "Saved to your Outlook Drafts."
+    assert saved["card"]["lifecycle"]["problem"] == "Saved to your Outlook Drafts."
     assert saved["card"]["outcome"]["state"] == "saved"
     assert saved["card"]["outcome"]["reason"] == {"kind": "saved_to_drafts", "mailbox": "Outlook"}
     assert saved["card"]["outcome"]["detail"] == "In your Outlook Drafts."
@@ -142,7 +142,7 @@ def test_a_restart_during_a_mailbox_save_keeps_it_unknown_without_sending(
                 if c["id"] == card["id"]
             ]
             assert unknown["status"] == "unknown"
-            assert "Check your mailbox's Drafts" in unknown["problem"]
+            assert "Check your mailbox's Drafts" in unknown["lifecycle"]["problem"]
             with pytest.raises(RpcError):
                 other.call("approval.decide", {"approval_id": card["id"], "decision": "approve"})
     finally:
@@ -180,7 +180,7 @@ def test_a_refused_save_can_be_retried_but_an_uncertain_save_cannot(
     assert result["card"]["status"] == ("unknown" if uncertain else "pending")
     monkeypatch.setattr(mail, "save_draft", save)
     if uncertain:
-        assert "Check your mailbox's Drafts" in result["card"]["problem"]
+        assert "Check your mailbox's Drafts" in result["card"]["lifecycle"]["problem"]
         with pytest.raises(RpcError):
             rpc.call("approval.decide", {"approval_id": card["id"], "decision": "save_draft"})
         with pytest.raises(RpcError):
@@ -317,7 +317,7 @@ def test_saving_a_brought_back_card_after_the_user_edited_gmail_draft_leaves_the
     )
 
     assert resaved["card"]["status"] == "pending"
-    assert "changed" in resaved["card"]["problem"]
+    assert "changed" in resaved["card"]["lifecycle"]["problem"]
     [draft] = fake_google.drafts(ACCOUNT)
     assert draft.body() == "My own wording.\n"
 
@@ -414,7 +414,7 @@ def test_a_restart_during_a_send_of_a_brought_back_saved_card_does_not_claim_not
                 if c["id"] == card["id"]
             ]
             assert unknown["status"] == "unknown"
-            assert "Nothing was sent." not in (unknown["problem"] or "")
+            assert "Nothing was sent." not in (unknown["lifecycle"]["problem"] or "")
             assert unknown["outcome"]["state"] == "cant_tell"
             assert unknown["outcome"]["reason"] is None
     finally:

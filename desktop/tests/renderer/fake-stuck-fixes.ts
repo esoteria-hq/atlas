@@ -6,6 +6,7 @@ import {
   type ConnectionView,
   type ExecutionCard,
   type KeyProvider,
+  type StuckFix,
 } from "../../src/contract/generated";
 import type { FakeEngine } from "./fake-engine";
 
@@ -62,10 +63,10 @@ export class FakeStuckFixes {
    * work on, and a chat's waiting Connect card for it settles as connected. */
   recover(): void {
     for (const work of this.engine.executions.values()) {
-      if (work.stuck_fix !== "connect" || !work.stuck_connector) continue;
-      const before = this.connectedBefore.get(work.id) ?? this.connectedNow(work.stuck_connector);
+      if (work.stuck?.fix !== "connect" || !work.stuck.connector) continue;
+      const before = this.connectedBefore.get(work.id) ?? this.connectedNow(work.stuck.connector);
       this.connectedBefore.set(work.id, before);
-      const since = [...this.connectedNow(work.stuck_connector)].some((id) => !before.has(id));
+      const since = [...this.connectedNow(work.stuck.connector)].some((id) => !before.has(id));
       if (since) this.carriedOn(work);
     }
     for (const card of this.connectCards) {
@@ -107,15 +108,15 @@ export class FakeStuckFixes {
   }
 
   private carriedOn(work: ExecutionCard): void {
-    Object.assign(work, { stuck_reason: null, stuck_fix: null, stuck_connector: null });
+    work.stuck = null;
     work.needs_you = false;
     work.task.status = "running";
     work.task.wait_reason = null;
   }
 
-  private stuckWith(fix: ExecutionCard["stuck_fix"], matches: (work: ExecutionCard) => boolean) {
+  private stuckWith(fix: StuckFix, matches: (work: ExecutionCard) => boolean) {
     return [...this.engine.executions.values()].find(
-      (work) => work.stuck_reason && work.stuck_fix === fix && matches(work),
+      (work) => work.stuck?.fix === fix && matches(work),
     );
   }
 
@@ -174,7 +175,7 @@ export class FakeStuckFixes {
       },
       "task.stop": (params, exchange) => {
         const work = this.engine.executions.get(params.task_id);
-        if (work) Object.assign(work, { stuck_reason: null, stuck_fix: null, needs_you: false });
+        if (work) Object.assign(work, { stuck: null, needs_you: false });
         base["task.stop"](params, exchange);
       },
       "screen.hand_back": (params, exchange) => {

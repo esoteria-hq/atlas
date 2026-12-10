@@ -12,13 +12,16 @@ const SECOND_EMAIL: ApprovalCard = {
   id: "card-email-2",
   session_id: "session-8",
   summary: "Email to priya@acme.com: Q3 rollout",
-  email: {
-    to: ["priya@acme.com"],
-    cc: [],
-    bcc: [],
-    subject: "Q3 rollout",
-    body: "Hi Priya,\n\nReady to roll out Thursday.",
-    thread_id: "t-rollout",
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["priya@acme.com"],
+      cc: [],
+      bcc: [],
+      subject: "Q3 rollout",
+      body: "Hi Priya,\n\nReady to roll out Thursday.",
+      thread_id: "t-rollout",
+    },
   },
   proposed_at: NOW - 300,
 };
@@ -29,8 +32,7 @@ it("steps through queued items with the header stepper and filters with tabs", a
   engine.cards.set(EMAIL.id, structuredClone(EMAIL));
   atlasWork(engine, "work-linear", {
     title: "Atlas stopped watching Linear",
-    stuck_reason: "Linear sync timed out.",
-    stuck_fix: "try_again",
+    stuck: { fix: "try_again", reason: "Linear sync timed out." },
     needs_you: true,
     scheduled_at: NOW + 60,
   });

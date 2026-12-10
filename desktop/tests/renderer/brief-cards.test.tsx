@@ -99,8 +99,7 @@ function briefSays(engine: FakeEngine, says: Partial<ExecutionCard>) {
   morningBrief(engine);
   Object.assign(engine.executions.get("brief-task") ?? {}, {
     needs_you: true,
-    stuck_reason: "Atlas couldn't read your calendar.",
-    stuck_fix: "try_again",
+    stuck: { fix: "try_again", reason: "Atlas couldn't read your calendar." },
   });
   const work = engine.executions.get("brief-task");
   if (!work) throw new Error("Expected the brief's work");

@@ -136,4 +136,4 @@ def test_a_file_brought_over_goes_back_to_the_mac_over_the_original(
     assert write["params"]["path"] == PATH
     assert write["params"]["replace"] is True
     assert base64.b64decode(write["params"]["data"]) == b"the one-pager"
-    assert "went to the Trash" in json.loads(done["action_result"])["message"]
+    assert "went to the Trash" in json.loads(done["body"]["action_result"])["message"]

@@ -8,17 +8,21 @@ import { KeySheet, type KeySheetProps } from "../../src/renderer/app/settings/ke
 
 const KEY = "sk-proj-a1b2c3d4e5f6";
 
-function open(overrides: Partial<KeySheetProps> = {}) {
+function open(
+  overrides: Omit<Partial<KeySheetProps>, "keysAt"> & { keysAt?: string | undefined } = {},
+) {
+  const { keysAt, ...rest } = overrides;
+  const resolvedKeysAt = "keysAt" in overrides ? keysAt : "https://platform.openai.com/api-keys";
   const props: KeySheetProps = {
     provider: "OpenAI",
     does: "Atlas sends what you say to OpenAI, which bills your account.",
-    keysAt: "https://platform.openai.com/api-keys",
+    ...(resolvedKeysAt !== undefined ? { keysAt: resolvedKeysAt } : {}),
     saved: false,
     onSave: vi.fn(() => Promise.resolve({ works: true, said: "OpenAI took your key." })),
     onTest: vi.fn(() => Promise.resolve({ works: true, said: "Your key works." })),
     onRemove: vi.fn(() => Promise.resolve()),
     onClose: vi.fn(),
-    ...overrides,
+    ...rest,
   };
   const user = userEvent.setup();
   render(<KeySheet {...props} />);

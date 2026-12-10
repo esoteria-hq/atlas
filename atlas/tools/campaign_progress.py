@@ -3,8 +3,16 @@
 import json
 from dataclasses import asdict
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from atlas.store import campaign_progress, campaigns
-from atlas.tools.registry import JsonObject, ToolContext, register, tool_error
+from atlas.tools.registry import (
+    JsonObject,
+    ToolContext,
+    register,
+    schema_from_model,
+    tool_error,
+)
 
 
 def progress(args: JsonObject, context: ToolContext) -> str:
@@ -36,10 +44,27 @@ def progress(args: JsonObject, context: ToolContext) -> str:
         return tool_error(str(error))
 
 
+class ReadCampaignParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    campaign_id: str = Field(description="Required. The campaign's id.")
+    offset: int | None = Field(
+        default=None,
+        ge=0,
+        description="The first person to show; default 0.",
+    )
+    limit: int | None = Field(
+        default=None,
+        ge=1,
+        le=50,
+        description="How many people, up to 50.",
+    )
+
+
 register(
     "ReadCampaign",
-    {
-        "description": "Read one campaign's current plan and each person's "
+    schema_from_model(
+        "Read one campaign's current plan and each person's "
         "outstanding requirements. "
         "Reuse completed sourced results; do not repeat email/verification/research merely because "
         "another step is missing. Email presence never establishes "
@@ -47,29 +72,8 @@ register(
         "by itself proves fit. Current global and campaign exclusions and requested count apply. "
         "Not for past campaigns' outcomes (SearchCampaignOutcomes). Returns the campaign, a page "
         "of its people each with what they still need, and next_offset.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "campaign_id": {
-                    "type": "string",
-                    "description": "Required. The campaign's id.",
-                },
-                "offset": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "The first person to show; default 0.",
-                },
-                "limit": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 50,
-                    "description": "How many people, up to 50.",
-                },
-            },
-            "required": ["campaign_id"],
-            "additionalProperties": False,
-        },
-    },
+        ReadCampaignParams,
+    ),
     progress,
     namespace="atlas",
     step=("check", "campaign progress"),

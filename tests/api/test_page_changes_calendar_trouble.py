@@ -136,10 +136,13 @@ def test_a_read_losing_connection_refreshes_existing_failed_card_words(
         if not named:
             return False
         shown = next(item for item in rpc.call("approval.list")["cards"] if item["id"] == card.id)
-        return shown["stopped_on"] == expected
+        return shown["lifecycle"]["stopped_on"] == expected
 
     assert until(lambda: updated("Atlas can't email priya@acme.com until Google is back."))
     stored = next(item for item in rpc.call("approval.list")["cards"] if item["id"] == card.id)
-    assert stored["stopped_on"] == "Atlas can't email priya@acme.com until Google is back."
+    assert (
+        stored["lifecycle"]["stopped_on"]
+        == "Atlas can't email priya@acme.com until Google is back."
+    )
     connect_google(rpc, browser, fake_google, "user@example.com")
     assert until(lambda: updated("This email didn't go, and nothing was sent."))

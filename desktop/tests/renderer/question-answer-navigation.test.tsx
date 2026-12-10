@@ -41,6 +41,7 @@ async function waitingQuestion() {
     followups: [],
     discussion: [],
     category: "answer",
+    disposition: { kind: "active" },
   });
   const question: TaskQuestionsResult = {
     question_id: "price-v1",

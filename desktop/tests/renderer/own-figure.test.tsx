@@ -2,6 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalCard, Book, Worth } from "../../src/contract/generated";
+import { titleOf } from "../../src/renderer/app/approvals/card-view-parts";
 import { $heard, $target } from "../../src/renderer/store/voice";
 import { FakeEngine } from "./fake-engine";
 import { FakeKeys } from "./fake-keys";
@@ -27,30 +28,19 @@ const EMAIL: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Email to priya@acme.com: Pilot",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: {
-    to: ["priya@acme.com"],
-    cc: [],
-    bcc: [],
-    subject: "Pilot",
-    body: "Hi Priya,\n\nThe pilot plan is attached.\n\nRowan",
-    thread_id: null,
+  body: {
+    kind: "email.send",
+    email: {
+      to: ["priya@acme.com"],
+      cc: [],
+      bcc: [],
+      subject: "Pilot",
+      body: "Hi Priya,\n\nThe pilot plan is attached.\n\nRowan",
+      thread_id: null,
+    },
   },
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  spend: null,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
-  browser: null,
-  finance: null,
-  purchase: null,
   value: PILOT,
   proposed_at: NOW,
   click_only: false,
@@ -70,9 +60,9 @@ const LUNCH: ApprovalCard = {
 async function approvalsWith(cards: ApprovalCard[], keys?: FakeKeys) {
   const engine = new FakeEngine();
   for (const card of cards) engine.cards.set(card.id, structuredClone(card));
-  const page = await openMainWindow({ engine, keys });
+  const page = await openMainWindow({ engine, ...(keys !== undefined ? { keys } : {}) });
   await railTo(page.user, /^Needs you/);
-  await screen.findByRole("region", { name: cards[0]?.summary });
+  await screen.findByRole("region", cards[0] ? { name: titleOf(cards[0]) } : undefined);
   const say = (
     words: string,
     amount: number,
@@ -179,7 +169,24 @@ describe("the rep's own figure", () => {
       ...LUNCH,
       kind: "finance.buy",
       summary: "Buy SaaStr Annual 2027 ticket",
-      email: null,
+      body: {
+        kind: "finance.buy",
+        purchase: {
+          provider: "link",
+          app: "Link",
+          item: "SaaStr Annual 2027 ticket",
+          merchant: "SaaStr",
+          site: "https://saastr.example",
+          amount: { amount_minor: 39900, currency: "USD", display: "$399.00" },
+          lines: [{ label: "1 x SaaStr Annual 2027 ticket", value: "$399.00" }],
+          card: "Visa ending 4242",
+          pay_with: ["Visa ending 4242"],
+          status: "Waiting for you in Link",
+          test: false,
+          outcome: null,
+          confirmation: null,
+        },
+      },
       charge: { shop: "SaaStr", amount: "$399.00", method: "Visa ending 4242" },
     };
     const { engine, speak } = await approvalsWith([purchase]);
@@ -199,20 +206,22 @@ describe("the rep's own figure", () => {
     const spend: ApprovalCard = {
       ...LUNCH,
       kind: "credits.spend",
-      email: null,
-      spend: {
-        app: "Apollo",
-        action: "Get work emails",
-        prospect_list: "Sustainability heads",
-        count: 200,
-        most: 200,
-        unit: "people",
-        credits_each: 1,
-        estimated_credits: 200,
-        balance: 1250,
-        left_out: 0,
-        warnings: [],
-        outcome: null,
+      body: {
+        kind: "credits.spend",
+        spend: {
+          app: "Apollo",
+          action: "Get work emails",
+          prospect_list: "Sustainability heads",
+          count: 200,
+          most: 200,
+          unit: "people",
+          credits_each: 1,
+          estimated_credits: 200,
+          balance: 1250,
+          left_out: 0,
+          warnings: [],
+          outcome: null,
+        },
       },
       value: null,
       click_only: true,

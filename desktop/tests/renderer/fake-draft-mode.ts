@@ -23,7 +23,7 @@ export class FakeDraftModes {
     edits: Partial<Record<"to" | "cc" | "bcc", string[] | null>>,
   ): ApprovalSendRuleResult {
     if (card.draft_mode !== "draft" || !card.draft_rule) return { rule: null };
-    const email = card.email;
+    const email = card.body.kind === "email.send" ? card.body.email : null;
     if (!email) return { rule: card.draft_rule };
     const reached = (["to", "cc", "bcc"] as const).flatMap((field) => edits[field] ?? email[field]);
     if (reached.length === 0) return { rule: null, why_not: "no one to name" };

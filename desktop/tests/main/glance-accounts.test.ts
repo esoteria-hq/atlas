@@ -1,7 +1,7 @@
 // The user's connected accounts as Glances follow them on Compose's connection.
 import { describe, expect, it } from "vitest";
 import type { ConnectionListResult, ConnectionView } from "../../src/contract/generated";
-import type { ConnectionState } from "../../src/shared/engine-client";
+import type { SocketConnectionState } from "../../src/shared/engine-client";
 import {
   type AccountsLine,
   followConnectedAccounts,
@@ -24,9 +24,9 @@ const account = (provider: ConnectionView["provider"], address: string): Connect
 });
 
 class FakeLine implements AccountsLine {
-  state: ConnectionState = "connecting";
+  state: SocketConnectionState = "connecting";
   asked: { answer(result: ConnectionListResult): void; fail(): void }[] = [];
-  private readonly states = new Set<(state: ConnectionState) => void>();
+  private readonly states = new Set<(state: SocketConnectionState) => void>();
   private readonly changes = new Set<() => void>();
 
   request(): Promise<ConnectionListResult> {
@@ -38,7 +38,7 @@ class FakeLine implements AccountsLine {
     );
   }
 
-  onState(listener: (state: ConnectionState) => void): () => void {
+  onState(listener: (state: SocketConnectionState) => void): () => void {
     this.states.add(listener);
     return () => this.states.delete(listener);
   }

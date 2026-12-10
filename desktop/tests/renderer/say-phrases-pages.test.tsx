@@ -70,8 +70,7 @@ describe("the doors Home prints under its ask box", () => {
       {
         title: "Main still red",
         needs_you: true,
-        stuck_reason: "Atlas couldn't read why main is failing.",
-        stuck_fix: "try_again",
+        stuck: { fix: "try_again", reason: "Atlas couldn't read why main is failing." },
       },
       { status: "waiting", wait_reason: "try-again" },
     );
@@ -298,7 +297,7 @@ describe("a phrase said on Connectors", () => {
     const stopped = {
       ...GOOGLE,
       status: "need" as const,
-      note: "stopped accepting Atlas's sign-in",
+      issue: { note: "stopped accepting Atlas's sign-in" },
     };
     const { say } = await openConnectors(new FakeConnectors([stopped, GONG], SHELVES));
     await screen.findByRole("button", { name: "Reconnect Google" });

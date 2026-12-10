@@ -66,9 +66,19 @@ const UPDATED: UpdateState = {
   latest: null,
   available: false,
   tooOld: false,
+  tooOldBecause: null,
   checks: false,
   canUpdate: false,
   phase: "idle",
+  channel: "stable",
+  progress: null,
+  error: null,
+  minVersion: null,
+  currentBuild: null,
+  targetBuild: null,
+  latestNotes: null,
+  currentNotes: null,
+  justUpdated: false,
 };
 
 /** What needs the rep's own computer: it isn't here, or does nothing. */

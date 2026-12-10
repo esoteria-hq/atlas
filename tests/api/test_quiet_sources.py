@@ -289,11 +289,13 @@ def test_an_hour_without_reading_gmail_is_one_stuck_card_until_a_read_succeeds(
     clock.now += timedelta(seconds=180)
     [card] = until(lambda: stuck(rpc))
     assert card["title"] == "Atlas stopped watching Gmail"
-    assert card["stuck_need"] == (
+    assert card["stuck"]["need"] == (
         "Press Try again so Atlas reads Gmail now: it hasn't managed to for over an hour."
     )
-    assert card["stuck_reason"].startswith(f"{MAILBOX}: Atlas hasn't read Gmail for over an hour")
-    assert card["stuck_reason"].endswith("Atlas keeps trying; Try again reads it now.")
+    assert card["stuck"]["reason"].startswith(
+        f"{MAILBOX}: Atlas hasn't read Gmail for over an hour"
+    )
+    assert card["stuck"]["reason"].endswith("Atlas keeps trying; Try again reads it now.")
     gmail = next(h for h in rpc.call("source.list")["connections"] if h["product"] == "Gmail")
     assert gmail["state"] == "interrupted"
     assert notifications_of(card["id"]) == 1

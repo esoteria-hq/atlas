@@ -60,7 +60,7 @@ def _stuck_run(rpc: Rpc, fake_openai: FakeOpenAI, fix: str, **more: str) -> Json
     fake_openai.reply("Stuck until you help.")
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
     card = wait_for_card(rpc, task_id, "waiting")
-    assert card["stuck_fix"] == fix
+    assert card["stuck"]["fix"] == fix
     assert card["task"]["wait_reason"] == "blocked"
     return card
 
@@ -98,7 +98,7 @@ def test_hand_back_after_take_over_carries_the_stuck_work_on(
     rpc.call("screen.take_over", {"session_id": session})
     rpc.call("screen.hand_back", {"session_id": session, "continue_session": True})
     done = wait_for_card(rpc, card["id"], "completed")
-    assert done["stuck_reason"] is None
+    assert done["stuck"] is None
     assert _said_to_the_model(fake_openai, HANDED_BACK)
 
 
@@ -106,11 +106,11 @@ def test_connecting_the_connector_a_stuck_card_names_carries_its_work_on_by_itse
     rpc: Rpc, browser: TestClient, fake_openai: FakeOpenAI, fake_hubspot: FakeHubSpot
 ) -> None:
     card = _stuck_run(rpc, fake_openai, "connect", connector="hubspot")
-    assert card["stuck_connector"] == "hubspot"
+    assert card["stuck"]["connector"] == "hubspot"
     fake_openai.reply("Read the deals in HubSpot and finished the review.")
     _hubspot_connected(rpc, browser, fake_openai, fake_hubspot)
     done = wait_for_card(rpc, card["id"], "completed")
-    assert done["stuck_reason"] is None
+    assert done["stuck"] is None
     assert _said_to_the_model(fake_openai, "I connected HubSpot: carry on.")
 
 
@@ -143,13 +143,13 @@ def test_try_again_carries_work_on_past_a_send_no_one_can_tell_went_and_never_re
     rpc.call("approval.decide", {"approval_id": draft["id"], "decision": "approve"})
     owner = cards[0]["id"]
     deadline = time.monotonic() + HANG_GUARD
-    while not rpc.call("execution.get", {"task_id": owner})["card"]["stuck_reason"]:
+    while not rpc.call("execution.get", {"task_id": owner})["card"]["stuck"]:
         assert time.monotonic() < deadline
         time.sleep(0.02)
     fake_openai.reply("Atlas can't tell whether the follow-up went: check your Sent folder.")
     assert rpc.call("task.continue", {"task_id": owner})["accepted"] is True
     done = wait_for_card(rpc, owner, "completed")
-    assert done["stuck_reason"] is None
+    assert done["stuck"] is None
     [review] = done["reviews"]
     assert review["status"] == "unknown"
     assert _said_to_the_model(fake_openai, STILL_UNKNOWN.split(". ")[1].split(",")[0])
@@ -168,11 +168,11 @@ def test_try_again_on_a_failing_jobs_card_runs_the_job_on_the_next_look(
             reason="Atlas has failed at reading your inbox for a day.",
             now=now,
         )
-    assert rpc.call("execution.get", {"task_id": card})["card"]["stuck_fix"] == "try_again"
+    assert rpc.call("execution.get", {"task_id": card})["card"]["stuck"]["fix"] == "try_again"
     assert rpc.call("task.continue", {"task_id": card})["accepted"] is True
     with closing(connect()) as database:
         assert jobs.find_job(database, "rolodex.read").next_run_at <= now
-    assert rpc.call("execution.get", {"task_id": card})["card"]["stuck_reason"]
+    assert rpc.call("execution.get", {"task_id": card})["card"]["stuck"] is not None
 
 
 def test_stop_on_a_card_with_no_run_of_its_own_takes_it_off_until_its_thing_goes_well(
@@ -194,15 +194,15 @@ def test_stop_on_a_card_with_no_run_of_its_own_takes_it_off_until_its_thing_goes
     card = raised()
     assert rpc.call("task.stop", {"task_id": card})["accepted"] is True
     stopped = rpc.call("execution.get", {"task_id": card})["card"]
-    assert (stopped["stuck_reason"], stopped["needs_you"]) == (None, False)
+    assert (stopped["stuck"], stopped["needs_you"]) == (None, False)
     assert rpc.call("notification.claim", {"device_id": "mac"})["notifications"] == []
     assert raised() == card
-    assert rpc.call("execution.get", {"task_id": card})["card"]["stuck_reason"] is None
+    assert rpc.call("execution.get", {"task_id": card})["card"]["stuck"] is None
     with closing(connect()) as database:
         stuck_cards.release(database, key)
     again = raised()
     assert again != card
-    assert rpc.call("execution.get", {"task_id": again})["card"]["stuck_reason"] == words
+    assert rpc.call("execution.get", {"task_id": again})["card"]["stuck"]["reason"] == words
 
 
 def test_try_again_on_a_promise_card_from_before_the_pages_lets_it_go(
@@ -235,7 +235,7 @@ def test_try_again_on_an_open_items_card_runs_atlas_on_it(
     fake_openai.reply("The Acme contract is still unsigned; Atlas keeps following it.")
     assert rpc.call("task.continue", {"task_id": card})["accepted"] is True
     done = wait_for_card(rpc, card, "completed")
-    assert done["stuck_reason"] is None
+    assert done["stuck"] is None
     assert _said_to_the_model(fake_openai, "its deadline passed")
 
 
@@ -249,7 +249,7 @@ def test_connect_is_refused_for_an_app_already_connected_so_atlas_picks_try_agai
     card = _stuck_run(rpc, fake_openai, "try_again")
     [refused] = refusals(fake_openai)
     assert "HubSpot is already connected" in refused
-    assert card["stuck_connector"] is None
+    assert "connector" not in card["stuck"]
 
 
 def test_a_card_stuck_for_an_app_already_working_when_checked_carries_on(
@@ -264,7 +264,7 @@ def test_a_card_stuck_for_an_app_already_working_when_checked_carries_on(
             (card["id"],),
         )
     done = wait_for_card(rpc, card["id"], "completed")
-    assert done["stuck_reason"] is None
+    assert done["stuck"] is None
     assert _said_to_the_model(fake_openai, "I connected HubSpot: carry on.")
 
 
@@ -293,16 +293,17 @@ def test_connecting_keeps_the_card_stuck_and_says_why_when_its_work_cant_carry_o
             )
     _hubspot_connected(rpc, browser, fake_openai, fake_hubspot)
     deadline = time.monotonic() + HANG_GUARD
-    while (seen := rpc.call("execution.get", {"task_id": card["id"]})["card"])[
-        "stuck_fix"
-    ] != "try_again":
-        assert seen["stuck_reason"], seen
+    while not (
+        (seen := rpc.call("execution.get", {"task_id": card["id"]})["card"])["stuck"]
+        and seen["stuck"]["fix"] == "try_again"
+    ):
+        assert seen["stuck"], seen
         assert time.monotonic() < deadline, seen
         time.sleep(0.02)
-    assert "HubSpot is connected" in seen["stuck_reason"]
+    assert "HubSpot is connected" in seen["stuck"]["reason"]
     fake_openai.reply("Finished the review with HubSpot.", when=in_task(card["id"]))
     assert rpc.call("task.continue", {"task_id": card["id"]})["accepted"] is True
-    assert wait_for_card(rpc, card["id"], "completed")["stuck_reason"] is None
+    assert wait_for_card(rpc, card["id"], "completed")["stuck"] is None
 
 
 def test_once_the_rep_stops_a_stuck_card_its_words_never_come_back_as_a_result(
@@ -312,7 +313,7 @@ def test_once_the_rep_stops_a_stuck_card_its_words_never_come_back_as_a_result(
     assert card["communication"] == "Atlas couldn't finish the review."
     rpc.call("task.stop", {"task_id": card["id"]})
     after = rpc.call("execution.get", {"task_id": card["id"]})["card"]
-    assert (after["stuck_reason"], after["task"]["status"]) == (None, "stopped")
+    assert (after["stuck"], after["task"]["status"]) == (None, "stopped")
     assert after["communication"] is None
 
 
@@ -353,7 +354,7 @@ def test_every_engine_made_stuck_card_takes_its_try_again(
     make_open_item_check(routine["id"])
     fake_openai.fail(400, "invalid_request_error")
     failed = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    assert wait_for_card(rpc, failed, "failed")["stuck_fix"] == "try_again"
+    assert wait_for_card(rpc, failed, "failed")["stuck"]["fix"] == "try_again"
     fake_openai.reply("Reviewed the pipeline this time.")
     assert rpc.call("task.continue", {"task_id": failed})["accepted"] is True
     wait_for_card(rpc, failed, "completed")
@@ -372,7 +373,7 @@ def test_every_engine_made_stuck_card_takes_its_try_again(
     fake_openai.reply("Followed the outcome again.")
     for card in cards:
         seen = rpc.call("execution.get", {"task_id": card})["card"]
-        assert (seen["stuck_fix"], seen["origin"]["kind"]) == ("try_again", "follow")
+        assert (seen["stuck"]["fix"], seen["origin"]["kind"]) == ("try_again", "follow")
         assert rpc.call("task.continue", {"task_id": card})["accepted"] is True, card
 
 
@@ -382,7 +383,7 @@ def test_stopping_its_routine_ends_a_stuck_card_as_a_result_no_fix_carries_on(
     card = _stuck_run(rpc, fake_openai, "try_again")
     rpc.call("routine.stop", {"routine_id": card["routine_id"]})
     after = rpc.call("execution.get", {"task_id": card["id"]})["card"]
-    assert (after["stuck_reason"], after["stuck_fix"], after["needs_you"]) == (None, None, False)
+    assert (after["stuck"], after["needs_you"]) == (None, False)
     assert after["communication"].startswith(
         "This work ended before it finished. Its routine was stopped."
     )
@@ -408,10 +409,10 @@ def test_stopping_its_routine_ends_the_stuck_card_of_a_run_that_failed(
     make_open_item_check(routine["id"])
     fake_openai.fail(400, "invalid_request_error")
     failed = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
-    assert wait_for_card(rpc, failed, "failed")["stuck_fix"] == "try_again"
+    assert wait_for_card(rpc, failed, "failed")["stuck"]["fix"] == "try_again"
     rpc.call("routine.stop", {"routine_id": routine["id"]})
     after = rpc.call("execution.get", {"task_id": failed})["card"]
-    assert (after["stuck_reason"], after["needs_you"]) == (None, False)
+    assert (after["stuck"], after["needs_you"]) == (None, False)
     assert "ended before it finished" in after["communication"]
     assert rpc.call("notification.claim", {"device_id": "mac"})["notifications"] == []
     assert rpc.call("task.continue", {"task_id": failed})["accepted"] is False
@@ -434,11 +435,11 @@ def test_an_open_item_checks_run_stuck_for_a_connector_carries_on_once_it_is_con
     )
     task_id = rpc.call("routine.run", {"routine_id": routine["id"]})["task_id"]
     card = wait_for_card(rpc, task_id, "waiting")
-    assert (card["origin"]["kind"], card["stuck_fix"]) == ("check", "connect")
+    assert (card["origin"]["kind"], card["stuck"]["fix"]) == ("check", "connect")
     fake_openai.reply("Read the deals in HubSpot and finished the review.")
     _hubspot_connected(rpc, browser, fake_openai, fake_hubspot)
     done = wait_for_card(rpc, task_id, "completed")
-    assert done["stuck_reason"] is None
+    assert done["stuck"] is None
 
 
 def test_stopping_an_open_item_checks_stuck_run_holds_back_no_card_of_its_own(
@@ -498,4 +499,4 @@ def test_with_no_fix_that_would_help_the_work_goes_out_as_a_result_not_a_try_aga
     for refused in (unavailable, no_fix):
         assert "as a result, with no stuck_reason" in refused
     assert "or none" not in unavailable
-    assert card["stuck_fix"] is None
+    assert card["stuck"] is None

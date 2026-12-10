@@ -5,10 +5,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { FinancialView } from "../../../contract/generated";
 import { useDismissedCards } from "../../api/executions";
+import { useTrailApi } from "../../api/engine-trail";
 import { useFile } from "../../api/files";
 import { benefitsBehind, financialTally, realizedBasis, useFinancial } from "../../api/financial";
-import { useSources } from "../../api/sources";
-import { type TrailRecord, useTrail } from "../../api/trail";
+import { useFilesApi } from "../../api/published-files";
+import { type TrailEntry, useTrail } from "../../api/trail";
 import { bookWords, hasMoney, type Tally, useTally } from "../../api/worth";
 import { BookMark } from "../../components/book-mark";
 import { Icon } from "../../components/icon";
@@ -54,7 +55,7 @@ export function TrailPage() {
   const tab: TrailTab = isTrailTab(named) ? named : "all";
   const openFile = fileOnTrail(nav.id);
   useTrailCrumbs(openFile);
-  const sources = useSources();
+  const files = useFilesApi();
   const opened = useFile(openFile);
   const picture = opened.data?.kind === "image" ? opened.data : null;
   const fileBeside = openFile !== null && !opened.isPending && !picture ? openFile : null;
@@ -145,9 +146,9 @@ export function TrailPage() {
                 isOpen={(record) =>
                   record.id === asked ||
                   record.id === receipt ||
-                  (record.link?.to === "file" && record.link.id === openFile)
+                  (record.display?.link?.to === "file" && record.display.link.id === openFile)
                 }
-                canOpen={(record) => hasReceipt(record) || links.leads(record.link)}
+                canOpen={(record) => hasReceipt(record) || links.leads(record.display?.link)}
                 onOpen={open}
                 onCloseRun={closeRun}
                 inView={asked}
@@ -175,11 +176,7 @@ export function TrailPage() {
           </div>
           {fileBeside && <Beside id={fileBeside} onClose={closeFile} />}
           {picture && (
-            <PictureViewer
-              pictures={[viewedPicture(sources, picture)]}
-              at={0}
-              onClose={closeFile}
-            />
+            <PictureViewer pictures={[viewedPicture(files, picture)]} at={0} onClose={closeFile} />
           )}
           {!openFile && receiptOf && (
             <div
@@ -212,13 +209,13 @@ function useTrailRead(find: string, offline: boolean) {
     first: pages?.[0],
     failed: trail.isError,
     refetchFailed: trail.isRefetchError,
-    writing: records.filter((record) => record.live === "writing").length,
+    writing: records.filter((record) => record.display?.live === "writing").length,
     offline,
   });
   return { trail, records, said };
 }
 
-function useAskedInView(asked: string | null, records: TrailRecord[]) {
+function useAskedInView(asked: string | null, records: TrailEntry[]) {
   const shown = records.find((record) => record.id === asked);
   const row = shown ? rowId(shown) : null;
   useEffect(() => {
@@ -258,30 +255,33 @@ function NotRead({
   );
 }
 
-const hasReceipt = (record: TrailRecord) =>
-  (!!record.out || !!record.worth || !!record.wentWithoutCard || !!record.doneForYou) &&
-  record.link?.to !== "document" &&
-  record.link?.to !== "file";
+const hasReceipt = (record: TrailEntry) =>
+  (!!record.flags?.out ||
+    !!record.value?.worth ||
+    !!record.flags?.wentWithoutCard ||
+    !!record.flags?.doneForYou) &&
+  record.display?.link?.to !== "document" &&
+  record.display?.link?.to !== "file";
 
-function useOpening(tab: TrailTab, records: readonly TrailRecord[]) {
+function useOpening(tab: TrailTab, records: readonly TrailEntry[]) {
   const navigator = useNavigator();
   const links = useLinks();
   const [openRun, setOpenRun] = useState<string | null>(null);
   const receipt = useStore(navigator.$nav).id;
-  const openedFrom = useRef<TrailRecord | null>(null);
+  const openedFrom = useRef<TrailEntry | null>(null);
   const backToRow = () => {
     const row = openedFrom.current ?? records.find((record) => record.id === receipt);
     if (row) document.getElementById(rowId(row))?.focus();
   };
-  const open = (record: TrailRecord) => {
-    if (record.inboxRun) setOpenRun(openRun === record.id ? null : record.id);
+  const open = (record: TrailEntry) => {
+    if (record.attribution?.inboxRun) setOpenRun(openRun === record.id ? null : record.id);
     else if (hasReceipt(record)) {
       openedFrom.current = record;
-      navigator.go("trail", { id: receipt === record.id ? undefined : record.id, tab });
-    } else if (record.link?.to === "file") {
+      navigator.go("trail", receipt === record.id ? { tab } : { id: record.id, tab });
+    } else if (record.display?.link?.to === "file") {
       openedFrom.current = record;
-      navigator.go("trail", { id: trailIdOfFile(record.link.id), tab });
-    } else if (record.link) links.follow(record.link);
+      navigator.go("trail", { id: trailIdOfFile(record.display.link.id), tab });
+    } else if (record.display?.link) links.follow(record.display.link);
   };
   const closeFile = () => {
     navigator.go("trail", { tab });
@@ -379,8 +379,8 @@ function TrailBar({
   counts: { actions: number; written: number; dismissed: number };
   find: string;
   onFind: (find: string) => void;
-  shown: readonly TrailRecord[];
-  onOpen: (record: TrailRecord) => void;
+  shown: readonly TrailEntry[];
+  onOpen: (record: TrailEntry) => void;
 }) {
   const navigator = useNavigator();
   const matchesSaid = useMatchesSaid(find, shown.length);
@@ -533,23 +533,23 @@ function useSettled(value: string, ms: number): string {
   return settled;
 }
 
-function useSeenOnLeaving(shown: readonly TrailRecord[]) {
-  const sources = useSources();
+function useSeenOnLeaving(shown: readonly TrailEntry[]) {
+  const trail = useTrailApi();
   const queries = useQueryClient();
   const seen = useRef(new Set<string>());
   useEffect(() => {
-    for (const record of shown) if (record.unseen) seen.current.add(record.id);
+    for (const record of shown) if (record.flags?.unseen) seen.current.add(record.id);
   });
   useEffect(() => {
     const ids = seen.current;
     return () => {
       if (!ids.size) return;
-      sources
+      trail
         .markTrailRead([...ids])
         .then(() => queries.invalidateQueries({ queryKey: ["trail"] }))
         .catch(() => undefined);
     };
-  }, [sources, queries]);
+  }, [trail, queries]);
 }
 
 function useMatchesSaid(find: string, count: number): string {

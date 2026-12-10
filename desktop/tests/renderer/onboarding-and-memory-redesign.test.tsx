@@ -2,7 +2,7 @@
 // clean permissions without infinite polling) and Memory (top add bar, filter pills, row edit).
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { MemoryPoint } from "../../src/renderer/api/memory";
+import type { MemoryPointItem } from "../../src/renderer/api/memory";
 import type { ServerConnection } from "../../src/preload/bridge";
 import { FakeEngine } from "./fake-engine";
 import { FakeComputer } from "./fake-grants";
@@ -131,7 +131,7 @@ describe("Onboarding redesign", () => {
 
 describe("Memory overview redesign", () => {
   it("places RememberBox above the list, filters by category pills, and edits a row on click", async () => {
-    const points: MemoryPoint[] = [
+    const points: MemoryPointItem[] = [
       {
         id: "about:1",
         group: "you",

@@ -31,23 +31,9 @@ const SPEND: ApprovalCard = {
   account: "rowan@example.com",
   summary: "Get emails from Apollo for “Sustainability heads”",
   status: "pending",
+  lifecycle: { status: "pending" },
   edited: false,
-  problem: null,
-  link: null,
-  email: null,
-  calendar: null,
-  request: null,
-  slack: null,
-  note: null,
-  text_message: null,
-  crm: null,
-  browser: null,
-  finance: null,
-  purchase: null,
-  spend: EMAILS,
-  app_action: null,
-  app_launch: null,
-  campaign: null,
+  body: { kind: "credits.spend", spend: EMAILS },
   proposed_at: 1_791_558_000,
   click_only: true,
   charge: CHARGE,
@@ -62,7 +48,7 @@ async function proposed(passkey: FakePasskeyBridge | null, failed = false) {
   const engine = new FakeEngine();
   const { user } = await openMainWindow({
     engine,
-    bridge: { passkey: passkey?.bridge },
+    bridge: passkey ? { passkey: passkey.bridge } : {},
   });
   await user.type(messageBox(), "Get their emails{Enter}");
   const run = await engine.nextRun();
@@ -70,7 +56,16 @@ async function proposed(passkey: FakePasskeyBridge | null, failed = false) {
     run.proposeCard("call-1", {
       ...structuredClone(SPEND),
       session_id: run.sessionId,
-      ...(failed ? { status: "failed", stuck: true, problem: "Apollo was unavailable." } : {}),
+      ...(failed
+        ? {
+            status: "failed" as const,
+            lifecycle: {
+              status: "failed" as const,
+              stuck: true,
+              problem: "Apollo was unavailable.",
+            },
+          }
+        : {}),
     });
     run.complete("It waits for your yes.");
   });

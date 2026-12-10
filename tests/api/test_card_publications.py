@@ -168,7 +168,7 @@ def test_rate_limit_overlay_survives_current_state_publication() -> None:
         published.update(card.id, retry=CardRateLimited(provider="Slack", retry_at=500))
 
         shown = events(live, card.session_id)[-1]["card"]
-        assert shown["rate_limited"] == {"provider": "Slack", "retry_at": 500}
+        assert shown["lifecycle"]["rate_limited"] == {"provider": "Slack", "retry_at": 500}
         assert shown["outcome"]["why"] == "Slack is rate limiting."
 
 

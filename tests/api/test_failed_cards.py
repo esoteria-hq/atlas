@@ -65,11 +65,11 @@ def test_a_yes_that_failed_with_nothing_gone_stays_as_a_stuck_card_and_try_again
 
     failed = _failed(rpc, card_id, "approve")
 
-    assert (failed["status"], failed["stuck"]) == ("failed", True)
-    assert "no credits were spent" in failed["problem"]
-    assert _listed(rpc)[card_id]["stuck"] is True
+    assert (failed["status"], failed["lifecycle"]["stuck"]) == ("failed", True)
+    assert "no credits were spent" in failed["lifecycle"]["problem"]
+    assert _listed(rpc)[card_id]["lifecycle"]["stuck"] is True
     again = _failed(rpc, card_id, "try_again")
-    assert (again["status"], again["stuck"]) == ("failed", True)
+    assert (again["status"], again["lifecycle"]["stuck"]) == ("failed", True)
 
 
 def test_every_try_again_on_a_card_that_failed_again_runs_it_again(rpc: Rpc) -> None:
@@ -88,7 +88,7 @@ def test_every_try_again_on_a_card_that_failed_again_runs_it_again(rpc: Rpc) -> 
         )["card"]
         assert pressed["status"] == "sending"
         [*_, settled] = updates_until_settled(rpc)
-        assert (settled["status"], settled["stuck"]) == ("failed", True)
+        assert (settled["status"], settled["lifecycle"]["stuck"]) == ("failed", True)
 
 
 def test_a_try_again_while_the_card_is_still_going_is_refused_with_its_reason(
@@ -118,7 +118,7 @@ def test_a_try_again_while_the_card_is_still_going_is_refused_with_its_reason(
 
     assert "Only a card that didn't go can be tried again." in str(refused.value)
     [*_, settled] = updates_until_settled(rpc)
-    assert (settled["status"], settled["stuck"]) == ("failed", True)
+    assert (settled["status"], settled["lifecycle"]["stuck"]) == ("failed", True)
 
 
 def test_dismissing_a_failed_card_takes_it_off_and_what_atlas_did_still_says_it_didnt_go(
@@ -131,7 +131,7 @@ def test_dismissing_a_failed_card_takes_it_off_and_what_atlas_did_still_says_it_
         "approval.decide", {"approval_id": card_id, "decision": "dismiss", "by": "pressed"}
     )["card"]
 
-    assert (dismissed["status"], dismissed["stuck"]) == ("failed", False)
+    assert (dismissed["status"], dismissed["lifecycle"]["stuck"]) == ("failed", False)
     assert card_id not in _listed(rpc)
     records = {r["id"]: r for r in rpc.call("trail.list", {})["records"]}
     assert records[f"card:{card_id}"]["detail"].startswith("Didn't go:")
@@ -147,7 +147,7 @@ def test_try_again_is_only_for_a_card_that_failed(rpc: Rpc) -> None:
         rpc.call(
             "approval.decide", {"approval_id": card_id, "decision": "try_again", "by": "pressed"}
         )
-    assert _listed(rpc)[card_id]["stuck"] is False
+    assert not _listed(rpc)[card_id]["lifecycle"].get("stuck")
 
 
 def test_spoken_retry_cannot_authorize_a_click_only_card(rpc: Rpc) -> None:
@@ -162,7 +162,7 @@ def test_spoken_retry_cannot_authorize_a_click_only_card(rpc: Rpc) -> None:
 
     assert refused.value.code == 4011
     waiting = _listed(rpc)[card_id]
-    assert (waiting["status"], waiting["stuck"]) == ("failed", True)
+    assert (waiting["status"], waiting["lifecycle"]["stuck"]) == ("failed", True)
 
 
 def test_not_now_sets_a_stuck_card_aside_until_the_morning_still_stuck(rpc: Rpc) -> None:
@@ -173,24 +173,24 @@ def test_not_now_sets_a_stuck_card_aside_until_the_morning_still_stuck(rpc: Rpc)
         "approval.decide", {"approval_id": card_id, "decision": "not_now", "by": "pressed"}
     )["card"]
 
-    assert (aside["status"], aside["stuck"]) == ("failed", True)
-    assert aside["set_aside_until"] is not None
+    assert (aside["status"], aside["lifecycle"]["stuck"]) == ("failed", True)
+    assert aside["lifecycle"]["set_aside_until"] is not None
     assert card_id not in {card["id"] for card in rpc.call("approval.list")["cards"]}
     back = rpc.call(
         "approval.decide", {"approval_id": card_id, "decision": "back_now", "by": "pressed"}
     )["card"]
-    assert back["set_aside_until"] is None
-    assert _listed(rpc)[card_id]["stuck"] is True
+    assert back["lifecycle"]["set_aside_until"] is None
+    assert _listed(rpc)[card_id]["lifecycle"]["stuck"] is True
     again = rpc.call(
         "approval.decide", {"approval_id": card_id, "decision": "not_now", "by": "pressed"}
     )["card"]
-    assert again["set_aside_until"] is not None
+    assert again["lifecycle"]["set_aside_until"] is not None
     assert card_id not in _listed(rpc)
     back_again = rpc.call(
         "approval.decide", {"approval_id": card_id, "decision": "back_now", "by": "pressed"}
     )["card"]
-    assert back_again["set_aside_until"] is None
-    assert _listed(rpc)[card_id]["stuck"] is True
+    assert back_again["lifecycle"]["set_aside_until"] is None
+    assert _listed(rpc)[card_id]["lifecycle"]["stuck"] is True
 
 
 def test_bringing_back_a_dismissed_failed_card_restores_it_as_stuck(rpc: Rpc) -> None:
@@ -202,4 +202,4 @@ def test_bringing_back_a_dismissed_failed_card_restores_it_as_stuck(rpc: Rpc) ->
     restored = rpc.call("trail.bring_back", {"card": "approval", "id": card_id})
 
     assert restored == {"accepted": True, "brought": "card"}
-    assert _listed(rpc)[card_id]["stuck"] is True
+    assert _listed(rpc)[card_id]["lifecycle"]["stuck"] is True

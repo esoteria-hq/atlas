@@ -1,5 +1,5 @@
 // Where ⌘K's rows come from: one hook per kind of thing it finds.
-import { useSources } from "../../api/sources";
+import { useBacks } from "../../api/backs";
 import { useStore } from "@nanostores/react";
 import { useMeetings } from "../../api/meetings";
 import { useRolodexFind } from "../../api/rolodex-pages";
@@ -37,20 +37,23 @@ const ALSO: Partial<Record<string, string>> = {
 };
 
 function usePageRows(): PaletteRow[] {
-  const { backs } = useSources();
+  const backs = useBacks();
   const pages = EVERY_PAGE.filter(
     (page) => backs.proactivity || backs.briefs || page.section !== "documents",
   );
-  return pages.map((page) => ({
-    key: `page:${page.section}`,
-    group: "Go to",
-    label: page.label,
-    icon: page.icon,
-    to: { section: page.section },
-    also: isAreaId(page.section)
+  return pages.map((page) => {
+    const also = isAreaId(page.section)
       ? DRAWN.find((area) => area.id === page.section)?.also.join(" ")
-      : ALSO[page.section],
-  }));
+      : ALSO[page.section];
+    return {
+      key: `page:${page.section}`,
+      group: "Go to",
+      label: page.label,
+      icon: page.icon,
+      to: { section: page.section },
+      ...(also !== undefined ? { also } : {}),
+    };
+  });
 }
 
 function useStarterRows(): PaletteRow[] {
@@ -69,10 +72,14 @@ function useStarterRows(): PaletteRow[] {
         ? { section: area.id }
         : {
             section: "connectors" as const,
-            opts: starter.app ? { id: starter.app } : { tab: starter.needs },
+            ...(starter.app
+              ? { opts: { id: starter.app } }
+              : starter.needs
+                ? { opts: { tab: starter.needs } }
+                : {}),
           },
       also: starter.say,
-      run: starter.canRun ? () => void start(starter, area.id) : undefined,
+      ...(starter.canRun ? { run: () => void start(starter, area.id) } : {}),
     })),
   );
 }
@@ -85,7 +92,7 @@ function useSessionRows(): PaletteRow[] {
     label: sessionName(session),
     icon: "chat",
     to: { section: "session", opts: { id: session.id } },
-    also: session.title ? undefined : session.preview,
+    ...(!session.title && session.preview !== undefined ? { also: session.preview } : {}),
   }));
 }
 
@@ -98,7 +105,7 @@ function usePeopleRows(typed: string): PaletteRow[] {
             key: `${page.kind}:${page.path}`,
             group: page.kind === "deal" ? "Deals" : "Topics",
             label: page.name,
-            sub: page.company_name ?? undefined,
+            ...(page.company_name ? { sub: page.company_name } : {}),
             icon: page.kind === "deal" ? "sales" : "hash",
             to: { section: page.kind, opts: { id: page.path } },
           },
@@ -111,8 +118,8 @@ function usePeopleRows(typed: string): PaletteRow[] {
       key: `person:${page.path}`,
       group: "People",
       label: nameOf({ name: page.name, email: page.emails[0] ?? "" }),
-      sub: page.company_name ?? undefined,
-      also: page.emails[0],
+      ...(page.company_name ? { sub: page.company_name } : {}),
+      ...(page.emails[0] !== undefined ? { also: page.emails[0] } : {}),
       icon: "people",
       to: { section: "person", opts: { id: page.emails[0] || page.path } },
     }));

@@ -85,7 +85,7 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
   const connect = () => {
     if (!card.server_url && !another && signIn.start()) return;
     if (!card.server_url)
-      return nav.go("connectors", { id: card.connector, tab: another ? ADD_ACCOUNT : undefined });
+      return nav.go("connectors", { id: card.connector, ...(another ? { tab: ADD_ACCOUNT } : {}) });
     if (card.connection_id) return nav.go("connectors", { id: card.connection_id });
     if (!custom.data) return;
     const url = card.server_url;
@@ -128,7 +128,6 @@ function ConnectCardView({ card }: { card: ConnectCard }) {
         <ConnectorMark
           c={{
             id: card.connector,
-            connector: card.connector,
             monogram: card.name.slice(0, 2).toUpperCase(),
           }}
           small

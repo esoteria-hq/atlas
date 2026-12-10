@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import type { VaultEntry } from "../../../contract/generated";
 import { reason } from "../../../shared/engine-client";
-import { useSources } from "../../api/sources";
+import { useVaultApi } from "../../api/engine-vault";
 import { VAULT_KEY, VAULT_STATUS_KEY } from "../../api/vault-reads";
 import { Drawer } from "../../components/drawer";
 import { toast } from "../../components/toast";
@@ -18,7 +18,7 @@ export function ImportCsvDrawer({
   existing: readonly VaultEntry[];
   onClose: () => void;
 }) {
-  const sources = useSources();
+  const vault = useVaultApi();
   const queries = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function ImportCsvDrawer({
     let firstError: string | null = null;
     for (const item of preview.ready) {
       const wrote = await attempt(
-        sources.saveVaultLogin({
+        vault.saveVaultLogin({
           sites: [item.site],
           username: item.username,
           password: item.password,

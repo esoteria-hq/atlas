@@ -211,7 +211,7 @@ def test_a_crm_change_needing_approval_waits_for_the_exact_card_decision(
     [card] = rpc.call("approval.list")["cards"]
     assert card["id"] == crm_cards.card_of(events)["id"]
     assert card["kind"] == "crm.change"
-    assert card["crm"]["changes"] == [
+    assert card["body"]["crm"]["changes"] == [
         {
             "field": "stage",
             "label": "Stage",
@@ -254,7 +254,10 @@ def test_a_value_changed_in_the_crm_since_the_card_is_never_overwritten(
     done = crm_cards.updates_until_settled(rpc)[-1]
 
     assert done["status"] == "failed"
-    assert "is now Closed won" in done["problem"] and "nothing changed" in done["problem"]
+    assert (
+        "is now Closed won" in done["lifecycle"]["problem"]
+        and "nothing changed" in done["lifecycle"]["problem"]
+    )
     assert fake_hubspot.writes == []
 
 
@@ -276,7 +279,7 @@ def test_a_change_made_without_its_note_is_done_saying_the_note_wasnt_added(
     done = crm_cards.updates_until_settled(rpc)[-1]
 
     assert done["status"] == "sent"
-    assert done["problem"].startswith("The note wasn't added:")
+    assert done["lifecycle"]["problem"].startswith("The note wasn't added:")
     pilot = deal_by_key(PILOT)
     assert pilot is not None and pilot.crm_stage == "Contract sent"
 

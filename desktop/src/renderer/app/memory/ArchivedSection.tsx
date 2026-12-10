@@ -1,6 +1,6 @@
 // All archived memory: still-current facts kept outside the prompt, each with Restore and Forget.
 import { useState } from "react";
-import type { ArchivedLine } from "../../api/memory";
+import type { ArchivedLineItem } from "../../api/memory";
 import { Button } from "../../components/ui/button";
 import { whenOf } from "../../lib/time";
 import { useOffline } from "../../store/reach";
@@ -9,7 +9,7 @@ import { Cite, EMPTY, LINE, LINES, OFF, SectionHead } from "./memory-parts";
 import { citeOf } from "./memory-words";
 import { busyKey, type FileChanges } from "./use-file-changes";
 
-const SECTION: Record<ArchivedLine["file"], string> = {
+const SECTION: Record<ArchivedLineItem["file"], string> = {
   about: "About you",
   context: "Context",
   business: "Facts",
@@ -23,7 +23,7 @@ export function ArchivedSection({
   now,
   changes,
 }: {
-  lines: readonly ArchivedLine[];
+  lines: readonly ArchivedLineItem[];
   now: Date;
   changes: FileChanges;
 }) {

@@ -16,17 +16,6 @@ from typing import TYPE_CHECKING, Any, cast, get_args
 
 from atlas import config, paths
 from atlas.api import rolodex_manage, rolodex_overviews
-from atlas.api.contracts.registry_linkedin import ROLODEX_LINKEDIN_FILE, ROLODEX_UPLOAD_LINKEDIN
-from atlas.api.contracts.registry_rolodex_pages import (
-    ROLODEX_CREATE,
-    ROLODEX_HISTORY,
-    ROLODEX_MERGE,
-    ROLODEX_PAGE,
-    ROLODEX_PAGES,
-    ROLODEX_SOURCE,
-    ROLODEX_UNDO,
-    ROLODEX_UPLOAD_CSV,
-)
 from atlas.api.contracts.rolodex_csv import RolodexUploadCsvParams, RolodexUploadCsvResult
 from atlas.api.contracts.rolodex_linkedin import (
     RolodexLinkedinFileParams,
@@ -70,7 +59,7 @@ from atlas.api.contracts.rolodex_pages import (
     TabCount,
 )
 from atlas.api.contracts.rpc import RpcErrorCode
-from atlas.api.method_answers import after_the_answer, answered_by
+from atlas.api.method_answers import after_the_answer, rpc
 from atlas.api.rolodex_reading import first_fill
 from atlas.api.rolodex_undone import close_undone, figures_off
 from atlas.api.rpc_errors import RpcError
@@ -716,12 +705,14 @@ def _text(value: object) -> str | None:
 
 
 async def _create(connection: RpcConnection, params: RolodexCreateParams) -> RolodexCreateResult:
+    """Create a person or company page directly in the Rolodex with validated frontmatter."""
     path, commit = rolodex_manage.create_page(params, _users_day(connection))
     after_the_answer(connection.followers.check)
     return RolodexCreateResult(path=path, change=_change(commit))
 
 
 async def _merge(connection: RpcConnection, params: RolodexMergeParams) -> RolodexMergeResult:
+    """Merge a duplicate Rolodex page into the kept page atomically, rewriting incoming links."""
     rewritten, commit = rolodex_manage.merge_pages(params, _users_day(connection))
     after_the_answer(connection.followers.check)
     return RolodexMergeResult(
@@ -733,14 +724,66 @@ async def _merge(connection: RpcConnection, params: RolodexMergeParams) -> Rolod
 
 
 ROLODEX_PAGE_ANSWERS = (
-    answered_by(ROLODEX_PAGES, _pages),
-    answered_by(ROLODEX_PAGE, _page),
-    answered_by(ROLODEX_SOURCE, _source),
-    answered_by(ROLODEX_HISTORY, _history),
-    answered_by(ROLODEX_UNDO, _undo),
-    answered_by(ROLODEX_UPLOAD_CSV, _upload_csv),
-    answered_by(ROLODEX_UPLOAD_LINKEDIN, _upload_linkedin),
-    answered_by(ROLODEX_LINKEDIN_FILE, _linkedin_file),
-    answered_by(ROLODEX_CREATE, _create),
-    answered_by(ROLODEX_MERGE, _merge),
+    rpc(
+        "rolodex.pages",
+        _pages,
+        "A screen of the Rolodex's pages from their top blocks: `limit` (1 to 200) of one"
+        " list's rows past `skip` in its order, or those holding every word (best first),"
+        " or the people a calendar's guests are; each with the lists it shows on, every"
+        " list's count, the first `reach` of Within reach, and how far the first fill has"
+        " got. The client follows rolodex.changed from then on.",
+    ),
+    rpc(
+        "rolodex.page",
+        _page,
+        "One page whole, by its path or a handle on it (an email address or phone): what"
+        " its top block holds, the markdown Atlas wrote below it, and the pages it links to"
+        " and that link to it. Null when no page is there; a path that is no page's is"
+        " refused (invalid params).",
+    ),
+    rpc(
+        "rolodex.source",
+        _source,
+        "One source note's markdown (raw/…): what Atlas used of an email, meeting, document"
+        " or message. Null when there is none.",
+    ),
+    rpc(
+        "rolodex.history",
+        _history,
+        "The Rolodex's changes, newest first, or one file's: who made each (Atlas or the"
+        " user), why, when and which files; `limit` of them (1 to 200) after the newest"
+        " `skip`.",
+    ),
+    rpc(
+        "rolodex.undo",
+        _undo,
+        "The user undoes a change: every file it changed is put back, as a change of the"
+        " user's. Refused (invalid params) when a later change touched the same files, or"
+        " for a change History doesn't hold. rolodex.changed follows the answer.",
+    ),
+    rpc(
+        "rolodex.upload_csv",
+        _upload_csv,
+        "A CSV export from any CRM, as text with its header row (up to 5 MB): kept for a"
+        " Rolodex reading, which starts as soon as none is at work and writes the people,"
+        " companies and deals it names onto pages. Answers how many rows it holds. An empty"
+        " or too large file is refused (invalid params, in the user's words).",
+    ),
+    rpc(
+        "rolodex.upload_linkedin",
+        _upload_linkedin,
+        "LinkedIn's Connections.csv, or a part of it with its header (each part after the"
+        " first continues the file): kept for a Rolodex reading, which writes each"
+        " connection onto pages (below the person's own words; a newer file shows who"
+        " moved). Answers how many connections the part holds. An empty or too large part"
+        " is refused (invalid params, in the user's words).",
+    ),
+    rpc(
+        "rolodex.linkedin_file",
+        _linkedin_file,
+        "The last LinkedIn connections file handed in: when, about how many connections it"
+        " held, and whether it is over three months old.",
+    ),
+    rpc("rolodex.create", _create),
+    rpc("rolodex.merge", _merge),
 )

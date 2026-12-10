@@ -9,11 +9,11 @@ import { openMainWindow } from "./open-main-window";
 
 const holding = (body: string): FakeEngine => {
   const engine = new FakeEngine();
-  if (!PRICING_DRAFT.email) throw new Error("PRICING_DRAFT is an email");
+  if (PRICING_DRAFT.body.kind !== "email.send") throw new Error("PRICING_DRAFT is an email");
   const card: ApprovalCard = {
     ...structuredClone(PRICING_DRAFT),
     execution_id: "pricing",
-    email: { ...PRICING_DRAFT.email, body },
+    body: { kind: "email.send", email: { ...PRICING_DRAFT.body.email, body } },
   };
   engine.waiting(card);
   atlasWork(
