@@ -1,0 +1,431 @@
+"""Zero-accuracy-loss latency and teardown guarantees for the voice pipeline."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import sys
+import threading
+import time
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from websockets.asyncio.client import ClientConnection
+from websockets.asyncio.server import ServerConnection, serve
+
+from atlas import config, local_models, provider_keys
+from atlas.api import own_work
+from atlas.api.app import create_app
+from atlas.local_models import LocalModels
+from atlas.speech_models import (
+    DEEPGRAM_NOVA_3,
+    GROQ_WHISPER,
+    OPENAI_TRANSCRIBE,
+    PARAKEET_V3,
+    SPEAKER_LABELS,
+    VOICE_DETECTOR,
+    CloudModel,
+    LocalModel,
+)
+from atlas.store import rolodex_pages
+from atlas.voice import cloud_speech, deepgram_stt, local_stt, voice_detector
+from atlas.voice.chosen_speech import ChosenSpeech
+from atlas.voice.cloud_stt import CloudStt
+from atlas.voice.deepgram_stt import DeepgramStt
+from atlas.voice.whole_takes import WholeTakeStream
+from tests.fakes.fake_deepgram import FakeDeepgram, results_frame, running
+from tests.left_out_pages import person
+from tests.voice.audio import voice
+from tests.waits import HANG_GUARD, until
+
+SECOND = b"\x00\x00" * 16_000
+SPEECH = b"\x00\x10" * 16_000
+SILENCE = b"\x00\x00" * 16_000
+WAV = b"RIFF\x24\x00\x00\x00WAVEfmt " + bytes(28)
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+class _SimpleVad:
+    """Marks a 32 ms window as voice when its RMS exceeds 2048."""
+
+    def run(self, _: None, feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+        window = feed["input"][0, -512:]
+        loud = float(np.sqrt(np.mean(window**2))) * 32_768 >= 2048
+        return [np.array([[1.0 if loud else 0.0]], dtype=np.float32), feed["state"]]
+
+
+def _clock() -> datetime:
+    return datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+
+
+@pytest.mark.anyio
+async def test_chosen_speech_reuses_vocabulary_rolodex_cache_across_deepgram_takes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    person("Priya Shah", "priya@acme.com")
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "dg-test-key")
+    config.save_speech_model(DEEPGRAM_NOVA_3.id)
+
+    listed_calls = 0
+    real_listed = rolodex_pages.listed
+
+    def counting_listed(*args: Any, **kwargs: Any) -> Any:
+        nonlocal listed_calls
+        listed_calls += 1
+        return real_listed(*args, **kwargs)
+
+    monkeypatch.setattr(rolodex_pages, "listed", counting_listed)
+
+    async with running(FakeDeepgram()) as fake:
+        real_connect = deepgram_stt.connect
+
+        async def local_connect(uri: str, *args: Any, **kwargs: Any) -> ClientConnection:
+            return await real_connect(
+                uri.replace(deepgram_stt.LISTEN_URL, fake.url, 1), *args, **kwargs
+            )
+
+        monkeypatch.setattr(deepgram_stt, "connect", local_connect)
+        speech = ChosenSpeech(LocalModels(), _clock)
+
+        first = await speech.open(take_id="take-1")
+        await first.finish()
+        second = await speech.open(take_id="take-2")
+        await second.finish()
+
+    assert len(fake.paths) == 2
+    assert all("Priya+Shah" in path for path in fake.paths)
+    assert listed_calls == 1, f"expected Rolodex index read once, got {listed_calls}"
+
+
+@pytest.mark.anyio
+async def test_deepgram_connect_disables_deflate_and_caps_close_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+    real_connect = deepgram_stt.connect
+
+    async def spying_connect(*args: Any, **kwargs: Any) -> ClientConnection:
+        captured.update(kwargs)
+        return await real_connect(*args, **kwargs)
+
+    monkeypatch.setattr(deepgram_stt, "connect", spying_connect)
+
+    async with running(FakeDeepgram()) as fake:
+        stream = await DeepgramStt(api_key="k", url=fake.url).open()
+        await stream.finish()
+
+    assert "compression" in captured and captured["compression"] is None
+    assert captured.get("close_timeout") == 0.5
+
+
+@pytest.mark.anyio
+async def test_deepgram_stops_calling_on_partial_once_finishing() -> None:
+    fake = FakeDeepgram(script=[("Flushed words", True)])
+    partials: list[str] = []
+
+    async def on_partial(text: str) -> None:
+        partials.append(text)
+
+    async with running(fake):
+        stream = await DeepgramStt(api_key="k", url=fake.url).open(on_partial)
+        await stream.send(SECOND)
+        text = await stream.finish()
+
+    assert text == "Flushed words"
+    assert partials == [], f"expected no partials during finish(), got {partials}"
+
+
+@pytest.mark.anyio
+async def test_deepgram_empty_interim_clears_previous_partial() -> None:
+    partials: list[str] = []
+    changed = asyncio.Event()
+
+    async def on_partial(text: str) -> None:
+        partials.append(text)
+        changed.set()
+
+    async with running(FakeDeepgram()) as fake:
+        stream = await DeepgramStt(api_key="k", url=fake.url).open(on_partial)
+        await fake.connections[0].send(results_frame("hello", is_final=False))
+        await asyncio.wait_for(changed.wait(), HANG_GUARD)
+        changed.clear()
+
+        await fake.connections[0].send(results_frame("", is_final=False))
+        await asyncio.wait_for(changed.wait(), 1.0)
+        await stream.finish()
+
+    assert partials == ["hello", ""]
+
+
+@pytest.mark.anyio
+async def test_deepgram_metadata_after_close_stream_completes_without_waiting_for_fin(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    release = asyncio.Event()
+
+    async def slow_fin_handler(ws: ServerConnection) -> None:
+        async for message in ws:
+            if isinstance(message, str) and json.loads(message).get("type") == "CloseStream":
+                await ws.send(results_frame("Done speaking", is_final=True))
+                await ws.send(json.dumps({"type": "Metadata", "duration": 1.0}))
+                await release.wait()
+                return
+
+    async with serve(slow_fin_handler, "127.0.0.1", 0) as server:
+        port = next(iter(server.sockets)).getsockname()[1]
+        url = f"ws://127.0.0.1:{port}/v1/listen"
+        try:
+            stream = await DeepgramStt(api_key="k", url=url, finish_timeout=2.0).open(
+                take_id="meta-1"
+            )
+            await stream.send(SECOND)
+            started = time.monotonic()
+            text = await stream.finish()
+            elapsed = time.monotonic() - started
+        finally:
+            release.set()
+
+    assert text == "Done speaking"
+    assert elapsed < 0.8, f"finish() waited {elapsed:.2f}s instead of completing on Metadata"
+    lines = [r for r in caplog.records if "meta-1" in r.getMessage()]
+    assert len(lines) == 1
+    assert lines[0].levelno == logging.INFO
+
+
+@pytest.mark.anyio
+async def test_deepgram_metadata_with_empty_transcript_and_abnormal_close_is_not_failed() -> None:
+    async def abort_after_metadata(ws: ServerConnection) -> None:
+        async for message in ws:
+            if isinstance(message, str) and json.loads(message).get("type") == "CloseStream":
+                await ws.send(json.dumps({"type": "Metadata", "duration": 1.0}))
+                await ws.close(code=1011, reason="late close")
+                return
+
+    async with serve(abort_after_metadata, "127.0.0.1", 0) as server:
+        port = next(iter(server.sockets)).getsockname()[1]
+        url = f"ws://127.0.0.1:{port}/v1/listen"
+        stream = await DeepgramStt(api_key="k", url=url, finish_timeout=2.0).open(take_id="meta-2")
+        await stream.send(SECOND)
+        text = await stream.finish()
+
+    assert text == ""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Atlas pins no local speech runtime on Windows")
+def test_local_stt_warms_before_speaker_labels_and_rewarms_when_vad_arrives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    monkeypatch.setattr(own_work, "LOCAL_MODELS_EVERY", 0.01)
+
+    vad_ready = False
+    speaker_entered = threading.Event()
+    release_speaker = threading.Event()
+    warmed: list[tuple[str, bool]] = []
+
+    def fake_on_disk(*models: LocalModel) -> local_models.Installed | None:
+        if any(m.id == VOICE_DETECTOR.id for m in models) and not vad_ready:
+            return None
+        if any(m.id == SPEAKER_LABELS.id for m in models):
+            return None
+        return local_models.location()
+
+    async def fake_keep_ready(
+        self: LocalModels, model: LocalModel, *, desktop_on_line: bool, now: float
+    ) -> None:
+        if model.id == SPEAKER_LABELS.id:
+            speaker_entered.set()
+            await asyncio.to_thread(release_speaker.wait, 5.0)
+
+    async def fake_warm_up(model: LocalModel) -> None:
+        warmed.append((model.id, vad_ready))
+
+    monkeypatch.setattr(local_models, "on_disk", fake_on_disk)
+    monkeypatch.setattr(local_models.LocalModels, "keep_ready", fake_keep_ready)
+    monkeypatch.setattr(local_stt, "warm_up", fake_warm_up)
+
+    app = create_app(run_briefs=False, own_work=frozenset({"local_models"}))
+    with TestClient(app):
+        try:
+            until(lambda: speaker_entered.is_set())
+            assert warmed == [(PARAKEET_V3.id, False)], (
+                f"expected warm_up before SPEAKER_LABELS finished, got {warmed}"
+            )
+            vad_ready = True
+            release_speaker.set()
+            until(lambda: len(warmed) >= 2)
+            assert warmed[:2] == [(PARAKEET_V3.id, False), (PARAKEET_V3.id, True)]
+        finally:
+            release_speaker.set()
+
+
+@pytest.mark.anyio
+async def test_whole_take_reuses_identical_in_flight_look_without_running_twice() -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+    calls: list[int] = []
+    partials: list[str] = []
+
+    async def hear(pcm: bytes) -> str:
+        calls.append(len(pcm))
+        started.set()
+        await release.wait()
+        return "Hello world"
+
+    async def on_partial(text: str) -> None:
+        partials.append(text)
+
+    voices = voice_detector.Voices(voice_detector.VoiceDetector(_SimpleVad()))
+    stream = WholeTakeStream(
+        hear,
+        on_partial,
+        by="Parakeet",
+        sent=False,
+        kind="dictation",
+        take_id="reuse-1",
+        voices=voices,
+    )
+    # 0.5 s speech + 0.5 s silence: voice ends at 0.5 s, PAD ends at 0.8 s (< 1.0 s).
+    await stream.send(SPEECH[:16_000] + SILENCE[:16_000])
+    await asyncio.wait_for(started.wait(), HANG_GUARD)
+    await stream.send(SILENCE[:16_000])
+
+    finishing = asyncio.create_task(stream.finish())
+    await asyncio.sleep(0)
+    release.set()
+    text = await asyncio.wait_for(finishing, HANG_GUARD)
+
+    assert text == "Hello world"
+    assert len(calls) == 1, f"expected 1 hear call by reusing in-flight look, got {len(calls)}"
+    assert partials == []
+
+
+@pytest.mark.anyio
+async def test_whole_take_cancels_in_flight_look_when_more_voice_arrives() -> None:
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+    calls: list[int] = []
+
+    async def hear(pcm: bytes) -> str:
+        calls.append(len(pcm))
+        if len(calls) == 1:
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+        return "Hello world again"
+
+    voices = voice_detector.Voices(voice_detector.VoiceDetector(_SimpleVad()))
+    stream = WholeTakeStream(
+        hear, None, by="Parakeet", sent=False, kind="dictation", take_id="more-1", voices=voices
+    )
+    await stream.send(SPEECH[:16_000] + SILENCE[:16_000])
+    await asyncio.wait_for(started.wait(), HANG_GUARD)
+    await stream.send(SPEECH)
+
+    text = await asyncio.wait_for(stream.finish(), HANG_GUARD)
+
+    assert cancelled.is_set()
+    assert len(calls) == 2
+    assert text == "Hello world again"
+
+
+@pytest.mark.anyio
+async def test_whole_take_skips_only_voice_allocation_when_no_voice_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    voices = voice_detector.Voices(voice_detector.VoiceDetector(_SimpleVad()))
+    only_voice_calls = 0
+    real_only_voice = voices.only_voice
+
+    def spying_only_voice(start: int, pcm: bytes) -> bytes:
+        nonlocal only_voice_calls
+        only_voice_calls += 1
+        return real_only_voice(start, pcm)
+
+    monkeypatch.setattr(voices, "only_voice", spying_only_voice)
+    hear_calls = 0
+
+    async def hear(pcm: bytes) -> str:
+        nonlocal hear_calls
+        hear_calls += 1
+        return "unexpected"
+
+    stream = WholeTakeStream(
+        hear, None, by="Parakeet", sent=False, kind="dictation", take_id="silent-1", voices=voices
+    )
+    await stream.send(SILENCE)
+    text = await stream.finish()
+
+    assert text == ""
+    assert hear_calls == 0
+    assert only_voice_calls == 0, f"expected 0 only_voice calls on silence, got {only_voice_calls}"
+
+
+@pytest.mark.anyio
+async def test_cloud_speech_hear_does_not_allocate_client_when_http_is_supplied(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbid_new_client(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("httpx.AsyncClient() should not be constructed when http is given")
+
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"text": "Reused"}))
+    )
+    monkeypatch.setattr(cloud_speech.httpx, "AsyncClient", forbid_new_client)
+    try:
+        heard = await cloud_speech.hear(OPENAI_TRANSCRIBE, "sk-test", WAV, http=client)
+    finally:
+        await client.aclose()
+
+    assert heard == "Reused"
+
+
+@pytest.mark.anyio
+async def test_cloud_stt_reuses_one_http_client_per_take_and_closes_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider_keys.save("GROQ_API_KEY", "gsk_test_key")
+    seen_clients: list[httpx.AsyncClient | None] = []
+    first_words = asyncio.Event()
+
+    async def fake_hear(
+        model: CloudModel,
+        key: str,
+        wav: bytes,
+        *,
+        language: str | None = None,
+        http: httpx.AsyncClient | None = None,
+    ) -> str:
+        seen_clients.append(http)
+        return "hello"
+
+    async def on_partial(text: str) -> None:
+        first_words.set()
+
+    monkeypatch.setattr(cloud_speech, "hear", fake_hear)
+
+    stream = await CloudStt(GROQ_WHISPER).open(on_partial, take_id="cloud-1")
+    spoken = voice(1, 3.0).tobytes()
+    await stream.send(spoken[:32_000])
+    await asyncio.wait_for(first_words.wait(), HANG_GUARD)
+    await stream.send(spoken[32_000:])
+    text = await stream.finish()
+
+    assert text == "hello"
+    assert len(seen_clients) == 2
+    assert seen_clients[0] is not None
+    assert seen_clients[0] is seen_clients[1]
+    assert seen_clients[0].is_closed
