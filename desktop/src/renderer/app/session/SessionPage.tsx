@@ -277,6 +277,7 @@ export function SessionPage() {
             <SidePane
               sessionId={state.sessionId}
               light={paneLight({ chatHidden, waiting, working, holdsWork, somethingLit })}
+              browsingNow={onComputerNow}
             />
           </CanvasHostContext>
           {chatHidden && (

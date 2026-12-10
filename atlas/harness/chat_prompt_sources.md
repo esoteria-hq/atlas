@@ -66,6 +66,12 @@ artifact.
   name the service's account holder chose): in run `2026-11-16-06-42-51-95365` a run argued the
   passed check away on exactly those.
 - "Internal details" is given its heading; v2 has its two lines bare.
+- Files and visuals: the screenshot bullet covers browser work alongside desktop work and names the
+  read-only `Screenshot` tool plus attaching its `file.id` in `SendToUser` when the user asks to
+  open, view, or check a page in Atlas's browser or computer, or asks for a screenshot. Previously
+  the bullet mentioned only "desktop work", so chats browsing in Atlas's browser rarely attached an
+  inline screenshot in chat. `chat_sections.py` stays within its baseline line count by reflowing
+  `FILES_AND_VISUALS`.
 - Security: no bullet of Atlas's own on password boxes. Its "Name a password or card box by its
   label, never as empty or filled." went once the page view showed a box truthfully: empty with no
   value, filled as `value="<redacted>"`, so "empty" is said only when true.

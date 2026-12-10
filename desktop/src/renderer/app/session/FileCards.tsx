@@ -103,9 +103,16 @@ function Picture({ file }: { file: SessionFile }) {
   const files = useFilesApi();
   const sessionFiles = useSessionFiles(useSessionId()).data ?? [];
   const [viewing, setViewing] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
   const shown = sessionFiles.some((each) => each.id === file.id) ? sessionFiles : [file];
   const chatPictures = shown.filter((each) => each.kind === "image");
   const pictures: ViewedPicture[] = chatPictures.map((each) => viewedPicture(files, each));
+  const downloading = downloadWords(file);
+  const download = async () => {
+    setSaving(true);
+    await downloadFile(files, file);
+    setSaving(false);
+  };
   const open = () =>
     setViewing(
       Math.max(
@@ -117,22 +124,42 @@ function Picture({ file }: { file: SessionFile }) {
     <div
       role="group"
       aria-label={file.name}
-      className="flex w-fit max-w-full min-w-[min(100%,300px)] flex-col gap-2 rounded-[14px] bg-paper-2 p-2.5 shadow-(--shadow-card)"
+      className="group relative w-fit max-w-[min(100%,420px)] overflow-hidden rounded-[10px] bg-well shadow-(--shadow-card)"
     >
       <button
         data-raw="tile"
         type="button"
         aria-label={`Open ${file.name}`}
         onClick={open}
-        className="block w-full overflow-hidden rounded-[10px] bg-well"
+        className="block w-full overflow-hidden bg-well"
       >
         <img
           ref={attach}
           alt={file.name}
-          className="mx-auto block max-h-[240px] min-h-16 max-w-full min-w-24 object-contain"
+          className="block max-h-[280px] min-h-16 max-w-full min-w-24 object-contain"
         />
       </button>
-      <FileLine file={file} icon="camera" open={false} toggle={open} opens="View" />
+      <div className="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        <Button variant="quiet" size="sm" onClick={open}>
+          View
+        </Button>
+        {file.driveFile && <DriveFileKey driveFile={file.driveFile} removed={file.driveRemoved} />}
+        {downloading && (
+          <Button
+            variant="quiet"
+            size="icon-sm"
+            aria-label={`Download ${file.name}`}
+            title={`Download ${file.name}`}
+            disabled={saving}
+            onClick={() => void download()}
+          >
+            <Icon name="download" size="s" />
+          </Button>
+        )}
+      </div>
+      {file.unfinished && (
+        <UnfinishedLine unfinished={file.unfinished} className="block bg-paper-2 px-3 py-1.5" />
+      )}
       {viewing !== null && (
         <PictureViewer pictures={pictures} at={viewing} onClose={() => setViewing(null)} />
       )}
@@ -165,6 +192,26 @@ const UNFINISHED = {
   not_run: "Unfinished: not checked",
 } as const;
 
+function UnfinishedLine({
+  unfinished,
+  className,
+}: {
+  unfinished: keyof typeof UNFINISHED;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "truncate text-faint",
+        unfinished === "failed" ? "text-warn" : "text-ink",
+        className,
+      )}
+    >
+      {UNFINISHED[unfinished]}
+    </span>
+  );
+}
+
 function FileLine({
   file,
   icon,
@@ -196,16 +243,7 @@ function FileLine({
             .filter(Boolean)
             .join(" · ")}
         </span>
-        {file.unfinished && (
-          <span
-            className={cn(
-              "truncate text-faint",
-              file.unfinished === "failed" ? "text-warn" : "text-ink",
-            )}
-          >
-            {UNFINISHED[file.unfinished]}
-          </span>
-        )}
+        {file.unfinished && <UnfinishedLine unfinished={file.unfinished} />}
       </span>
       <Button variant="quiet" size="sm" className="flex-none" onClick={toggle}>
         {open ? "Hide" : opens}
