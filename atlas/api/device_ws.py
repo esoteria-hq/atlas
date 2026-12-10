@@ -236,7 +236,14 @@ class _SocketLine:
         self, frame: DeviceAsk | DeviceCancel | DeviceReady | DeviceCodingJobHeard
     ) -> None:
         try:
-            await self._socket.send_text(frame.model_dump_json())
+            exclude = (
+                {"params": {"whole_disk"}}
+                if isinstance(frame, DeviceAsk)
+                and "whole_disk" not in frame.params.model_fields_set
+                and getattr(frame.params, "whole_disk", None) is False
+                else None
+            )
+            await self._socket.send_text(frame.model_dump_json(exclude=exclude))
         except (RuntimeError, OSError) as error:
             # The socket buffers a frame and then drains it, so one that failed may have gone out.
             raise LineLost from error

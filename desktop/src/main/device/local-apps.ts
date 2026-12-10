@@ -12,6 +12,7 @@ import { type AppsHelper, macApps } from "../mac-apps/apps";
 import { atlasAttachments, textStager } from "../imessage/stage";
 import { type AnywherePorts, macFilesAnywhere } from "../mac-files/anywhere";
 import { macFileChanges } from "../mac-files/changes";
+import { type DesktopOpenPorts, desktopFileOpen } from "../mac-files/desktop-open";
 import { hasSandboxExec, type CommandPorts, macCommands, runProcess } from "../mac-commands/run";
 import { macFiles } from "../mac-files/files";
 import { folderAccess } from "../mac-files/folders";
@@ -64,6 +65,7 @@ export function localApps(
   commands?: Pick<CommandPorts, "user" | "accountHome" | "atlasFolders" | "scratchRoot">,
   helper?: AppsHelper,
   shell?: Partial<DeviceHandlers>,
+  desktopOpen?: DesktopOpenPorts,
 ): Partial<DeviceHandlers> {
   return {
     ...shell,
@@ -71,6 +73,7 @@ export function localApps(
       vault: () => (device().connectors.includes("obsidian") ? device().obsidianVault : undefined),
     }),
     ...(helper ? macApps(helper) : {}),
+    ...(process.platform !== "darwin" && desktopOpen ? desktopFileOpen(desktopOpen) : {}),
     ...(process.platform === "darwin"
       ? {
           ...appleNotes(osascript),

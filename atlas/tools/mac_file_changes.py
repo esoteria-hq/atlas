@@ -1,4 +1,4 @@
-"""`OpenMacFile`, `EditMacFiles`, `CopyFromCloudComputer` and `CopyToCloudComputer`
+"""`OpenComputerFile`, `EditComputerFiles`, `CopyFromCloudComputer` and `CopyToCloudComputer`
 (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md)."""
 
 import base64
@@ -10,6 +10,8 @@ from typing import Any, cast
 
 from atlas import files_computer
 from atlas.connections import file_sources
+from atlas.devices import local_folders
+from atlas.devices.devices import ENGINE_DEVICE_ID
 from atlas.integrations.cloud_computer import CloudComputerError
 from atlas.integrations.cloud_computer_config import cloud_computer_configured
 from atlas.store import device_receipts, saved_results
@@ -24,8 +26,10 @@ from atlas.tools.cloud_computer_copies import (
 )
 from atlas.tools.file_shape import file_bytes, named, said
 from atlas.tools.mac_file_bytes import mac_file_bytes
+from atlas.tools.mac_files import machine_id, on_your_computer
 from atlas.tools.on_the_mac import ask_mac, on_mac, used_last
 from atlas.tools.registry import Effects, JsonObject, OnTheMac, ToolContext, register, tool_error
+from atlas.tools.services import DeviceAnswer
 
 _CONNECTOR = "mac_files"
 _WITHIN_S = 30
@@ -34,26 +38,63 @@ _WITHIN_S = 30
 async def mac_file_open(args: JsonObject, context: ToolContext) -> str:
     path = text(args, "path")
     if path is None:
-        return tool_error("path is required: the file or folder to open on the user's Mac.")
+        return tool_error(
+            f"path is required: the file or folder to open on the user's {files_computer.word()}."
+        )
     how = "finder" if text(args, "in") == "finder" else "app"
+    device_id, any_switch, refused = _open_target(args, context)
+    if refused is not None:
+        return refused
     answered = await ask_mac(
         context,
         _CONNECTOR,
         "files.open",
         {"path": path, "how": how},
         within_s=_WITHIN_S,
-        device_id=text(args, "machineId") or used_last(context, _CONNECTOR),
+        device_id=device_id,
         changes=True,
+        any_switch=any_switch,
     )
     if isinstance(answered, str):
         return answered
     opened = answered.result["path"]
-    message = (
-        f"Showed {opened} in Finder on {answered.device_name}."
-        if how == "finder"
-        else f"Opened {opened} on {answered.device_name}."
-    )
+    if how == "finder":
+        place = "Finder" if not any_switch else "the file manager"
+        message = f"Showed {opened} in {place} on {answered.device_name}."
+    else:
+        message = f"Opened {opened} on {answered.device_name}."
     return json.dumps({**on_mac(answered), "message": message}, ensure_ascii=False)
+
+
+def _open_target(args: JsonObject, context: ToolContext) -> tuple[str | None, bool, str | None]:
+    devices = context.devices
+    requested = text(args, "machineId")
+    if devices is None:
+        return requested, False, None
+    if requested is not None and requested != ENGINE_DEVICE_ID:
+        called = devices.called(requested, _CONNECTOR)
+        if called is not None and called.device_id == ENGINE_DEVICE_ID:
+            requested = ENGINE_DEVICE_ID
+        elif called is not None and called.platform != "macos":
+            return called.device_id, True, None
+        else:
+            return requested, False, None
+    apps = devices.desktop_apps()
+    if apps:
+        chosen = apps[0]
+        return chosen.device_id, chosen.platform != "macos", None
+    if requested == ENGINE_DEVICE_ID or any(
+        d.device_id == ENGINE_DEVICE_ID for d in devices.switched_on(_CONNECTOR)
+    ):
+        return (
+            None,
+            False,
+            tool_error(
+                "No Atlas desktop app is connected to open files on screen. Open the Atlas"
+                " desktop app on your computer and try again."
+            ),
+        )
+    return used_last(context, _CONNECTOR), False, None
 
 
 _ACTIONS = ("rename", "move", "copy", "trash", "make_folder")
@@ -83,14 +124,17 @@ async def mac_file_change(args: JsonObject, context: ToolContext) -> str:
     done: list[JsonObject] = []
     not_done: list[JsonObject] = []
     mac = ""
+    whole_disk = context.asked_by_the_user and local_folders.whole_disk_enabled()
     for path in paths:
-        params = {
+        params: JsonObject = {
             "action": action,
             "path": path,
             "to": to,
             "name": name,
             "replace": flag(args, "replace"),
         }
+        if whole_disk:
+            params["whole_disk"] = True
         answered = await ask_mac(
             context,
             _CONNECTOR,
@@ -216,6 +260,47 @@ async def prepare_save(args: JsonObject, context: ToolContext) -> JsonObject | s
     }
 
 
+async def _upload_chunks(
+    context: ToolContext,
+    path: str,
+    content: bytes,
+    *,
+    device_id: str | None,
+    replace: bool,
+) -> DeviceAnswer | str:
+    upload = uuid.uuid4().hex
+    offset = 0
+    whole_disk = context.asked_by_the_user and local_folders.whole_disk_enabled()
+    while True:
+        chunk = content[offset : offset + _CHUNK]
+        end = offset + len(chunk) >= len(content)
+        params: JsonObject = {
+            "path": path,
+            "upload": upload,
+            "offset": offset,
+            "data": base64.b64encode(chunk).decode(),
+            "end": end,
+            "replace": replace,
+        }
+        if whole_disk:
+            params["whole_disk"] = True
+        answered = await ask_mac(
+            context,
+            _CONNECTOR,
+            "files.write",
+            params,
+            within_s=_CHUNK_WITHIN_S,
+            device_id=device_id,
+            changes=end,
+        )
+        if isinstance(answered, str):
+            return answered
+        device_id = answered.device_id
+        offset += len(chunk)
+        if end:
+            return answered
+
+
 async def copy_from_cloud_computer(args: JsonObject, context: ToolContext) -> str:
     words, source = exact_text(args, "text"), _source(args)
     if (words is None) == (source is None):
@@ -240,34 +325,11 @@ async def copy_from_cloud_computer(args: JsonObject, context: ToolContext) -> st
     path = _destination(args, name)
     assert path is not None
     device_id = text(args, "machineId") or used_last(context, _CONNECTOR)
-    upload = uuid.uuid4().hex
-    offset = 0
-    while True:
-        chunk = content[offset : offset + _CHUNK]
-        end = offset + len(chunk) >= len(content)
-        params = {
-            "path": path,
-            "upload": upload,
-            "offset": offset,
-            "data": base64.b64encode(chunk).decode(),
-            "end": end,
-            "replace": flag(args, "replace"),
-        }
-        answered = await ask_mac(
-            context,
-            _CONNECTOR,
-            "files.write",
-            params,
-            within_s=_CHUNK_WITHIN_S,
-            device_id=device_id,
-            changes=end,
-        )
-        if isinstance(answered, str):
-            return answered
-        device_id = answered.device_id
-        offset += len(chunk)
-        if end:
-            break
+    answered = await _upload_chunks(
+        context, path, content, device_id=device_id, replace=flag(args, "replace")
+    )
+    if isinstance(answered, str):
+        return answered
     saved = answered.result
     device_receipts.record(
         context.database,
@@ -303,34 +365,11 @@ async def write_on_mac(args: JsonObject, context: ToolContext) -> str:
     if context.reviewed_card_id is None and context.prepare_review is not None:
         return await context.prepare_review("WriteFile", args, context)
     device_id = text(args, "machineId") or used_last(context, _CONNECTOR)
-    upload = uuid.uuid4().hex
-    offset = 0
-    while True:
-        chunk = content[offset : offset + _CHUNK]
-        end = offset + len(chunk) >= len(content)
-        params = {
-            "path": path,
-            "upload": upload,
-            "offset": offset,
-            "data": base64.b64encode(chunk).decode(),
-            "end": end,
-            "replace": flag(args, "replace"),
-        }
-        answered = await ask_mac(
-            context,
-            _CONNECTOR,
-            "files.write",
-            params,
-            within_s=_CHUNK_WITHIN_S,
-            device_id=device_id,
-            changes=end,
-        )
-        if isinstance(answered, str):
-            return answered
-        device_id = answered.device_id
-        offset += len(chunk)
-        if end:
-            break
+    answered = await _upload_chunks(
+        context, path, content, device_id=device_id, replace=flag(args, "replace")
+    )
+    if isinstance(answered, str):
+        return answered
     saved = answered.result
     device_receipts.record(
         context.database,
@@ -371,13 +410,15 @@ async def patch_on_mac(args: JsonObject, context: ToolContext) -> str:
     if context.reviewed_card_id is None and context.prepare_review is not None:
         return await context.prepare_review("EditFile", args, context)
     device_id = text(args, "machineId") or used_last(context, _CONNECTOR)
-    params = {
+    params: JsonObject = {
         "path": path,
         "old_string": old,
         "new_string": new,
         "replace_all": flag(args, "replace_all"),
         "fingerprint": text(args, "fingerprint"),
     }
+    if context.asked_by_the_user and local_folders.whole_disk_enabled():
+        params["whole_disk"] = True
     answered = await ask_mac(
         context,
         _CONNECTOR,
@@ -475,70 +516,83 @@ async def _content_of(given: JsonObject, context: ToolContext) -> tuple[str, byt
     return found.name, found.content
 
 
-_MACHINE: JsonObject = {
-    "type": "string",
-    "description": "The Mac's machineId, from ListMachines or the result that found the file, to"
-    " act on that Mac; default the one the user used last.",
-}
 _MACHINE_ID: JsonObject = {
     "type": "string",
     "description": "Registered machine identifier, from ListMachines. Required.",
 }
 
-_OPEN: JsonObject = {
-    "description": (
-        "Open a file or folder on the user's Mac, on their screen, when they ask: in its own app"
-        " (a deck in Keynote or PowerPoint, a folder in Finder), or with in=finder shown selected"
-        " in a Finder window. Not for reading what is in a file (Read with its machineId)."
-        " Returns the Mac it opened on."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "path": {"type": "string", "description": "The file or folder: ~/Work/Acme deck.pptx."},
-            "in": {"type": "string", "enum": ["app", "finder"], "description": "Default app."},
-            "machineId": _MACHINE,
-        },
-        "required": ["path"],
-    },
-}
 
-_CHANGE: JsonObject = {
-    "description": (
-        "Perform requested ordinary changes to files or folders on the user's Mac: rename (path"
-        " and the new name), move or copy (paths into the folder to, optionally as name), trash"
-        " (paths go to the Trash), make_folder (name inside path). Ask only for missing file"
-        " choices. A name"
-        " already taken is refused unless replace, and then what is there goes to the Trash"
-        " first: use replace only when the user asked to replace it. Not for notes in a"
-        " connected Obsidian vault: the Obsidian tools change those. Trash, replacement and"
-        " explicit review requests use the file action card before execution. Returns each file"
-        " changed with its path now and anything replaced that went to the Trash, and under"
-        " not_done those it couldn't change."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "action": {
-                "type": "string",
-                "enum": list(_ACTIONS),
-                "description": "Required: what to do with the files: rename, move, copy, trash or"
-                " make_folder.",
+def _open_schema() -> JsonObject:
+    computer = files_computer.word()
+    if files_computer.on_a_mac():
+        desc = (
+            "Open a file or folder on the user's Mac, on their screen, when they ask: in its own"
+            " app (a deck in Keynote or PowerPoint, a folder in Finder), or with in=finder shown"
+            " selected in a Finder window. Not for reading what is in a file (Read with its"
+            " machineId). Returns the Mac it opened on."
+        )
+    else:
+        desc = (
+            f"Open a file or folder on the user's {computer}, on their screen, when they ask: in"
+            " its own app, or with in=finder shown selected in their file manager. Requires the"
+            " Atlas desktop app to be connected. Not for reading what is in a file (Read with its"
+            f" machineId). Returns the {computer} it opened on."
+        )
+    return {
+        "description": desc,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "The file or folder: ~/Documents/Acme deck.pptx.",
+                },
+                "in": {"type": "string", "enum": ["app", "finder"], "description": "Default app."},
+                "machineId": machine_id(),
             },
-            "paths": {
-                "type": "array",
-                "items": {"type": "string"},
-                "description": "The files or folders, up to 50.",
-            },
-            "path": {"type": "string", "description": "One file or folder, instead of paths."},
-            "to": {"type": "string", "description": "move, copy: the folder they go into."},
-            "name": {"type": "string", "description": "rename, make_folder: the new name."},
-            "replace": {"type": "boolean", "description": "Replace a file of that name."},
-            "machineId": _MACHINE,
+            "required": ["path"],
         },
-        "required": ["action"],
-    },
-}
+    }
+
+
+def _change_schema() -> JsonObject:
+    computer = files_computer.word()
+    return {
+        "description": (
+            f"Perform requested ordinary changes to files or folders on the user's {computer}:"
+            " rename (path and the new name), move or copy (paths into the folder to, optionally as"
+            " name), trash (paths go to the Trash), make_folder (name inside path). Ask only for"
+            " missing file choices. A name already taken is refused unless replace, and then what"
+            " is there goes to the Trash first: use replace only when the user asked to replace it."
+            " Not for notes in a connected Obsidian vault: the Obsidian tools change those. Trash,"
+            " replacement and explicit review requests use the file action card before execution."
+            " Returns each file changed with its path now and anything replaced that went to the"
+            " Trash, and under not_done those it couldn't change."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": list(_ACTIONS),
+                    "description": "Required: what to do with the files: rename, move, copy, trash"
+                    " or make_folder.",
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "The files or folders, up to 50.",
+                },
+                "path": {"type": "string", "description": "One file or folder, instead of paths."},
+                "to": {"type": "string", "description": "move, copy: the folder they go into."},
+                "name": {"type": "string", "description": "rename, make_folder: the new name."},
+                "replace": {"type": "boolean", "description": "Replace a file of that name."},
+                "machineId": machine_id(),
+            },
+            "required": ["action"],
+        },
+    }
+
 
 _FROM_CLOUD_COMPUTER: JsonObject = {
     "description": (
@@ -663,31 +717,34 @@ _CHANGE_CARDS: dict[str, tuple[str, str, tuple[Line, ...]]] = {
 
 
 def _change_card(call: Call) -> ActionCard:
+    word = files_computer.word()
     heading, yes, lines = _CHANGE_CARDS.get(
-        str(call.arguments.get("action")), ("Change files on your Mac", APPLY, _FILES)
+        str(call.arguments.get("action")), (f"Change files on your {word}", APPLY, _FILES)
     )
-    return ActionCard("Mac files", heading, yes, lines, ("action", "machineId"))
+    return ActionCard(
+        f"{files_computer.as_app(word)} files", heading, yes, lines, ("action", "machineId")
+    )
 
 
 register(
-    "OpenMacFile",
-    _OPEN,
+    "OpenComputerFile",
+    _open_schema(),
     mac_file_open,
-    check_fn=files_computer.on_a_mac,
-    needs=OnTheMac("mac_files", macs_only=True),
-    namespace="mac",
-    step=("open", "a file on your Mac"),
+    in_toolset=lambda _toolset: _open_schema(),
+    needs=OnTheMac("mac_files", desktop_app=True),
+    namespace="computer",
+    step=on_your_computer("open", "a file on your"),
     effects=Effects(scope_checked=True, acts=True),
 )
 register(
-    "EditMacFiles",
-    _CHANGE,
+    "EditComputerFiles",
+    _change_schema(),
     mac_file_change,
-    check_fn=files_computer.on_a_mac,
-    needs=OnTheMac("mac_files", macs_only=True),
+    in_toolset=lambda _toolset: _change_schema(),
+    needs=OnTheMac("mac_files"),
     card=_change_card,
-    namespace="mac",
-    step=("change", "a file on your Mac"),
+    namespace="computer",
+    step=on_your_computer("change", "a file on your"),
     effects=Effects(scope_checked=True, review="card", auto_review="when its card runs", acts=True),
 )
 register(

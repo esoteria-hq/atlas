@@ -135,9 +135,10 @@ class Fingerprints:
         return known[1]
 
 
-def resolve(reach: Reach, path: str, computer: str) -> str:
-    """Where `path` really is, links followed, when chat may reach it: in a folder switched on,
-    and not where keys and sign-ins are kept. Raises Refused otherwise."""
+def resolve(reach: Reach, path: str, computer: str, *, whole_disk: bool = False) -> str:
+    """Where `path` really is, links followed, when chat may reach it: in a folder switched on (or
+    anywhere not off-limits when `whole_disk` is on), and not where keys and sign-ins are kept.
+    Raises Refused otherwise."""
     named = reach.named(path)
     if reach.off_limits(named):
         raise off_limits(computer)
@@ -147,6 +148,8 @@ def resolve(reach: Reach, path: str, computer: str) -> str:
         raise Refused("not_found", f"{path} isn't on {computer}.") from None
     if reach.off_limits(real):
         raise off_limits(computer)
+    if whole_disk:
+        return real
     root = reach.root_of(real)
     if root is None:
         raise Refused(

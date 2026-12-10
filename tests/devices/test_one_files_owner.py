@@ -183,6 +183,24 @@ def test_while_the_mac_sleeps_its_own_file_tools_are_held_back_though_the_engine
         ENGINE_DEVICE_ID, name="atlas-box", platform="linux", connectors=["mac_files"], line=_Line()
     )
 
-    assert off_the_line(["OpenMacFile", "SearchComputerFiles"], devices, asked=True) == {
-        "OpenMacFile"
+    assert off_the_line(["OpenComputerFile", "SearchComputerFiles"], devices, asked=True) == {
+        "OpenComputerFile"
     }
+
+
+def test_non_mac_desktop_app_opens_files_without_owning_mac_files(devices: Devices) -> None:
+    devices.attach(
+        ENGINE_DEVICE_ID,
+        name="Framework",
+        platform="linux",
+        connectors=["mac_files"],
+        line=_Line(),
+        files_open=["documents"],
+    )
+    app = devices.attach(
+        "pc-1", name="Framework", platform="linux", connectors=["mac_files"], line=_Line()
+    )
+
+    assert "mac_files" not in app.connectors
+    assert [d.device_id for d in devices.switched_on("mac_files")] == [ENGINE_DEVICE_ID]
+    assert [d.device_id for d in devices.desktop_apps()] == ["pc-1"]

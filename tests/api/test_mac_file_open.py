@@ -14,7 +14,7 @@ def test_mac_file_open_opens_the_file_in_its_app_on_the_mac(
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "OpenMacFile", {"path": "~/Work/Acme deck.pptx"})
+        start_run(fake_openai, rpc, "OpenComputerFile", {"path": "~/Work/Acme deck.pptx"})
         ask = mac.next_ask()
         mac.answer(ask, {"path": "~/Work/Acme deck.pptx"})
         events = rpc.events_until_complete()
@@ -33,7 +33,7 @@ def test_mac_file_open_can_show_the_file_in_finder_instead(
 ) -> None:
     with mac_on_the_line(client, "mac_files") as mac:
         start_run(
-            fake_openai, rpc, "OpenMacFile", {"path": "~/Work/Acme deck.pptx", "in": "finder"}
+            fake_openai, rpc, "OpenComputerFile", {"path": "~/Work/Acme deck.pptx", "in": "finder"}
         )
         ask = mac.next_ask()
         mac.answer(ask, {"path": "~/Work/Acme deck.pptx"})
@@ -47,7 +47,7 @@ def test_a_file_the_mac_took_the_open_of_without_answering_may_or_may_not_have_o
     client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
 ) -> None:
     with mac_on_the_line(client, "mac_files") as mac:
-        start_run(fake_openai, rpc, "OpenMacFile", {"path": "~/Work/Acme deck.pptx"})
+        start_run(fake_openai, rpc, "OpenComputerFile", {"path": "~/Work/Acme deck.pptx"})
         assert mac.next_ask()["method"] == "files.open"
     rpc.events_until_complete()
 
@@ -60,8 +60,8 @@ def test_compose_reads_the_macs_files_but_never_opens_or_changes_them() -> None:
     compose = tools_in("compose")
 
     assert {"SearchComputerFiles", "ListComputerFolder", "Read"} <= set(compose)
-    assert "OpenMacFile" not in compose
-    assert "OpenMacFile" in tools_in("chat")
+    assert "OpenComputerFile" not in compose
+    assert "OpenComputerFile" in tools_in("chat")
 
 
 def test_the_chat_is_told_to_attach_a_mac_file_by_its_path_for_its_card(
@@ -84,7 +84,7 @@ def test_opening_asks_the_mac_used_last_alone_never_the_next_when_it_goes_quiet(
         second.active()
         with mac_on_the_line(client, "mac_files", device_id="mac-1") as first:
             first.active()
-            start_run(fake_openai, rpc, "OpenMacFile", {"path": "~/Work/deck.pptx"})
+            start_run(fake_openai, rpc, "OpenComputerFile", {"path": "~/Work/deck.pptx"})
             first.next_ask()
         events = rpc.events_until_complete()
         assert second.asks_nothing_for(0.5)
@@ -92,3 +92,100 @@ def test_opening_asks_the_mac_used_last_alone_never_the_next_when_it_goes_quiet(
     step = next(e for e in events if e["type"] == "tool.complete")["payload"]
     assert step["ok"] is False
     assert "Rowan's MacBook Pro" in step["summary"]
+
+
+def test_open_computer_file_routes_to_connected_linux_desktop_app_without_mac_files(
+    tmp_path: object,
+    monkeypatch: object,
+    app_options: dict[str, object],
+    fake_openai: FakeOpenAI,
+    request: object,
+) -> None:
+    from pathlib import Path
+    from typing import Any
+
+    from atlas import config_profile, paths
+    from tests.api.rpc import RpcError
+    from tests.waits import until
+
+    mp: Any = monkeypatch
+    req: Any = request
+    home = Path(str(tmp_path)) / "home"
+    (home / "Documents").mkdir(parents=True)
+    (home / "Documents" / "probe.txt").write_text("ready")
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text(f"files:\n  home: {home}\n")
+    mp.setattr(config_profile, "self_hosted", lambda: True)
+    mp.setattr("sys.platform", "linux")
+    app_options["own_work"] = {"engine_files"}
+    client: TestClient = req.getfixturevalue("client")
+    rpc: Rpc = req.getfixturevalue("rpc")
+
+    def ready() -> bool:
+        try:
+            rpc.call("mac_file.read", {"path": "~/Documents/probe.txt"})
+            return True
+        except RpcError:
+            return False
+
+    until(ready)
+
+    # With a connected Linux desktop app (advertising no mac_files), OpenComputerFile routes there.
+    with mac_on_the_line(
+        client, device_id="linux-desktop-1", name="Framework", platform="linux"
+    ) as desktop:
+        start_run(
+            fake_openai,
+            rpc,
+            "OpenComputerFile",
+            {"path": "~/Documents/deck.pptx", "in": "finder", "machineId": "engine"},
+        )
+        ask = desktop.next_ask()
+        desktop.answer(ask, {"path": "~/Documents/deck.pptx"})
+        rpc.events_until_complete()
+
+    assert (ask["method"], ask["params"]) == (
+        "files.open",
+        {"path": "~/Documents/deck.pptx", "how": "finder"},
+    )
+    opened = tool_output(fake_openai)
+    assert opened["machineId"] == "linux-desktop-1"
+    assert "file manager" in opened["message"]
+
+
+@pytest.mark.anyio
+async def test_open_computer_file_refuses_when_no_desktop_app_is_connected(
+    tmp_path: object,
+) -> None:
+    import json
+    from contextlib import closing
+    from pathlib import Path
+
+    from atlas.api.engine_device import EngineDevice
+    from atlas.devices.devices import Devices
+    from atlas.memory.store import MemoryStore
+    from atlas.store.db import connect
+    from atlas.tools.mac_file_changes import mac_file_open
+    from atlas.tools.tool_context import ToolContext
+
+    home = Path(str(tmp_path)) / "home"
+    (home / "Documents").mkdir(parents=True)
+    with closing(connect()) as database:
+        devices = Devices(database)
+        EngineDevice(devices, platform="linux", home=home, name="framework").tick(0.0)
+        context = ToolContext("s-open", MemoryStore(), database, trigger="chat", devices=devices)
+        raw = await mac_file_open({"path": "~/Documents/deck.pptx", "machineId": "engine"}, context)
+    assert "desktop app" in json.loads(raw)["error"]
+
+
+def test_old_open_mac_file_name_still_resolves(
+    client: TestClient, rpc: Rpc, fake_openai: FakeOpenAI
+) -> None:
+    with mac_on_the_line(client, "mac_files") as mac:
+        start_run(fake_openai, rpc, "OpenMacFile", {"path": "~/Work/Acme deck.pptx"})
+        ask = mac.next_ask()
+        mac.answer(ask, {"path": "~/Work/Acme deck.pptx"})
+        rpc.events_until_complete()
+
+    assert ask["method"] == "files.open"
+    assert "Opened ~/Work/Acme deck.pptx" in tool_output(fake_openai)["message"]

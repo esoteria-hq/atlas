@@ -164,7 +164,7 @@ def test_beside_a_mac_asleep_a_search_says_it_reads_the_computer_atlas_runs_on(
         t["name"]: t for toolset in ("chat", "rolodex_reading") for t in definitions(toolset)
     }
     assert "machineId engine" in offered["SearchComputerFiles"]["description"]
-    assert {"OpenMacFile", "EditMacFiles"} <= offered.keys()
+    assert {"OpenComputerFile", "EditComputerFiles"} <= offered.keys()
     searched = step_words("SearchComputerFiles", {"words": "Acme", "machineId": ENGINE_DEVICE_ID})
     assert searched.did == "Searched files on your computer"
 

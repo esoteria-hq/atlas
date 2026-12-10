@@ -101,7 +101,7 @@ def test_a_mac_tool_with_no_mac_on_the_line_is_not_connected(
 class _Line: ...
 
 
-@pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
+@pytest.mark.parametrize("name", ["OpenComputerFile", "CopyFromCloudComputer"])
 def test_a_mac_only_tool_with_only_the_engines_own_device_on_the_line_is_not_connected(
     name: str, nothing_connected: ToolContext, devices: Devices
 ) -> None:
@@ -120,7 +120,25 @@ def test_a_mac_only_tool_with_only_the_engines_own_device_on_the_line_is_not_con
     assert availability["macs"] == []
 
 
-@pytest.mark.parametrize("name", ["OpenMacFile", "EditMacFiles", "CopyFromCloudComputer"])
+def test_edit_computer_files_is_served_by_the_engines_own_device(
+    nothing_connected: ToolContext, devices: Devices
+) -> None:
+    files_computer.engine_reads_on("linux")
+    devices.attach(
+        ENGINE_DEVICE_ID,
+        name="framework",
+        platform="linux",
+        connectors=["mac_files"],
+        line=cast(Line, _Line()),
+    )
+
+    availability = _availability("EditComputerFiles", nothing_connected)
+
+    assert "category" not in availability
+    assert availability["computers"] == ["framework"]
+
+
+@pytest.mark.parametrize("name", ["OpenComputerFile", "EditComputerFiles", "CopyFromCloudComputer"])
 def test_a_mac_only_tool_with_a_mac_on_the_line_is_served_by_that_mac(
     name: str, nothing_connected: ToolContext, devices: Devices
 ) -> None:

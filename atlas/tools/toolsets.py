@@ -327,8 +327,8 @@ _ATLAS_LOOKUPS = (*PROSPECT_FINDS, *PARTNER_DATA)
 # At the user's word
 # (docs/adr/2026-10-12-files-reach-the-whole-mac-at-the-reps-request.md).
 _MAC_FILE_CHANGES = (
-    "OpenMacFile",
-    "EditMacFiles",
+    "OpenComputerFile",
+    "EditComputerFiles",
     "CopyFromCloudComputer",
     "CopyToCloudComputer",
 )

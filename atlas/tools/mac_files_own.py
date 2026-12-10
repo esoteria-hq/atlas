@@ -77,8 +77,8 @@ def _refused(context: ToolContext, path: str, device_id: str | None) -> str:
     reach = open_folders(context, device_id)
     folders = _AS_SWITCHED_ON if reach is None else _and(reach.folders)
     refused = _OWN_REACH.format(path=path, folders=folders)
-    if not files_computer.on_a_mac():
-        refused = refused.replace("; the rest of the Mac only when the user asks.", ".")
+    if not files_computer.on_a_mac() and not local_folders.whole_disk_enabled():
+        refused = refused.replace("; the rest of the computer only when the user asks.", ".")
     return tool_error(refused)
 
 

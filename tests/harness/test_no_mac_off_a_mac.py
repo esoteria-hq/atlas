@@ -213,3 +213,20 @@ def test_beside_a_linux_app_with_apps_on_chat_prompt_and_tools_say_no_mac() -> N
 
     said = {"prompt": _said(prompt)} | {tool["name"]: _said(json.dumps(tool)) for tool in tools}
     assert {where: hits for where, hits in said.items() if hits} == {}
+
+
+def test_off_a_mac_whole_disk_descriptions_have_no_mac_words() -> None:
+    from atlas import paths
+
+    files_computer.engine_reads_on("linux")
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text("files:\n  whole_disk: true\n")
+
+    tools = {tool["name"]: tool for tool in definitions("chat")}
+    search_desc = tools["SearchComputerFiles"]["description"]
+    list_desc = tools["ListComputerFolder"]["description"]
+
+    assert "anywhere on the user's computer" in search_desc
+    assert "anywhere on the user's computer" in list_desc
+    assert _said(json.dumps(tools["SearchComputerFiles"])) == []
+    assert _said(json.dumps(tools["ListComputerFolder"])) == []

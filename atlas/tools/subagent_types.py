@@ -331,8 +331,8 @@ _PRIVATE_MESSAGES = frozenset(
 )
 _USER_COMPUTER_CHANGES = frozenset(
     {
-        "OpenMacFile",
-        "EditMacFiles",
+        "OpenComputerFile",
+        "EditComputerFiles",
         "CopyFromCloudComputer",
         "RunComputerCommand",
         "CheckComputerCommand",

@@ -7,7 +7,7 @@ import base64
 import binascii
 import json
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -23,6 +23,7 @@ from atlas.api.contracts.device import (
 )
 from atlas.api.contracts.mac_files import FilesReadParams, FilesReadResult
 from atlas.api.contracts.registry import DEVICE_METHODS
+from atlas.api.engine_file_changes import change, patch, write
 from atlas.api.engine_file_reach import (
     CHUNK_BYTES,
     Fingerprints,
@@ -64,7 +65,14 @@ class EngineFiles:
     """The engine's own Device's line: Files on this computer, for `Devices.attach`."""
 
     def __init__(
-        self, platform: str, home: Path, *, name: str, account_home: Path | None = None
+        self,
+        platform: str,
+        home: Path,
+        *,
+        name: str,
+        account_home: Path | None = None,
+        vaults: Callable[[], Sequence[Path]] | None = None,
+        trash_handler: Callable[[str, str], None] | None = None,
     ) -> None:
         """Files on a computer of `platform` (`sys.platform`, one `local_folders.PLATFORMS`
         names) with `home` its user's home folder and `account_home` the account's own, when
@@ -79,10 +87,22 @@ class EngineFiles:
         self.name = name
         self.fingerprints = Fingerprints()
         self.insides = Insides()
+        self._vaults = vaults
+        self.trash_handler = trash_handler
+
+    def vault_paths(self) -> tuple[str, ...]:
+        if self._vaults is None:
+            return ()
+        return tuple(os.path.realpath(vault) for vault in self._vaults())
 
     def files_open(self) -> frozenset[str]:
         """The folders switched on in config.yaml that are on this computer."""
         return frozenset(f.key for f in local_folders.switched_on(self.folders) if f.path.is_dir())
+
+    def whole_disk_chat(self, requested: bool) -> bool:
+        """Whether this chat ask may reach outside the enabled folders: both requested by a
+        user-initiated chat ask and opted in via config.yaml's `files.whole_disk`."""
+        return requested and local_folders.whole_disk_enabled()
 
     def reach(self) -> Reach:
         """The folders as they are now, with the off-limits places as they are now: documents
@@ -251,7 +271,9 @@ def scope(files: EngineFiles, params: FilesScopeParams) -> FilesScopeResult:
 def read(files: EngineFiles, params: FilesReadParams) -> FilesReadResult:
     """Up to CHUNK_BYTES of a file from `offset`, checked against its fingerprint."""
     reach = files.reach()
-    real = resolve(reach, params.path, files.name)
+    real = resolve(
+        reach, params.path, files.name, whole_disk=files.whole_disk_chat(params.whole_disk)
+    )
     shown = reach.shown(real)
     if not os.path.isfile(real):
         raise Refused("bad_request", f"{shown} isn't a file.")
@@ -294,6 +316,9 @@ def _answers() -> Iterator[tuple[str, _Answer]]:
     yield "files.read", read
     yield "files.search", search
     yield "files.list", list_folder
+    yield "files.write", write
+    yield "files.patch", patch
+    yield "files.change", change
 
 
 _ANSWERS: dict[str, _Answer] = dict(_answers())

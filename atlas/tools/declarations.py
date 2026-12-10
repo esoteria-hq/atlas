@@ -41,11 +41,12 @@ class Account:
 @dataclass(frozen=True)
 class OnTheMac:
     """A tool asks a Mac on the device line that has `connector` switched on ("apple_notes"); with
-    `macs_only`, a Mac app's Device alone, never the engine's own, which reads files but opens or
-    changes none."""
+    `macs_only`, a Mac app's Device alone; with `desktop_app`, any connected desktop app (a Mac app
+    with the connector on, or a Windows/Linux desktop app), never the engine's own Device."""
 
     connector: str
     macs_only: bool = False
+    desktop_app: bool = False
 
     def serving[D: Device](self, on_the_line: Sequence[D]) -> list[D]:
         """The Devices among `on_the_line` (with the connector on) that can answer the tool."""
