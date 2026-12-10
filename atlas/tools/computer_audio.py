@@ -183,7 +183,7 @@ async def _capture_local_sink(
     silence_seconds: float | None,
     context: ToolContext,
 ) -> str:
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("Choose an active task to record audio.")
     partial = False
     with tempfile.TemporaryDirectory(prefix="atlas-audio-") as folder:
@@ -211,7 +211,7 @@ async def _capture_local_sink(
         content = output.read_bytes()
     file = published_files.publish(
         context.database,
-        task_id=context.task.id,
+        task_id=context.run_state.task.id,
         session_id=context.session_id,
         name=f"computer-audio.{audio_format}",
         content=content,
@@ -235,7 +235,12 @@ async def _capture_local_sink(
 
 
 async def _finish_cloud_audio(capture: AudioCapture, context: ToolContext, *, publish: bool) -> str:
-    if not capture.path or not capture.digest or capture.status == "failed" or context.task is None:
+    if (
+        not capture.path
+        or not capture.digest
+        or capture.status == "failed"
+        or context.run_state.task is None
+    ):
         return tool_error(capture.detail or "No playable audio was saved.")
     if not publish:
         return json.dumps(
@@ -254,7 +259,7 @@ async def _finish_cloud_audio(capture: AudioCapture, context: ToolContext, *, pu
         )
     computer = computer_client(context)
     assert computer is not None
-    current = tasks.find(context.database, context.task.id)
+    current = tasks.find(context.database, context.run_state.task.id)
     if current is None:
         return tool_error("This task was deleted before audio publication.")
     owner = tasks.browser_owner(context.database, current)
@@ -289,10 +294,10 @@ async def _finish_cloud_audio(capture: AudioCapture, context: ToolContext, *, pu
 async def _collect_cloud_audio(
     answer: JsonObject, context: ToolContext, identity: str, *, publish: bool
 ) -> str:
-    assert context.task is not None
+    assert context.run_state.task is not None
     computer = computer_client(context)
     assert computer is not None
-    owner = tasks.browser_owner(context.database, context.task)
+    owner = tasks.browser_owner(context.database, context.run_state.task)
     while answer["status"] == "running":
         await or_stop(
             context,
@@ -311,8 +316,8 @@ async def _finalize_cloud_audio(
     computer: CloudComputer, context: ToolContext, identity: str, *, publish: bool
 ) -> str:
     async def finish() -> str:
-        assert context.task is not None
-        owner = tasks.browser_owner(context.database, context.task)
+        assert context.run_state.task is not None
+        owner = tasks.browser_owner(context.database, context.run_state.task)
         answer = await computer.recordings.audio_retained(
             owner.id, owner.epoch, identity, session_id=owner.session_id, stop=True
         )
@@ -344,12 +349,14 @@ async def capture_computer_audio(args: JsonObject, context: ToolContext) -> str:
             )
         return tool_error(NO_CLOUD_COMPUTER)
 
-    if context.task is None:
+    if context.run_state.task is None:
         return tool_error("Choose an active task to record audio.")
     computer = computer_client(context)
     if computer is None:
         return tool_error(NO_CLOUD_COMPUTER)
-    identity = hashlib.sha256(f"{context.task.id}\0{context.tool_call_id}".encode()).hexdigest()
+    identity = hashlib.sha256(
+        f"{context.run_state.task.id}\0{context.run_state.tool_call_id}".encode()
+    ).hexdigest()
     body: JsonObject = {"recording_id": identity, "seconds": seconds, "format": audio_format}
     if silence_seconds is not None:
         body["silence_seconds"] = silence_seconds
@@ -362,7 +369,7 @@ async def capture_computer_audio(args: JsonObject, context: ToolContext) -> str:
         return await _finalize_cloud_audio(computer, context, identity, publish=publish)
     except NoAnswer as error:
         return tool_error(
-            str(error), uncertain=True, task_id=context.task.id, recording_id=identity
+            str(error), uncertain=True, task_id=context.run_state.task.id, recording_id=identity
         )
     except (CloudComputerError, ValueError, OSError) as error:
         return tool_error(str(error))

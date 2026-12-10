@@ -169,7 +169,7 @@ async def listen_to_audio(args: JsonObject, context: ToolContext) -> str:
         )
 
     if mode != "listen" or not parts:
-        transcriber = context.transcriber
+        transcriber = context.services.transcriber
         if transcriber is None:
             if not parts:
                 return tool_error(f"Atlas can't listen to audio here, so it can't read {name}.")

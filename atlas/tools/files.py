@@ -159,11 +159,11 @@ async def _words(
         return FileWords(read)
     file_kind = message_files.kind_of(name, mime_type)
     if mime_type.startswith("audio/") or (file_kind is not None and file_kind.word == "Audio"):
-        if context.transcriber is None:
+        if context.services.transcriber is None:
             raise Unreadable(f"Atlas can't listen to audio here, so it can't read {name}.")
         audio_type = mime_type if mime_type.startswith("audio/") else "audio/mpeg"
         try:
-            heard = await context.transcriber.transcribe(
+            heard = await context.services.transcriber.transcribe(
                 _audio_chunks(read), audio_type, about=name
             )
         except (deepgram.TranscriberUnavailable, deepgram.ListenFailed) as failed:

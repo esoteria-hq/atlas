@@ -19,6 +19,7 @@ from atlas.store.db import connect
 from atlas.tools import audio as audio_tool
 from atlas.tools import files as files_tool
 from atlas.tools.registry import ToolContext
+from atlas.tools.tool_context import ServiceContext
 
 pytestmark = pytest.mark.anyio
 
@@ -50,7 +51,7 @@ def _context(
         database=db,
         memory=MemoryStore(),
         session_id="sess_audio_test",
-        transcriber=transcriber,
+        services=ServiceContext(transcriber=transcriber),
         clock=lambda: datetime(2026, 12, 9, 12, 0, tzinfo=UTC),
     )
 
