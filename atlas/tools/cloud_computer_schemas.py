@@ -660,3 +660,38 @@ MANAGE_BROWSER_TABS = _schema(
     },
     ["action"],
 )
+
+CAPTURE_COMPUTER_AUDIO = _schema(
+    "Record bounded browser or desktop audio from the computer's virtual audio sink into a "
+    "compact mp3 or opus file in ~/downloads/, ready to pass to ListenToAudio or listenAudio. "
+    "Not for video screen demos (RecordScreen) or audio files already saved on disk "
+    "(ListenToAudio). Returns the saved audio path, size, digest and whether it is partial, "
+    "plus published file metadata when publish is true.",
+    {
+        "seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300,
+            "description": "How long to record, in seconds (1 to 300): 30 unless set.",
+        },
+        "format": {
+            "type": "string",
+            "enum": ["mp3", "opus"],
+            "description": "Audio encoding format: mp3 unless set.",
+        },
+        "silence_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 60,
+            "description": (
+                "Optional trailing silence threshold in seconds to stop capturing early."
+            ),
+        },
+        "publish": {
+            "type": "boolean",
+            "description": "true to also publish the audio file for download in chat; false unless "
+            "set keeps it on the cloud computer for ListenToAudio or listenAudio.",
+        },
+    },
+    [],
+)

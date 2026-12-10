@@ -185,6 +185,36 @@ class FileInfo:
 
 
 @dataclass(frozen=True)
+class AudioCapture:
+    """Result of a bounded virtual-sink audio capture on the cloud computer."""
+
+    status: str
+    path: str | None = None
+    size: int = 0
+    digest: str | None = None
+    partial: bool = False
+    detail: str | None = None
+    epoch: int | None = None
+
+
+def audio_capture_from_response(answer: dict[str, Any]) -> AudioCapture:
+    path = answer.get("path")
+    digest = answer.get("digest")
+    detail = answer.get("detail")
+    epoch = answer.get("epoch")
+    size = answer.get("size", 0)
+    return AudioCapture(
+        status=str(answer.get("status", "failed")),
+        path=path if isinstance(path, str) and path else None,
+        size=size if type(size) is int and size >= 0 else 0,
+        digest=digest if isinstance(digest, str) and digest else None,
+        partial=answer.get("partial") is True,
+        detail=detail if isinstance(detail, str) and detail else None,
+        epoch=epoch if type(epoch) is int else None,
+    )
+
+
+@dataclass(frozen=True)
 class Tab:
     tab: int
     url: str
