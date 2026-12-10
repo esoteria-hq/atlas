@@ -85,7 +85,7 @@ def patch(
     real = resolve(reach, params.path, files.name, whole_disk=whole_disk)
     shown = reach.shown(real)
     _check_changeable(reach, files, real)
-    if (why := why_left_as_is(reach, real, limit)) is not None:
+    if (why := _why_left_as_is(reach, real, limit)) is not None:
         raise _refusal(why, shown, limit)
     if not os.path.isfile(real):
         raise Refused("bad_request", f"{shown} isn't a file.")
@@ -110,7 +110,7 @@ def patch(
     with open(partial, "wb") as handle:
         handle.write(updated.encode("utf-8"))
     try:
-        trash_path(files, real, shown)
+        _trash_path(files, real, shown)
         os.replace(partial, real)
     finally:
         _unlink_quiet(partial)
@@ -170,10 +170,10 @@ def _finish_write(
         if replace and os.path.lexists(wanted):
             if os.path.isdir(wanted) and not a_link(wanted):
                 raise Refused("bad_request", f"{reach.shown(wanted)} is a folder, not a file.")
-            if (why := why_left_as_is(reach, wanted, most_looked)) is not None:
+            if (why := _why_left_as_is(reach, wanted, most_looked)) is not None:
                 raise _refusal(why, reach.shown(wanted), most_looked)
             shown = reach.shown(wanted)
-            trash_path(files, wanted, shown)
+            _trash_path(files, wanted, shown)
             trashed.append(shown)
             os.replace(partial, wanted)
             return FilesWriteResult(path=shown, trashed=trashed)
@@ -204,10 +204,10 @@ def change(
     source = _resolve_entry(reach, params.path, files.name, whole_disk=whole_disk)
     shown_source = reach.shown(source)
     _check_changeable(reach, files, source)
-    if (why := why_left_as_is(reach, source, limit)) is not None:
+    if (why := _why_left_as_is(reach, source, limit)) is not None:
         raise _refusal(why, shown_source, limit)
     if params.action == "trash":
-        trash_path(files, source, shown_source)
+        _trash_path(files, source, shown_source)
         return FilesChangeResult(path=shown_source, trashed=[shown_source])
     into = (
         os.path.dirname(source)
@@ -230,9 +230,9 @@ def change(
                 "exists", f"{reach.shown(into)} already holds {os.path.basename(target)}."
             )
         shown_target = reach.shown(target)
-        if (why := why_left_as_is(reach, target, limit)) is not None:
+        if (why := _why_left_as_is(reach, target, limit)) is not None:
             raise _refusal(why, shown_target, limit)
-        trash_path(files, target, shown_target)
+        _trash_path(files, target, shown_target)
         trashed.append(shown_target)
     if params.action == "copy":
         _copy_entry(source, target)
@@ -241,7 +241,7 @@ def change(
     return FilesChangeResult(path=reach.shown(target), trashed=trashed)
 
 
-def why_left_as_is(reach: Reach, real: str, most_looked: int = MOST_LOOKED) -> _Unchanged | None:
+def _why_left_as_is(reach: Reach, real: str, most_looked: int = MOST_LOOKED) -> _Unchanged | None:
     """Bounded BFS checking whether `real` holds off-limits/startup paths, unreadable folders, or
     more than `most_looked` entries; never follows symlinks."""
     if not os.path.isdir(real) or a_link(real):
@@ -502,7 +502,7 @@ def _move_entry(files: "EngineFiles", source: str, target: str, shown: str) -> N
             raise Refused("failed", f"Atlas couldn't move {shown}: {error.strerror}.") from None
         _copy_entry(source, target)
         try:
-            trash_path(files, source, shown)
+            _trash_path(files, source, shown)
         except Refused:
             if os.path.isdir(target) and not a_link(target):
                 shutil.rmtree(target, ignore_errors=True)
@@ -511,7 +511,7 @@ def _move_entry(files: "EngineFiles", source: str, target: str, shown: str) -> N
             raise
 
 
-def trash_path(files: "EngineFiles", target: str, shown: str) -> None:
+def _trash_path(files: "EngineFiles", target: str, shown: str) -> None:
     """Move `target` to OS Trash (FreeDesktop Trash on Linux, Recycle Bin on Windows). Refuses
     rather than permanently deleting if Trash cannot be used on that mount."""
     if files.trash_handler is not None:

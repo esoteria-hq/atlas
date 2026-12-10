@@ -104,6 +104,14 @@ _COMPUTER_USE_HOLD = (
 )
 
 # Each type's purpose as `Task` describes it (docs/specs/2026-11-01-subagents.md).
+_USER_COMPUTER_CLOUD_PLACEMENT = (
+    "The user's computer is a second computer: computerUse and Screenshot cannot see it. "
+    "Use it when the request points at the user's computer, such as their screen, anything "
+    "they have open, apps installed there, or sound and video they should see or hear; the "
+    "user hears sound only from the user's computer. When nothing points at the user's "
+    "computer, use your cloud computer; websites go to computerUse."
+)
+
 OFFERED_TYPES: dict[SubagentType, str] = {
     "executor": _executor(cloud_computer=True, browser=True),
     "knowledgeWork": _knowledge_work(cloud_computer=True),
@@ -139,12 +147,9 @@ OFFERED_TYPES: dict[SubagentType, str] = {
         "menu bar or panel extras, OS dialogs, cross-app drags, or full keyboard shortcuts), it "
         "can escalate to foreground full-screen control after the user approves a per-task "
         "session grant card, "
-        "while still preferring background single-app tools whenever one app suffices. The user's "
-        "computer is a second computer: computerUse and Screenshot cannot see it. Use it when the "
-        "request points at the user's computer, such as their screen, anything they have open, "
-        "apps installed there, or sound and video they should see or hear; the user hears sound "
-        "only from the user's computer. When nothing points at the user's computer, use your cloud "
-        "computer; websites go to computerUse. To send an email as the user from Mail, use "
+        "while still preferring background single-app tools whenever one app suffices. "
+        + _USER_COMPUTER_CLOUD_PLACEMENT
+        + " To send an email as the user from Mail, use "
         "DraftExternalMessage instead; its card is the user's approval. It works one app "
         "at a time and cannot ask follow-ups, so give it the app, the exact values, the outcome "
         "rather than the clicks, a stop point and what to report. It stops right before deleting "
@@ -194,14 +199,7 @@ def _user_computer_use(cloud_computer: bool, browser: bool) -> str:
         "screen, anything they have open, apps installed there, or sound and video they should "
         "see or hear."
     )
-    return OFFERED_TYPES["userComputerUse"].replace(
-        "The user's computer is a second computer: computerUse and Screenshot cannot see it. "
-        "Use it when the request points at the user's computer, such as their screen, anything "
-        "they have open, apps installed there, or sound and video they should see or hear; the "
-        "user hears sound only from the user's computer. When nothing points at the user's "
-        "computer, use your cloud computer; websites go to computerUse.",
-        placement,
-    )
+    return OFFERED_TYPES["userComputerUse"].replace(_USER_COMPUTER_CLOUD_PLACEMENT, placement)
 
 
 def offered_in(toolset: str) -> dict[SubagentType, str]:

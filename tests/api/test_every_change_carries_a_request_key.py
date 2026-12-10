@@ -53,6 +53,7 @@ READS = frozenset(
         "embeddings.get",
         "execution.get",
         "execution.list",
+        "files_reach.get",
         "financial.summary",
         "finance.picture",
         "github.repositories",

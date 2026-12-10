@@ -1,5 +1,5 @@
 // Opening files on Windows and Linux desktop apps without advertising mac_files.
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ describe("desktopFileOpen and non-Mac files.open routing", () => {
   let opened: Array<{ real: string; how: "app" | "finder" }> = [];
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "atlas-desktop-open-"));
+    root = await realpath(await mkdtemp(join(tmpdir(), "atlas-desktop-open-")));
     home = join(root, "home");
     await mkdir(join(home, "Documents"), { recursive: true });
     await mkdir(join(home, ".ssh"), { recursive: true });

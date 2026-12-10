@@ -17,6 +17,10 @@ type ScreenAbortReason = Literal[
     "disconnect",
     "switched_off",
 ]
+type ScreenMediaType = Literal["image/jpeg", "image/png"]
+type ScreenButton = Literal["left", "right", "middle"]
+type ScreenScrollDirection = Literal["up", "down", "left", "right"]
+type ScreenActVia = Literal["events", "ax"]
 
 
 class ScreenLeaseStartParams(BaseModel):
@@ -127,7 +131,7 @@ class ScreenImage(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    media_type: Literal["image/jpeg", "image/png"]
+    media_type: ScreenMediaType
     data: str
 
 
@@ -168,7 +172,7 @@ class ScreenClickParams(BaseModel):
     observation_id: Annotated[str, Field(min_length=1)]
     x: float
     y: float
-    button: Literal["left", "right", "middle"] = "left"
+    button: ScreenButton = "left"
     clicks: Annotated[int, Field(ge=1, le=3)] = 1
 
 
@@ -181,7 +185,7 @@ class ScreenDragParams(BaseModel):
     observation_id: Annotated[str, Field(min_length=1)]
     start: ScreenPoint
     end: ScreenPoint
-    button: Literal["left", "right", "middle"] = "left"
+    button: ScreenButton = "left"
 
 
 class ScreenMoveParams(BaseModel):
@@ -204,7 +208,7 @@ class ScreenScrollParams(BaseModel):
     observation_id: Annotated[str, Field(min_length=1)]
     x: float
     y: float
-    direction: Literal["up", "down", "left", "right"]
+    direction: ScreenScrollDirection
     amount: Annotated[int, Field(ge=1, le=50)] = 3
 
 
@@ -233,7 +237,7 @@ class ScreenActedResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    via: Literal["events", "ax"] = "events"
+    via: ScreenActVia = "events"
 
 
 class ScreenHitTestParams(BaseModel):

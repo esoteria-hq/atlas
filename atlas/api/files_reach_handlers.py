@@ -23,11 +23,11 @@ if TYPE_CHECKING:
     from atlas.api.ws import RpcConnection
 
 
-async def get_files_reach(_connection: RpcConnection, _: FilesReachGetParams) -> FilesReach:
+async def _get_files_reach(_connection: RpcConnection, _: FilesReachGetParams) -> FilesReach:
     return _now()
 
 
-async def set_files_reach(_connection: RpcConnection, params: FilesReachSetParams) -> FilesReach:
+async def _set_files_reach(_connection: RpcConnection, params: FilesReachSetParams) -> FilesReach:
     if not local_folders.owns_files_here(sys.platform):
         raise RpcError(
             RpcErrorCode.INVALID_PARAMS,
@@ -51,6 +51,6 @@ def _now() -> FilesReach:
 
 
 FILES_REACH_ANSWERS = (
-    answered_by(FILES_REACH_GET, get_files_reach),
-    answered_by(FILES_REACH_SET, set_files_reach),
+    answered_by(FILES_REACH_GET, _get_files_reach),
+    answered_by(FILES_REACH_SET, _set_files_reach),
 )

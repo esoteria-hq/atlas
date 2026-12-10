@@ -291,7 +291,8 @@ _SPECS: tuple[_Spec, ...] = (
         "screen.click",
         "Click at global screen coordinates (x, y) under the active foreground screen lease. "
         "Requires a fresh observation_id from LookAtComputerScreen. Never clicks inside an Atlas "
-        "window; sensitive targets or unnamed controls hold on an approval card.",
+        "window; sensitive targets or unnamed controls hold on an approval card. Returns how the "
+        "click was sent. Not for driving a single app in the background (use ClickInComputerApp).",
         {
             "observation_id": _OBSERVATION,
             "x": _X,
@@ -309,7 +310,8 @@ _SPECS: tuple[_Spec, ...] = (
         "screen.drag",
         "Drag across the active screen from (start_x, start_y) to (end_x, end_y). Requires a "
         "fresh observation_id from LookAtComputerScreen. A foreground drag always holds on an "
-        "approval card first.",
+        "approval card first. Returns how the drag was sent. Not for dragging inside one "
+        "background app (use DragInComputerApp).",
         {
             "observation_id": _OBSERVATION,
             "start_x": _X,
@@ -327,7 +329,8 @@ _SPECS: tuple[_Spec, ...] = (
         "MoveComputerScreen",
         "screen.move",
         "Move the cursor to global screen coordinates (x, y) under the active foreground lease. "
-        "Requires a fresh observation_id from LookAtComputerScreen.",
+        "Requires a fresh observation_id from LookAtComputerScreen. Returns how the move was sent. "
+        "Not for hovering inside one background app (use MoveInComputerApp).",
         {"observation_id": _OBSERVATION, "x": _X, "y": _Y},
         ("observation_id", "x", "y"),
         said=_acted("Moved the cursor"),
@@ -337,7 +340,8 @@ _SPECS: tuple[_Spec, ...] = (
         "ScrollComputerScreen",
         "screen.scroll",
         "Scroll at global screen coordinates (x, y) under the active foreground lease. Requires a "
-        "fresh observation_id from LookAtComputerScreen.",
+        "fresh observation_id from LookAtComputerScreen. Returns how the scroll was sent. Not for "
+        "scrolling inside one background app (use ScrollInComputerApp).",
         {
             "observation_id": _OBSERVATION,
             "x": _X,
@@ -354,7 +358,8 @@ _SPECS: tuple[_Spec, ...] = (
         "screen.key",
         "Press a key or keyboard shortcut (e.g. cmd+space, return, alt+tab) on the active screen "
         "under the foreground lease. Requires a fresh observation_id from LookAtComputerScreen. "
-        "Refused if an Atlas window is focused or secure input is active.",
+        "Refused if an Atlas window is focused or secure input is active. Returns how the key was "
+        "sent. Not for pressing keys inside one background app (use PressKeyInComputerApp).",
         {
             "observation_id": _OBSERVATION,
             "key": _string("The key or chord with modifiers joined by +, e.g. cmd+space."),
@@ -369,7 +374,8 @@ _SPECS: tuple[_Spec, ...] = (
         "screen.type",
         "Type text into the focused non-Atlas target on the active screen under the foreground "
         "lease. Requires a fresh observation_id from LookAtComputerScreen. Refused if an Atlas "
-        "window is focused or secure input (password field) is active.",
+        "window is focused or secure input (password field) is active. Returns how the text was "
+        "sent. Not for typing into one background app (use TypeInComputerApp).",
         {
             "observation_id": _OBSERVATION,
             "text": _string("The text to type, 1 to 20,000 characters."),

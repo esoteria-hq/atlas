@@ -244,16 +244,15 @@ async def test_whole_disk_chat_lists_home_and_searches_home_plus_mounted(
     assert ".ssh" not in names
     assert ".env" not in names
 
+    mounted_brief = str(mounted / "client" / "brief.md")
     searched_none = await search(files, words="northwind", folder=None, whole_disk=True)
-    assert found(searched_none) == ["~/work/roadmap.md", f"{mounted}/client/brief.md"]
+    assert found(searched_none) == ["~/work/roadmap.md", mounted_brief]
 
     searched_tilde = await search(files, words="northwind", folder="~", whole_disk=True)
-    assert found(searched_tilde) == ["~/work/roadmap.md", f"{mounted}/client/brief.md"]
+    assert found(searched_tilde) == ["~/work/roadmap.md", mounted_brief]
 
     # Without whole_disk=True on the ask, ~/work is not found and ~ cannot be listed.
-    assert found(await search(files, words="northwind", folder=None)) == [
-        f"{mounted}/client/brief.md"
-    ]
+    assert found(await search(files, words="northwind", folder=None)) == [mounted_brief]
     with pytest.raises(Refused) as refused:
         await files.ask("files.list", {"path": "~", "hidden": False, "limit": 50})
     assert refused.value.code == "bad_request"

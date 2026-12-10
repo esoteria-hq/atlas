@@ -11539,6 +11539,14 @@ export const MAX_SCREEN_LEASE_TTL_S = 3600;
 export type ScreenAbortReason =
   "hotkey" | "physical_input" | "stop_button" | "expired" | "disconnect" | "switched_off";
 
+export type ScreenMediaType = "image/jpeg" | "image/png";
+
+export type ScreenButton = "left" | "right" | "middle";
+
+export type ScreenScrollDirection = "up" | "down" | "left" | "right";
+
+export type ScreenActVia = "events" | "ax";
+
 /** Start a time-bounded foreground screen-control lease on this computer for one chat task. */
 export interface ScreenLeaseStartParams {
   lease_id: string;
@@ -11612,7 +11620,7 @@ export interface ScreenPoint {
 
 /** A captured display picture, base64-encoded. */
 export interface ScreenImage {
-  media_type: "image/jpeg" | "image/png";
+  media_type: ScreenMediaType;
   data: string;
 }
 
@@ -11640,7 +11648,7 @@ export interface ScreenClickParams {
   observation_id: string;
   x: number;
   y: number;
-  button: "left" | "right" | "middle";
+  button: ScreenButton;
   clicks?: number;
 }
 
@@ -11650,7 +11658,7 @@ export interface ScreenDragParams {
   observation_id: string;
   start: ScreenPoint;
   end: ScreenPoint;
-  button: "left" | "right" | "middle";
+  button: ScreenButton;
 }
 
 /** Move the cursor to a global screen coordinate under an active foreground lease. */
@@ -11667,7 +11675,7 @@ export interface ScreenScrollParams {
   observation_id: string;
   x: number;
   y: number;
-  direction: "up" | "down" | "left" | "right";
+  direction: ScreenScrollDirection;
   amount?: number;
 }
 
@@ -11687,7 +11695,7 @@ export interface ScreenTypeParams {
 
 /** How a foreground screen action was delivered. */
 export interface ScreenActedResult {
-  via?: "events" | "ax";
+  via?: ScreenActVia;
 }
 
 /** Inspect the UI element and app at a global screen coordinate before acting. */

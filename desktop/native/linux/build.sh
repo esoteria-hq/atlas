@@ -10,6 +10,7 @@ mkdir -p "$(dirname "$OUT")"
   -o "$OUT" \
   "$DIR/main.cpp" \
   "$DIR/app_commands.cpp" \
+  "$DIR/screen_commands.cpp" \
   "$DIR/atspi_dbus.cpp" \
   "$DIR/x11_dyn.cpp" \
   "$DIR/jpeg_enc.cpp" \
