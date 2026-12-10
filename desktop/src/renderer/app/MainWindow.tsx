@@ -246,12 +246,12 @@ export function MainWindow({
                                   <CanvasHostContext value={canvasHost}>
                                     <ScreenMetaHost>
                                       <UpdateRequired preparing={preparingUpdate}>
-                                          <Shell>
-                                            <Suspense fallback={null}>
-                                              <Page />
-                                            </Suspense>
-                                          </Shell>
-                                          <NeedsOutside />
+                                        <Shell>
+                                          <Suspense fallback={null}>
+                                            <Page />
+                                          </Suspense>
+                                        </Shell>
+                                        <NeedsOutside />
                                       </UpdateRequired>
                                       <KeptCanvasFrames />
                                     </ScreenMetaHost>

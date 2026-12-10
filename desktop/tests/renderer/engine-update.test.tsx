@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RPC_ERROR_CODES } from "../../src/contract/generated";
 import type { ServerConnection, UpdateState } from "../../src/preload/bridge";
 import {
-  type ConnectionState,
+  type SocketConnectionState,
   EngineError,
   type EngineClient,
 } from "../../src/shared/engine-client";
@@ -75,7 +75,7 @@ async function openOnThisMac({
   const page = await openMainWindow({
     server: SELF_HOSTED,
     platform,
-    engine,
+    ...(engine ? { engine } : {}),
     bridge: { ...(updates ? updates.bridge : {}), selfHosting: fake.bridge },
   });
   await screen.findByRole("navigation", { name: "Atlas" });
@@ -345,21 +345,21 @@ describe("updating Atlas on Linux", () => {
 });
 
 describe("cache and reconnect sync after an engine update", () => {
-  function fakeClient(initial: ConnectionState = "open") {
-    let state: ConnectionState = initial;
-    const listeners = new Set<(next: ConnectionState) => void>();
+  function fakeClient(initial: SocketConnectionState = "open") {
+    let state: SocketConnectionState = initial;
+    const listeners = new Set<(next: SocketConnectionState) => void>();
     const reachable = vi.fn();
     const client = {
       get state() {
         return state;
       },
-      onState(listener: (next: ConnectionState) => void) {
+      onState(listener: (next: SocketConnectionState) => void) {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
       reachable,
     } as unknown as EngineClient;
-    const move = (next: ConnectionState) => {
+    const move = (next: SocketConnectionState) => {
       state = next;
       for (const listener of [...listeners]) listener(next);
     };
