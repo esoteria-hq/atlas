@@ -9,8 +9,10 @@ from atlas.harness.agent import Agent
 from atlas.store import (
     card_expiry,
     execution_cards,
+    open_item_health,
     open_items,
     open_items_cleanup,
+    open_items_file,
     tasks,
     working_day,
 )
@@ -40,6 +42,9 @@ class TidyUp:
             return
         self._last = now
         open_items_cleanup.report(self._database, now)
+        open_item_health.heal_orphans(self._database, now)
+        if open_item_health.mark_escalations(self._database, now):
+            open_items_file.write(self._database)
         if config.proactivity_settings().enabled:
             if open_items_cleanup.due(self._database):
                 _clean_up_once(self._agent, self._database, now)

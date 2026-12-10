@@ -103,6 +103,7 @@ def task_note(
             coding_job_news.in_the_chat(database, task.session_id)
             if task
             and context
+            and not context.run.subagent
             and SEND_TO_USER in capability_names(tools, context.catalog.tool_catalog)
             else "",
         )

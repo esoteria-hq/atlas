@@ -225,7 +225,7 @@ export function HomeRow({
           )}
         >
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="fade-end leading-5 font-medium text-ink">{title}</span>
+            <span className="truncate leading-5 font-medium text-ink">{title}</span>
             {line && <span className="truncate text-meta leading-[18px] text-ink-3">{line}</span>}
           </span>
           {end && (

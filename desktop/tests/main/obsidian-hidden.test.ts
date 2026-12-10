@@ -1,15 +1,21 @@
 // Windows' Hidden attribute for a vault ask.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const powershell = vi.hoisted(() => ({ prints: "" }));
+const powershell = vi.hoisted(() => ({
+  prints: "",
+  calls: [] as { file: string; args: string[]; options: Record<string, unknown> }[],
+}));
 
 vi.mock("node:child_process", () => ({
   execFile: (
-    _file: string,
-    _args: string[],
-    _options: unknown,
+    file: string,
+    args: string[],
+    options: Record<string, unknown>,
     done: (error: Error | null, result: { stdout: string }) => void,
-  ) => done(null, { stdout: powershell.prints }),
+  ) => {
+    powershell.calls.push({ file, args, options });
+    done(null, { stdout: powershell.prints });
+  },
 }));
 
 const { hiddenAttributes } = await import("../../src/main/obsidian/hidden");
@@ -41,5 +47,31 @@ describe("a vault ask's Hidden check on Windows", () => {
     await expect(hiddenAttributes([VAULT, `${VAULT}/plan.md`])).rejects.toBeInstanceOf(
       DeviceRefused,
     );
+  });
+
+  it("gives cold PowerShell at least 45 s and avoids utility cmdlets that trigger module autoloading", async () => {
+    powershell.prints = JSON.stringify({ hidden: false, children: [] });
+    powershell.calls.length = 0;
+
+    await hiddenAttributes([VAULT, `${VAULT}/plan.md`]);
+
+    const call = powershell.calls.at(-1);
+    if (!call) throw new Error("expected PowerShell to be invoked");
+    const { args, options } = call;
+    expect(options.windowsHide).toBe(true);
+    expect(Number(options.timeout)).toBeGreaterThanOrEqual(45_000);
+
+    const encodedAt = args.indexOf("-EncodedCommand");
+    expect(encodedAt).toBeGreaterThanOrEqual(0);
+    const script = Buffer.from(args[encodedAt + 1] ?? "", "base64").toString("utf16le");
+    expect(script).toContain("[Console]::OutputEncoding = [Text.UTF8Encoding]::new()");
+    expect(script).toContain("[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(");
+    expect(script).not.toContain("ConvertTo-Json");
+    expect(script).not.toContain("Where-Object");
+    expect(script).not.toContain("ForEach-Object");
+    expect(script).not.toContain("Write-Output");
+    expect(script).toContain(String.raw`$sb.Append('\\')`);
+    expect(script).toContain(String.raw`$sb.Append('\"')`);
+    expect(script).toContain(String.raw`$sb.Append('\u' + $code.ToString('x4'))`);
   });
 });

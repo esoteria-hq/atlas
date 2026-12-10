@@ -13,10 +13,12 @@ from typing import Literal
 import pytest
 from fastapi.testclient import TestClient
 
+from atlas.api import saved_logins
 from atlas.api.app import create_app
 from atlas.integrations.cloud_computer_private_fill import FieldReceipt, PrivateFillReceipt
 from atlas.memory.store import MemoryStore
-from atlas.store import saved_login_rows
+from atlas.store import saved_login_rows, task_directions, tasks
+from atlas.store import sessions as stored
 from atlas.store.db import connect
 from atlas.store.tasks import Task
 from atlas.tools.browser_fill import browser_fill
@@ -31,6 +33,7 @@ from tests.fakes.fake_cloud_computer import FakeCloudComputer, Unasked
 from tests.fakes.fake_openai import FakeOpenAI, Hold, ToolCall, conversation
 from tests.fakes.reviewer import allowed, blocked, proposed, review, reviewed
 from tests.fakes.side_calls import is_side_call
+from tests.waits import until
 
 PASSWORD = "correct-horse-battery-9"
 USERNAME = "dana@acme-widgets.example"
@@ -480,3 +483,254 @@ def test_a_fill_a_restart_cut_off_is_failed_at_start_up_and_a_second_start_leave
     [row] = rows_after_a_start()
     assert (row["state"], row["reason"]) == ("failed", "Atlas restarted before it finished")
     assert rows_after_a_start() == [row]
+
+
+def test_writing_in_chat_ends_a_waiting_saved_login_ask_without_a_question_note(
+    fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    fake_openai.reply("Okay, I'll skip signing in.")
+
+    events = rpc.submit(asked["session_id"], "Never mind, skip signing in.")
+
+    ended = [e["payload"]["row"] for e in events if e["type"] == "saved_login.card"]
+    assert [(r["id"], r["state"]) for r in ended] == [(asked["id"], "ended")]
+    [listed] = rpc.call("saved_login.list", {"session_id": asked["session_id"]})["rows"]
+    assert listed["state"] == "ended"
+    assert "they replied in chat instead of answering on the card" not in _told_after_answer(
+        fake_openai
+    )
+
+
+@pytest.mark.parametrize("how", ["session.interrupt", "task.stop"])
+def test_stopping_ends_a_waiting_saved_login_ask(
+    how: str, fake_openai: FakeOpenAI, rpc: Rpc, fake_cloud_computer: FakeCloudComputer
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    rpc.received()
+
+    if how == "session.interrupt":
+        assert rpc.call("session.interrupt", {"session_id": session}) == {"status": "interrupted"}
+    else:
+        assert rpc.call("task.stop", {"task_id": task["id"]}) == {"accepted": True}
+
+    ended = [e["payload"]["row"] for e in rpc.received() if e["type"] == "saved_login.card"]
+    assert [(r["id"], r["state"]) for r in ended] == [(asked["id"], "ended")]
+    [listed] = rpc.call("saved_login.list", {"session_id": session})["rows"]
+    assert listed["state"] == "ended"
+
+
+def test_restart_mid_saved_login_allow_fails_row_and_resumes_waiting_task(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    with closing(connect()) as database:
+        assert saved_login_rows.claim(database, asked["id"])
+        waiting_task = tasks.find(database, waiting["id"])
+        assert waiting_task is not None
+        before_messages = len(stored.display_history(database, session))
+        before_directions = len(task_directions.rep_instructions(database, waiting_task))
+
+        failed = saved_logins.recover_cut_off(database, clock().timestamp())
+
+        row = saved_login_rows.find(database, asked["id"])
+        assert row is not None
+        assert (failed, row.state, row.reason) == (1, "failed", saved_login_rows.CUT_OFF)
+        resumed = tasks.find(database, waiting["id"])
+        assert resumed is not None
+        assert (resumed.status, resumed.wait_reason) == ("ready", None)
+        history = stored.display_history(database, session)
+        assert len(history) == before_messages + 1
+        assert history[-1].content == "Allow."
+        directions = task_directions.rep_instructions(database, resumed)
+        assert len(directions) == before_directions + 1
+        note = directions[-1]
+        assert "restarted" in note and "outcome is unknown" in note
+        assert "Read the page freshly before going on" in note
+
+        assert saved_logins.recover_cut_off(database, clock().timestamp()) == 0
+        assert len(stored.display_history(database, session)) == len(history)
+        assert len(task_directions.rep_instructions(database, resumed)) == len(directions)
+
+
+def test_restart_after_saved_login_allow_filled_keeps_filled_and_resumes_waiting_task(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    with closing(connect()) as database:
+        assert saved_login_rows.claim(database, asked["id"])
+        assert saved_login_rows.settle(database, asked["id"], "filled", clock().timestamp())
+        waiting_task = tasks.find(database, waiting["id"])
+        assert waiting_task is not None
+        before_messages = len(stored.display_history(database, session))
+        before_directions = len(task_directions.rep_instructions(database, waiting_task))
+
+        failed = saved_logins.recover_cut_off(database, clock().timestamp())
+
+        row = saved_login_rows.find(database, asked["id"])
+        assert row is not None
+        assert (failed, row.state) == (0, "filled")
+        resumed = tasks.find(database, waiting["id"])
+        assert resumed is not None
+        assert (resumed.status, resumed.wait_reason) == ("ready", None)
+        history = stored.display_history(database, session)
+        assert len(history) == before_messages + 1
+        assert history[-1].content == "Allow."
+        directions = task_directions.rep_instructions(database, resumed)
+        assert len(directions) == before_directions + 1
+        note = directions[-1]
+        assert "finished before" in note and "Read the page freshly before going on" in note
+
+        assert saved_logins.recover_cut_off(database, clock().timestamp()) == 0
+        assert len(stored.display_history(database, session)) == len(history)
+        assert len(task_directions.rep_instructions(database, resumed)) == len(directions)
+
+
+def test_restart_direct_fill_cut_off_leaves_unrelated_waiting_task_untouched(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    with closing(connect()) as database:
+        unbound = saved_login_rows.start(
+            database,
+            session_id=session,
+            tool_call_id="direct-unbound",
+            task_id=None,
+            source="vault",
+            vault_entry=None,
+            origin="https://app.acme-widgets.example",
+            title="Acme",
+            now=clock().timestamp(),
+        )
+        bound = saved_login_rows.start(
+            database,
+            session_id=session,
+            tool_call_id="direct-bound",
+            task_id=waiting["id"],
+            source="vault",
+            vault_entry=None,
+            origin="https://app.acme-widgets.example",
+            title="Acme",
+            now=clock().timestamp(),
+        )
+        before_messages = len(stored.display_history(database, session))
+
+        failed = saved_logins.recover_cut_off(database, clock().timestamp())
+
+        assert failed == 2
+        for row_id in (unbound.id, bound.id):
+            row = saved_login_rows.find(database, row_id)
+            assert row is not None
+            assert (row.state, row.reason) == ("failed", saved_login_rows.CUT_OFF)
+        still_waiting = tasks.find(database, waiting["id"])
+        assert still_waiting is not None
+        assert (still_waiting.status, still_waiting.wait_reason) == ("waiting", "answer")
+        assert len(stored.display_history(database, session)) == before_messages
+
+
+def test_engine_restart_mid_saved_login_allow_recovers_and_completes_the_task(
+    fake_openai: FakeOpenAI,
+    client: TestClient,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> None:
+    with client.websocket_connect("/ws") as socket:
+        rpc = Rpc(socket)
+        _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+        session = asked["session_id"]
+        [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    with closing(connect()) as database:
+        assert saved_login_rows.claim(database, asked["id"])
+
+    fake_openai.reply("I'll read the page freshly before going on.")
+    with (
+        rep_client(create_app(openai=fake_openai.client(), clock=clock)) as restarted,
+        restarted.websocket_connect("/ws") as socket,
+    ):
+        restarted_rpc = Rpc(socket)
+        [current] = restarted_rpc.call("task.list", {"session_id": session})["tasks"]
+        assert current["id"] == waiting["id"]
+        assert current["status"] != "waiting"
+        until(
+            lambda: (
+                restarted_rpc.call("task.list", {"session_id": session})["tasks"][0]["status"]
+                == "completed"
+            )
+        )
+        [row] = restarted_rpc.call("saved_login.list", {"session_id": session})["rows"]
+        assert (row["state"], row["reason"]) == ("failed", saved_login_rows.CUT_OFF)
+    assert "outcome is unknown" in _told_after_answer(fake_openai)
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [
+        ("Stopped before it finished.", "outcome is unknown"),
+        ("The page moved before filling.", "The page moved before filling."),
+    ],
+)
+def test_restart_after_failed_saved_login_allow_resumes_waiting_task(
+    reason: str,
+    expected: str,
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    with closing(connect()) as database:
+        assert saved_login_rows.claim(database, asked["id"])
+        assert saved_login_rows.settle(
+            database, asked["id"], "failed", clock().timestamp(), reason=reason
+        )
+        assert saved_logins.recover_cut_off(database, clock().timestamp()) == 0
+        resumed = tasks.find(database, waiting["id"])
+        assert resumed is not None
+        assert (resumed.status, resumed.wait_reason) == ("ready", None)
+        assert expected in task_directions.rep_instructions(database, resumed)[-1]
+
+
+def test_recover_cut_off_writes_nothing_when_continue_task_refuses(
+    fake_openai: FakeOpenAI,
+    rpc: Rpc,
+    fake_cloud_computer: FakeCloudComputer,
+    clock: MovableClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, asked = _asked_on_a_new_website(fake_openai, rpc, fake_cloud_computer)
+    session = asked["session_id"]
+    [waiting] = rpc.call("task.list", {"session_id": session})["tasks"]
+    with closing(connect()) as database:
+        assert saved_login_rows.claim(database, asked["id"])
+        waiting_task = tasks.find(database, waiting["id"])
+        assert waiting_task is not None
+        before_messages = len(stored.display_history(database, session))
+        before_directions = len(task_directions.rep_instructions(database, waiting_task))
+
+        def _refuse(*_args: object, **_kwargs: object) -> bool:
+            return False
+
+        monkeypatch.setattr(tasks, "continue_task", _refuse)
+
+        assert saved_logins.recover_cut_off(database, clock().timestamp()) == 1
+        assert len(stored.display_history(database, session)) == before_messages
+        assert len(task_directions.rep_instructions(database, waiting_task)) == before_directions

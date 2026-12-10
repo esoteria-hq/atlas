@@ -80,13 +80,17 @@ function listsTask(listed: unknown, task: string): boolean {
   );
 }
 
-const answeredTask = (task: TaskView): TaskView =>
+const settledTask = (task: TaskView, status: "ready" | "completed"): TaskView =>
   task.status === "waiting" && task.wait_reason === "answer"
-    ? { ...task, status: "ready", wait_reason: null, optional_question_id: null }
+    ? { ...task, status, wait_reason: null, optional_question_id: null }
     : { ...task, optional_question_id: null };
 
-/** The user's answer went: the chat's tasks and the rail stop waiting at once, then read again. */
-export async function answeredNow(queries: QueryClient, session: string, task: string) {
+async function settleTaskNow(
+  queries: QueryClient,
+  session: string,
+  task: string,
+  status: "ready" | "completed",
+) {
   const tasksOf = (query: Query) => {
     const [kind, owner, root] = query.queryKey;
     return (
@@ -98,7 +102,10 @@ export async function answeredNow(queries: QueryClient, session: string, task: s
   for (const query of queries.getQueryCache().findAll({ predicate: tasksOf })) {
     queries.setQueryData<TaskListResult>(query.queryKey, (listed) =>
       listed && listsTask(listed, task)
-        ? { ...listed, tasks: listed.tasks.map((t) => (t.id === task ? answeredTask(t) : t)) }
+        ? {
+            ...listed,
+            tasks: listed.tasks.map((t) => (t.id === task ? settledTask(t, status) : t)),
+          }
         : listed,
     );
     keepNow(query.queryKey);
@@ -120,6 +127,14 @@ export async function answeredNow(queries: QueryClient, session: string, task: s
   for (const query of queries.getQueryCache().findAll({ predicate: reread }))
     keepNow(query.queryKey);
 }
+
+/** The user's answer went: the chat's tasks and the rail stop waiting at once, then read again. */
+export const answeredNow = (queries: QueryClient, session: string, task: string) =>
+  settleTaskNow(queries, session, task, "ready");
+
+/** The user dismissed a chat question: the task finishes without flashing working state. */
+export const dismissedNow = (queries: QueryClient, session: string, task: string) =>
+  settleTaskNow(queries, session, task, "completed");
 
 export const waitsOnHandOver = (task: TaskView) =>
   task.status === "waiting" && task.wait_reason === "sign-in";

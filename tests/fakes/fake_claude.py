@@ -158,6 +158,7 @@ class FakeClaude:
     )
     fallbacks: list[tuple[Matcher, str]] = field(default_factory=list[tuple[Matcher, str]])
     calls: list[Session] = field(default_factory=list[Session])
+    opened_calls: list[Session] = field(default_factory=list[Session])
     # What the init message reports, as the real one does on a Claude plan's login.
     api_key_source: str = "none"
     # Whether Claude Code's own sign-in is there (`claude` run once and signed in).
@@ -205,7 +206,7 @@ class FakeClaude:
             instructions = given or ""
         session = Session(options, instructions)
         if not options.mcp_servers:
-            self.calls.append(session)
+            self.opened_calls.append(session)
             return _Call(self, session)
         self.sessions.append(session)
         return _Client(self, session)
@@ -253,6 +254,8 @@ class _Call:
         return None
 
     async def query(self, prompt: str) -> None:
+        if self._session not in self._fake.calls:
+            self._fake.calls.append(self._session)
         self._session.prompt = prompt
         self._session.prompts.append(prompt)
 

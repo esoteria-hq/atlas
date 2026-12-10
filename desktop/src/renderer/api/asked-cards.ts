@@ -15,9 +15,11 @@ import type {
   SecretRequest,
   SecureForm,
   SessionEvent,
+  TaskView,
 } from "../../contract/generated";
 import type { EngineClient } from "../../shared/engine-client";
 import { useEngine } from "./engine-context";
+import { kept } from "./page-copy";
 
 /** An MCP App card with the page it shows; null when the engine has sent none for it. */
 export interface McpAppShown extends McpAppCard {
@@ -99,7 +101,7 @@ export const ASKED_CARDS: { [Name in AskedCardName]: AskedCardFacts<AskedCards[N
       (await engine.request("secure_form.list", { session_id: sessionId })).forms,
     event: "secure_form.card",
     of: (event) => (event.type === "secure_form.card" ? event.payload.form : null),
-    asking: (form) => form.state === "waiting",
+    asking: (form) => form.state === "waiting" || form.state === "uncertain",
   },
   secret_request: {
     key: "secret-requests",
@@ -142,7 +144,12 @@ export function askedCardOf(event: SessionEvent): { callId: string; asking: bool
 function askedOf<Name extends AskedCardName>(name: Name, event: SessionEvent) {
   const facts: AskedCardFacts<AskedCards[Name]> = ASKED_CARDS[name];
   const card = facts.of(event);
-  return card ? { callId: card.tool_call_id, asking: facts.asking(card) } : null;
+  if (!card) return null;
+  const asking =
+    event.type === "secure_form.card" && event.payload.form.state === "uncertain"
+      ? false
+      : facts.asking(card);
+  return { callId: card.tool_call_id, asking };
 }
 
 /**
@@ -222,4 +229,38 @@ export function useKeepLiveCard<Card extends { id: string; session_id: string }>
 export function useKeepAskedCard<Name extends AskedCardName>(name: Name) {
   const facts: AskedCardFacts<AskedCards[Name]> = ASKED_CARDS[name];
   return useKeepLiveCard(facts);
+}
+
+/** Reads a task's current questions and refreshes them when the engine reconnects or the session
+ * goes stale. */
+export function useTaskQuestions(
+  task: Pick<TaskView, "id" | "session_id" | "optional_question_id" | "updated_at">,
+  {
+    enabled = true,
+    chatSessionId,
+  }: { enabled?: boolean; chatSessionId?: string | null | undefined } = {},
+) {
+  const engine = useEngine();
+  const queries = useQueryClient();
+  const asked = useQuery({
+    queryKey: ["task-questions", task.id, task.optional_question_id ?? task.updated_at],
+    queryFn: () => engine.request("task.questions", { task_id: task.id }),
+    ...kept,
+    enabled,
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => void queries.invalidateQueries({ queryKey: ["task-questions", task.id] });
+    const stopState = engine.onState((state) => {
+      if (state === "open") refresh();
+    });
+    const stopStale = engine.onStale((stale) => {
+      if (stale === task.session_id || (chatSessionId && stale === chatSessionId)) refresh();
+    });
+    return () => {
+      stopState();
+      stopStale();
+    };
+  }, [engine, queries, task.id, task.session_id, chatSessionId, enabled]);
+  return asked;
 }

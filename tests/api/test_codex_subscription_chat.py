@@ -581,3 +581,29 @@ def test_codex_subscription_applies_chosen_reasoning_effort(
     assert started_medium.models is not None
     assert started_medium.models["models"][0]["default_reasoning_level"] == "medium"
     assert 'model_reasoning_effort="medium"' in started_medium.argv
+
+
+def test_a_codex_turn_that_fails_after_sending_records_the_error_not_the_message(
+    rpc: Rpc, fake_codex: FakeCodex
+) -> None:
+    ack = "I'll check Wednesday through Tuesday."
+    fake_codex.turn(
+        Step(Call("SendToUser", {"content": ack}, "call_ack")),
+        Step(Own("mcpToolCall", {"server": "node_repl", "tool": "js"})),
+    )
+    session = rpc.call("session.create")["session_id"]
+
+    events = rpc.submit(session, "Check flights")
+
+    complete = events[-1]["payload"]
+    assert complete["status"] == "error"
+    assert complete["text"] == ""
+    assert complete["error"] == OWN_TOOL
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    assert task["status"] == "failed"
+    assert task["result"] == OWN_TOOL
+    with connect() as database:
+        row = database.execute(
+            "SELECT ending, detail FROM runs WHERE session_id = ?", (session,)
+        ).fetchone()
+    assert row == ("failed", OWN_TOOL)

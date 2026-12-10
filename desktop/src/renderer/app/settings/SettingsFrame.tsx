@@ -16,6 +16,7 @@ export function SettingsFrame({
     tab === "audio" ||
     tab === "image" ||
     tab === "video" ||
+    tab === "decision" ||
     tab === "embeddings"
       ? "model"
       : tab;

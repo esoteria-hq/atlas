@@ -52,7 +52,7 @@ from atlas.harness.openai_transport import ModelError
 from atlas.integrations import custom_webhooks
 from atlas.integrations.cloud_computer import Asker, CloudComputer, CloudComputerError
 from atlas.integrations.providers import Providers
-from atlas.proactive import scheduler
+from atlas.proactive import routine_dispatch
 from atlas.proactive.schedules import clock_zone, next_run, one_off_at
 from atlas.store import (
     coordinator_reports,
@@ -403,12 +403,12 @@ async def run(connection: RunConnection, params: RoutineActionParams) -> Routine
         except (ValueError, OSError) as error:
             raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
     return RoutineRunResult.model_validate(
-        scheduler.enqueue(
+        routine_dispatch.enqueue(
             connection.agent,
             connection.database,
             routine,
             connection.accounts.clock().timestamp(),
-            dry_run=params.dry_run,
+            routine_dispatch.EnqueueOptions(dry_run=params.dry_run),
         ),
         from_attributes=True,
     )
@@ -777,13 +777,15 @@ async def ingest(connection: Connection, params: EventIngestParams) -> RoutineRu
             ("Brief routines use their built-in triggers; request an edition with brief.generate."),
         )
     return RoutineRunResult.model_validate(
-        scheduler.enqueue(
+        routine_dispatch.enqueue(
             connection.agent,
             connection.database,
             routine,
             connection.accounts.clock().timestamp(),
-            occurrence="event:" + params.event_id,
-            payload=params.payload,
+            routine_dispatch.EnqueueOptions(
+                occurrence="event:" + params.event_id,
+                payload=params.payload,
+            ),
         ),
         from_attributes=True,
     )

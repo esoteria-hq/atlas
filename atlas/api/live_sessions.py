@@ -617,7 +617,7 @@ class LiveSessions:
         self._clock = clock
         self._numbers = numbers
         self._proposed = proposed
-        self._connect_asked = connect_asked
+        self.connect_card = connect_asked
         self._model_setup_asked = model_setup_asked
         self._form_asked = form_asked
         self._app_shown = app_shown
@@ -649,7 +649,7 @@ class LiveSessions:
     def publish_waiting_connect(self, session_id: str, call_id: str) -> None:
         """The Connect card the call `call_id` put up, while it waits, to its chat: a returned
         card's update brings the one asked for its lost app (`returned_cards`)."""
-        card = self._connect_asked(session_id, call_id)
+        card = self.connect_card(session_id, call_id)
         if card is not None and card.state == "waiting":
             self.publish(session_id, ConnectCardPayload(card=card))
 
@@ -756,7 +756,7 @@ class LiveSessions:
             self._numbers,
             proposed=self._proposed,
             everyone=lambda: self._connected,
-            connect_asked=self._connect_asked,
+            connect_asked=self.connect_card,
             model_setup_asked=self._model_setup_asked,
             work_cards=self._work_cards,
             form_asked=self._form_asked,

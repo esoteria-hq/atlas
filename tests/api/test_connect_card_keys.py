@@ -10,12 +10,16 @@ from pathlib import Path
 import pytest
 
 from atlas import paths
+from tests.api.finance_chat import switch_finance
 from tests.api.rpc import Json, Rpc, RpcError
 from tests.credential_files import files_holding
 from tests.fakes.fake_instantly import FakeInstantly
 from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_stripe import FakeStripe, StripeAccount
 
 KEY = "inst-key-acme-0123456789"
+STRIPE_KEY = "rk_test_atlas_acme_0123456789"
+STRIPE_ACCOUNT = StripeAccount("acct_acme", "billing@acme.com", "Acme Inc")
 INSTANTLY_HINT = (
     "In Instantly, open Settings, then Integrations, then API Keys. Press Create API Key, give it"
     " all scopes, and paste it here."
@@ -114,3 +118,48 @@ def test_save_is_only_for_a_waiting_card_that_asks_for_a_key(
     rpc.events_until_complete()
     with pytest.raises(RpcError, match="no longer waits"):
         rpc.call("connect_card.save_key", {"card_id": instantly["id"], "key": KEY})
+
+
+@pytest.mark.parametrize("fake_stripe", [False], indirect=True)
+def test_a_sign_in_or_key_app_without_oauth_client_asks_for_and_saves_its_key_in_chat(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_stripe: FakeStripe
+) -> None:
+    switch_finance(stripe=True)
+    fake_stripe.add_account(STRIPE_ACCOUNT)
+    fake_stripe.add_key(STRIPE_KEY, STRIPE_ACCOUNT.id)
+    session, card = _asked(rpc, fake_openai, "stripe")
+
+    assert card["key_help"] is not None
+    assert card["key_help"]["link"] == "https://dashboard.stripe.com/apikeys"
+    assert (
+        rpc.call("connect_card.list", {"session_id": session})["cards"][0]["key_help"]
+        == (card["key_help"])
+    )
+
+    fake_openai.reply("Your Stripe balance is $0.")
+    saved = rpc.call("connect_card.save_key", {"card_id": card["id"], "key": STRIPE_KEY})
+
+    assert saved["refused"] is None
+    assert saved["card"]["state"] == "connected"
+    assert saved["card"]["key_help"] == card["key_help"]
+    rpc.events_until_complete(session_id=session)
+    assert _said(rpc, session)[-1] == "I connected Stripe: carry on."
+
+
+def test_a_sign_in_or_key_app_with_oauth_client_offers_sign_in_but_still_saves_a_fallback_key(
+    rpc: Rpc, fake_openai: FakeOpenAI, fake_stripe: FakeStripe
+) -> None:
+    switch_finance(stripe=True)
+    fake_stripe.add_account(STRIPE_ACCOUNT)
+    fake_stripe.add_key(STRIPE_KEY, STRIPE_ACCOUNT.id)
+    session, card = _asked(rpc, fake_openai, "stripe")
+
+    assert card["key_help"] is None
+
+    fake_openai.reply("Your Stripe balance is $0.")
+    saved = rpc.call("connect_card.save_key", {"card_id": card["id"], "key": STRIPE_KEY})
+
+    assert saved["refused"] is None
+    assert saved["card"]["state"] == "connected"
+    rpc.events_until_complete(session_id=session)
+    assert _said(rpc, session)[-1] == "I connected Stripe: carry on."

@@ -696,11 +696,30 @@ WRITE_UP_PARTS = Lifecycle[WriteUpPartsState, Never](
     literals=("atlas.store.lifecycles.WriteUpPartsState",),
 )
 
+type OpenItemStepStatus = Literal["open", "done", "blocked"]
+
+# Written wholesale when an Open item's checklist is replaced (`open_item_health.replace_steps`);
+# its row is (item_id, step_id).
+OPEN_ITEM_STEPS = Lifecycle[OpenItemStepStatus, Never](
+    table="open_item_steps",
+    column="status",
+    key="step_id",
+    moves={"open": (), "done": (), "blocked": ()},
+    groups={},
+    starts=("open", "done", "blocked"),
+    rests=("open", "done", "blocked"),
+    literals=(
+        "atlas.store.open_item_health.StepStatus",
+        "atlas.store.lifecycles.OpenItemStepStatus",
+    ),
+)
+
 DECLARED: tuple[Lifecycle[Any, Any], ...] = (
     TASKS,
     APPROVALS,
     OPEN_ITEMS,
     OPEN_ITEM_MONITORING,
+    OPEN_ITEM_STEPS,
     CONNECT_CARDS,
     MODEL_SETUP_CARDS,
     SECURE_FORMS,

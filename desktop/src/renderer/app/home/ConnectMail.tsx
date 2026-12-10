@@ -10,7 +10,7 @@ import { Button } from "../../components/ui/button";
 import { useMailOfferDismissed } from "../../store/dismissed-lines";
 import { useNavigator } from "../../store/nav";
 import { useSignInHere } from "../cards/use-sign-in-here";
-import { NoticeDrawer } from "../connectors";
+import { NoticeDrawer, SignInProblemNote } from "../connectors";
 
 const OFFERS: Record<AccountProvider, { key: string; brings: string[]; mark: string }> = {
   google: {
@@ -57,53 +57,56 @@ function AccountOffer({
   const title = signIn.waiting ? label : email;
   const words = [`Sign in to ${name} in your browser.`, signIn.hint].filter(Boolean).join(" ");
   return (
-    <section
-      aria-label={label}
-      className="mx-auto flex w-[696px] max-w-full min-w-0 items-center gap-3 rounded-paper bg-paper-2 px-3 py-2.5 text-left text-body shadow-[0_0_0_1px_var(--color-hair)]"
-    >
-      <MarkTile size="small" label={offer.mark}>
-        <ProviderMark provider={provider} />
-      </MarkTile>
-      <div className="mr-3 flex min-w-0 flex-1 flex-col">
-        <p className="m-0 truncate text-body font-medium text-ink" title={title}>
-          {title}
-        </p>
-        {signIn.waiting ? (
-          <p role="status" className="working m-0 truncate text-meta text-ink-3" title={words}>
-            {words}
+    <div className="mx-auto flex w-[696px] max-w-full flex-col gap-2 text-left">
+      <section
+        aria-label={label}
+        className="flex w-[696px] max-w-full min-w-0 items-center gap-3 rounded-paper bg-paper-2 px-3 py-2.5 text-left text-body shadow-[0_0_0_1px_var(--color-hair)]"
+      >
+        <MarkTile size="small" label={offer.mark}>
+          <ProviderMark provider={provider} />
+        </MarkTile>
+        <div className="mr-3 flex min-w-0 flex-1 flex-col">
+          <p className="m-0 truncate text-body font-medium text-ink" title={title}>
+            {title}
           </p>
-        ) : (
-          <ul
-            aria-label="What connecting brings"
-            className="m-0 list-none truncate p-0 text-meta text-ink-3"
-          >
-            {offer.brings.map((thing, at) => (
-              <li key={thing} className="inline">
-                {at > 0 && <span aria-hidden="true"> and </span>}
-                {thing}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <span className="flex flex-none items-center gap-1.5">
-        <Button size="sm" variant="ghost" onClick={onNotNow}>
-          Not now
-        </Button>
-        {signIn.waiting ? (
-          <Button size="sm" variant="quiet" onClick={() => void signIn.start()}>
-            Reopen
+          {signIn.waiting ? (
+            <p role="status" className="working m-0 truncate text-meta text-ink-3" title={words}>
+              {words}
+            </p>
+          ) : (
+            <ul
+              aria-label="What connecting brings"
+              className="m-0 list-none truncate p-0 text-meta text-ink-3"
+            >
+              {offer.brings.map((thing, at) => (
+                <li key={thing} className="inline">
+                  {at > 0 && <span aria-hidden="true"> and </span>}
+                  {thing}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <span className="flex flex-none items-center gap-1.5">
+          <Button size="sm" variant="ghost" onClick={onNotNow}>
+            Not now
           </Button>
-        ) : (
-          <CardMainKey aria-label={offer.key} onClick={() => void signIn.start()}>
-            Connect
-          </CardMainKey>
+          {signIn.waiting ? (
+            <Button size="sm" variant="quiet" onClick={signIn.reopen}>
+              Reopen
+            </Button>
+          ) : (
+            <CardMainKey aria-label={offer.key} onClick={() => void signIn.start()}>
+              Connect
+            </CardMainKey>
+          )}
+        </span>
+        {signIn.asking && (
+          <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
         )}
-      </span>
-      {signIn.asking && (
-        <NoticeDrawer c={signIn.asking} onAgree={signIn.agree} onBack={signIn.back} />
-      )}
-    </section>
+      </section>
+      {!signIn.waiting && signIn.problem && <SignInProblemNote problem={signIn.problem} />}
+    </div>
   );
 }
 

@@ -1,13 +1,16 @@
 """A model call beside a run made on the user's own Claude subscription
 (docs/adr/2026-11-29-a-self-hosted-atlass-chat-runs-on-the-users-claude-subscription.md)."""
 
+from __future__ import annotations
+
 import asyncio
 import json
 import logging
 import tempfile
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -22,14 +25,39 @@ from atlas import config, paths
 from atlas.harness import claude_subscription, claude_turns
 from atlas.harness.claude_history import one_shot
 from atlas.harness.claude_subscription import ClaudeSignIn
+from atlas.harness.fast_side_calls import is_fast_side_call
 from atlas.harness.model_call_limits import Limits
 from atlas.harness.model_errors import ModelError, ModelTooSlow, YourKeyNeeded
 from atlas.harness.openai_transport import ModelReply, ModelRequest
 from atlas.store.sessions import JsonObject, ToolCall
 
+if TYPE_CHECKING:
+    from atlas.harness.side_workers import SideCallPool
+
 logger = logging.getLogger(__name__)
 
 _BUSY = 429
+
+
+@dataclass(frozen=True)
+class ClaudeTarget:
+    claude: Path
+    sign_in: ClaudeSignIn
+    chosen_model: str | None = None
+    side_pool: SideCallPool | None = None
+
+
+@dataclass(frozen=True)
+class _PooledCall:
+    request: ModelRequest
+    instructions: str
+    prompt: str
+    schema: JsonObject | None
+    claude: Path
+    sign_in: ClaudeSignIn
+    chosen_model: str | None
+    answer: str | None
+    limits: Limits
 
 
 async def reply(
@@ -45,56 +73,144 @@ async def reply(
     (`responses_body`), whose instructions and input Claude is told. Raises YourKeyNeeded when
     Claude Code is gone or isn't signed in, and ModelError for anything else that kept Claude from
     answering: a retryable one when the plan is at its limit."""
+    return await reply_to(request, body, ClaudeTarget(claude, sign_in, chosen_model=chosen_model))
+
+
+async def reply_to(request: ModelRequest, body: dict[str, Any], target: ClaudeTarget) -> ModelReply:
+    """Same as `reply`, optionally reusing `target.side_pool` for fast side calls."""
     answer = _answer_tool(request)
     schema = _schema(request, answer)
+    instructions_text = str(body["instructions"])
+    prompt_text = one_shot(cast(list[JsonObject], body["input"]))
+    limits = Limits.of(config.execution_policy(), quiet_thinking=True)
+
+    if target.side_pool is not None and is_fast_side_call(request):
+        call = _PooledCall(
+            request=request,
+            instructions=instructions_text,
+            prompt=prompt_text,
+            schema=schema,
+            claude=target.claude,
+            sign_in=target.sign_in,
+            chosen_model=target.chosen_model,
+            answer=answer,
+            limits=limits,
+        )
+        return await _reply_pooled(target.side_pool, call)
+
     folder = tempfile.TemporaryDirectory(prefix="atlas-claude-")
     instructions = Path(folder.name) / "instructions.md"
-    instructions.write_text(str(body["instructions"]), encoding="utf-8")
-    model, error, result = "claude", None, None
-    limits = Limits.of(config.execution_policy(), quiet_thinking=True)
+    instructions.write_text(instructions_text, encoding="utf-8")
     try:
         async with claude_turns.open_session(
-            _options(
+            build_options(
                 instructions,
                 schema,
-                claude,
-                sign_in,
+                target.claude,
+                target.sign_in,
                 effort=request.effort,
-                chosen_model=chosen_model,
+                chosen_model=target.chosen_model,
             )
         ) as client:
-            await client.query(one_shot(cast(list[JsonObject], body["input"])))
-            stream = client.receive_response().__aiter__()
-            wait = limits.first_token
-            while True:
-                try:
-                    async with asyncio.timeout(wait):
-                        message = await anext(stream)
-                except StopAsyncIteration:
-                    break
-                wait = limits.longest
-                match message:
-                    case SystemMessage(subtype="init"):
-                        model = str(message.data.get("model") or model)
-                    case AssistantMessage():
-                        model = message.model or model
-                        error = message.error or error
-                    case ResultMessage():
-                        result = message
-                    case _:
-                        pass
+            model, error, result = await _run_query(client, prompt_text, limits)
     except TimeoutError as stalled:
         logger.warning("a call on Claude timed out waiting for output")
         raise ModelTooSlow() from stalled
     except CLINotFoundError as gone:
-        said = claude_subscription.not_installed(sign_in)
+        said = claude_subscription.not_installed(target.sign_in)
         raise YourKeyNeeded(said, cause="Claude Code is not installed") from gone
     except ClaudeSDKError as failed:
         logger.warning("a call on Claude failed: %s", type(failed).__name__)
         raise ModelError(claude_turns.NOT_FINISHED) from failed
     finally:
         folder.cleanup()
-    return _replied(request, result, error, model, answer, sign_in)
+    return _replied(request, result, error, model, answer, target.sign_in)
+
+
+async def _reply_pooled(side_pool: SideCallPool, call: _PooledCall) -> ModelReply:
+    from atlas.harness.side_workers import claude_slot_key
+
+    key = claude_slot_key(
+        call.claude,
+        call.sign_in,
+        model=call.chosen_model,
+        effort=call.request.effort,
+        prompt=(call.instructions, call.schema),
+    )
+
+    def options_factory(path: Path) -> ClaudeAgentOptions:
+        return build_options(
+            path,
+            call.schema,
+            call.claude,
+            call.sign_in,
+            effort=call.request.effort,
+            chosen_model=call.chosen_model,
+        )
+
+    try:
+        client, folder, _warm = await side_pool.acquire_claude(
+            key, instructions=call.instructions, options_factory=options_factory
+        )
+    except CLINotFoundError as gone:
+        said = claude_subscription.not_installed(call.sign_in)
+        raise YourKeyNeeded(said, cause="Claude Code is not installed") from gone
+    except ClaudeSDKError as failed:
+        logger.warning("a call on Claude failed: %s", type(failed).__name__)
+        raise ModelError(claude_turns.NOT_FINISHED) from failed
+
+    succeeded = False
+    try:
+        model, error, result = await _run_query(client, call.prompt, call.limits)
+        replied = _replied(call.request, result, error, model, call.answer, call.sign_in)
+    except TimeoutError as stalled:
+        logger.warning("a call on Claude timed out waiting for output")
+        raise ModelTooSlow() from stalled
+    except CLINotFoundError as gone:
+        said = claude_subscription.not_installed(call.sign_in)
+        raise YourKeyNeeded(said, cause="Claude Code is not installed") from gone
+    except ClaudeSDKError as failed:
+        logger.warning("a call on Claude failed: %s", type(failed).__name__)
+        raise ModelError(claude_turns.NOT_FINISHED) from failed
+    else:
+        succeeded = True
+        return replied
+    finally:
+        side_pool.release_claude(
+            key,
+            client,
+            folder,
+            warm_spec=(call.instructions, options_factory) if succeeded else None,
+        )
+
+
+async def _run_query(
+    client: claude_turns.ClaudeClient,
+    prompt_text: str,
+    limits: Limits,
+) -> tuple[str, str | None, ResultMessage | None]:
+    model, error, result = "claude", None, None
+    await client.query(prompt_text)
+    stream = client.receive_response().__aiter__()
+    wait = limits.first_token
+    while True:
+        try:
+            async with asyncio.timeout(wait):
+                message = await anext(stream)
+        except StopAsyncIteration:
+            break
+        wait = limits.longest
+        match message:
+            case SystemMessage(subtype="init"):
+                model = str(message.data.get("model") or model)
+            case AssistantMessage():
+                model = message.model or model
+                error = message.error or error
+            case ResultMessage():
+                result = message
+            case _:
+                pass
+    return model, error, result
 
 
 def _replied(
@@ -151,7 +267,7 @@ def _schema(request: ModelRequest, answer: str | None) -> JsonObject | None:
     return cast(JsonObject, tool["parameters"])
 
 
-def _options(
+def build_options(
     instructions: Path,
     schema: JsonObject | None,
     claude: Path,

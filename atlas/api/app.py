@@ -141,13 +141,13 @@ def create_app(
     link_name, profile = profile or config.link_name(), profile or config.profile_name()
     providers = providers or providers_from_config()
     cloud_computer = cloud_computer or cloud_computer_from_config()
+    using = Using(connection, providers, clock, cloud_computer=cloud_computer)
     paid = (_web(web, connection, clock), blitz or blitz_from_config())
-    sessions, devices = _live_sessions(connection, clock, event_buffers), Devices(connection, clock)
+    sessions, devices = _live_sessions(using, event_buffers), Devices(connection, clock)
     loops, local = BackgroundLoops(), LocalModels()
     meetings = meeting_transcriber or ChosenMeetings(local, connection)
     recordings = RecordingProcessor(connection, meetings, one_offs := loops.one_offs)
     followers = RolodexFollowers(loops, check_every=rolodex_check_every)
-    using = Using(connection, providers, clock, cloud_computer=cloud_computer)
 
     async def routine_control(tool: str, args: JsonObject, context: ToolContext) -> str:
         return await routine_controls.invoke(agent, accounts, tool, args, context)
@@ -198,7 +198,7 @@ def create_app(
         followers,
         paid[1],
         HostedMcp(connection, providers, clock, link_name),
-        _sign_ins(using, link_name, voice, instant, sessions, one_offs),
+        _sign_ins(using, link_name, voice, instant, sessions, agent, one_offs),
         local,
         relay_broker=broker if isinstance(broker, RelayBroker) else None,
     )
@@ -238,6 +238,7 @@ def _mount_routes(
         engine.sign_ins,
         engine.loops,
         engine.speech_downloads,
+        stop_live_runs=engine.agent.stop_all,
     )
     mac_route(
         app,
@@ -313,15 +314,14 @@ def _side_work(
     return side, write_ups
 
 
-def _live_sessions(
-    connection: sqlite3.Connection, clock: Clock, event_buffers: EventBuffers | None
-) -> LiveSessions:
+def _live_sessions(using: Using, event_buffers: EventBuffers | None) -> LiveSessions:
+    connection, clock = using.database, using.clock
     sessions = LiveSessions(
         event_buffers,
         numbers=StoredEventNumbers(connection),
         proposed=proposed_by(connection, clock),
         work_cards=work_cards_by(connection, clock),
-        connect_asked=connect_cards.asked_by(connection),
+        connect_asked=connect_cards.asked_by(connection, using.providers),
         model_setup_asked=model_setup_cards.asked_by(connection),
         form_asked=secure_forms.asked_by(connection),
         app_shown=mcp_app_cards.asked_by(connection),
@@ -340,12 +340,14 @@ def _sign_ins(
     voice: YourVoice,
     instant: InstantSources | None,
     sessions: LiveSessions,
+    agent: Agent,
     one_offs: OneOffTasks,
 ) -> SignIns:
 
     def connected(connection_id: str) -> None:
         voice.connected(connection_id)
         sessions.approvals.refresh()
+        connect_cards.carry_on_connected(agent, sessions, using.database, using.clock().timestamp())
         if instant:
             instant.connected(connection_id)
 

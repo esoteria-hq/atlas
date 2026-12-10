@@ -28,6 +28,7 @@ from atlas.store.model_keys import SignInFolder
 if TYPE_CHECKING:
     from atlas.harness.loop import RunContext
     from atlas.harness.openai_transport import ModelReply, ModelRequest
+    from atlas.harness.side_workers import SideCallPool
 
 NEEDS_A_KEY = subscription_choice.NEEDS_A_KEY["chatgpt"]
 INSTALL = (
@@ -223,7 +224,11 @@ def serves(request: "ModelRequest", database: sqlite3.Connection | None) -> bool
 
 
 async def once(
-    request: "ModelRequest", body: dict[str, object], database: sqlite3.Connection | None
+    request: "ModelRequest",
+    body: dict[str, object],
+    database: sqlite3.Connection | None,
+    *,
+    side_pool: "SideCallPool | None" = None,
 ) -> "ModelReply":
     """The call's reply from Codex (`codex_once`), `body` its Responses API call, signed in from
     the folder `database`'s Settings chose. Raises YourKeyNeeded, saying what to install, when
@@ -236,4 +241,8 @@ async def once(
 
     chosen_sub = model_keys.subscription(database) if database is not None else None
     chosen_model = chosen_sub.model if chosen_sub and chosen_sub.name == "chatgpt" else None
-    return await codex_once.reply(request, body, codex, sign_in, chosen_model=chosen_model)
+    return await codex_once.reply_to(
+        request,
+        body,
+        codex_once.CodexTarget(codex, sign_in, chosen_model=chosen_model, side_pool=side_pool),
+    )

@@ -28,6 +28,7 @@ from atlas.api.connection_handlers import CONNECTION_ANSWERS
 from atlas.api.costs import COST_ANSWERS
 from atlas.api.custom_mcp_handlers import MCP_ANSWERS
 from atlas.api.day_starters import STARTER_ANSWERS
+from atlas.api.decision_handlers import DECISION_ANSWERS
 from atlas.api.desktop_beat_handlers import DESKTOP_ANSWERS
 from atlas.api.desktop_glance_handlers import GLANCE_ANSWERS
 from atlas.api.discovery_handlers import DISCOVERY_ANSWERS
@@ -63,12 +64,14 @@ from atlas.api.page_chat import PAGE_ASK_ANSWERS
 from atlas.api.page_suggestions import PAGE_SUGGESTION_ANSWERS
 from atlas.api.passkey_handlers import PASSKEY_ANSWERS
 from atlas.api.permission_level_handlers import PERMISSION_LEVEL_ANSWERS
+from atlas.api.playbooks import PLAYBOOK_ANSWERS
 from atlas.api.prospect_lists import PROSPECT_LIST_ANSWERS
 from atlas.api.rep_handlers import REP_ANSWERS
 from atlas.api.request_keys import REQUEST_KEY_ANSWERS
 from atlas.api.research import RESEARCH_ANSWERS
 from atlas.api.rolodex_pages import ROLODEX_PAGE_ANSWERS
 from atlas.api.routine_handlers import ROUTINE_ANSWERS
+from atlas.api.safety_handlers import SAFETY_ANSWERS
 from atlas.api.saved_logins import SAVED_LOGIN_ANSWERS
 from atlas.api.screen_control import SCREEN_ANSWERS
 from atlas.api.secret_requests import SECRET_REQUEST_ANSWERS
@@ -120,6 +123,7 @@ AREA_ANSWERS = (
     *CONNECTION_ANSWERS,
     *COST_ANSWERS,
     *MCP_ANSWERS,
+    *DECISION_ANSWERS,
     *DESKTOP_ANSWERS,
     *FEEDBACK_ANSWERS,
     *GLANCE_ANSWERS,
@@ -155,12 +159,14 @@ AREA_ANSWERS = (
     *SUGGESTION_EVENT_ANSWERS,
     *PASSKEY_ANSWERS,
     *PERMISSION_LEVEL_ANSWERS,
+    *PLAYBOOK_ANSWERS,
     *PROSPECT_LIST_ANSWERS,
     *REP_ANSWERS,
     *REQUEST_KEY_ANSWERS,
     *RESEARCH_ANSWERS,
     *ROLODEX_PAGE_ANSWERS,
     *ROUTINE_ANSWERS,
+    *SAFETY_ANSWERS,
     *SAVED_LOGIN_ANSWERS,
     *CODING_JOB_ANSWERS,
     *CODING_JOB_ACTION_ANSWERS,

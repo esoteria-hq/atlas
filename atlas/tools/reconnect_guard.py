@@ -66,6 +66,8 @@ def already_up(
     )
     if card is None:
         return None
+    if card.task_id and connect_cards.current_request(database, card) is None:
+        return None
     said = database.execute(
         "SELECT content FROM messages WHERE session_id=? AND role='user' AND created_at>?",
         (session_id, card.asked_at),

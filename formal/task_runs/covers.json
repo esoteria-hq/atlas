@@ -1,9 +1,9 @@
 {
-  "sync": "31da5f7617d0228b8dcb5c66091ed27b9b598e2c",
+  "sync": "50a147989965c010431be48e4ec2d74abc315f80",
   "skill": "formal-task-runs",
   "covers": {
     "atlas/store/lifecycles.py": {
-      "*": "e2e6ac37b87d8043"
+      "*": "8a1c468e7ae8eba7"
     },
     "atlas/store/lifecycle.py": {
       "Lifecycle.sources": "9d75b7ea7626c184",
@@ -36,13 +36,13 @@
     "atlas/harness/run_record.py": {
       "ended": "b71fd8116e843eb4",
       "_ended": "6bfd7eea8081d77f",
-      "_ending": "6d0f8437bff9fa08",
+      "_ending": "14d52848365a814c",
       "settle_interrupted": "1e40bdb5d44cfcc8"
     },
     "atlas/harness/task_endings.py": {
       "lost": "b5ccea6f7726506a",
       "yielded": "5fabbd50466d780b",
-      "finished": "07c8e889eb6eb840"
+      "finished": "db9cdb111fbb5a57"
     },
     "atlas/harness/loop.py": {
       "_turns": "9d704a85227fb78b"
@@ -57,7 +57,7 @@
     },
     "atlas/api/task_methods.py": {
       "continue_task": "4fe3ab6d7ccb2353",
-      "stop": "2a73648c4727b0fe"
+      "stop": "e308e727e186328d"
     },
     "atlas/api/live_sessions.py": {
       "LiveSession.start_run": "ae3381ec0e3adc7e",

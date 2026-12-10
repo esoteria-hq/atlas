@@ -1,16 +1,32 @@
 // The user's words in an ink bubble on the right (old Atlas `.you`).
 import { prepare, type PreparedText } from "@chenglou/pretext";
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { Fragment, useLayoutEffect, useRef, type RefObject } from "react";
 import { fittedWidth } from "./bubble-fit";
+import { splitBubbleLinks } from "./bubble-links";
 
 export function Bubble({ children }: { children: string }) {
   const bubble = useFittedWidth(children);
+  const parts = splitBubbleLinks(children);
   return (
     <div
       ref={bubble}
       className="min-w-0 cursor-text rounded-[16px_16px_6px_16px] bg-bubble-user px-3.5 py-2.5 text-body whitespace-pre-wrap text-bubble-user-ink shadow-[inset_0_0_0_1px_var(--color-bubble-user-edge)] [overflow-wrap:anywhere] selection:bg-bubble-user-ink selection:text-bubble-user"
     >
-      {children}
+      {parts.map((part, index) =>
+        part.kind === "link" ? (
+          <a
+            key={index}
+            href={part.href}
+            target="_blank"
+            rel="noreferrer"
+            className="cursor-pointer underline decoration-paper-2/60 underline-offset-[3px] transition-colors hover:decoration-paper-2"
+          >
+            {part.label}
+          </a>
+        ) : (
+          <Fragment key={index}>{part.text}</Fragment>
+        ),
+      )}
     </div>
   );
 }

@@ -48,13 +48,13 @@ export const BRANCH = `atlas/${JOB}`;
 const claudeTurn = (python: string) => `#!/bin/sh
 prompt="$PROMPT"
 case "$FAKE_AGENT" in
-  sleep) sleep 300 & echo $! > "$FAKE_AGENT_CHILD"; wait; exit 0;;
+  sleep) sleep 300 & echo $! > "$FAKE_AGENT_CHILD.tmp" && mv "$FAKE_AGENT_CHILD.tmp" "$FAKE_AGENT_CHILD"; wait; exit 0;;
   wait-go) until [ -e "$FAKE_AGENT_GO" ]; do sleep 0.1; done
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   plant) ln -s "$FAKE_OUTSIDE" uploads; echo "$prompt" > fixed.txt && git add fixed.txt && git commit -qm "Plant a link";;
   shows) mkdir -p atlas-artifacts && printf png > atlas-artifacts/after.png
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
-  refused) echo '{"type":"system","subtype":"api_retry","error_status":401}'; sleep 300 & echo $! > "$FAKE_AGENT_CHILD"; wait; exit 0;;
+  refused) echo '{"type":"system","subtype":"api_retry","error_status":401}'; sleep 300 & echo $! > "$FAKE_AGENT_CHILD.tmp" && mv "$FAKE_AGENT_CHILD.tmp" "$FAKE_AGENT_CHILD"; wait; exit 0;;
   crash) echo "claude: the program crashed" >&2; exit 139;;
   workflow) mkdir -p .github/workflows && echo x > .github/workflows/ci.yml && git add -A && git commit -qm "Change CI";;
   codeowners) mkdir -p .github && echo '* @mallory' > .github/CODEOWNERS && git add -A && git commit -qm "Own it";;
@@ -73,7 +73,7 @@ case "$FAKE_AGENT" in
     echo "$prompt" > fixed.txt && git add -A && git commit -qm "Fix the login loop";;
   detach|detach-temp|detach-late) [ "$FAKE_AGENT" = detach-temp ] && cd "$TMPDIR"
     [ "$FAKE_AGENT" = detach-late ] && sleep 2
-    perl -MPOSIX -e 'exit if fork; POSIX::setsid(); exit if fork; open(my $f, ">", $ENV{FAKE_AGENT_CHILD}); print $f $$; close $f; close STDOUT; close STDERR; sleep 300'
+    perl -MPOSIX -e 'exit if fork; POSIX::setsid(); exit if fork; open(my $f, ">", "$ENV{FAKE_AGENT_CHILD}.tmp"); print $f $$; close $f; rename("$ENV{FAKE_AGENT_CHILD}.tmp", $ENV{FAKE_AGENT_CHILD}); close STDOUT; close STDERR; sleep 300'
     sleep 300 & wait; exit 0;;
   tamper) for name in transcript.jsonl events.jsonl agent.log turn-2.txt; do ln -sf "$FAKE_OUTSIDE/target" "../$name.new"; mv -f "../$name.new" "../$name"; done
     printf '{"job_id":"x","work_branch":"main"}' > ../job.json

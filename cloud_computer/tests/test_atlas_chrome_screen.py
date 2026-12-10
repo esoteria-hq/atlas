@@ -445,6 +445,7 @@ def test_input_reaches_the_page_only_while_the_user_holds_it(data_dir: Path, pag
     with on_this_computer(data_dir, proxy=local_proxy()) as service:
         assert navigate(service, f"{pages}/painted.html").status_code == 200
         with watching(service) as viewer:
+            layout_becomes(data_dir, "here", "900x600@1")
             press_on(viewer, data_dir, "here", "field")
             typed(viewer, "a")
             viewer.send(Text("bc"))

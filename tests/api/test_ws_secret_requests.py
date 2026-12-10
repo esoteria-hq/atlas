@@ -4,13 +4,15 @@
 import base64
 import json
 import logging
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from atlas.harness.agent import Agent
-from atlas.store import cloud_secrets
+from atlas.store import cloud_secrets, tasks
+from atlas.store import sessions as stored
 from atlas.store.db import connect
 from atlas.tools import toolsets
 from tests.api.cloud_computers import name_cloud_computer
@@ -144,3 +146,85 @@ def test_only_a_chat_asks_for_a_secret() -> None:
     assert "RequestSecret" in toolsets.TOOLSETS["chat"]
     for other in ("compose", "routine", "proactive", "child"):
         assert "RequestSecret" not in toolsets.TOOLSETS[other], other
+
+
+def test_writing_in_chat_ends_a_waiting_secret_request_without_a_question_note(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    session, asked = _asked(fake_openai, rpc)
+    fake_openai.reply("Got it, skipping Stripe.")
+
+    events = rpc.submit(session, "Actually skip Stripe for now.")
+
+    ended = [e["payload"]["request"] for e in events if e["type"] == "secret_request.card"]
+    assert [(r["id"], r["state"]) for r in ended] == [(asked["id"], "ended")]
+    [listed] = rpc.call("secret_request.list", {"session_id": session})["requests"]
+    assert listed["state"] == "ended"
+    assert "they replied in chat instead of answering on the card" not in _told(fake_openai)
+    with pytest.raises(RpcError):
+        rpc.call("secret_request.submit", {"request_id": asked["id"], "value": VALUE})
+
+
+@pytest.mark.parametrize("how", ["session.interrupt", "task.stop"])
+def test_stopping_ends_a_waiting_secret_request(
+    how: str, fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    session, asked = _asked(fake_openai, rpc)
+    [task] = rpc.call("task.list", {"session_id": session})["tasks"]
+    rpc.received()
+
+    if how == "session.interrupt":
+        assert rpc.call("session.interrupt", {"session_id": session}) == {"status": "interrupted"}
+    else:
+        assert rpc.call("task.stop", {"task_id": task["id"]}) == {"accepted": True}
+
+    ended = [e["payload"]["request"] for e in rpc.received() if e["type"] == "secret_request.card"]
+    assert [(r["id"], r["state"]) for r in ended] == [(asked["id"], "ended")]
+    [listed] = rpc.call("secret_request.list", {"session_id": session})["requests"]
+    assert listed["state"] == "ended"
+
+
+def test_a_trailing_text_step_does_not_invalidate_a_secret_request(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    fake_openai.reply(
+        ToolCall("RequestSecret", ASK, call_id="secret"),
+        ToolCall("SendToUser", {"content": "Paste your Stripe key in the card above."}),
+    )
+    session = rpc.call("session.create")["session_id"]
+    events = rpc.submit(session, "Pull this month's Stripe invoices")
+    [asked] = [e["payload"]["request"] for e in events if e["type"] == "secret_request.card"]
+
+    fake_openai.reply("Saved. Pulling invoices now.")
+    saved = rpc.call("secret_request.submit", {"request_id": asked["id"], "value": VALUE})
+    rpc.events_until_complete(session_id=session)
+
+    assert saved["request"]["state"] == "saved"
+
+
+def test_a_secret_request_from_a_non_current_chat_task_is_refused_and_ended(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    session, asked = _asked(fake_openai, rpc)
+    with closing(connect()) as database, database:
+        message_id = stored.add_message(
+            database, session, stored.Message("user", "Background update"), now=10
+        )
+        tasks.begin(
+            database,
+            session_id=session,
+            message_id=message_id,
+            instruction="Background update",
+            trigger="chat",
+            toolset="chat",
+            owner="atlas",
+            now=10,
+        )
+
+    with pytest.raises(RpcError):
+        rpc.call("secret_request.submit", {"request_id": asked["id"], "value": VALUE})
+
+    [listed] = rpc.call("secret_request.list", {"session_id": session})["requests"]
+    assert listed["state"] == "ended"
+    with connect() as database:
+        assert cloud_secrets.listing(database) == []

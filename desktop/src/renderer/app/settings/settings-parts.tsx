@@ -26,8 +26,10 @@ export type SettingsTab =
   | "search"
   | "image"
   | "video"
+  | "decision"
   | "embeddings"
   | "coding"
+  | "safety"
   | "vault"
   | "privacy"
   | "permissions"
@@ -47,6 +49,7 @@ export const TAB_GROUP: Readonly<Partial<Record<SettingsTab, SettingsGroup>>> = 
   model: "AI & Tools",
   search: "AI & Tools",
   coding: "AI & Tools",
+  safety: "Security",
   vault: "Security",
   privacy: "Security",
   permissions: "System",
@@ -81,6 +84,7 @@ export const TABS: readonly (readonly [tab: SettingsTab, label: string, icon: Ic
   ["model", "Models", "bolt"],
   ["search", "Search", "search"],
   ["coding", "Coding", "term"],
+  ["safety", "Safety & spend", "stop"],
   ["vault", "Vault", "lock"],
   ["privacy", "Privacy", "eye"],
   ["permissions", "This Mac", "computer"],

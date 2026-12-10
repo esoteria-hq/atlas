@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { audioQuery } from "../../api/audio";
+import { useDecision } from "../../api/decision";
 import { embeddingsQuery } from "../../api/embeddings";
 import { useEngine } from "../../api/engine-context";
 import { imageQuery } from "../../api/image";
@@ -10,6 +11,7 @@ import { useSelfHosted } from "../../api/self-hosted";
 import { speechQuery } from "../../api/speech";
 import { videoQuery } from "../../api/video";
 import { cn } from "../../lib/utils";
+import { DecisionPane } from "./ModelsDecisionPane";
 import { EmbeddingsPane } from "./ModelsEmbeddingsPane";
 import { ImagePane } from "./ModelsImagePane";
 import { LanguagePane } from "./ModelsLanguagePane";
@@ -19,13 +21,14 @@ import { VideoPane } from "./ModelsVideoPane";
 import { SettingsFrame } from "./SettingsFrame";
 import { Segmented } from "./settings-parts";
 
-export type ModelSubTab = "language" | "audio" | "image" | "video" | "embeddings";
+export type ModelSubTab = "language" | "audio" | "image" | "video" | "decision" | "embeddings";
 
 const BASE_TABS: readonly { value: ModelSubTab; label: string }[] = [
   { value: "language", label: "Language" },
   { value: "audio", label: "Audio" },
   { value: "image", label: "Image" },
   { value: "video", label: "Video" },
+  { value: "decision", label: "Decision" },
 ];
 
 const SELF_HOSTED_TABS: readonly { value: ModelSubTab; label: string }[] = [
@@ -56,6 +59,7 @@ export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTa
   const speech = useQuery(speechQuery(engine)).data;
   const image = useQuery(imageQuery(engine)).data;
   const video = useQuery(videoQuery(engine)).data;
+  const decision = useDecision().data;
   const embeddings = useQuery({ ...embeddingsQuery(engine), enabled: selfHosted }).data;
 
   const readyByTab: Record<ModelSubTab, boolean> = {
@@ -63,6 +67,7 @@ export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTa
     audio: Boolean(audio?.chosen || speech?.chosen),
     image: Boolean(image?.chosen),
     video: Boolean(video?.chosen),
+    decision: Boolean(decision && decision.mode !== "none"),
     embeddings: Boolean(embeddings?.chosen),
   };
 
@@ -90,6 +95,7 @@ export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTa
       {current === "audio" && <SpeechPane />}
       {current === "image" && <ImagePane />}
       {current === "video" && <VideoPane />}
+      {current === "decision" && <DecisionPane />}
       {current === "embeddings" && <EmbeddingsPane />}
     </SettingsFrame>
   );

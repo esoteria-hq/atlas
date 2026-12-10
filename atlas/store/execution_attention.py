@@ -17,6 +17,7 @@ from datetime import datetime, time, timedelta, tzinfo
 from typing import Literal
 
 from atlas.store import (
+    attention_budget,
     card_dismissals,
     execution_cards,
     next_checks,
@@ -201,6 +202,15 @@ def withdraw(
             stopped += tasks.stop(database, work, now=now, cancel_routines=False)
         stuck_cards.stopped(database, stopped, now)
         _dismiss(database, task_id, now, reason)
+        if (
+            "went unanswered" not in reason.lower()
+            and not database.execute(
+                "SELECT 1 FROM task_notifications "
+                "WHERE task_id=? AND device_id IS NOT NULL LIMIT 1",
+                (task_id,),
+            ).fetchone()
+        ):
+            attention_budget.drop_unrung_offer(database, task_id)
     return list(dict.fromkeys([*stopped, *execution_cards.holding_drafts(database, task_id)]))
 
 
@@ -243,6 +253,7 @@ def bring_back(database: sqlite3.Connection, task_id: str, now: float) -> Brough
             "UPDATE execution_cards SET visible=1,shown_at=? WHERE task_id=?", (now, task_id)
         )
         _forget(database, task_id, held)
+        attention_budget.recall_offer(database, task_id, now=now)
         execution_cards.came_or_went(database, task_id)
     return Brought("card", tuple(taken))
 
@@ -270,7 +281,7 @@ def _forget(database: sqlite3.Connection, task_id: str, held: Attention) -> None
         )
 
 
-def recall(database: sqlite3.Connection, task_id: str) -> None:
+def recall(database: sqlite3.Connection, task_id: str, *, now: float = 0.0) -> None:
     """A dismissed or set-aside card whose work got stuck comes back; the approval cards its
     Dismiss took stay dismissed."""
     with transaction(database):
@@ -281,6 +292,7 @@ def recall(database: sqlite3.Connection, task_id: str) -> None:
             (task_id,),
         ).rowcount:
             card_dismissals.forget(database, task_id)
+            attention_budget.recall_offer(database, task_id, now=now)
             database.execute(
                 "UPDATE card_dismissals SET with_card=NULL WHERE with_card=?", (task_id,)
             )

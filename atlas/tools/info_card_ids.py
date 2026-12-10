@@ -60,7 +60,7 @@ def _shown_already(card_id: str) -> str:
 def offered(context: ToolContext) -> bool:
     """Whether this call's run can show info cards: a run that talks to the user through
     SendToUser, where its cards reach the user."""
-    return SEND_TO_USER in context.catalog.offered
+    return SEND_TO_USER in context.catalog.offered and not context.run.subagent
 
 
 def headline(

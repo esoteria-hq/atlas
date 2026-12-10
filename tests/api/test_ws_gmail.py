@@ -279,6 +279,25 @@ def test_reading_a_thread_in_an_account_that_isnt_connected_is_refused(
     }
 
 
+def test_email_read_thread_accepts_the_connections_id_from_an_open_item_source(
+    fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
+) -> None:
+    connect_google(rpc, browser, fake_google, "rowan@example.com")
+    fake_google.mailbox("rowan@example.com").add(
+        Mail("t1", "Priya <priya@acme.com>", "Contract", text="Signed today.")
+    )
+    [connection] = rpc.call("connection.list")["connections"]
+
+    result = run_tool(
+        fake_openai,
+        rpc,
+        "ReadEmailThread",
+        {"account": connection["id"], "thread_id": "t1"},
+    )
+
+    assert [message["text"] for message in result["messages"]] == ["Signed today."]
+
+
 def test_each_message_tells_the_model_which_accounts_are_connected(
     fake_openai: FakeOpenAI, rpc: Rpc, browser: TestClient, fake_google: FakeGoogle
 ) -> None:

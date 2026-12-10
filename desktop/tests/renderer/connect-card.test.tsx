@@ -5,13 +5,22 @@
 // with no Grow/Save/Answer line. It arrives live by `connect.card`, a reopened chat reads it from
 // `connect_card.list`, and settled it says which account answered it, or that the app isn't
 // connected, with no keys.
-import { screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
-import type { ConnectCard, McpConnectionView } from "../../src/contract/generated";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import {
+  RPC_ERROR_CODES,
+  type ConnectCard,
+  type KeyProvider,
+  type McpConnectionView,
+} from "../../src/contract/generated";
+import { FakeAccount } from "./fake-bridge";
+import { LINEAR } from "./fake-catalogue";
+import { DEVICE_CODE } from "./fake-connections-engine";
 import { FakeEngine } from "./fake-engine";
 import { ANY_STEP } from "./fake-run";
 import { agreeToGoogle } from "./google-notice";
-import { engineDoes, openFromRail, openSessionPage } from "./open-session";
+import { openMainWindow } from "./open-main-window";
+import { engineDoes, messageBox, openFromRail, openSessionPage } from "./open-session";
 
 const WHY = "I need HubSpot to read Acme's deal history.";
 const HEADING = "Connect HubSpot";
@@ -236,7 +245,10 @@ it("Connect for Google says Google's notice first, and only its Agree starts the
   await agreeToGoogle(opened.user, notice);
 
   await waitFor(() => expect(starts()).toHaveLength(1));
-  expect(await screen.findByRole("region", { name: "Waiting for Google" })).toBeVisible();
+  const waiting = within(await screen.findByRole("region", { name: "Waiting for Google" }));
+  await opened.user.click(waiting.getByRole("button", { name: "Reopen" }));
+  await waitFor(() => expect(starts()).toHaveLength(2));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("a card the engine settled as not now reads HubSpot not connected, with no keys", async () => {
@@ -364,4 +376,221 @@ it("a Connect card answered while the engine restarted reads as answered once it
 
   expect(await screen.findByRole("region", { name: "HubSpot not connected" })).toBeVisible();
   expect(screen.queryByRole("region", { name: HEADING })).toBeNull();
+});
+
+async function askConnector(
+  engine: FakeEngine,
+  card: { connector: string; name: string; why?: string },
+  options?: { account?: FakeAccount; linksOpen?: (url: string) => void },
+) {
+  const opened = options
+    ? await openMainWindow({
+        engine,
+        bridge: {
+          ...(options.account ? { account: options.account.bridge } : {}),
+          ...(options.linksOpen
+            ? { links: { open: options.linksOpen, openDriveFile: () => undefined } }
+            : {}),
+        },
+      })
+    : await openSessionPage(engine);
+  await opened.user.type(messageBox(), `Connect ${card.name}{Enter}`);
+  const run = await engine.nextRun();
+  await engineDoes(() => {
+    run.toolStart("call-1", "ask_to_connect", {
+      connector: card.connector,
+      why: card.why ?? WHY,
+    });
+    run.toolComplete("call-1", "ask_to_connect", true, `Asked to connect ${card.name}.`);
+    engine.fixes.askToConnect({
+      ...asked(run.sessionId),
+      connector: card.connector,
+      name: card.name,
+      why: card.why ?? WHY,
+    });
+    run.complete(`I need ${card.name} for that.`);
+  });
+  const region = within(await screen.findByRole("region", { name: `Connect ${card.name}` }));
+  return { ...opened, run, card: region };
+}
+
+it("a needs_reconnect card matches its connection tile, shows its subtitle, and signs in inline", async () => {
+  const engine = new FakeEngine();
+  engine.connectorEntries.push(LINEAR);
+  engine.providers.push("linear");
+  const lost = engine.connectApp("linear", "maya@acme.com", "Maya");
+  engine.lose(lost.id, "Linear stopped accepting Atlas's sign-in.");
+  const { user, card } = await askConnector(engine, { connector: "linear", name: "Linear" });
+
+  expect(await card.findByText("Code · your issues and projects when asked")).toBeVisible();
+  await user.click(card.getByRole("button", { name: "Connect" }));
+
+  await waitFor(() =>
+    expect(
+      engine.requests.some(
+        (request) =>
+          request.method === "connection.start" &&
+          (request.params as { provider?: string }).provider === "linear",
+      ),
+    ).toBe(true),
+  );
+  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+  expect(await screen.findByRole("region", { name: "Waiting for Linear" })).toBeVisible();
+});
+
+it("a needs_reconnect mail card omits loginHint when reconnecting inline", async () => {
+  const engine = new FakeEngine();
+  const lost = engine.connectMicrosoft("dana@northwind.io");
+  engine.lose(lost.id, "Microsoft stopped accepting Atlas's sign-in.");
+  const account = new FakeAccount({
+    email: "dana@northwind.io",
+    signed_in_with: "microsoft",
+    devices: [],
+    shared_key: false,
+    mac_app: null,
+  });
+  const { user, card } = await askConnector(
+    engine,
+    { connector: "microsoft", name: "Microsoft 365" },
+    { account },
+  );
+
+  await user.click(card.getByRole("button", { name: "Connect" }));
+
+  await waitFor(() =>
+    expect(
+      engine.requests.some(
+        (request) =>
+          request.method === "connection.start" &&
+          (request.params as { provider?: string }).provider === "microsoft",
+      ),
+    ).toBe(true),
+  );
+  expect(engine.loginHints).toEqual([]);
+  expect(await screen.findByRole("region", { name: "Waiting for Microsoft 365" })).toBeVisible();
+});
+
+it("Connect for GitHub Device Flow shows the code inline in chat instead of a toast", async () => {
+  const engine = new FakeEngine();
+  engine.offerGitHubByCode();
+  const linksOpen = vi.fn();
+  const { user, card } = await askConnector(
+    engine,
+    { connector: "github", name: "GitHub" },
+    { linksOpen },
+  );
+
+  await user.click(card.getByRole("button", { name: "Connect" }));
+
+  const waiting = within(await screen.findByRole("region", { name: "Waiting for GitHub" }));
+  expect(waiting.getByText("Type the code below on GitHub.")).toBeVisible();
+  expect(waiting.queryByRole("button", { name: "Reopen" })).toBeNull();
+  expect(await screen.findByLabelText("Code for GitHub")).toHaveTextContent(DEVICE_CODE);
+  expect(screen.getByRole("button", { name: "Copy code" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Open GitHub" }));
+  expect(linksOpen).toHaveBeenCalledWith("https://github.com/login/device");
+  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
+});
+
+it("an OAuth refusal renders SignInProblemNote inline with any IT admin link", async () => {
+  const engine = new FakeEngine();
+  const { user, card } = await askConnector(engine, {
+    connector: "microsoft",
+    name: "Microsoft 365",
+  });
+
+  await user.click(card.getByRole("button", { name: "Connect" }));
+  await screen.findByRole("region", { name: "Waiting for Microsoft 365" });
+
+  engine.signInProblem = {
+    provider: "microsoft",
+    text: "Not connected: your company's IT must approve Atlas first.",
+    admin_link: "https://login.microsoftonline.com/adminconsent?client_id=atlas",
+  };
+  await act(async () => {
+    fireEvent.focus(window);
+  });
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Not connected: your company's IT must approve Atlas first.");
+  expect(within(alert).getByLabelText("Link for your IT admin")).toHaveTextContent(
+    "https://login.microsoftonline.com/adminconsent?client_id=atlas",
+  );
+});
+
+it("a sign_in connector needing an unsaved own app opens Connectors instead of calling connection.start", async () => {
+  const engine = new FakeEngine();
+  engine.offerOwnApp("google", null, false);
+  const { user, card } = await askConnector(engine, { connector: "google", name: "Google" });
+
+  await user.click(card.getByRole("button", { name: "Connect" }));
+
+  const drawer = await screen.findByRole("dialog", { name: "Connect Google" });
+  expect(await within(drawer).findByText(/Create client/)).toBeVisible();
+  expect(engine.requests.filter((request) => request.method === "connection.start")).toEqual([]);
+});
+
+it("when a sign_in_or_key connector refuses to start OAuth, the card switches to an inline KeyCard", async () => {
+  const engine = new FakeEngine();
+  engine.connectorEntries.push(LINEAR);
+  engine.providers.push("linear");
+  engine.startRefusal =
+    "Linear's sign-in only returns to ports 8700-8709. Paste a Linear personal API key instead.";
+  engine.appKey("linear", "lin_api_acme", "maya@acme.com");
+  engine.handlers["connect_card.save_key"] = ({ card_id, key }, { socket, answer, refuse }) => {
+    const found = engine.fixes.connectCards.find((each) => each.id === card_id);
+    if (!found || found.state !== "waiting")
+      return refuse({
+        code: RPC_ERROR_CODES.INVALID_PARAMS,
+        message: "This Connect card no longer waits.",
+      });
+    engine.handlers["connection.add_key"](
+      { connector: found.connector as KeyProvider, key, settings: {} },
+      {
+        socket,
+        refuse,
+        answer: ({ refused }) => {
+          if (!refused) engine.fixes.recover();
+          answer({ card: structuredClone(found), refused });
+        },
+      },
+    );
+  };
+  const { user, card } = await askConnector(engine, { connector: "linear", name: "Linear" });
+
+  await user.click(card.getByRole("button", { name: "Connect" }));
+
+  const keyCard = within(await screen.findByRole("region", { name: "Linear API key" }));
+  expect(keyCard.getByText(engine.startRefusal)).toBeVisible();
+  await user.type(keyCard.getByLabelText("Linear API key"), "lin_api_acme");
+  await user.click(keyCard.getByRole("button", { name: "Save" }));
+
+  await waitFor(() =>
+    expect(
+      engine.requests.find((request) => request.method === "connect_card.save_key")?.params,
+    ).toEqual({ card_id: "connect-1", key: "lin_api_acme" }),
+  );
+  expect((await engine.nextRun()).prompt).toBe("I connected Linear: carry on.");
+  const settled = within(await screen.findByRole("region", { name: "Linear API key" }));
+  expect(await settled.findByText("Saved")).toBeVisible();
+});
+
+it("disables Connect while connector.list is pending, then signs in inline once loaded", async () => {
+  const engine = new FakeEngine();
+  engine.providers.push("hubspot");
+  const waiting: (() => void)[] = [];
+  const baseList = engine.handlers["connector.list"];
+  engine.handlers["connector.list"] = (params, exchange) =>
+    void waiting.push(() => baseList(params, exchange));
+
+  const { user, card } = await askedToConnect(engine);
+  const connect = card.getByRole("button", { name: "Connect" });
+  expect(connect).toBeDisabled();
+
+  await engineDoes(() => waiting.splice(0).forEach((answer) => answer()));
+  await waitFor(() => expect(connect).toBeEnabled());
+  await user.click(connect);
+
+  expect(await screen.findByRole("region", { name: "Waiting for HubSpot" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Connectors" })).toBeNull();
 });

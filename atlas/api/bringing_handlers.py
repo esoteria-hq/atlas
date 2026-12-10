@@ -32,6 +32,7 @@ from atlas.api.contracts.bringing import (
     BringingSetWritingFirstParams,
     BringingUndoParams,
     BringingWebhooks,
+    DecisionProvider,
     EffectiveDecisionProvider,
     EffectiveWebhookMode,
     LessonChange,
@@ -203,6 +204,15 @@ def _decision(connection: RpcConnection) -> BringingDecision:
     setting = config.decision_model()
     has_typesafe = bool(config.secret("TYPESAFE_API_KEY"))
     has_side = connection.accounts.side_model is not None
+    legacy_provider: DecisionProvider
+    if setting.provider == "off":
+        legacy_provider = "off"
+    elif setting.provider == "typesafe":
+        legacy_provider = "typesafe"
+    elif setting.provider == "auto":
+        legacy_provider = "auto"
+    else:
+        legacy_provider = "llm"
     effective: EffectiveDecisionProvider
     if setting.provider == "off":
         effective = "off"
@@ -210,6 +220,8 @@ def _decision(connection: RpcConnection) -> BringingDecision:
         effective = "typesafe" if has_typesafe else "off"
     elif setting.provider == "llm":
         effective = "llm" if has_side else "off"
+    elif setting.provider != "auto":
+        effective = "llm"
     elif has_typesafe:
         effective = "typesafe"
     else:
@@ -220,7 +232,7 @@ def _decision(connection: RpcConnection) -> BringingDecision:
     ).fetchone()
     llm_checks = int(row[0]) if row else 0
     return BringingDecision(
-        provider=setting.provider,
+        provider=legacy_provider,
         effective=effective,
         typesafe_configured=has_typesafe,
         llm_checks=llm_checks,
