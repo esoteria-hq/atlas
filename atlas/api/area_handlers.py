@@ -26,6 +26,7 @@ from atlas.api.connection_handlers import CONNECTION_ANSWERS
 from atlas.api.costs import COST_ANSWERS
 from atlas.api.custom_mcp_handlers import MCP_ANSWERS
 from atlas.api.day_starters import STARTER_ANSWERS
+from atlas.api.decision_handlers import DECISION_ANSWERS
 from atlas.api.desktop_beat_handlers import DESKTOP_ANSWERS
 from atlas.api.desktop_glance_handlers import GLANCE_ANSWERS
 from atlas.api.discovery_handlers import DISCOVERY_ANSWERS
@@ -113,6 +114,7 @@ AREA_ANSWERS = (
     *CONNECTION_ANSWERS,
     *COST_ANSWERS,
     *MCP_ANSWERS,
+    *DECISION_ANSWERS,
     *DESKTOP_ANSWERS,
     *FEEDBACK_ANSWERS,
     *GLANCE_ANSWERS,

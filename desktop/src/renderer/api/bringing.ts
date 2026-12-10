@@ -9,7 +9,6 @@ export const BRINGING_KEY = ["bringing"] as const;
 
 export type BringingLevel = BringingPage["level"];
 export type WritingHours = NonNullable<BringingPage["hours"]>;
-export type DecisionProvider = BringingPage["decision"]["provider"];
 export type WebhookMode = BringingPage["webhooks"]["mode"];
 
 const bringingQuery = (engine: EngineClient) =>

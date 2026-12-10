@@ -30,13 +30,17 @@ import { WhereAtlasRunsTab } from "./WhereAtlasRunsTab";
 function modelSubOf(tab: string | null | undefined): ModelSubTab {
   if (tab === "speech") return "speech";
   if (tab === "image") return "image";
+  if (tab === "decision") return "decision";
   if (tab === "embeddings") return "embeddings";
   return "language";
 }
 
 /** The section a link names, when this window shows it; model sub-tab links open Models. */
 export function sectionOf(tab: string | null | undefined, selfHosted: boolean): SettingsTab {
-  const normalized = tab === "speech" || tab === "image" || tab === "embeddings" ? "model" : tab;
+  const normalized =
+    tab === "speech" || tab === "image" || tab === "decision" || tab === "embeddings"
+      ? "model"
+      : tab;
   const shown = shownTabs(selfHosted);
   return shown.find(([key]) => key === normalized)?.[0] ?? shown[0]?.[0] ?? "account";
 }
@@ -58,6 +62,7 @@ function renderSection(here: SettingsTab, rawTab: string | null | undefined): Re
     case "model":
     case "speech":
     case "image":
+    case "decision":
     case "embeddings":
       return <ModelsTab key={modelSubOf(rawTab)} initialSub={modelSubOf(rawTab)} />;
     case "search":

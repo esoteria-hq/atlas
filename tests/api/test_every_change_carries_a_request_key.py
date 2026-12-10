@@ -46,6 +46,7 @@ READS = frozenset(
         "connection.list",
         "connector.list",
         "cost.read",
+        "decision.get",
         "discovery.status",
         "doc.get",
         "document.get",

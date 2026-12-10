@@ -17,6 +17,7 @@ from atlas.api.contracts.registry_coding_harnesses import CODING_HARNESS_METHODS
 from atlas.api.contracts.registry_compose import COMPOSE_METHODS
 from atlas.api.contracts.registry_connections import CONNECTION_METHODS
 from atlas.api.contracts.registry_custom_mcp import MCP_METHODS
+from atlas.api.contracts.registry_decision import DECISION_METHODS
 from atlas.api.contracts.registry_desktop import DESKTOP_METHODS
 from atlas.api.contracts.registry_embeddings import EMBEDDING_METHODS
 from atlas.api.contracts.registry_feedback import FEEDBACK_METHODS
@@ -77,6 +78,7 @@ METHODS = by_name(
     *COMPOSE_METHODS,
     *CONNECTION_METHODS,
     *MCP_METHODS,
+    *DECISION_METHODS,
     *DESKTOP_METHODS,
     *EMBEDDING_METHODS,
     *FEEDBACK_METHODS,

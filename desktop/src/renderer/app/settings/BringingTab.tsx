@@ -170,7 +170,7 @@ function BringingGroups({ page }: { page: BringingPage }) {
           <Icon name="chev" size="xs" className="text-ink-4" />
         </summary>
         <div className="flex flex-col gap-5 border-t border-hair-2 p-4">
-          <EventFilterGroup decision={page.decision} locked={locked} run={run} />
+          <EventFilterGroup decision={page.decision} />
           <WebhooksGroup webhooks={page.webhooks} locked={locked} run={run} />
         </div>
       </details>

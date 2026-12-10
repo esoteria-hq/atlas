@@ -4774,6 +4774,91 @@ export interface McpCatalogResult {
   presets: McpPresetView[];
 }
 
+// atlas.api.contracts.decision: Wire contracts for Settings › Models › Decision over `/ws`.
+
+export type DecisionMode = "none" | "same_as_language" | "provider";
+
+export type DecisionProviderChoice =
+  | "auto"
+  | "off"
+  | "llm"
+  | "typesafe"
+  | "openai"
+  | "anthropic"
+  | "perplexity"
+  | "openrouter"
+  | "gemini"
+  | "deepseek"
+  | "local";
+
+/** One dedicated Decision model provider, its selectable models, and credential status. */
+export interface DecisionProviderView {
+  id:
+    | "openai"
+    | "anthropic"
+    | "perplexity"
+    | "openrouter"
+    | "gemini"
+    | "deepseek"
+    | "typesafe"
+    | "local";
+  name: string;
+  badge: string;
+  models: string[];
+  selected_model: string;
+  key_from?: "key_file" | "environment" | null;
+  reuses_language_key?: boolean;
+  base_url?: string | null;
+  is_local?: boolean;
+  keys_at?: string | null;
+  connected?: boolean;
+}
+
+/** Current ambient Decision model configuration and every supported dedicated provider. */
+export interface DecisionView {
+  mode: DecisionMode;
+  raw_provider: DecisionProviderChoice;
+  active_provider?:
+    | "openai"
+    | "anthropic"
+    | "perplexity"
+    | "openrouter"
+    | "gemini"
+    | "deepseek"
+    | "typesafe"
+    | "local"
+    | null;
+  active_model?: string | null;
+  active_label: string;
+  base_url?: string | null;
+  providers: DecisionProviderView[];
+}
+
+export type DecisionGetParams = Record<string, never>;
+
+/** Set the ambient Decision model to None (`off`), Language (`llm`), or any dedicated provider. */
+export interface DecisionChooseParams {
+  request_key?: string | null;
+  provider: DecisionProviderChoice;
+  model?: string | null;
+  base_url?: string | null;
+  key?: string | null;
+}
+
+/** Remove a saved Decision provider API key from the profile key file. */
+export interface DecisionRemoveKeyParams {
+  request_key?: string | null;
+  provider:
+    | "openai"
+    | "anthropic"
+    | "perplexity"
+    | "openrouter"
+    | "gemini"
+    | "deepseek"
+    | "typesafe"
+    | "local";
+}
+
 // atlas.api.contracts.desktop_beats: The desktop's timings (`desktop.beats`): what happened on the
 // user's computer and when, sent to the engine to join the Trace of the run it belongs to.
 
@@ -14481,6 +14566,14 @@ export interface RpcMethods {
   "connector.own_app.save": { params: OwnAppSaveParams; result: OwnAppSaveResult };
   /** Read billed model usage, estimates, and pending reservations separately. */
   "cost.read": { params: CostReadParams; result: CostReadResult };
+  /**
+   * Choose None (direct to language model), same as Language, or any dedicated decision provider.
+   */
+  "decision.choose": { params: DecisionChooseParams; result: DecisionView };
+  /** Read the active ambient Decision model and all supported dedicated decision providers. */
+  "decision.get": { params: DecisionGetParams; result: DecisionView };
+  /** Remove a saved API key for a dedicated decision provider. */
+  "decision.remove_key": { params: DecisionRemoveKeyParams; result: DecisionView };
   /**
    * Keep the desktop's timings (a Compose press's key, capsule, send, answer, typing; an error), to
    * join the Trace of the run each belongs to.

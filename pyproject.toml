@@ -255,6 +255,7 @@ layers = [
     # import each other.
     """apps : bringing : browsing_place : business_address : config : connector_lines : \
     hosted_mcp_catalog : image_models : langfuse_config : \
+    decision_models : \
     phone_numbers : provider_keys : rolodex_sources : sales_apps : skills : web_providers : \
     work_area_pins""",
     # The rules and tables those read; these may import each other: the apps table's parts, the
@@ -264,7 +265,7 @@ layers = [
     apps_find_people_api : apps_mail_and_calendar : apps_mail_knowledge_apis : apps_outreach : \
     apps_projects : apps_research : apps_research_apis : apps_twilio : apps_web_apis : \
     apps_whatsapp : apps_zoho : campaign_types : client_description : config_coding_agents : \
-    config_embeddings : config_supplies : config_voice : \
+    config_decision : config_embeddings : config_supplies : config_voice : \
     connector_action_words : credential_logging : credential_privacy : github_sheet : \
     instruction_security : listened : memory : native_connectors : own_app_steps : release : \
     sales_arguments : sales_policy : secure_form_fields : source_evidence : text_security : \

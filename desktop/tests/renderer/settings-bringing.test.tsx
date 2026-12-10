@@ -291,20 +291,16 @@ describe("Settings › What Atlas brings", () => {
     expect(await screen.findByRole("heading", { name: "What Atlas knows" })).toBeVisible();
   });
 
-  it("changes the ambient event filter under Advanced", async () => {
+  it("links the ambient event filter under Advanced to Settings › Models › Decision", async () => {
     const engine = seeded();
     const { user, section } = await openBringing(engine);
 
     await user.click(within(section).getByText("Advanced (event filter & webhooks)"));
     const filter = part(section, "Event filter");
-    const offRadio = within(filter).getByRole("radio", { name: /^Off/ });
-    await user.click(offRadio);
+    await user.click(within(filter).getByRole("button", { name: "Change in Models" }));
 
-    await waitFor(() => expect(offRadio).toHaveAttribute("aria-checked", "true"));
-    expect(engine.bringing.changes).toEqual([
-      { method: "bringing.set_decision", params: { provider: "off" } },
-    ]);
-    expect(keysOf(engine, "bringing.set_decision")).toHaveLength(1);
+    const modelsSection = await screen.findByRole("region", { name: "Models" });
+    expect(within(modelsSection).getByText("Active decision model")).toBeVisible();
   });
 
   it("saves and clears self-hosted relay webhooks under Advanced, and hides when hosted", async () => {

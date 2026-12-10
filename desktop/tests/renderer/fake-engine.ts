@@ -47,6 +47,7 @@ import { FakeTeaching } from "./fake-teaching";
 import { FakeOpenItems } from "./fake-open-items";
 import { playbookHandlers } from "./fake-playbooks";
 import { FakeSafety } from "./fake-safety";
+import { FakeDecision } from "./fake-decision";
 import { DEFAULT_COST_READ } from "./fake-cost";
 import { salesListHandlers } from "./fake-sales-lists";
 import { FakeSourceSetups } from "./fake-source-setups";
@@ -109,6 +110,7 @@ export class FakeEngine extends FakeWorkEngine {
   readonly teaching = new FakeTeaching((sessionId, words) => this.repReplied(sessionId, words));
   readonly openItems = new FakeOpenItems();
   readonly safety = new FakeSafety();
+  readonly decision = new FakeDecision();
   readonly calendar = new FakeMeetingEngine(this);
   readonly pageAsks = new FakePageAsks();
   /** Changes to a waiting card in the user's words (fake-revisions.ts). */
@@ -496,6 +498,7 @@ export class FakeEngine extends FakeWorkEngine {
     ...this.openItems.handlers,
     ...playbookHandlers,
     ...this.safety.handlers,
+    ...this.decision.handlers,
     ...this.work.handlers,
     "task.dismiss_question": ({ task_id }, { answer }) => {
       const task = this.work.tasks.get(task_id);

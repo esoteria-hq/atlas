@@ -9,8 +9,9 @@ import sqlite3
 from collections.abc import Callable
 from datetime import datetime
 
-from atlas import config
+from atlas import config, decision_models
 from atlas.harness.openai_transport import ModelRequest, OutputSchema
+from atlas.integrations.decision_providers import ProviderDecider
 from atlas.integrations.typesafe import (
     Answers,
     Decider,
@@ -20,6 +21,7 @@ from atlas.integrations.typesafe import (
     typesafe_from_config,
 )
 from atlas.side_model import SideModel
+from atlas.store import model_keys
 from atlas.store.sessions import Message
 from atlas.store.usage import record_usage
 from atlas.strict_json import choice, parsed, strict_object
@@ -118,19 +120,63 @@ class LLMDecider:
         return Answers(answered.yes, answered.picked, reply.model or "llm")
 
 
+def _dedicated_decider(
+    database: sqlite3.Connection,
+    setting: config.DecisionModel,
+    spec: decision_models.DecisionProviderSpec,
+) -> Decider | None:
+    if spec.is_local:
+        base_url = decision_models.valid_local_url(setting.base_url)
+        if base_url is None:
+            saved = model_keys.saved(database)
+            if saved is not None and saved.server is not None:
+                base_url = decision_models.valid_local_url(saved.server.address)
+        if base_url is None:
+            return None
+        return ProviderDecider(
+            spec,
+            model=setting.model or spec.default_model,
+            base_url=base_url,
+            within=setting.llm_within,
+        )
+    api_key = decision_models.key_for(spec)
+    if api_key is None and spec.language_provider_id is not None:
+        opened = model_keys.opened(database)
+        if opened is not None and opened.own.provider == spec.language_provider_id:
+            api_key = opened.key.get_secret_value()
+    if not api_key:
+        return None
+    return ProviderDecider(
+        spec,
+        model=setting.model or spec.default_model,
+        api_key=api_key,
+        within=setting.llm_within,
+    )
+
+
 def decider_from_config(
     database: sqlite3.Connection,
     clock: Callable[[], datetime],
     side: SideModel | None,
 ) -> Decider | None:
-    """The configured ambient Decision model: TypeSafe Jev when keyed (under `auto` or `typesafe`),
-    else `LLMDecider` on `side` (under `auto` or `llm`), or None when `off` or unavailable."""
+    """The configured ambient Decision model: `off` returns None (triggers wake directly),
+    `typesafe` uses TypeSafe Jev, dedicated providers (`openai`, `anthropic`, `perplexity`,
+    `openrouter`, `gemini`, `deepseek`, `local`) use `ProviderDecider` (falling back to `side`),
+    `llm` uses `LLMDecider` on `side`, and `auto` prefers TypeSafe Jev when keyed else `side`."""
     setting = config.decision_model()
     if setting.provider == "off":
         return None
     if setting.provider == "typesafe":
         return typesafe_from_config()
     if setting.provider == "llm":
+        return (
+            LLMDecider(side, database, clock, within=setting.llm_within)
+            if side is not None
+            else None
+        )
+    if (spec := decision_models.spec_of(setting.provider)) is not None:
+        if (dedicated := _dedicated_decider(database, setting, spec)) is not None:
+            return dedicated
         return (
             LLMDecider(side, database, clock, within=setting.llm_within)
             if side is not None
