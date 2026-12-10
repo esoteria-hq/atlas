@@ -447,7 +447,9 @@ _FIND: JsonObject = schema_from_model(
     " domain and keywords, and keep them as a named prospect list. Free: Apollo's people"
     " search spends no credits and gives no emails (FindApolloEmails gets those). Turn the"
     " user's words into these filters (an industry goes in keywords). To narrow or widen,"
-    " find again into a new list. Returns the list's id and name, how many were kept, how"
+    " find again into a new list. Not for enriching emails (use FindApolloEmails) or editing"
+    " an existing list (use EditProspectList). Returns the list's id and name, how many were"
+    " kept, how"
     " many Apollo has and the first rows; later steps take the list by its id or name,"
     " never the people themselves.",
     FindApolloProspectsParams,

@@ -155,6 +155,8 @@ _ENRICH: JsonObject = schema_from_model(
     + " An explicit scoped Stacked request runs directly after runtime verification; "
     "otherwise an exact card remains pending. Phones requiring an unavailable callback "
     "are unsupported. Preserve partial results and verification status. "
+    "Not for searching new people (use FindApolloProspects first) or rows that already have a "
+    "work email. "
     "Returns how many rows got an email, with each email's verification status kept on the "
     "list, or the card waiting for the user's yes.",
     FindApolloEmailsParams,
