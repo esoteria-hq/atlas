@@ -54,6 +54,8 @@ class InflightReply:
 
     def add(self, event: RunEvent) -> None:
         match event:
+            case MessageDelta() | MessageRetract() if self.quiet:
+                pass
             case MessageDelta(text=text):
                 self.text += text
                 last = self.parts[-1] if self.parts else None

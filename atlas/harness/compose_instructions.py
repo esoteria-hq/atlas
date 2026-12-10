@@ -22,6 +22,7 @@ from atlas.harness.rep_time import CURRENT_TIME, conversation_started
 from atlas.harness.rolodex_kept import kept_as_it_is
 from atlas.harness.subagent_prompt import utc_offset
 from atlas.harness.subagent_prompt_text import time_section, user_line
+from atlas.model_providers import PromptSize
 from atlas.tools.registry import ASK_USER_QUESTION, agent_skills_block
 
 TOOLSET = "compose"
@@ -132,6 +133,7 @@ def build(
     connected: Collection[str],
     facts: ChatFacts,
     cloud_computer: bool = False,
+    size: PromptSize = "full",
 ) -> str:
     """The press's frozen prompt: v2's shared rules with Compose's surface after who Atlas is,
     <agent_skills> (connector guides only for a connector in `connected`),
@@ -167,7 +169,7 @@ def build(
     blocks = [
         task_note_terms(),
         agent_skills_block(names, model=model, connected=connected),
-        tool_catalog(names, facts, TOOLSET),
+        tool_catalog(names, facts, TOOLSET, size=size),
         text.TOOL_USE_CLOSING,
     ]
     context = [

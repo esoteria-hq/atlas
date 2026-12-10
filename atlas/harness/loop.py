@@ -445,7 +445,7 @@ def _reply_error_events(
         model_held = _model_off(run, task, error, pressed=pressed)
     elif task and (grace or isinstance(error, InputTooLarge | ContextOverflow)):
         tasks.pause(run.connection, task, "checkpoint" if grace else "context")
-    text = _delivered(run, call.text)
+    text, _ = deliver_reply(run, call.text)
     return [
         MessageComplete(
             "error",
@@ -500,7 +500,7 @@ async def _reply_events(
     except CallCancelled:
         for event in _retract_send_streams(send_streams):
             yield event
-        call.text = _delivered(run, call.text) if shown else ""
+        call.text = deliver_reply(run, call.text)[0] if shown else ""
         if call.reply is None and run.control.stop_requested:
             for event in stopped_calls.stop(run, call, total):
                 yield event
@@ -514,23 +514,33 @@ async def _reply_events(
             return
     reply = call.reply
     assert reply is not None, "the transport ends every stream with its reply"
-    if run.tool_context.run.in_compose:
-        to_type, words = declared_kind(reply.text)
-        if words.strip():
-            run.to_type = to_type
     if held_back and shown:
-        delivered = _delivered(run, reply.text)
+        delivered, _ = deliver_reply(run, reply.text)
         for text in deltas if delivered == reply.text else [delivered]:
             if text:
                 yield MessageDelta(text)
         reply = replace(reply, text=delivered)
+    elif run.tool_context.run.in_compose:
+        to_type, words = declared_kind(reply.text)
+        if words.strip():
+            run.to_type = to_type
     yield reply
 
 
-def _delivered(run: RunContext, text: str) -> str:
+def deliver_reply(run: RunContext, words: str) -> tuple[str, bool | None]:
+    """Strip Compose's opening kind marker, apply `run.answer_filter`, and update `run.to_type`."""
+    to_type: bool | None = None
     if run.tool_context.run.in_compose:
-        text = declared_kind(text)[1]
-    return run.answer_filter(text) if run.answer_filter else text
+        kind, words = declared_kind(words)
+        to_type = kind if words.strip() else None
+    if (filtered := run.answer_filter) is not None:
+        after = filtered(words)
+        if after != words:
+            to_type = False
+        words = after
+    if to_type is not None:
+        run.to_type = to_type
+    return words, to_type
 
 
 def _checkpoint_events(run: RunContext, reply: ModelReply, total: Usage) -> list[RunEvent]:
@@ -654,22 +664,23 @@ async def _relevant_skills(run: RunContext, *, grace: bool) -> str:
 
 
 async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | CorrectionTaken]:
-    run.skill_note = (
-        ""
-        if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim"
-        else await skill_context_prompt(
-            replace(
-                run.tool_context,
-                catalog=replace(
-                    run.tool_context.catalog,
-                    offered=capability_names(run.tools, run.tool_context.catalog.tool_catalog),
-                ),
-            )
-        )
-    )
-    run.relevant_skills = await _relevant_skills(run, grace=grace)
     for taken in await take_corrections(run, cut=None):
         yield taken
+    if not run.noted:
+        run.skill_note = (
+            ""
+            if frozen_prompt.frozen_size(run.connection, run.session_id) == "slim"
+            else await skill_context_prompt(
+                replace(
+                    run.tool_context,
+                    catalog=replace(
+                        run.tool_context.catalog,
+                        offered=capability_names(run.tools, run.tool_context.catalog.tool_catalog),
+                    ),
+                )
+            )
+        )
+    run.relevant_skills = await _relevant_skills(run, grace=grace)
     conversation_notes.write(run, grace)
     task = run.tool_context.run_state.task
     if grace and task:
