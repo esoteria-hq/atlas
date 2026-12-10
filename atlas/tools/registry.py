@@ -142,6 +142,7 @@ from atlas.tools.tool_context import ToolContext as ToolContext
 from atlas.tools.tool_context import review_failed as review_failed
 from atlas.tools.tool_effects import changes_something
 from atlas.tools.tool_effects import only_reads as only_reads
+from atlas.tools.tool_effects import parallel_safe as parallel_safe
 from atlas.tools.tool_outcome import ToolOutcome as ToolOutcome
 from atlas.tools.tool_outcome import already as already
 from atlas.tools.tool_outcome import invalid_arguments as invalid_arguments

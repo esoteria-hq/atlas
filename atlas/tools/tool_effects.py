@@ -8,8 +8,10 @@ from typing import Any
 from atlas.tools import declarations
 from atlas.tools.action_decision import levels
 from atlas.tools.arguments import text
-from atlas.tools.declarations import holds
+from atlas.tools.declarations import AsItRuns, OnTheMac, holds
+from atlas.tools.research_and_lookups import ATLAS_LOOKUPS
 from atlas.tools.tool_context import ToolContext
+from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
 
 type JsonObject = dict[str, Any]
 
@@ -116,3 +118,62 @@ def changes_something(name: str) -> bool:
         or effects.review == "mixed"
         or effects.users_computer_input
     )
+
+
+_READ_STEP_VERBS = frozenset({"check", "find", "list", "look", "read", "search"})
+_SEQUENTIAL_MAC_CONNECTORS = frozenset({"mac_apps", "mac_commands"})
+# Tools with a read step verb and no write flag on their declaration that still write local state,
+# open a review card, mutate run context across awaits, or reconcile an uncertain write.
+_SEQUENTIAL_READS = frozenset(
+    {
+        "CheckDocument",
+        "CheckGitHubWrite",
+        "FetchConnectedActivity",
+        "Skill",
+        "UpdateRoutineProgress",
+    }
+)
+
+
+def parallel_safe(name: str, args: JsonObject) -> bool:
+    """Whether a concrete call of `name` with `args` is a pure read safe to run alongside other
+    reads in one step: no external or local change, no card or review flow, no screen, browser or
+    live-computer driving, no run ending or parking, and no quote-billed credit spend."""
+    tool = declarations.declared_now(name)
+    if tool is None or changes_something(name):
+        return False
+    effects = tool.effects
+    counts = tool.in_a_run
+    if effects.only_reads is not None and not effects.only_reads(args):
+        return False
+    if effects.open_items is not None and effects.open_items(args, None):
+        return False
+    if effects.in_thread is not None or holds(effects.acts, args):
+        return False
+    if (
+        holds(counts.progress, args)
+        or counts.speaks
+        or counts.honest_waiting
+        or holds(counts.keeps_records, args)
+    ):
+        return False
+    if tool.ends_run is not False or tool.waits_on is not None:
+        return False
+    if tool.screen is not None or tool.device == "cloud computer":
+        return False
+    if tool.makes_file and name != "WebFetch":
+        return False
+    if effects.auto_review is not None and not (
+        isinstance(effects.auto_review, AsItRuns)
+        and effects.auto_review.could_carry_out is not None
+    ):
+        return False
+    if name in DRIVES_THE_USERS_COMPUTER or (
+        isinstance(tool.needs, OnTheMac) and tool.needs.connector in _SEQUENTIAL_MAC_CONNECTORS
+    ):
+        return False
+    if name in ATLAS_LOOKUPS and tool.spends_credits:
+        return False
+    if tool.step.words[0] not in _READ_STEP_VERBS:
+        return False
+    return name not in _SEQUENTIAL_READS
