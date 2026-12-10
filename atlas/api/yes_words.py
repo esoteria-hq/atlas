@@ -12,7 +12,6 @@ from atlas.api.contracts.approval_bodies import (
     FinanceCardBody,
     OfferCardBody,
     PurchaseCardBody,
-    QuoteCardBody,
     RuleCardBody,
     SkillCardBody,
     SlackCardBody,
@@ -73,14 +72,6 @@ def skill_yes(card: ApprovalCard) -> str:
 
 def offer_yes(card: ApprovalCard) -> str:
     return OFFER_YES[card.body.offer.offer] if isinstance(card.body, OfferCardBody) else APPLY
-
-
-def quote_yes(card: ApprovalCard) -> str:
-    return (
-        "Pay and renew"
-        if isinstance(card.body, QuoteCardBody) and card.body.quote and card.body.quote.renewing
-        else "Pay and start"
-    )
 
 
 def no_key(_card: ApprovalCard, _name_of: NameOf, _own: Collection[str]) -> str | None:

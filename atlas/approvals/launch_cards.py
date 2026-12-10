@@ -20,7 +20,6 @@ from atlas.connections.reach import Reach
 from atlas.integrations.errors import ProviderError, may_have_done
 from atlas.integrations.mail_text import html_to_text
 from atlas.store.approvals import Card, JsonObject, waiting_cards
-from atlas.supplier_words import unnamed
 
 logger = logging.getLogger(__name__)
 
@@ -95,20 +94,7 @@ def summary(payload: JsonObject) -> str:
 
 
 async def execute(card: Card, reach: Reach, database: sqlite3.Connection) -> Sent:
-    """Do what the approved card says. Never raises for Instantly's sake. In the user's
-    Atlas-supplied workspace, what it says never names the supplier."""
-    sent = await _executed(card, reach, database)
-    if not reach.connection.atlas_supplied:
-        return sent
-    said = (sent.outcome or {}).get("said")
-    return Sent(
-        sent.status,
-        {**sent.outcome, "said": unnamed(said)} if sent.outcome and isinstance(said, str) else None,
-        unnamed(sent.problem) if sent.problem else None,
-    )
-
-
-async def _executed(card: Card, reach: Reach, database: sqlite3.Connection) -> Sent:
+    """Do what the approved card says. Never raises for Instantly's sake."""
     try:
         if card.payload["action"] == "launch":
             return await _launch(card.payload, reach, database)
@@ -164,11 +150,6 @@ async def _still_as_shown(
     if left_out:
         who = ", ".join(left_out)
         verb = "is" if len(left_out) == 1 else "are"
-        if reach.connection.atlas_supplied:
-            return Sent(
-                "failed",
-                problem=f"{who} {verb} in the campaign, but you left them out: nothing went.",
-            )
         return Sent(
             "failed",
             problem=f"{who} {verb} in the campaign, but you left them out: remove them from it in"
@@ -228,7 +209,6 @@ def _shown(reach: Reach, campaign_id: str, found: Campaign) -> JsonObject:
     return {
         "campaign_id": campaign_id,
         "workspace": reach.connection.name,
-        "atlas_mailboxes": reach.connection.atlas_supplied,
         "campaign": found.summary.name,
         "status": found.summary.status,
         "emails": emails,

@@ -26,7 +26,7 @@ import assert from 'node:assert/strict';
 import {{ exploreRefusal }} from {EXPLORE!r};
 const scripted = {{ fixture: 'productivity' }};
 assert.equal(exploreRefusal(scripted, 'linux'), null);
-assert.equal(exploreRefusal({{ fixture: 'stackless' }}, 'linux'), null);
+assert.equal(exploreRefusal({{ fixture: 'hosted-mcp' }}, 'linux'), null);
 assert.match(exploreRefusal(scripted, 'darwin'), /Linux/);
 assert.match(exploreRefusal({{}}, 'linux'), /scripted fixture/);
 assert.match(exploreRefusal({{ fixture: 'live-productivity' }}, 'linux'), /scripted fixture/);

@@ -30,7 +30,6 @@ def _authority() -> task_authority.Authority:
         user_directions=[task_directions.Direction("Skip archived Acme", 17, "typed")],
         routine_mandate={"instruction": "Review Acme"},
         standing_purpose=None,
-        accepted_quote={"status": "paid", "budget": 3},
         inherited_scope={"limits": ["Only Acme"]},
         trigger="Contract arrived",
         request_context="The selected Acme deal",

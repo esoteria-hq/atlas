@@ -6,8 +6,6 @@ import re
 from pathlib import Path
 from typing import get_args
 
-import pytest
-
 from atlas.tools.registry import registered_names
 from atlas.tools.step_verbs import FORMS, Verb
 from atlas.tools.step_words import StepWords, shown_summary, step_words
@@ -33,23 +31,6 @@ def test_a_tool_with_no_words_still_never_shows_its_name() -> None:
 
     assert "calendar" not in (words.doing + words.did).lower()
     assert words == StepWords(doing="Working on your ask", did="Worked on your ask")
-
-
-@pytest.mark.parametrize(
-    ("tool", "doing", "did"),
-    [
-        ("FindPartnerCompanies", "Finding matching companies", "Found matching companies"),
-        ("ReadPartnerResult", "Reading saved data results", "Read saved data results"),
-        ("GetPartnerWorkEmail", "Finding a work email", "Found a work email"),
-        (
-            "GetPartnerStatus",
-            "Checking your data service availability",
-            "Checked your data service availability",
-        ),
-    ],
-)
-def test_data_operations_explain_their_work(tool: str, doing: str, did: str) -> None:
-    assert step_words(tool, {}) == StepWords(doing=doing, did=did)
 
 
 def test_an_email_names_who_it_is_to() -> None:

@@ -71,9 +71,7 @@ The engine's services and its own work: concerns and what each needs, one-off ta
   times, a split, no answer about the times) and following that can't go on (a time past, a
   thread unread for a day, 14 days unpicked) make the offer's stuck card. A kind that follows one thing each is a `proactive.jobs.RowJobKind`: a job row of its
   own for each thing, added as the thing begins (`store.jobs.add_job`), its run handed its job's
-  id and saying itself when it runs next (`store.jobs.run_at`, `NEVER`). The engine's
-  `atlas_mailboxes.renewal:<order>` is one, a row for each placed Atlas mailbox order (Atlas
-  balance, `docs/guides/engine/atlas-balance.md`). The hourly memory upkeep (`memory.upkeep`), the weekly skill review
+  id and saying itself when it runs next (`store.jobs.run_at`, `NEVER`). The hourly memory upkeep (`memory.upkeep`), the weekly skill review
   (`skill.review`) and the weekly Lessons review (`lessons.review`, `atlas.api.lessons_review`) are
   built-in jobs of the engine too, each on a `Worker` of its own one kind
   (`atlas.api.upkeep_jobs`), so an hour's model call never holds back a purchase on

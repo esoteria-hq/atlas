@@ -10,7 +10,6 @@ from types import ModuleType
 import pytest
 
 import atlas.tools
-from atlas.integrations.blitz_catalogue import OPERATIONS
 from atlas.tools import declarations
 from atlas.tools.registry import Account, makes_file, needs_of, registered_names, spends_credits
 
@@ -21,7 +20,6 @@ PAID_LINES = {"apps", "public_x", "reddit", "scrapecreators", "xquik"}
 PAID_KINDS = {"linkedin", "tiktok", "youtube_transcripts", "x_official", "xquik", "reddit"}
 SPENDS = re.compile(r"\bcharged\(|kind=\"credits\.spend\"|\bpropose_spend\(")
 TAVILY = "from atlas.integrations.tavily import"
-LOOKUPS = frozenset(OPERATIONS)
 PUBLISHES = re.compile(r"published_files\.publish\(|publish_cloud_file\(|publish_pdf_copy\(")
 
 
@@ -62,7 +60,7 @@ def test_the_paid_research_lines_are_the_ones_whose_tools_are_marked() -> None:
     assert lines == PAID_LINES
 
 
-@pytest.mark.parametrize("name", sorted(registered_names() - LOOKUPS))
+@pytest.mark.parametrize("name", sorted(registered_names()))
 def test_a_tool_that_spends_credits_says_so(name: str) -> None:
     needs = needs_of(name)
     paid_read = isinstance(needs, Account) and needs.kind in PAID_KINDS
@@ -81,8 +79,3 @@ def test_a_tool_that_publishes_a_file_says_so(name: str) -> None:
         f"{name}: register it with makes_file=True exactly when a call of it publishes a file "
         "for download"
     )
-
-
-def test_atlas_lookups_spend_only_on_their_paid_operations() -> None:
-    for operation in OPERATIONS.values():
-        assert spends_credits(operation.name) == (operation.step is not None), operation.name

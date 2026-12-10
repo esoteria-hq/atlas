@@ -32,7 +32,6 @@ export const ICON: Record<ApprovalCard["kind"], IconName> = {
   "finance.write": "finance",
   "finance.buy": "finance",
   "tool.action": "plug",
-  "sales.quote": "card",
   "rule.change": "shield",
   "auto_review.action": "shield",
   "mac_app.use": "computer",
@@ -67,9 +66,7 @@ export function sourceOf(card: ApprovalCard): { source?: string; kind: string } 
     case "credits.app_action":
       return body.app_action.app ? { source: body.app_action.app, kind: "" } : { kind: "Credits" };
     case "instantly.send":
-      return !body.campaign.atlas_mailboxes
-        ? { source: "Instantly", kind: "" }
-        : { kind: "Campaign" };
+      return { source: "Instantly", kind: "" };
     case "app.launch":
       return body.app_launch.app ? { source: body.app_launch.app, kind: "" } : { kind: "Campaign" };
     case "finance.write":
@@ -78,8 +75,6 @@ export function sourceOf(card: ApprovalCard): { source?: string; kind: string } 
       return body.purchase.app ? { source: body.purchase.app, kind: "" } : { kind: "Purchase" };
     case "tool.action":
       return body.tool_action.app ? { source: body.tool_action.app, kind: "" } : { kind: "" };
-    case "sales.quote":
-      return { kind: "Atlas" };
     case "rule.change":
       return { kind: "Auto Review" };
     case "auto_review.action":

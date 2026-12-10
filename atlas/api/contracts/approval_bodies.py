@@ -24,7 +24,6 @@ from atlas.api.contracts.approval_money import (
     FinanceChange,
     FinancePurchase,
 )
-from atlas.api.contracts.approval_quotes import SalesQuote
 from atlas.api.contracts.auto_review import AutoReviewRuleKind
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.contracts.screen_control import ScreenControlLease
@@ -239,15 +238,6 @@ class PurchaseCardBody(BaseModel):
     purchase: FinancePurchase
 
 
-class QuoteCardBody(BaseModel):
-    """The Sales quote on a sales.quote card; null when viewed without live billing context."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    kind: Literal["sales.quote"] = "sales.quote"
-    quote: SalesQuote | None = None
-
-
 class RuleCardBody(BaseModel):
     """The rule change on a rule.change card."""
 
@@ -355,7 +345,6 @@ type CardBody = Annotated[
     | BrowserCardBody
     | FinanceCardBody
     | PurchaseCardBody
-    | QuoteCardBody
     | RuleCardBody
     | SkillCardBody
     | OfferCardBody

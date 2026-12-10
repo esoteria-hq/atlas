@@ -35,4 +35,4 @@ if ! $all && [ "$paths" -eq 0 ]; then
   exit 2
 fi
 
-exec env -u OPENAI_API_KEY -u MOONSHOT_API_KEY -u DEEPSEEK_API_KEY -u DEEPGRAM_API_KEY -u TAVILY_API_KEY -u BLITZ_API_KEY -u TYPESAFE_API_KEY TZ=UTC PYTHONHASHSEED=0 uv run pytest ${args[@]+"${args[@]}"}
+exec env -u OPENAI_API_KEY -u MOONSHOT_API_KEY -u DEEPSEEK_API_KEY -u DEEPGRAM_API_KEY -u TAVILY_API_KEY -u TYPESAFE_API_KEY TZ=UTC PYTHONHASHSEED=0 uv run pytest ${args[@]+"${args[@]}"}

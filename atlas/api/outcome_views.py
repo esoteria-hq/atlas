@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from atlas.api.contracts.approval_bodies import EmailCardBody, MacAppCardBody, QuoteCardBody
+from atlas.api.contracts.approval_bodies import EmailCardBody, MacAppCardBody
 from atlas.api.contracts.approval_lifecycle import (
     DismissedLifecycle,
     FailedLifecycle,
@@ -11,7 +11,6 @@ from atlas.api.contracts.approval_lifecycle import (
     SentLifecycle,
     UnknownLifecycle,
 )
-from atlas.api.contracts.approval_quotes import SalesQuote
 from atlas.api.contracts.approvals import ApprovalCard
 from atlas.api.contracts.card_outcome import (
     CardOutcome,
@@ -105,18 +104,12 @@ def _line(view: ApprovalCard, decided: Outcome, yes: YesForms) -> _Line:
         case UnknownLifecycle(problem=problem):
             return _Line("cant_tell", "Couldn't confirm", problem or CANT_TELL)
         case SentLifecycle() as sent:
-            return _sent_line(view, sent, yes)
+            return _went(view, sent, yes)
         case FailedLifecycle(stuck=stuck, problem=problem, stopped_on=stopped_on):
             detail = None if stuck else _parts(problem, _rule_after_send(view))
             return _Line("failed", yes.not_went, stopped_on or problem, detail)
         case DismissedLifecycle() as dismissed:
             return _closed(view, dismissed, decided)
-
-
-def _sent_line(view: ApprovalCard, sent: SentLifecycle, yes: YesForms) -> _Line:
-    if isinstance(view.body, QuoteCardBody) and view.body.quote and _quote_going(view.body.quote):
-        return _Line("working", "Getting ready…" if view.body.quote.receipt else "Working…")
-    return _went(view, sent, yes)
 
 
 def _went(view: ApprovalCard, sent: SentLifecycle, yes: YesForms) -> _Line:
@@ -203,11 +196,6 @@ def _checking_line(view: ApprovalCard) -> str:
     if view.status == "sending":
         return "Atlas is checking whether the last try went through before it tries again."
     return "Atlas is checking whether it went through."
-
-
-def _quote_going(quote: SalesQuote) -> bool:
-    ready = quote.mailboxes_ready
-    return not quote.receipt or (ready is not None and ready.ready < ready.of)
 
 
 def _rule_after_send(view: ApprovalCard) -> str | None:

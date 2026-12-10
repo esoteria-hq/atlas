@@ -1,4 +1,4 @@
-"""The public research tools by the source each reads, and Atlas's own paid lookups, named once for
+"""The public research tools by the source each reads, named once for
 the toolsets (`toolsets`), the research fences (`research_authority`), the capability line
 (`capabilities`) and discovery (`discovery_tools`)."""
 
@@ -42,34 +42,3 @@ SCRAPECREATORS_PRODUCTS = frozenset({"tiktok", "linkedin", "youtube_transcripts"
 def research_tools(*sources: str) -> frozenset[str]:
     """The public research tools that read any of `sources`."""
     return frozenset(name for name, source in RESEARCH_SOURCES.items() if source in sources)
-
-
-PROSPECT_FINDS = (
-    "FindProspectCompanies",
-    "FindProspects",
-    "FindProspectEmails",
-    "FindProspectPhones",
-)
-PARTNER_DATA = (
-    "FindPartnerPeople",
-    "FindPartnerEmployees",
-    "FindPartnerDecisionMaker",
-    "FindPartnerCompanies",
-    "FindPartnerHiringCompanies",
-    "FindPartnerCompaniesByPeople",
-    "FindPartnerJobs",
-    "ListPartnerCompanyJobs",
-    "ReadPartnerPerson",
-    "FindPartnerPersonByEmail",
-    "FindPartnerPersonByPhone",
-    "ReadPartnerCompany",
-    "GetPartnerCompanyLinkedIn",
-    "GetPartnerCompanyDomain",
-    "GetPartnerEmployeeCountries",
-    "GetPartnerEmployeeDepartments",
-    "GetPartnerWorkEmail",
-    "GetPartnerPhone",
-    "GetPartnerStatus",
-    "ReadPartnerResult",
-)
-ATLAS_LOOKUPS = frozenset({*PROSPECT_FINDS, *PARTNER_DATA})

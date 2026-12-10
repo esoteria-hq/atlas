@@ -1,34 +1,24 @@
 """Prepare and launch an owned Instantly sequence from exact current personalized draft records."""
 
 import json
-import logging
 from dataclasses import asdict, replace
 from datetime import datetime
 
-import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from atlas.approvals import mailbox_readiness
-from atlas.business_address import business_address, footer
 from atlas.campaign_types import Campaign
 from atlas.connections.instantly_drafts import as_html, lead
 from atlas.connections.reach import NotConnected, Reach
-from atlas.integrations.errors import ProviderError
 from atlas.store import (
     campaign_progress,
     campaign_providers,
     campaign_work,
     campaigns,
-    stackless_campaigns,
-    tasks,
 )
 from atlas.store.prospects import ProspectRow
-from atlas.supplier_words import unnamed
 from atlas.tools.action_words import REACHES_PEOPLE
 from atlas.tools.campaign_execution import displayed, leaves_work_waiting, run
-from atlas.tools.connected import selected_connection, using
-from atlas.tools.email_send import NO_ADDRESS
-from atlas.tools.instantly import atlas_workspace
+from atlas.tools.connected import selected_connection
 from atlas.tools.registry import (
     Account,
     Effects,
@@ -39,18 +29,8 @@ from atlas.tools.registry import (
     tool_error,
 )
 
-logger = logging.getLogger(__name__)
-
 
 async def launch(args: JsonObject, context: ToolContext) -> str:
-    answer = await _launch(args, context)
-    campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
-    if campaign and stackless_campaigns.from_atlas_mailboxes(context.database, campaign):
-        return unnamed(answer)
-    return answer
-
-
-async def _launch(args: JsonObject, context: ToolContext) -> str:
     try:
         campaign = campaigns.find(context.database, str(args.get("campaign_id", "")))
         if (
@@ -104,8 +84,6 @@ async def _launch(args: JsonObject, context: ToolContext) -> str:
         people = campaign_progress.people(context.database, plan, campaign.id)
         if not people or not plan.sequence or not plan.sender_accounts:
             raise ValueError("Prepare current people, sequence and exact sender accounts first.")
-        if waiting := await _getting_ready(campaign, reach, context):
-            return waiting
         leads, sequence = provider_preparation(campaign, people, context)
         nested = replace(
             context,
@@ -203,51 +181,19 @@ async def _create(
 
 
 def _sender(campaign: Campaign, context: ToolContext) -> Reach:
-    funded = stackless_campaigns.from_atlas_mailboxes(context.database, campaign)
     try:
-        if funded is not None:
-            return atlas_workspace(context, funded)
         return selected_connection(context, "instantly", campaign.plan.sender_connection_id)
     except NotConnected as error:
         raise ValueError(str(error)) from error
 
 
-async def _getting_ready(campaign: Campaign, reach: Reach, context: ToolContext) -> str | None:
-    funded = stackless_campaigns.from_atlas_mailboxes(context.database, campaign)
-    if funded is None:
-        return None
-    try:
-        readiness = await mailbox_readiness.readied(using(context), reach, funded.atlas_mailboxes)
-    except (ProviderError, httpx.HTTPError) as error:
-        logger.warning("couldn't read the Atlas mailboxes' readiness: %s", error)
-        raise ValueError(
-            "Atlas couldn't check that its mailboxes are ready to send: its mailbox partner didn't"
-            " answer as it should. Nothing was made or sent: try again in a few minutes."
-        ) from error
-    if readiness.every:
-        return None
-    if context.run_state.task is not None:
-        tasks.pause(context.database, context.run_state.task, mailbox_readiness.WAITING)
-    message = (
-        f"The Atlas mailboxes are getting ready to send: {readiness.ready:,} of"
-        f" {readiness.of:,} are ready. Nothing was made or sent yet: this task waits for them and"
-        " carries on by itself once every one is ready, so end your reply now, telling the user"
-        " their mailboxes are getting ready."
-    )
-    return json.dumps(
-        {"waiting_for": "mailboxes", "ready": readiness.ready, "of": readiness.of}
-        | {"message": message}
-    )
-
-
 def provider_preparation(
     campaign: Campaign, people: list[ProspectRow], context: ToolContext
 ) -> tuple[dict[str, JsonObject], list[JsonObject]]:
-    ends = _footer(campaign, context)
     sequence: list[JsonObject] = [
         {
             "subject": "{{atlasSubject_" + str(index) + "}}",
-            "body": "{{atlasBody_" + str(index) + "}}" + ends,
+            "body": "{{atlasBody_" + str(index) + "}}",
             "then_wait_days": campaign.plan.sequence[index + 1].delay_days
             if index + 1 < len(campaign.plan.sequence)
             else 1,
@@ -294,15 +240,6 @@ def provider_preparation(
     return leads, sequence
 
 
-def _footer(campaign: Campaign, context: ToolContext) -> str:
-    if stackless_campaigns.funding(context.database, campaign) is None:
-        return ""
-    address = business_address()
-    if address is None:
-        raise ValueError(NO_ADDRESS)
-    return "\n\n" + footer(address)
-
-
 def _same(
     campaign: Campaign,
     leads: dict[str, JsonObject],
@@ -335,7 +272,7 @@ register(
         "creation does not establish sending or delivery. All recipients must have current "
         "required evidence. Not for a campaign made with CreateInstantlyCampaign "
         "(LaunchInstantlyCampaign). Returns the launch's status and result with the Instantly "
-        "campaign id, or what it waits for (its card, or mailboxes still warming up).",
+        "campaign id, or its waiting card.",
         LaunchCampaignParams,
     ),
     launch,

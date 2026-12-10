@@ -1,6 +1,5 @@
 """The user's own methods: the user as Account shows them (`rep.get`, `rep.rename`,
-`rep.forget_device`), their business address (`rep.business_address`,
-`rep.save_business_address`), and Privacy's two doors: every session the user had with Atlas and
+`rep.forget_device`), and Privacy's two doors: every session the user had with Atlas and
 its memory of them, exported (`rep.export`) or forgotten (`rep.forget`)."""
 
 from typing import Literal
@@ -78,35 +77,6 @@ class RepRenameParams(Keyed):
 class RepRenameResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
-
-
-class RepBusinessAddressParams(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class BusinessAddress(BaseModel):
-    """The user's company and its postal address on one line, which end every email of a campaign
-    Atlas runs (its footer, with the reply-stop line)."""
-
-    model_config = ConfigDict(extra="forbid")
-    company: str
-    address: str
-
-
-class RepBusinessAddress(BaseModel):
-    """null until the user saves one, in Account or when Atlas asks in chat."""
-
-    model_config = ConfigDict(extra="forbid")
-    business_address: BusinessAddress | None
-
-
-class RepSaveBusinessAddressParams(Keyed):
-    """Spaces are collapsed and the address's lines joined with commas; either empty after that,
-    a company over 120 characters or an address over 300, is refused."""
-
-    model_config = ConfigDict(extra="forbid")
-    company: str
-    address: str
 
 
 class RepForgetDeviceParams(Keyed):

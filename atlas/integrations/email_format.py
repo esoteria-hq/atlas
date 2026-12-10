@@ -1,8 +1,7 @@
 """An email's few marks, as the user sees them on its card and as it goes: paragraphs, line breaks,
 bullets, numbered lines, **bold**, [words](https://link) and bare https links. It goes as both HTML
 and plain text; anything else is the user's words, kept as typed, and nothing the body says becomes
-HTML of its own. The user's own signature goes under the body, and a campaign Atlas runs adds its
-footer last (`atlas.business_address`)."""
+HTML of its own. The user's own signature goes under the body, and an optional footer goes last."""
 
 import html
 import re

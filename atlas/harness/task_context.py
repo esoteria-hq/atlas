@@ -126,7 +126,6 @@ def instructions(
             if authority.standing_purpose is not None
             else {}
         ),
-        "accepted_quote": authority.accepted_quote,
         **_sending(database),
         **(
             {"inherited_scope": authority.inherited_scope}
@@ -166,7 +165,6 @@ def instructions(
         "earlier_user_requests",
         "routine_mandate",
         "standing_purpose",
-        "accepted_quote",
         "auto_review_rules",
         "drafts_off",
         "inherited_scope",

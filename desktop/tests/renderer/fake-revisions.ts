@@ -82,7 +82,6 @@ export class FakeRevisions {
       body.kind === "crm.change" ||
       body.kind === "browser.send" ||
       body.kind === "credits.spend" ||
-      (body.kind === "sales.quote" && !!body.quote) ||
       (body.kind === "calendar.change" && ["create", "update"].includes(body.calendar.action));
     return words ? null : NOT_IN_WORDS;
   }

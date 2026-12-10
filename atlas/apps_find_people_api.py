@@ -1,7 +1,7 @@
 """The people and email finders and checkers of the apps table (`atlas.apps`) reached through their
 own APIs, on the Connectors page's Find people shelf after those reached through their MCP servers
-(`apps_find_people`), in the order it lists them: Tomba, Icypeas, and FullEnrich and ZeroBounce,
-switched off."""
+(`apps_find_people`), in the order it lists them: Tomba, Icypeas, Blitz, and FullEnrich and
+ZeroBounce, switched off."""
 
 from atlas.apps_entry import (
     ApiRoute,
@@ -230,6 +230,113 @@ API_FINDERS: tuple[App, ...] = (
         caps=(
             Cap("findPeople", "pagination.size", 100),
             Cap("findCompanies", "pagination.size", 100),
+        ),
+    ),
+    App(
+        id="blitz",
+        name="Blitz",
+        what="Finds people, companies, emails, phones and jobs",
+        shelf="find_people",
+        route=ApiRoute(
+            "https://api.blitz-api.ai",
+            hosts=("api.blitz-api.ai",),
+            auth="x_api_key",
+        ),
+        connects_by="key",
+        reads="people and companies, work emails, US phones, job postings and your records left",
+        may_change=(
+            "People, company and job searches, email and phone lookups and enrichment, which spend"
+            " your records only on your yes"
+        ),
+        who_signed_in=None,
+        key_help=KeyHelp(
+            words=(
+                "In Blitz, open API Keys in your dashboard, copy your API key and paste it here."
+            ),
+            link="https://app.blitz-api.ai",
+        ),
+        key_check=KeyCheck("get_key_info", account=("id",)),
+        free=("get_key_info",),
+        credits=(
+            CreditAction(
+                "find_decision_maker",
+                1,
+                items="max_results",
+                only_on_result=True,
+                person_lookup=False,
+            ),
+            CreditAction(
+                "find_employees",
+                1,
+                items="max_results",
+                only_on_result=True,
+                person_lookup=False,
+            ),
+            CreditAction(
+                "search_people",
+                1,
+                items="max_results",
+                only_on_result=True,
+                person_lookup=False,
+            ),
+            CreditAction(
+                "search_companies",
+                1,
+                items="max_results",
+                only_on_result=True,
+                person_lookup=False,
+            ),
+            CreditAction(
+                "find_hiring_companies",
+                1,
+                items="max_results",
+                only_on_result=True,
+                person_lookup=False,
+            ),
+            CreditAction(
+                "find_companies_by_people",
+                1,
+                items="max_results",
+                only_on_result=True,
+                person_lookup=False,
+            ),
+            CreditAction(
+                "search_jobs",
+                1,
+                items="max_results",
+                only_on_result=True,
+                person_lookup=False,
+            ),
+            CreditAction(
+                "list_company_jobs",
+                1,
+                items="max_results",
+                only_on_result=True,
+                person_lookup=False,
+            ),
+            CreditAction("enrich_person", 1, only_on_result=True),
+            CreditAction("find_work_email", 1, only_on_result=True),
+            CreditAction("find_phone", 1, only_on_result=True),
+            CreditAction("email_to_person", 1, only_on_result=True),
+            CreditAction("phone_to_person", 1, only_on_result=True),
+            CreditAction("enrich_company", 1, only_on_result=True, person_lookup=False),
+            CreditAction("domain_to_linkedin", 1, only_on_result=True, person_lookup=False),
+            CreditAction("linkedin_to_domain", 1, only_on_result=True, person_lookup=False),
+            CreditAction("company_employee_countries", 1, only_on_result=True, person_lookup=False),
+            CreditAction(
+                "company_employee_departments", 1, only_on_result=True, person_lookup=False
+            ),
+        ),
+        balance=BalanceRead("get_key_info", credits_left="records_remaining"),
+        caps=(
+            Cap("find_decision_maker", "max_results", 50),
+            Cap("find_employees", "max_results", 50),
+            Cap("search_people", "max_results", 50),
+            Cap("search_companies", "max_results", 50),
+            Cap("find_hiring_companies", "max_results", 50),
+            Cap("find_companies_by_people", "max_results", 50),
+            Cap("search_jobs", "max_results", 50),
+            Cap("list_company_jobs", "max_results", 50),
         ),
     ),
     App(

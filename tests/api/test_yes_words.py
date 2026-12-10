@@ -54,8 +54,6 @@ def meeting(action: str, *, declines: bool = False, response: str | None = None)
         (card("finance.write", finance=ns(action="memo_set")), "Save memo"),
         (card("google.request", request=ns()), "Run"),
         (card("microsoft.request", request=ns()), "Run"),
-        (card("sales.quote", quote=ns(renewing=None)), "Pay and start"),
-        (card("sales.quote", quote=ns(renewing=ns())), "Pay and renew"),
     ],
 )
 def test_the_yes_says_what_the_card_does(shown: ApprovalCard, word: str) -> None:

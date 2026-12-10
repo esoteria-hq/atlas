@@ -13,7 +13,7 @@ from atlas.memory.store import MemoryStore
 from atlas.store.connections import save_connection, save_settings
 from atlas.store.db import connect
 from atlas.tools.registry import ToolContext, namespace_of, registered_names
-from atlas.tools.research_and_lookups import ATLAS_LOOKUPS, RESEARCH_SOURCES
+from atlas.tools.research_and_lookups import RESEARCH_SOURCES
 from atlas.tools.research_authority import check_dispatch
 
 _UNGATED = frozenset({"ReadFeed", "WebSearch", "WebFetch"})
@@ -87,10 +87,3 @@ def test_each_reddit_tool_needs_reddits_reviewed_access(
 ) -> None:
     with pytest.raises(ValueError, match="Reddit commercial access"):
         check_dispatch(name, {}, _context(database))
-
-
-def test_every_paid_lookup_is_withheld_from_an_unpaid_subagent() -> None:
-    data = {name for name in registered_names() if namespace_of(name) == "atlas-data"}
-    finders = {"FindProspectCompanies", "FindProspects", "FindProspectEmails", "FindProspectPhones"}
-
-    assert data | finders == ATLAS_LOOKUPS

@@ -1,4 +1,4 @@
-"""The user's own JSON-RPC handlers on /ws: Account, business address and Privacy.
+"""The user's own JSON-RPC handlers on /ws: Account and Privacy.
 
 See docs/adr/2026-12-03-the-engine-reads-files-itself-where-no-mac-app-does.md."""
 
@@ -6,11 +6,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, get_args
 
-from atlas import business_address, config, time_zones
+from atlas import config, time_zones
 from atlas.api import forgetting
 from atlas.api.contracts.device import DevicePlatform
 from atlas.api.contracts.rep import (
-    BusinessAddress,
     ExportedGlance,
     ExportedGlanceDay,
     ExportedMemory,
@@ -18,8 +17,6 @@ from atlas.api.contracts.rep import (
     ExportedRolodexFile,
     ExportedSession,
     MailProvider,
-    RepBusinessAddress,
-    RepBusinessAddressParams,
     RepClockParams,
     RepClockResult,
     RepDevice,
@@ -33,7 +30,6 @@ from atlas.api.contracts.rep import (
     RepMailbox,
     RepRenameParams,
     RepRenameResult,
-    RepSaveBusinessAddressParams,
     RepTimezone,
     RepView,
 )
@@ -107,27 +103,6 @@ async def rename(_connection: RpcConnection, params: RepRenameParams) -> RepRena
         raise RpcError(RpcErrorCode.INVALID_PARAMS, f"A name is 1 to {_NAME_CHARS} characters.")
     config.save_rep_name(name)
     return RepRenameResult(name=name)
-
-
-async def read_business_address(
-    _connection: RpcConnection, _: RepBusinessAddressParams
-) -> RepBusinessAddress:
-    saved = business_address.business_address()
-    return RepBusinessAddress(
-        business_address=BusinessAddress(company=saved.company, address=saved.address)
-        if saved
-        else None
-    )
-
-
-async def save_business_address(
-    _connection: RpcConnection, params: RepSaveBusinessAddressParams
-) -> BusinessAddress:
-    try:
-        kept = business_address.save_business_address(params.company, params.address)
-    except ValueError as error:
-        raise RpcError(RpcErrorCode.INVALID_PARAMS, str(error)) from error
-    return BusinessAddress(company=kept.company, address=kept.address)
 
 
 async def clock(connection: RpcConnection, params: RepClockParams) -> RepClockResult:
@@ -230,19 +205,6 @@ REP_ANSWERS = (
         ("The user's name, mailbox, time zone and the computers signed in to their Atlas."),
     ),
     rpc("rep.rename", rename, "Save the name Atlas calls the user by."),
-    rpc(
-        "rep.business_address",
-        read_business_address,
-        (
-            "The user's company and business postal address, which end every email of a"
-            " campaign Atlas runs; null until saved."
-        ),
-    ),
-    rpc(
-        "rep.save_business_address",
-        save_business_address,
-        "Save the user's company and business postal address, as Atlas keeps them.",
-    ),
     rpc("rep.forget_device", forget_device, "A computer signed out: stop listing it."),
     rpc(
         "rep.clock",

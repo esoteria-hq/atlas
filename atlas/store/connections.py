@@ -37,7 +37,6 @@ class Connection:
     account_key: str = ""
     # Who signed in through an admin link, as the provider reports them; None when the user did.
     connected_by: str | None = None
-    atlas_supplied: bool = False
 
     @property
     def described(self) -> str:
@@ -96,7 +95,7 @@ _COLUMNS = (
     "id, provider, address, name, scopes, state, problem, connected_at, "
     "workspace_id, workspace_name, workspace_address, crm_account_id, "
     "crm_account_name, crm_account_address, crm_user, settings, notice, "
-    "account_key, connected_by, atlas_supplied"
+    "account_key, connected_by"
 )
 
 
@@ -113,7 +112,6 @@ def save_connection(
     crm: CrmAccount | None = None,
     notice: str | None = None,
     connected_by: str | None = None,
-    atlas_supplied: bool = False,
 ) -> Connection:
     """Connect the account, or update it when it is already connected: one row per provider and
     account `key` (the address unless given). A connection saved again is connected, keeps its
@@ -125,8 +123,8 @@ def save_connection(
         database.execute(
             "INSERT INTO connections (id, provider, address, account_key, name, scopes,"
             " connected_at, workspace_id, workspace_name, workspace_address, crm_account_id,"
-            " crm_account_name, crm_account_address, crm_user, notice, connected_by,"
-            " atlas_supplied) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " crm_account_name, crm_account_address, crm_user, notice, connected_by)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (provider, account_key) DO UPDATE SET address = excluded.address,"
             " name = excluded.name, scopes = excluded.scopes, state = 'connected',"
             " problem = NULL, connected_at = excluded.connected_at,"
@@ -147,7 +145,6 @@ def save_connection(
                 *crm_columns,
                 notice,
                 connected_by.lower() if connected_by else None,
-                int(atlas_supplied),
             ),
         )
         row = database.execute(
@@ -159,10 +156,8 @@ def save_connection(
 
 def list_connections(database: sqlite3.Connection) -> list[Connection]:
     """Every connection of the user's, in the order they first made them; the first is their
-    default. Never an Atlas-supplied one."""
-    rows = database.execute(
-        f"SELECT {_COLUMNS} FROM connections WHERE atlas_supplied = 0 ORDER BY rowid"
-    ).fetchall()
+    default."""
+    rows = database.execute(f"SELECT {_COLUMNS} FROM connections ORDER BY rowid").fetchall()
     return [_connection(row) for row in rows]
 
 
@@ -191,16 +186,6 @@ def lost_apps(database: sqlite3.Connection, provider: str) -> str:
     of those that need reconnecting (`apps_named`)."""
     lost = [each for each in list_connections(database) if each.state == "needs_reconnect"]
     return apps_named(provider, lost)
-
-
-def atlas_supplied(database: sqlite3.Connection, provider: str) -> Connection | None:
-    """The Profile's Atlas-supplied connection with `provider` ("instantly"), or None."""
-    row = database.execute(
-        f"SELECT {_COLUMNS} FROM connections WHERE atlas_supplied = 1 AND provider = ?"
-        " ORDER BY rowid DESC LIMIT 1",
-        (provider,),
-    ).fetchone()
-    return None if row is None else _connection(row)
 
 
 def find_connection(database: sqlite3.Connection, connection_id: str) -> Connection | None:
@@ -270,7 +255,6 @@ type _Row = tuple[
     str | None,
     str,
     str | None,
-    int,
 ]
 
 
@@ -299,7 +283,6 @@ def _connection(row: _Row) -> Connection:
         notice=notice,
         account_key=account_key,
         connected_by=connected_by,
-        atlas_supplied=bool(row[19]),
     )
 
 

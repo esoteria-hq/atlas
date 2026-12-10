@@ -12,13 +12,23 @@ from atlas.store.db import connect
 from atlas.store.prospects import Prospect, list_rows, make_list
 from tests.api.apollo_chat import connect_apollo
 from tests.api.rpc import Rpc
-from tests.api.sales_quotes import output_of
 from tests.api.test_ws_approvals import decide, updates_until_settled
 from tests.api.tool_runs import run_tool
 from tests.fakes.fake_apollo import ApolloUser, FakeApollo, Recorded
-from tests.fakes.fake_openai import FakeOpenAI, ToolCall
+from tests.fakes.fake_openai import FakeOpenAI, ToolCall, conversation
 
 ASK = "Find Anna's email using my Apollo credits for this saved campaign; exclude Acme."
+
+
+def _output_of(fake_openai: FakeOpenAI, call_id: str) -> dict[str, object]:
+    return json.loads(
+        next(
+            item["output"]
+            for request in reversed(fake_openai.requests)
+            for item in conversation(request)
+            if item.get("call_id") == call_id and item["type"] == "function_call_output"
+        )
+    )
 
 
 def matched(fake_apollo: FakeApollo) -> list[Recorded]:
@@ -145,6 +155,6 @@ def test_a_step_paid_for_before_its_tool_was_renamed_is_not_paid_for_again(
     fake_openai.reply("Already prepared.")
     rpc.submit(rpc.call("session.create")["session_id"], ASK)
 
-    assert output_of(fake_openai, "again")["operation_id"] == operation
+    assert _output_of(fake_openai, "again")["operation_id"] == operation
     assert matched(fake_apollo) == []
     assert [c for c in rpc.call("approval.list")["cards"] if c["status"] == "pending"] == []

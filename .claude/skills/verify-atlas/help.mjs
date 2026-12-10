@@ -3,11 +3,11 @@ import { FAULT_NAMES } from "./faults.mjs";
 
 export const HELP = `atlas-verify.mjs <command> [--run <id>]   (every command but up acts on the latest run)
 
-  up [--no-build] [--onboarding] [--fixture productivity|stackless|first-discovery|hosted-mcp|four-apis|nine-apis|own-key|image|own-app|built-in|own-slack|live-productivity|live-first-look|live-crm|live-briefs|live-suggestions|two-macs|switched-off-computer|money-apps]   start a throwaway Atlas:
+  up [--no-build] [--onboarding] [--fixture productivity|first-discovery|hosted-mcp|four-apis|nine-apis|own-key|image|own-app|built-in|own-slack|live-productivity|live-first-look|live-crm|live-briefs|live-suggestions|two-macs|switched-off-computer|money-apps]   start a throwaway Atlas:
                                 profile, engine, built desktop app; --onboarding opens it on onboarding, as a
                                 computer that hasn't onboarded; --fixture runs the engine on scripted model and
-                                supplier transports (productivity: proactive cards; stackless: Atlas's own
-                                service; first-discovery: mail onboarding without questions; two-macs: a Mail draft
+                                supplier transports (productivity: proactive cards;
+                                first-discovery: mail onboarding without questions; two-macs: a Mail draft
                                 with two stand-in Macs on the device line; switched-off-computer: a cloud computer
                                 switched off behind a stand-in broker, for timing deletes); live-productivity
                                 live-crm (a call's Deal update over a synthetic HubSpot and calendar)

@@ -123,14 +123,6 @@ class Transcriber(Protocol):
     ) -> Transcript: ...
 
 
-class Lookups(Protocol):
-    """Atlas's own lookups with the server's key: one of its data operations by name."""
-
-    async def data(
-        self, name: str, args: dict[str, Any]
-    ) -> dict[str, Any] | list[dict[str, Any]]: ...
-
-
 class Device(Protocol):
     """A Device on the device line now, as a tool reads it."""
 

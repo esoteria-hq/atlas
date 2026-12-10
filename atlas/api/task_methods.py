@@ -1,7 +1,6 @@
 """Durable task inspection, continuation, cost tracking and explicit sharing over the socket."""
 
 import json
-import sqlite3
 from functools import partial
 from typing import Any, Protocol
 
@@ -71,7 +70,6 @@ from atlas.store import (
     question_steps,
     round_started,
     routine_states,
-    stackless_campaigns,
     step_reconciliation,
     stuck_cards,
     stuck_fixes,
@@ -171,17 +169,14 @@ def _task_view(connection: TaskConnection, task: tasks.Task) -> TaskView:
             "status_line": status.text if status else None,
             "steps": []
             if private
-            else [
-                _step_view(database, step) for step in tasks.steps(database, task.id, whole=True)
-            ],
+            else [_step_view(step) for step in tasks.steps(database, task.id, whole=True)],
         }
     )
 
 
-def _step_view(database: sqlite3.Connection, step: dict[str, str]) -> TaskStepView:
+def _step_view(step: dict[str, str]) -> TaskStepView:
     arguments = step.pop("arguments")
-    atlas_run = stackless_campaigns.atlas_run(database, step["call_id"]) is not None
-    words = step_words(step["name"], parse_arguments(arguments) or {}, atlas_mailboxes=atlas_run)
+    words = step_words(step["name"], parse_arguments(arguments) or {})
     summary = shown_summary(step["summary"])[:200]
     return TaskStepView.model_validate(
         {**step, "summary": summary, "doing": words.doing, "did": words.did}

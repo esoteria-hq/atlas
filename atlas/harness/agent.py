@@ -87,7 +87,6 @@ from atlas.tools.registry import (
     DecisionContext,
     Delegator,
     DeviceLine,
-    Lookups,
     ProviderAccess,
     ServiceContext,
     ToolContext,
@@ -137,7 +136,6 @@ class Agent:
         cloud_computer: CloudComputerAccess | None = None,
         web: WebSearch | None = None,
         transcriber: Transcriber | None = None,
-        blitz: Lookups | None = None,
         after_run: Callable[[str], Awaitable[None]] | None = None,
         turn_ended: Callable[[str], None] | None = None,
         card_desk: CardDesk | None = None,
@@ -160,7 +158,7 @@ class Agent:
         )
         self._connection, self._providers, self._devices = connection, providers, devices
         self._cloud_computer, self._web, self._transcriber = cloud_computer, web, transcriber
-        self._blitz, self._after_run, self._turn_ended = blitz, after_run, turn_ended
+        self._after_run, self._turn_ended = after_run, turn_ended
         self._routine_control, self._inspect_action = routine_control, inspect_action
         self._card_desk, self._prepare_review = card_desk, prepare_review
         self._language_model, self._clock, self._tool_answers = language_model, clock, tool_answers
@@ -563,7 +561,6 @@ class Agent:
                 cloud_computer=self._cloud_computer,
                 web=self._web,
                 transcriber=self._transcriber,
-                blitz=self._blitz,
                 look_at=self._looker.for_session(task.session_id),
                 devices=self._devices,
                 coding_wire=lambda messages: self._transport.coding_wire(messages=messages),

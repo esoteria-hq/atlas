@@ -117,7 +117,6 @@ _NAMESPACE_KIND: dict[Namespace, StatusKind] = {
     "email": "mail",
     "cloud-computer": "on_its_cloud_computer",
     "research": "reading",
-    "atlas-data": "prospecting",
     "notion": "notion",
     "linear": "linear",
     "figma": "figma",

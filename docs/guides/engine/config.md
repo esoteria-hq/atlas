@@ -64,14 +64,7 @@
   Balanced when absent or not a level, logged), which `SetWritingFirst` and Settings' What Atlas
   brings you write: it tells a run of Atlas's own work the bar the user set
   (`harness/lessons_note.BAR`) and is `bringing.default_notifications_a_day()` when they gave no number
-  (3, `proactivity.daily_notifications`, 20); it moves no Decision model threshold;
-  `price_list()`: the server's `price_list:`, each
-  unit Atlas supplies (`blitz_result`, `instantly_mailbox_month`, `instantly_domain_year`) with
-  dated entries of its supplier cost and user price,
-  `PriceList.price(unit, on)` the one in effect in exact millionths of a dollar, None when missing
-  or invalid; `blitz_share()`: the operator's `blitz_share:`, this Profile's share of Esoteria's
-  one Blitz key, `requests_a_second` (a fraction for less than one) and `records_a_month`, None
-  when missing or invalid, and then Atlas's own lookups aren't offered); secrets come from
+  (3, `proactivity.daily_notifications`, 20); it moves no Decision model threshold); secrets come from
   `secret(name)`, e.g.
   the configured model's key (`DEEPSEEK_API_KEY` for the default `deepseek-flash`, `OPENAI_API_KEY` for gpt-6-luna, `MOONSHOT_API_KEY` for Kimi; pictures are made on the key of the provider config.yaml's `image_model:` names, OpenAI's `OPENAI_API_KEY` when it names none: `integrations.image_providers`, whose `http_client` a test replaces, with `tests/fakes/fake_openai_images.py` for OpenAI's), and `TAVILY_API_KEY` for web search and page reads (`create_app(web=)` takes the test's
   fake Tavily, `tests/fakes/fake_tavily.py`, as it takes `providers=`), `PERPLEXITY_API_KEY`
@@ -82,8 +75,7 @@
   user chose that company's model in Settings › Speech (`speech_models.CLOUD`; each read by
   `provider_keys.value` at the moment it hears, so a key saved in Settings works at once), and
   `DEEPGRAM_API_KEY` for a voice memo's speech (`integrations.deepgram_speak`, in `speech_voice()`,
-  models.yaml's `tts.voice`; a test replaces its `http_client`), `TYPESAFE_API_KEY` for the Decision model, TypeSafe's Jev (`create_app(decider=)` takes the test's fake), and `BLITZ_API_KEY` for Atlas's own lookups
-  (`create_app(blitz=)` takes `tests/fakes/fake_blitz.py`). The engine writes
+  models.yaml's `tts.voice`; a test replaces its `http_client`), and `TYPESAFE_API_KEY` for the Decision model, TypeSafe's Jev (`create_app(decider=)` takes the test's fake). The engine writes
   `calendar_connection:` for the selected primary calendar, `timezone:` (`save_rep_timezone`, the
   user's time zone by its current IANA name from `atlas.time_zones`, written when a Device's own
   zone changes), `calendar_timezone:` (`save_calendar_timezone`, the zone the user's primary

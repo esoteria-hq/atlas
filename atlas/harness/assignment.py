@@ -4,14 +4,8 @@ import sqlite3
 from datetime import UTC, datetime
 
 from atlas.config import rep_timezone
-from atlas.store import routines, sales_quotes, task_directions, tasks
+from atlas.store import routines, task_directions, tasks
 from atlas.text_security import redact
-
-_WITHIN_THE_QUOTE = (
-    "You may perform the assigned lookups within the parent task's accepted quote and its "
-    "remaining limits. You can't accept a quote, increase its budget, buy another service or "
-    "authorize sending. Return the results and any exact drafts to Atlas."
-)
 
 
 def instructions(database: sqlite3.Connection, parent: tasks.Task, prompt: str) -> str:
@@ -21,8 +15,6 @@ def instructions(database: sqlite3.Connection, parent: tasks.Task, prompt: str) 
         f"Where this comes from: {origin(database, parent)}. This is context for your part, not a "
         "new request.",
     ]
-    if quotes := quote_lines(database, parent):
-        lines += [_WITHIN_THE_QUOTE, *quotes]
     return "\n".join(lines)
 
 
@@ -39,17 +31,6 @@ def origin(database: sqlite3.Connection, task: tasks.Task) -> str:
         return f"Atlas's own round over what the user has going on ({_when(root.created_at)})"
     said = [f"“{redact(text)}”" for text in task_directions.rep_instructions(database, root)]
     return "The user asked: " + ", then ".join(said)
-
-
-def quote_lines(database: sqlite3.Connection, task: tasks.Task) -> list[str]:
-    """One line per paid quote of the task's family still covering lookups: what it covers and
-    what is left of each; [] when there is none."""
-    return [
-        f"Accepted quote {quote.quote_id} for {quote.who}: "
-        + "; ".join(f"{each.step} up to {each.most}, {each.left} left" for each in quote.covers)
-        + "."
-        for quote in sales_quotes.accepted(database, task)
-    ]
 
 
 def _change(database: sqlite3.Connection, root: tasks.Task) -> str:

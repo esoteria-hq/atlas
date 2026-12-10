@@ -1,10 +1,9 @@
-// The receipt card under a chat's reply once a purchase or a paid Sales quote settled `sent`.
+// The receipt card under a chat's reply once a purchase settled `sent`.
 import type { ApprovalCard } from "../../../contract/generated";
 import { worthOf } from "../../api/worth";
 import { CardFoot, CardFrame, CardHead, CardHeading, CardSub } from "../../components/card-frame";
 import { Icon } from "../../components/icon";
 import { buttonVariants } from "../../components/ui/button";
-import { dollars } from "../../lib/dollars";
 import { useCardPicture } from "./BrowserCard";
 import { settledOutcome } from "./CardActionState";
 import { bookOf, CategoryTag } from "./CategoryTag";
@@ -76,9 +75,6 @@ function receiptOf(card: ApprovalCard): Receipt | null {
       page: page?.startsWith("https://") ? page : null,
     };
   }
-  const charged = body.kind === "sales.quote" ? (body.quote?.receipt?.charged_micro_usd ?? 0) : 0;
-  if (charged > 0)
-    return { item: card.summary, said: [`Paid ${dollars(charged)}`, "Atlas balance"], page: null };
   return null;
 }
 

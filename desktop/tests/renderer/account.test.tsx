@@ -1,9 +1,8 @@
-// The user as the engine knows them: their name, computers, balance, mailboxes, brief and Settings.
+// The user as the engine knows them: their name, computers, brief and Settings.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import type { AtlasMailboxState, BalanceEntryKind } from "../../src/contract/generated";
 import type { NotForgotten } from "../../src/preload/bridge";
 import { homeGreetings } from "../../src/renderer/app/home/greeting";
 import { FakeEngine } from "./fake-engine";
@@ -496,129 +495,6 @@ describe("the rep's name and Account", () => {
   });
 });
 
-describe("the Atlas balance on Billing (balance.read)", () => {
-  const account = async (engine: FakeEngine) => {
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Billing" }));
-    return within(await screen.findByRole("region", { name: "Atlas balance" }));
-  };
-  const history = () =>
-    within(
-      within(screen.getByRole("region", { name: "History" })).getByRole("list", {
-        name: "Atlas balance entries",
-      }),
-    )
-      .getAllByRole("listitem")
-      .map((item) => [item.querySelector("b")?.textContent, item.lastChild?.textContent]);
-
-  it("shows the testing grant: $1,000.00 big, and its one entry in History", async () => {
-    const balance = await account(priya());
-    expect(await balance.findByText("$1,000.00")).toBeVisible();
-    expect(history()).toEqual([["Testing grant", "+$1,000.00"]]);
-  });
-
-  it("lists every hold, charge and return, the newest first, and what is set aside", async () => {
-    const engine = priya();
-    const at = Date.UTC(2026, 9, 15, 9, 0) / 1000;
-    const entry = (kind: BalanceEntryKind, amount: number, quote: string | null, id: string) => ({
-      id,
-      kind,
-      amount_micro_usd: amount,
-      at,
-      quote_id: quote,
-    });
-    engine.atlasBalance.read = {
-      available_micro_usd: 892_710_000,
-      held_micro_usd: 106_200_000,
-      entries: [
-        entry("charge", 412_000, "q2", "e6"),
-        entry("hold", 106_200_000, "q2", "e5"),
-        entry("release", 3_910_000, "q1", "e4"),
-        entry("charge", 1_085_000, "q1", "e3"),
-        entry("hold", 5_000_000, "q1", "e2"),
-        entry("grant", 1_000_000_000, null, "testing-grant"),
-      ],
-    };
-    const balance = await account(engine);
-    expect(await balance.findByText("$892.71")).toBeVisible();
-    expect(balance.getByText(/\$106\.20 is set aside/)).toBeVisible();
-    expect(history()).toEqual([
-      ["Charged", "$0.412"],
-      ["Set aside for a quote", "−$106.20"],
-      ["Returned", "+$3.91"],
-      ["Charged", "$1.085"],
-      ["Set aside for a quote", "−$5.00"],
-      ["Testing grant", "+$1,000.00"],
-    ]);
-  });
-
-  it("says so when it can't read the balance, rather than show none", async () => {
-    const engine = priya();
-    engine.handlers["balance.read"] = (_params, { refuse }) =>
-      refuse({ code: -32603, message: "The ledger is unreadable." });
-    const balance = await account(engine);
-    expect(
-      await balance.findByText("Atlas can't read your Atlas balance right now, so it shows none."),
-    ).toBeVisible();
-  });
-});
-
-describe("the Atlas mailboxes on Account (atlas_mailbox.list)", () => {
-  const account = async (engine: FakeEngine) => {
-    const { user } = await openMainWindow({ engine });
-    await railTo(user, "Settings");
-    await user.click(within(tabs()).getByRole("button", { name: "Account" }));
-    await screen.findByRole("article", { name: "Studio" });
-  };
-  const mailbox = (address: string, state: AtlasMailboxState, ends: number) => ({
-    address,
-    domain: address.split("@")[1] ?? "",
-    order_id: "order-1",
-    months: 1,
-    ends_at: ends / 1000,
-    state,
-  });
-
-  it("lists each Atlas mailbox, how it stands and when it ends, the soonest first", async () => {
-    const engine = priya();
-    engine.atlasMailboxes.listed = [
-      mailbox("sam@reachacme.com", "ordered", Date.UTC(2026, 10, 9, 15)),
-      mailbox("jo@tryreach.com", "ready", Date.UTC(2027, 0, 9, 15)),
-    ];
-    await account(engine);
-
-    const listed = within(await screen.findByRole("region", { name: "Atlas mailboxes" }));
-    expect(listed.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "sam@reachacme.com · Getting readyEnds November 9, 2026",
-      "jo@tryreach.com · Ready to sendEnds January 9, 2027",
-    ]);
-  });
-
-  it("shows a renewed mailbox's new end, and one that ended unrenewed as ended", async () => {
-    const engine = priya();
-    engine.atlasMailboxes.listed = [
-      mailbox("ann@getreach.co", "ended", Date.UTC(2026, 10, 9, 15)),
-      mailbox("bo@getreach.co", "ending", Date.UTC(2026, 10, 9, 15)),
-      { ...mailbox("sam@reachacme.com", "ready", Date.UTC(2026, 11, 9, 15)), months: 2 },
-    ];
-    await account(engine);
-
-    const listed = within(await screen.findByRole("region", { name: "Atlas mailboxes" }));
-    expect(listed.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "ann@getreach.co · EndedEnded November 9, 2026",
-      "bo@getreach.co · EndingEnd date November 9, 2026",
-      "sam@reachacme.com · Ready to sendEnds December 9, 2026",
-    ]);
-  });
-
-  it("shows none where the rep has no Atlas mailboxes", async () => {
-    await account(priya());
-
-    expect(screen.queryByRole("region", { name: "Atlas mailboxes" })).toBeNull();
-  });
-});
-
 it("shows the health of a source selected on a Device", async () => {
   const engine = priya();
   engine.handlers["source.list"] = (_params, { answer }) =>
@@ -643,28 +519,4 @@ it("shows the health of a source selected on a Device", async () => {
   expect(
     device.getByText("Bounded current-state checks cover 1 selected source(s) on this Device."),
   ).toBeVisible();
-});
-
-it.each([
-  ["balance.read", "Atlas balance", "Billing"],
-  ["atlas_mailbox.list", "Atlas mailboxes", "Account"],
-] as const)("a failed %s read can be retried on its page", async (method, region, page) => {
-  const engine = priya();
-  const handler = engine.handlers[method];
-  engine.handlers[method] = (_params, { refuse }) =>
-    refuse({ code: -32603, message: "Temporary read failure." });
-  const { user } = await openMainWindow({ engine });
-  await railTo(user, "Settings");
-  await user.click(within(tabs()).getByRole("button", { name: page }));
-  const section = within(await screen.findByRole("region", { name: region }));
-  const retry = await section.findByRole("button", { name: "Try again" });
-  const before = engine.requests.filter((request) => request.method === method).length;
-  Object.assign(engine.handlers, { [method]: handler });
-  await user.click(retry);
-  await waitFor(() =>
-    expect(engine.requests.filter((request) => request.method === method).length).toBe(before + 1),
-  );
-  await waitFor(() =>
-    expect(screen.queryByText(new RegExp(`can't read your ${region}`))).toBeNull(),
-  );
 });

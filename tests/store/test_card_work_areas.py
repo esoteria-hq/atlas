@@ -29,7 +29,11 @@ def _card(database: sqlite3.Connection, card_id: str, session_id: str) -> None:
 def test_an_upgraded_profile_keeps_its_cards_each_reading_its_chats_area(tmp_path: Path) -> None:
     old = tmp_path / "old-migrations"
     old.mkdir()
-    skip = {CHANGE, "202612100700_screen_control_lease.sql"}
+    skip = {
+        CHANGE,
+        "202612100700_screen_control_lease.sql",
+        "202612101830_retire_stackless.sql",
+    }
     for source in MIGRATIONS.iterdir():
         if source.is_file() and source.name not in skip:
             (old / source.name).write_bytes(source.read_bytes())

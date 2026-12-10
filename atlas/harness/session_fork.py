@@ -33,20 +33,13 @@ _CLONE_FOLLOWUP = (
     "Follow-up for this Clone Subagent: complete this in the background and report back in your "
     "final message; do not call SendToUser or start further Subagents."
 )
-_WITHIN_THE_QUOTE = (
-    "You may perform the assigned lookups within the parent task's accepted quote and its "
-    "remaining limits. You can't accept a quote, increase its budget, buy another service or "
-    "authorize sending. Return the results and any exact drafts to Atlas."
-)
 
 
-def clone_assignment(prompt: str, *, readonly: bool = False, quotes: Sequence[str] = ()) -> str:
+def clone_assignment(prompt: str, *, readonly: bool = False) -> str:
     """The final user message appended to a newly forked clone session."""
     lines = [CLONE_DIRECTIVE]
     if readonly:
         lines.append(_CLONE_READONLY)
-    if quotes:
-        lines.extend([_WITHIN_THE_QUOTE, *quotes])
     return "\n".join(lines) + f"\n\nAssignment:\n{prompt}"
 
 
@@ -81,7 +74,6 @@ class CloneOptions:
     resumed: bool
     now: float
     exclude_call_id: str | None
-    quotes: Sequence[str] = ()
 
 
 def prepare_clone(database: sqlite3.Connection, options: CloneOptions) -> str:
@@ -95,7 +87,7 @@ def prepare_clone(database: sqlite3.Connection, options: CloneOptions) -> str:
         now=options.now,
         exclude_call_id=options.exclude_call_id,
     )
-    return clone_assignment(options.prompt, readonly=options.readonly, quotes=options.quotes)
+    return clone_assignment(options.prompt, readonly=options.readonly)
 
 
 def cache_scope(database: sqlite3.Connection, task: tasks.Task | None) -> str | None:

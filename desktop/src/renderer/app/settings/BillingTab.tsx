@@ -1,5 +1,4 @@
-// Settings' Billing: the Plan, the card it's charged to, the year's invoices, Cancel plan, and the
-// Atlas balance.
+// Settings' Billing: the Plan, the card it's charged to, the year's invoices, and Cancel plan.
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { BillingCancelReason, BillingCard, BillingInvoice } from "../../../contract/generated";
@@ -13,7 +12,6 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "../../components/ui/dialog";
-import { AtlasBalanceSection } from "./AtlasBalance";
 import { CardSheet } from "./CardSheet";
 import { PlanSection } from "./PlanSection";
 import { SettingsFrame } from "./SettingsFrame";
@@ -104,7 +102,6 @@ export function BillingTab() {
         </div>
       )}
       <PlanSection onKeep={() => void keep()} />
-      <AtlasBalanceSection />
       {billing?.can_manage && (
         <StripeRows
           card={billing.card}

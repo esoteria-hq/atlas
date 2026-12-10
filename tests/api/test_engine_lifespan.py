@@ -19,7 +19,6 @@ from atlas.api.app import create_app
 from atlas.api.engine_work import EngineWork
 from atlas.integrations.providers import Provider, Providers
 from tests.fakes.clock import MovableClock
-from tests.fakes.fake_blitz import FakeBlitz
 from tests.fakes.fake_cloud_computer import FakeCloudComputer
 from tests.fakes.fake_openai import FakeOpenAI
 from tests.fakes.fake_tavily import FakeTavily
@@ -85,7 +84,6 @@ def test_the_app_closes_every_client_it_opens_and_its_lifespan_opens_none_but_by
     fake_providers: dict[str, Provider],
     fake_cloud_computer: FakeCloudComputer,
     fake_tavily: FakeTavily,
-    fake_blitz: FakeBlitz,
     clock: MovableClock,
 ) -> None:
     opened = counting_clients(monkeypatch)
@@ -95,7 +93,6 @@ def test_the_app_closes_every_client_it_opens_and_its_lifespan_opens_none_but_by
         providers=Providers(*fake_providers.values()),
         cloud_computer=fake_cloud_computer.client(),
         web=fake_tavily.client(clock),
-        blitz=fake_blitz.client(),
         learn_your_voice=False,
         run_briefs=False,
         restart_within=0,
