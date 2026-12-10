@@ -2,10 +2,12 @@
 prewarm, lock preemption, decoupled Chrome Scheduled Task, smart Chrome skip, offline-first uv
 sync, and Phase 2 rollback. Windows only (the windows-engine workflow)."""
 
+import os
 import shutil
+import stat
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -276,7 +278,12 @@ def test_legacy_zip_tree_without_git_migrates_via_robocopy_and_seeds_git_head(
     assert pc.install("-From", str(pc.source), "-Ref", sha1).returncode == 0
     code = pc.install_dir / "code"
     if (code / ".git").exists():
-        shutil.rmtree(code / ".git")
+
+        def _clear_readonly(func: Callable[[str], object], path: str, _exc: BaseException) -> None:
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+
+        shutil.rmtree(code / ".git", onexc=_clear_readonly)
     orphan = code / "legacy-orphan.txt"
     orphan.write_text("stale\n", encoding="utf-8")
 
