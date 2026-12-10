@@ -29,6 +29,7 @@ from atlas.api import (
     rolodex_overviews,
     routine_descriptions,
     routine_rewrites,
+    saved_logins,
     screen_control,
     source_observers,
     task_recovery,
@@ -94,7 +95,6 @@ from atlas.store import (
     open_item_checks,
     resumes,
     routine_recovery,
-    saved_login_rows,
     stuck_fixes,
     subagent_reports,
     task_progress,
@@ -303,7 +303,7 @@ def _as_it_starts(engine: Engine) -> list[Concern]:
         Concern("desk_carry_on", start=lambda: engine.desk.carry_on()),
         Concern(
             "cut_off_logins",
-            start=lambda: saved_login_rows.fail_cut_off(database, clock().timestamp()),
+            start=lambda: saved_logins.recover_cut_off(database, clock().timestamp()),
         ),
         Concern(
             "engine_jobs",

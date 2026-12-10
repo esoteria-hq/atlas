@@ -140,6 +140,20 @@ def fail_cut_off(database: sqlite3.Connection, now: float) -> int:
         ).rowcount
 
 
+def asks_in_states(database: sqlite3.Connection, states: tuple[State, ...]) -> list[SavedLoginRow]:
+    """Saved-login asks (`task_id` set and `fields != '[]'`) in any of `states`, oldest first."""
+    placeholders = ",".join("?" for _ in states)
+    return [
+        _row(row)
+        for row in database.execute(
+            f"SELECT {_COLUMNS} FROM saved_login_rows "
+            f"WHERE task_id IS NOT NULL AND fields != '[]' AND state IN ({placeholders}) "
+            "ORDER BY asked_at,rowid",
+            states,
+        )
+    ]
+
+
 def find(database: sqlite3.Connection, row_id: str) -> SavedLoginRow | None:
     row = database.execute(
         f"SELECT {_COLUMNS} FROM saved_login_rows WHERE id=?", (row_id,)

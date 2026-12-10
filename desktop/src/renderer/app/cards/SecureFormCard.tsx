@@ -239,11 +239,7 @@ function SecureFormRow({
           <CardProblem>{stop.problem ?? notNow?.problem}</CardProblem>
         </div>
       )}
-      <Dialog open={panel && awaitsUser(form)} onOpenChange={setPanel}>
-        <DialogContent className="inset-x-0 top-[15vh] mx-auto flex max-h-[70vh] w-[min(440px,calc(100vw-32px))] flex-col gap-3 overflow-y-auto rounded-paper-2 bg-paper p-5 shadow-pop">
-          <SecureFormPanel form={form} close={() => setPanel(false)} />
-        </DialogContent>
-      </Dialog>
+      {panel && awaitsUser(form) && <SecureFormPanel form={form} close={() => setPanel(false)} />}
     </section>
   );
 }
@@ -269,35 +265,45 @@ function useStopWork(taskId: string | null) {
 
 function SecureFormPanel({ form, close }: { form: SecureForm; close: () => void }) {
   const host = siteOf(form.origin);
+  const submit = useCardRequest();
   const cancel = useCancel(form, close);
+  const busy = submit.busy || cancel.busy;
   return (
-    <>
-      <CardHead icon="lock" kind="Secure Form" meta={host} />
-      <DialogTitle className="m-0 font-display text-title">{form.reason}</DialogTitle>
-      {form.state === "waiting" ? (
-        <FormFields
-          form={form}
-          note={`Never shown to Atlas. Filled directly into ${host}.`}
-          cancel={cancel}
-        />
-      ) : (
-        <>
-          <p className="m-0 text-body text-ink-2">{settledWords(form)}</p>
-          {cancel.problem && <CardProblem>{cancel.problem}</CardProblem>}
-          <CardFoot>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={cancel.busy}
-              onClick={cancel.press}
-            >
-              Cancel
-            </Button>
-          </CardFoot>
-        </>
-      )}
-    </>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className="inset-x-0 top-[15vh] mx-auto flex max-h-[70vh] w-[min(440px,calc(100vw-32px))] flex-col gap-3 overflow-y-auto rounded-paper-2 bg-paper p-5 shadow-pop">
+        <CardHead icon="lock" kind="Secure Form" meta={host} />
+        <DialogTitle className="m-0 font-display text-title">{form.reason}</DialogTitle>
+        {form.state === "waiting" ? (
+          <FormFields
+            form={form}
+            note={`Never shown to Atlas. Filled directly into ${host}.`}
+            cancel={cancel}
+            request={submit}
+          />
+        ) : (
+          <>
+            <p className="m-0 text-body text-ink-2">{settledWords(form)}</p>
+            {cancel.problem && <CardProblem>{cancel.problem}</CardProblem>}
+            <CardFoot>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={cancel.press}
+              >
+                Cancel
+              </Button>
+            </CardFoot>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -324,17 +330,21 @@ function FormFields({
   note,
   cancel,
   notNow,
+  request: sharedRequest,
 }: {
   form: SecureForm;
   intro?: string | undefined;
   note?: string | undefined;
   cancel?: ReturnType<typeof useCancel> | undefined;
   notNow?: WorkNotNow | undefined;
+  request?: ReturnType<typeof useCardRequest> | undefined;
 }) {
   const engine = useEngine();
   const queries = useQueryClient();
   const keep = useKeepAskedCard("secure_form");
-  const { busy, problem, request } = useCardRequest();
+  const ownRequest = useCardRequest();
+  const { busy, problem, request } = sharedRequest ?? ownRequest;
+  const working = busy || !!cancel?.busy;
   const [values, setValues] = useState<Record<string, string>>({});
   const [vault, setVault] = useState(true);
   const complete = form.fields.every((field) => (values[field.id] ?? "") !== "");
@@ -359,7 +369,7 @@ function FormFields({
       autoComplete="off"
       onSubmit={(event) => {
         event.preventDefault();
-        if (complete && !busy) void submit();
+        if (complete && !working) void submit();
       }}
     >
       {intro && !form.code_only && <p className="m-0 text-meta text-ink-3">{intro}</p>}
@@ -368,7 +378,7 @@ function FormFields({
           key={field.id}
           field={field}
           value={values[field.id] ?? ""}
-          disabled={busy}
+          disabled={working}
           onChange={(value) => setValues((now) => ({ ...now, [field.id]: value }))}
         />
       ))}
@@ -381,7 +391,7 @@ function FormFields({
           <input
             type="checkbox"
             checked={vault}
-            disabled={busy}
+            disabled={working}
             onChange={(event) => setVault(event.target.checked)}
           />
           Save to the Vault
@@ -402,17 +412,11 @@ function FormFields({
       >
         {notNow && <NotNowKey disabled={notNow.busy} onClick={notNow.press} />}
         {cancel && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={busy || cancel.busy}
-            onClick={cancel.press}
-          >
+          <Button type="button" size="sm" variant="ghost" disabled={working} onClick={cancel.press}>
             Cancel
           </Button>
         )}
-        <CardMainKey type="submit" disabled={busy || cancel?.busy || !complete}>
+        <CardMainKey type="submit" disabled={working || !complete}>
           {busy ? "Filling…" : "Submit"}
         </CardMainKey>
       </CardFoot>

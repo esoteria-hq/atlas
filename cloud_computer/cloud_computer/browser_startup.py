@@ -31,6 +31,7 @@ from cloud_computer.browser_events import RequestEventBus
 from cloud_computer.held_fills import HeldFills
 
 _ATTACH_SECONDS = 30.0
+_IFRAME_ATTACH_SECONDS = 2.0
 
 _interactive = ClickableElementDetector.is_interactive
 
@@ -185,12 +186,14 @@ class ReadySession(BrowserSession):
         self, target_id: TargetID | None = None, focus: bool = True
     ) -> CDPSession:
         if target_id is not None and self.session_manager is not None:
+            started = time.monotonic()
+            iframe = False
             try:
                 async with asyncio.timeout(_ATTACH_SECONDS):
                     while not await self.session_manager.validate_session(target_id):
                         # Readiness: docs/adr/2026-10-18-wait-for-browser-attachment.md.
                         try:
-                            await self.cdp_client.send.Target.getTargetInfo(
+                            info = await self.cdp_client.send.Target.getTargetInfo(
                                 params={"targetId": target_id}
                             )
                         except RuntimeError as error:
@@ -199,8 +202,24 @@ class ReadySession(BrowserSession):
                                     f"Target {target_id} detached before session lookup."
                                 ) from None
                             raise
+                        if (
+                            not focus
+                            and target_id != self.agent_focus_target_id
+                            and info.get("targetInfo", {}).get("type") == "iframe"
+                        ):
+                            iframe = True
+                            if time.monotonic() - started >= _IFRAME_ATTACH_SECONDS:
+                                raise ValueError(
+                                    f"Target {target_id} did not finish attaching within "
+                                    f"{_IFRAME_ATTACH_SECONDS:g} seconds."
+                                )
                         await asyncio.sleep(0.05)
             except TimeoutError:
+                if iframe:
+                    raise ValueError(
+                        f"Target {target_id} did not finish attaching within "
+                        f"{_ATTACH_SECONDS:g} seconds."
+                    ) from None
                 raise PageStuck(
                     "Chrome did not finish attaching the page within "
                     f"{_ATTACH_SECONDS:g} seconds. Observe it again before acting."
