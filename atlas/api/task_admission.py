@@ -1,17 +1,22 @@
 """Admit new chat messages and resume tasks under the user's direction."""
 
+from __future__ import annotations
+
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from atlas.api import chat_approvals, question_notes
 from atlas.api.approval_cards import ApprovalDesk
 from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.rpc_errors import RpcError
-from atlas.api.task_methods import TaskConnection
 from atlas.store import checkpoints, tasks, waits
 from atlas.store.db import transaction
+
+if TYPE_CHECKING:
+    from atlas.api.task_methods import TaskConnection
 
 
 def refuse_if_paused(task: tasks.Task | None) -> None:
@@ -59,6 +64,7 @@ def take_in_message(
         and previous.status == "waiting"
         and previous.wait_reason == "answer"
         and previous.trigger == "chat"
+        and question_notes.waiting(database, previous)
         else None
     )
     carries_on = resume_with_message(database, session_id, owner=owner, now=now)

@@ -39,6 +39,7 @@ from atlas.tools.saved_login_fills import (
 
 if TYPE_CHECKING:
     from atlas.api.live_sessions import LiveSessions
+    from atlas.api.task_methods import TaskConnection
     from atlas.api.ws import RpcConnection
 
 _NO_LONGER = "This saved login no longer waits for an answer."
@@ -178,6 +179,20 @@ async def decline(connection: RpcConnection, params: SavedLoginParams) -> SavedL
         raise RpcError(RpcErrorCode.INVALID_PARAMS, _NO_LONGER)
     _carry_on(connection, row, task, "Don't allow.", declined_words(row))
     return _result(connection, row.id)
+
+
+def end_waiting(connection: TaskConnection, session_id: str) -> None:
+    """The chat moved on or stopped: each saved-login ask still waiting there ends, published."""
+    now = connection.accounts.clock().timestamp()
+    for row in saved_login_rows.of_session(connection.database, session_id):
+        if row.state == "asking" and saved_login_rows.settle(
+            connection.database, row.id, "ended", now
+        ):
+            settled = saved_login_rows.find(connection.database, row.id)
+            if settled is not None:
+                connection.sessions.publish(
+                    session_id, SavedLoginRowPayload(row=view(connection.database, settled))
+                )
 
 
 def _waiting(

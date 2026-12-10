@@ -149,7 +149,11 @@ def newest(database: sqlite3.Connection, task_id: str) -> tuple[str, dict[str, A
     while no model call of the task came after it."""
     row = database.execute(
         f"SELECT call_id,arguments FROM task_steps WHERE task_id=? AND {ASKED} "
-        "AND status='completed' ORDER BY rowid DESC LIMIT 1",
+        "AND status='completed' AND NOT EXISTS ("
+        "SELECT 1 FROM messages WHERE task_id=task_steps.task_id AND role='tool' "
+        "AND tool_call_id=task_steps.call_id AND json_valid(display_metadata) "
+        "AND json_extract(display_metadata, '$.ok') = 0"
+        ") ORDER BY rowid DESC LIMIT 1",
         (task_id,),
     ).fetchone()
     if row is None or _called_since(database, task_id, str(row[0])):
