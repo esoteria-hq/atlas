@@ -237,6 +237,7 @@ def _mount_routes(
         engine.sign_ins,
         engine.loops,
         engine.speech_downloads,
+        stop_live_runs=engine.agent.stop_all,
     )
     mac_route(
         app,

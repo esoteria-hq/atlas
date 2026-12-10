@@ -13,6 +13,7 @@ type ModelFix = Literal["ours", "yours"]
 type ModelProblemKind = Literal[
     "no_model",
     "plan_limit",
+    "spend_limit",
     "subscription_auth",
     "key_refused",
     "allowance_used",

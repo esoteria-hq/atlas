@@ -27,6 +27,7 @@ from typing import Literal
 
 from atlas import bringing
 from atlas.store import (
+    attention_budget,
     connect_search,
     connections,
     coordinator_reports,
@@ -85,6 +86,15 @@ def _came_back(database: sqlite3.Connection, task_id: str, now: float) -> None:
         "WHERE id=?",
         (uuid.uuid4().hex, MESSAGE, _heading(said), now, task_id),
     )
+    if not urgent_reason(database, task_id):
+        topic_key, topic_label = attention_budget.topic_for_card(database, task_id)
+        attention_budget.record_offer(
+            database,
+            task_id,
+            topic_key=topic_key,
+            topic_label=topic_label or _heading(said),
+            now=now,
+        )
 
 
 def settle(database: sqlite3.Connection, task_ids: list[str]) -> None:
@@ -244,14 +254,24 @@ def _tell(
             now + SETTLE if unasked else 0,
         ),
     )
+    if unasked and owner is not None and not urgent_reason(database, owner):
+        topic_key, topic_label = attention_budget.topic_for_card(database, owner)
+        attention_budget.record_offer(
+            database,
+            owner,
+            topic_key=topic_key,
+            topic_label=topic_label or said,
+            now=now,
+        )
 
 
 SETTLE = 120.0
 
 
 def may_ring(database: sqlite3.Connection, owner: str, now: float) -> bool:
-    """Under the day's limit, counted from midnight on the user's clock as the cards whose notice a
-    Device showed or is still to show, or with a stated urgent reason; never one brought quietly."""
+    """Under the day's limit and attention budget, counted from midnight on the user's clock as
+    the cards whose notice a Device showed or is still to show, or with a stated urgent reason;
+    never one brought quietly."""
     if quiet_reason(database, owner):
         return False
     if urgent_reason(database, owner):
@@ -259,6 +279,17 @@ def may_ring(database: sqlite3.Connection, owner: str, now: float) -> bool:
     from atlas import config
 
     zone = config.rep_timezone()
+    topic_key, _ = attention_budget.topic_for_card(database, owner)
+    decision = attention_budget.check_offer(
+        database,
+        topic_key=topic_key,
+        now=now,
+        zone=zone,
+        policy=attention_budget.policy_from_config(),
+        urgent=False,
+    )
+    if not decision.allow:
+        return False
     local = datetime.fromtimestamp(now, zone)
     start = local.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     rung = database.execute(

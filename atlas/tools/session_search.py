@@ -15,13 +15,13 @@ from atlas.store.session_search import (
     PastMessage,
     bookends,
     is_compacted,
-    matching_messages,
     messages_around,
     recent_sessions,
     session_messages,
 )
 from atlas.store.sessions import Role, Session, Source, find_session
 from atlas.text_security import redact
+from atlas.tools.hybrid_search import hybrid_search_past_chats
 from atlas.tools.registry import (
     JsonObject,
     ToolContext,
@@ -131,10 +131,14 @@ def read_transcript(args: JsonObject, context: ToolContext) -> str:
     session_id = args.get("session_id")
     if not isinstance(session_id, str) or not session_id.strip():
         return tool_error("Give the session_id of the session to read, from SearchPastChats.")
-    return session_search(args, context)
+    zone = rep_timezone() or UTC
+    around = args.get("around_message_id")
+    if around is not None:
+        return _scroll(context, zone, session_id.strip(), around, args.get("window"))
+    return _read(context, zone, session_id.strip())
 
 
-def session_search(args: JsonObject, context: ToolContext) -> str:
+async def session_search(args: JsonObject, context: ToolContext) -> str:
     """One recall, its shape picked by the arguments: scroll wins when an anchor is set, and a
     session_id reads (a SearchPastChats call in the old SearchPastChats shape reads as
     ReadTranscript does). Times are given in the user's timezone (UTC while it is unknown)."""
@@ -165,7 +169,7 @@ def session_search(args: JsonObject, context: ToolContext) -> str:
     query = args.get("query")
     if not isinstance(query, str) or not query.strip():
         return _browse(context, zone, limit, since=since_ts, until=until_ts, source=source)
-    return _discover(
+    return await _discover(
         context, zone, query.strip(), limit, since=since_ts, until=until_ts, source=source
     )
 
@@ -194,7 +198,7 @@ def _bound(
     return parsed.timestamp(), None
 
 
-def _discover(
+async def _discover(
     context: ToolContext,
     zone: tzinfo,
     query: str,
@@ -204,7 +208,7 @@ def _discover(
     until: float | None = None,
     source: Source | None = None,
 ) -> str:
-    matches = matching_messages(
+    matches = await hybrid_search_past_chats(
         context.database,
         query,
         roles=_SEARCHED_ROLES,

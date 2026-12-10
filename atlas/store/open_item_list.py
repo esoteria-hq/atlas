@@ -27,23 +27,27 @@ _CHAT_OF = (
 )
 
 
-def page(
-    database: sqlite3.Connection, *, area: WorkArea | None, offset: int, limit: int
-) -> tuple[list[Listed], int]:
-    """The open items of `area` (None: every one) from `offset`, at most `limit`, and how many
-    there are in all."""
-    items = open_items.open_now(database)
+def describe(database: sqlite3.Connection, items: list[open_items.Item]) -> list[Listed]:
+    """Attach each item's origin chat session and work area."""
     origins = sorted({item.origin_task_id for item in items if item.origin_task_id})
     chats: dict[str, str] = {}
     if origins:
         rows = database.execute(_CHAT_OF.format(marks=",".join("?" * len(origins))), origins)
         chats = {str(origin): str(session) for origin, session in rows}
     areas = chat_areas.areas(database, chats.values())
-    listed = [
+    return [
         Listed(item, chat, areas.get(chat) if chat else None)
         for item in items
         for chat in [chats.get(item.origin_task_id or "")]
     ]
+
+
+def page(
+    database: sqlite3.Connection, *, area: WorkArea | None, offset: int, limit: int
+) -> tuple[list[Listed], int]:
+    """The open items of `area` (None: every one) from `offset`, at most `limit`, and how many
+    there are in all."""
+    listed = describe(database, open_items.open_now(database))
     if area is not None:
         listed = [one for one in listed if one.area == area]
     listed.sort(

@@ -19,6 +19,7 @@ import { type ModelSubTab, ModelsTab } from "./ModelsTab";
 import { PermissionsTab } from "./PermissionsTab";
 import { PrivacyTab } from "./PrivacyTab";
 import { ReachTab } from "./ReachTab";
+import { SafetyTab } from "./SafetyTab";
 import { SearchTab } from "./SearchTab";
 import { type SettingsTab, shownTabs, TAB_GROUP, TABS } from "./settings-parts";
 import { TellUsTab } from "./TellUsTab";
@@ -30,6 +31,7 @@ function modelSubOf(tab: string | null | undefined): ModelSubTab {
   if (tab === "speech" || tab === "audio") return "audio";
   if (tab === "image") return "image";
   if (tab === "video") return "video";
+  if (tab === "decision") return "decision";
   if (tab === "embeddings") return "embeddings";
   return "language";
 }
@@ -41,6 +43,7 @@ export function sectionOf(tab: string | null | undefined, selfHosted: boolean): 
     tab === "audio" ||
     tab === "image" ||
     tab === "video" ||
+    tab === "decision" ||
     tab === "embeddings"
       ? "model"
       : tab;
@@ -67,12 +70,15 @@ function renderSection(here: SettingsTab, rawTab: string | null | undefined): Re
     case "audio":
     case "image":
     case "video":
+    case "decision":
     case "embeddings":
       return <ModelsTab key={modelSubOf(rawTab)} initialSub={modelSubOf(rawTab)} />;
     case "search":
       return <SearchTab />;
     case "coding":
       return <CodingTab />;
+    case "safety":
+      return <SafetyTab />;
     case "vault":
       return <VaultTab />;
     case "permissions":

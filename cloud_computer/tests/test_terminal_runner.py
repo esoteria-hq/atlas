@@ -198,6 +198,12 @@ def _asked_of(runner: Path, **request: object) -> dict[str, object]:
     [
         {"folder": "../../etc"},
         {"secrets": {"LD_PRELOAD": "/home/tester/planted.so"}},
+        {
+            "proxy_credentials": [
+                {"name": "TOKEN", "host": "api.github.com", "secret_value": "bad\r\nheader"}
+            ]
+        },
+        {"egress_allowlist": ["*"]},
     ],
 )
 def test_the_terminal_runner_checks_a_commands_folder_and_secrets_again(
@@ -240,3 +246,27 @@ def test_runner_terminal_preserves_no_such_file_for_receipts_command(
         assert await receipts.command(record, "missing-cmd") is None
 
     asyncio.run(scenario())
+
+
+def test_proxy_credentials_and_egress_allowlist_run_through_terminal_runner(
+    runner_service: TestClient,
+) -> None:
+    secret = "ghp_runner_isolated_secret_value_123"
+    ran = runner_service.post(
+        "/terminal/run",
+        json={
+            "command": 'printf "%s|%s" "$GITHUB_TOKEN" "$ATLAS_CREDENTIAL_PROXY"',
+            "timeout": 10,
+            "session_id": "s1",
+            "trigger": "chat",
+            "egress_allowlist": ["api.github.com"],
+            "proxy_credentials": [
+                {"name": "GITHUB_TOKEN", "host": "api.github.com", "secret_value": secret}
+            ],
+        },
+    ).json()
+
+    token, cred_url = str(ran["output"]).split("|")
+    assert token.startswith("atlas_proxy_")
+    assert secret not in str(ran["output"])
+    assert cred_url.startswith("http://127.0.0.1:") and cred_url.endswith("/cred")

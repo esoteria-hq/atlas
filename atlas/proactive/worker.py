@@ -18,7 +18,7 @@ from atlas.integrations.cloud_computer import CloudComputer
 from atlas.integrations.providers import Providers
 from atlas.proactive.builtin_jobs import builtin_jobs
 from atlas.proactive.jobs import Counts, JobKind, RowJobKind
-from atlas.store import forget_hold, jobs, runs, trace_outbox
+from atlas.store import emergency_stop, forget_hold, jobs, runs, trace_outbox
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +94,8 @@ class Worker:
         (docs/adr/2026-10-26-background-work-keeps-going-or-says-it-stopped.md). `ran` hears of
         each run's end."""
         database = self._using.database
+        if emergency_stop.is_active(database):
+            return
         try:
             self._keep_schedules()
         except sqlite3.OperationalError as error:

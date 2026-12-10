@@ -1,6 +1,7 @@
-"""Which of the calls the model made in one step run at the same time: runs of calls that only read
-without mutating shared state (Hermes's `_plan_tool_batch_segments` and
-`_PARALLEL_SAFE_TOOLS`, `agent/tool_dispatch_helpers.py`)."""
+"""Which of the calls the model made in one step run at the same time: runs of read-only calls
+that share no mutable state (`parallel_safe`), keeping rate-limited external provider families
+sequential within a batch and capped at `MAX_CONCURRENCY` in flight at once (Hermes's
+`_plan_tool_batch_segments`, `agent/tool_dispatch_helpers.py`)."""
 
 import asyncio
 from collections.abc import AsyncGenerator, Sequence
@@ -8,46 +9,9 @@ from contextlib import aclosing
 from typing import cast
 
 from atlas.store.sessions import ToolCall
-from atlas.tools.registry import concrete_call
+from atlas.tools.registry import concrete_call, parallel_safe, parse_arguments
 
-TOGETHER = frozenset(
-    {
-        "WebSearch",
-        "WebFetch",
-        "Read",
-        "SearchFiles",
-        "SearchConnectedFiles",
-        "ReadConnectedFile",
-        "SearchComputerFiles",
-        "ListComputerFolder",
-        "SearchEmailThreads",
-        "ReadEmailThread",
-        "FindContacts",
-        "ListCalendarEvents",
-        "FindFreeTime",
-        "SearchSlack",
-        "ReadSlackConversation",
-        "FindSlackPeopleAndChannels",
-        "SearchLinear",
-        "ReadLinearIssue",
-        "ReadLinearProject",
-        "ListLinearComments",
-        "SearchNotion",
-        "ReadNotionPage",
-        "ListNotionBlocks",
-        "FindNotionRows",
-        "ListGitHubRepositories",
-        "ReadFigmaFile",
-        "ListFigmaFileItems",
-        "SearchRolodex",
-        "ReadRolodexFile",
-        "RecallMemory",
-        "SearchPastChats",
-        "ReadTranscript",
-        "GetDynamicTools",
-    }
-)
-
+MAX_CONCURRENCY = 8
 
 # External connectors with per-account rate limits or stop-before-next expectations: at most one
 # call per provider family runs in a parallel batch, while calls across different providers and
@@ -77,10 +41,20 @@ _PROVIDER_GROUP: dict[str, str] = {
 }
 
 
+def _parallel_name(call: ToolCall) -> str | None:
+    """Concrete tool name when `call` is a read-only call safe to run concurrently with
+    neighbouring reads in one step, after unwrapping `CallDynamicTool` and old tool names."""
+    name, arguments = concrete_call(call.name, call.arguments)
+    parsed = parse_arguments(arguments)
+    if parsed is None or not parallel_safe(name, parsed):
+        return None
+    return name
+
+
 def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
-    """`calls` in their order, split into what runs at once: neighbouring calls in `TOGETHER` share
-    a batch as long as no rate-limited external provider family appears twice in the same batch;
-    every other call is a batch of its own."""
+    """`calls` in their order, split into what runs at once: neighbouring calls that satisfy
+    `_parallel_name` share a batch as long as no rate-limited external provider family appears
+    twice in the same batch; every other call is a batch of its own."""
     found: list[list[ToolCall]] = []
     reads: list[ToolCall] = []
     seen_providers: set[str] = set()
@@ -94,8 +68,8 @@ def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
         seen_providers.clear()
 
     for call in calls:
-        name, _ = concrete_call(call.name, call.arguments)
-        if name in TOGETHER:
+        name = _parallel_name(call)
+        if name is not None:
             provider = _PROVIDER_GROUP.get(name)
             if provider is not None and provider in seen_providers:
                 close()
@@ -109,16 +83,21 @@ def batches(calls: Sequence[ToolCall]) -> list[list[ToolCall]]:
     return found
 
 
-async def together[Event](streams: Sequence[AsyncGenerator[Event]]) -> AsyncGenerator[Event]:
-    """Each call's events, run at the same time and passed on as they come. Closing this stream, or
-    cancelling whatever iterates it, closes every call still running; a call that raises raises here
-    once the others have ended."""
+async def together[Event](
+    streams: Sequence[AsyncGenerator[Event]], *, limit: int = MAX_CONCURRENCY
+) -> AsyncGenerator[Event]:
+    """Each call's events, run concurrently (up to `limit` in flight at once) and passed on as
+    they come. Closing this stream, or cancelling whatever iterates it, closes every call still
+    running or queued; a call that raises raises here once the others have ended."""
+    if limit < 1:
+        raise ValueError("limit must be at least 1")
     done = object()
     events: asyncio.Queue[Event | object] = asyncio.Queue()
+    slots = asyncio.Semaphore(limit)
 
     async def drive(stream: AsyncGenerator[Event]) -> None:
         try:
-            async with aclosing(stream) as each:
+            async with aclosing(stream) as each, slots:
                 async for event in each:
                     events.put_nowait(event)
         finally:

@@ -1,6 +1,7 @@
 // Settings › Models: Language, Audio, Image, Video, and (self-hosted) Embeddings configuration.
 import { useState } from "react";
 import { useSelfHosted } from "../../api/self-hosted";
+import { DecisionPane } from "./ModelsDecisionPane";
 import { EmbeddingsPane } from "./ModelsEmbeddingsPane";
 import { ImagePane } from "./ModelsImagePane";
 import { LanguagePane } from "./ModelsLanguagePane";
@@ -9,13 +10,14 @@ import { VideoPane } from "./ModelsVideoPane";
 import { SettingsFrame } from "./SettingsFrame";
 import { Segmented } from "./settings-parts";
 
-export type ModelSubTab = "language" | "audio" | "image" | "video" | "embeddings";
+export type ModelSubTab = "language" | "audio" | "image" | "video" | "decision" | "embeddings";
 
 const BASE_TABS: readonly { value: ModelSubTab; label: string }[] = [
   { value: "language", label: "Language" },
   { value: "audio", label: "Audio" },
   { value: "image", label: "Image" },
   { value: "video", label: "Video" },
+  { value: "decision", label: "Decision" },
 ];
 
 const SELF_HOSTED_TABS: readonly { value: ModelSubTab; label: string }[] = [
@@ -47,6 +49,7 @@ export function ModelsTab({ initialSub = "language" }: { initialSub?: ModelSubTa
       {current === "audio" && <SpeechPane />}
       {current === "image" && <ImagePane />}
       {current === "video" && <VideoPane />}
+      {current === "decision" && <DecisionPane />}
       {current === "embeddings" && <EmbeddingsPane />}
     </SettingsFrame>
   );

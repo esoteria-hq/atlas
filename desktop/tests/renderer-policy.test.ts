@@ -82,3 +82,13 @@ describe("font weights in the renderer", () => {
     expect(lines, "use font-bold / 700").toEqual([]);
   });
 });
+
+// Keep scroll edges and truncated labels crisp across the app (no cloudy mask/gradient fades).
+describe("cloudy fade masks in the renderer", () => {
+  it.each(STYLED)("%s uses no cloudy fade mask or gradient curtain", (file) => {
+    const lines = readFileSync(join(RENDERER, file), "utf8")
+      .split("\n")
+      .filter((line) => /mask-image|fade-end|bg-gradient-to-[tb].*from-paper/.test(line));
+    expect(lines, "use crisp edges or truncate instead of cloudy fade masks").toEqual([]);
+  });
+});

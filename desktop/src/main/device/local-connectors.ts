@@ -21,6 +21,7 @@ import type { SavedFiles } from "../coding-jobs/saved-files";
 import { folderAccess } from "../mac-files/folders";
 import { folderAsked, foldersOpen } from "../full-disk-access";
 import { vaultConnection } from "../obsidian/connection";
+import { discoverVaults, obsidianConfigPath } from "../obsidian/discover";
 import { osascript } from "../osascript";
 import { createMacConnectors } from "./mac-connectors";
 import type { ThisDevice } from "./this-device";
@@ -75,6 +76,7 @@ export function localConnectors(
     path: () => ports.read().obsidianVault,
     connected: () => ports.read().connectors.includes("obsidian"),
     chooseFolder: chooseVault,
+    discover: () => discoverVaults(obsidianConfigPath(process.platform, process.env, home)),
     remember: (path, connected) => {
       const others = ports.read().connectors.filter((name) => name !== "obsidian");
       const next = {
@@ -88,7 +90,7 @@ export function localConnectors(
   });
   answer(obsidianEdge, {
     read: () => vault.read(),
-    connect: () => vault.connect(),
+    connect: (_event, vaultPath?: string) => vault.connect(vaultPath),
     disconnect: () => vault.disconnect(),
   });
   answer(macEdge, {

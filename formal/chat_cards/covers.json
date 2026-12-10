@@ -48,8 +48,8 @@
       "resolve": "b5688dba1ebab987"
     },
     "atlas/approvals/approvals.py": {
-      "approve": "eadaacc75e75cddd",
-      "dismiss": "ddc051ba26beb37c",
+      "approve": "30b924eefe00e54c",
+      "dismiss": "1000dd4c536a2b02",
       "settle_interrupted": "d40b29f3d15dea3f",
       "interrupted": "0eabb4f647a4ed44"
     },

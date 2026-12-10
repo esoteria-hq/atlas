@@ -130,12 +130,13 @@ def finished(
         state, waiting = "stopped", None
     elif state == "completed" and any(child.status == "failed" for child in children):
         state = "failed"
+    result = event.error or event.text if state == "failed" else event.text or (event.error or "")
     tasks.finish(
         connection,
         task,
         cast(tasks.TaskStatus, state),
         now=now,
-        result=event.text or (event.error or ""),
+        result=result,
         wait_reason=waiting,
     )
     if state == "stopped":
