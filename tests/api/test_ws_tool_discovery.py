@@ -295,3 +295,14 @@ def test_restart_keeps_pinned_definitions_and_refreshes_memory(
     )
     assert "Rep prefers lowercase replies." in task_note(after)
     assert events[-1]["payload"]["status"] == "complete"
+
+
+def test_query_search_marks_truncated_tool_descriptions(fake_openai: FakeOpenAI, rpc: Rpc) -> None:
+    fake_openai.reply(ToolCall("GetDynamicTools", {"query": "coding job repository"}))
+    fake_openai.reply("Found it.")
+
+    rpc.submit(rpc.call("session.create")["session_id"], "Find coding tools")
+
+    [found] = _outputs(fake_openai)
+    coding = next(tool for tool in found["tools"] if tool["name"] == "CodingAgent")
+    assert coding["about"].endswith("... [truncated]")

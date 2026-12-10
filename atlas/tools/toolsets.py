@@ -13,6 +13,7 @@ ASK_USER_QUESTION = "AskUserQuestion"
 BROWSER_ASK_USER = "RequestTakeOver"
 REQUEST_USER_FORM = "RequestUserForm"
 LEAVE_LOGIN_CARD = "LeaveLoginCard"
+REPORT_ENVIRONMENT_PROBLEM = "ReportEnvironmentProblem"
 REPORT_SIGNED_IN = "ReportSignedIn"
 SHOW_INFO_CARDS = "ShowInfoCards"
 RULE_PROPOSE = "ProposeRuleChange"
@@ -71,8 +72,15 @@ ROLODEX_READING = (
     *ROLODEX_PAGES,
     "SettleRolodexNote",
     "SubmitUserFact",
+    REPORT_ENVIRONMENT_PROBLEM,
 )
-ROLODEX_CHECK = ("ReadEmailThread", "ListCalendarEvents", *ROLODEX_READS, "UpdateRolodex")
+ROLODEX_CHECK = (
+    "ReadEmailThread",
+    "ListCalendarEvents",
+    *ROLODEX_READS,
+    "UpdateRolodex",
+    REPORT_ENVIRONMENT_PROBLEM,
+)
 SAVES_SKILLS = frozenset({"UpdateSkill"})
 
 
@@ -433,6 +441,7 @@ _TOOLSETS: dict[str, tuple[str, ...]] = {
         "EditCrmRecord",
         "ProposeFinanceChange",
         "PublishResultCard",
+        REPORT_ENVIRONMENT_PROBLEM,
     ),
     "child": (*_UNASKED_READS, "UpdateRoutine", *_ATLAS_LOOKUPS, *_DRIVES_THE_USERS_COMPUTER),
 }
@@ -483,6 +492,7 @@ _TOOLSETS["routine"] = (
     "UpdateRoutineProgress",
     "PublishResultCard",
     LEAVE_LOGIN_CARD,
+    REPORT_ENVIRONMENT_PROBLEM,
 )
 # Read-only preview toolset for routine dry runs: no sends, drafts, writes, or state mutations.
 _TOOLSETS["routine_dry_run"] = (
@@ -564,7 +574,7 @@ _TOOLSETS["discussion"] = (
     *(
         name
         for name in _TOOLSETS["proactive"]
-        if name not in {"UpdateRoutineProgress", LEAVE_LOGIN_CARD}
+        if name not in {"UpdateRoutineProgress", LEAVE_LOGIN_CARD, REPORT_ENVIRONMENT_PROBLEM}
     ),
     *_SECURE_FORM,
     *ROLODEX_CHANGES,
@@ -649,10 +659,12 @@ _TOOLSETS["tidy_up"] = (
     "ReadNotionPage",
     "WebSearch",
     "WebFetch",
+    REPORT_ENVIRONMENT_PROBLEM,
 )
 
 _TOOLSETS["financial"] = (
     "SubmitFinancialFindings",
+    REPORT_ENVIRONMENT_PROBLEM,
     "Read",
     "SearchFiles",
     "SearchFinancialFindings",

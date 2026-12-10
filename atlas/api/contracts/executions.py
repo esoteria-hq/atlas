@@ -257,6 +257,13 @@ class ExecutionCard(BaseModel):
             "but the newest), which `execution.get` carries; 0 when it carries them all."
         ),
     )
+    chat_session_id: str | None = Field(
+        default=None,
+        description=(
+            "The chat session started from this card (Ask Atlas), when it is a real chat; "
+            "null before the user asks or for a legacy inline discussion."
+        ),
+    )
 
     @model_validator(mode="after")
     def stuck_with_its_fix(self) -> Self:

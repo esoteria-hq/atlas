@@ -82,18 +82,14 @@ export class FakeCompose {
     for (const listener of this.pressings) listener(down);
   }
 
-  /** `dropped`: the user stopped the press once the window had the words. `confirm`: words the
-   * window holds for review are sent as the user's Send would send them, handed back confirmed
-   * (true, the default), or left held (false). */
+  /** `dropped`: the user stopped the press once the window had the words. */
   async say(
     words: string,
-    { dropped = () => false, confirm = true }: { dropped?: () => boolean; confirm?: boolean } = {},
+    { dropped = () => false }: { dropped?: () => boolean } = {},
   ): Promise<HeardOutcome> {
     const [listener] = this.listeners;
     if (!listener) throw new Error("The main window isn't listening for Compose's words.");
-    const first = await listener({ words, dropped, confirmed: false });
-    if (first.kind !== "review" || !confirm) return first;
-    return listener({ words, dropped, confirmed: true });
+    return listener({ words, dropped });
   }
 }
 

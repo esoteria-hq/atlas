@@ -147,7 +147,7 @@ describe("a draft whose connection is lost", () => {
     });
     for (const words of ["post", "post it", "go ahead and post it"]) {
       engine.reader.fits(words, "Post");
-      expect((await page.say(words, undefined, false)).kind).not.toBe("acted");
+      expect((await page.say(words)).kind).not.toBe("acted");
     }
     await wait(UNDO_MS);
     expect(engine.requests.filter((request) => request.method === "approval.decide")).toEqual([]);

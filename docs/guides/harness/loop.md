@@ -24,8 +24,9 @@ and requested scope sees their words beside live target/form evidence.
   them runs, and each result right after its tool ran, so a crash or resume never repeats a
   send. Tools run on the event loop, each as its own task (`tool_call.run_call`, through
   `tool_step.run_tool`), so the engine keeps serving while one waits and the run reports
-  meanwhile. Two or more neighbouring calls of one step that only read the web
-  (`tool_batches.TOGETHER`: `WebSearch`, `WebFetch`) run at the same time, each saving its result
+  meanwhile. Two or more neighbouring read-only calls of one step
+  (`tool_batches.TOGETHER`: web, file, mail, calendar, Slack, Linear, Notion, GitHub, Figma,
+  Rolodex, memory and transcript reads, plus `GetDynamicTools`) run at the same time, each saving its result
   as it finishes (`tool_batches.together`; closing the run closes them all); every other call runs
   alone, in call order, and no call crosses it (Hermes's tool batches). A stop, a restart or a pause to reconcile is looked for
   before each batch. At the top of each turn, before its model call, the loop also looks for an

@@ -160,6 +160,10 @@ const SIGN_INS: Record<Provider, { hint: string; beforehand?: string; ticks: boo
   theirstack: { hint: "Sign in to TheirStack if it asks, then allow Atlas.", ticks: false },
   storeleads: { hint: "Sign in to Store Leads if it asks, then allow Atlas.", ticks: false },
   explorium: { hint: "Sign in to Explorium if it asks, then allow Atlas.", ticks: false },
+  monid: {
+    hint: "Sign in to Monid if it asks, pick your workspace, then allow Atlas.",
+    ticks: false,
+  },
   activecampaign: {
     hint: "Log in to your ActiveCampaign account if it asks, then allow Atlas.",
     ticks: false,

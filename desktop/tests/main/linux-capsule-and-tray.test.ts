@@ -10,7 +10,7 @@ import { HEALTHY } from "../../src/shared/key-health";
 describe("Linux capsule mouse mode (P0.5)", () => {
   it("never sets click-through forward mode on pressable views on Linux", () => {
     const pressableViews: readonly CapsuleView[] = [
-      { kind: "review", words: "Send email to Alice" },
+      { kind: "questions", lead: "Which one?", questions: [], line: null },
       { kind: "answer", text: "Done", insertable: false, line: null },
       { kind: "notice", text: "Needs mic", act: { label: "Open Settings", does: "mic-settings" } },
     ];

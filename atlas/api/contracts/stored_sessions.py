@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from atlas.api.contracts.approvals import ApprovalCard
+from atlas.api.contracts.approvals import ApprovalCard, CardAbout
 from atlas.api.contracts.computer import ScreenRequestedPayload
 from atlas.api.contracts.events import JsonValue, SentFileView, SentMessageType
 from atlas.api.contracts.info_cards import InfoCard, InfoCardsShownPayload
@@ -212,6 +212,18 @@ class HistoryComeback(BaseModel):
     next_check_at: float | None
 
 
+class AttachedCard(BaseModel):
+    """A result card the user attached to a chat message (Ask Atlas on a card)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    execution_id: str
+    title: str
+    about: CardAbout = Field(default_factory=CardAbout)
+    summary: str = ""
+    your_move: str = ""
+
+
 class HistoryMessage(BaseModel):
     """One message as the user sees it: what they wrote, or Atlas's whole reply to it.
 
@@ -258,6 +270,13 @@ class HistoryMessage(BaseModel):
         description=(
             "The user's message: the one emoji Atlas reacted to it with (ReactToMessage), "
             "null for none."
+        ),
+    )
+    card: AttachedCard | None = Field(
+        default=None,
+        description=(
+            "The result card the user attached when sending this message (Ask Atlas on a card); "
+            "null for any other message."
         ),
     )
 

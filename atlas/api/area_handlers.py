@@ -23,6 +23,7 @@ from atlas.api.coding_job_actions import CODING_JOB_ACTION_ANSWERS
 from atlas.api.coding_job_cards import CODING_JOB_ANSWERS
 from atlas.api.compose_submit import COMPOSE_ANSWERS
 from atlas.api.connect_cards import CONNECT_CARD_ANSWERS
+from atlas.api.connection_handlers import CONNECTION_ANSWERS
 from atlas.api.costs import COST_ANSWERS
 from atlas.api.custom_mcp_handlers import MCP_ANSWERS
 from atlas.api.day_starters import STARTER_ANSWERS
@@ -30,6 +31,7 @@ from atlas.api.desktop_beat_handlers import DESKTOP_ANSWERS
 from atlas.api.desktop_glance_handlers import GLANCE_ANSWERS
 from atlas.api.discovery_handlers import DISCOVERY_ANSWERS
 from atlas.api.docs import DOC_ANSWERS
+from atlas.api.embedding_handlers import EMBEDDING_ANSWERS
 from atlas.api.feedback_handlers import FEEDBACK_ANSWERS
 from atlas.api.feeds import FEED_ANSWERS
 from atlas.api.file_reads import FILE_READ_ANSWERS
@@ -110,12 +112,14 @@ AREA_ANSWERS = (
     *AUDIO_ANSWERS,
     *COMPOSE_ANSWERS,
     *CONNECT_CARD_ANSWERS,
+    *CONNECTION_ANSWERS,
     *COST_ANSWERS,
     *MCP_ANSWERS,
     *DESKTOP_ANSWERS,
     *FEEDBACK_ANSWERS,
     *GLANCE_ANSWERS,
     *DISCOVERY_ANSWERS,
+    *EMBEDDING_ANSWERS,
     *DOC_ANSWERS,
     *FEED_ANSWERS,
     *FILE_READ_ANSWERS,

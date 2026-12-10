@@ -59,6 +59,8 @@ export interface ScreenState {
   inWindow: boolean;
   /** Show is waiting for Atlas's browser's window to open; its keys wait too. */
   opening: boolean;
+  /** Take over or Hand back is in flight; its button waits until the engine answers. */
+  pending: "takeOver" | "handBack" | null;
   /** Why taking over or handing back didn't go through. */
   problem: string | null;
 }
@@ -133,6 +135,7 @@ const EMPTY: ScreenState = {
   watching: false,
   inWindow: false,
   opening: false,
+  pending: null,
   problem: null,
 };
 
@@ -204,6 +207,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
     $endings,
     shown,
     revision: 0,
+    controlSeq: 0,
     heard: 0,
     opens: 0,
     openingIn: null,
@@ -286,6 +290,8 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
       const now = $screen.get();
       if (now.sessionId !== sessionId || now.paneSessionId !== sessionId) {
         core.revision++;
+        core.controlSeq++;
+        core.heard++;
         $screen.set({
           ...EMPTY,
           browser: now.browser ?? place.$place.get(),
@@ -310,6 +316,7 @@ export function createScreen(engine: EngineClient, pane: SidePane): Screen {
     close: () => pane.close($screen.get().paneSessionId),
     signIn: (sessionId, taskId) => {
       core.revision++;
+      core.controlSeq++;
       const now = $screen.get();
       const paneSessionId = now.paneSessionId;
       if (now.sessionId !== sessionId) {
@@ -353,6 +360,7 @@ interface ScreenCore {
   $endings: ReturnType<typeof atom<Readonly<Record<string, HandBackEnding>>>>;
   shown: (sessionId: string | null) => boolean;
   revision: number;
+  controlSeq: number;
   /** Counts the Shows and Take overs begun: only the latest clears `opening` as it answers. */
   opens: number;
   /** The chat whose browser the latest Show or Take over is opening, so coming back to it says
@@ -427,7 +435,9 @@ function readWhileWatching(core: ScreenCore): Cancel {
   let reads: Cancel | null = null;
   const follow = ({ watching }: ScreenState) => {
     if (watching && !reads)
-      reads = every(WATCHED_READ_MS, () => readState(core, core.$screen.get().sessionId));
+      reads = every(WATCHED_READ_MS, () => {
+        if (core.inFlight === null) readState(core, core.$screen.get().sessionId);
+      });
     if (!watching && reads) {
       reads();
       reads = null;
@@ -500,6 +510,8 @@ async function showBrowser(core: ScreenCore) {
   const { $screen, engine } = core;
   if ($screen.get().opening) return;
   core.revision++;
+  core.controlSeq++;
+  core.heard++;
   const opened = ++core.opens;
   const now = $screen.get();
   core.openingIn = now.sessionId;
@@ -535,13 +547,15 @@ function doneOpening(core: ScreenCore, opened: number) {
 
 async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
   const { $screen, engine } = core;
-  if ($screen.get().opening || core.inFlight === "takeOver") return;
+  if ($screen.get().opening || core.inFlight !== null) return;
   core.inFlight = "takeOver";
   aim(core, step);
-  const revision = ++core.revision;
+  core.revision++;
+  core.heard++;
+  const controlSeq = ++core.controlSeq;
   const now = $screen.get();
   showScreen(core, now.paneSessionId);
-  $screen.set({ ...$screen.get(), available: true, problem: null });
+  $screen.set({ ...$screen.get(), available: true, problem: null, pending: "takeOver" });
   try {
     const result = await engine
       .once("screen.take_over", {
@@ -550,30 +564,39 @@ async function takeOver(core: ScreenCore, asked: boolean, step?: AskedStep) {
       })
       .then(answerOf);
     const after = $screen.get();
-    if (revision !== core.revision) return;
+    if (controlSeq !== core.controlSeq || after.sessionId !== now.sessionId) return;
+    core.heard++;
     $screen.set({
       ...after,
       holder: "user",
+      watching: false,
       inWindow: after.inWindow || now.watching,
-      taskId: result.task_id ?? now.taskId,
-      asked: asked || now.asked,
+      taskId: result.task_id ?? after.taskId,
+      asked: asked || after.asked,
+      pending: null,
     });
   } catch (error) {
-    if (revision !== core.revision) return;
-    $screen.set({ ...$screen.get(), problem: reason(error) });
+    const after = $screen.get();
+    if (controlSeq !== core.controlSeq || after.sessionId !== now.sessionId) return;
+    $screen.set({ ...after, problem: reason(error), pending: null });
   } finally {
     if (core.inFlight === "takeOver") core.inFlight = null;
+    const after = $screen.get();
+    if (controlSeq === core.controlSeq && after.pending === "takeOver")
+      $screen.set({ ...after, pending: null });
   }
 }
 
 async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedStep) {
   const { $screen, $endings, engine } = core;
-  if (core.inFlight === "handBack" && !step) return;
+  if (core.inFlight !== null && !step) return;
   core.inFlight = "handBack";
   aim(core, step);
-  const revision = ++core.revision;
+  core.revision++;
+  core.heard++;
+  const controlSeq = ++core.controlSeq;
   const now = $screen.get();
-  $screen.set({ ...now, problem: null });
+  $screen.set({ ...now, problem: null, pending: "handBack" });
   try {
     const result = await engine
       .once("screen.hand_back", {
@@ -586,7 +609,8 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
       .then(answerOf);
     const after = $screen.get();
     if (now.ask) $endings.set({ ...$endings.get(), [now.ask]: ending });
-    if (revision !== core.revision) return;
+    if (controlSeq !== core.controlSeq) return;
+    core.heard++;
     $screen.set(
       after.sessionId === after.paneSessionId
         ? {
@@ -597,6 +621,7 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
             handedBack: true,
             watching: false,
             inWindow: false,
+            pending: null,
             problem:
               result.continuation === "refused"
                 ? "Control returned, but this task could not resume. Open its task details."
@@ -611,10 +636,14 @@ async function handBack(core: ScreenCore, ending: HandBackEnding, step?: AskedSt
           },
     );
   } catch (error) {
-    if (revision !== core.revision) return;
-    $screen.set({ ...$screen.get(), problem: reason(error) });
+    const after = $screen.get();
+    if (controlSeq !== core.controlSeq) return;
+    $screen.set({ ...after, problem: reason(error), pending: null });
   } finally {
     if (core.inFlight === "handBack") core.inFlight = null;
+    const after = $screen.get();
+    if (controlSeq === core.controlSeq && after.pending === "handBack")
+      $screen.set({ ...after, pending: null });
   }
 }
 

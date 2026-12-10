@@ -26,6 +26,7 @@ export type SettingsTab =
   | "search"
   | "image"
   | "video"
+  | "embeddings"
   | "coding"
   | "vault"
   | "privacy"

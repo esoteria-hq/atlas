@@ -216,6 +216,8 @@ GOES_WITH_IT = frozenset(
         "rolodex_threads_read.task_id",
         "rounds.task_id",
         "routine_progress.task_id",
+        "environment_problems.run_id",
+        "environment_problems.task_id",
         "expired_routine_runs.task_id",
         "routine_retries.task_id",
         "routine_run_changes.task_id",

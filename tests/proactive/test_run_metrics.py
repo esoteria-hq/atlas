@@ -8,7 +8,15 @@ from atlas import paths
 from atlas.integrations.providers import Providers
 from atlas.proactive import run_metrics
 from atlas.proactive.worker import AfterLook, Worker
-from atlas.store import notices, run_marks, runs, trace_outbox, traces, unread_sources
+from atlas.store import (
+    environment_problems,
+    notices,
+    run_marks,
+    runs,
+    trace_outbox,
+    traces,
+    unread_sources,
+)
 from atlas.store.connections import save_connection
 from atlas.store.db import connect
 from atlas.store.sessions import create_session
@@ -79,6 +87,7 @@ def test_each_look_sends_what_ended_since_the_last_and_the_failing_streak() -> N
         "atlas.langfuse_refused:0|g|#profile:dana",
         "atlas.langfuse_maybe_missing:0|c|#profile:dana",
         "atlas.gaps_unrecovered:0|c|#profile:dana",
+        "atlas.environment_problems:0|c|#profile:dana",
         "atlas.sources_unread:0|g|#profile:dana",
         *(
             f"atlas.notices_refused.{provider}:0|c|#profile:dana"
@@ -220,3 +229,32 @@ def test_each_look_says_how_many_sources_atlas_hasnt_read_for_an_hour() -> None:
     _look(MovableClock(START + timedelta(hours=1)), publish)
 
     assert "atlas.sources_unread:2|g|#profile:dana" in sent
+
+
+def test_each_look_counts_first_reported_environment_problems_and_deduplicates_repeats() -> None:
+    paths.config_file().write_text("profile: dana\n")
+    sent: list[str] = []
+    publish = run_metrics.publisher(sent.append)
+    clock = MovableClock(START)
+    _look(clock, publish)
+    with closing(connect()) as database:
+        report = environment_problems.ProblemReport(
+            category="broken_tool",
+            tool_name="SearchSlack",
+            summary="SearchSlack returned HTTP 500 on every channel query.",
+            toolset="round",
+        )
+        environment_problems.record(database, report, now=_at(10))
+        environment_problems.record(database, report, now=_at(20))
+    sent.clear()
+
+    clock.now = START + timedelta(minutes=1)
+    _look(clock, publish)
+    assert "atlas.environment_problems:1|c|#profile:dana" in sent
+
+    with closing(connect()) as database:
+        environment_problems.record(database, report, now=_at(90))
+    sent.clear()
+    clock.now = START + timedelta(minutes=2)
+    _look(clock, publish)
+    assert "atlas.environment_problems:0|c|#profile:dana" in sent

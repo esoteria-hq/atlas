@@ -140,11 +140,11 @@ def _load_first(
             subagent and load.skill in _SUBAGENT_NEEDS and not _SUBAGENT_NEEDS[load.skill] & tools
         )
         and any(load.names(name) for name in names)
-        and (not chat or load.skill in _CHAT_LOAD_FIRST)
+        and (not chat or load.skill in CHAT_LOAD_FIRST)
     ]
 
 
-_CHAT_LOAD_FIRST = frozenset(
+CHAT_LOAD_FIRST = frozenset(
     {"unblock-research", "purchases", "payment-check", "writing-routines", "skill-authoring"}
 )
 
@@ -176,10 +176,14 @@ def agent_skills_block(
     connected: Collection[str] = (),
     with_rules: bool = True,
 ) -> str:
-    """v2's <agent_skills>: the opening line, then the skill list exactly as the Skills section
-    lists it (`skill_catalog_prompt`), one skill a line."""
+    """v2's <agent_skills>: the opening line, then either the compact core-and-guides block when
+    semantic skill retrieval is active (`RETRIEVED_PER_TURN`), or the full static skill list."""
     if "Skill" not in tool_names:
         return ""
+    from atlas import config_embeddings
+
+    if config_embeddings.active_embedding_model() is not None:
+        return _compact_agent_skills(tool_names, connected=connected, with_rules=with_rules)
     lines = _listed_skills(tool_names, model=model, subagent=False, connected=connected)
     if lines is None:
         return ""
@@ -187,6 +191,33 @@ def agent_skills_block(
     first, rest = _OPENING.split("\n", 1)
     rules = [CONNECTOR_GUIDES, *_load_first(skills, tool_names, chat=True)] if with_rules else []
     return "\n".join([AGENT_SKILLS, first, *rules, "", rest, *listed, "</agent_skills>"])
+
+
+def _compact_agent_skills(
+    tool_names: Collection[str], *, connected: Collection[str], with_rules: bool
+) -> str:
+    from atlas.skills.catalog import catalog, metadata
+    from atlas.tools.skill_guides import connector_guides, listed
+
+    avail: list[dict[str, Any]] = [
+        skill
+        for skill in json.loads(metadata(listed(catalog(frozenset(tool_names)), connected)))
+        if not skill.get("subagent_only")
+    ]
+    if not avail:
+        return ""
+    guides = set(connector_guides().keys())
+    always = [
+        skill
+        for skill in avail
+        if skill.get("name") in CHAT_LOAD_FIRST or skill.get("name") in guides
+    ]
+    always_lines = skill_list(always, room=20_000)
+    first, _ = _OPENING.split("\n", 1)
+    rules = [CONNECTOR_GUIDES, *_load_first(avail, tool_names, chat=True)] if with_rules else []
+    return "\n".join(
+        [AGENT_SKILLS, first, *rules, "", RETRIEVED_PER_TURN, *always_lines, "</agent_skills>"]
+    )
 
 
 def chat_load_first(
@@ -205,6 +236,10 @@ def chat_load_first(
 
 AGENT_SKILLS = "<agent_skills>"
 CONNECTOR_GUIDES = f"{_COMPLEX_WORKFLOWS_LOAD_A_GUIDE} {_REUSE_LOADED_GUIDES}"
+RETRIEVED_PER_TURN = (
+    "Core rules and connected-app guides (additional task-relevant skills are attached on each "
+    "turn in <relevant_skills>; call Skill(query=…) to search the full catalog):"
+)
 
 
 def _listed_skills(
@@ -394,13 +429,17 @@ def skill_list_changes(
     them, and the names it lists that are gone."""
     frozen = frozen_skill_lines(frozen_prompt)
     left_out = OMITTED in frozen_prompt
+    retrieved = RETRIEVED_PER_TURN in frozen_prompt
     added: list[str] = []
     for skill in live:
         key = next((k for k in (skill.get("id"), skill.get("name")) if k in frozen), None)
         if key is None:
-            if not skill.get("subagent_only") and (
-                not left_out or skill.get("origin") == "bundled"
-            ):
+            if skill.get("subagent_only"):
+                continue
+            if retrieved:
+                if skill.get("origin") != "bundled":
+                    added.append(skill_line(skill))
+            elif not left_out or skill.get("origin") == "bundled":
                 added.append(skill_line(skill))
             continue
         _, _, described = frozen[key].partition(": ")
@@ -411,6 +450,9 @@ def skill_list_changes(
 
 
 _skill_context: "Callable[[ToolContext], Awaitable[str]] | None" = None
+_relevant_skills: "Callable[[ToolContext, str, Collection[str] | None], Awaitable[str]] | None" = (
+    None
+)
 
 
 def register_skill_context(handler: "Callable[[ToolContext], Awaitable[str]]") -> None:
@@ -421,3 +463,20 @@ def register_skill_context(handler: "Callable[[ToolContext], Awaitable[str]]") -
 
 async def skill_context_prompt(context: "ToolContext") -> str:
     return await _skill_context(context) if _skill_context else ""
+
+
+def register_relevant_skills_retriever(
+    handler: "Callable[[ToolContext, str, Collection[str] | None], Awaitable[str]]",
+) -> None:
+    """The tool package supplies per-turn skill retrieval; the harness sees only this facade."""
+    global _relevant_skills
+    _relevant_skills = handler
+
+
+async def relevant_skills_note(
+    context: "ToolContext",
+    query: str,
+    *,
+    tool_names: Collection[str] | None = None,
+) -> str:
+    return await _relevant_skills(context, query, tool_names) if _relevant_skills else ""

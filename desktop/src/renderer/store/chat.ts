@@ -4,6 +4,7 @@ import { onMount, type ReadableAtom } from "nanostores";
 import type {
   ApprovalCard,
   ApprovalDecision,
+  AttachedCard,
   DecisionBy,
   RunStatus,
 } from "../../contract/generated";
@@ -82,8 +83,10 @@ export interface Chat {
   /** Reload only if this is still the current chat, after an externally answered question. */
   reload(sessionId: string): void;
   /** Leave the open session for a fresh one; the engine hears of it with its first message, and
-   * of the area page it was started `from`, if any. */
-  startNew(from?: StartedFrom | null): void;
+   * of the area page it was started `from` or the result `card` attached to it, if any. */
+  startNew(from?: StartedFrom | null, card?: AttachedCard | null): void;
+  /** Detach any result card waiting on a fresh chat's composer. */
+  detachCard(): void;
   /** Load the open session's messages before those shown (`ChatState.older`). */
   showOlder(): Promise<void>;
   /** Read the open chat's earlier pages for its waiting cards (by key) not among what it shows,
@@ -109,6 +112,8 @@ export interface Chat {
 export interface ChatOptions {
   /** The user's message was accepted or a reply ended: which session is newest may have changed. */
   onActivity?: (ended?: RunStatus) => void;
+  /** A message attached to a result card landed: refresh cards so Open chat appears. */
+  onCardLinked?: () => void;
   /** Each chat's kept newest page: a chat opens with it at once, and each load writes it. */
   copies?: ChatCopies;
   /** A message sent while Atlas worked that it will never read: its words, for the box. */
@@ -118,7 +123,7 @@ export interface ChatOptions {
 /** The chat store over one engine connection. It listens to the engine only while observed. */
 export function createChat(
   engine: EngineClient,
-  { onActivity, copies, onUnread }: ChatOptions = {},
+  { onActivity, onCardLinked, copies, onUnread }: ChatOptions = {},
 ): Chat {
   const transcript = createTranscript(engine.state);
   const turns = createTurns((heard) =>
@@ -132,6 +137,7 @@ export function createChat(
     session,
     turns,
     onActivity,
+    onCardLinked,
     onUnread,
   });
   onMount(transcript.$chat, () => {
@@ -153,6 +159,7 @@ export function createChat(
     open: session.open,
     reload: session.reload,
     startNew: session.startNew,
+    detachCard: session.detachCard,
     showOlder: session.showOlder,
     readEarlierFor: session.readEarlierFor,
     decide: cardDecisions(engine, transcript),

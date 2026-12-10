@@ -21,8 +21,6 @@ export function saidLine(said) {
     }
     case "press":
       return "press: ran as an ordinary Compose press";
-    case "review":
-      return `review: “${said.words}” waits in the capsule for Send (capsule press Send)`;
     case "card": {
       const { summary, outcome, undo, waiting } = said.card;
       const doing =
