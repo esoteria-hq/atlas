@@ -40,6 +40,8 @@ type Method =
   | "model_key.remove"
   | "model_key.save_background"
   | "model_key.remove_background"
+  | "model_key.save_subagent"
+  | "model_key.remove_subagent"
   | "model_key.use_subscription"
   | "model_key.leave_subscription"
   | "model_key.set_effort"
@@ -127,12 +129,16 @@ const PROVIDERS: ModelProviderView[] = [
 ];
 
 const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
+const CLAUDE_ALIASES = new Set(["haiku", "sonnet", "opus"]);
+const OPENAI_PREFIXES = ["gpt-", "o1", "o3", "o4", "codex"];
 
 export class FakeModelKey {
   /** The keys the providers take. */
   readonly takes = new Set<string>();
   /** The key kept, as the engine seals it (empty for a model server that asks none); null when none is. */
   saved: string | null = null;
+  /** The sealed key kept for a provider-mode subagent model; null when none is. */
+  subagentSaved: string | null = null;
   plan: ModelPlan | null = null;
   /** What the check finds of the user's own Claude Code. */
   claude: ClaudeCode = "signed-in";
@@ -178,6 +184,7 @@ export class FakeModelKey {
       notes: [],
       providers: PROVIDERS,
       subscription: null,
+      subagent: null,
       effort: this.effort,
       recipients: waits ? [] : recipientsOf("deepseek"),
     };
@@ -294,6 +301,10 @@ export class FakeModelKey {
         ...kept,
         providers: PROVIDERS,
         subscription: keep_subscription ? this.view.subscription : null,
+        subagent:
+          !keep_subscription && this.view.subagent?.mode === "subscription"
+            ? null
+            : (this.view.subagent ?? null),
         recipients:
           keep_subscription && this.view.subscription
             ? this.view.recipients
@@ -351,6 +362,160 @@ export class FakeModelKey {
       this.view = { ...this.view, background: null };
       answer(structuredClone(this.view));
     },
+    "model_key.save_subagent": (
+      { mode, subscription, provider, model, key = null, address, effort },
+      { answer, refuse },
+    ) => {
+      const cleanModel = model.trim();
+      if (!cleanModel)
+        return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "Choose a model." });
+      const cleanEffort: ReasoningEffort = effort ?? "low";
+      if (mode === "subscription") {
+        const subName = subscription ?? this.view.subscription?.name ?? null;
+        if (!this.view.subscription || !subName || this.view.subscription.name !== subName)
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message: "Connect a Claude or ChatGPT subscription first.",
+          });
+        const lowered = cleanModel.toLowerCase();
+        if (subName === "claude") {
+          const claudeModels = PROVIDERS.find((each) => each.name === "anthropic")?.models ?? [];
+          if (
+            !lowered.startsWith("claude-") &&
+            !CLAUDE_ALIASES.has(lowered) &&
+            !claudeModels.includes(cleanModel)
+          )
+            return refuse({
+              code: RPC_ERROR_CODES.INVALID_PARAMS,
+              message:
+                "Your Claude subscription only runs Claude models (such as claude-haiku-5-5 or claude-sonnet-5-5). Choose an API provider or local server to run another model.",
+            });
+        } else {
+          const openaiModels = PROVIDERS.find((each) => each.name === "openai")?.models ?? [];
+          if (
+            !OPENAI_PREFIXES.some((prefix) => lowered.startsWith(prefix)) &&
+            !openaiModels.includes(cleanModel)
+          )
+            return refuse({
+              code: RPC_ERROR_CODES.INVALID_PARAMS,
+              message:
+                "Your ChatGPT subscription only runs OpenAI and Codex models (such as gpt-6.2-sol or gpt-5.6-luna). Choose an API provider or local server to run another model.",
+            });
+        }
+        this.subagentSaved = null;
+        this.view = {
+          ...this.view,
+          subagent: {
+            mode: "subscription",
+            subscription: subName,
+            provider: null,
+            model: cleanModel,
+            saved_at: NOW,
+            refused: null,
+            address: null,
+            notes: [],
+            effort: cleanEffort,
+          },
+        };
+        return answer(structuredClone(this.view));
+      }
+      if (!provider)
+        return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: "Choose a provider." });
+      const shown = PROVIDERS.find((each) => each.name === provider)?.shown ?? provider;
+      let sent = key;
+      if (sent === null) {
+        const currentSub = this.view.subagent;
+        const fromSub =
+          currentSub?.mode === "provider" &&
+          currentSub.provider === provider &&
+          this.subagentSaved !== null &&
+          (provider !== "model-server" || currentSub.address === `${address}/v1`)
+            ? this.subagentSaved
+            : null;
+        const fromPrimary =
+          this.saved !== null &&
+          this.view.provider === provider &&
+          (provider !== "model-server" || this.view.address === `${address}/v1`)
+            ? this.saved
+            : null;
+        const reused = fromSub ?? fromPrimary;
+        if (reused === null)
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message:
+              provider === "model-server"
+                ? "Type the key again for this address. Atlas sends a saved key only to the address it was saved for."
+                : `Paste your ${shown} key.`,
+          });
+        sent = reused;
+      }
+      if (provider === "model-server") {
+        const typed = address ?? "";
+        const has = this.servers.get(typed);
+        if (!has)
+          return refuse({
+            code: RPC_ERROR_CODES.UNAVAILABLE,
+            message: `Atlas couldn't reach a model server at ${typed}. Check it's running, and that the address and port are the ones it prints.`,
+          });
+        if (!has.includes(cleanModel))
+          return refuse({
+            code: RPC_ERROR_CODES.INVALID_PARAMS,
+            message: `Your model server has no model named ${cleanModel}. It has ${AND.format(has)}. Download it with \`ollama pull ${cleanModel}\`.`,
+          });
+        this.subagentSaved = sent;
+        this.view = {
+          ...this.view,
+          subagent: {
+            mode: "provider",
+            subscription: null,
+            provider,
+            model: cleanModel,
+            saved_at: NOW,
+            refused: null,
+            address: `${typed}/v1`,
+            notes: [...this.serverNotes],
+            effort: cleanEffort,
+          },
+        };
+        return answer(structuredClone(this.view));
+      }
+      if (address !== undefined && address !== null)
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} takes no address: Atlas knows where it is.`,
+        });
+      if (!this.takes.has(sent))
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} refused that key. Check you copied all of it, or make a new one.`,
+        });
+      if (this.missing.has(cleanModel))
+        return refuse({
+          code: RPC_ERROR_CODES.INVALID_PARAMS,
+          message: `${shown} has no model named ${cleanModel} for your key. Choose one from the list, or check the name.`,
+        });
+      this.subagentSaved = sent;
+      this.view = {
+        ...this.view,
+        subagent: {
+          mode: "provider",
+          subscription: null,
+          provider,
+          model: cleanModel,
+          saved_at: NOW,
+          refused: null,
+          address: null,
+          notes: [],
+          effort: cleanEffort,
+        },
+      };
+      answer(structuredClone(this.view));
+    },
+    "model_key.remove_subagent": (_, { answer }) => {
+      this.subagentSaved = null;
+      this.view = { ...this.view, subagent: null };
+      answer(structuredClone(this.view));
+    },
     "model_key.test": ({ provider, key }, { answer }) => {
       if (provider === "model-server")
         return answer(
@@ -374,7 +539,9 @@ export class FakeModelKey {
     "model_key.remove": (_params, { answer }) => {
       this.saved = null;
       const on = this.view.subscription?.name;
-      this.view = { ...this.atlasKey(), ...(on && this.onSubscription(on)) };
+      const background = this.view.background ?? null;
+      const subagent = this.view.subagent ?? null;
+      this.view = { ...this.atlasKey(), background, subagent, ...(on && this.onSubscription(on)) };
       answer(structuredClone(this.view));
     },
     "model_key.use_subscription": ({ name, token, sign_in, model }, { answer, refuse }) => {
@@ -392,7 +559,15 @@ export class FakeModelKey {
       if (words) return refuse({ code: RPC_ERROR_CODES.INVALID_PARAMS, message: words });
       this.token = name === "claude" && from === "token" ? (token ?? this.token) : null;
       this.signIn = from;
-      this.view = { ...this.view, ...this.onSubscription(name, model ?? null) };
+      const keptSubagent =
+        this.view.subagent?.mode === "subscription" && this.view.subagent.subscription !== name
+          ? null
+          : (this.view.subagent ?? null);
+      this.view = {
+        ...this.view,
+        ...this.onSubscription(name, model ?? null),
+        subagent: keptSubagent,
+      };
       answer(structuredClone(this.view));
     },
     "model_key.programs": (_params, { answer }) =>
@@ -429,15 +604,20 @@ export class FakeModelKey {
     "model_key.leave_subscription": (_params, { answer }) => {
       this.token = null;
       this.signIn = "program";
+      const background = this.view.background ?? null;
+      const keptSubagent =
+        this.view.subagent?.mode === "subscription" ? null : (this.view.subagent ?? null);
       this.view =
         this.saved !== null
           ? {
               ...this.view,
               use: "own-key",
               subscription: null,
+              background,
+              subagent: keptSubagent,
               recipients: this.view.provider ? recipientsOf(this.view.provider) : [],
             }
-          : this.atlasKey();
+          : { ...this.atlasKey(), background, subagent: keptSubagent };
       answer(structuredClone(this.view));
     },
   };

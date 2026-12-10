@@ -33,6 +33,7 @@ import { LocalServerRow, UsageSummary } from "./ModelsLocalServerCard";
 import { CUSTOM_VALUE, MODEL_INPUT, MODEL_SELECT } from "./model-fields";
 import { accountWords, chosenAccount, ForAtlasRow, PLAN_PROGRAM } from "./PlanAccount";
 import { BOX, Commands, Group, NotReady, ROWS, Segmented, StatusDot } from "./settings-parts";
+import { SubagentModelSection } from "./SubagentModelSection";
 
 export function LanguagePane() {
   const engine = useEngine();
@@ -94,6 +95,7 @@ export function LanguagePane() {
           )}
         </div>
       </Group>
+      <SubagentModelSection shown={shown} programs={programs} />
       <BackgroundModelSection shown={shown} />
       <UsageSummary />
     </>
