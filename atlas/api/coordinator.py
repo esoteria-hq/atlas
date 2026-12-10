@@ -16,6 +16,7 @@ from atlas.store import (
     connect_cards,
     connections,
     coordinator_reports,
+    emergency_stop,
     execution_cards,
     notifications,
     question_steps,
@@ -45,6 +46,8 @@ class Coordinator:
 
     def tick(self, now: float) -> None:
         database = self._database
+        if emergency_stop.is_active(database):
+            return
         with transaction(database):
             for coordinator_id in coordinator_reports.paused(database):
                 tasks.fail(database, coordinator_id, _PAUSED, now=now)

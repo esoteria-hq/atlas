@@ -15,7 +15,7 @@ from atlas.bearer import authenticated_by_cookie, named_device, refuse
 from atlas.release import release_build
 from atlas.versions import older_than
 
-_RECOVERY = frozenset({"/health", "/client/compatibility"})
+_RECOVERY = frozenset({"/health", "/client/compatibility", "/emergency-stop"})
 
 
 def compatibility() -> Compatibility:

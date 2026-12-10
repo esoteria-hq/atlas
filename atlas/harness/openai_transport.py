@@ -87,7 +87,7 @@ from atlas.harness.wall_clock import utc_now
 from atlas.model_providers import ModelWire
 from atlas.pictures import Picture
 from atlas.source_evidence import ContextNote, summary_evidence, tool_result
-from atlas.store import allowances, model_keys, traces
+from atlas.store import allowances, emergency_stop, model_keys, traces
 from atlas.store.sessions import JsonObject, Message, StoredNote
 from atlas.store.usage import Usage
 from atlas.text_security import redact
@@ -269,6 +269,10 @@ class OpenAITransport:
         (before the model began answering, after, or while it thought quietly), or the stream ended
         before the reply did; OutputLimitReached when the reply hit its output limit;
         ContextOverflow, before any delta, when the request is too large for the model."""
+        if self._database is not None and (
+            stopped := emergency_stop.refusal_message(self._database)
+        ):
+            raise ModelError(stopped)
         if not self.uses_background_model():
             if claude_subscription.serves(request, self._database):
                 body = self.responses_body(request)

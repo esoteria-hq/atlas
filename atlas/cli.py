@@ -187,6 +187,8 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
         from atlas.api import forget_command
 
         forget_command.run_command(next_tester=args.next_tester)
+    elif args.command == "emergency-stop":
+        _emergency_stop(args)
     elif args.command in {"cache", "cost"}:
         import time
 
@@ -238,6 +240,42 @@ def _profile_command(args: argparse.Namespace, parser: argparse.ArgumentParser) 
             tailscale=args.tailscale,
             ssh=args.ssh,
         )
+
+
+def _emergency_stop(args: argparse.Namespace) -> None:
+    import time
+    from contextlib import closing
+
+    from atlas.store import db, emergency_stop, spend_limits
+
+    now = time.time()  # noqa: TID251 - a CLI command, stamped with real time
+    with closing(db.connect()) as connection:
+        if args.status:
+            state = emergency_stop.status(connection)
+            snap = spend_limits.snapshot(connection, now=now)
+            print(f"Emergency stop: {'ACTIVE' if state.active else 'inactive'}")
+            if state.active and state.reason:
+                print(f"Reason: {state.reason}")
+            if state.active and state.engaged_by:
+                print(f"Engaged by: {state.engaged_by}")
+            hourly_cap = (
+                f"${snap.hourly_cap_usd:.2f}" if snap.hourly_cap_usd is not None else "unlimited"
+            )
+            daily_cap = (
+                f"${snap.daily_cap_usd:.2f}" if snap.daily_cap_usd is not None else "unlimited"
+            )
+            print(f"Hourly spend (rolling 1h): ${snap.hourly_spent_usd:.2f} / {hourly_cap}")
+            print(f"Daily spend (rolling 24h): ${snap.daily_spent_usd:.2f} / {daily_cap}")
+            return
+        if args.resume:
+            emergency_stop.release(connection, now=now)
+            print("Emergency stop released. Atlas can accept new work again.")
+            return
+        state, stopped_ids = emergency_stop.engage(
+            connection, reason=args.reason, engaged_by="cli", now=now
+        )
+        suffix = f" ({state.reason})" if state.reason else ""
+        print(f"Emergency stop ENGAGED{suffix}. Stopped {len(stopped_ids)} task(s).")
 
 
 def _token(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
@@ -403,6 +441,7 @@ BUILTIN_COMMANDS = frozenset(
         "migrate",
         "compact",
         "forget-everything",
+        "emergency-stop",
         "cache",
         "cost",
         "lessons",
@@ -460,6 +499,22 @@ def _parser(argv: Sequence[str] = ()) -> argparse.ArgumentParser:
         action="store_true",
         help="Atlas's own past work and every brief and file it made too: a test profile reset "
         "for its next tester",
+    )
+    stop = commands.add_parser(
+        "emergency-stop",
+        help="immediately halt all active and queued work across restarts, or inspect/resume",
+    )
+    stop.add_argument("--reason", default="", help="why the emergency stop is being engaged")
+    stop_mode = stop.add_mutually_exclusive_group()
+    stop_mode.add_argument(
+        "--resume",
+        action="store_true",
+        help="release an active emergency stop so Atlas can accept work again",
+    )
+    stop_mode.add_argument(
+        "--status",
+        action="store_true",
+        help="show emergency stop state and rolling hourly/daily spend against configured caps",
     )
     own("trace", "rerun", "prompt", "model-balance", "model-ready")
     _reports(commands)
