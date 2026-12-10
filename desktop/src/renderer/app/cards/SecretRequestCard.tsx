@@ -15,6 +15,7 @@ import {
   CardFrame,
   CardHead,
   CardHeading,
+  CardMainKey,
   CardProblem,
   type SettledLine,
 } from "../../components/card-frame";
@@ -60,10 +61,12 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
   const engine = useEngine();
   const kept = useKeepAskedCard("secret_request");
   const { busy, problem, request: send } = useCardRequest();
+  const [action, setAction] = useState<"save" | "dismiss" | null>(null);
   const [value, setValue] = useState("");
   const submit = () => {
     const sent = value;
     setValue("");
+    setAction("save");
     return send(async () => {
       kept(
         (
@@ -72,16 +75,18 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
             .then(answerOf)
         ).request,
       );
-    }, "Atlas couldn't save it.");
+    }, "Atlas couldn't save it.").finally(() => setAction(null));
   };
   const dismiss = () => {
+    if (busy) return;
     setValue("");
+    setAction("dismiss");
     return send(async () => {
       kept(
         (await engine.once("secret_request.dismiss", { request_id: request.id }).then(answerOf))
           .request,
       );
-    }, "Atlas couldn't take that.");
+    }, "Atlas couldn't take that.").finally(() => setAction(null));
   };
   return (
     <CardFrame label={request.label} compact settled={settledLine(request)}>
@@ -121,12 +126,18 @@ export function SecretRequestCard({ request }: { request: SecretRequest }) {
               </span>
             }
           >
-            <Button type="button" size="sm" variant="decline" disabled={busy} onClick={dismiss}>
+            <Button
+              type="button"
+              size="sm"
+              variant="decline"
+              disabled={busy}
+              onClick={() => void dismiss()}
+            >
               Dismiss
             </Button>
-            <Button type="submit" size="sm" variant="primary" disabled={busy || !value}>
-              {busy ? "Saving…" : "Submit"}
-            </Button>
+            <CardMainKey type="submit" disabled={busy || !value}>
+              {busy && action === "save" ? "Saving…" : "Submit"}
+            </CardMainKey>
           </CardFoot>
         </form>
       ) : (

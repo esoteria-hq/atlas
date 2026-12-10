@@ -159,10 +159,42 @@ export function SecureFormCard({
       <CardHeading>{form.reason}</CardHeading>
       {form.state === "waiting" ? (
         <FormFields form={form} intro={STRAIGHT_IN} notNow={notNow} />
+      ) : form.state === "uncertain" ? (
+        <UncertainInlineForm form={form} notNow={notNow} />
       ) : (
         <p className="m-0 text-body text-ink-2">{settledWords(form)}</p>
       )}
     </CardFrame>
+  );
+}
+
+function UncertainInlineForm({
+  form,
+  notNow,
+}: {
+  form: SecureForm;
+  notNow?: WorkNotNow | undefined;
+}) {
+  const cancel = useCancel(form, () => undefined);
+  const stop = useStopWork(form.task_id);
+  const problem = cancel.problem ?? stop.problem ?? notNow?.problem;
+  const busy = cancel.busy || stop.busy || !!notNow?.busy;
+  return (
+    <>
+      <p className="m-0 text-body text-ink-2">{settledWords(form)}</p>
+      {problem && <CardProblem>{problem}</CardProblem>}
+      <CardFoot>
+        {notNow && <NotNowKey disabled={busy} onClick={notNow.press} />}
+        {notNow && form.task_id && (
+          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={stop.press}>
+            Stop
+          </Button>
+        )}
+        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={cancel.press}>
+          Cancel
+        </Button>
+      </CardFoot>
+    </>
   );
 }
 
