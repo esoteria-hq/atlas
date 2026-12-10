@@ -20,6 +20,7 @@ const TAKES_THE_USER_ELSEWHERE: Record<CapsuleAction["kind"], boolean> = {
   "meeting-answer": false,
   "meeting-stop": false,
   "meeting-keep": false,
+  "screen-control-stop": false,
   close: false,
   "retry-dictation": false,
   decide: false,

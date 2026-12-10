@@ -199,18 +199,59 @@ def send_clear(kind: str, payload: JsonObject) -> bool:
     return False
 
 
-def app_input_clear(name: str, arguments: JsonObject, element: JsonObject | None) -> bool:
-    """Whether an input in an app on the user's computer (`toolsets.DRIVES_THE_USERS_COMPUTER`) may
-    go with no card: a key that deletes for good keeps its card, and so does a click or an action on
-    an element whose words read as sending, paying, deleting or changing access (`element`, as the
-    app's latest state named it)."""
+_SCREEN_INPUT_TOOLS = frozenset(
+    {
+        "ClickComputerScreen",
+        "DragComputerScreen",
+        "PressKeyOnComputerScreen",
+        "TypeOnComputerScreen",
+    }
+)
+
+
+def _is_destructive_key(arguments: JsonObject) -> bool:
+    parts = str(arguments.get("key") or "").lower().replace("_", "").replace("-", "")
+    pressed = frozenset(_KEY_NAMES.get(part, part) for part in parts.split("+"))
+    return pressed in _DELETES_FOR_GOOD
+
+
+def screen_input_clear(name: str, arguments: JsonObject, target: JsonObject | None) -> bool:
+    """Whether a foreground full-desktop screen input (`ClickComputerScreen`, `DragComputerScreen`,
+    `PressKeyOnComputerScreen`, `TypeOnComputerScreen`) is clear of the fixed floor: drags,
+    destructive shortcuts, unknown or unnamed hit-tested targets, Atlas windows, and sensitive
+    AX/UI controls (send, pay, delete, grant, revoke, transfer, etc.) always keep their card."""
     name = current_name(name)
+    if name == "DragComputerScreen":
+        return False
+    if name == "PressKeyOnComputerScreen":
+        return not _is_destructive_key(arguments)
+    if name == "ClickComputerScreen":
+        if target is None or target.get("is_atlas") is True:
+            return False
+        words = " ".join(str(target.get(key) or "") for key in ("title", "description"))
+        return bool(words.strip()) and _APP_FLOOR.search(words) is None
+    if name == "TypeOnComputerScreen":
+        if target is None:
+            return True
+        if target.get("is_atlas") is True:
+            return False
+        words = " ".join(str(target.get(key) or "") for key in ("title", "description"))
+        return _APP_FLOOR.search(words) is None
+    return False
+
+
+def app_input_clear(name: str, arguments: JsonObject, element: JsonObject | None) -> bool:
+    """Whether an input in an app or foreground screen on the user's computer
+    (`toolsets.DRIVES_THE_USERS_COMPUTER`) may go with no card: a key that deletes for good keeps
+    its card, and so does a drag or a click/action on an unknown, unnamed, or sensitive element
+    whose words read as sending, paying, deleting or changing access."""
+    name = current_name(name)
+    if name in _SCREEN_INPUT_TOOLS:
+        return screen_input_clear(name, arguments, element)
     if name == "DragInComputerApp":
         return False
     if name == "PressKeyInComputerApp":
-        parts = str(arguments.get("key") or "").lower().replace("_", "").replace("-", "")
-        pressed = frozenset(_KEY_NAMES.get(part, part) for part in parts.split("+"))
-        return pressed not in _DELETES_FOR_GOOD
+        return not _is_destructive_key(arguments)
     if name in {"ClickInComputerApp", "PerformComputerAppAction", "SetComputerAppValue"}:
         if element is None:
             return False
@@ -226,6 +267,11 @@ def _tool_clear(payload: JsonObject) -> bool:
     declared = declarations.effects(name) if name is not None else declarations.ONLY_READS
     if declared.access_change or declared.deletes(arguments) or declared.emails_a_list:
         return False
+    if name in _SCREEN_INPUT_TOOLS:
+        target = _object(payload.get("context")).get("target")
+        return screen_input_clear(
+            name, arguments, cast(JsonObject, target) if isinstance(target, dict) else None
+        )
     if name == "EditSlackMessage":
         text = str(arguments.get("text") or "")
         return not any(m in text for m in _NOTIFIES_EVERYONE) and not _PRIVATE_FILE_LINK.search(

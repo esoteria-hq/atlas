@@ -121,6 +121,7 @@ static JsonObject Handle(string line)
                     ? FocusWatch.Turn(watching)
                     : Failure("bad_request");
             case var driving when AppCommands.Names.Contains(driving): return AppCommands.Handle(driving, request);
+            case var screen when ScreenCommands.Names.Contains(screen): return ScreenCommands.Handle(screen, request);
             default: return Failure("unknown_command");
         }
     }

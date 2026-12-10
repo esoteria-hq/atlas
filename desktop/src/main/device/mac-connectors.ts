@@ -76,14 +76,15 @@ const ON_A_MAC: MacConnector[] = [
   "mac_files",
   "mac_commands",
   "mac_apps",
+  "mac_screen_control",
   "mac_contacts",
   "apple_mail",
 ];
 
-/** On Windows, Commands and Apps: commands that change the computer run in PowerShell
- * (`mac-commands/shell.ts`), and the Helper drives apps through UI Automation, which Windows asks
- * no permission for. */
-const ON_WINDOWS: MacConnector[] = ["mac_commands", "mac_apps"];
+/** On Windows, Commands, Apps and Full-screen control: commands that change the computer run in
+ * PowerShell (`mac-commands/shell.ts`), and the Helper drives apps through UI Automation, which
+ * Windows asks no permission for. */
+const ON_WINDOWS: MacConnector[] = ["mac_commands", "mac_apps", "mac_screen_control"];
 
 /** On Linux, Commands and Apps: commands run in the user's own shell (`mac-commands/shell.ts`),
  * and the Helper drives apps over X11 and AT-SPI2. */
@@ -243,6 +244,14 @@ function macApps(
       settings: ports.platform === "darwin" ? ACCESSIBILITY : "",
       checkedEachRead: true,
       noPrompt: ports.platform === "darwin",
+    },
+    // Foreground full-screen control needs the same Accessibility and Screen Recording permissions
+    // as Apps, and is off by default until the user explicitly turns it on.
+    mac_screen_control: {
+      access: async () => (ports.platform === "darwin" ? ports.appsAccess() : "allowed"),
+      settings: ACCESSIBILITY,
+      checkedEachRead: true,
+      noPrompt: true,
     },
     // Read through the Helper's Contacts framework commands; its prompt only at switch-on.
     mac_contacts: {

@@ -33,6 +33,7 @@ from atlas.api.contracts.approvals import (
 from atlas.api.group_presses import GroupPresses
 from atlas.api.kind_views import view_of
 from atlas.api.method_answers import after_the_answer
+from atlas.api.screen_lease_hooks import ScreenLeaseHooks
 from atlas.approvals import (
     approvals,
     checked_sends,
@@ -117,6 +118,8 @@ class ApprovalDesk:
         self._devices = devices
         self._rolodex_written = rolodex_written
         self.editing = editing_holds.EditingHolds(lambda: using.clock().timestamp())
+        self._screen_leases = ScreenLeaseHooks(using.database, devices, one_offs)
+        self._publications.set_on_opened(self._screen_leases.card_opened)
 
     def stop_session(self, session_id: str) -> bool:
         """Signal every executing reviewed action card in `session_id` to stop; whether any was
@@ -487,6 +490,7 @@ class ApprovalDesk:
     def withdraw_task(self, task_id: str) -> None:
         """Explicit Stop or replacement withdraws uncommitted cards and releases parked pages."""
         action_reviews.drop_kept(self._using.database, [task_id])
+        self._screen_leases.task_withdrawn(task_id)
         rows = self._using.database.execute(
             "SELECT a.id FROM approvals a JOIN action_reviews r ON r.card_id=a.id "
             "WHERE r.task_id=? AND a.status='pending'",
@@ -779,6 +783,7 @@ class ApprovalDesk:
         own work is kept on its Open item (`failed_yeses`)."""
         now = self._using.clock().timestamp()
         action_reviews.settle(self._using.database, card.id, now=now)
+        self._screen_leases.card_settled(card)
         card_press_traces.record(self._using.database, card.id, now=now)
         failed_yes_tries.kept(self._using.database, card.id, now)
         self._publications.update(card.id, retry=self._rate_limited.get(card.id))

@@ -40,7 +40,7 @@ from atlas.tools.action_decision.decision import (
     WaitsOnCard,
     Withheld,
 )
-from atlas.tools.action_decision.floor import app_input_clear
+from atlas.tools.action_decision.floor import app_input_clear, screen_input_clear
 from atlas.tools.action_decision.run_rules import brings_no_card, left_to_check
 from atlas.tools.action_decision.sends import direct_sends, reaches_people, skips_review
 from atlas.tools.auto_review_calls import (
@@ -68,6 +68,7 @@ from atlas.tools.registry import (
 from atlas.tools.step_words import asked
 from atlas.tools.tool_context import ReviewAnswer, ReviewedCall, no_reviewer
 from atlas.tools.tool_effects import private_work
+from atlas.tools.toolsets import DRIVES_THE_USERS_SCREEN, USERS_SCREEN_CONTROL
 
 # The calls that open or read a page by the address they name, whose Allow once covers that
 # site alone.
@@ -233,6 +234,9 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
         if on_the_cloud_computer(name)
         else None
     )
+    floor_check = await _app_floor(name, parsed, context)
+    if isinstance(floor_check, Refused):
+        return floor_check
     checked = await _checked(
         name,
         parsed,
@@ -241,7 +245,7 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
         account=account,
         holds=None,
         command=_command(name, parsed, context),
-        kept=_app_floor(name, parsed, context),
+        kept=floor_check,
     )
     if isinstance(checked, ReviewAnswer):
         rule = _rule_applied(checked, context)
@@ -253,10 +257,63 @@ async def as_it_runs(name: str, parsed: JsonObject, context: ToolContext) -> Rev
     return checked
 
 
-def _app_floor(name: str, parsed: JsonObject, context: ToolContext) -> str | None:
+async def _app_floor(name: str, parsed: JsonObject, context: ToolContext) -> str | Refused | None:
     if not works_the_users_computer(name):
         return None
+    if name in DRIVES_THE_USERS_SCREEN:
+        return await _screen_floor(name, parsed, context)
     return None if app_input_clear(name, parsed, aimed_element(parsed, context)) else APP_FLOOR
+
+
+async def _screen_floor(
+    name: str, parsed: JsonObject, context: ToolContext
+) -> str | Refused | None:
+    target: JsonObject | None = None
+    if name == "ClickComputerScreen":
+        hit = await _hit_test_screen(parsed, context)
+        if isinstance(hit, Refused):
+            return hit
+        target = hit
+    return None if screen_input_clear(name, parsed, target) else APP_FLOOR
+
+
+async def _hit_test_screen(parsed: JsonObject, context: ToolContext) -> JsonObject | Refused | None:
+    if context.task is None or context.devices is None:
+        return None
+    x, y = parsed.get("x"), parsed.get("y")
+    if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+        return None
+    root = tasks.root(context.database, context.task)
+    lease = context.devices.screen_leases.active_for_task(root.id)
+    if lease is None:
+        return None
+    try:
+        answer = await context.devices.ask(
+            USERS_SCREEN_CONTROL,
+            "screen.hit_test",
+            {"lease_id": lease.lease_id, "x": x, "y": y},
+            within_s=10,
+            stopped=context.stopped,
+            device_id=lease.device_id,
+            changes=False,
+        )
+    except Exception as error:  # noqa: BLE001 - DeviceLine port stays decoupled from atlas.devices
+        code = getattr(error, "code", None)
+        if code in {"atlas_window_blocked", "user_aborted", "lease_expired"}:
+            if code == "user_aborted":
+                context.devices.screen_leases.mark_aborted(
+                    lease.device_id, lease.lease_id, "user_aborted"
+                )
+            return Refused(tool_error(getattr(error, "message", str(error)), code=str(code)))
+        return None
+    if answer.result.get("is_atlas") is True:
+        return Refused(
+            tool_error(
+                "That target belongs to Atlas itself: Atlas never clicks its own windows.",
+                code="atlas_window_blocked",
+            )
+        )
+    return answer.result
 
 
 async def as_its_card_runs(card: Card, context: ToolContext) -> Review | Allowed:

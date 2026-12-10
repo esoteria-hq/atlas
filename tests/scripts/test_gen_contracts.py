@@ -43,6 +43,7 @@ def test_a_union_too_long_for_a_line_is_laid_out_one_member_a_line_as_prettier_d
         '  | "browser.send"\n  | "app.launch"\n  | "finance.write"\n  | "finance.buy"\n'
         '  | "tool.action"\n  | "sales.quote"\n  | "rule.change"\n  | "auto_review.action"\n'
         '  | "mac_app.use"\n'
+        '  | "screen_control.lease"\n'
         '  | "skill.save"\n'
         '  | "lessons.offer";\n'
     )

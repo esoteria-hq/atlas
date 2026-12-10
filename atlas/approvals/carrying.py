@@ -26,6 +26,7 @@ from atlas.approvals import (
     result_links,
     rule_changes,
     sales_quotes,
+    screen_lease_start,
     site_sends,
     skill_suggestions,
     text_files,
@@ -594,6 +595,8 @@ def _record(kind: CardKind) -> Carrying:
             return Carrying(route=_saved(lesson_offers.carry))
         case "tool.action" | "auto_review.action" | "mac_app.use":
             return _BY_ITS_RUN
+        case "screen_control.lease":
+            return Carrying(route=screen_lease_start.start)
         case _:
             assert_never(kind)
 

@@ -81,6 +81,37 @@ Actions answer `via`: `ax` (an Accessibility action or attribute), `ax_press`, `
 | `app-action`     | **done** | **done** | `pid`, `element`, `snapshot`; `action`: one the element lists, such as `AXPress`                | `via`: `ax`                                                                                                        | `bad_request`, `app_not_running`, `accessibility_denied`, `snapshot_expired`, `element_not_found`, `action_unsupported`, `action_failed`, `input_failed`, `not_confirmed`, `app_changed`, `elevated_window` (Windows), `automation_failed` (Windows), `app_not_responding` (Windows)                                                  |
 | `app-wait`       | **done** | **done** | `ms`: 1–3000                                                                                    | — (after the pause)                                                                                                | `bad_request`                                                                                                                                                                                                                                                                                                                         |
 
+### Foreground full-desktop screen control
+
+When the user enables **Full-screen control** and approves a per-task foreground lease in chat,
+the desktop routes `screen.*` asks to these foreground commands. Unlike `app-*`, they capture and
+drive the whole active display (Spotlight, menu bar extras, OS dialogs, cross-app drags, full
+keyboard shortcuts). Every pointer/keyboard event Atlas posts is stamped with the synthetic event
+tag `0x41544C53` (`"ATLS"`) — via `CGEventField.eventSourceUserData` on macOS and
+`SendInput` `dwExtraInfo` on Windows — so `watch-screen-input` distinguishes synthetic Atlas input
+from physical user input (`synthetic: true` vs `false`).
+
+| `cmd`                | Mac         | Windows     | Request                                                                                        | Reply (`ok: true`)                                                                                         | Errors                                                                                                            |
+| -------------------- | ----------- | ----------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `watch-screen-input` | **written** | **written** | `on`: boolean                                                                                  | — (then `{"event": "screen.input", "kind": "mouse" \| "key", "x"?, "y"?, "synthetic": bool}` lines stream) | `bad_request`, `accessibility_denied`, `input_monitoring_denied`, `tap_refused`                                   |
+| `screen-screenshot`  | **written** | **written** | `atlas_rects`?: `[{x, y, width, height}]` exclusion rectangles for Atlas's own windows         | `image`: `{media_type: "image/jpeg", data}`, `width`, `height`, `screen_bounds`, `scale`                   | `bad_request`, `screen_recording_denied`, `capture_failed`                                                        |
+| `screen-click`       | **written** | **written** | `x`, `y` (global screen coordinates); `button`?: `left` \| `right` \| `middle`; `clicks`?: 1–3 | `via`: `events`                                                                                            | `bad_request`, `accessibility_denied`, `input_failed`, `elevated_window` (Windows)                                |
+| `screen-drag`        | **written** | **written** | `from`, `to`: `{x, y}`; `button`?: `left` \| `right` \| `middle`                               | `via`: `events`                                                                                            | `bad_request`, `accessibility_denied`, `input_failed`, `elevated_window` (Windows)                                |
+| `screen-move`        | **written** | **written** | `x`, `y`                                                                                       | `via`: `events`                                                                                            | `bad_request`, `accessibility_denied`, `input_failed`                                                             |
+| `screen-scroll`      | **written** | **written** | `x`, `y`; `direction`: `up` \| `down` \| `left` \| `right`; `amount`?: 1–50 (3)                | `via`: `events`                                                                                            | `bad_request`, `accessibility_denied`, `input_failed`                                                             |
+| `screen-key`         | **written** | **written** | `key`: key name with optional modifiers joined by `+`                                          | `via`: `events`                                                                                            | `bad_request`, `unknown_key`, `accessibility_denied`, `secure_input`, `input_failed`, `elevated_window` (Windows) |
+| `screen-type`        | **written** | **written** | `text`: 1–20,000 characters                                                                    | `via`: `events`                                                                                            | `bad_request`, `accessibility_denied`, `secure_input`, `input_failed`, `elevated_window` (Windows)                |
+| `screen-hit-test`    | **written** | **written** | `x`, `y`                                                                                       | `app`?, `pid`?, `bundle_id`?, `role`?, `subrole`?, `title`?, `description`?, `window_bounds`?              | `bad_request`, `accessibility_denied`                                                                             |
+
+- `screen-screenshot`: captures the active display (`screen_bounds` in global screen points on macOS,
+  physical pixels on Windows), paints opaque exclusion masks over `atlas_rects` so Atlas's own
+  windows never enter the captured image, and scales the longest edge to at most 1400 px (`scale` is
+  image pixels per screen unit).
+- `screen-key` and `screen-type`: refuse with `secure_input` whenever OS secure input / password
+  focus is active, and with `elevated_window` on Windows when the foreground window is elevated.
+- `screen-hit-test`: queries the system-wide Accessibility / UI Automation element at `(x, y)` so
+  the engine's Action Floor can inspect the target control before pointer actions run.
+
 Request fields are checked first (`bad_request`, `unknown_key`), then that `pid` is a running app
 (`app_not_running`), then Accessibility (`accessibility_denied`), then the snapshot, element and
 window. **written** means in the Windows helper and its conformance but not yet compiled or run on

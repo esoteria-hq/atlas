@@ -155,6 +155,7 @@ const CHANGE_EXAMPLE: Record<ApprovalKind, string> = {
   "rule.change": "Only for emails from Acme",
   "auto_review.action": ASK_ANY,
   "mac_app.use": ASK_ANY,
+  "screen_control.lease": ASK_ANY,
   "skill.save": "Leave out the last step",
   "lessons.offer": ASK_ANY,
 };

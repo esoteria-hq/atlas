@@ -157,6 +157,43 @@ class DeviceAnswer(Protocol):
     def result(self) -> dict[str, Any]: ...
 
 
+class ScreenLeaseInfo(Protocol):
+    """One active foreground screen-control lease, as tools read it."""
+
+    @property
+    def lease_id(self) -> str: ...
+    @property
+    def task_id(self) -> str: ...
+    @property
+    def device_id(self) -> str: ...
+    @property
+    def device_name(self) -> str: ...
+    @property
+    def platform(self) -> str: ...
+    @property
+    def suspended(self) -> bool: ...
+    @property
+    def last_observation_id(self) -> str | None: ...
+
+
+class ScreenLeaseTracker(Protocol):
+    """Active foreground screen-control lease lookups exposed on the device line."""
+
+    def active_for_task(self, task_id: str) -> ScreenLeaseInfo | None: ...
+
+    def aborted_reason(self, task_id: str) -> str | None: ...
+
+    def record_observation(self, task_id: str, lease_id: str, observation_id: str) -> None: ...
+
+    def is_observation_fresh(
+        self, task_id: str, lease_id: str, observation_id: str, *, max_age_s: float = 120.0
+    ) -> bool: ...
+
+    def mark_aborted(
+        self, device_id: str, lease_id: str, reason: str
+    ) -> ScreenLeaseInfo | None: ...
+
+
 @runtime_checkable
 class DeviceLine(Protocol):
     """The user's Devices on the device line the API holds: which are on it, which have a connector
@@ -164,6 +201,9 @@ class DeviceLine(Protocol):
 
     @property
     def database(self) -> sqlite3.Connection: ...
+
+    @property
+    def screen_leases(self) -> ScreenLeaseTracker: ...
 
     def on_line(self) -> frozenset[str]: ...
 

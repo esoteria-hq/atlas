@@ -36,6 +36,7 @@ export const ICON: Record<ApprovalCard["kind"], IconName> = {
   "rule.change": "shield",
   "auto_review.action": "shield",
   "mac_app.use": "computer",
+  "screen_control.lease": "computer",
   "skill.save": "book",
   "lessons.offer": "spark",
 };
@@ -65,6 +66,10 @@ const TOP_LINE: {
   "rule.change": { named: "Auto Review" },
   "auto_review.action": { named: "Auto Review", source: (card) => card.auto_review?.app },
   "mac_app.use": { named: "", source: (card) => (card.mac_app ? card.account : undefined) },
+  "screen_control.lease": {
+    named: "Full-screen control",
+    source: (card) => card.screen_control?.device_name,
+  },
   "skill.save": { named: "Skill" },
   "lessons.offer": { named: "Atlas" },
 };

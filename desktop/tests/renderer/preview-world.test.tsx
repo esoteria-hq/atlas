@@ -37,6 +37,7 @@ const KINDS: Record<ApprovalCard["kind"], true> = {
   "rule.change": true,
   "auto_review.action": true,
   "mac_app.use": true,
+  "screen_control.lease": true,
   "skill.save": true,
   "lessons.offer": true,
 };

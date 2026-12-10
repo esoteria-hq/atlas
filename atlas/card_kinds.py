@@ -26,6 +26,7 @@ type CardKind = Literal[
     "rule.change",
     "auto_review.action",
     "mac_app.use",
+    "screen_control.lease",
     "skill.save",
     "lessons.offer",
 ]
@@ -110,6 +111,7 @@ def _record(kind: CardKind) -> KindFacts:
             | "tool.action"
             | "auto_review.action"
             | "mac_app.use"
+            | "screen_control.lease"
         ):
             return _held_action_facts(kind)
         case "credits.spend" | "finance.write" | "finance.buy":
@@ -255,6 +257,7 @@ def _held_action_facts(
         "tool.action",
         "auto_review.action",
         "mac_app.use",
+        "screen_control.lease",
     ],
 ) -> KindFacts:
     match kind:
@@ -317,6 +320,14 @@ def _held_action_facts(
             return KindFacts(
                 family="held_action",
                 trail_origin="mac_app.use",
+                carries_on=True,
+                on_the_way=True,
+            )
+        case "screen_control.lease":
+            return KindFacts(
+                family="held_action",
+                trail_origin="screen_control.lease",
+                click_only=True,
                 carries_on=True,
                 on_the_way=True,
             )

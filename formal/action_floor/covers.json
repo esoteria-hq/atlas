@@ -1,12 +1,14 @@
 {
-  "sync": "3ec0f3118a7c850a50a05768caf1587ed34f8da9",
+  "sync": "cfc0619ff721ac2cda3d9d617f3818beda529bb7",
   "skill": "formal-action-floor",
   "covers": {
     "atlas/tools/action_decision/floor.py": {
       "clear_of_floor": "f2d5cf91922c546e",
       "send_clear": "443c4d001e6584d1",
       "site_send_clear": "72957b8014e41a03",
-      "_tool_clear": "01b68a390c560ce9"
+      "_tool_clear": "3225a0ad66fed57e",
+      "app_input_clear": "918b9403d79eff6e",
+      "screen_input_clear": "da1f58e07614db9c"
     },
     "atlas/tools/action_decision/sends.py": {
       "goes_now": "295d80b4b46d72c2",

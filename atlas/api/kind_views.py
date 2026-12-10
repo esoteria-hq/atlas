@@ -28,7 +28,13 @@ from atlas.api.contracts.approval_money import (
     FinancePurchase,
 )
 from atlas.api.contracts.approval_quotes import SalesQuote
-from atlas.api.contracts.approvals import ApprovalCard, AutoReviewBlock, MacAppUse, RuleChange
+from atlas.api.contracts.approvals import (
+    ApprovalCard,
+    AutoReviewBlock,
+    MacAppUse,
+    RuleChange,
+    ScreenControlLease,
+)
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
 from atlas.api.held_policies import KindPolicy
 from atlas.api.plain_headings import Heading, NameOf, no_heading
@@ -89,6 +95,7 @@ class Parts(TypedDict, total=False):
     offer: LessonsOffer
     auto_review: AutoReviewBlock | None
     mac_app: MacAppUse
+    screen_control: ScreenControlLease
     tool_action: ToolAction | None
     action_result: str
     action_said: str | None
@@ -275,6 +282,17 @@ _MAC_APP = KindView(
     body=_of_card(lambda card: Parts(mac_app=MacAppUse(app=str(card.payload["app"])))),
     held=held_policies.MAC_APP,
 )
+_SCREEN_CONTROL = KindView(
+    body=_of_card(
+        lambda card: Parts(
+            screen_control=ScreenControlLease(
+                shortcut=str(card.payload.get("shortcut") or "Cmd+Shift+Escape"),
+                device_name=str(card.payload.get("device_name") or card.account),
+            )
+        )
+    ),
+    held=held_policies.SCREEN_CONTROL,
+)
 _OFFER = KindView(
     body=_of_card(lambda card: Parts(offer=_lessons_offer(card.payload))),
     held=held_policies.OFFER,
@@ -325,6 +343,8 @@ def _record(kind: CardKind) -> KindView:
             return _AUTO_REVIEW
         case "mac_app.use":
             return _MAC_APP
+        case "screen_control.lease":
+            return _SCREEN_CONTROL
         case "skill.save":
             return _SKILL
         case "lessons.offer":

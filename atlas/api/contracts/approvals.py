@@ -37,6 +37,7 @@ from atlas.api.contracts.card_outcome import CardOutcome
 from atlas.api.contracts.financial import FinancialView
 from atlas.api.contracts.request_keys import Keyed
 from atlas.api.contracts.review_offers import LessonsOffer, SkillSuggestion
+from atlas.api.contracts.screen_control import ScreenControlLease
 from atlas.api.contracts.worth import Book, ProductivityCategory, Worth
 from atlas.card_kinds import CardKind
 from atlas.work_areas import WorkArea
@@ -383,6 +384,7 @@ class ApprovalCard(BaseModel):
         default=None,
         description="The app Atlas asks to use, on a mac_app.use card (an app permission card).",
     )
+    screen_control: ScreenControlLease | None = None
     auto_review_reason: str | None = Field(
         default=None,
         description=(

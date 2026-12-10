@@ -9,6 +9,7 @@ import sqlite3
 from atlas.store import mac_app_grants
 from atlas.store.approvals import Card, JsonObject, find_card
 from atlas.store.mac_app_grants import MAC_APP_CARD
+from atlas.tools import screen_lease
 from atlas.tools.mac_app_permission import NOT_ALLOWED
 
 _ALLOWED = (
@@ -45,6 +46,8 @@ def always_allowed(card: Card) -> bool:
 def not_allowed(database: sqlite3.Connection, card_id: str) -> str | None:
     """What the run hears of the user's Don't allow on `card_id`; None for a card of another
     kind."""
+    if screen_refusal := screen_lease.not_allowed(database, card_id):
+        return screen_refusal
     card = find_card(database, card_id)
     if card is None or card.kind != MAC_APP_CARD:
         return None

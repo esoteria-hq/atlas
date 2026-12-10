@@ -36,7 +36,10 @@ export function runningHelperPath(): string {
 }
 
 export function startHelper(
-  ports: Pick<HelperClientOptions, "onKeyEvent" | "onFocusEvent" | "onInterrupted">,
+  ports: Pick<
+    HelperClientOptions,
+    "onKeyEvent" | "onFocusEvent" | "onScreenInputEvent" | "onInterrupted"
+  >,
 ): HelperClient {
   const client = new HelperClient({
     // The Windows helper is a console program: unhidden, it opens a console window Narrator

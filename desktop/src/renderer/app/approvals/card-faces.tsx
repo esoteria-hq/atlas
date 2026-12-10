@@ -69,6 +69,17 @@ export function faceOf(card: ApprovalCard, off: FilesOff): Face {
     }
     case "mac_app.use":
       return card.mac_app ? { shown: <LastsTheRequest />, editor: null } : null;
+    case "screen_control.lease":
+      return card.screen_control
+        ? {
+            shown: (
+              <p className="m-0 text-meta text-ink-3">
+                Stops immediately on {card.screen_control.shortcut}, mouse movement, or Stop.
+              </p>
+            ),
+            editor: null,
+          }
+        : null;
     case "email.send": {
       const { email } = card;
       if (!email) return null;

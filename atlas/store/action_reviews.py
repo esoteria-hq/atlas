@@ -235,7 +235,7 @@ def repeat(database: sqlite3.Connection, task: tasks.Task, name: str, args: str)
         "JOIN approvals a ON a.id=r.card_id JOIN task_steps s "
         "ON s.task_id=r.task_id AND s.call_id=a.tool_call_id "
         f"WHERE r.task_id=? AND s.name IN ({','.join('?' * len(named))}) "
-        "AND a.kind!='mac_app.use' "
+        "AND a.kind NOT IN ('mac_app.use', 'screen_control.lease') "
         "AND NOT EXISTS (SELECT 1 FROM auto_review_blocks b "
         "WHERE b.card_id=a.id AND b.decision IN ('allowed_once','always_allowed') "
         f"AND b.allowance_used_at IS NULL AND {auto_review_blocks.retried_in_run_sql()})",

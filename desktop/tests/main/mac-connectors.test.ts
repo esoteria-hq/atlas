@@ -230,13 +230,14 @@ const ALL_FOLDERS_ON = [
 ];
 
 describe("the apps on this Mac", () => {
-  it("lists Apple Notes, iMessage, Files, Commands, Apps, Contacts and Mail, switched off until the user switches them on", async () => {
+  it("lists Apple Notes, iMessage, Files, Commands, Apps, Full-screen control, Contacts and Mail, switched off until the user switches them on", async () => {
     expect(await mac().connectors.read()).toEqual([
       { connector: "apple_notes", on: false, needsPermission: false },
       { connector: "imessage", on: false, needsPermission: false },
       { connector: "mac_files", on: false, needsPermission: false, folders: ALL_FOLDERS_ON },
       { connector: "mac_commands", on: false, needsPermission: false },
       { connector: "mac_apps", on: false, needsPermission: false },
+      { connector: "mac_screen_control", on: false, needsPermission: false },
       { connector: "mac_contacts", on: false, needsPermission: false },
       { connector: "apple_mail", on: false, needsPermission: false },
     ]);
@@ -402,13 +403,14 @@ describe("the apps on this Mac", () => {
     });
   });
 
-  it("Windows has Commands and Apps, with no permission to grant", async () => {
+  it("Windows has Commands, Apps and Full-screen control, with no permission to grant", async () => {
     const { ports, opened } = mac();
     const windows = createMacConnectors({ ...ports, platform: "win32" });
 
     expect((await windows.read()).map((state) => state.connector)).toEqual([
       "mac_commands",
       "mac_apps",
+      "mac_screen_control",
     ]);
     expect(
       (await windows.switchOn("mac_commands")).find((s) => s.connector === "mac_commands"),
