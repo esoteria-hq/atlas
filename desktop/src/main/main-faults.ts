@@ -22,7 +22,7 @@ export function keepMainAlive(source: FaultSource, report: (line: string) => voi
   source.on("unhandledRejection", told("unhandled rejection"));
 }
 
-function described(fault: unknown): string {
+export function described(fault: unknown): string {
   if (fault instanceof Error) return fault.stack ?? `${fault.name}: ${fault.message}`;
   return inspect(fault);
 }

@@ -1,13 +1,13 @@
 """Primary approval events and coalesced approval-list invalidation after committed changes."""
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
 from atlas.api.card_views import cards_viewed, waiting_out
 from atlas.api.contracts.approvals import ApprovalUpdatePayload, CardRateLimited
 from atlas.harness.agent import Clock
-from atlas.store.approvals import find_cards
+from atlas.store.approvals import Card, find_cards
 
 if TYPE_CHECKING:
     from atlas.api.live_sessions import LiveSessions
@@ -21,6 +21,11 @@ class CardPublications:
         clock: Clock,
     ) -> None:
         self._database, self._sessions, self._clock = database, sessions, clock
+        self._on_opened: Callable[[Card], None] | None = None
+
+    def set_on_opened(self, listener: Callable[[Card], None] | None) -> None:
+        """Called whenever a pending approval card is announced to clients."""
+        self._on_opened = listener
 
     def request(self, card_id: str) -> None:
         """Announce a current card, retaining its place in the in-flight reply."""
@@ -53,6 +58,8 @@ class CardPublications:
             if retry is not None:
                 view = waiting_out(view, stored[card_id], retry)
             if request:
+                if self._on_opened is not None and stored[card_id].status == "pending":
+                    self._on_opened(stored[card_id])
                 self._sessions.open(view.session_id).show_card_raw(view)
             else:
                 self._sessions.publish(view.session_id, ApprovalUpdatePayload(card=view))

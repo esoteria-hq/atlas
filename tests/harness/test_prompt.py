@@ -596,7 +596,7 @@ def test_usercomputeruse_gets_the_users_computer_and_its_confirmation_policy() -
 
     assert text.startswith("You are Atlas running as the userComputerUse Subagent.\n")
     computer = text[text.index("## The user's computer") : text.index("## Confirmation policy")]
-    assert "a Mac or a Windows PC" in computer
+    assert "a Mac, a Windows PC, or a Linux computer" in computer
     assert "x=0..1279 and y=0..799" in computer
     assert "Accessibility or Screen Recording" in computer
     policy = text[text.index("## Confirmation policy") :]

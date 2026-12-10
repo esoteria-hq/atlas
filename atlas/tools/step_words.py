@@ -323,6 +323,20 @@ def read_file(arguments: JsonObject) -> Words | None:
     return on_theirs(arguments) or on_the_notepad("read", "what it noted")(arguments)
 
 
+def write_file(arguments: JsonObject) -> Words | None:
+    """Writing a file on the user's computer (`files_computer`), or what Atlas noted in the
+    Notepad."""
+    on_theirs = on_their_computer("write", "a file on your")
+    return on_theirs(arguments) or on_the_notepad("note", "what it found")(arguments)
+
+
+def edit_file(arguments: JsonObject) -> Words | None:
+    """Editing a file on the user's computer (`files_computer`), or what Atlas noted in the
+    Notepad."""
+    on_theirs = on_their_computer("edit", "a file on your")
+    return on_theirs(arguments) or on_the_notepad("note", "what it found")(arguments)
+
+
 def screenshot(arguments: JsonObject) -> Words | None:
     """Looking at the cloud computer's screen, for a screenshot."""
     return ("look", f"at {_CLOUD}'s screen") if arguments.get("action") == "screenshot" else None

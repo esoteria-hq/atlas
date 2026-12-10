@@ -291,3 +291,107 @@ def test_what_atlas_s_own_run_saves_from_the_user_s_file_is_heard_in_their_files
     [heard] = rpc.call("memory.files")["learned"]["heard"]
     assert heard["heard_in"] == "mac_files"
     assert heard["heard_from"] is None
+
+
+@pytest.mark.anyio
+async def test_whole_disk_chat_param_and_refusal_wording_follow_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas import files_computer, paths
+    from atlas.tools import mac_files
+
+    files_computer.engine_reads_on("linux")
+    home = tmp_path / "home"
+    (home / "Documents").mkdir(parents=True)
+    (home / "work").mkdir(parents=True)
+    (home / "work" / "roadmap.md").write_text("Northwind roadmap")
+    paths.config_file().parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file().write_text("files:\n  whole_disk: false\n")
+
+    with closing(connect()) as database:
+        devices = Devices(database)
+        EngineDevice(devices, platform="linux", home=home, name="framework").tick(0.0)
+        bg_ctx = ToolContext(
+            "s-bg",
+            MemoryStore(),
+            database,
+            services=ServiceContext(devices=devices),
+            run_state=RunContext(trigger="event"),
+        )
+        chat_ctx = ToolContext(
+            "s-chat",
+            MemoryStore(),
+            database,
+            services=ServiceContext(devices=devices),
+            run_state=RunContext(trigger="chat"),
+        )
+
+        # Off a Mac with whole_disk=False: refusal trims the whole-computer clause.
+        refused_off = await mac_files_own.out_of_own_reach(
+            bg_ctx, "~/work/roadmap.md", folder=False, device_id=None
+        )
+        assert refused_off is not None
+        assert (
+            "the rest of the computer only when the user asks"
+            not in json.loads(refused_off)["error"]
+        )
+
+        # Chat cannot read ~/work/roadmap.md when whole_disk is off.
+        read_off = json.loads(await mac_files.read_on_mac({"path": "~/work/roadmap.md"}, chat_ctx))
+        assert "error" in read_off
+
+        # Switch whole_disk: true.
+        paths.config_file().write_text("files:\n  whole_disk: true\n")
+
+        # Background run still refuses ~/work/roadmap.md, and now keeps the user-asks clause.
+        refused_on = await mac_files_own.out_of_own_reach(
+            bg_ctx, "~/work/roadmap.md", folder=False, device_id=None
+        )
+        assert refused_on is not None
+        assert (
+            "the rest of the computer only when the user asks." in json.loads(refused_on)["error"]
+        )
+
+        # User-initiated chat can list ~, search, and read ~/work/roadmap.md.
+        listed = json.loads(await mac_files.mac_folder_list({"path": "~"}, chat_ctx))
+        assert "error" not in listed, listed
+        assert "work" in [e["name"] for e in listed["entries"]]
+
+        searched = json.loads(await mac_files.mac_files_search({"words": "northwind"}, chat_ctx))
+        assert [f["path"] for f in searched["files"]] == ["~/work/roadmap.md"]
+
+        read_on = json.loads(await mac_files.read_on_mac({"path": "~/work/roadmap.md"}, chat_ctx))
+        assert "Northwind roadmap" in read_on["content"]
+
+
+def test_files_reach_rpc_reads_and_toggles_config_on_self_hosted_linux(
+    rpc: Rpc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from atlas import config_profile
+    from atlas.devices import local_folders
+
+    monkeypatch.setattr(config_profile, "self_hosted", lambda: True)
+    monkeypatch.setattr("sys.platform", "linux")
+
+    initial = rpc.call("files_reach.get", {})
+    assert initial["available"] is True
+    assert initial["whole_disk"] is False
+    assert initial["computer"] in {"computer", "PC"}
+
+    enabled = rpc.call("files_reach.set", {"whole_disk": True})
+    assert enabled["available"] is True
+    assert enabled["whole_disk"] is True
+    assert local_folders.whole_disk_enabled() is True
+
+    disabled = rpc.call("files_reach.set", {"whole_disk": False})
+    assert disabled["whole_disk"] is False
+    assert local_folders.whole_disk_enabled() is False
+
+    monkeypatch.setattr(config_profile, "self_hosted", lambda: False)
+    unavailable = rpc.call("files_reach.get", {})
+    assert unavailable == {"available": False, "whole_disk": False, "computer": None}
+    from tests.api.rpc import RpcError
+
+    with pytest.raises(RpcError) as error:
+        rpc.call("files_reach.set", {"whole_disk": True})
+    assert error.value.code == -32602

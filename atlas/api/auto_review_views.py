@@ -13,7 +13,7 @@ from atlas.tool_names import current_name
 from atlas.tools import action_cards, registry
 from atlas.tools.auto_review_calls import site_of, works_the_computer
 from atlas.tools.registry import ReviewFailure
-from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER
+from atlas.tools.toolsets import DRIVES_THE_USERS_COMPUTER, DRIVES_THE_USERS_SCREEN
 
 _APPS = {
     "EditCrmRecord": "CRM",
@@ -21,7 +21,7 @@ _APPS = {
     "RunGoogleMethod": "Google",
     "RunMicrosoftMethod": "Microsoft",
     "UploadFile": "Files",
-    "EditMacFiles": "Mac files",
+    "EditComputerFiles": "Computer files",
     "CopyFromCloudComputer": "Mac files",
     "CreateFigmaComment": "Figma",
     "Task": "Subagent",
@@ -36,7 +36,7 @@ _APPS = {
 _DOES = {
     "EditCalendarEvent": "change your calendar",
     "UploadFile": "save a file in your files",
-    "EditMacFiles": "change files on your Mac",
+    "EditComputerFiles": "change files on your computer",
     "CopyFromCloudComputer": "save a file on your Mac",
     "CreateFigmaComment": "comment in Figma",
     "CreateLinearComment": "comment in Linear",
@@ -49,6 +49,7 @@ _DOES = {
     "UpdateSkill": "save a skill",
     "Computer": "use an app on its cloud computer",
     **{name: "use an app on your computer" for name in DRIVES_THE_USERS_COMPUTER},
+    **{name: "control your screen" for name in DRIVES_THE_USERS_SCREEN},
     "SendEmail": "send from {account}",
     "SendSlackMessage": "send from Slack",
     "SendIMessage": "send a text",

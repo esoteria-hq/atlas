@@ -76,18 +76,20 @@ const ON_A_MAC: MacConnector[] = [
   "mac_files",
   "mac_commands",
   "mac_apps",
+  "mac_screen_control",
   "mac_contacts",
   "apple_mail",
 ];
 
-/** On Windows, Commands and Apps: commands that change the computer run in PowerShell
- * (`mac-commands/shell.ts`), and the Helper drives apps through UI Automation, which Windows asks
- * no permission for. */
-const ON_WINDOWS: MacConnector[] = ["mac_commands", "mac_apps"];
+/** On Windows, Commands, Apps and Full-screen control: commands that change the computer run in
+ * PowerShell (`mac-commands/shell.ts`), and the Helper drives apps through UI Automation, which
+ * Windows asks no permission for. */
+const ON_WINDOWS: MacConnector[] = ["mac_commands", "mac_apps", "mac_screen_control"];
 
-/** On Linux, Commands: commands that change the computer run in the user's own shell
- * (`mac-commands/shell.ts`), and coding jobs with them, which Linux asks no permission for. */
-const ON_LINUX: MacConnector[] = ["mac_commands"];
+/** On Linux, Commands, Apps and Full-screen control: commands run in the user's own shell
+ * (`mac-commands/shell.ts`), and the Helper drives apps and foreground screen actions over X11
+ * and AT-SPI2. */
+const ON_LINUX: MacConnector[] = ["mac_commands", "mac_apps", "mac_screen_control"];
 
 const HERE: Partial<Record<string, MacConnector[]>> = {
   darwin: ON_A_MAC,
@@ -157,7 +159,7 @@ export function createMacConnectors(ports: MacConnectorPorts) {
       const on = ports.connectors.read();
       if (!on.includes(connector)) remember(() => ports.connectors.write([...on, connector]));
       await check(connector, true);
-      if (apps[connector].noPrompt && needsPermission.has(connector)) {
+      if (apps[connector].noPrompt && apps[connector].settings && needsPermission.has(connector)) {
         await ports.openExternal(apps[connector].settings);
       }
       return states();
@@ -186,6 +188,7 @@ export function createMacConnectors(ports: MacConnectorPorts) {
         await check(connector, true);
         if (!needsPermission.has(connector)) return;
       }
+      if (!apps[connector].settings) return;
       await ports.openExternal(apps[connector].settings);
     },
     reopen: () => ports.reopen(),
@@ -235,11 +238,22 @@ function macApps(
     // Driving an app needs Accessibility, and seeing its window Screen Recording; the page sends
     // the user to Accessibility first, which onboarding has usually turned on with the keys.
     // Windows asks neither, so a Helper still starting there is never read as a refusal.
+    // Linux probes the Helper for X11 + AT-SPI2 readiness without opening macOS System Settings.
     mac_apps: {
-      access: async () => (ports.platform === "darwin" ? ports.appsAccess() : "allowed"),
-      settings: ACCESSIBILITY,
+      access: async () =>
+        ports.platform === "darwin" || ports.platform === "linux" ? ports.appsAccess() : "allowed",
+      settings: ports.platform === "darwin" ? ACCESSIBILITY : "",
       checkedEachRead: true,
-      noPrompt: true,
+      noPrompt: ports.platform === "darwin",
+    },
+    // Foreground full-screen control needs the same Accessibility and Screen Recording permissions
+    // as Apps, and is off by default until the user explicitly turns it on.
+    mac_screen_control: {
+      access: async () =>
+        ports.platform === "darwin" || ports.platform === "linux" ? ports.appsAccess() : "allowed",
+      settings: ports.platform === "darwin" ? ACCESSIBILITY : "",
+      checkedEachRead: true,
+      noPrompt: ports.platform === "darwin",
     },
     // Read through the Helper's Contacts framework commands; its prompt only at switch-on.
     mac_contacts: {

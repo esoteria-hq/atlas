@@ -10,18 +10,23 @@ import re
 from pathlib import Path
 from typing import Any, cast
 
+import linux_app_driving
 import mac_app_driving
 import windows_app_driving
 import windows_app_launch
-from run import ALL, CASES
+from run import ALL, APPS_PLATFORMS, CASES
 
 UNKNOWN_COMMAND = {"ok": False, "error": "unknown_command"}
 # What run.py's main() drives on each platform beside CASES; each module asks its commands itself.
-DRIVERS = {"macos": (mac_app_driving,), "windows": (windows_app_driving, windows_app_launch)}
+DRIVERS = {
+    "macos": (mac_app_driving,),
+    "windows": (windows_app_driving, windows_app_launch),
+    "linux": (linux_app_driving,),
+}
 
 
 def asks() -> dict[str, list[str]]:
-    asked: dict[str, set[str]] = {platform: set() for platform in ALL}
+    asked: dict[str, set[str]] = {platform: set() for platform in (*ALL, *APPS_PLATFORMS)}
     for _, request, check, platforms in CASES:
         try:
             line = json.loads(request)

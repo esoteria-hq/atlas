@@ -28,6 +28,12 @@ class FilesSearchParams(BaseModel):
     changed_after: float | None
     changed_before: float | None
     limit: Annotated[int, Field(ge=1, le=50)]
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Search outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FoundMacFile(BaseModel):
@@ -66,6 +72,12 @@ class FilesListParams(BaseModel):
     path: str
     hidden: bool
     limit: Annotated[int, Field(ge=1, le=200)]
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "List outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class MacFolderEntry(BaseModel):
@@ -96,6 +108,12 @@ class FilesReadParams(BaseModel):
     path: str
     fingerprint: str | None
     offset: Annotated[int, Field(ge=0)]
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Read outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FilesReadResult(BaseModel):
@@ -148,6 +166,12 @@ class FilesChangeParams(BaseModel):
     to: str | None
     name: str | None
     replace: bool
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Change outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FilesChangeResult(BaseModel):
@@ -183,6 +207,12 @@ class FilesWriteParams(BaseModel):
     data: str = Field(description="The bytes, base64.")
     end: bool
     replace: bool
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Write outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
 
 
 class FilesWriteResult(BaseModel):
@@ -197,3 +227,35 @@ class FilesWriteResult(BaseModel):
     trashed: list[str] = Field(
         description="What a replaced file went to the Trash as, as the user saw it."
     )
+
+
+class FilesPatchParams(BaseModel):
+    """Replace `old_string` with `new_string` in a plain-text file at `path` on the user's
+    computer (`replace_all` replaces every match; otherwise `old_string` must match once). A
+    copy of the previous file goes to the Trash first before the updated file takes its place.
+    Refused as `changed` when `fingerprint` does not match, `off_limits` where passwords and
+    sign-ins are kept, and `bad_request` inside a connected Obsidian vault or when `old_string`
+    is not found (or matches more than once without `replace_all`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    old_string: str
+    new_string: str
+    replace_all: bool
+    fingerprint: str | None = None
+    whole_disk: bool = Field(
+        default=False,
+        description=(
+            "Patch outside the enabled folders when the user enabled whole-disk chat reach."
+        ),
+    )
+
+
+class FilesPatchResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(description="Where the file really is, as the user sees it.")
+    replaced: Annotated[int, Field(ge=1, description="How many places were replaced.")]
+    diff: str = Field(description="Unified diff of the change.")
+    trashed: list[str] = Field(description="Backup copy placed in the Trash, as the user saw it.")

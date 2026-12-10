@@ -144,6 +144,8 @@ from atlas.api.contracts.mac_files import (
     FilesListResult,
     FilesOpenParams,
     FilesOpenResult,
+    FilesPatchParams,
+    FilesPatchResult,
     FilesReadParams,
     FilesReadResult,
     FilesSearchParams,
@@ -168,6 +170,7 @@ from atlas.api.contracts.registry_types import by_name
 from atlas.api.contracts.rolodex_pages import RolodexChangedPayload
 from atlas.api.contracts.routines import RoutinesChangedPayload
 from atlas.api.contracts.saved_logins import SavedLoginRowPayload
+from atlas.api.contracts.screen_control import SCREEN_DEVICE_METHODS
 from atlas.api.contracts.secure_forms import SecureFormPayload
 from atlas.api.contracts.stored_sessions import (
     SessionTitlePayload,
@@ -525,6 +528,13 @@ DEVICE_METHODS = by_name(
         " number unless replacing, and then what was there goes to the Trash first.",
     ),
     MethodContract(
+        "files.patch",
+        FilesPatchParams,
+        FilesPatchResult,
+        "Replace exact text in a plain-text file on the user's computer, putting a backup copy in"
+        " the Trash before committing the updated file.",
+    ),
+    MethodContract(
         "coding_tools.read",
         CodingToolsReadParams,
         CodingToolsReadResult,
@@ -735,6 +745,7 @@ DEVICE_METHODS = by_name(
         AppsWaitResult,
         "Pause up to three seconds before the next ask.",
     ),
+    *SCREEN_DEVICE_METHODS,
 )
 
 

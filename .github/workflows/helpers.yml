@@ -6,6 +6,8 @@ on:
         value: ${{ jobs.mac.outputs.mac }}
       windows:
         value: ${{ jobs.windows.outputs.windows }}
+      linux-x64:
+        value: ${{ jobs.linux-x64.outputs.linux-x64 }}
   pull_request:
     # Marking a PR ready runs its checks; turning it back into a draft cancels the run in progress.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -72,3 +74,29 @@ jobs:
       - run: New-Item -ItemType Directory desktop/native/windows/bin/carried; Copy-Item desktop/native/windows/bin/publish/atlas-helper.exe desktop/native/windows/bin/carried
       - run: python desktop/native/conformance/run.py desktop/native/windows/bin/carried/atlas-helper.exe
       - run: dotnet run --project desktop/native/conformance/windows-shortcuts/AtlasShortcutChecks.csproj
+
+  linux-x64:
+    if: ${{ !github.event.pull_request.draft }} # a draft PR isn't checked until it's ready
+    runs-on: ubuntu-24.04
+    outputs:
+      linux-x64: ${{ steps.tested.outcome == 'success' && steps.source.outputs.commit || '' }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        id: source
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth dbus dbus-x11 at-spi2-core openbox libx11-6 libxtst6 libxcomposite1 libdbus-1-3
+      - run: desktop/native/linux/build.sh
+      - run: make -C desktop/native/linux test
+      - run: xvfb-run -a python3 desktop/native/conformance/run.py desktop/native/linux/atlas-helper
+        id: tested
+
+  # The ARM64 Linux helper checked natively on an ARM64 runner; PRs and manual runs verify it
+  # while the merge queue gates on linux-x64 so it never waits on scarcer ARM runners.
+  linux-arm64:
+    if: ${{ !github.event.pull_request.draft && github.event_name != 'merge_group' }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth dbus dbus-x11 at-spi2-core openbox libx11-6 libxtst6 libxcomposite1 libdbus-1-3
+      - run: desktop/native/linux/build.sh
+      - run: make -C desktop/native/linux test
+      - run: xvfb-run -a python3 desktop/native/conformance/run.py desktop/native/linux/atlas-helper
