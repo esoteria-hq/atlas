@@ -5,9 +5,40 @@ import re
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
-from cloud_computer.contracts import FeedEntry, FeedPage
+from cloud_computer.contracts import FeedEnclosure, FeedEntry, FeedPage
 
 ATOM = "{http://www.w3.org/2005/Atom}"
+
+
+def _enclosure_length(raw: str | None) -> int | None:
+    if not raw:
+        return None
+    try:
+        parsed = int(raw.strip())
+    except ValueError:
+        return None
+    return parsed if parsed >= 0 else None
+
+
+def _enclosures(nodes: list[ET.Element], base: str, *, href_attr: str) -> list[FeedEnclosure]:
+    found: list[FeedEnclosure] = []
+    seen_urls: set[str] = set()
+    for item in nodes:
+        resolved = link(item.get(href_attr), base)
+        if not resolved or resolved in seen_urls:
+            continue
+        seen_urls.add(resolved)
+        raw_type = (item.get("type") or "").strip()[:200] or None
+        found.append(
+            FeedEnclosure(
+                url=resolved,
+                type=raw_type,
+                length=_enclosure_length(item.get("length")),
+            )
+        )
+        if len(found) >= 20:
+            break
+    return found
 
 
 def link(value: str | None, base: str) -> str | None:
@@ -62,6 +93,9 @@ def parse(body: bytes, url: str, observed: str) -> FeedPage:
                 (item.get("href") for item in links if item.get("rel", "alternate") == "alternate"),
                 None,
             )
+            enclosures = _enclosures(
+                [item for item in links if item.get("rel") == "enclosure"], url, href_attr="href"
+            )
             identity = words(node, ATOM + "id", 2048)
             content = words(node, ATOM + "content") or words(node, ATOM + "summary")
             title = words(node, ATOM + "title", 1000)
@@ -71,6 +105,7 @@ def parse(body: bytes, url: str, observed: str) -> FeedPage:
             )
         else:
             target = words(node, "link", 2048)
+            enclosures = _enclosures(node.findall("enclosure"), url, href_attr="url")
             identity = words(node, "guid", 2048)
             content = words(node, "{http://purl.org/rss/1.0/modules/content/}encoded") or words(
                 node, "description"
@@ -87,7 +122,7 @@ def parse(body: bytes, url: str, observed: str) -> FeedPage:
         if identity in seen:
             continue
         seen.add(identity)
-        size += len(title) + len(content) + len(identity)
+        size += len(title) + len(content) + len(identity) + sum(len(e.url) for e in enclosures)
         if size > 256000:
             result.truncated = True
             break
@@ -99,6 +134,7 @@ def parse(body: bytes, url: str, observed: str) -> FeedPage:
                 text=content,
                 published_at=published or None,
                 updated_at=updated or None,
+                enclosures=enclosures,
             )
         )
     result.truncated |= len(nodes) > 100
