@@ -296,6 +296,7 @@ function startAtlas(): void {
       ready: () => deviceLine.then(() => undefined),
       onUpdated: () => {
         keys.engine.reachable();
+        void deviceLine.then((line) => line.check());
         void signIn.check(readConnection()).then((verdict) => {
           if (verdict === "signed-in") keys.engine.reachable();
         });
