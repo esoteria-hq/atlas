@@ -15,19 +15,20 @@ function Get-TaskFile([string]$Service) { return "$($script:InstallDir)\tasks\$S
 # A task of the user's own that runs $Command through scripts/windows_service.py at their
 # sign-in, with no window and at their own rights, and is fired every minute, which starts it
 # again if its service runner was stopped and does nothing while it runs. Its file is kept, so a
-# later run can read what it runs.
-function Register-Task([string]$Service, [string]$Words, [string]$Directory, [string[]]$Runner) {
+# later run can read what it runs. Chrome runs from cloud_computer\.venv so engine-only updates
+# never hold open handles on $code\.venv.
+function Get-TaskXml([string]$Service, [string]$Words, [string]$Directory, [string[]]$Runner) {
   $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
   $runnerArguments = Join-Arguments (@("$($script:Code)\scripts\windows_service.py") + $Runner)
-  $now = (Get-Date).ToString("s")
+  $command = if ($Service -eq "chrome") { "$($script:Code)\cloud_computer\.venv\Scripts\pythonw.exe" } else { "$($script:Code)\.venv\Scripts\pythonw.exe" }
   $esc = { param($text) [Security.SecurityElement]::Escape($text) }
-  $xml = @"
+  return @"
 <?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>$(& $esc $Words)</Description></RegistrationInfo>
   <Triggers>
     <LogonTrigger><Enabled>true</Enabled><UserId>$(& $esc $user)</UserId></LogonTrigger>
-    <TimeTrigger><StartBoundary>$now</StartBoundary><Enabled>true</Enabled><Repetition><Interval>PT1M</Interval></Repetition></TimeTrigger>
+    <TimeTrigger><StartBoundary>2026-01-01T00:00:00</StartBoundary><Enabled>true</Enabled><Repetition><Interval>PT1M</Interval></Repetition></TimeTrigger>
   </Triggers>
   <Principals>
     <Principal id="Author"><UserId>$(& $esc $user)</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal>
@@ -42,17 +43,33 @@ function Register-Task([string]$Service, [string]$Words, [string]$Directory, [st
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>$(& $esc "$($script:Code)\.venv\Scripts\pythonw.exe")</Command>
+      <Command>$(& $esc $command)</Command>
       <Arguments>$(& $esc $runnerArguments)</Arguments>
       <WorkingDirectory>$(& $esc $Directory)</WorkingDirectory>
     </Exec>
   </Actions>
 </Task>
 "@
+}
+
+function Test-TaskXmlUnchanged([string]$Service, [string]$Words, [string]$Directory, [string[]]$Runner) {
   $file = Get-TaskFile $Service
+  if (-not (Test-Task $Service) -or -not (Test-Path -LiteralPath $file)) { return $false }
+  $xml = Get-TaskXml $Service $Words $Directory $Runner
+  return ([IO.File]::ReadAllText($file, [Text.Encoding]::Unicode) -ceq $xml)
+}
+
+function Register-Task([string]$Service, [string]$Words, [string]$Directory, [string[]]$Runner) {
+  $xml = Get-TaskXml $Service $Words $Directory $Runner
+  $file = Get-TaskFile $Service
+  $name = Get-TaskName $Service
+  if ((Test-Task $Service) -and (Test-Path -LiteralPath $file) -and
+      ([IO.File]::ReadAllText($file, [Text.Encoding]::Unicode) -ceq $xml)) {
+    return ((Invoke-Program "schtasks" @("/Change", "/TN", $name, "/ENABLE")).Code -eq 0) -and
+      ((Invoke-Program "schtasks" @("/Run", "/TN", $name)).Code -eq 0)
+  }
   New-Folder (Split-Path $file)
   [IO.File]::WriteAllText($file, $xml, [Text.Encoding]::Unicode)
-  $name = Get-TaskName $Service
   return ((Invoke-Program "schtasks" @("/Create", "/F", "/TN", $name, "/XML", $file)).Code -eq 0) -and
     ((Invoke-Program "schtasks" @("/Run", "/TN", $name)).Code -eq 0)
 }
@@ -126,6 +143,32 @@ function Get-InstallProcesses {
   return @(Get-Process | Where-Object { ([string]$_.Path).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
 }
 
+function Get-EngineProcesses {
+  $prefix = "$($script:Code)\.venv\"
+  return @(Get-Process | Where-Object { ([string]$_.Path).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })
+}
+
+# Disables and ends only the engine task, waiting only for processes under $code\.venv\ so Atlas's
+# Chrome stays running during engine-only updates.
+function Stop-EngineTask {
+  if (Test-Task "engine") {
+    $name = Get-TaskName "engine"
+    Invoke-Program "schtasks" @("/Change", "/TN", $name, "/DISABLE") | Out-Null
+    Invoke-Program "schtasks" @("/End", "/TN", $name) | Out-Null
+    $script:Stopped += @("engine")
+  }
+  Wait-EngineStopped
+}
+
+function Wait-EngineStopped {
+  for ($try = 0; $try -lt 200 -and (Get-EngineProcesses).Count -gt 0; $try++) { Start-Sleep -Milliseconds 150 }
+  foreach ($process in Get-EngineProcesses) {
+    Add-Log "stopping $($process.Path) ($($process.Id)), still running`n"
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+  }
+  for ($try = 0; $try -lt 67 -and (Get-EngineProcesses).Count -gt 0; $try++) { Start-Sleep -Milliseconds 150 }
+}
+
 # Its programs hold their files open, so the code and packages change only once they have stopped.
 # A task is turned off before it is ended, or its every-minute firing starts it again meanwhile.
 function Stop-Tasks {
@@ -141,12 +184,12 @@ function Stop-Tasks {
 }
 
 function Wait-Stopped {
-  for ($try = 0; $try -lt 30 -and (Get-InstallProcesses).Count -gt 0; $try++) { Start-Sleep 1 }
+  for ($try = 0; $try -lt 200 -and (Get-InstallProcesses).Count -gt 0; $try++) { Start-Sleep -Milliseconds 150 }
   foreach ($process in Get-InstallProcesses) {
     Add-Log "stopping $($process.Path) ($($process.Id)), still running`n"
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
   }
-  for ($try = 0; $try -lt 10 -and (Get-InstallProcesses).Count -gt 0; $try++) { Start-Sleep 1 }
+  for ($try = 0; $try -lt 67 -and (Get-InstallProcesses).Count -gt 0; $try++) { Start-Sleep -Milliseconds 150 }
 }
 
 # The address the engine listens on: every one of this PC's with -Listen, so other computers reach
@@ -157,8 +200,10 @@ function Get-EngineHost {
 }
 
 function Start-Engine {
-  Say-Step service "Starting the engine and keeping it running"
+  param([switch]$Quiet)
+  if (-not $Quiet) { Say-Step service "Starting the engine and keeping it running" }
   if (-not (Register-Task "engine" "Atlas's engine, started when you sign in and kept running (scripts/install.ps1)" $script:AtlasHome (Get-EngineRunnerArgs))) {
+    if ($Quiet) { return }
     Fail 8 "Task Scheduler wouldn't start the engine ($(Get-TaskName "engine"))."
   }
 }
@@ -171,14 +216,14 @@ function Add-ServiceLog([string]$Name) {
 function Wait-Engine {
   $token = ""
   if ($script:EngineClient) { $token = Get-ClientField "token" $script:EngineClient }
-  for ($try = 0; $try -lt 120; $try++) {
+  for ($try = 0; $try -lt 800; $try++) {
     $status = Get-Status "http://127.0.0.1:$($script:Port)/health" $token
     if ($token -and $status -eq 401 -and -not (Test-Path (Join-Path $script:AtlasHome "token.sha256"))) {
       Say-Note "The app on this computer is signed out of this Atlas. To sign it back in, run in PowerShell: `$env:ATLAS_HOME=$(Get-Quoted $script:AtlasHome); & $(Get-Quoted $script:Atlas) setup --address http://127.0.0.1:$($script:Port)"
       return
     }
     if (($token -and $status -eq 200) -or (-not $token -and $status -ne 0)) { return }
-    Start-Sleep 1
+    Start-Sleep -Milliseconds 150
   }
   Add-ServiceLog "engine"
   Fail 8 "the engine started but didn't answer on 127.0.0.1:$($script:Port) within two minutes."

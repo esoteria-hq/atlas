@@ -69,8 +69,11 @@ function Seal-PrivatePath([string]$Path, [switch]$Directory) {
 function Set-UpProfile {
   $home_ = $script:AtlasHome
   Say-Step profile "Setting up your Atlas profile in $home_"
+  $existed = Test-Path -PathType Container -LiteralPath $home_
   New-Folder $home_
-  Seal-PrivatePath $home_ -Directory
+  if (-not ($script:Update -and $existed)) {
+    Seal-PrivatePath $home_ -Directory
+  }
   $address = "http://127.0.0.1:$($script:Port)"
   $client = $script:Client
   $clientHere = "$home_\client-here.json"

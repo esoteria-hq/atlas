@@ -43,6 +43,19 @@ function Test-System {
 }
 
 function Take-Lock {
+  $prewarmLock = "$($script:InstallDir)\.prewarm.lock"
+  if (Test-Path -LiteralPath $prewarmLock) {
+    $prewarmPid = Get-Content "$prewarmLock\pid" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($prewarmPid -and (Get-Process -Id $prewarmPid -ErrorAction SilentlyContinue)) {
+      Stop-Process -Id $prewarmPid -Force -ErrorAction SilentlyContinue
+      for ($try = 0; $try -lt 20 -and (Get-Process -Id $prewarmPid -ErrorAction SilentlyContinue); $try++) {
+        Start-Sleep -Milliseconds 100
+      }
+      Remove-Item -Path "$($script:InstallDir)\code\.git\*.lock" -Force -ErrorAction SilentlyContinue
+    }
+    try { Remove-Folder $prewarmLock } catch { Add-Log "couldn't remove $($prewarmLock): $($_.Exception.Message)`n" }
+    try { Remove-Folder "$($script:InstallDir)\.prewarm" } catch { Add-Log "couldn't remove .prewarm: $($_.Exception.Message)`n" }
+  }
   $lock = "$($script:InstallDir)\.lock"
   try {
     New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null
@@ -63,5 +76,33 @@ function Release-Lock {
   if ($script:LockDir) {
     Remove-Folder $script:LockDir
     $script:LockDir = $null
+  }
+}
+
+function Take-PrewarmLock {
+  $installLock = "$($script:InstallDir)\.lock"
+  if (Test-Path -LiteralPath $installLock) {
+    $installer = Get-Content "$installLock\pid" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($installer -and (Get-Process -Id $installer -ErrorAction SilentlyContinue)) { return $false }
+  }
+  $lock = "$($script:InstallDir)\.prewarm.lock"
+  try {
+    New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null
+  } catch {
+    $other = Get-Content "$lock\pid" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($other -and (Get-Process -Id $other -ErrorAction SilentlyContinue)) { return $false }
+    try { Remove-Folder $lock } catch { return $false }
+    try { New-Item -ItemType Directory -Path $lock -ErrorAction Stop | Out-Null }
+    catch { return $false }
+  }
+  $script:PrewarmLockDir = $lock
+  Write-Text "$lock\pid" "$PID"
+  return $true
+}
+
+function Release-PrewarmLock {
+  if ($script:PrewarmLockDir) {
+    try { Remove-Folder $script:PrewarmLockDir } catch { Add-Log "couldn't remove $($script:PrewarmLockDir): $($_.Exception.Message)`n" }
+    $script:PrewarmLockDir = $null
   }
 }

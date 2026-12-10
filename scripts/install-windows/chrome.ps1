@@ -8,6 +8,7 @@ $ChromeSha256 = "fda73ca9ffc7f02c5c85165cb472152540a76a7cecd8ec11314ea781e445410
 $GoogleChromeCommand = "winget install --exact --id Google.Chrome"
 $ChromeBlockedWords = "Atlas can't browse the web yet: the Chrome Atlas downloads can't start on this PC. Install Google Chrome with this command:"
 $ChromeCantStartWords = "Atlas can't browse the web yet: Atlas's Chrome can't start on this PC. Chrome said:"
+$ChromeTaskDescription = "Atlas's own Chrome, started when you sign in and kept running (scripts/install.ps1)"
 
 # What Atlas's Chrome's task runs: the service runner's command for cloud-computer.
 function Get-ChromeCommand {
@@ -63,15 +64,23 @@ function Get-GoogleChrome {
 # installed for everyone start where one in the user's own folders can't).
 function Get-Chrome {
   $script:Chrome = ""
+  $chromeOurs = $script:ChromePort -and ((Get-ChromeAt ([int]$script:ChromePort)) -eq "ours")
+  if ($chromeOurs) {
+    $serving = Get-ServiceChrome
+    if ($serving -and (Test-Path -PathType Leaf -LiteralPath $serving)) {
+      $script:Chrome = $serving
+      return $true
+    }
+  }
   $installed = Get-GoogleChrome
   foreach ($place in $installed) {
-    if (Test-ChromeStarts $place) { $script:Chrome = $place; return $true }
+    if ($chromeOurs -or (Test-ChromeStarts $place)) { $script:Chrome = $place; return $true }
   }
   $script:ChromeSaid = ""
   $folder = "$($script:InstallDir)\chrome\$ChromeVersion"
   $script:Chrome = "$folder\chrome-win64\chrome.exe"
   if (-not (Test-Path $script:Chrome) -and -not (Get-ChromeForTesting $folder)) { return $false }
-  if (Test-ChromeStarts $script:Chrome) { return $true }
+  if ($chromeOurs -or (Test-ChromeStarts $script:Chrome)) { return $true }
   if ($installed.Count -eq 0) { $script:ChromeBlocked = $true }
   return $false
 }
@@ -142,9 +151,9 @@ function Select-ChromePort {
 # Up once this profile's own Atlas's Chrome answers on its port (Get-ChromeAt), so a program that
 # took the port first never passes for it.
 function Wait-Chrome {
-  for ($try = 0; $try -lt 30; $try++) {
+  for ($try = 0; $try -lt 200; $try++) {
     if ((Get-ChromeAt $script:ChromePort) -eq "ours") { return $true }
-    Start-Sleep 1
+    Start-Sleep -Milliseconds 150
   }
   Add-ServiceLog "chrome"
   return $false
@@ -159,6 +168,33 @@ function Get-ServiceChrome {
   return ""
 }
 
+# Under -Update, Chrome can stay alive untouched when browser is enabled, cloud_computer/ has no
+# changes between PrevHead and TargetCommit, our Chrome already answers on its port, and its
+# Scheduled Task XML already matches the decoupled cloud_computer\.venv pythonw command.
+function Test-CanSkipChrome([string]$Git, [string]$Code, [string]$PrevHead, [string]$TargetCommit) {
+  if ($script:Browser -ne "yes") { return $false }
+  if (-not $PrevHead -or -not $TargetCommit) { return $false }
+  if (-not (Test-Path -PathType Leaf -LiteralPath "$Code\cloud_computer\.venv\Scripts\cloud-computer.exe")) { return $false }
+  if (-not (Test-Path -PathType Leaf -LiteralPath "$Code\cloud_computer\.venv\Scripts\pythonw.exe")) { return $false }
+  if ((Invoke-BundledGit $Git @("-C", $Code, "diff", "--quiet", $PrevHead, $TargetCommit, "--", "cloud_computer")).Code -ne 0) { return $false }
+  $port = if ($script:SavedChromePort) { [int]$script:SavedChromePort } else { $DefaultChromePort }
+  if ($port -eq [int]$script:Port) { return $false }
+  if ((Get-ChromeAt $port) -ne "ours") { return $false }
+  $serving = Get-ServiceChrome
+  if (-not $serving -or -not (Test-Path -PathType Leaf -LiteralPath $serving)) { return $false }
+  $prevChrome = $script:Chrome
+  $prevPort = $script:ChromePort
+  $script:Chrome = $serving
+  $script:ChromePort = $port
+  $unchanged = Test-TaskXmlUnchanged "chrome" $ChromeTaskDescription "$($script:AtlasHome)\atlas-chrome" (Get-ChromeCommand)
+  if (-not $unchanged) {
+    $script:Chrome = $prevChrome
+    $script:ChromePort = $prevPort
+    return $false
+  }
+  return $true
+}
+
 function Start-AtlasChrome {
   Say-Step chrome "Setting up Atlas's own Chrome on this computer"
   Select-ChromePort
@@ -167,7 +203,7 @@ function Start-AtlasChrome {
     (Test-Path "$($script:Code)\cloud_computer\.venv\Scripts\cloud-computer.exe") -and
     (Get-Chrome) -and
     ((Invoke-Atlas @("chrome", "set-up", "--port", [string]$script:ChromePort)).Code -eq 0) -and
-    (Register-Task "chrome" "Atlas's own Chrome, started when you sign in and kept running (scripts/install.ps1)" `
+    (Register-Task "chrome" $ChromeTaskDescription `
       "$($script:AtlasHome)\atlas-chrome" (Get-ChromeCommand)) -and
     (Wait-Chrome)
   if ($ok) {
