@@ -17,7 +17,7 @@ from atlas.api.contracts.rpc import RpcErrorCode
 from atlas.api.method_answers import rpc
 from atlas.api.rpc_errors import RpcError
 from atlas.compose.blocklist import unseen_reason
-from atlas.compose.compose import Screen
+from atlas.compose.compose import Screen, prepare_screen
 from atlas.harness.app_act_reading import Phrase, Shown
 from atlas.pictures import Picture
 
@@ -27,12 +27,17 @@ if TYPE_CHECKING:
 
 async def submit(connection: RpcConnection, params: ComposeSubmitParams) -> ComposeSubmitResult:
     composer = connection.composer
+    existing = composer.session_for_press()
+    if existing and (live := connection.sessions.get(existing)) is not None and live.running:
+        message = "Atlas is still working on your last Compose press: stop it or wait for it."
+        raise RpcError(RpcErrorCode.SESSION_BUSY, message)
+    ready_screen = await prepare_screen(screen(params.screen))
     session_id = composer.session_for_press()
     session = connection.sessions.open(session_id) if session_id else connection.sessions.create()
     if session.running:
         message = "Atlas is still working on your last Compose press: stop it or wait for it."
         raise RpcError(RpcErrorCode.SESSION_BUSY, message)
-    run = composer.press(session.id, params.instruction, screen(params.screen))
+    run = composer.press(session.id, params.instruction, ready_screen, picture_prepared=True)
     connection.your_voice.refresh_if_due()
     connection.attach(session)
     session.start_run(params.instruction, run)

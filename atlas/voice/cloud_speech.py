@@ -5,6 +5,7 @@ describe them. The key never appears in a message or a log line."""
 
 import asyncio
 import base64
+import contextlib
 import importlib.resources
 import json
 import logging
@@ -250,9 +251,10 @@ async def hear(
     provider = _PROVIDERS[model.provider.id]
     name = model.provider.name
     request = provider.request(model, key, wav, language)
+    client_context = contextlib.nullcontext(http) if http is not None else httpx.AsyncClient()
     try:
-        async with httpx.AsyncClient() as owned, asyncio.timeout(_WITHIN_S):
-            response = await (http or owned).send(request)
+        async with client_context as client, asyncio.timeout(_WITHIN_S):
+            response = await client.send(request)
     except (TimeoutError, httpx.TimeoutException) as error:
         raise SpeechToTextUnavailable("no answer in time") from error
     except httpx.HTTPError as error:

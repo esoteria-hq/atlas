@@ -32,6 +32,7 @@ from atlas.voice.local_meeting_stt import ParakeetFiles, ParakeetMeetings
 from atlas.voice.local_stt import LocalStt
 from atlas.voice.meeting_stt import DeepgramMeetings, Json, MeetingTranscriber, MeetingTranscript
 from atlas.voice.stt import OnChecked, OnPartial, SpeechStream, SpeechToText
+from atlas.voice.vocabulary import UserVocabulary
 
 
 def _speech_choice(database: sqlite3.Connection | None) -> SpeechModel:
@@ -70,6 +71,7 @@ class ChosenSpeech:
         self._models = models
         self._clock = clock
         self._database = database
+        self._vocabulary = UserVocabulary()
 
     async def open(
         self,
@@ -87,7 +89,7 @@ class ChosenSpeech:
         if isinstance(chosen, LocalModel):
             return LocalStt(chosen, self._models, self._clock)
         if chosen.provider.id == "deepgram":
-            return deepgram_stt.from_config(chosen.model)
+            return deepgram_stt.from_config(chosen.model, vocabulary=self._vocabulary)
         return CloudStt(chosen, fallback_key=_openai_fallback(chosen, self._database))
 
 

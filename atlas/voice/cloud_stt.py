@@ -18,6 +18,7 @@ from collections.abc import AsyncIterable, Callable, Sequence
 from pathlib import Path
 from typing import Protocol
 
+import httpx
 import numpy as np
 
 from atlas import provider_keys
@@ -55,7 +56,7 @@ class CloudStt:
     def __init__(
         self,
         model: CloudModel,
-        hear: CloudHear = _hear,
+        hear: CloudHear | None = None,
         *,
         fallback_key: Callable[[], str | None] | None = None,
     ) -> None:
@@ -83,12 +84,31 @@ class CloudStt:
             )
             raise SpeechKeyRefused(f"There is no {provider.name} key")
         language = voice_language()
+        if self._hear is not None:
+            custom_hear = self._hear
 
-        async def hear(pcm: bytes) -> str:
-            return await self._hear(self._model, key, _wav(pcm), language=language)
+            async def hear(pcm: bytes) -> str:
+                return await custom_hear(self._model, key, _wav(pcm), language=language)
+
+            return WholeTakeStream(
+                hear, on_partial, by=provider.name, sent=True, kind=kind, take_id=take_id
+            )
+
+        client = httpx.AsyncClient()
+
+        async def hear_with_client(pcm: bytes) -> str:
+            return await cloud_speech.hear(
+                self._model, key, _wav(pcm), language=language, http=client
+            )
 
         return WholeTakeStream(
-            hear, on_partial, by=provider.name, sent=True, kind=kind, take_id=take_id
+            hear_with_client,
+            on_partial,
+            by=provider.name,
+            sent=True,
+            kind=kind,
+            take_id=take_id,
+            on_close=client.aclose,
         )
 
 

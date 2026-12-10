@@ -2,7 +2,7 @@
 
 import re
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 
 from atlas import pictures
@@ -55,12 +55,24 @@ class Composer:
         since = self._clock() - SESSION_REUSE
         return latest_session(self._connection, source="compose", since=since.timestamp())
 
-    def press(self, session_id: str, instruction: str, screen: Screen) -> Run:
+    def press(
+        self,
+        session_id: str,
+        instruction: str,
+        screen: Screen,
+        *,
+        picture_prepared: bool = False,
+    ) -> Run:
         """Store the user's words in the session and start its run; the caller keeps a session to
         one run at a time. Generated text passes the Rolodex exclusion check before delivery or
         storage (`docs/adr/2026-10-11-compose-checks-drafts-before-delivering-text.md`)."""
         screen = _sanitized(screen)
-        picture = _usable(screen)
+        if picture_prepared:
+            picture = (
+                screen.picture if screen.picture and screen.app and not screen.unseen else None
+            )
+        else:
+            picture = _usable(screen)
         previous = tasks.current(self._connection, session_id)
         answer_task = None
         if (
@@ -175,6 +187,19 @@ def as_read(
         )
     lines.append(f"The user said: {instruction}")
     return "\n".join(lines)
+
+
+async def prepare_screen(screen: Screen) -> Screen:
+    """`screen` sanitized, with any usable picture prepared off the event loop."""
+    screen = _sanitized(screen)
+    picture = screen.picture
+    if picture is None or not screen.app or screen.unseen or len(picture.data) > _PICTURE_LIMIT:
+        return replace(screen, picture=None) if picture is not None else screen
+    try:
+        ready = await pictures.prepared(picture.data)
+    except pictures.Unreadable:
+        ready = None
+    return replace(screen, picture=ready)
 
 
 def _usable(screen: Screen) -> Picture | None:

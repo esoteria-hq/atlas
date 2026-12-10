@@ -12,6 +12,7 @@ from atlas.memory.addressing import as_you
 from atlas.store import rolodex_pages as pages
 from atlas.store.left_out import left_out_pages
 from atlas.store.rolodex_page_index import IndexedPage
+from atlas.store.rolodex_people import LeftOut
 from atlas.store.rolodex_rules import is_address
 from atlas.store.sessions import Message, active_history, user_message
 from atlas.tool_names import current_name
@@ -39,17 +40,20 @@ def filter_draft(
 ) -> str:
     """Refuse drafts to a Left out recipient identified in this press or its Rolodex lookup;
     information questions can still discuss them."""
-    left_out = left_out_pages() if text else []
-    if not left_out:
+    if not text:
         return text
-    stored = active_history(database, session_id)
-    history = [entry.message for entry in stored]
-    user = max((n for n, m in enumerate(history) if m.role == "user"), default=-1)
-    if user == -1:
-        return text
-    instruction = history[user].content
-    context = history[user].api_content or instruction
-    people = [_person(page) for page in pages.listed("person")]
+    with pages.one_read():
+        left_out = left_out_pages()
+        if not left_out:
+            return text
+        stored = active_history(database, session_id)
+        history = [entry.message for entry in stored]
+        user = max((n for n, m in enumerate(history) if m.role == "user"), default=-1)
+        if user == -1:
+            return text
+        instruction = history[user].content
+        context = history[user].api_content or instruction
+        people = [_person(page) for page in pages.listed("person")]
     first_names = Counter(p.name.split()[0].casefold() for p in people if p.name)
     directed = {
         person.path
@@ -105,14 +109,18 @@ def filter_draft(
         looked_up = person.path in looked_up_paths and not explicit
         if not addressed and (question or not (mentioned or looked_up)):
             continue
-        said = as_you(held.why, on_a_page=True).rstrip(".") if held.why else ""
-        why = f" {said[:1].upper()}{said[1:]}." if said else ""
-        refused = f"{held.name} is left out of every draft.{why} Atlas won't draft to them."
-        if held.user_can_lift:
-            first = held.name.split()[0]
-            refused += f" You can change it by telling Atlas to write to {first} again."
-        return refused
+        return _refusal(held)
     return text
+
+
+def _refusal(held: LeftOut) -> str:
+    said = as_you(held.why, on_a_page=True).rstrip(".") if held.why else ""
+    why = f" {said[:1].upper()}{said[1:]}." if said else ""
+    refused = f"{held.name} is left out of every draft.{why} Atlas won't draft to them."
+    if held.user_can_lift:
+        first = held.name.split()[0]
+        refused += f" You can change it by telling Atlas to write to {first} again."
+    return refused
 
 
 def _person(page: IndexedPage) -> _Person:

@@ -35,7 +35,9 @@ PCM16_BYTES_A_SECOND = 32_000
 log = logging.getLogger(__name__)
 
 
-def from_config(model: str | None = None) -> "DeepgramStt":
+def from_config(
+    model: str | None = None, vocabulary: UserVocabulary | None = None
+) -> "DeepgramStt":
     """Deepgram as config/models.yaml, the user's `voice:` settings and the key file set it,
     listening for the user's own names too (`vocabulary.UserVocabulary`)."""
     settings = config.speech_to_text()
@@ -44,7 +46,7 @@ def from_config(model: str | None = None) -> "DeepgramStt":
         model=model or settings.model,
         language=settings.language,
         keyterms=settings.keyterms,
-        vocabulary=UserVocabulary(),
+        vocabulary=UserVocabulary() if vocabulary is None else vocabulary,
     )
 
 
@@ -108,6 +110,8 @@ class DeepgramStt:
                 f"{self._url}?{self._query(keyterms)}",
                 additional_headers={"Authorization": f"Token {self._api_key}"},
                 open_timeout=self._open_timeout,
+                close_timeout=0.5,
+                compression=None,
             )
         except InvalidStatus as refused:
             if refused.response.status_code in (401, 403):
@@ -189,6 +193,7 @@ class DeepgramStream:
         self._audio_bytes = 0
         self._attempted_audio_bytes = 0
         self._finishing = False
+        self._flushed = False
         self._problem: str | None = None
         self._logged = False
         self._finals: list[str] = []
@@ -214,8 +219,8 @@ class DeepgramStream:
         finally:
             await self.close()
         text = self._text()
-        failed = (
-            self._problem is not None or self._connection.close_code != CloseCode.NORMAL_CLOSURE
+        failed = self._problem is not None or (
+            not self._flushed and self._connection.close_code != CloseCode.NORMAL_CLOSURE
         )
         if failed and self._attempted_audio_bytes > 0 and not text:
             raise SpeechToTextUnavailable(self._problem or f"closed {self._connection.close_code}")
@@ -233,7 +238,9 @@ class DeepgramStream:
             self._problem = f"error {type(error).__name__}"
             await self._connection.close()
         # The socket closed on its own: a finished take's end, or Deepgram hanging up on it.
-        self._ended()
+        # When Metadata already flushed the take, finish()'s close() logs once closed.
+        if not self._flushed:
+            self._ended()
 
     def _ended(self, *, dropped: bool = False) -> None:
         if self._logged:
@@ -243,10 +250,15 @@ class DeepgramStream:
         reason = self._connection.close_reason
         if dropped:
             closed = f"{code}, dropped by Atlas before it finished"
+        elif self._flushed and code is None:
+            closed = "flushed"
         else:
             closed = f"{code} ({reason})" if reason else f"{code}"
         if self._problem:
             closed = f"{closed}, {self._problem}"
+        failed = self._problem is not None or (
+            not self._flushed and code != CloseCode.NORMAL_CLOSURE
+        )
         log_listened(
             Listened(
                 "Deepgram",
@@ -256,7 +268,7 @@ class DeepgramStream:
                 self._audio_bytes,
                 time.monotonic() - self._began,  # real clock: measures how long a take lasted
                 closed,
-                self._problem is not None or code != CloseCode.NORMAL_CLOSURE,
+                failed,
                 len(self._text().split()),
                 sent=True,
             )
@@ -265,19 +277,26 @@ class DeepgramStream:
     async def _read_results(self) -> None:
         async for message in self._connection:
             frame: dict[str, Any] = json.loads(message)
-            if frame.get("type") != "Results":
+            frame_type = frame.get("type")
+            if frame_type == "Metadata" and self._finishing:
+                self._flushed = True
+                return
+            if frame_type != "Results":
                 continue
             transcript = str(frame["channel"]["alternatives"][0]["transcript"]).strip()
+            had_interim = bool(self._interim)
             if not frame.get("is_final"):
                 self._interim = transcript
             else:
                 self._finals += [transcript] if transcript else []
                 self._interim = ""
-            if self._on_partial and transcript:
+            if self._on_partial and not self._finishing and (transcript or had_interim):
                 await self._on_partial(self._text())
 
     async def close(self) -> None:
         dropped = not self._reader.done() and not self._finishing
         self._reader.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await self._reader
         await self._connection.close()
         self._ended(dropped=dropped)
