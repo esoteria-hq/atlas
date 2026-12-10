@@ -271,6 +271,29 @@ describe("Apps on this computer", () => {
     expect(clicked.message).not.toContain("field");
     expect(clicked.message).toContain("look before trying again");
   });
+
+  it("refuses Linux session errors (Wayland, AT-SPI2, missing display) in Linux-appropriate words", async () => {
+    let failure = "wayland_unsupported";
+    const { helper } = aHelper(() => ({ ok: false, error: failure }));
+    const answer = answerer(() => ["mac_apps"], macApps(helper));
+
+    const wayland = await refusedWith(answer(CLICK));
+    failure = "atspi_unavailable";
+    const atspi = await refusedWith(answer(CLICK));
+    failure = "display_unavailable";
+    const display = await refusedWith(answer(CLICK));
+
+    expect([wayland.code, atspi.code, display.code]).toEqual([
+      "off_limits",
+      "accessibility_denied",
+      "failed",
+    ]);
+    expect(wayland.message).toContain("Wayland");
+    expect(atspi.message).toContain("AT-SPI2");
+    expect(display.message).toContain("DISPLAY");
+    for (const refused of [wayland, atspi, display])
+      expect(refused.message).not.toContain("System Settings");
+  });
 });
 
 function appCommandErrors(): string[] {

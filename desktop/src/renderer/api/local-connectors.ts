@@ -147,9 +147,22 @@ const ON_WINDOWS: Partial<Record<MacConnector, { what: string; does: string }>> 
   },
 };
 
-/** What a tile says on Linux, where Commands is the one app here. */
-const ON_LINUX: Partial<Record<MacConnector, { what: string; does: string }>> = {
+/** What a tile says on Linux, where Commands and Apps run on this computer. */
+const ON_LINUX: Partial<
+  Record<
+    MacConnector,
+    { what: string; does: string; needs?: string; refused?: string; reopens?: boolean }
+  >
+> = {
   mac_commands: commandsAsYou("this computer"),
+  mac_apps: {
+    what: "Any app on this computer, in the background",
+    does: "When you ask in a chat, Atlas works in an app on this computer for you, such as LibreOffice, Files or a browser, in the background: it doesn't take your screen or move your cursor. It stops and asks you before it deletes anything, messages anyone, pays, installs software or changes a setting, and it never types a password.",
+    needs:
+      "Atlas needs an X11 session with desktop accessibility (AT-SPI2) running to drive apps on this computer.",
+    refused: "needs X11 and desktop accessibility (AT-SPI2)",
+    reopens: false,
+  },
 };
 
 /** What a public research source reads, where Atlas has words for it. */

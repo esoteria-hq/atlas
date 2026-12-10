@@ -361,18 +361,45 @@ describe("the apps on this Mac", () => {
     expect(ports.switched).toHaveBeenCalledTimes(2);
   });
 
-  it("Linux has Commands, with no permission to grant", async () => {
-    const { ports, opened } = mac();
+  it("Linux has Commands and Apps, probing helper availability without opening macOS settings", async () => {
+    const { ports, opened } = mac("allowed", "allowed", "allowed");
     const linux = createMacConnectors({ ...ports, platform: "linux" });
 
     expect(await linux.read()).toEqual([
       { connector: "mac_commands", on: false, needsPermission: false },
+      { connector: "mac_apps", on: false, needsPermission: false },
     ]);
-    expect(await linux.switchOn("mac_commands")).toEqual([
-      { connector: "mac_commands", on: true, needsPermission: false },
-    ]);
+    expect(
+      (await linux.switchOn("mac_commands")).find((s) => s.connector === "mac_commands"),
+    ).toEqual({ connector: "mac_commands", on: true, needsPermission: false });
+    expect((await linux.switchOn("mac_apps")).find((s) => s.connector === "mac_apps")).toEqual({
+      connector: "mac_apps",
+      on: true,
+      needsPermission: false,
+    });
     expect(ports.fullDiskAccess).not.toHaveBeenCalled();
+    expect(ports.appsAccess).toHaveBeenCalled();
     expect(opened).toEqual([]);
+  });
+
+  it("on Linux, Apps marks needsPermission when X11/AT-SPI2 is unavailable and opens no macOS URL", async () => {
+    const { ports, opened } = mac("allowed", "allowed", "needs_permission");
+    const linux = createMacConnectors({ ...ports, platform: "linux" });
+
+    expect((await linux.switchOn("mac_apps")).find((s) => s.connector === "mac_apps")).toEqual({
+      connector: "mac_apps",
+      on: true,
+      needsPermission: true,
+    });
+    await linux.openSettings("mac_apps");
+    expect(opened).toEqual([]);
+
+    vi.mocked(ports.appsAccess).mockResolvedValue("allowed");
+    expect((await linux.read()).find((s) => s.connector === "mac_apps")).toEqual({
+      connector: "mac_apps",
+      on: true,
+      needsPermission: false,
+    });
   });
 
   it("Windows has Commands and Apps, with no permission to grant", async () => {

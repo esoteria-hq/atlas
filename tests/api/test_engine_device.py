@@ -452,3 +452,20 @@ def test_a_self_hosted_linux_engine_beside_a_mac_with_apps_alone_recognizes_the_
     engine.tick(1)
 
     assert files_computer.apps_computer() == "computer"
+
+
+def test_a_linux_desktop_app_sets_apps_computer_to_computer_without_glances(
+    devices: Devices, home: Path
+) -> None:
+    engine = EngineDevice(devices, platform="linux", home=home, name="atlas-box", kernel="6.8.0")
+    engine.tick(0)
+    assert files_computer.apps_computer() is None
+
+    devices.attach(
+        "linux-1", name="Workstation", platform="linux", connectors=["mac_apps"], line=_MacApp()
+    )
+    engine.tick(1)
+
+    assert files_computer.apps_computer() == "computer"
+    assert not files_computer.on_a_mac()
+    assert not files_computer.an_app_records_glances()

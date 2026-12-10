@@ -38,7 +38,9 @@ OLD = {
 APPS = tuple(OLD)
 
 
-@pytest.mark.parametrize(("platform", "computer"), [("macos", "Mac"), ("windows", "PC")])
+@pytest.mark.parametrize(
+    ("platform", "computer"), [("macos", "Mac"), ("windows", "PC"), ("linux", "computer")]
+)
 def test_the_subagent_beside_a_mac_or_a_pc_is_given_the_apps_tools_by_their_computer_names(
     platform: str, computer: str
 ) -> None:
@@ -46,6 +48,7 @@ def test_the_subagent_beside_a_mac_or_a_pc_is_given_the_apps_tools_by_their_comp
         "linux",
         beside_a_mac=platform == "macos",
         beside_a_windows_app=platform == "windows",
+        beside_a_linux_app=platform == "linux",
     )
     with closing(connect()) as database:
         devices.seen(

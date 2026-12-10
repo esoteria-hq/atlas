@@ -325,14 +325,14 @@ class Delegations:
             )
         if files_computer.apps_computer() is None:
             return (
-                "Apps isn't available here: it works only through the Atlas app on a Mac or a"
-                " Windows PC, and the user has neither."
+                "Apps isn't available here: it works only through the Atlas app on a Mac, a"
+                " Windows PC or a Linux computer, and the user has none."
             )
         if not switched_on_somewhere(context, USERS_APPS):
             return (
                 "Apps isn't switched on for any of the user's computers Atlas can reach now. "
-                f"They can switch it on in Atlas on their Mac or PC ({mac_app_tile('Apps')}), "
-                "with Atlas running there."
+                "They can switch it on in Atlas on their Mac, PC or Linux computer "
+                f"({mac_app_tile('Apps')}), with Atlas running there."
             )
         return None
 

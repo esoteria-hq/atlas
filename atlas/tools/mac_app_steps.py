@@ -4,7 +4,7 @@ tool's old name (`atlas.tool_names`) is read as its tool now. Apart from `mac_ap
 Review gate reads it without the device line."""
 
 import json
-from typing import cast
+from typing import Literal, cast
 
 from atlas.store import devices as stored_devices
 from atlas.tool_names import current_name, old_names
@@ -76,10 +76,10 @@ def pinned(context: ToolContext) -> str | None:
     )
 
 
-def on_a_pc(context: ToolContext) -> bool:
-    """Whether the task's app calls go to a Windows PC."""
+def device_platform(context: ToolContext) -> Literal["macos", "windows", "linux"]:
+    """The platform of the computer the task's app calls go to; macos when none is pinned."""
     device_id = pinned(context)
-    return any(
-        device.id == device_id and device.platform == "windows"
-        for device in stored_devices.listed(context.database)
-    )
+    for device in stored_devices.listed(context.database):
+        if device.id == device_id and device.platform in ("macos", "windows", "linux"):
+            return device.platform
+    return "macos"

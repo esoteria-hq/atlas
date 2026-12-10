@@ -51,15 +51,20 @@ def test_a_mac_package_without_its_helper_fails(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("platform", ["darwin", "win32", "linux"])
 def test_a_package_that_runs_as_node_fails(tmp_path: Path, platform: str) -> None:
-    app = packaged(tmp_path, runs_as_node=True, platform=platform, helper=platform != "linux")
+    app = packaged(tmp_path, runs_as_node=True, platform=platform, helper=True)
     with pytest.raises(ValueError, match="runs as Node"):
         verify(app, "0.5.0", COMMIT)
 
 
-def test_a_linux_package_has_no_helper_to_carry(tmp_path: Path) -> None:
-    verify(packaged(tmp_path, platform="linux", helper=False), "0.5.0", COMMIT)
+def test_a_linux_package_with_its_helper_passes(tmp_path: Path) -> None:
+    verify(packaged(tmp_path, platform="linux", helper=True), "0.5.0", COMMIT)
+
+
+def test_a_linux_package_without_its_helper_fails(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="does not match"):
+        verify(packaged(tmp_path, platform="linux", helper=False), "0.5.0", COMMIT)
 
 
 def test_a_linux_package_of_another_commit_fails(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="does not match"):
-        verify(packaged(tmp_path, platform="linux", helper=False, build="d" * 40), "0.5.0", COMMIT)
+        verify(packaged(tmp_path, platform="linux", helper=True, build="d" * 40), "0.5.0", COMMIT)

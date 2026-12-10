@@ -75,6 +75,36 @@ describe("an app permission card", () => {
     expect(within(card()).queryByRole("button", { name: "Not now" })).toBeNull();
   });
 
+  it("asks to use a Linux app on your computer with Allow, Always allow, and Don't allow", async () => {
+    const engine = new FakeEngine();
+    const { user } = await openMainWindow({ engine, platform: "linux" });
+    await user.type(messageBox(), "Check my LibreOffice Calc sheet{Enter}");
+    const run = await engine.nextRun();
+    const linuxCard: ApprovalCard = {
+      ...structuredClone(ASKING),
+      id: "card-calc",
+      session_id: run.sessionId,
+      account: "Your computer",
+      summary: "Atlas can see LibreOffice Calc and click and type in it",
+      heading: "Let Atlas use LibreOffice Calc on your computer?",
+      mac_app: { app: "LibreOffice Calc" },
+    };
+    await engineDoes(() => {
+      run.proposeCard("call-linux", linuxCard);
+      run.complete("");
+    });
+
+    const region = await screen.findByRole("region", { name: cardOf(linuxCard.summary) });
+    expect(within(region).getByRole("heading")).toHaveTextContent(
+      "Let Atlas use LibreOffice Calc on your computer?",
+    );
+    expect(region).toHaveTextContent(/^Your computer/);
+    const keys = within(region)
+      .getAllByRole("button")
+      .map((key) => key.textContent);
+    expect(keys.slice(-3)).toEqual(["Don't allow", "Always allow", "Allow"]);
+  });
+
   it.each([
     ["Allow", "approve"],
     ["Always allow", "always_allow"],

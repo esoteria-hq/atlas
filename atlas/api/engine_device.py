@@ -53,6 +53,7 @@ class EngineDevice:
                 beside_a_mac_app=a_mac,
                 beside_a_windows_app=_a_windows_app(self._devices.database),
                 linux_commands=_a_linux_app_with_commands(self._devices.database),
+                beside_a_linux_app=_a_linux_app(self._devices.database),
             )
             return
         home = self._home or local_folders.home()
@@ -90,6 +91,7 @@ class EngineDevice:
             beside_a_mac_app=_a_mac_app(database),
             beside_a_windows_app=_a_windows_app(database),
             linux_commands=_a_linux_app_with_commands(database),
+            beside_a_linux_app=_a_linux_app(database),
         )
 
 
@@ -110,6 +112,13 @@ def _a_linux_app_with_commands(database: sqlite3.Connection) -> bool:
     return any(
         device.platform == "linux" and device.id != ENGINE_DEVICE_ID
         for device in stored.with_connector(database, "mac_commands")
+    )
+
+
+def _a_linux_app(database: sqlite3.Connection) -> bool:
+    return any(
+        device.platform == "linux" and device.id != ENGINE_DEVICE_ID
+        for device in stored.listed(database)
     )
 
 

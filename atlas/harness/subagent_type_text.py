@@ -96,8 +96,9 @@ COMPUTER_USE = (
 
 USER_COMPUTER_USE = (
     "## The user's computer\n"
-    "Your app tools drive apps on the user's own computer, a Mac or a Windows PC, through "
-    "Atlas running there, not your cloud computer. These are their instructions:\n"
+    "Your app tools drive apps on the user's own computer, a Mac, a Windows PC, or a Linux "
+    "computer, through Atlas running there, not your cloud computer. These are their "
+    "instructions:\n"
     "Screenshots use a fixed 1280×800 canvas. Coordinates are pixels in the most recent picture of "
     "the window, with (0, 0) at the top-left; x grows rightward and y grows downward. Valid "
     "coordinates are x=0..1279 and y=0..799.\n"

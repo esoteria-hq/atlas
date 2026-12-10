@@ -193,3 +193,23 @@ def test_beside_a_linux_app_nothing_of_coding_jobs_says_a_mac(
 
     assert {where: hits for where, hits in said.items() if hits} == {}
     assert '("do it on my computer":' in coding["description"]
+
+
+def test_beside_a_linux_app_with_apps_on_chat_prompt_and_tools_say_no_mac() -> None:
+    files_computer.engine_reads_on("linux", beside_a_linux_app=True)
+    with closing(connect()) as database:
+        _engine_device(database)
+        devices.seen(
+            database,
+            "linux-1",
+            name="framework",
+            platform="linux",
+            connectors=["mac_apps"],
+            now=0,
+        )
+        prompt, _ = prompt_of(database, "linux-apps", trigger="chat", toolset="chat")
+        session = database.execute("SELECT id FROM sessions").fetchone()[0]
+        tools = frozen_tools(database, session)
+
+    said = {"prompt": _said(prompt)} | {tool["name"]: _said(json.dumps(tool)) for tool in tools}
+    assert {where: hits for where, hits in said.items() if hits} == {}

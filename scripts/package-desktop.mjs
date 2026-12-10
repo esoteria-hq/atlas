@@ -21,8 +21,8 @@ const smoke = process.argv.includes("--smoke");
 // for Apple chip and Intel alike; each Windows and Linux chip gets its own), how its
 // release is code-signed from the settings given, its installer's files and its native helper. A Mac
 // release is always signed; Windows is signed once its signing settings are given
-// (windows-release.mjs), unsigned until then. Linux has no code signature and no helper yet
-// (desktop/native/contract.md), so its app runs without Dictate's and Compose's keys.
+// (windows-release.mjs), unsigned until then. Linux has no code signature, and carries its X11 +
+// AT-SPI2 helper (desktop/native/linux/) for driving desktop apps.
 const BUILDS = {
   darwin: {
     chips: ["arm64", "x64"], arch: () => "universal", builder: Platform.MAC, installer: ["install.sh", "install-unix"],
@@ -37,7 +37,10 @@ const BUILDS = {
     chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.WINDOWS, installer: ["install.ps1", "install-windows"], sign: windowsSigning, buildsOtherChips: true,
     helper: { make: (chip) => execFileSync("dotnet", ["publish", join(desktop, "native/windows"), "-c", "Release", "-r", `win-${chip}`, "--self-contained", "true", "-p:PublishSingleFile=true", "-o", join(desktop, "native/windows/bin/publish")], { stdio: "inherit" }), path: join(desktop, "native/windows/bin/publish/atlas-helper.exe"), to: "atlas-helper.exe" },
   },
-  linux: { chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: ["install.sh", "install-unix"], sign: () => ({ signed: false }), helper: null },
+  linux: {
+    chips: ["x64", "arm64"], arch: (chip) => chip, builder: Platform.LINUX, installer: ["install.sh", "install-unix"], sign: () => ({ signed: false }),
+    helper: { make: () => execFileSync(join(desktop, "native/linux/build.sh"), { stdio: ["ignore", "ignore", "inherit"] }), path: join(desktop, "native/linux/atlas-helper"), to: "atlas-helper" },
+  },
 };
 const made = BUILDS[platform];
 if (!made?.chips.includes(process.arch)) throw new Error("Build on a Mac, on an x64 or arm64 PC, or on x64 or arm64 Linux.");

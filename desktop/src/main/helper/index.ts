@@ -11,9 +11,13 @@ import { helperEnvironment } from "./unpacking";
 export function helperPath(): string {
   const binary = process.platform === "win32" ? "atlas-helper.exe" : "atlas-helper";
   if (app.isPackaged) return join(process.resourcesPath, binary);
-  return process.platform === "win32"
-    ? join(app.getAppPath(), "native", "windows", "bin", "publish", binary)
-    : join(app.getAppPath(), "native", "mac", ".build", "debug", binary);
+  if (process.platform === "win32") {
+    return join(app.getAppPath(), "native", "windows", "bin", "publish", binary);
+  }
+  if (process.platform === "linux") {
+    return join(app.getAppPath(), "native", "linux", binary);
+  }
+  return join(app.getAppPath(), "native", "mac", ".build", "debug", binary);
 }
 
 /** Windows' helper speaks physical pixels; a Mac's speaks Electron's points already. */
@@ -35,8 +39,6 @@ export function startHelper(
   ports: Pick<HelperClientOptions, "onKeyEvent" | "onFocusEvent" | "onInterrupted">,
 ): HelperClient {
   const client = new HelperClient({
-    // Linux ships no native atlas-helper; skip spawning unless a verify stand-in is configured.
-    unavailable: process.platform === "linux" && !verifyHelper(),
     // The Windows helper is a console program: unhidden, it opens a console window Narrator
     // focuses.
     spawn: () =>
