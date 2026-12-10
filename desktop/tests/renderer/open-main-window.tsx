@@ -143,16 +143,11 @@ export async function openMainWindow(options: MainWindowOptions = {}) {
    * The user says these words with the Compose key over the window: what the window answers they
    * did.
    */
-  const say = async (
-    words: string,
-    dropped?: () => boolean,
-    confirm = true,
-  ): Promise<HeardOutcome> => {
+  const say = async (words: string, dropped?: () => boolean): Promise<HeardOutcome> => {
     let outcome: HeardOutcome = { kind: "unhandled" };
     await act(async () => {
       outcome = await compose.say(words, {
         ...(dropped !== undefined ? { dropped } : {}),
-        confirm,
       });
     });
     return outcome;

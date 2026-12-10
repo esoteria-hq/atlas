@@ -30,6 +30,12 @@ _WORK_SO_FAR = (
     "by its session. When what one of them found, drafted or left matters, open it with "
     "ReadTranscript before you redo that work."
 )
+_ENVIRONMENT_PROBLEM = (
+    "ReportEnvironmentProblem",
+    "When a tool, connector, or environment step is genuinely broken (not a normal empty result "
+    "or something the user must reconnect), record it once with ReportEnvironmentProblem so "
+    "developers see it, then finish what you can.",
+)
 
 
 def _lines(
@@ -89,6 +95,7 @@ def routine_run(names: Collection[str]) -> str:
                 "Change only this routine and the follow-ups its runs set up; leave every other "
                 "routine alone.",
             ),
+            _ENVIRONMENT_PROBLEM,
         ],
         names,
     )
@@ -127,6 +134,7 @@ def open_item_check(names: Collection[str]) -> str:
                 "PublishResultCard's stuck_reason with the one fix. The parent asks them only "
                 "when it is worth their time, and lets the item's work go otherwise.",
             ),
+            _ENVIRONMENT_PROBLEM,
         ],
         names,
     )
@@ -176,6 +184,7 @@ def brief_run(names: Collection[str]) -> str:
                 "earlier assistant messages are not included. Atlas puts its card in front of the "
                 "user.",
             ),
+            _ENVIRONMENT_PROBLEM,
         ],
         names,
     )
@@ -205,6 +214,7 @@ def wake_up(names: Collection[str]) -> str:
                 "Stay quiet by default: no acknowledgements, progress narration or unsolicited "
                 "offers.",
             ),
+            _ENVIRONMENT_PROBLEM,
         ],
         names,
     )
@@ -239,6 +249,7 @@ def financial_run(names: Collection[str]) -> str:
                 "End by recording your assessment with SubmitFinancialFindings; a final message "
                 "without it is not saved as a result.",
             ),
+            _ENVIRONMENT_PROBLEM,
         ],
         names,
     )

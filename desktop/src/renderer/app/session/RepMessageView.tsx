@@ -16,6 +16,7 @@ import { cn } from "../../lib/utils";
 import { useFilesApi } from "../../api/published-files";
 import { PictureViewer, type ViewedPicture, usePicture } from "../files/PictureViewer";
 import { isPictureNamed, viewedPicture } from "../files/viewed-pictures";
+import { SentCard } from "./AttachedCardView";
 import { Bubble, ReactionPill } from "./bubble";
 import { drawsPicture, sizeOf } from "../../lib/extras-words";
 import { MessageEditor } from "./MessageEditor";
@@ -63,6 +64,7 @@ export function RepMessageView({
       className="group/you flex max-w-[90%] flex-col items-end self-end"
     >
       <div className="flex min-w-0 flex-col items-end gap-1.5">
+        {message.card && <SentCard card={message.card} />}
         <SentFiles files={message.files} />
         <div
           className={cn(

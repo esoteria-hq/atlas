@@ -2,7 +2,12 @@
 // once.
 import { cancelQuestionAnswers } from "./question-answers";
 import { toast } from "../components/toast";
-import type { CanvasSelection, OnScreen, SessionCreateParams } from "../../contract/generated";
+import type {
+  AttachedCard,
+  CanvasSelection,
+  OnScreen,
+  SessionCreateParams,
+} from "../../contract/generated";
 import { answerOf, type EngineClient, EngineError, NotSentError, reason } from "../api";
 import { type MessageFile, type SentFiles, sendFiles } from "./chat-files";
 import { isGone, type OpenSession } from "./chat-session";
@@ -26,6 +31,8 @@ interface SendContext {
   turns: Turns;
   /** The user's message was accepted: which session is newest may have changed. */
   onActivity?: () => void;
+  /** A message attached to a result card landed: the card now links to this chat. */
+  onCardLinked?: () => void;
   /** A correction Atlas will never read (refused, or it never reached Atlas): its words, to put
    * back in the session's message box. */
   onUnread?: (sessionId: string, text: string) => void;
@@ -39,6 +46,8 @@ export interface SentWith {
   onScreen?: OnScreen;
   /** The part of a Canvas the user picked, which the message is about. */
   selection?: CanvasSelection;
+  /** The result card attached to this message (Ask Atlas on a card). */
+  card?: AttachedCard | null;
 }
 
 type About = Pick<SentWith, "onScreen" | "selection">;
@@ -163,7 +172,7 @@ export function createSending(given: SendContext) {
   const { engine, transcript, turns } = context;
   const { $chat } = transcript;
   return {
-    send(text: string, { files = [], ...about }: SentWith = {}): boolean {
+    send(text: string, { files = [], card = null, ...about }: SentWith = {}): boolean {
       const prompt = text.trim();
       const hasContent = Boolean(prompt) || files.length > 0;
       const state = $chat.get();
@@ -176,9 +185,10 @@ export function createSending(given: SendContext) {
       }
       if (!hasContent || !canSend(state)) return false;
       const giveBack = state.sessionId ? turns.sent(state.sessionId) : undefined;
-      const message = transcript.newRepMessage(prompt, files);
+      const message = transcript.newRepMessage(prompt, files, card);
       transcript.update(({ messages }) => ({
         messages: [...messages, message, transcript.newReply()],
+        attachedCard: null,
       }));
       void submit(context, message, { ...about, ...(giveBack ? { giveBack } : {}) });
       return true;
@@ -215,7 +225,7 @@ export function createSending(given: SendContext) {
 }
 
 async function submit(
-  { engine, transcript, session, onActivity, newChat }: Sending,
+  { engine, transcript, session, onActivity, onCardLinked, newChat }: Sending,
   message: RepMessage,
   {
     replacement,
@@ -249,6 +259,7 @@ async function submit(
       ...truncate,
       ...(onScreen && { on_screen: onScreen }),
       ...(selection && { canvas_selection: selection }),
+      ...(message.card && { execution_id: message.card.execution_id }),
     };
     const message_id = answerOf(
       await engine.command("send a message", sent, (key) =>
@@ -263,6 +274,7 @@ async function submit(
       ),
     }));
     onActivity?.();
+    if (message.card) onCardLinked?.();
   } catch (error) {
     if (error instanceof StoppedOpening) {
       transcript.endReply("interrupted", null);
@@ -362,7 +374,7 @@ function replace(context: Sending, at: number, text: string): boolean {
   if (replaced?.role !== "rep" || replaced.messageId === null) return false;
   cancelQuestionAnswers(context.engine, state.sessionId);
   const giveBack = context.turns.sent(state.sessionId);
-  const message = transcript.newRepMessage(text, replaced.files);
+  const message = transcript.newRepMessage(text, replaced.files, replaced.card ?? null);
   const before = state.messages;
   transcript.update(() => ({
     messages: [...before.slice(0, at), message, transcript.newReply()],

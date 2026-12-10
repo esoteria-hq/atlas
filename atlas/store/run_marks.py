@@ -13,6 +13,7 @@ type Flag = Literal[
 
 THUMBS = "thumbs"
 TEST_SET = "test_set"
+ENVIRONMENT_PROBLEM = "environment_problem"
 
 
 def mark(

@@ -14,9 +14,9 @@ import { areaOfAct, areaOfConnector, areaOfSuggestion, needsIn } from "./area-of
 import { type AreaMoney, areaMoney } from "./area-money";
 import { useEveryAreaStarts } from "./area-starts";
 import {
-  AREAS,
   type AreaId,
   areaById,
+  BUSINESS,
   type ListedStarter,
   type Starter,
   startersFor,
@@ -86,7 +86,7 @@ function useAreaReads(): { reads: Omit<AreaReads, "summary">; counted: boolean }
   const trail = useTrail();
   const suggestions = useRoutineSuggestions().data ?? [];
   const skills = useSkills().data ?? [];
-  const startsOf = useEveryAreaStarts(AREAS);
+  const startsOf = useEveryAreaStarts(BUSINESS);
   const now = useNow(60_000);
   return {
     reads: {

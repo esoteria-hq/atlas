@@ -263,14 +263,24 @@ export function withPipeline(
 
 const folded = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Matched by the built-in they turn on, else by name; newest first; unmatched draw nothing. */
-export function routinesOf(added: readonly AddedHere[], routines: readonly Routine[]): Routine[] {
+/** Routines placed in `areaId`: first those matched by an added-here record (by the built-in it
+ * turns on, else by name, newest first), then any routine the engine filed under `areaId`. */
+export function routinesOf(
+  added: readonly AddedHere[],
+  routines: readonly Routine[],
+  areaId?: AreaId,
+): Routine[] {
   const placed: Routine[] = [];
   for (const record of added) {
     const routine = routines.find((r) =>
       record.turnsOn ? r.id === record.turnsOn : folded(r.name) === folded(record.name),
     );
     if (routine && !placed.includes(routine)) placed.push(routine);
+  }
+  if (areaId) {
+    for (const routine of routines) {
+      if (routine.display?.area === areaId && !placed.includes(routine)) placed.push(routine);
+    }
   }
   return placed;
 }
@@ -331,7 +341,9 @@ export function boardShelves(reads: BoardReads): BoardShelves {
         : [],
     open: holds("open") && reads.open ? reads.open.items : [],
     vendors: holds("vendors") ? vendorsOf(reads.pages) : [],
-    routines: holds("routines") ? routinesOf(reads.added ?? [], reads.routines ?? []) : [],
+    routines: holds("routines")
+      ? routinesOf(reads.added ?? [], reads.routines ?? [], reads.area.id)
+      : [],
   };
 }
 

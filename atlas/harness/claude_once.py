@@ -54,7 +54,14 @@ async def reply(
     limits = Limits.of(config.execution_policy(), quiet_thinking=True)
     try:
         async with claude_turns.open_session(
-            _options(instructions, schema, claude, sign_in, chosen_model=chosen_model)
+            _options(
+                instructions,
+                schema,
+                claude,
+                sign_in,
+                effort=request.effort,
+                chosen_model=chosen_model,
+            )
         ) as client:
             await client.query(one_shot(cast(list[JsonObject], body["input"])))
             stream = client.receive_response().__aiter__()
@@ -150,6 +157,7 @@ def _options(
     claude: Path,
     sign_in: ClaudeSignIn,
     *,
+    effort: config.Effort,
     chosen_model: str | None = None,
 ) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
@@ -159,6 +167,7 @@ def _options(
         strict_mcp_config=True,
         setting_sources=[],
         max_turns=1 if schema is None else 2,
+        effort=claude_turns.claude_effort(effort),
         output_format=None if schema is None else {"type": "json_schema", "schema": schema},
         env=claude_subscription.environment(sign_in),
         extra_args={"no-session-persistence": None},

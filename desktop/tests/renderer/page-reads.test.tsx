@@ -129,9 +129,7 @@ describe("reading pages before they open", () => {
     await waitFor(() =>
       expect(new Set(asks("can.list"))).toEqual(
         new Set(
-          ["make", "sales", "marketing", "finance", "operations"].map((area) =>
-            JSON.stringify({ area }),
-          ),
+          ["sales", "marketing", "finance", "operations"].map((area) => JSON.stringify({ area })),
         ),
       ),
     );

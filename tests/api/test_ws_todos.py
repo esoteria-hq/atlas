@@ -478,7 +478,7 @@ def test_corrections_keep_saved_completed_progress_and_reconcile_remaining_items
     hold.wait_reached()
     answer = correct_while_held(rpc, session, "Actually, draft only; do not send", hold, handed)
     rpc.events_until_complete()
-    assert answer["status"] == "steered"
+    assert answer["status"] == "redirected"
     task = rpc.call("task.list", {"session_id": session})["tasks"][0]
     assert [(item["id"], item["status"]) for item in task["todos"]["items"]] == [
         ("read", "completed"),

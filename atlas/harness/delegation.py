@@ -254,7 +254,7 @@ class Delegations:
         previous = tasks.delegated(self.database, key)
         if previous:
             return json.dumps(self._view(parent, previous))
-        if len(children) >= policy.children_per_task:
+        if resumed is None and _child_sessions(children) >= policy.children_per_task:
             return tool_error("This task has reached its child limit; use existing child results.")
         queued = task_counts.ready(self.database)
         if queued >= policy.queued_tasks:
@@ -499,6 +499,10 @@ def _held_by_the_user(held: list[str]) -> str:
         "stopped: only the user ends that, with Hand back, Skip or I'm done on its card. If they "
         f"asked to stop, tell them to press Skip there. {_REVIVED}"
     )
+
+
+def _child_sessions(children: list[tasks.Task]) -> int:
+    return len({child.session_id for child in children})
 
 
 def _started(

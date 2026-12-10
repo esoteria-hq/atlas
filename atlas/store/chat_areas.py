@@ -4,7 +4,7 @@ the chat holds, a Subagent's work as its chat's."""
 
 import sqlite3
 from collections.abc import Iterable
-from typing import cast
+from typing import Literal, cast
 
 from atlas.store.chat_lifecycles import WORK_AREAS
 from atlas.store.db import transaction
@@ -54,6 +54,22 @@ def place(connection: sqlite3.Connection, session_id: str, area: WorkArea | None
             sources=("unset",),
             sets={"area_from": "atlas"},
         )
+
+
+def choose(
+    connection: sqlite3.Connection, session_id: str, area: WorkArea | None
+) -> WorkArea | None:
+    """Move `session_id`'s root chat to the user's chosen `area` (or clear it when None)."""
+    target = area if area is not None else "unset"
+    chosen_from = "user" if area is not None else None
+    with transaction(connection):
+        WORK_AREAS.move(
+            connection,
+            _chat_of(connection, session_id),
+            target,
+            sets={"area_from": chosen_from},
+        )
+    return area
 
 
 def chosen_area(connection: sqlite3.Connection, session_id: str) -> WorkArea | None:
@@ -108,3 +124,19 @@ def starters_last_used(connection: sqlite3.Connection) -> dict[str, float]:
 def area_of(connection: sqlite3.Connection, session_id: str | None) -> WorkArea | None:
     """`session_id`'s work area (`areas`), None for none."""
     return areas(connection, [session_id]).get(session_id) if session_id else None
+
+
+def placement(
+    connection: sqlite3.Connection, session_id: str | None
+) -> tuple[WorkArea, Literal["user", "atlas"] | None] | None:
+    """The work area and who chose it for `session_id`'s root chat; None when untagged."""
+    if not session_id:
+        return None
+    row = connection.execute(
+        "SELECT area, area_from FROM sessions WHERE id = ? AND area IS NOT NULL",
+        (_chat_of(connection, session_id),),
+    ).fetchone()
+    if row is None:
+        return None
+    chosen = cast(Literal["user", "atlas"] | None, row[1])
+    return cast(WorkArea, row[0]), chosen

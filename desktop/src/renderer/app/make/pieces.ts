@@ -105,6 +105,35 @@ export function filtersFor(pieces: readonly Piece[]): readonly { key: Filter; la
 export const filtered = (pieces: readonly Piece[], filter: Filter): Piece[] =>
   filter === "all" ? [...pieces] : pieces.filter((piece) => piece.kind === filter);
 
+export type AreaFilter = "all" | NonNullable<ArtifactView["area"]>;
+
+const AREA_FILTER_ORDER: readonly AreaFilter[] = [
+  "all",
+  "sales",
+  "marketing",
+  "finance",
+  "operations",
+  "make",
+];
+
+const areaOfPiece = (piece: Piece): NonNullable<ArtifactView["area"]> | null =>
+  piece.versions[0]?.area ?? null;
+
+export function areaFiltersFor(pieces: readonly Piece[]): readonly AreaFilter[] {
+  const areas = new Set<NonNullable<ArtifactView["area"]>>();
+  let untagged = false;
+  for (const piece of pieces) {
+    const area = areaOfPiece(piece);
+    if (area) areas.add(area);
+    else untagged = true;
+  }
+  if (areas.size === 0 || (areas.size === 1 && !untagged)) return [];
+  return AREA_FILTER_ORDER.filter((key) => key === "all" || areas.has(key));
+}
+
+export const filteredByArea = (pieces: readonly Piece[], area: AreaFilter): Piece[] =>
+  area === "all" ? [...pieces] : pieces.filter((piece) => areaOfPiece(piece) === area);
+
 export const MANY_PIECES = 60;
 
 export interface Shelf {

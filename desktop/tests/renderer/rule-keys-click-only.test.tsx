@@ -96,7 +96,7 @@ describe.each([
 
     for (const [words, key] of SAID) {
       engine.reader.fits(words, key);
-      expect((await say(words, undefined, false)).kind).not.toBe("acted");
+      expect((await say(words)).kind).not.toBe("acted");
     }
     await wait(UNDO_MS);
 

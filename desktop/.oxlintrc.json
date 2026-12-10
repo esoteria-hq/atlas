@@ -691,6 +691,7 @@
         "src/renderer/app/work/board/RunningBar.tsx",
         "src/renderer/api/prospect-lists.ts",
         "src/renderer/api/speech.ts",
+        "src/renderer/api/embeddings.ts",
         "src/renderer/app/approvals/SetAsideCards.tsx",
         "src/renderer/app/trail/Watching.tsx",
         "src/renderer/app/files/DocPane.tsx",

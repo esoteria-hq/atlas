@@ -6,7 +6,7 @@ import json
 import logging
 import sqlite3
 import time
-from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, cast
@@ -35,7 +35,9 @@ from atlas.harness.openai_transport import (
     ReasoningThought,
     StreamPart,
     TextDelta,
+    ToolCallArgsDelta,
     ToolCallDone,
+    ToolCallStart,
 )
 from atlas.harness.pricing import Price
 from atlas.harness.request_size import input_tokens
@@ -80,7 +82,11 @@ _DECLINED = "The model declined to answer this. Try asking another way."
 
 
 def messages_request(
-    body: dict[str, Any], *, effort: Effort | None, summaries: bool
+    body: dict[str, Any],
+    *,
+    effort: Effort | None,
+    summaries: bool,
+    failed_calls: Collection[str] = (),
 ) -> dict[str, Any]:
     """The Messages API request saying what the Responses API body `body` says: its instructions
     as the system prompt, its input as alternating turns (developer notes as the user's, each
@@ -91,7 +97,7 @@ def messages_request(
         "system": [
             {"type": "text", "text": body["instructions"], "cache_control": {"type": "ephemeral"}}
         ],
-        "messages": _turns(cast(list[JsonObject], body["input"])),
+        "messages": _turns(cast(list[JsonObject], body["input"]), failed_calls),
         "cache_control": {"type": "ephemeral"},
     }
     output_config: dict[str, Any] = {}
@@ -116,15 +122,25 @@ def messages_request(
             pass
     if output_config:
         request["output_config"] = output_config
-    if summaries and effort is not None:
-        request["thinking"] = {"type": "adaptive", "display": "summarized"}
+    if effort is not None:
+        request["thinking"] = (
+            {"type": "adaptive", "display": "summarized"} if summaries else {"type": "adaptive"}
+        )
     if isinstance(user := body.get("user"), str):
         request["metadata"] = {"user_id": user}
     return request
 
 
-def _turns(items: list[JsonObject]) -> list[JsonObject]:
-    blocks = [block for item in items for block in _blocks(item)]
+def _failed_calls(request: ModelRequest) -> frozenset[str]:
+    return frozenset(
+        message.tool_call_id
+        for message in request.history
+        if message.role == "tool" and message.tool_call_id and message.display_metadata.ok is False
+    )
+
+
+def _turns(items: list[JsonObject], failed_calls: Collection[str] = ()) -> list[JsonObject]:
+    blocks = [block for item in items for block in _blocks(item, failed_calls)]
     turns: list[JsonObject] = []
     for role, block in blocks:
         if turns and turns[-1]["role"] == role:
@@ -140,7 +156,7 @@ def _turns(items: list[JsonObject]) -> list[JsonObject]:
     return turns
 
 
-def _blocks(item: JsonObject) -> list[tuple[str, JsonObject]]:
+def _blocks(item: JsonObject, failed_calls: Collection[str] = ()) -> list[tuple[str, JsonObject]]:
     match item:
         case {"type": "message", "role": "assistant", "content": str() as text} if text:
             return [("assistant", {"type": "text", "text": text})]
@@ -154,7 +170,13 @@ def _blocks(item: JsonObject) -> list[tuple[str, JsonObject]]:
         case {"type": "function_call", "call_id": str() as call_id, "name": str() as name}:
             return [("assistant", _tool_use(call_id, name, str(item.get("arguments") or "")))]
         case {"type": "function_call_output", "call_id": str() as call_id}:
-            result = {"type": "tool_result", "tool_use_id": call_id, "content": item["output"]}
+            result: JsonObject = {
+                "type": "tool_result",
+                "tool_use_id": call_id,
+                "content": item["output"],
+            }
+            if call_id in failed_calls:
+                result["is_error"] = True
             return [("user", result)]
         # The Messages API wants a tool turn's thinking blocks back unchanged, to the same model.
         case {"type": str() as kind} if kind in _THINKING:
@@ -277,7 +299,10 @@ class MessagesTransport:
         body = self._shape.responses_body(request)
         chosen_effort = effective_effort(request.effort, self._effort_mode)
         sent = messages_request(
-            body, effort=chosen_effort, summaries=request.reasoning_summary != "none"
+            body,
+            effort=chosen_effort,
+            summaries=request.reasoning_summary != "none",
+            failed_calls=_failed_calls(request),
         )
         policy = config.execution_policy()
         limits = Limits.of(policy, quiet_thinking=True)
@@ -302,23 +327,13 @@ class MessagesTransport:
         try:
             if traced is not None:
                 yield CallTraced(traced.id)
+            open_calls: dict[int, str] = {}
             async with self._client.messages.stream(**sent) as events:
                 async for event in _watched(events, limits, heard):
                     if first_token is None:
                         first_token = time.time()  # noqa: TID251 - measures how long a real call took
-                    for part in _parts(event):
-                        match part:
-                            case TextDelta(text=text):
-                                reply = replace(reply, text=reply.text + text)
-                            case ReasoningThought(text=text):
-                                thoughts.append(text)
-                            case ReasoningDone(item=item):
-                                items = [*reply.reasoning_items, item]
-                                reply = replace(reply, reasoning_items=items)
-                            case ToolCallDone(call=call):
-                                reply = replace(reply, tool_calls=[*reply.tool_calls, call])
-                            case _:
-                                pass
+                    for part in _parts(event, open_calls):
+                        reply = _accumulate(reply, part, thoughts)
                         yield part
                 try:
                     final = await events.get_final_message()
@@ -381,6 +396,21 @@ class MessagesTransport:
         )
 
 
+def _accumulate(reply: ModelReply, part: StreamPart, thoughts: list[str]) -> ModelReply:
+    match part:
+        case TextDelta(text=text):
+            return replace(reply, text=reply.text + text)
+        case ReasoningThought(text=text):
+            thoughts.append(text)
+            return reply
+        case ReasoningDone(item=item):
+            return replace(reply, reasoning_items=[*reply.reasoning_items, item])
+        case ToolCallDone(call=call):
+            return replace(reply, tool_calls=[*reply.tool_calls, call])
+        case _:
+            return reply
+
+
 _TOO_LONG_FOR_USER = (
     "This conversation is too long for Atlas to take in at once. Start a new chat, or ask about "
     "a smaller part of it."
@@ -404,13 +434,29 @@ async def _watched(events: AsyncIterator[Any], limits: Limits, heard: Heard) -> 
         yield event
 
 
-def _parts(event: Any) -> list[StreamPart]:
+def _parts(event: Any, open_calls: dict[int, str]) -> list[StreamPart]:
     match event.type:
         case "text":
             return [TextDelta(event.text)]
-        case "content_block_start" if event.content_block.type in _THINKING:
-            return [ReasoningStarted()]
+        case "content_block_start":
+            block = event.content_block
+            if block.type in _THINKING:
+                return [ReasoningStarted()]
+            if block.type == "tool_use":
+                open_calls[event.index] = block.id
+                return [ToolCallStart(block.id, block.name)]
+            return []
+        case "content_block_delta":
+            delta = event.delta
+            if (
+                delta.type == "input_json_delta"
+                and (call_id := open_calls.get(event.index)) is not None
+                and delta.partial_json
+            ):
+                return [ToolCallArgsDelta(call_id, delta.partial_json)]
+            return []
         case "content_block_stop":
+            open_calls.pop(event.index, None)
             block = event.content_block
             if block.type in _THINKING:
                 stored = cast(JsonObject, block.model_dump(mode="json", exclude_none=True))

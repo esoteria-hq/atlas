@@ -110,6 +110,36 @@
   margin-top: 0;
 }
 
+.sheet-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  margin: -4px -4px 6px 0;
+  user-select: none;
+}
+
+.sheet-dismiss {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font: 400 12px/18px var(--font);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sheet-context {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  user-select: none;
+}
+
 .sheet-foot {
   flex: none;
   display: flex;

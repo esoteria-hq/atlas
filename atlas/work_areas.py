@@ -10,6 +10,15 @@ from typing import Literal, NotRequired, Protocol, TypedDict
 
 type WorkArea = Literal["make", "sales", "marketing", "finance", "operations"]
 
+# Each work area's label and focus sentence, shared with the harness Task note.
+AREA_DESCRIPTIONS: dict[WorkArea, tuple[str, str]] = {
+    "make": ("Make", "Decks, documents, sheets, pictures, canvases, and tools."),
+    "sales": ("Sales", "Deals, outreach, prospecting, and buyer follow-ups."),
+    "marketing": ("Marketing", "Plans, content, campaigns, and competitor reads."),
+    "finance": ("Finance", "Cash forecast, spend tracking, invoices, and books."),
+    "operations": ("Operations", "Open items, vendors, scheduling, and routines."),
+}
+
 # An app's business category, as Connectors groups apps by what they are for.
 type AppCategory = Literal[
     "communication",
@@ -54,15 +63,154 @@ STARTERS: tuple[Starter, ...] = tuple(
 
 _SKILL_AREAS: dict[str, WorkArea] = {starter["skill"]: starter["area"] for starter in STARTERS}
 
+# Domain skills outside the starter table whose work belongs to one area. Provider-named skills
+# (`using-<app>`, `<app>-*`) resolve through the app's business category in `work_area_rules`.
+EXTRA_SKILL_AREAS: dict[str, WorkArea] = {
+    # Sales
+    "account-management": "sales",
+    "account-research": "sales",
+    "account-signals-refresh": "sales",
+    "build-a-deal-proof-one-pager": "sales",
+    "build-the-account-list": "sales",
+    "build-the-lead-ledger": "sales",
+    "call-scorecard": "sales",
+    "campaign": "sales",
+    "campaign-review": "sales",
+    "contact-ranking": "sales",
+    "crm-update-proposal": "sales",
+    "crm-work": "sales",
+    "crm-writeback": "sales",
+    "deal-management": "sales",
+    "dedupe-against-your-pipeline": "sales",
+    "discovery-question-bank": "sales",
+    "draft-outreach": "sales",
+    "ebr-deck": "sales",
+    "merge-duplicate-leads": "sales",
+    "pipeline-health-report": "sales",
+    "reply-handling": "sales",
+    "sales-enablement": "sales",
+    "using-atlas-lookups": "sales",
+    "using-atlas-mailboxes": "sales",
+    "using-sales-apis": "sales",
+    "using-sales-quotes": "sales",
+    # Marketing
+    "activecampaign-automation-builder": "marketing",
+    "activecampaign-campaign-strategist": "marketing",
+    "activecampaign-deliverability-advisor": "marketing",
+    "ad-and-creative-analysis": "marketing",
+    "ad-launch-gate": "marketing",
+    "ad-review-sheet": "marketing",
+    "ad-spend-watch": "marketing",
+    "airtable-marketing-ops": "marketing",
+    "build-campaign-shells": "marketing",
+    "competitor-churn": "marketing",
+    "competitor-feature-matrix": "marketing",
+    "competitor-mail-read": "marketing",
+    "competitor-newsletter-signup": "marketing",
+    "competitor-product-walk": "marketing",
+    "competitor-site-snapshot": "marketing",
+    "competitor-teardown": "marketing",
+    "competitor-x-watch": "marketing",
+    "content-and-social-cadence": "marketing",
+    "copy-learn-from-shipped": "marketing",
+    "copy-review": "marketing",
+    "delegate-a-marketing-task": "marketing",
+    "draft-copy": "marketing",
+    "draft-for-a-channel": "marketing",
+    "keyword-and-question-research": "marketing",
+    "landing-page-and-offer-watch": "marketing",
+    "landing-page-from-brief": "marketing",
+    "launch-check-in": "marketing",
+    "launch-plan": "marketing",
+    "launch-retro": "marketing",
+    "lay-out-the-case-study": "marketing",
+    "marketing-brief-out": "marketing",
+    "marketing-strategy-read": "marketing",
+    "messaging-matrix": "marketing",
+    "page-audit-and-refresh-plan": "marketing",
+    "read-an-ad-platform-export": "marketing",
+    "run-the-case-study-pipeline": "marketing",
+    "run-the-spend-and-performance-check": "marketing",
+    "testimonials-and-pull-quotes": "marketing",
+    "weekly-ad-review": "marketing",
+    "weekly-competitor-brief": "marketing",
+    "weekly-market-brief": "marketing",
+    "weekly-marketing-report": "marketing",
+    "weekly-search-report": "marketing",
+    "weekly-visibility-brief": "marketing",
+    "weekly-x-recap": "marketing",
+    "write-a-case-study": "marketing",
+    "writer-content-brief": "marketing",
+    # Finance
+    "answer-a-spend-question": "finance",
+    "bids-and-budgets": "finance",
+    "build-spend-inventory": "finance",
+    "check-budget-pace": "finance",
+    "payment-check": "finance",
+    "set-spend-targets": "finance",
+    "subscription-management": "finance",
+    # Operations
+    "build-the-event-brief": "operations",
+    "build-the-hiring-tracker": "operations",
+    "candidate-message-drafts": "operations",
+    "contract-review": "operations",
+    "customer-service": "operations",
+    "day-of-checklist": "operations",
+    "draft-vendor-counter": "operations",
+    "interviewer-coaching": "operations",
+    "interviewer-prep-packet": "operations",
+    "late-shipment-follow-up": "operations",
+    "new-hire-setup": "operations",
+    "office-ops-ledger": "operations",
+    "orders-and-returns": "operations",
+    "schedule-an-interview-loop": "operations",
+    "store-operations": "operations",
+    "task-management": "operations",
+    "vendor-and-venue-tracker": "operations",
+    "weekly-facilities-digest": "operations",
+    # Make
+    "build-the-recap-deck": "make",
+    "canvas": "make",
+    "deck-brand-kit": "make",
+    "documents": "make",
+    "docx": "make",
+    "frontend-design": "make",
+    "google-docs": "make",
+    "google-sheets": "make",
+    "google-slides": "make",
+    "html-report": "make",
+    "pdf": "make",
+    "pitch-deck-coach": "make",
+    "pptx": "make",
+    "slides-executor": "make",
+    "spoken-audio": "make",
+    "update-one-slide": "make",
+    "video-cut-and-render": "make",
+    "video-delivery-check": "make",
+    "video-edit-plan": "make",
+    "video-tools": "make",
+    "xlsx": "make",
+}
+
 # Starter skills that set work up rather than do it, so loading one says nothing of the work's
 # area: every chat that makes a routine loads writing-routines (Operations' start), and the
 # routine's runs take that chat's area.
 _SETS_UP_WORK = frozenset({"writing-routines"})
 
+_HOSTED_MCP_SKILL_PREFIX = "using-hosted-mcp-"
+
 
 def area_of_skill(name: str) -> WorkArea | None:
-    """The area whose starters rest on the skill named `name`; None for any other skill."""
-    return None if name in _SETS_UP_WORK else _SKILL_AREAS.get(name)
+    """The area `name` belongs to from starters, domain skills, or hosted MCP category skills;
+    None when no static rule matches."""
+    if name in _SETS_UP_WORK:
+        return None
+    if area := _SKILL_AREAS.get(name) or EXTRA_SKILL_AREAS.get(name):
+        return area
+    if name.startswith(_HOSTED_MCP_SKILL_PREFIX):
+        hosted_cat = HOSTED_CATALOG_CATEGORIES.get(name.removeprefix(_HOSTED_MCP_SKILL_PREFIX))
+        return CATEGORY_AREAS.get(hosted_cat) if hosted_cat else None
+    return None
 
 
 # The category of the apps on each shelf of Connectors.

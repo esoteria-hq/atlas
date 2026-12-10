@@ -55,6 +55,9 @@ from atlas.store import (
     published_files,
     tasks,
 )
+from atlas.work_areas import WorkArea
+
+_UNSET = object()
 
 
 async def publish_task_file(
@@ -81,13 +84,18 @@ async def publish_task_file(
 
 async def list_files(connection: Connection, params: ArtifactListParams) -> ArtifactListResult:
     limit, used = config.cloud_capabilities().published_bytes, published_files.used_bytes()
+    files = published_files.list_files(connection.database, params.session_id, params.reply_id)
     roots = published_files.root_sessions(connection.database)
+    areas = chat_areas.areas(connection.database, (roots.get(f.id, f.session_id) for f in files))
     return ArtifactListResult(
         files=[
-            view(connection.database, f, roots.get(f.id))
-            for f in published_files.list_files(
-                connection.database, params.session_id, params.reply_id
+            view(
+                connection.database,
+                f,
+                roots.get(f.id),
+                area=areas.get(roots.get(f.id, f.session_id)),
             )
+            for f in files
         ],
         used_bytes=used,
         limit_bytes=limit,
@@ -204,6 +212,8 @@ def view(
     database: sqlite3.Connection,
     file: published_files.PublishedFile,
     root_session_id: str | None = None,
+    *,
+    area: WorkArea | None | object = _UNSET,
 ) -> ArtifactView:
     """A published file as every listing of it shows it: its root session when a Subagent made it
     (read here unless the caller knows it), its checks, and its Drive file or why it has none."""
@@ -213,11 +223,12 @@ def view(
     root = root_session_id or published_files.root_sessions(database, file.id).get(
         file.id, file.session_id
     )
+    resolved_area = chat_areas.area_of(database, root) if area is _UNSET else area
     return ArtifactView.model_validate(
         {
             **shown,
             "root_session_id": root if root != file.session_id else None,
-            "area": chat_areas.area_of(database, root),
+            "area": resolved_area,
             "verification": json.loads(checks) if checks else None,
             "drive_file": _drive_file_view(placed) if placed else None,
             "drive_problem": (

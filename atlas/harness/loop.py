@@ -30,7 +30,6 @@ from atlas.harness import (
     task_endings,
     undelivered_reply,
 )
-from atlas.harness.browser_round import REPLAN, changes_page
 from atlas.harness.budget import SUBAGENT_LIMIT_NOTE, Budget, Closing
 from atlas.harness.call_so_far import SoFar
 from atlas.harness.checkpoint_call import closing_kind
@@ -49,6 +48,8 @@ from atlas.harness.events import (
     MessageComplete,
     MessageDelta,
     MessageRetract,
+    MessageSentDelta,
+    MessageSentRetract,
     RunEvent,
     Thinking,
     ToolComplete,
@@ -68,12 +69,13 @@ from atlas.harness.openai_transport import (
     ReasoningThought,
     StreamPart,
     TextDelta,
+    ToolCallArgsDelta,
+    ToolCallStart,
 )
 from atlas.harness.request_size import input_tokens
+from atlas.harness.send_stream import SendStreamParser
 from atlas.harness.speaking import spoken
-from atlas.harness.tool_batches import batches, together
-from atlas.harness.tool_call import tool_start
-from atlas.harness.tool_step import run_tool
+from atlas.harness.tool_round import run_tool_round as _tool_round
 from atlas.pictures import Picture
 from atlas.store import (
     checkpoints,
@@ -82,18 +84,18 @@ from atlas.store import (
     task_progress,
     task_suspension,
     tasks,
-    waits,
 )
 from atlas.store.db import transaction
 from atlas.store.model_keys import SubscriptionName
 from atlas.store.sessions import JsonObject, active_history, add_message
 from atlas.store.usage import Usage, record_usage
 from atlas.tools.registry import (
+    RETRIEVED_PER_TURN,
     SEND_TO_USER,
     ToolContext,
     ToolOutcome,
     capability_names,
-    concrete_call,
+    relevant_skills_note,
     skill_context_prompt,
 )
 
@@ -127,6 +129,7 @@ class RunContext:
     answer_filter: Callable[[str], str] | None = None
     tool_answers: ToolAnswers | None = None
     skill_note: str = ""
+    relevant_skills: str = ""
     recorded_tool_outputs: dict[str, str] = field(default_factory=dict[str, str])
     reasoning_summary: ReasoningSummary = "none"
 
@@ -395,13 +398,72 @@ def _tried_later(run: RunContext, task: tasks.Task, error: ModelError) -> bool:
     )
 
 
+def _retract_send_streams(send_streams: dict[str, SendStreamParser]) -> list[RunEvent]:
+    return [
+        MessageSentRetract(call_id) for call_id, parser in send_streams.items() if parser.emitted
+    ]
+
+
+def _send_stream_events(
+    send_streams: dict[str, SendStreamParser], call_id: str, delta: str
+) -> list[RunEvent]:
+    update = send_streams[call_id].feed(delta)
+    events: list[RunEvent] = []
+    if update.delta:
+        events.append(MessageSentDelta(call_id, update.delta))
+    if update.retract:
+        events.append(MessageSentRetract(call_id))
+    return events
+
+
+def _reply_error_events(
+    run: RunContext,
+    error: ModelError,
+    grace: bool,
+    total: Usage,
+    call: SoFar,
+    said: str,
+) -> list[RunEvent]:
+    task = run.tool_context.run_state.task
+    if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
+        run.output_limited = True
+        return [MessageRetract(said)] if said else []
+    # A Compose press never waits
+    # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
+    pressed = run.tool_context.run.in_compose
+    if isinstance(error, UsedUpUntil):
+        if waiting := _plan_limit_hit(run, error, total, grace=grace):
+            return [*([] if not said else [MessageRetract(said)]), waiting]
+    elif task and not grace and not pressed and error.retryable and _tried_later(run, task, error):
+        return [
+            *([] if not said else [MessageRetract(said)]),
+            MessageComplete("yielded", "", usage=total, retry_after=run.now()),
+        ]
+    model_held = False
+    if task and isinstance(error, ModelNotSetUp):
+        model_held = _model_off(run, task, error, pressed=pressed)
+    elif task and (grace or isinstance(error, InputTooLarge | ContextOverflow)):
+        tasks.pause(run.connection, task, "checkpoint" if grace else "context")
+    text = _delivered(run, call.text)
+    return [
+        MessageComplete(
+            "error",
+            "" if grace else text,
+            str(error),
+            usage=total,
+            reason=error.failure,
+            model_held=model_held,
+        )
+    ]
+
+
 async def _reply_events(
     run: RunContext, grace: bool, total: Usage
 ) -> AsyncIterator[RunEvent | ModelReply]:
-    task = run.tool_context.run_state.task
     call = SoFar(run.transport.model)
     deltas: list[str] = []
     said = ""
+    send_streams: dict[str, SendStreamParser] = {}
     shown = not grace or run.closing in {"check-in", "searched"}
     held_back = run.answer_filter is not None or run.tool_context.run.in_compose
     try:
@@ -414,6 +476,13 @@ async def _reply_events(
                         yield MessageDelta(text)
                     else:
                         deltas.append(text)
+                case ToolCallStart(call_id=call_id, name=name) if (
+                    run.speaks and shown and not held_back and name == SEND_TO_USER
+                ):
+                    send_streams[call_id] = SendStreamParser()
+                case ToolCallArgsDelta(call_id=call_id, delta=delta) if call_id in send_streams:
+                    for event in _send_stream_events(send_streams, call_id, delta):
+                        yield event
                 case Compacting() | Compacted() | CorrectionTaken():
                     yield part
                 case ReasoningThought(text=text) if shown:
@@ -421,51 +490,16 @@ async def _reply_events(
                 case _:
                     pass
     except ModelError as error:
-        if isinstance(error, OutputLimitReached) and not grace and not run.output_limited:
-            run.output_limited = True
-            if said:
-                yield MessageRetract(said)
-            return
-        # A Compose press never waits
-        # (docs/adr/2026-10-25-a-model-nobody-can-call-holds-the-work.md).
-        pressed = run.tool_context.run.in_compose
-        if isinstance(error, UsedUpUntil):
-            if waiting := _plan_limit_hit(run, error, total, grace=grace):
-                if said:
-                    yield MessageRetract(said)
-                yield waiting
-                return
-        elif (
-            task
-            and not grace
-            and not pressed
-            and error.retryable
-            and _tried_later(run, task, error)
-        ):
-            if said:
-                yield MessageRetract(said)
-            yield MessageComplete("yielded", "", usage=total, retry_after=run.now())
-            return
-        model_held = False
-        if task and isinstance(error, ModelNotSetUp):
-            model_held = _model_off(run, task, error, pressed=pressed)
-        elif task and (grace or isinstance(error, InputTooLarge | ContextOverflow)):
-            tasks.pause(run.connection, task, "checkpoint" if grace else "context")
-        text = _delivered(run, call.text)
-        yield MessageComplete(
-            "error",
-            "" if grace else text,
-            str(error),
-            usage=total,
-            reason=error.failure,
-            model_held=model_held,
-        )
+        for event in [
+            *_retract_send_streams(send_streams),
+            *_reply_error_events(run, error, grace, total, call, said),
+        ]:
+            yield event
         return
     except CallCancelled:
-        if not shown:
-            call.text = ""
-        else:
-            call.text = _delivered(run, call.text)
+        for event in _retract_send_streams(send_streams):
+            yield event
+        call.text = _delivered(run, call.text) if shown else ""
         if call.reply is None and run.control.stop_requested:
             for event in stopped_calls.stop(run, call, total):
                 yield event
@@ -554,76 +588,6 @@ def _closing_answer(run: RunContext, reply: ModelReply) -> bool:
     return True
 
 
-async def _tool_round(
-    run: RunContext, reply: ModelReply, offered: frozenset[str], total: Usage
-) -> AsyncIterator[RunEvent]:
-    task = run.tool_context.run_state.task
-    browser_changed, index = False, 0
-    for batch in batches(reply.tool_calls):
-        rest, index = reply.tool_calls[index:], index + len(batch)
-        if task:
-            task_endings.lost(run.connection, task, run.control, now=run.now())
-        if run.control.stop_requested:
-            skipped = (
-                stopped_calls.SKIPPED
-                if len(rest) < len(reply.tool_calls)
-                else stopped_calls.CANCELLED
-            )
-            for event in stopped_calls.not_run(run, rest, skipped):
-                yield event
-            for event in stopped_calls.stop(run, SoFar(run.transport.model), total):
-                yield event
-            return
-        if run.control.restart_requested:
-            for event in stopped_calls.not_run(
-                run, rest, stopped_calls.RESTARTED, summary=stopped_calls.NOT_RUN_RESTARTED
-            ):
-                yield event
-            yield MessageComplete("yielded", "", usage=total, restarting=True)
-            return
-        current = tasks.find(run.connection, task.id) if task else None
-        if current and current.wait_reason in waits.STOPS_A_RUNS_CALLS:
-            for event in stopped_calls.not_run(
-                run, rest, "Paused to reconcile an unknown outcome."
-            ):
-                yield event
-            break
-        if len(batch) > 1:
-            for call in batch:
-                yield tool_start(call, at=run.now())
-            async for event in together([run_tool(run, call, offered) for call in batch]):
-                yield event
-            continue
-        [tool_call] = batch
-        name, arguments = concrete_call(tool_call.name, tool_call.arguments)
-        browser_input = changes_page(name, arguments)
-        if browser_changed and browser_input:
-            for event in stopped_calls.not_run(
-                run, [tool_call], REPLAN, summary="Browser input needs replanning."
-            ):
-                yield event
-            continue
-        yield tool_start(tool_call, at=run.now())
-        parked = False
-        async for event in run_tool(run, tool_call, offered):
-            yield event
-            parked = parked or (isinstance(event, ToolComplete) and event.parks)
-        if parked:
-            for event in stopped_calls.not_run(
-                run,
-                reply.tool_calls[index:],
-                stopped_calls.PARKED,
-                summary=stopped_calls.NOT_RUN_PARKED,
-            ):
-                yield event
-            yield MessageComplete("yielded", "", usage=total, parked=True)
-            return
-        browser_changed = browser_changed or browser_input
-    current = tasks.find(run.connection, task.id) if task else None
-    if current and current.wait_reason == "stalled":
-        yield MessageComplete("complete", current.result, usage=total, stalled=True)
-
-
 async def _model_call(
     run: RunContext, *, grace: bool
 ) -> AsyncIterator[StreamPart | Compacting | Compacted | CorrectionTaken]:
@@ -661,6 +625,33 @@ async def _compress(
         yield Compacted(compaction.compacted_through)
 
 
+async def _relevant_skills(run: RunContext, *, grace: bool) -> str:
+    if grace or RETRIEVED_PER_TURN not in run.instructions:
+        return ""
+    stored = active_history(run.connection, run.session_id)
+    if not stored:
+        return ""
+    newest = stored[-1]
+    shown = newest.message.display_metadata
+    if (
+        newest.message.role != "user"
+        or newest.message.summary
+        or shown.hidden
+        or shown.from_atlas
+        or (run.noted and run.note_on == newest.id)
+    ):
+        return ""
+    offered = capability_names(run.tools, run.tool_context.catalog.tool_catalog)
+    return await relevant_skills_note(
+        replace(
+            run.tool_context,
+            catalog=replace(run.tool_context.catalog, offered=offered),
+        ),
+        newest.message.content,
+        tool_names=offered,
+    )
+
+
 async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | CorrectionTaken]:
     run.skill_note = (
         ""
@@ -675,6 +666,7 @@ async def _call(run: RunContext, *, grace: bool) -> AsyncIterator[StreamPart | C
             )
         )
     )
+    run.relevant_skills = await _relevant_skills(run, grace=grace)
     for taken in await take_corrections(run, cut=None):
         yield taken
     conversation_notes.write(run, grace)

@@ -81,7 +81,7 @@ def test_long_directions_keep_the_newest_words_and_say_where_the_rest_is(
 
     rpc.call("prompt.submit", {"session_id": session_id, "text": first})
     hold.wait_reached()
-    assert correct_while_held(rpc, session_id, second, hold, handed)["status"] == "steered"
+    assert correct_while_held(rpc, session_id, second, hold, handed)["status"] == "redirected"
     rpc.events_until_complete(session_id=session_id)
 
     note = task_note(fake_openai.requests[-1])

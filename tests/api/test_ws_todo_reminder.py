@@ -117,7 +117,7 @@ def test_a_correction_during_the_reminder_takes_its_place(
     answer = correct_while_held(rpc, session_id, "Actually, Globex", hold, handed)
     events = rpc.events_until_complete()
 
-    assert answer["status"] == "steered"
+    assert answer["status"] == "redirected"
 
     assert task_note(fake_openai.requests[2]).endswith(TODO_REMINDER)
     assert TODO_REMINDER not in task_note(fake_openai.requests[3])

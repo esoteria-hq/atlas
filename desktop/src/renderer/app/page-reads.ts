@@ -51,7 +51,7 @@ import type { SessionList } from "../store/sessions";
 import { loadPageAhead, oneAtATimeWhenIdle } from "./lazy-page";
 import { pageView } from "./window-pages";
 import type { Section } from "./shell/nav";
-import { AREAS, startsQuery } from "./work";
+import { BUSINESS, startsQuery } from "./work";
 
 type Ahead = (queries: QueryClient) => Promise<void>;
 
@@ -127,7 +127,7 @@ export function pageReads(engine: EngineClient, today = new Date()): PageReads {
     trail,
     ahead(routineSuggestionsQuery(routines)),
     ahead(skillsQuery(engine)),
-    ...AREAS.map((one) => ahead(startsQuery(starts, one.id))),
+    ...BUSINESS.map((one) => ahead(startsQuery(starts, one.id))),
   ];
   const area = (id: WorkArea) => [...work, ...money, ahead(areaFinancialQuery(worth, id))];
   return {

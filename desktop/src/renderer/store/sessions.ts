@@ -3,7 +3,11 @@
 import { hashKey, type QueryClient, queryOptions } from "@tanstack/react-query";
 import { answerOf } from "../api";
 import { atom, onMount, type ReadableAtom } from "nanostores";
-import type { SessionListEntry, SessionSearchHit } from "../../contract/generated";
+import type {
+  SessionListEntry,
+  SessionSearchHit,
+  SessionSetAreaParams,
+} from "../../contract/generated";
 import { type EngineClient, reason } from "../api";
 import { keepNow, kept } from "../api/page-copy";
 import { updater } from "./updater";
@@ -28,11 +32,21 @@ export interface SessionList {
   refresh(): void;
   /** Give a session the user's own title, which no automatic title replaces. */
   rename(sessionId: string, title: string): void;
+  /** File a session under a work area, or clear its area back to none. */
+  setArea(sessionId: string, area: SessionSetAreaParams["area"]): void;
   /** Find the sessions holding the user's words; a blank query goes back to the list. */
   search(query: string): void;
   /** Delete a session with its messages; resolves whether it is gone. */
   remove(sessionId: string): Promise<boolean>;
 }
+
+const AREA_QUERIES = [
+  ["documents"],
+  ["published-files", "all"],
+  ["executions"],
+  ["trail"],
+  ["approval-list"],
+] as const;
 
 /** The list as the page copy keeps it: the one this window last showed. */
 export const chatListQuery = (engine: EngineClient) =>
@@ -149,6 +163,21 @@ export function createSessionList(
           },
           (error: unknown) =>
             update(() => ({ problem: `Atlas couldn't rename this session. ${reason(error)}` })),
+        );
+    },
+    setArea(sessionId, area) {
+      update(() => ({ problem: null }));
+      engine
+        .once("session.set_area", { session_id: sessionId, area })
+        .then(answerOf)
+        .then(
+          (saved) => {
+            change(sessionId, (entry) => ({ ...entry, area: saved.area }));
+            keepNow(copied.queryKey);
+            for (const queryKey of AREA_QUERIES) void queries?.invalidateQueries({ queryKey });
+          },
+          (error: unknown) =>
+            update(() => ({ problem: `Atlas couldn't move this chat. ${reason(error)}` })),
         );
     },
     search(query) {

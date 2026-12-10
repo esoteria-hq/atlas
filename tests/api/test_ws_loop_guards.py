@@ -319,3 +319,17 @@ def test_searches_refused_together_in_one_step_never_pause_the_task(
     assert _answered_without_tools(fake_openai.requests[-1])
     task = current_task(rpc, session_id)
     assert (task["status"], task["wait_reason"]) == ("completed", None)
+
+
+def test_shell_failure_recovery_hint_names_atlas_file_tools(
+    fake_openai: FakeOpenAI, rpc: Rpc
+) -> None:
+    calls = [("Shell", {"command": f"bad-{index}"}) for index in range(3)]
+    script_calls(fake_openai, *calls)
+    session_id = rpc.call("session.create")["session_id"]
+
+    rpc.submit(session_id, "Run a quick check")
+
+    note = loop_note(tool_result(fake_openai, 2))
+    assert "Read/WriteFile/EditFile" in note
+    assert "write_file" not in note and "patch" not in note

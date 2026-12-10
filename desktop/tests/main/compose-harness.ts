@@ -301,9 +301,6 @@ export class FakeAtlasWindow implements AtlasWindowPort {
   front = false;
   takes = true;
   answer: HeardOutcome = { kind: "unhandled" };
-  /** What it answers words handed back confirmed. */
-  confirmedAnswer: HeardOutcome = { kind: "sent", to: "chat" };
-  readonly confirmed: boolean[] = [];
   silent = false;
   holding = false;
   readonly handed: string[] = [];
@@ -321,10 +318,8 @@ export class FakeAtlasWindow implements AtlasWindowPort {
 
   inFront = (): boolean => this.front;
   takesKey = (): boolean => this.takes;
-  hand = (words: string, _within?: number, confirmed = false): HandOver => {
+  hand = (words: string, _within?: number): HandOver => {
     this.handed.push(words);
-    this.confirmed.push(confirmed);
-    const answer = confirmed ? this.confirmedAnswer : this.answer;
     let take: () => void = () => undefined;
     let settle: (outcome: HeardOutcome) => void = () => undefined;
     const taken = new Promise<void>((resolve) => (take = resolve));
@@ -332,7 +327,7 @@ export class FakeAtlasWindow implements AtlasWindowPort {
     if (!this.silent) {
       take();
       if (this.holding) this.held = settle;
-      else settle(answer);
+      else settle(this.answer);
     }
     return { taken, outcome, drop: () => this.dropped.push(words) };
   };
@@ -343,20 +338,15 @@ export class FakeAtlasWindow implements AtlasWindowPort {
   }
 }
 
-/**
- * `teach`: taught as on a computer that never pressed; `sends`: "at once" sends what a press heard
- * on review, "by hand" leaves it to the test.
- */
+/** `teach`: taught as on a computer that never pressed. */
 export function composeHarness({
   teach = false,
   accessibility = true,
   platform = "darwin",
-  sends = "at once",
 }: {
   teach?: boolean;
   accessibility?: boolean;
   platform?: NodeJS.Platform;
-  sends?: "at once" | "by hand";
 } = {}) {
   const settingsOpened: string[] = [];
   let connectorsOpened = 0;
@@ -415,10 +405,6 @@ export function composeHarness({
     }),
   });
   capsule.onCloseMic = (takeId) => controller.micEvent({ takeId, kind: "closed", drained: true });
-  if (sends === "at once")
-    capsule.onShow = (view) => {
-      if (view.kind === "review") controller.sendPressed();
-    };
   return {
     controller,
     settingsOpened,

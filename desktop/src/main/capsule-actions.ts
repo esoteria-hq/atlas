@@ -72,7 +72,6 @@ export function bindCapsule(
       else if (action.kind === "seen-act") compose.controller.seenActPressed();
       else if (action.kind === "connect") compose.controller.connectPressed();
       else if (action.kind === "open-in-atlas") compose.controller.doorPressed();
-      else if (action.kind === "send") compose.controller.sendPressed();
     },
   });
 }

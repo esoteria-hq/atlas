@@ -5,7 +5,7 @@ what became of each, every Round slot and the other runs Atlas started itself.""
 import sqlite3
 
 from atlas import trace_why
-from atlas.store import gaps, observations, passed_over, rounds, runs
+from atlas.store import environment_problems, gaps, observations, passed_over, rounds, runs
 from atlas.trace_view import came_to, when
 
 
@@ -37,6 +37,7 @@ def proactive(
     )
     if source is None:
         lines += _rounds(database, since, until) + _own_runs(database, since)
+        lines += _environment_problems(database, since)
     lines = [(at, line) for at, line in lines if since <= at < until]
     lines.sort(key=lambda each: each[0])
     return "".join(line for _, line in lines) or "Nothing Atlas did on its own in that time.\n"
@@ -67,6 +68,21 @@ def _own_runs(database: sqlite3.Connection, since: float) -> list[tuple[float, s
         for run in runs.recent(database, limit=10_000, trigger="job", since=since)
         if run.toolset != "child"
     ]
+
+
+def _environment_problems(database: sqlite3.Connection, since: float) -> list[tuple[float, str]]:
+    lines: list[tuple[float, str]] = []
+    for problem in environment_problems.listed(database, since=since):
+        subject = f" ({problem.tool_name})" if problem.tool_name else ""
+        seen = f" x{problem.occurrences}" if problem.occurrences > 1 else ""
+        lines.append(
+            (
+                problem.last_reported_at,
+                f"{when(problem.last_reported_at)}  environment problem [{problem.category}]"
+                f"{subject}{seen}: {problem.summary}\n",
+            )
+        )
+    return lines
 
 
 def _ended(run: runs.Run) -> str:

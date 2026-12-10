@@ -39,6 +39,7 @@ from atlas.tools.subagent_types import (
     MOST_ATTACHED_BYTES,
     OFFERED_TYPES,
     ON_THE_CLOUD_COMPUTER,
+    VIDEO_TYPES,
     SubagentType,
     offered_in,
 )
@@ -71,7 +72,7 @@ async def _invoke(name: str, args: JsonObject, context: ToolContext) -> str:
             *_kept_videos(media, context),
         ]
         args = {**args, MEDIA: [_without_kept(each) for each in media]}
-        if args.get("subagent_type") == "watchVideo" and len(media) == 1 and video_parts.cuts():
+        if args.get("subagent_type") in VIDEO_TYPES and len(media) == 1 and video_parts.cuts():
             media_type = str(media[0]["media_type"])
             if _is_video_file(media_type):
                 content = base64.b64decode(str(media[0]["data"]))

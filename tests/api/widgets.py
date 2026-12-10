@@ -27,4 +27,4 @@ def ask(
 ) -> ToolCall:
     """The SendToUser call that asks `prompt` with `options` in a chat."""
     arguments = widget_arguments(prompt, options, danger=danger)
-    return ToolCall("SendToUser", arguments, **({"call_id": call_id} if call_id else {}))
+    return ToolCall("SendToUser", arguments, call_id=call_id)

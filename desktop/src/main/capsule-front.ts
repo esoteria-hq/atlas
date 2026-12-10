@@ -21,7 +21,6 @@ const TAKES_THE_USER_ELSEWHERE: Record<CapsuleAction["kind"], boolean> = {
   "meeting-stop": false,
   "meeting-keep": false,
   close: false,
-  send: false,
   "retry-dictation": false,
   decide: false,
   copy: false,

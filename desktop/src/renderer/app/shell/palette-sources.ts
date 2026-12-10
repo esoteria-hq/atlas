@@ -17,6 +17,7 @@ import { allPublishedQuery } from "../../api/published-files";
 import { useNavigator } from "../../store/nav";
 import { MADE_GROUP, openPiece, piecesForPalette } from "../make";
 import {
+  BUSINESS,
   DRAWN,
   isAreaId,
   needsApp,
@@ -59,8 +60,8 @@ function useStarterRows(): PaletteRow[] {
   const skills = useSkills().data ?? [];
   const connectors = useConnectors().data?.connectors ?? [];
   const start = useStartStarter();
-  const startsOf = useEveryAreaStarts(DRAWN);
-  return DRAWN.flatMap((area) =>
+  const startsOf = useEveryAreaStarts(BUSINESS);
+  return BUSINESS.flatMap((area) =>
     startersFor(startsOf(area).starters, skills, connectors).map((starter) => ({
       key: `starter:${starter.id}`,
       group: "Atlas does" as const,

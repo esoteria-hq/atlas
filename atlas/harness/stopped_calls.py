@@ -25,10 +25,10 @@ _AFTER_A_STOP = (
 CANCELLED = "[Stopped by the user: {name} did not run. " + _AFTER_A_STOP + "]"
 SKIPPED = "[Stopped by the user: {name} was not started. " + _AFTER_A_STOP + "]"
 _NOT_RUN_STOPPED = "Not run: you stopped Atlas."
-_CANCELLED_FOR_CORRECTION = (
+CANCELLED_FOR_CORRECTION = (
     "[Tool execution cancelled — {name} was skipped. The user sent a new message]"
 )
-_NOT_RUN_CORRECTED = "Not run: you sent a correction."
+NOT_RUN_CORRECTED = "Not run: you sent a correction."
 RESTARTED = (
     "[Atlas restarted before this step ran: {name} did not run. "
     "Run it again if it is still needed.]"
@@ -78,7 +78,7 @@ def cut_short(run: "RunContext", cut: SoFar) -> list[RunEvent]:
             task_id=task.id if task else None,
         )
         return not_run(
-            run, finished.tool_calls, _CANCELLED_FOR_CORRECTION, summary=_NOT_RUN_CORRECTED
+            run, finished.tool_calls, CANCELLED_FOR_CORRECTION, summary=NOT_RUN_CORRECTED
         )
 
 

@@ -33,11 +33,13 @@ session or call plays no turn and takes no answer: Claude Code says when the lim
 `rate_limit_event` (`rejected`), then its one message carries `rate_limit` before a ResultMessage
 that is an error."""
 
+import asyncio
 import itertools
 import json
 import os
 from collections import deque
 from collections.abc import AsyncIterator, Callable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import TracebackType
@@ -92,9 +94,11 @@ class Session:
     # The system prompt, read from the file the runner names, as the `claude` program reads it.
     instructions: str = ""
     prompt: str = ""
+    prompts: list[str] = field(default_factory=list[str])
     # Each tool use's answer as Claude read it, by tool use id.
     answers: dict[str, str] = field(default_factory=dict[str, str])
     refused: list[str] = field(default_factory=list[str])
+    interrupted: bool = False
     closed: bool = False
     # The steps it played before the runner closed it.
     played: int = 0
@@ -250,6 +254,10 @@ class _Call:
 
     async def query(self, prompt: str) -> None:
         self._session.prompt = prompt
+        self._session.prompts.append(prompt)
+
+    async def interrupt(self) -> None:
+        self._session.interrupted = True
 
     async def receive_response(self) -> AsyncIterator[Message]:
         yield SystemMessage("init", {"apiKeySource": self._fake.api_key_source, "model": MODEL})
@@ -286,6 +294,8 @@ class _Client:
         self._fake = fake
         self._session = session
         self._tools: Client | None = None
+        self._interrupted = asyncio.Event()
+        self._initialized = False
 
     async def __aenter__(self) -> Self:
         server = self._session.options.mcp_servers
@@ -310,11 +320,19 @@ class _Client:
         return None
 
     async def query(self, prompt: str) -> None:
+        self._interrupted.clear()
         self._session.prompt = prompt
+        self._session.prompts.append(prompt)
+
+    async def interrupt(self) -> None:
+        self._session.interrupted = True
+        self._interrupted.set()
 
     async def receive_response(self) -> AsyncIterator[Message]:
-        init: dict[str, Any] = {"apiKeySource": self._fake.api_key_source, "model": MODEL}
-        yield SystemMessage("init", init)
+        if not self._initialized:
+            self._initialized = True
+            init: dict[str, Any] = {"apiKeySource": self._fake.api_key_source, "model": MODEL}
+            yield SystemMessage("init", init)
         if not self._fake.signs_in(self._session.options):
             yield signed_out_message()
             yield ResultMessage("success", 10, 10, True, 1, "session-1", result=SIGNED_OUT)
@@ -329,12 +347,35 @@ class _Client:
         for step in steps:
             if self._session.closed:
                 return
+            if self._interrupted.is_set():
+                yield ResultMessage(
+                    "interrupted",
+                    10,
+                    0,
+                    False,
+                    self._session.played,
+                    "session-1",
+                    usage={},
+                    result="",
+                )
+                return
             if cap is not None and self._session.played >= cap:
                 # As Claude Code ends a session at its max turns, before the next model call.
                 yield ResultMessage("error_max_turns", 10, 10, True, cap, "session-1", usage={})
                 return
             for hold in [part for part in step.parts if isinstance(part, Hold)]:
-                await hold.reach()
+                if await self._wait_or_interrupt(hold):
+                    yield ResultMessage(
+                        "interrupted",
+                        10,
+                        0,
+                        False,
+                        self._session.played,
+                        "session-1",
+                        usage={},
+                        result="",
+                    )
+                    return
             uses = [
                 ToolUseBlock(part.id or f"toolu_{next(_ids)}", part.name, part.input)
                 for part in step.parts
@@ -353,6 +394,16 @@ class _Client:
                 self._session.answers[use.id] = await self._run(use)
             self._session.played += 1
         yield ResultMessage("success", 10, 10, False, len(steps), "session-1", usage={}, result="")
+
+    async def _wait_or_interrupt(self, hold: Hold) -> bool:
+        reached = asyncio.ensure_future(hold.reach())
+        cut = asyncio.ensure_future(self._interrupted.wait())
+        done, pending = await asyncio.wait({reached, cut}, return_when=asyncio.FIRST_COMPLETED)
+        for task in pending:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+        return cut in done
 
     async def _run(self, use: ToolUseBlock) -> str:
         options = self._session.options

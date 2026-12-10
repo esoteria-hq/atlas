@@ -42,6 +42,7 @@ import { setAsideUntilOf } from "../../shared/card-outcome";
 import { toastSetAside } from "./cards/set-aside-toast";
 import { type AccountTimeZone, TIME_ZONE_KEY } from "../api/settings";
 import type { ApprovalCard, RunStatus } from "../../contract/generated";
+import { EXECUTIONS } from "../api/executions";
 import { answeredNow, ChatContext, type ChatStores } from "./session";
 import { PAGES, TAKEOVERS } from "./shell/nav";
 import { ScreenMetaHost } from "./shell/screen-meta";
@@ -342,6 +343,7 @@ function newChatStores(engine: EngineClient, queries: QueryClient): ChatStores {
     forget: (sessionId) => {
       if (chat.$chat.get().sessionId === sessionId) chat.startNew();
       copies.drop(sessionId);
+      void queries.invalidateQueries({ queryKey: EXECUTIONS });
     },
     queries,
   });
@@ -351,6 +353,7 @@ function newChatStores(engine: EngineClient, queries: QueryClient): ChatStores {
       sessions.refresh();
       healthAfterRun(queries, ended);
     },
+    onCardLinked: () => void queries.invalidateQueries({ queryKey: EXECUTIONS }),
     copies,
     onUnread: (sessionId, text) => unsent.recover(sessionId, text),
   });

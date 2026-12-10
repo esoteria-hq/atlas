@@ -23,7 +23,7 @@ export interface TrayState {
    * (`shared/reach.ts`). */
   reach: Reach;
   dictate: "idle" | "listening" | "working";
-  compose: "idle" | "listening" | "finishing" | "working" | "review" | "answer" | "questions";
+  compose: "idle" | "listening" | "finishing" | "working" | "answer" | "questions";
   /** The keys chosen on this computer; the defaults when absent. */
   keys?: KeyChoices;
   /** Whether the keys work, and the backup Dictate is on; healthy when absent. */

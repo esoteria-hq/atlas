@@ -49,7 +49,7 @@ from atlas.tools.registry import (
     schema_from_model,
     tool_error,
 )
-from atlas.tools.saved import kept
+from atlas.tools.saved import kept, saved_whole
 from atlas.tools.tool_effects import on_users_computer
 
 DEFAULT_BLOCK_MS = 30_000
@@ -210,11 +210,11 @@ async def _moved_to_background(
         status = {"status": "running"}
     background_commands.heard(context.database, identity, status)
     if status.get("status") != "running":
-        return json.dumps(_status_result(identity, status), ensure_ascii=False)
+        return json.dumps(_status_result(context, identity, status), ensure_ascii=False)
     named = _named(command)
     return json.dumps(
         {
-            **_status_result(identity, status),
+            **_status_result(context, identity, status),
             "message": f"{named} was still running after {block_ms / 1000:g} s, so it carries on"
             f" in the background, up to {time_limit} s. You'll be told when it ends: wait on it"
             " with AwaitShell and this shell_id only when your next step needs its result.",
@@ -262,7 +262,7 @@ async def _start_background(
     told = "when it ends" + (" and when it prints a line matching your watch" if watch else "")
     return json.dumps(
         {
-            **_status_result(identity, status),
+            **_status_result(context, identity, status),
             "message": f"Started {_named(command)} in the background; it runs up to"
             f" {time_limit} s. You'll be told {told}, so there's no need to keep checking it."
             " Read its output sooner, or stop it, with AwaitShell and this shell_id.",
@@ -312,20 +312,32 @@ async def await_shell(args: JsonObject, context: ToolContext) -> str:
     except Stopped:
         return tool_error(STOPPED)
     background_commands.heard(context.database, shell_id, status)
-    result = _status_result(shell_id, status)
+    result = _status_result(context, shell_id, status)
     if pattern is not None:
         result["matched"] = matched
     return json.dumps(result, ensure_ascii=False)
 
 
-def _status_result(shell_id: str, status: JsonObject) -> JsonObject:
+def _status_result(context: ToolContext, shell_id: str, status: JsonObject) -> JsonObject:
     running = status.get("status") == "running"
+    raw = str(status.get("output") or "")
+    extra: JsonObject = {}
+    if len(raw) > OUTPUT_CHARS:
+        output = raw[-OUTPUT_CHARS:]
+        extra = saved_whole(context, f"shell {shell_id}", raw)
+        note = extra.get("note")
+        extra["note"] = f"Showing the last {OUTPUT_CHARS:,} of {len(raw):,} characters." + (
+            f" {note}" if isinstance(note, str) else ""
+        )
+    else:
+        output = raw
     return {
         "shell_id": shell_id,
         "status": status.get("status"),
         "finished": not running,
         "exit_code": status.get("exit_code"),
-        "output": str(status.get("output") or "")[-OUTPUT_CHARS:],
+        "output": output,
+        **extra,
         **({"watched": status["watched"]} if status.get("watched") else {}),
     }
 
@@ -369,8 +381,8 @@ _RUNS = (
     " asked for it.\n\n"
     "- Do not truncate output with `head`, `tail`, or `sed -n` solely to limit its size;"
     " large output comes back as its start and end and is saved whole in saved/ for Read.\n"
-    "- Run independent commands as parallel Shell calls. Chain dependent commands with"
-    " `&&`.\n\n"
+    "- Start independent long-running commands in the background with `block_until_ms: 0`."
+    " Chain dependent commands with `&&`.\n\n"
 )
 _ON_A_MACHINE = (
     "Omit machineId to run on your cloud computer. To run on one of the user's computers"

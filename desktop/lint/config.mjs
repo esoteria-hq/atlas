@@ -195,6 +195,8 @@ const READS_AGAIN = {
   "src/renderer/app/work/board/RunningBar.tsx": "follows a running task on the board",
   "src/renderer/api/prospect-lists.ts": "follows a list while Atlas fills a column of it",
   "src/renderer/api/speech.ts": "follows a speech model's download while it runs",
+  // ADR: docs/adr/2026-12-09-settings-embeddings-selects-how-atlas-matches-skills.md
+  "src/renderer/api/embeddings.ts": "follows an embedding model's download while it runs",
   "src/renderer/app/approvals/SetAsideCards.tsx":
     "follows the cards set aside, which come back on their own when their time is up",
   "src/renderer/app/trail/Watching.tsx": "follows the sources' health",

@@ -8,7 +8,7 @@ import logging
 import tempfile
 import uuid
 from collections import defaultdict, deque
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import aclosing, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -54,7 +54,7 @@ from atlas.harness import (
 )
 from atlas.harness.after_step import hands_over
 from atlas.harness.call_so_far import SoFar, safe_call
-from atlas.harness.claude_history import ATLAS_TOOLS, first_message
+from atlas.harness.claude_history import ATLAS_TOOLS, first_message, follow_up
 from atlas.harness.compose_instructions import declared_kind
 from atlas.harness.control import CallCancelled
 from atlas.harness.corrections import take_corrections
@@ -79,6 +79,7 @@ logger = logging.getLogger(__name__)
 
 NOT_ATLAS = "Only Atlas's tools work here: use the mcp__atlas__ tools you were given."
 _NOT_ANSWERED = "Not run: the turn ended."
+_DRAIN_SECONDS = 2.0
 
 NOT_SIGNED_IN = (
     "Atlas can't use your Claude subscription: Claude Code isn't signed in. Run `claude` once to"
@@ -115,6 +116,8 @@ class ClaudeClient(Protocol):
     ) -> bool | None: ...
 
     async def query(self, prompt: str) -> None: ...
+
+    async def interrupt(self) -> None: ...
 
     def receive_response(self) -> AsyncIterator[Message]: ...
 
@@ -160,7 +163,7 @@ async def claude_turns(
         spent = (left := _steps_left(run)) <= 0
         if not spent:
             turn = _Turn(run, offered, total, claude, left)
-            async with aclosing(turn.events(request())) as events:
+            async with aclosing(turn.events(request)) as events:
                 async for event in events:
                     yield event
                     if isinstance(event, MessageComplete):
@@ -228,10 +231,13 @@ class _Turn:
         )
         self._resets_at: float | None = None
         self._ended = False
+        self._redirected = False
+        self._response_done = False
+        self._draining = False
 
-    async def events(self, request: ModelRequest) -> AsyncGenerator[RunEvent]:
+    async def events(self, request: Callable[[], ModelRequest]) -> AsyncGenerator[RunEvent]:
         """The session's events, ending with the run's MessageComplete, or with none when the run
-        goes on in a fresh session (the user sent a message while Claude worked)."""
+        goes on in a fresh session (for example after compaction or an interrupt timeout)."""
         if subscription_choice.atlas_folder_gone("claude", self._sign_in):
             words = claude_subscription.SIGN_IN_WORDS["atlas-signed-out"]
             model_holds.noted(
@@ -244,7 +250,7 @@ class _Turn:
             )
             yield self._failed(words, "your_key")
             return
-        body = self._run.transport.responses_body(request)
+        body = self._run.transport.responses_body(request())
         # Closing a generator inside the SDK's client would tear its task group down from the wrong
         # frame.
         ending: MessageComplete | None = None
@@ -255,20 +261,52 @@ class _Turn:
         try:
             async with open_session(self._options(instructions)) as client:
                 await client.query(first_message(cast(list[JsonObject], body["input"])))
-                reader = asyncio.ensure_future(self._read(client))
-                try:
-                    async for event in self._steps():
-                        if isinstance(event, MessageComplete):
-                            ending = event
-                        else:
-                            yield event
-                finally:
-                    reader.cancel()
-                    with suppress(asyncio.CancelledError):
-                        await reader
-                    for asked in self._asked:
-                        if not asked.answer.done():
-                            asked.answer.set_result(_NOT_ANSWERED)
+                while True:
+                    reader = asyncio.ensure_future(self._read(client))
+                    try:
+                        async for event in self._steps():
+                            if isinstance(event, MessageComplete):
+                                ending = event
+                            else:
+                                yield event
+                        if not self._redirected or ending is not None:
+                            break
+                        if not await self._drain_for_redirect(client, reader):
+                            break
+                    finally:
+                        if not reader.done():
+                            reader.cancel()
+                            with suppress(asyncio.CancelledError):
+                                await reader
+                        for asked in self._asked:
+                            if not asked.answer.done():
+                                asked.answer.set_result(_NOT_ANSWERED)
+                    if self._run.control.stop_requested:
+                        for event in stopped_calls.stop(self._run, self._so_far(), self.total):
+                            if isinstance(event, MessageComplete):
+                                ending = event
+                            else:
+                                yield event
+                        break
+                    compacted_any = False
+                    async for compacted in compress_due(self._run):
+                        compacted_any = True
+                        yield compacted
+                    if compacted_any:
+                        break
+                    if _steps_left(self._run) <= 0:
+                        self.spent = True
+                        break
+                    self._run.skill_note = await skill_context_prompt(
+                        replace(self._run.tool_context, offered=self._offered)
+                    )
+                    taken, prompt = await self._next_follow_up(request)
+                    for event in taken:
+                        yield event
+                    if prompt is None:
+                        break
+                    self._reset_for_follow_up()
+                    await client.query(prompt)
         except CLINotFoundError:
             said = claude_subscription.not_installed(self._sign_in)
             model_holds.noted(
@@ -291,33 +329,83 @@ class _Turn:
         if ending is not None:
             yield ending
 
-    async def _steps(self) -> AsyncGenerator[RunEvent]:
-        control = self._run.control
-        try:
-            async with aclosing(control.model_call(self._items())) as items:
-                async for item in items:
-                    async for event in self._took(item):
-                        yield event
-                    if self._ended:
-                        return
-        except CallCancelled:
-            self._ended = True
-            for event in stopped_calls.stop(self._run, self._so_far(), self.total):
-                yield event
+    async def _next_follow_up(
+        self, request: Callable[[], ModelRequest]
+    ) -> tuple[Sequence[RunEvent], str | None]:
+        before = len(cast(list[JsonObject], self._run.transport.responses_body(request())["input"]))
+        taken = await take_corrections(self._run, cut=None)
+        if not taken:
+            return [], None
+        conversation_notes.write(self._run, False)
+        after = cast(list[JsonObject], self._run.transport.responses_body(request())["input"])
+        return taken, follow_up(after[before:])
 
-    async def _items(self) -> AsyncGenerator[Message | _Asked | _Over]:
+    async def _drain_for_redirect(self, client: ClaudeClient, reader: asyncio.Task[None]) -> bool:
+        self._draining = True
+        try:
+            for asked in self._asked:
+                if not asked.answer.done():
+                    asked.answer.set_result(stopped_calls.CANCELLED_FOR_CORRECTION)
+            if not self._response_done and not reader.done():
+                await client.interrupt()
+            await asyncio.wait_for(asyncio.shield(reader), timeout=_DRAIN_SECONDS)
+        except (TimeoutError, ClaudeSDKError):
+            return False
+        finally:
+            self._draining = False
+            while not self._queue.empty():
+                self._queue.get_nowait()
+            self._early.clear()
+            self._asked.clear()
+            self._ids.clear()
+        return True
+
+    def _reset_for_follow_up(self) -> None:
+        self._ended = False
+        self._redirected = False
+        self._response_done = False
+        self._words = ""
+        self._error = None
+
+    async def _steps(self) -> AsyncGenerator[RunEvent]:
         from atlas import config
         from atlas.harness.model_call_limits import Limits
 
+        control = self._run.control
         limits = Limits.of(config.execution_policy(), quiet_thinking=True)
         wait = limits.first_token
-        while True:
-            async with asyncio.timeout(wait):
-                item = await self._queue.get()
-            wait = limits.longest
-            yield item
-            if isinstance(item, _Over):
-                return
+        try:
+            while not self._ended:
+                if control.has_corrections and not control.stop_requested:
+                    self._words = ""
+                    self._redirected = True
+                    return
+                item: Message | _Asked | _Over | None = None
+                async with aclosing(
+                    control.model_call(self._one_item(wait), cut_when_stuck=True)
+                ) as items:
+                    async for got in items:
+                        item = got
+                if item is None:
+                    return
+                wait = limits.longest
+                async for event in self._took(item):
+                    yield event
+                if isinstance(item, _Over):
+                    return
+        except CallCancelled:
+            if control.stop_requested:
+                self._ended = True
+                for event in stopped_calls.stop(self._run, self._so_far(), self.total):
+                    yield event
+            else:
+                self._words = ""
+                self._redirected = True
+
+    async def _one_item(self, wait: float) -> AsyncGenerator[Message | _Asked | _Over]:
+        async with asyncio.timeout(wait):
+            item = await self._queue.get()
+        yield item
 
     async def _read(self, client: ClaudeClient) -> None:
         try:
@@ -443,6 +531,8 @@ class _Turn:
         if run.control.restart_requested:
             return [self._end(MessageComplete("yielded", "", usage=self.total, restarting=True))]
         if run.control.has_corrections:
+            asked.answer.set_result(self._result(asked.call))
+            self._redirected = True
             self._ended = True
             return []
         if done is not None and done.ends_run:
@@ -496,6 +586,8 @@ class _Turn:
             )
             return [self._failed(said, why)]
         if self._run.control.has_corrections and not self._run.control.stop_requested:
+            self._redirected = True
+            self._response_done = True
             self._ended = True
             return []
         answered = MessageComplete("complete", words, usage=self.total, to_type=to_type)
@@ -586,7 +678,7 @@ class _Turn:
         ]
         return ClaudeAgentOptions(
             model=self._chosen_model,
-            effort=_claude_effort(self._run.effort),
+            effort=claude_effort(self._run.effort),
             system_prompt={"type": "file", "path": str(instructions)},
             mcp_servers={"atlas": create_sdk_mcp_server("atlas", tools=tools)},
             tools=[],
@@ -603,6 +695,10 @@ class _Turn:
 
     def _handler(self, name: str) -> Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]:
         async def handle(arguments: dict[str, Any]) -> dict[str, Any]:
+            if self._draining:
+                return {
+                    "content": [{"type": "text", "text": stopped_calls.CANCELLED_FOR_CORRECTION}]
+                }
             ids = self._ids.get((ATLAS_TOOLS + name, _key(arguments)))
             hooked = bool(ids)
             call_id = ids.popleft() if ids else f"claude_{uuid.uuid4().hex}"
@@ -632,7 +728,7 @@ class _Turn:
         return PermissionResultDeny(message=NOT_ATLAS)
 
 
-def _claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "max"]:
+def claude_effort(effort: Effort) -> Literal["low", "medium", "high", "xhigh", "max"]:
     if effort in ("none", "minimal", "low"):
         return "low"
     if effort == "medium":

@@ -12,7 +12,6 @@ import {
   type Phase,
   questionsView,
   type Shown,
-  thinking,
   type Working,
   workingView,
 } from "./press-phase";
@@ -173,12 +172,7 @@ export abstract class ComposeBase {
       this.ports.atlasWindow.capsuleHolds?.(holds);
     }
     const settled = phase.kind === "answer" && phase.settled;
-    if (
-      this.listeningEscape ||
-      phase.kind === "working" ||
-      phase.kind === "review" ||
-      (this.shown() && !settled)
-    )
+    if (this.listeningEscape || phase.kind === "working" || (this.shown() && !settled))
       this.ports.escape.arm(() => this.escapePressed());
     else this.ports.escape.disarm();
     if (phase.kind === "answer" && phase.insertable) this.ports.tab.arm(() => void this.insert());
@@ -213,64 +207,14 @@ export abstract class ComposeBase {
     else if (phase.kind === "listening" && phase.over) phase.cameForward = true;
   }
 
-  protected async untilHeld(hearing: Promise<PressOutcome>): Promise<PressOutcome> {
-    const held = new Promise<PressOutcome>((resolve) => {
-      this.reviewShown = (shown) => resolve({ went: "review", words: shown });
-    });
-    try {
-      return await Promise.race([hearing, held]);
-    } finally {
-      this.reviewShown = undefined;
-    }
-  }
-
   protected showListening(view: CapsuleView): void {
     const under = this.phase.kind === "listening" ? this.phase.under : undefined;
     this.ports.capsule.show(view.kind === "listening" && under ? { ...view, under } : view);
   }
 
-  protected reviewShown: ((words: string) => void) | undefined;
-
-  protected review(working: Working, words: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      const phase = {
-        kind: "review" as const,
-        words,
-        then: working,
-        decide: (send: boolean) => {
-          if (this.phase !== phase) return;
-          if (send) {
-            working.reviewed = true;
-            this.phase = working;
-            this.syncKeys();
-            this.ports.capsule.show(thinking(null));
-          }
-          resolve(send);
-        },
-      };
-      this.phase = phase;
-      this.syncKeys();
-      this.ports.capsule.show({ kind: "review", words });
-      if (this.phase === phase) this.reviewShown?.(words);
-    });
-  }
-
-  /** Send clicked in the capsule: the words a press heard go. The capsule takes no Return from the
-   * user's apps, so Send is a click. */
-  sendPressed(): void {
-    if (this.phase.kind === "review") this.phase.decide(true);
-  }
-
   /** The user pressed ✕ or Copy in the capsule. */
   closePressed(): void {
-    if (this.phase.kind === "review") this.dropReview();
-    else if (this.shown()) this.close();
-  }
-
-  protected dropReview(): void {
-    if (this.phase.kind !== "review") return;
-    this.phase.decide(false);
-    this.close("fast");
+    if (this.shown()) this.close();
   }
 
   /** Copy what the user selected in the answer, or the whole answer as plain words. */

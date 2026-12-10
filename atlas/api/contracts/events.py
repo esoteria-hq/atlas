@@ -36,6 +36,23 @@ class SentFileView(BaseModel):
     alt: str
 
 
+class MessageSentDeltaPayload(BaseModel):
+    """The next streamed piece of a SendToUser text call while the model is still writing it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_call_id: str = Field(description="The SendToUser call streaming these words.")
+    text: str = Field(description="The next decoded text chunk of its `content`.")
+
+
+class MessageSentRetractPayload(BaseModel):
+    """Drop an in-progress streamed SendToUser bubble (cancelled, failed, or non-text send)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_call_id: str = Field(description="The SendToUser call whose streamed bubble is dropped.")
+
+
 class MessageSentPayload(BaseModel):
     """A message Atlas sent the user, whole: in a chat, the only words of Atlas's the user sees
     (docs/adr/2026-11-02-atlas-talks-only-through-send-to-user.md). `tool_call_id` is the

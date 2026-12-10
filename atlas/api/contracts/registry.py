@@ -70,7 +70,9 @@ from atlas.api.contracts.events import (
     MessagePostedPayload,
     MessageReactionPayload,
     MessageRetractPayload,
+    MessageSentDeltaPayload,
     MessageSentPayload,
+    MessageSentRetractPayload,
     ReasoningThoughtPayload,
     StatusLineClearedPayload,
     StatusLineSetPayload,
@@ -177,6 +179,14 @@ EVENTS: dict[str, EventContract] = {
         MessageDeltaPayload,
         "The next piece of the reply's text; never from a chat's run, which talks only in"
         " message.sent.",
+    ),
+    "message.sent_delta": EventContract(
+        MessageSentDeltaPayload,
+        "The next streamed piece of a SendToUser text call while the model is still writing it.",
+    ),
+    "message.sent_retract": EventContract(
+        MessageSentRetractPayload,
+        "Drop an in-progress streamed SendToUser bubble (cancelled, failed, or non-text send).",
     ),
     "message.sent": EventContract(
         MessageSentPayload,

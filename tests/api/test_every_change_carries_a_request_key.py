@@ -50,6 +50,7 @@ READS = frozenset(
         "doc.get",
         "document.get",
         "document.list",
+        "embeddings.get",
         "execution.get",
         "execution.list",
         "financial.summary",

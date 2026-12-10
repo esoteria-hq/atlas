@@ -87,10 +87,6 @@ export function litForVerbs(onPage: Pick<HeardIn, "drafts">): string | null {
  */
 export async function heardInAtlas(hearing: Hearing, onPage: HeardIn): Promise<HeardOutcome> {
   const { words } = hearing;
-  if (hearing.confirmed) {
-    dropAsking();
-    return intoTheWindow(words, onPage);
-  }
   const said = phrasesSaid(words);
   if (said.length > 1) return refused(TWO_BY_ONE_NAME);
   const [phrase] = said;
@@ -119,18 +115,18 @@ export async function heardInAtlas(hearing: Hearing, onPage: HeardIn): Promise<H
   if (hearing.dropped()) return UNHANDLED;
   if (!reading) {
     dropAsking();
-    return held(cardSaid);
+    return sendOrRefuse(cardSaid, words, onPage);
   }
   if (reading.verb === "phrase") {
     dropAsking();
     const chosen = reading.phrase_ids.map((id) => loose.get(id));
-    return onLoose(chosen, words) ?? held(cardSaid);
+    return onLoose(chosen, words) ?? sendOrRefuse(cardSaid, words, onPage);
   }
   return onLitCard(reading, words, onPage, lit, cardSaid);
 }
 
-const held = (cardSaid: string | null): HeardOutcome =>
-  cardSaid ? refused(NEEDS_A_CLICK, cardSaid) : { kind: "review" };
+const sendOrRefuse = (cardSaid: string | null, words: string, onPage: HeardIn): HeardOutcome =>
+  cardSaid ? refused(NEEDS_A_CLICK, cardSaid) : intoTheWindow(words, onPage);
 
 function intoTheWindow(words: string, onPage: HeardIn): HeardOutcome {
   const onScreen = onScreenNow(onPage);
@@ -228,11 +224,11 @@ function onLitCard(
     }
     if (verb !== "next" && verb !== "none" && verb !== "phrase") return asked();
   }
-  if (read.verb === "cancel") return held(cardSaid);
+  if (read.verb === "cancel") return sendOrRefuse(cardSaid, words, onPage);
   if (read.verb === "confirm")
     return onLitCard({ ...read, verb: "approve" }, words, onPage, saidTo, cardSaid);
   if (read.verb === "none" || read.verb === "phrase" || (read.verb === "value" && !read.amount)) {
-    return held(cardSaid);
+    return sendOrRefuse(cardSaid, words, onPage);
   }
   if (read.verb !== "next" && litForVerbs(onPage) !== saidTo) return refused(CARD_CHANGED);
   const litNowForVerbs = litForVerbs(onPage);
@@ -261,7 +257,7 @@ function onLitCard(
   if (!target || !card) {
     const kind = targetNow()?.kind;
     const answers = kind === "chat" || kind === "question";
-    return answers ? held(cardSaid) : refused(NO_CARD_HERE);
+    return answers ? sendOrRefuse(cardSaid, words, onPage) : refused(NO_CARD_HERE);
   }
   const rule = card.approval?.rule ?? "absent";
   const litAs = rule === "absent" ? undefined : litBy(target);

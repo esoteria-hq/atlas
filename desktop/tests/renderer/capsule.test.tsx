@@ -158,16 +158,27 @@ describe("the capsule's Compose views", () => {
     }
   });
 
-  it("shows the answer as markdown, with Tab to put it in, Copy and ✕", async () => {
+  it("shows the answer as markdown below Esc to dismiss, Copy and ✕, with Tab below when insertable", async () => {
     const capsule = openCapsule();
     capsule.view(answer("Hi **Sam**,\n\nThursday works."));
 
     await waitFor(() => expect(article()).toHaveTextContent("Hi Sam, Thursday works."));
     expect(within(article()).getByText("Sam").tagName).toBe("STRONG");
-    const foot = document.querySelector(".sheet-foot");
-    expect(foot).toHaveTextContent(/^InsertTab$/);
-    expect(document.querySelector(".sheet-head")).toBeNull();
-    expect(screen.queryByText(/Esc closes/)).toBeNull();
+    const top = document.querySelector(".sheet-top");
+    const body = document.querySelector(".sheet-body");
+    expect(top).not.toBeNull();
+    expect(body).not.toBeNull();
+    expect(
+      (top as Node).compareDocumentPosition(body as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(top?.querySelector(".sheet-dismiss")).toHaveTextContent(/^Escto dismiss$/);
+    expect(
+      within(top as HTMLElement)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Copy", "Close"]);
+    expect(document.querySelector(".sheet-foot")).toBeNull();
+    expect(document.querySelector(".sheet-context")).toHaveTextContent(/^InsertTab$/);
     await capsule.user.click(screen.getByRole("button", { name: "Copy" }));
     await capsule.user.click(screen.getByRole("button", { name: "Close" }));
 
@@ -528,21 +539,5 @@ describe("Atlas's words above its questions", () => {
 
   it("go when they are one question, the question again in other words", () => {
     expect(leadFor("Which thread should I answer?", questions)).toBe("");
-  });
-});
-
-describe("what a press heard, held for the user's Send", () => {
-  it("shows the words as they will go, with Send and Close; Send sends them", () => {
-    const capsule = openCapsule();
-
-    capsule.view({ kind: "review", words: "Which emails went out this month?" });
-
-    const sheet = document.querySelector<HTMLElement>(".sheet[data-kind='review']");
-    if (!sheet) throw new Error("no review sheet");
-    expect(within(sheet).getByText("Which emails went out this month?")).toBeVisible();
-    expect(within(sheet).getByText("esc")).toBeVisible();
-    fireEvent.click(within(sheet).getByRole("button", { name: "Send" }));
-    expect(capsule.pressed()).toEqual([{ kind: "send" }]);
-    expect(screen.getByRole("status")).toHaveTextContent("Send it?");
   });
 });

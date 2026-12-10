@@ -91,7 +91,7 @@ def saved_whole(context: ToolContext, title: str, text: str) -> JsonObject:
         )
     except OSError:
         logger.exception("couldn't save %s", title)
-        return {}
+        return {"note": "Some of this was cut to fit, and the full output could not be saved."}
     path = saved_path(saved.name)
     note = (
         f"Some of this was cut to fit. The whole of it is saved as {path}"

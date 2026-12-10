@@ -36,7 +36,6 @@ export function orbStateFor(view: Shown): CapsuleOrbState {
       return view.going ? "working" : "thinking";
     case "answer":
     case "questions":
-    case "review":
     case "notice":
     case "done":
       return "idle";
@@ -97,8 +96,6 @@ export function spokenFor(view: Shown): string {
     }
     case "questions":
       return view.questions[0] ? `Atlas asks: ${view.questions[0].question}` : "";
-    case "review":
-      return "Send it?";
     case "meeting-offer":
       return `${view.title}. Record audio?`;
     case "meeting-check-in":
@@ -187,7 +184,6 @@ export function Capsule() {
           bead ||
           (view.kind === "working" && !view.line && !view.heard) ||
           (view.kind === "done" && !view.words) ||
-          view.kind === "review" ||
           undefined
         }
         data-going={(view.kind === "working" && view.going) || undefined}
@@ -244,7 +240,7 @@ export function Capsule() {
           ) : (
             view.heard && <HeardLine words={view.heard} />
           )
-        ) : view.kind === "review" || bead ? null : (
+        ) : bead ? null : (
           <>
             <span className="capsule-lane" aria-hidden="true" data-opening={unfurling || undefined}>
               <span className="capsule-wave">

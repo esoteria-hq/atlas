@@ -10,7 +10,15 @@ from collections.abc import Awaitable, Callable
 from atlas import config
 from atlas.connections.reach import Using
 from atlas.proactive.jobs import Counts
-from atlas.store import connections, gaps, notices, run_marks, trace_outbox, unread_sources
+from atlas.store import (
+    connections,
+    environment_problems,
+    gaps,
+    notices,
+    run_marks,
+    trace_outbox,
+    unread_sources,
+)
 
 # The CloudWatch agent's StatsD listener on the server (its `statsd` section).
 AGENT = ("127.0.0.1", 8125)
@@ -56,6 +64,7 @@ def said(database: sqlite3.Connection, profile: str, *, since: float, until: flo
     maybe_missing = trace_outbox.maybe_missing(database, since=since, until=until)
     refused = notices.refused_counts(database, since=since, until=until)
     waited = round(until - outbox.oldest_waiting) if outbox.oldest_waiting is not None else 0
+    env_problems = environment_problems.count(database, since=since, until=until)
     tag = f"#profile:{profile}"
     return [
         f"atlas.runs_ended:{ended}|c|{tag}",
@@ -66,6 +75,7 @@ def said(database: sqlite3.Connection, profile: str, *, since: float, until: flo
         f"atlas.langfuse_refused:{outbox.refused}|g|{tag}",
         f"atlas.langfuse_maybe_missing:{maybe_missing}|c|{tag}",
         f"atlas.gaps_unrecovered:{gaps.unrecovered(database, since=since, until=until)}|c|{tag}",
+        f"atlas.environment_problems:{env_problems}|c|{tag}",
         f"atlas.sources_unread:{unread_sources.count(database)}|g|{tag}",
         *(
             f"atlas.notices_refused.{provider}:{refused.get(provider, 0)}|c|{tag}"

@@ -110,9 +110,6 @@ export type CapsuleView =
       /** The foot says how to ask more ("Hold ⌥ Space to ask more"), the first three times. */
       askMore?: true;
     } & SheetRoom)
-  /** What a press heard, held for the user's Send before it goes anywhere as their words: Send
-   * sends it, Esc drops it. */
-  | ({ kind: "review"; words: string } & SheetRoom)
   /** Compose asked the user back: `lead` is Atlas's line before its questions; `line` as an
    * answer's. */
   | ({
@@ -217,9 +214,6 @@ export type HeardOutcome =
   /** The lit card asks about a first spoken yes before it goes; the question is on the card in the
    * window, so the capsule says nothing. */
   | { kind: "asked" }
-  /** The words would go into the window as the user's own (a chat, the page's ask, a new chat):
-   * held there unsent, for the capsule to show until the user sends them back `confirmed`. */
-  | { kind: "review" }
   | { kind: "unhandled" };
 
 /** What a press's words did, as verify-atlas's `say` reads it (main/verify-run.ts): `window`, Atlas's
@@ -235,8 +229,6 @@ export type PressOutcome =
     }
   | { went: "press" }
   | { went: "card"; card: CapsuleCard }
-  /** The words wait in the capsule for the user's Send (a said press ends here). */
-  | { went: "review"; words: string }
   | { went: "nothing"; notice: string | null };
 
 /** Words the user said with the Compose key over Atlas's window, as the window hears them.
@@ -244,8 +236,6 @@ export type PressOutcome =
 export interface Hearing {
   words: string;
   dropped(): boolean;
-  /** The user sent these words from the capsule's review: they go into the window as they are. */
-  confirmed?: boolean;
 }
 
 /** Main → the main window's preload: the user's words for the window to act on. `takeBy` (ms since
@@ -255,8 +245,6 @@ export interface WordsHeard {
   id: string;
   words: string;
   takeBy: number;
-  /** The user sent them from the capsule's review (`Hearing.confirmed`). */
-  confirmed?: true;
 }
 
 /** The sounds a press makes: `start` once the mic is live, `success` when the text landed or an
@@ -304,8 +292,6 @@ export type CapsuleAction =
   | { kind: "seen-act" }
   /** The Connect card's key: main opens Atlas's window on Connectors, and the capsule goes. */
   | { kind: "connect" }
-  /** Send on what a press heard, held for review: it goes. */
-  | { kind: "send" }
   /** A mouse button went down on the sheet or the bar, and then up again (anywhere): macOS makes
    * Atlas the active app at that mouse-up, and main gives the front back (main/capsule-front.ts). */
   | { kind: "pointer-down" }

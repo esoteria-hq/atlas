@@ -42,3 +42,22 @@ it("draws Sales' work under way on Sales and on no other area", async () => {
     expect(screen.queryByText("Find me VPs of finance at fintechs")).toBeNull();
   }
 });
+
+it("polls task.list only for chats session.marks reports as working, never idle chats", async () => {
+  const engine = salesWorkUnderWay();
+  for (const id of ["chat-idle-1", "chat-idle-2", "chat-idle-3"]) {
+    engine.stored.startedFrom(id, "sales");
+    engine.stored.store(id, "rep", `Idle prompt ${id}`);
+  }
+  await open(engine, "Sales");
+  await waitFor(() => expect(underWay()).not.toBeNull());
+  const polled = new Set(
+    engine.requests
+      .filter((r) => r.method === "task.list")
+      .map((r) => (r.params as { session_id?: string }).session_id),
+  );
+  expect(polled.has("chat-sales")).toBe(true);
+  expect(polled.has("chat-idle-1")).toBe(false);
+  expect(polled.has("chat-idle-2")).toBe(false);
+  expect(polled.has("chat-idle-3")).toBe(false);
+});

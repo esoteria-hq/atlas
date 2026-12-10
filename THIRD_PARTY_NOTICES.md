@@ -601,6 +601,19 @@ MIT License — Copyright (c) 2020-present Silero Team
 The engine runs it with ONNX Runtime (https://github.com/microsoft/onnxruntime), a dependency in
 `pyproject.toml` used as installed, MIT License, Copyright (c) Microsoft Corporation.
 
+## BAAI/bge-base-en-v1.5 and BAAI/bge-small-en-v1.5 (local skill embeddings)
+
+When a self-hosted user downloads a local embedding model in Settings › Models › Embeddings, Atlas
+downloads the quantized ONNX conversion and vocabulary (`onnx/model_quantized.onnx` and `vocab.txt`)
+from `Xenova/bge-base-en-v1.5` (commit `4d6cd88e18e51a5e020c2c305726d76ada9c03cf`) or
+`Xenova/bge-small-en-v1.5` (commit `ea104dacec62c0de699686887e3f920caeb4f3e3`) into the profile's
+`models/embeddings/` folder, checked against the sizes and SHA-256 hashes pinned in
+`atlas/embedding_models.py`; neither model is bundled in this repository or the app. Sources:
+https://huggingface.co/BAAI/bge-base-en-v1.5, https://huggingface.co/BAAI/bge-small-en-v1.5,
+https://huggingface.co/Xenova/bge-base-en-v1.5, https://huggingface.co/Xenova/bge-small-en-v1.5.
+
+MIT License — Copyright (c) 2023 Beijing Academy of Artificial Intelligence (BAAI)
+
 ---
 
 ### MIT License (applies to every entry above)

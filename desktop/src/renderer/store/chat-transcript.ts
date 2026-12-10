@@ -6,6 +6,7 @@ import type {
   ApprovalCard,
   ApprovalDecision,
   ApprovalEdits,
+  AttachedCard,
   HumanControlPurpose,
   InfoCard,
   JsonValue,
@@ -33,6 +34,8 @@ export interface RepMessage {
   /** When the user sent it, in ms since the epoch. */
   sentAt: number;
   files: MessageFile[];
+  /** The result card attached to this message (Ask Atlas on a card); null for any other. */
+  card?: AttachedCard | null;
   /** The one emoji Atlas reacted to it with (ReactToMessage), a pill on it; none when null. */
   reaction?: string | null;
 }
@@ -77,6 +80,8 @@ export interface SentMessage {
   voiceMemo: boolean;
   /** The coding jobs it lists, by id, in order (SendToUser `coding_jobs`). */
   codingJobs: string[];
+  /** True while `message.sent_delta` chunks are arriving before the final `message.sent`. */
+  streaming?: boolean;
 }
 
 /** A message the user sent while Atlas worked on the reply, where the run took it in. */
@@ -202,6 +207,9 @@ export interface ChatState {
   /** Where a fresh chat was started from, which its first message tells Atlas as it opens the
    * session; null for a chat started anywhere else, and once the session is open. */
   startedFrom: StartedFrom | null;
+  /** The result card attached to a fresh chat before its first message is sent; null once sent
+   * or detached. */
+  attachedCard: AttachedCard | null;
 }
 
 /** An area page, and the start that began the chat there (its skill's id), or null. */
@@ -282,6 +290,7 @@ export function createTranscript(connection: SocketConnectionState) {
     older: null,
     refreshWhenBack: false,
     startedFrom: null,
+    attachedCard: null,
   });
   const update = updater($chat);
   let ids = 0;
@@ -314,7 +323,11 @@ export function createTranscript(connection: SocketConnectionState) {
     update,
     updateReply,
     newReply,
-    newRepMessage: (text: string, files: MessageFile[] = []): RepMessage => ({
+    newRepMessage: (
+      text: string,
+      files: MessageFile[] = [],
+      card: AttachedCard | null = null,
+    ): RepMessage => ({
       id: nextId(),
       role: "rep",
       text,
@@ -322,6 +335,7 @@ export function createTranscript(connection: SocketConnectionState) {
       compacted: false,
       sentAt: Date.now(),
       files,
+      card,
     }),
     newCorrection: (text: string, files: MessageFile[] = []): Correction => ({
       kind: "correction",

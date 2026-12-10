@@ -62,7 +62,7 @@ import json
 import re
 import threading
 import time
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any, cast
@@ -72,96 +72,31 @@ from openai import AsyncOpenAI
 
 from atlas.harness.session_context import OPEN as SESSION_CONTEXT
 from tests.fakes import report_turns
-from tests.fakes.holds import Hold, Quiet
-from tests.fakes.schema_fit import misfit
+from tests.fakes.fake_openai_stream import (
+    Json as Json,
+)
+from tests.fakes.fake_openai_stream import (
+    Part as Part,
+)
+from tests.fakes.fake_openai_stream import (
+    Reasoning as Reasoning,
+)
+from tests.fakes.fake_openai_stream import (
+    Reply,
+    ResponseStream,
+    SseStream,
+    final_response,
+    off_schema,
+)
+from tests.fakes.fake_openai_stream import (
+    ToolCall as ToolCall,
+)
+from tests.fakes.fake_openai_stream import (
+    Usage as Usage,
+)
+from tests.fakes.holds import Hold as Hold
+from tests.fakes.holds import Quiet as Quiet
 from tests.fakes.side_calls import is_side_call, matches_ambient_decision
-
-type Json = dict[str, Any]
-
-
-@dataclass(frozen=True)
-class Reasoning:
-    """A reasoning item; its encrypted content is returned only when the request includes it.
-
-    With a `hold`, the stream waits there after the item starts and before it is done, as while
-    the model is still reasoning.
-    """
-
-    encrypted_content: str
-    hold: "Hold | Quiet | None" = None
-    # The summary parts it streams, as OpenAI words them ("**Heading**\n\nWhat it weighs"), only
-    # when the request asks for summaries.
-    summary: tuple[str, ...] = ()
-    # Kimi's: the summary is the reasoning itself, streamed whether asked for or not, and nothing
-    # comes encrypted.
-    plain: bool = False
-    # DeepSeek's: the summary's texts stream as the reasoning's own text (reasoning_text content
-    # parts), whether asked for or not, with no summary and nothing encrypted.
-    as_text: bool = False
-
-
-@dataclass(frozen=True)
-class ToolCall:
-    """A function call. A `str` arguments is sent verbatim, so a test can send malformed JSON; a
-    callable is given the request it answers, so the call can name an id an earlier tool returned
-    (`tests/api/open_item_cards.py`)."""
-
-    name: str
-    arguments: Json | str | Callable[[Json], Json] = field(default_factory=dict[str, Any])
-    call_id: str | None = None
-
-
-type Part = str | Json | Reasoning | ToolCall | Hold | Quiet
-
-
-@dataclass(frozen=True)
-class Usage:
-    """Token counts reported for one reply, mapped one-to-one onto the API's usage object."""
-
-    input_tokens: int = 100
-    cached_tokens: int = 0
-    cache_write_tokens: int = 0
-    output_tokens: int = 20
-    reasoning_tokens: int = 0
-
-    def to_json(self) -> Json:
-        return {
-            "input_tokens": self.input_tokens,
-            "input_tokens_details": {
-                "cached_tokens": self.cached_tokens,
-                "cache_write_tokens": self.cache_write_tokens,
-            },
-            "output_tokens": self.output_tokens,
-            "output_tokens_details": {"reasoning_tokens": self.reasoning_tokens},
-            "total_tokens": self.input_tokens + self.output_tokens,
-        }
-
-
-@dataclass(frozen=True)
-class _Reply:
-    parts: tuple[Part, ...]
-    usage: Usage
-    # Closing the response waits here, after its last event: a connection slow to close.
-    closing: Hold | None = None
-    # Why OpenAI stopped the reply before finishing it (`max_output_tokens`): it ends with
-    # response.incomplete, not response.completed.
-    incomplete: str | None = None
-    # The stream ends after its parts with neither: a connection dropped mid-reply.
-    cut: bool = False
-    # Sent as scripted though it breaks the request's strict schema, as a provider that doesn't
-    # keep to strict mode can.
-    off_schema: bool = False
-    scripted_at: float = field(default_factory=time.monotonic)
-
-    def holds(self) -> list[Hold]:
-        """Every hold the reply's stream waits at."""
-        holds = [part for part in self.parts if isinstance(part, Hold)]
-        holds += [
-            part.hold
-            for part in self.parts
-            if isinstance(part, Reasoning) and isinstance(part.hold, Hold)
-        ]
-        return holds + ([self.closing] if self.closing else [])
 
 
 @dataclass(frozen=True)
@@ -332,10 +267,10 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
         self._side_calls = side_calls
         self._isolated_calls = isolated_calls
         self._reserved = reserved
-        self._script: list[tuple[Matcher | None, _Reply | _Failure, bool]] = []
+        self._script: list[tuple[Matcher | None, Reply | _Failure, bool]] = []
         self._lock = threading.Lock()
         self._ids = itertools.count(1)
-        self._fallbacks: list[tuple[Matcher, _Reply]] = []
+        self._fallbacks: list[tuple[Matcher, Reply]] = []
         self._late: list[tuple[Matcher, float]] = []
         # Waits until no run is due to call the model, except ones the test holds; the fixture
         # sets it (`tests/fakes/runs_due.py`), and each reply scripted waits on it first.
@@ -378,7 +313,7 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
         self._settled(when)
         self._push(
             when,
-            _Reply(
+            Reply(
                 parts,
                 usage or Usage(),
                 closing,
@@ -393,7 +328,7 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
         """Repeat this collaborator response (`parts` as `reply` takes them) only when no explicit
         script matches the request; of several that match, the newest, so a test's own overrides
         its fixture's."""
-        self._fallbacks.append((when, _Reply(parts, Usage())))
+        self._fallbacks.append((when, Reply(parts, Usage())))
 
     def fail(
         self,
@@ -456,25 +391,25 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
         arrived = monotonic()
         reply = self._take(body, side_call=side_call)
         if not side_call and not isolated:
-            self._subagents.served(reply if isinstance(reply, _Reply) else None, arrived)
+            self._subagents.served(reply if isinstance(reply, Reply) else None, arrived)
         if reply is None:
             kind = "side call" if side_call else "request"
             message = f"Fake OpenAI has no scripted reply for {kind} {len(recorded)}."
             return _Failure(400, "unscripted_request", message).response()
         if isinstance(reply, _Failure):
             return reply.response()
-        off_schema = _off_schema(body, reply)
-        if off_schema is not None:
-            return _Failure(400, "scripted_reply_off_schema", off_schema).response()
+        problem = off_schema(body, reply)
+        if problem is not None:
+            return _Failure(400, "scripted_reply_off_schema", problem).response()
         # A run's request names its session at a hold; a side call's holds no run of its own.
         holder = None if side_call or isolated else _session(body)
-        events = _Stream(body, reply, self._ids, holder).events()
+        events = ResponseStream(body, reply, self._ids, holder, now=lambda: time.time()).events()
         if not body.get("stream"):
-            return httpx2.Response(200, json=await _final_response(events))
+            return httpx2.Response(200, json=await final_response(events))
         return httpx2.Response(
             200,
             headers={"content-type": "text/event-stream"},
-            stream=_SseStream(events, reply.closing, holder),
+            stream=SseStream(events, reply.closing, holder),
         )
 
     def _lateness(self, body: Json) -> float:
@@ -483,16 +418,16 @@ class FakeOpenAI(httpx2.AsyncBaseTransport):
             return 0 if at is None else self._late.pop(at)[1]
 
     def _push(
-        self, when: Matcher | None, answer: _Reply | _Failure, *, isolated: bool = False
+        self, when: Matcher | None, answer: Reply | _Failure, *, isolated: bool = False
     ) -> None:
         with self._lock:
             self._script.append((when, answer, isolated))
 
-    def _take(self, body: Json, *, side_call: bool) -> _Reply | _Failure | None:
+    def _take(self, body: Json, *, side_call: bool) -> Reply | _Failure | None:
         played = self._player(body) if self._player is not None else None
         if played is not None:
-            off_schema = self._player_off_schema is not None and self._player_off_schema(body)
-            return _Reply(tuple(played), Usage(), off_schema=off_schema)
+            is_off_schema = self._player_off_schema is not None and self._player_off_schema(body)
+            return Reply(tuple(played), Usage(), off_schema=is_off_schema)
         with self._lock:
             isolated = bool(self._isolated_calls and self._isolated_calls(body))
             reserved = bool(self._reserved and self._reserved(body))
@@ -543,258 +478,3 @@ def woken_by(words: str) -> Matcher:
     return lambda body: (
         not is_side_call(body) and words in json.dumps(body["input"], ensure_ascii=False)
     )
-
-
-async def _final_response(events: AsyncIterator[Json]) -> Json:
-    async for event in events:
-        if event.get("type") in ("response.completed", "response.incomplete"):
-            return event["response"]
-    raise AssertionError("a scripted reply always ends with response.completed")
-
-
-class _SseStream(httpx2.AsyncByteStream):
-    def __init__(
-        self, events: AsyncIterator[Json], closing: Hold | None, holder: str | None
-    ) -> None:
-        self._events = events
-        self._closing = closing
-        self._holder = holder
-
-    async def __aiter__(self) -> AsyncIterator[bytes]:
-        async for event in self._events:
-            if "comment" in event:
-                yield f": {event['comment']}\n\n".encode()
-            else:
-                yield f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode()
-
-    async def aclose(self) -> None:
-        if self._closing is not None:
-            await self._closing.reach(session=self._holder)
-
-
-@dataclass
-class _OpenMessage:
-    item: Json
-    output_index: int
-    text: str = ""
-
-    def at(self) -> Json:
-        return {"item_id": self.item["id"], "output_index": self.output_index, "content_index": 0}
-
-
-class _Stream:
-    def __init__(
-        self, request: Json, reply: _Reply, ids: Iterator[int], holder: str | None
-    ) -> None:
-        self._request = request
-        self._holder = holder
-        self._reply = reply
-        self._ids = ids
-        self._id = self._new_id("resp")
-        self._sequence = 0
-        self._output: list[Json] = []
-        self._message: _OpenMessage | None = None
-
-    async def events(self) -> AsyncIterator[Json]:
-        yield self._event("response.created", response=self._response("in_progress"))
-        yield self._event("response.in_progress", response=self._response("in_progress"))
-        for part in self._reply.parts:
-            if isinstance(part, Hold):
-                await part.reach(session=self._holder)
-                continue
-            if isinstance(part, Quiet):
-                async for line in part.lines():
-                    yield line
-                continue
-            if isinstance(part, Reasoning) and part.hold is not None:
-                added, done = self._reasoning(part)
-                for event in [*self._close_message(), added]:
-                    yield event
-                if isinstance(part.hold, Quiet):
-                    async for line in part.hold.lines():
-                        yield line
-                else:
-                    await part.hold.reach(session=self._holder)
-                yield done
-                continue
-            if isinstance(part, str | dict):
-                rendered = self._text(_as_text(part))
-            else:
-                rendered = self._close_message()
-                rendered += (
-                    self._reasoning(part) if isinstance(part, Reasoning) else self._call(part)
-                )
-            for event in rendered:
-                yield event
-        for event in self._close_message():
-            yield event
-        if self._reply.cut:
-            return
-        if self._reply.incomplete is not None:
-            stopped = {
-                **self._response("incomplete"),
-                "incomplete_details": {"reason": self._reply.incomplete},
-                "usage": self._reply.usage.to_json(),
-            }
-            yield self._event("response.incomplete", response=stopped)
-            return
-        completed = {**self._response("completed"), "usage": self._reply.usage.to_json()}
-        yield self._event("response.completed", response=completed)
-
-    def _text(self, delta: str) -> list[Json]:
-        events: list[Json] = []
-        if self._message is None:
-            item: Json = {
-                "id": self._new_id("msg"),
-                "type": "message",
-                "role": "assistant",
-                "status": "in_progress",
-                "content": [],
-            }
-            self._message = _OpenMessage(item, self._add(item))
-            events += [
-                self._item_event("response.output_item.added", self._message.output_index, item),
-                self._event(
-                    "response.content_part.added", **self._message.at(), part=_output_text("")
-                ),
-            ]
-        self._message.text += delta
-        at = self._message.at()
-        return [*events, self._event("response.output_text.delta", **at, delta=delta, logprobs=[])]
-
-    def _close_message(self) -> list[Json]:
-        message, self._message = self._message, None
-        if message is None:
-            return []
-        at, text = message.at(), message.text
-        done = {**message.item, "status": "completed", "content": [_output_text(text)]}
-        return [
-            self._event("response.output_text.done", **at, text=text, logprobs=[]),
-            self._event("response.content_part.done", **at, part=_output_text(text)),
-            self._done(message.output_index, done),
-        ]
-
-    def _reasoning(self, part: Reasoning) -> list[Json]:
-        # The added event carries no encrypted content: only the done item is complete.
-        item: Json = {"id": self._new_id("rs"), "type": "reasoning", "summary": []}
-        index = self._add(item)
-        included = "reasoning.encrypted_content" in self._request.get("include", [])
-        if part.as_text:
-            content = [{"type": "reasoning_text", "text": text} for text in part.summary]
-            return [
-                self._item_event("response.output_item.added", index, item),
-                *(
-                    e
-                    for at, text in enumerate(part.summary)
-                    for e in self._reasoning_text(index, item, at, text)
-                ),
-                self._done(index, {**item, "content": content, "encrypted_content": None}),
-            ]
-        encrypted = included and not part.plain
-        asked = self._request.get("reasoning", {}).get("summary") not in (None, "none")
-        texts = part.summary if asked or part.plain else ()
-        done = {
-            **item,
-            "summary": [{"type": "summary_text", "text": text} for text in texts],
-            "encrypted_content": part.encrypted_content if encrypted else None,
-        }
-        return [
-            self._item_event("response.output_item.added", index, item),
-            *(e for at, text in enumerate(texts) for e in self._summary(index, item, at, text)),
-            self._done(index, done),
-        ]
-
-    def _reasoning_text(self, index: int, item: Json, at: int, text: str) -> list[Json]:
-        where = {"item_id": item["id"], "output_index": index, "content_index": at}
-        return [
-            self._event("response.reasoning_text.delta", **where, delta=text),
-            self._event("response.reasoning_text.done", **where, text=text),
-        ]
-
-    def _summary(self, index: int, item: Json, at: int, text: str) -> list[Json]:
-        where = {"item_id": item["id"], "output_index": index, "summary_index": at}
-        part = {"type": "summary_text", "text": text}
-        return [
-            self._event(
-                "response.reasoning_summary_part.added", **where, part={**part, "text": ""}
-            ),
-            self._event("response.reasoning_summary_text.delta", **where, delta=text),
-            self._event("response.reasoning_summary_text.done", **where, text=text),
-            self._event("response.reasoning_summary_part.done", **where, part=part),
-        ]
-
-    def _call(self, part: ToolCall) -> list[Json]:
-        value = part.arguments(self._request) if callable(part.arguments) else part.arguments
-        arguments = value if isinstance(value, str) else json.dumps(value)
-        item: Json = {
-            "id": self._new_id("fc"),
-            "type": "function_call",
-            "call_id": part.call_id or self._new_id("call"),
-            "name": part.name,
-            "arguments": "",
-            "status": "in_progress",
-        }
-        index = self._add(item)
-        at = {"item_id": item["id"], "output_index": index}
-        return [
-            self._item_event("response.output_item.added", index, item),
-            self._event("response.function_call_arguments.delta", **at, delta=arguments),
-            self._event("response.function_call_arguments.done", **at, arguments=arguments),
-            self._done(index, {**item, "arguments": arguments, "status": "completed"}),
-        ]
-
-    def _add(self, item: Json) -> int:
-        self._output.append(item)
-        return len(self._output) - 1
-
-    def _done(self, index: int, item: Json) -> Json:
-        self._output[index] = item
-        return self._item_event("response.output_item.done", index, item)
-
-    def _item_event(self, type_: str, index: int, item: Json) -> Json:
-        return self._event(type_, output_index=index, item=item)
-
-    def _event(self, type_: str, **fields: Any) -> Json:
-        event = {"type": type_, "sequence_number": self._sequence, **fields}
-        self._sequence += 1
-        return event
-
-    def _response(self, status: str) -> Json:
-        request = self._request
-        return {
-            "id": self._id,
-            "object": "response",
-            "created_at": time.time(),
-            "status": status,
-            "model": request.get("model"),
-            "output": list(self._output) if status == "completed" else [],
-            "parallel_tool_calls": request.get("parallel_tool_calls", True),
-            "tool_choice": request.get("tool_choice", "auto"),
-            "tools": request.get("tools", []),
-            "text": request.get("text", {"format": {"type": "text"}}),
-            "usage": None,
-        }
-
-    def _new_id(self, prefix: str) -> str:
-        return f"{prefix}_fake_{next(self._ids)}"
-
-
-def _output_text(text: str) -> Json:
-    return {"type": "output_text", "text": text, "annotations": [], "logprobs": []}
-
-
-def _as_text(part: str | Json) -> str:
-    return part if isinstance(part, str) else json.dumps(part)
-
-
-def _off_schema(request: Json, reply: _Reply) -> str | None:
-    wanted: Json = request.get("text", {}).get("format", {})
-    if reply.off_schema or wanted.get("type") != "json_schema" or not wanted.get("strict"):
-        return None
-    text = "".join(_as_text(p) for p in reply.parts if isinstance(p, str | dict))
-    try:
-        value: object = json.loads(text)
-    except json.JSONDecodeError:
-        return f"The scripted reply isn't JSON, so it doesn't fit the request's schema: {text!r}"
-    why = misfit(value, wanted["schema"], "the reply")
-    return None if why is None else f"The scripted reply doesn't fit the request's schema: {why}"

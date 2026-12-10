@@ -11,6 +11,8 @@ from atlas.apps_entry import (
     KeyCheck,
     KeyHelp,
     McpRoute,
+    RegistersItself,
+    WhoSignedIn,
 )
 
 _THEIRSTACK_WEBHOOK = (
@@ -250,5 +252,52 @@ RESEARCH_APPS: tuple[App, ...] = (
         ),
         # No free read says its balance, so its answers' header says it.
         balance=BalanceInAnswers("credits_remaining"),
+    ),
+    App(
+        id="monid",
+        name="Monid",
+        what="Free social, web and data tools",
+        shelf="research",
+        route=ApiRoute(
+            "https://api.monid.ai/v1",
+            hosts=("api.monid.ai",),
+            sign_in=RegistersItself(
+                "https://clerk.app.monid.ai",
+                scopes=("openid", "profile", "email", "offline_access", "user:org:read"),
+                resource_by_default=True,
+            ),
+            idempotent_actions=("run_paid",),
+            response_bytes=2_000_000,
+        ),
+        connects_by="sign_in",
+        reads="public Reddit, YouTube, TikTok, Instagram, LinkedIn search and web data for free,"
+        " catalog metadata, run status and your Monid wallet balance",
+        may_change="Pay-per-call read-only data runs from your Monid wallet, only on your yes",
+        who_signed_in=WhoSignedIn(
+            "get_me",
+            account=("workspace.workspaceId", "user.userId"),
+            address="user.email",
+            name=("user.username",),
+        ),
+        free=(
+            "get_me",
+            "list_workspaces",
+            "get_balance",
+            "discover",
+            "inspect",
+            "run_free",
+            "get_run",
+            "stop_run",
+        ),
+        credits=(
+            CreditAction(
+                "run_paid",
+                None,
+                person_lookup=False,
+                in_words="Charges your Monid wallet up to maxCost USD (metered endpoints may vary)",
+            ),
+        ),
+        balance=BalanceRead("get_balance", credits_left="balance.value"),
+        only_listed=True,
     ),
 )

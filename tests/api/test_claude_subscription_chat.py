@@ -220,7 +220,7 @@ def test_a_stop_ends_claudes_session_while_it_thinks(rpc: Rpc, fake_claude: Fake
     assert [ids for _, _, ids, _ in _stored(session) if ids] == [["toolu_look"]]
 
 
-def test_a_message_sent_while_claude_works_is_read_in_a_fresh_session(
+def test_a_message_sent_while_claude_thinks_redirects_the_same_warm_session(
     rpc: Rpc, fake_claude: FakeClaude
 ) -> None:
     hold = Hold()
@@ -230,15 +230,49 @@ def test_a_message_sent_while_claude_works_is_read_in_a_fresh_session(
     rpc.call("prompt.submit", {"session_id": session, "text": "Who is Dana?"})
     hold.wait_reached()
 
+    reply = rpc.call("prompt.submit", {"session_id": session, "text": "I mean Dana at Globex."})
+    assert reply["status"] == "redirected"
+    events = rpc.events_until_complete(session_id=session)
+
+    [claude] = fake_claude.sessions
+    assert claude.interrupted and claude.closed and claude.played == 0
+    assert "toolu_look" not in claude.answers
+    assert len(claude.prompts) == 2
+    assert "I mean Dana at Globex." in claude.prompts[1]
+    assert [sent["content"] for sent in _events(events, "message.sent")] == [
+        "Dana at Globex, then."
+    ]
+
+
+def test_a_message_sent_during_a_claude_tool_call_reuses_the_warm_session(
+    rpc: Rpc, fake_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool_hold = Hold()
+    real_run_tool = claude_turns.run_tool
+
+    async def held_run_tool(run: Any, call: Any, offered: frozenset[str]) -> Any:
+        if call.call_id == "toolu_look":
+            await tool_hold.reach()
+        async for event in real_run_tool(run, call, offered):
+            yield event
+
+    monkeypatch.setattr(claude_turns, "run_tool", held_run_tool)
+    fake_claude.turn(Step(_atlas("SearchRolodex", LOOKUP, "toolu_look")), Step(_said(ANSWER)))
+    fake_claude.turn(Step(_said("Dana at Globex, then.", "toolu_globex")))
+    session = rpc.call("session.create")["session_id"]
+    rpc.call("prompt.submit", {"session_id": session, "text": "Who is Dana?"})
+    tool_hold.wait_reached()
+
     asked = rpc.send("prompt.submit", {"session_id": session, "text": "I mean Dana at Globex."})
-    hold.release()
+    tool_hold.release()
     assert rpc.answer(asked)["status"] == "steered"
     events = rpc.events_until_complete(session_id=session)
 
-    first, second = fake_claude.sessions
-    assert first.closed and first.played == 0 and "toolu_look" not in first.answers
-    assert "I mean Dana at Globex." in second.prompt
-    assert '<atlas_called tool="SearchRolodex">' in second.prompt
+    [claude] = fake_claude.sessions
+    assert claude.interrupted and claude.closed
+    assert "toolu_look" in claude.answers
+    assert len(claude.prompts) == 2
+    assert "I mean Dana at Globex." in claude.prompts[1]
     assert [sent["content"] for sent in _events(events, "message.sent")] == [
         "Dana at Globex, then."
     ]
@@ -335,7 +369,11 @@ def test_the_record_and_events_are_shaped_as_a_key_runs(
         return [(role, ids, answers) for role, _, ids, answers in _stored(session)]
 
     def kinds(events: list[Json]) -> list[str]:
-        return [event["type"] for event in events if event["type"] != "session.title"]
+        return [
+            event["type"]
+            for event in events
+            if event["type"] not in ("session.title", "message.sent_delta")
+        ]
 
     assert shape(on_claude) == shape(on_a_key)
     assert kinds(claude_events) == kinds(key_events)

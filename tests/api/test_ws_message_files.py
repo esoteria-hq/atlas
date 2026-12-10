@@ -390,7 +390,7 @@ def test_a_picture_message_and_later_text_are_taken_in_the_order_sent(
     assert rpc.answer(first)["status"] == "streaming"
     assert handed.wait_for(1), "the run was never handed the later message"
     answering.release()
-    assert rpc.answer(second)["status"] == "steered"
+    assert rpc.answer(second)["status"] == "redirected"
     rpc.events_until_complete(session_id=session)
     history = rpc.call("session.history", {"session_id": session})["messages"]
     assert (history[0]["text"], history[0]["files"][0]["id"]) == ("What's this?", picture)

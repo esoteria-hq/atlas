@@ -322,7 +322,12 @@ class LiveSession:
         if self._control is None:
             raise CorrectionRefused(ENDED_FIRST)
         return self._control.correct(
-            text, told, prepare=prepare, pictures=pictures, on_recorded=on_recorded
+            text,
+            told,
+            prepare=prepare,
+            pictures=pictures,
+            on_recorded=on_recorded,
+            redirect=True,
         )
 
     async def wait_run(self) -> None:

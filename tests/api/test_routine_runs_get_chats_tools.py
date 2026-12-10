@@ -52,7 +52,12 @@ CHATS_OWN = {
     "FetchConnectedActivity",
 }
 ROLODEX_CHANGES = {"UpdateRolodex", "ListRolodexHistory"}
-RUN_CONTROLS = {"UpdateRoutineProgress", "PublishResultCard", "LeaveLoginCard"}
+RUN_CONTROLS = {
+    "UpdateRoutineProgress",
+    "PublishResultCard",
+    "LeaveLoginCard",
+    "ReportEnvironmentProblem",
+}
 
 
 @pytest.fixture

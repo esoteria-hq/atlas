@@ -5,6 +5,7 @@
 // its work goes on (`jobWorks`); when the work ends it is gone.
 import { useQueries } from "@tanstack/react-query";
 import type { TaskListResult } from "../../../../contract/generated";
+import { useSessionMarks } from "../../../api/chat-extras";
 import { useEngine } from "../../../api/engine-context";
 import { ROVING_ROW } from "../../../components/use-roving-list";
 import { jobWorks } from "../../session";
@@ -25,7 +26,13 @@ export function useWorking(chats: readonly string[]): {
   progress: ReadonlyMap<string, RunProgress>;
 } {
   const engine = useEngine();
-  const watched = chats.slice(0, MOST_WATCHED);
+  const { marks, pending } = useSessionMarks();
+  const candidates = pending
+    ? []
+    : marks !== null
+      ? chats.filter((session) => marks[session] === "working")
+      : chats;
+  const watched = candidates.slice(0, MOST_WATCHED);
   const reads = useQueries({
     queries: watched.map((session) => ({
       queryKey: ["durable-tasks", session, null] as const,

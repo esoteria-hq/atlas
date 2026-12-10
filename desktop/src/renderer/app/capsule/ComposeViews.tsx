@@ -31,7 +31,6 @@ import type { Shown } from "./stage";
 
 type Answer = Extract<CapsuleView, { kind: "answer" }>;
 type Questions = Extract<CapsuleView, { kind: "questions" }>;
-type Review = Extract<CapsuleView, { kind: "review" }>;
 
 const ANSWER_LEAST_PX = 336;
 const MORE_PX = 8;
@@ -45,8 +44,6 @@ export function Sheet({ view }: { view: Shown }) {
       return <AnswerView key={view.text} {...view} />;
     case "questions":
       return <QuestionsView key={JSON.stringify(view.questions)} {...view} />;
-    case "review":
-      return <ReviewView {...view} />;
     case "listening":
       return <>{view.under && <Held text={view.under} tallest={view.sheetTallest} />}</>;
     case "working":
@@ -137,7 +134,6 @@ function AnswerView({
   closesAt,
   openable,
   settled,
-  askMore,
   seen,
   connect,
   visual,
@@ -181,8 +177,8 @@ function AnswerView({
     copy.tick();
   };
   const waiting = card?.waiting && card.asked ? card : null;
-  const lookInFoot =
-    seen !== undefined && !seen.act && !card && !connect && !insertable && !askMore && !retry;
+  const openFull = Boolean(openable && (overflows || bigger));
+  const hasContext = Boolean(connect || insertable || retry || openFull);
   return (
     <SheetFrame
       kind="answer"
@@ -195,6 +191,19 @@ function AnswerView({
       settled={settled}
       writing={!whole}
     >
+      {!card && (
+        <div className="sheet-top">
+          <p className="sheet-dismiss" aria-hidden="true">
+            <Caps caps={["Esc"]} />
+            <span>to dismiss</span>
+          </p>
+          <span className="sheet-actions">
+            {openable && !overflows && !bigger && <DoorKey />}
+            {text && <CopyKey ticking={copy.ticking} onCopied={copy.tick} />}
+            <CloseKey />
+          </span>
+        </div>
+      )}
       {visual && <AnswerVisual visual={visual} />}
       <div
         className="sheet-body"
@@ -212,57 +221,48 @@ function AnswerView({
         {card && <DraftedCard card={card} />}
         {connect && <p className="sheet-line">{connect.why}</p>}
       </div>
-      {seen && !lookInFoot && <SeenRowView seen={seen} />}
-      {!card && (
-        <div className="sheet-foot">
-          <span className="sheet-foot-start">
-            {connect && (
-              <button
-                type="button"
-                className="sheet-key-words"
-                onClick={() => window.atlas.capsule.act({ kind: "connect" })}
-              >
-                {`Connect ${connect.name}`}
-              </button>
-            )}
-            {insertable && !connect && (
-              <button
-                type="button"
-                className="sheet-puts"
-                onClick={() => window.atlas.capsule.act({ kind: "insert" })}
-              >
-                <span>{app ? `Insert in ${app}` : "Insert"}</span>
-                <Caps caps={["Tab"]} />
-              </button>
-            )}
-            {retry && (
-              <button
-                type="button"
-                className="sheet-key-words"
-                aria-label="Retry dictation"
-                disabled={retry === "working"}
-                onClick={() => window.atlas.capsule.act({ kind: "retry-dictation" })}
-              >
-                {retry === "working" ? "Retrying…" : "Retry dictation"}
-              </button>
-            )}
-            {askMore && !insertable && !retry && !connect && <Invite then="to ask more" />}
-            {lookInFoot && <SeenRowView seen={seen} />}
-            {openable && (overflows || bigger) && (
-              <button
-                type="button"
-                className="sheet-key-words"
-                onClick={() => window.atlas.capsule.act({ kind: "open-in-atlas" })}
-              >
-                Open in Atlas
-              </button>
-            )}
-          </span>
-          <span className="sheet-actions">
-            {openable && !overflows && !bigger && <DoorKey />}
-            {text && <CopyKey ticking={copy.ticking} onCopied={copy.tick} />}
-            <CloseKey />
-          </span>
+      {seen && <SeenRowView seen={seen} />}
+      {!card && hasContext && (
+        <div className="sheet-context">
+          {connect && (
+            <button
+              type="button"
+              className="sheet-key-words"
+              onClick={() => window.atlas.capsule.act({ kind: "connect" })}
+            >
+              {`Connect ${connect.name}`}
+            </button>
+          )}
+          {insertable && !connect && (
+            <button
+              type="button"
+              className="sheet-puts"
+              onClick={() => window.atlas.capsule.act({ kind: "insert" })}
+            >
+              <span>{app ? `Insert in ${app}` : "Insert"}</span>
+              <Caps caps={["Tab"]} />
+            </button>
+          )}
+          {retry && (
+            <button
+              type="button"
+              className="sheet-key-words"
+              aria-label="Retry dictation"
+              disabled={retry === "working"}
+              onClick={() => window.atlas.capsule.act({ kind: "retry-dictation" })}
+            >
+              {retry === "working" ? "Retrying…" : "Retry dictation"}
+            </button>
+          )}
+          {openFull && (
+            <button
+              type="button"
+              className="sheet-key-words"
+              onClick={() => window.atlas.capsule.act({ kind: "open-in-atlas" })}
+            >
+              Open in Atlas
+            </button>
+          )}
         </div>
       )}
       {closesAt !== undefined && !card?.confirm && (
@@ -362,33 +362,6 @@ function DraftedCard({ card }: { card: CapsuleCard }) {
         </div>
       )}
     </div>
-  );
-}
-
-function ReviewView({ words, sheetWidest, sheetTallest }: Review) {
-  return (
-    <SheetFrame kind="review" widest={sheetWidest} tallest={sheetTallest}>
-      <div className="sheet-body">
-        <p className="sheet-text">{words}</p>
-      </div>
-      <div className="sheet-foot sheet-foot-card">
-        <span className="sheet-keys">
-          <CloseKey />
-          <button
-            type="button"
-            className="sheet-act"
-            data-main-key=""
-            onClick={() => window.atlas.capsule.act({ kind: "send" })}
-          >
-            Send
-          </button>
-        </span>
-        <p className="sheet-invite" aria-hidden="true">
-          <Caps caps={["esc"]} />
-          <span>to drop it</span>
-        </p>
-      </div>
-    </SheetFrame>
   );
 }
 

@@ -159,8 +159,6 @@ export interface Working {
   /** What the press looked at, once its capture is back; `{ state: "none" }` before or for Atlas's
    * window. */
   seen: Seen | { state: "none" };
-  /** The user sent the words from the capsule's review: they never wait for Send again. */
-  reviewed: boolean;
 }
 
 export interface Answer {
@@ -206,14 +204,6 @@ export type Phase =
       context?: Promise<Capture>;
     }
   | Working
-  /** What the press heard, held in the capsule for the user's Send before it goes anywhere as
-   * their words: `decide` sends it (true; the press goes on as `then`) or drops it (false). */
-  | {
-      kind: "review";
-      words: string;
-      then: Working;
-      decide: (send: boolean) => void;
-    }
   | Answer
   | {
       kind: "questions";
@@ -279,6 +269,8 @@ export function takeEvent(working: Working, event: SessionEvent): MessageComplet
     case "message.delta":
     case "message.retract":
     case "message.posted":
+    case "message.sent_delta":
+    case "message.sent_retract":
     case "message.sent":
     case "message.reaction":
     case "reasoning.thought":

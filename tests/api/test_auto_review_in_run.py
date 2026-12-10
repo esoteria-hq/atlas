@@ -166,7 +166,7 @@ def test_allow_once_lasts_the_turn_for_calls_of_the_same_kind(
     fake_openai.reply("Set up.", when=_parent)
     if during_helper_report:
         submitted = correct_while_held(rpc, session_id, "And one for Initech", report, handed)
-        assert submitted["status"] == "steered"
+        assert submitted["status"] == "redirected"
         rpc.events_until_complete(session_id=session_id)
     else:
         rpc.submit(session_id, "And one for Initech")

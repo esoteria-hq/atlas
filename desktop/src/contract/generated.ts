@@ -4186,6 +4186,7 @@ export type Provider =
   | "theirstack"
   | "storeleads"
   | "explorium"
+  | "monid"
   | "n8n"
   | "calendly"
   | "fireflies"
@@ -5686,6 +5687,90 @@ export interface DocSaveResult {
   refused: string | null;
 }
 
+// atlas.api.contracts.embeddings: Settings › Models › Embeddings on the wire: local ONNX embedding
+// models with their downloads, cloud embedding providers with whether their key is present, and the
+// active choice (`"off"` or unset when using the built-in static skill list). A key crosses the
+// wire only into the engine on the user's save and never goes out.
+
+export type LocalEmbeddingState = "installed" | "downloading" | "missing" | "failed";
+
+export type EmbeddingProviderId = "openai";
+
+export type EmbeddingKeyFrom = "key_file" | "environment";
+
+export type EmbeddingActiveMode = "local" | "cloud" | "static";
+
+/** A quantized ONNX embedding model that runs on this computer, free and private. */
+export interface LocalEmbeddingModelView {
+  id: string;
+  name: string;
+  summary: string;
+  bytes: number;
+  ram_mb: number;
+  state: LocalEmbeddingState;
+  received?: number | null;
+  total?: number | null;
+}
+
+/** A cloud provider that computes embeddings on its own servers with the user's key. */
+export interface EmbeddingProviderView {
+  id: EmbeddingProviderId;
+  name: string;
+  keys_at: string;
+  key_from: EmbeddingKeyFrom | null;
+}
+
+/** One cloud provider's embedding model the user can pick once its key is saved. */
+export interface CloudEmbeddingModelView {
+  id: string;
+  name: string;
+  provider: EmbeddingProviderView;
+  model?: string;
+  models?: string[];
+}
+
+/**
+ * Every embedding model Atlas supports, the active choice (`"off"` or None when static), and
+ * which mode is active right now (`local`, `cloud`, or `static`).
+ */
+export interface EmbeddingsView {
+  chosen: string | null;
+  active_mode: EmbeddingActiveMode;
+  local: LocalEmbeddingModelView[];
+  cloud: CloudEmbeddingModelView[];
+}
+
+export type EmbeddingsGetParams = Record<string, never>;
+
+/** The embedding model a choice, download, cancel, or delete targets (`"off"` uses static). */
+export interface EmbeddingModelParams {
+  request_key?: string | null;
+  model: string;
+}
+
+/**
+ * The key pasted for `provider`, checked on a short embedding before keeping. When `key` is
+ * omitted, keeps the saved key and switches `model`.
+ */
+export interface EmbeddingSaveKeyParams {
+  request_key?: string | null;
+  provider: EmbeddingProviderId;
+  key?: string | null;
+  model?: string | null;
+}
+
+export interface EmbeddingProviderParams {
+  request_key?: string | null;
+  provider: EmbeddingProviderId;
+}
+
+/** Whether the key passed a live embedding check, said plainly, and the updated view. */
+export interface EmbeddingKeyResult {
+  works: boolean;
+  said: string;
+  embeddings: EmbeddingsView;
+}
+
 // atlas.api.contracts.events: Payloads of the events a session pushes to its clients while a run
 // works.
 
@@ -5713,6 +5798,20 @@ export type SentMessageType = "text" | "attachment";
 export interface SentFileView {
   path: string;
   alt: string;
+}
+
+/** The next streamed piece of a SendToUser text call while the model is still writing it. */
+export interface MessageSentDeltaPayload {
+  /** The SendToUser call streaming these words. */
+  tool_call_id: string;
+  /** The next decoded text chunk of its `content`. */
+  text: string;
+}
+
+/** Drop an in-progress streamed SendToUser bubble (cancelled, failed, or non-text send). */
+export interface MessageSentRetractPayload {
+  /** The SendToUser call whose streamed bubble is dropped. */
+  tool_call_id: string;
 }
 
 /**
@@ -6166,6 +6265,11 @@ export interface ExecutionCard {
    * which `execution.get` carries; 0 when it carries them all.
    */
   followups_left_out?: number;
+  /**
+   * The chat session started from this card (Ask Atlas), when it is a real chat; null before the
+   * user asks or for a legacy inline discussion.
+   */
+  chat_session_id?: string | null;
 }
 
 export type ExecutionDiscussion = "all" | "newest";
@@ -11773,6 +11877,11 @@ export interface PromptSubmitParams {
   on_screen?: OnScreen | null;
   /** The part of a Canvas the user clicked before typing, which the message is about. */
   canvas_selection?: CanvasSelection | null;
+  /**
+   * The result card the user attached to this message (Ask Atlas on a card): its evidence and files
+   * reach the model and the card links to this chat.
+   */
+  execution_id?: string | null;
 }
 
 export type SubmitStatus = "streaming" | "redirected" | "steered";
@@ -12346,6 +12455,15 @@ export interface HistoryComeback {
   next_check_at: number | null;
 }
 
+/** A result card the user attached to a chat message (Ask Atlas on a card). */
+export interface AttachedCard {
+  execution_id: string;
+  title: string;
+  about?: CardAbout;
+  summary?: string;
+  your_move?: string;
+}
+
 /**
  * One message as the user sees it: what they wrote, or Atlas's whole reply to it.
  *
@@ -12381,6 +12499,11 @@ export interface HistoryMessage {
   comeback?: HistoryComeback | null;
   /** The user's message: the one emoji Atlas reacted to it with (ReactToMessage), null for none. */
   reaction?: string | null;
+  /**
+   * The result card the user attached when sending this message (Ask Atlas on a card); null for any
+   * other message.
+   */
+  card?: AttachedCard | null;
 }
 
 /**
@@ -12418,6 +12541,18 @@ export interface SessionRenameParams {
 /** The user's title as stored: whitespace runs collapsed to one space, ends trimmed. */
 export interface SessionRenameResult {
   title: string;
+}
+
+export interface SessionSetAreaParams {
+  request_key?: string | null;
+  session_id: string;
+  /** The work area to file this chat under, or null to clear it. */
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
+}
+
+/** The chat's work area as stored after the user's choice. */
+export interface SessionSetAreaResult {
+  area: "make" | "sales" | "marketing" | "finance" | "operations" | null;
 }
 
 /**
@@ -14407,6 +14542,40 @@ export interface RpcMethods {
   "document.list": { params: EmptyParams; result: DocumentListResult };
   /** Mark a retained brief read. */
   "document.read": { params: DocumentChangeParams; result: DocumentReadResult };
+  /** Stop an in-progress local embedding model download; nothing partial stays on disk. */
+  "embeddings.cancel": { params: EmbeddingModelParams; result: EmbeddingsView };
+  /**
+   * Use this embedding model from the next chat on, or `off` to stay on the built-in static skill
+   * list. Refused (invalid params) for an unknown model, a local model not on disk yet, or a cloud
+   * model whose provider has no key.
+   */
+  "embeddings.choose": { params: EmbeddingModelParams; result: EmbeddingsView };
+  /**
+   * Delete a downloaded local embedding model from this computer. Refused (invalid params) while
+   * that model is active.
+   */
+  "embeddings.delete": { params: EmbeddingModelParams; result: EmbeddingsView };
+  /**
+   * Start downloading a local ONNX embedding model in the background; embeddings.get reports its
+   * progress. Refused (invalid params) for an id that isn't a local embedding model.
+   */
+  "embeddings.download": { params: EmbeddingModelParams; result: EmbeddingsView };
+  /**
+   * Every embedding model Atlas supports, local ONNX download states, cloud provider key status,
+   * and which mode is active (`local`, `cloud`, or `static`). Never returns a key.
+   */
+  "embeddings.get": { params: EmbeddingsGetParams; result: EmbeddingsView };
+  /**
+   * Remove the provider's key from the key file. If Atlas used that cloud model, falls back to an
+   * installed local model or the built-in static skill list.
+   */
+  "embeddings.remove_key": { params: EmbeddingProviderParams; result: EmbeddingsView };
+  /**
+   * Try the pasted key with a short embedding call and save it to the key file only if it works.
+   */
+  "embeddings.save_key": { params: EmbeddingSaveKeyParams; result: EmbeddingKeyResult };
+  /** Try the provider's saved key on a short embedding call and report plainly whether it works. */
+  "embeddings.test_key": { params: EmbeddingProviderParams; result: EmbeddingKeyResult };
   /** Accept a supported event once under a saved standing instruction. */
   "event.ingest": { params: EventIngestParams; result: RoutineRunResult };
   /** Discuss a selected execution. */
@@ -15050,6 +15219,8 @@ export interface RpcMethods {
    * prefix), best match first, each with a snippet of its best match.
    */
   "session.search": { params: SessionSearchParams; result: SessionSearchResult };
+  /** Move a stored chat session to a work area chosen by the user, or clear its area (null). */
+  "session.set_area": { params: SessionSetAreaParams; result: SessionSetAreaResult };
   /** Share a file or Canvas with named people, or as a link that ends; its address. */
   "share.create": { params: ShareCreateParams; result: ShareCreateResult };
   /** The shares of a file or Canvas open now, the newest first. */
@@ -15361,6 +15532,10 @@ export interface EventPayloads {
    * its cards and its ending: its tool, reasoning and streamed-text events stay in its Trace.
    */
   "message.sent": MessageSentPayload;
+  /** The next streamed piece of a SendToUser text call while the model is still writing it. */
+  "message.sent_delta": MessageSentDeltaPayload;
+  /** Drop an in-progress streamed SendToUser bubble (cancelled, failed, or non-text send). */
+  "message.sent_retract": MessageSentRetractPayload;
   /**
    * Atlas asked the user: the questions of its question step (a chat's SendToUser widget, in the
    * widget's shape; AskUserQuestion elsewhere), right after that step's tool.complete; the run ends

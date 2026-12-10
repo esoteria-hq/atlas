@@ -7,12 +7,14 @@
 // dot light: no need opens in place. States as an area page's: only a failed read of what needs the
 // user errors the page, the first run asks for email, out of reach the box and the starts wait.
 import { useStore } from "@nanostores/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { useChatExtras } from "../../api/chat-extras";
 import { type Connector, connectorId } from "../../api/connectors";
+import { useEngine } from "../../api/engine-context";
 import { useModelOff } from "../../api/health";
 import { type Need, needWords, useNeeds } from "../../api/needs";
+import { allPublishedQuery } from "../../api/published-files";
 import { AskFrame, AskSend } from "../../components/ask-frame";
 import { Icon } from "../../components/icon";
 import { Page, ReadFailed, SectionLabel, Skeleton } from "../../components/page";
@@ -27,6 +29,7 @@ import { CARD_ICON } from "../approvals";
 import { logoOf } from "../connectors";
 import { ConnectMail, HomeRow, HomeRows, HomeSection, useConnectFirstRun } from "../home";
 import { KIND_ICON } from "../needs/NeedsList";
+import { MAKE_PROMPTS, piecesFrom } from "../make";
 import {
   AttachKey,
   FileChips,
@@ -37,7 +40,7 @@ import {
   useMessageFiles,
 } from "../session";
 import { useScreenMeta } from "../shell/screen-meta";
-import { type Area, BUSINESS, type ListedStarter, starterMark } from "./areas";
+import { type Area, areaById, BUSINESS, type ListedStarter, starterMark } from "./areas";
 import { useStartHere } from "./AreaBox";
 import { RunningBar, runningTitle, useWorking } from "./board/RunningBar";
 import { useStartStarter } from "./start";
@@ -50,6 +53,7 @@ import {
   BOX_OFFLINE,
   FIRST_RUN,
   inArea,
+  makePieces,
   openArea,
   SECTION,
   START,
@@ -140,6 +144,7 @@ export function WorkOverview() {
           })}
         </div>
       </section>
+      <MakeStudioSection waits={disabled || keysWait} />
     </Page>
   );
 }
@@ -355,6 +360,70 @@ function AreaCard({
         </div>
       )}
     </article>
+  );
+}
+
+/** Full-width Make studio card below Areas: explains what Make creates across all areas. */
+function MakeStudioSection({ waits }: { waits: boolean }) {
+  const make = areaById("make");
+  const navigator = useNavigator();
+  const { chat } = useChatStores();
+  const engine = useEngine();
+  const published = useQuery(allPublishedQuery(engine)).data?.files ?? [];
+  const count = piecesFrom(published, []).length;
+  if (!make) return null;
+  const subtitle = count > 0 ? makePieces(count) : WORK.makeAbout;
+  return (
+    <section aria-labelledby="work-studio" className="flex flex-col gap-3">
+      <SectionLabel id="work-studio">{WORK.studio}</SectionLabel>
+      <div
+        data-work-make=""
+        className="flex flex-col gap-3 rounded-sheet bg-paper-2 p-4 shadow-(--shadow-card)"
+      >
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-[34px] flex-none place-items-center rounded-[10px] bg-paper text-ink-2 shadow-(--shadow-line)"
+          >
+            <Icon name={make.icon} size="s" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h3 className="m-0 text-title font-medium text-ink">{make.label}</h3>
+            <span className="truncate text-meta text-ink-3">{subtitle}</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={openArea(make)}
+            onClick={() => navigator.go("make")}
+          >
+            {WORK.open}
+            <Icon name="right" size="xs" />
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {MAKE_PROMPTS.map((prompt) => (
+            <Button
+              key={prompt.label}
+              type="button"
+              variant="start"
+              size="sm"
+              aria-disabled={waits || undefined}
+              onClick={() => {
+                if (waits) return;
+                startSession(chat, navigator, `Make ${prompt.words}`, {
+                  from: { area: "make", starter: null },
+                });
+              }}
+            >
+              <Icon name="pen" size="s" />
+              {prompt.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 

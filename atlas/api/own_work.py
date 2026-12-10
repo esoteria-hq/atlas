@@ -74,6 +74,7 @@ from atlas.integrations.outbound_watchdog import Systemd, outbound_check, watchd
 from atlas.integrations.relay_broker import RelayBroker
 from atlas.integrations.tavily import Tavily
 from atlas.integrations.typesafe import Decider
+from atlas.local_embeddings import LocalEmbeddingDownloads
 from atlas.local_models import LocalModels
 from atlas.memory.store import convert_old_files
 from atlas.proactive import guest_asks, next_check_wakes, scheduler, trace_copy
@@ -161,6 +162,7 @@ class Engine:
     hosted: HostedMcp
     sign_ins: SignIns
     speech_downloads: LocalModels = field(default_factory=LocalModels)
+    embedding_downloads: LocalEmbeddingDownloads = field(default_factory=LocalEmbeddingDownloads)
     relay_broker: RelayBroker | None = None
 
 

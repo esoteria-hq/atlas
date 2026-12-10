@@ -13,13 +13,15 @@ from atlas.api.contracts.card_groups import GroupKind
 from atlas.approvals.approval_authority import click_only
 from atlas.approvals.spend_approval import charge_of
 from atlas.card_kinds import CardKind
-from atlas.store import sessions
+from atlas.store import chat_areas, sessions
 from atlas.store.approvals import Card
 from atlas.store.auto_review_blocks import alike_key
 from atlas.tool_names import current_name
 from atlas.tools.action_decision import floor
 from atlas.tools.auto_review_calls import works_a_screen
+from atlas.work_areas import WorkArea
 
+_UNSET = object()
 _KINDS: frozenset[str] = frozenset(get_args(GroupKind.__value__))
 _MESSAGES: frozenset[CardKind] = frozenset({"email.send", "slack.send", "imessage.send"})
 _CLEAR_EDITS: frozenset[CardKind] = frozenset(
@@ -27,7 +29,13 @@ _CLEAR_EDITS: frozenset[CardKind] = frozenset(
 )
 
 
-def group_of(database: sqlite3.Connection, card: Card) -> str | None:
+def group_of(
+    database: sqlite3.Connection,
+    card: Card,
+    *,
+    area: WorkArea | None | object = _UNSET,
+    source: str | None | object = _UNSET,
+) -> str | None:
     """`card`'s group, the value every card decided together with it shares; None when it keeps
     a card of its own."""
     if card.kind not in _KINDS or click_only(card.kind, card.payload):
@@ -38,9 +46,18 @@ def group_of(database: sqlite3.Connection, card: Card) -> str | None:
     if same is None:
         return None
     account = card.connection_id or card.account
-    source = sessions.sources(database, [card.session_id]).get(card.session_id)
-    bucket = card.session_id if source in (None, "chat") else "own_work"
-    return "|".join((bucket, card.kind, account, *same))
+    session_source = (
+        sessions.sources(database, [card.session_id]).get(card.session_id)
+        if source is _UNSET
+        else source
+    )
+    if session_source in (None, "chat"):
+        return "|".join((card.session_id, card.kind, account, *same))
+    card_area = (
+        card.area or chat_areas.area_of(database, card.session_id) if area is _UNSET else area
+    )
+    area_part = (f"area:{card_area}",) if card_area else ()
+    return "|".join(("own_work", card.kind, account, *same, *area_part))
 
 
 def _same_action(database: sqlite3.Connection, card: Card) -> tuple[str, ...] | None:

@@ -148,7 +148,6 @@ export class ComposeController extends ComposeBase {
   cancel(): void {
     this.listening.cancel();
     if (this.phase.kind === "working") this.stop(this.phase);
-    else if (this.phase.kind === "review") this.dropReview();
     else this.close();
   }
 
@@ -177,7 +176,7 @@ export class ComposeController extends ComposeBase {
     if (refusal) return this.failWith(refusal.text, refusal.act);
     this.latch(expectedApp === undefined && this.ports.atlasWindow.takesKey());
     if (expectedApp !== undefined) this.captureAtPress(expectedApp);
-    return this.pressTime.endedIn(await this.untilHeld(this.hear(words, expectedApp ?? null)));
+    return this.pressTime.endedIn(await this.hear(words, expectedApp ?? null));
   }
 
   /** The user answered the questions in the capsule: the answer is their next press. */
@@ -205,7 +204,6 @@ export class ComposeController extends ComposeBase {
       this.showWorking(phase);
       return;
     }
-    if (phase.kind === "review") phase.decide(false);
     this.pressTime.start();
     this.latch(this.ports.atlasWindow.inFront());
     if (this.phase.kind === "listening" && this.phase.inAtlas) {
@@ -317,7 +315,6 @@ export class ComposeController extends ComposeBase {
       follow: false,
       hasTarget: false,
       seen: { state: "none" },
-      reviewed: false,
     };
     this.phase = working;
     this.syncKeys();
@@ -345,7 +342,6 @@ export class ComposeController extends ComposeBase {
     const there = inAtlas ? await this.toAtlasWindow(working, text) : null;
     if (there) return there;
     if (this.phase !== working) return STOPPED;
-    if (!working.reviewed && !(await this.review(working, text))) return STOPPED;
     const stopLost = this.ports.engine.onLost(() => this.lost(working));
     working.stopHearing = stopLost;
     const raw = await (inAtlas
@@ -427,12 +423,8 @@ export class ComposeController extends ComposeBase {
     return { went: "press" };
   }
 
-  private async toAtlasWindow(
-    working: Working,
-    words: string,
-    confirmed = false,
-  ): Promise<PressOutcome | null> {
-    const handOver = this.ports.atlasWindow.hand(words, TAKE_MS, confirmed);
+  private async toAtlasWindow(working: Working, words: string): Promise<PressOutcome | null> {
+    const handOver = this.ports.atlasWindow.hand(words, TAKE_MS);
     working.dropWords = () => {
       handOver.drop();
       this.ports.capsule.cue("cancel");
@@ -456,11 +448,6 @@ export class ComposeController extends ComposeBase {
       return this.failWith(NOTICES.failed);
     }
     if (outcome.kind === "unhandled") return null;
-    if (outcome.kind === "review") {
-      if (confirmed) return null;
-      if (!(await this.review(working, words))) return STOPPED;
-      return this.toAtlasWindow(working, words, true);
-    }
     this.pressTime.beatPressed(this.ports.beat, null, windowDetail(outcome.kind));
     const { view, cue } = capsuleSays(outcome);
     if (cue) this.ports.capsule.cue(cue);
@@ -743,7 +730,6 @@ export class ComposeController extends ComposeBase {
   protected escapePressed(): void {
     if (this.listeningEscape) this.listeningEscape();
     else if (this.phase.kind === "working") this.stop(this.phase);
-    else if (this.phase.kind === "review") this.dropReview();
     else if (this.phase.kind === "answer" && this.phase.card?.confirming)
       this.phase.card.dropConfirm();
     else this.close("fast");

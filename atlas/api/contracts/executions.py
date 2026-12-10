@@ -309,6 +309,13 @@ class ExecutionCard(BaseModel):
             "but the newest), which `execution.get` carries; 0 when it carries them all."
         ),
     )
+    chat_session_id: str | None = Field(
+        default=None,
+        description=(
+            "The chat session started from this card (Ask Atlas), when it is a real chat; "
+            "null before the user asks or for a legacy inline discussion."
+        ),
+    )
 
 
 # How much of each card's discussion a list carries: all of it, or its newest exchange (the

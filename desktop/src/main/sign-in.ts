@@ -176,6 +176,7 @@ const SIGN_IN_HOSTS: Record<Provider, readonly string[] | "own_address"> = {
   theirstack: ["api.theirstack.com"],
   storeleads: ["storeleads.app"],
   explorium: ["mcp-v2.explorium.ai"],
+  monid: ["clerk.app.monid.ai"],
   activecampaign: "own_address",
   copper: ["app.copper.com"],
   tomba: ["app.tomba.io"],
