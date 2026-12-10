@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import TypedDict, cast
 from zoneinfo import ZoneInfo
 
-from atlas.config import has_cloud_computer, rep_timezone
+from atlas.config import has_cloud_computer, language_model, rep_timezone
 from atlas.harness.chat_instructions import chat_facts
 from atlas.harness.prompt import (
     Surface,
@@ -62,12 +62,38 @@ def _working(
     return names - off_the_line(names, devices, asked=False)
 
 
+def _uses_subagent_provider(
+    database: sqlite3.Connection,
+    kind: RunKind,
+    *,
+    users_own: bool | None,
+    model: str | None = None,
+) -> bool:
+    if not kind.subagent or users_own is False:
+        return False
+    if model is not None and model != language_model().model:
+        return False
+    sub = model_keys.saved_subagent(database)
+    if sub is None or sub.mode != "provider" or sub.refused_at is not None:
+        return False
+    return not (
+        kind.subagent_type == "computerUse" and sub.server is not None and not sub.server.sees
+    )
+
+
 def prompt_size(
-    database: sqlite3.Connection, kind: RunKind, *, users_own: bool | None = None
+    database: sqlite3.Connection,
+    kind: RunKind,
+    *,
+    users_own: bool | None = None,
+    model: str | None = None,
 ) -> PromptSize:
     """The prompt a session of `kind` is built with: follows the model its calls go out on
-    (`model_keys.prompt_size`) — full on every API provider and subscription, slim on the user's
-    own local model server so background runs stay inside local context windows."""
+    (`model_keys.prompt_size`): full on every API provider and subscription, slim on the user's
+    own local model server so background runs and local subagents stay inside local context
+    windows."""
+    if _uses_subagent_provider(database, kind, users_own=users_own, model=model):
+        return model_keys.prompt_size(database, subagent=True)
     background = (not users_own) if users_own is not None else (not kind.users_chat)
     return model_keys.prompt_size(database, background=background)
 
@@ -153,7 +179,7 @@ def frozen(
                 surface=surface,
             )
         kind = kind_of(toolset, subagent[0], subagent=parent_id is not None)
-        size = prompt_size(database, kind, users_own=users_own)
+        size = prompt_size(database, kind, users_own=users_own, model=model)
         tools, catalog = kind_tools(
             kind,
             working=_working(database, kind, devices),
@@ -185,6 +211,7 @@ def frozen(
         database,
         kind_of(toolset, subagent[0], subagent=parent_id is not None),
         users_own=users_own,
+        model=model,
     )
     _refreshed(
         database,
@@ -227,7 +254,7 @@ def _refreshed(
         subagent_type or (task.subagent_type if task else None),
         subagent=bool(parent_id or (task and task.parent_id)),
     )
-    size = prompt_size(database, kind, users_own=users_own)
+    size = prompt_size(database, kind, users_own=users_own, model=model)
     tools, catalog = kind_tools(
         kind,
         pinned=pinned,
@@ -265,7 +292,7 @@ def rebuilt(
     kind = kind_of(
         toolset or (task.toolset if task else ""),
         subagent[0] or (task.subagent_type if task else None),
-        subagent=parent_id is not None,
+        subagent=bool(parent_id or (task and task.parent_id)),
     )
     users_own = pinned_for_the_user(
         database,
@@ -287,7 +314,7 @@ def rebuilt(
         readonly=subagent[1] or bool(task and task.readonly),
         connected=connected_connectors(database),
         chat_facts=chat_facts(database),
-        size=prompt_size(database, kind, users_own=users_own),
+        size=prompt_size(database, kind, users_own=users_own, model=model),
         **_home(database, session_id, datetime.fromtimestamp(session.started_at, UTC)),
     )
 

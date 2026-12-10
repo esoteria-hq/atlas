@@ -226,10 +226,14 @@ class _Turn:
         self._sign_in: claude_subscription.ClaudeSignIn = claude_subscription.signed_in_with(
             run.connection
         )
-        chosen_sub = model_keys.subscription(run.connection)
-        self._chosen_model: str | None = (
-            chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
-        )
+        sub = model_keys.saved_subagent(run.connection) if run.tool_context.run.subagent else None
+        if sub is not None and sub.mode == "subscription" and sub.subscription == "claude":
+            self._chosen_model: str | None = sub.model
+        else:
+            chosen_sub = model_keys.subscription(run.connection)
+            self._chosen_model = (
+                chosen_sub.model if chosen_sub and chosen_sub.name == "claude" else None
+            )
         self._resets_at: float | None = None
         self._ended = False
         self._redirected = False
