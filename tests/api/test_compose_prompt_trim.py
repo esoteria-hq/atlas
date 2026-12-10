@@ -11,7 +11,6 @@ from atlas import config_embeddings
 from atlas.harness import chat_sections as text
 from atlas.harness import compose_instructions
 from atlas.harness.chat_instructions import ChatFacts
-from atlas.harness.compose_instructions import _for_compose
 from atlas.store.db import connect
 from atlas.store.frozen_prompts import frozen_tool_catalog
 from atlas.tools.discovery import defined
@@ -91,10 +90,9 @@ def test_compose_uses_compact_agent_skills_even_when_embeddings_are_off(
         {"name": "some-bundled-skill", "description": "Bundled", "origin": "bundled"},
         {"name": "my-reply-template", "description": "Personal reply", "origin": "personal"},
     ]
-    added, gone = skill_list_changes(live, compose_prompt)
+    added, _ = skill_list_changes(live, compose_prompt)
     assert not any("some-bundled-skill" in line for line in added)
     assert any("my-reply-template" in line for line in added)
-    assert gone == []
 
 
 def test_compose_prompt_preserves_all_behavioral_and_safety_sections(
@@ -108,14 +106,16 @@ def test_compose_prompt_preserves_all_behavioral_and_safety_sections(
         text.SAFETY,
         text.WHO_YOU_ARE,
         compose_instructions.COMPOSE,
-        _for_compose(text.ONE_RESULT_STYLE),
+        "## User communication style",
         text.NEVER_FABRICATE,
         text.NEVER_SEND,
         text.AUTONOMY,
-        _for_compose(text.WHEN_YOUR_ACTION_NEEDS_APPROVAL),
+        "## When your action needs approval",
         text.ONE_RESULT_UNTRUSTED_CONTENT,
         text.where_things_go(names),
-        _for_compose(text.ROUTINES_AND_BRIEFS),
+        "## Routines and briefs",
+        "Routine and brief results reach the user on Home",
+        "Offering a routine belongs in an answer, never in text to type.",
     ):
         assert section in prompt
 

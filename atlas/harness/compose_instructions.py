@@ -212,7 +212,7 @@ def build(
     ]
     blocks = [
         task_note_terms(),
-        agent_skills_block(names, model=model, connected=connected),
+        agent_skills_block(names, model=model, connected=connected, compact=True),
         tool_catalog(names, facts, TOOLSET, size=size),
         text.TOOL_USE_CLOSING,
     ]

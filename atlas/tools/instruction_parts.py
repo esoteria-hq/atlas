@@ -176,14 +176,16 @@ def agent_skills_block(
     model: str,
     connected: Collection[str] = (),
     with_rules: bool = True,
+    compact: bool = False,
 ) -> str:
     """v2's <agent_skills>: the opening line, then either the compact core-and-guides block when
-    semantic skill retrieval is active (`RETRIEVED_PER_TURN`), or the full static skill list."""
+    semantic skill retrieval is active (`RETRIEVED_PER_TURN`) or `compact` is requested, or the
+    full static skill list."""
     if "Skill" not in tool_names:
         return ""
     from atlas import config_embeddings
 
-    if config_embeddings.active_embedding_model() is not None:
+    if compact or config_embeddings.active_embedding_model() is not None:
         return _compact_agent_skills(tool_names, connected=connected, with_rules=with_rules)
     lines = _listed_skills(tool_names, model=model, subagent=False, connected=connected)
     if lines is None:

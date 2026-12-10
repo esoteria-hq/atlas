@@ -3,9 +3,12 @@ Open item they direct, which they correct and drop there; later blockers use pro
 
 import json
 import time
+from contextlib import closing
 from datetime import timedelta
 from typing import Any
 
+from atlas.store.db import connect
+from atlas.store.frozen_prompts import frozen_tool_catalog
 from tests.api.open_item_steps import perform
 from tests.api.open_item_writes import file_call
 from tests.api.rpc import Rpc
@@ -205,10 +208,15 @@ def test_a_trip_mentioned_in_chat_is_kept_as_an_open_item_until_it_is_over(
     assert rpc.call("execution.list")["cards"] == []
 
 
-def test_compose_defines_open_items_up_front(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
+def test_compose_keeps_open_items_in_its_dynamic_catalog(rpc: Rpc, fake_openai: FakeOpenAI) -> None:
     fake_openai.reply("Noted.")
     first = len(fake_openai.requests)
-    rpc.call("compose.submit", {"instruction": "I'm out of office next week.", "screen": SCREEN})
+    started = rpc.call(
+        "compose.submit", {"instruction": "I'm out of office next week.", "screen": SCREEN}
+    )
     rpc.events_until_complete()
 
-    assert "UpdateOpenItems" in _defined(fake_openai.requests[first])
+    assert "UpdateOpenItems" not in _defined(fake_openai.requests[first])
+    with closing(connect()) as database:
+        catalog = {tool["name"] for tool in frozen_tool_catalog(database, started["session_id"])}
+    assert "UpdateOpenItems" in catalog
