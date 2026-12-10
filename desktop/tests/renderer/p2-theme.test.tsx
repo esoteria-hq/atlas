@@ -1,8 +1,14 @@
-// P2-D1: Dark mode theme selector (System / Light / Dark), DOM data-theme sync, and dark lockup.
+// P2-D1: Dark mode theme selector (System / Light / Dark / Obsidian), DOM theme sync, and dark lockup.
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { appTheme } from "../../src/renderer/lib/app-theme";
-import { $themeChoice, initTheme } from "../../src/renderer/store/theme";
+import {
+  $resolvedAppearance,
+  $resolvedTheme,
+  $themeChoice,
+  initTheme,
+  setTheme,
+} from "../../src/renderer/store/theme";
 import { FakeSettings } from "./fake-settings";
 import { openMainWindow, railTo } from "./open-main-window";
 
@@ -46,4 +52,41 @@ it("switches between Light, Dark, and System in Settings › Account and updates
   expect(appTheme()).toBe("light");
   expect(lightBtn).toHaveAttribute("aria-checked", "true");
   expect(lockup?.getAttribute("src")).toContain("lockup-small-light.svg");
+});
+
+it("resolves Obsidian to dark polarity with data-theme-variant and clears the variant on Dark/Light/System", () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(prefers-color-scheme: dark)",
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+
+  setTheme("obsidian");
+  expect($themeChoice.get()).toBe("obsidian");
+  expect($resolvedAppearance.get()).toBe("obsidian");
+  expect($resolvedTheme.get()).toBe("dark");
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(document.documentElement.dataset.themeVariant).toBe("obsidian");
+  expect(appTheme()).toBe("dark");
+  expect(localStorage.getItem("atlas.appearance.theme")).toBe("obsidian");
+
+  setTheme("dark");
+  expect($resolvedAppearance.get()).toBe("dark");
+  expect($resolvedTheme.get()).toBe("dark");
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(document.documentElement.dataset.themeVariant).toBeUndefined();
+
+  setTheme("obsidian");
+  setTheme("system");
+  expect($resolvedAppearance.get()).toBe("dark");
+  expect($resolvedTheme.get()).toBe("dark");
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(document.documentElement.dataset.themeVariant).toBeUndefined();
+
+  setTheme("obsidian");
+  setTheme("light");
+  expect($resolvedAppearance.get()).toBe("light");
+  expect($resolvedTheme.get()).toBe("light");
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(document.documentElement.dataset.themeVariant).toBeUndefined();
 });
